@@ -14,7 +14,7 @@ export type ButtonVariant =
 export type ButtonSize = 'sm' | 'md' | 'icon' | 'bare' | 'none'
 
 const button = cva(
-  'inline-flex items-center justify-center gap-1.5 cursor-pointer trans-btn [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
+  'inline-flex items-center justify-center gap-1.5 cursor-pointer [transition:transform_160ms_var(--chat-ease),background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease),opacity_120ms_var(--chat-ease)] motion-reduce:[transition-property:background-color,border-color,color,opacity] [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
   {
     variants: {
       variant: {
@@ -26,7 +26,7 @@ const button = cva(
         'outline-danger':
           'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger hover:bg-transparent',
         panel: 'border-chat-line bg-chat-panel text-chat-text hover:bg-chat-fill-strong',
-        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-2 hover:text-chat-accent-hi',
+        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-3 hover:text-chat-accent-hi',
         plain: 'border-transparent bg-transparent',
       },
       size: {

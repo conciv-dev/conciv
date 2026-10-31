@@ -9,11 +9,15 @@ type Story = StoryObj<typeof Button>
 
 export const Variants: Story = {
   render: () => (
-    <div class="flex gap-2 items-center">
+    <div class="flex flex-wrap gap-2 items-center">
       <Button variant="solid">Solid</Button>
       <Button variant="outline">Outline</Button>
       <Button variant="ghost">Ghost</Button>
       <Button variant="danger">Danger</Button>
+      <Button variant="accent-soft">Accent soft</Button>
+      <Button variant="outline-danger">Outline danger</Button>
+      <Button variant="panel">Panel</Button>
+      <Button variant="link">Link</Button>
     </div>
   ),
   play: async ({canvasElement}) => {
