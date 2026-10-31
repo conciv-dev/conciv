@@ -5,7 +5,7 @@ import {applyAutosize, observeAutosize} from './autosize.js'
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
 const INPUT =
-  'w-full font-chat text-[0.8125rem] rounded-chat-surface-md bg-chat-fill text-chat-text [border:1px_solid_var(--chat-line)] py-2 px-3 focus-ring placeholder:text-chat-text-3'
+  'w-full font-chat text-[0.8125rem] rounded-chat-surface-md bg-chat-fill text-chat-text [border:1px_solid_var(--chat-line)] py-2 px-3 trans-border hover:enabled:[border-color:var(--chat-line-2)] focus-ring placeholder:text-chat-text-3 disabled:opacity-50 disabled:cursor-not-allowed'
 
 export function TextField(props: JSX.InputHTMLAttributes<HTMLInputElement> & {label?: string}): JSX.Element {
   const [local, rest] = splitProps(props, ['label', 'class'])
@@ -20,7 +20,7 @@ export function TextField(props: JSX.InputHTMLAttributes<HTMLInputElement> & {la
 }
 
 const TEXTAREA =
-  'w-full resize-none font-chat text-[0.8125rem] rounded-chat-surface-md bg-chat-fill text-chat-text [border:1px_solid_var(--chat-line)] py-2 px-3 focus-ring placeholder:text-chat-text-3'
+  'w-full resize-none font-chat text-[0.8125rem] rounded-chat-surface-md bg-chat-fill text-chat-text [border:1px_solid_var(--chat-line)] py-2 px-3 trans-border hover:enabled:[border-color:var(--chat-line-2)] focus-ring placeholder:text-chat-text-3 disabled:opacity-50 disabled:cursor-not-allowed'
 
 const TEXTAREA_BARE =
   'w-full resize-none [background:transparent] [border:none] [font:inherit] focus-visible:outline-none'

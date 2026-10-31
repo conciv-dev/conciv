@@ -1,11 +1,27 @@
 import {createSignal} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {TextArea} from './text-field.js'
+import {TextArea, TextField} from './text-field.js'
 
-const meta: Meta = {title: 'ui-kit-system/TextArea'}
+const meta: Meta = {title: 'ui-kit-system/TextField'}
 export default meta
 type Story = StoryObj
+
+export const Field: Story = {
+  render: () => (
+    <div class="flex flex-col gap-3 w-72">
+      <TextField label="Branch name" placeholder="feature/checkout-retry" />
+      <TextField label="Disabled" placeholder="Read only here" disabled />
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const input = c.getByRole('textbox', {name: 'Branch name'})
+    await userEvent.type(input, 'fix/toast-stack')
+    await expect(input).toHaveValue('fix/toast-stack')
+    await userEvent.clear(input)
+  },
+}
 
 const WRAPPING_TEXT =
   'the quick brown fox jumps over the lazy dog and keeps running far beyond the edge of the visible composer area'
