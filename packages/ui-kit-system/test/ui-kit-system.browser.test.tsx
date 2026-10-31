@@ -615,8 +615,8 @@ describe('skin contrast', () => {
   const BODY_TEXT_MINIMUM = 4.5
   const NON_TEXT_MINIMUM = 3
 
-  const BODY_INK: SkinSchemeAnchorName[] = ['chat-text', 'chat-text-hi', 'chat-text-2']
-  const FAINT_INK: SkinSchemeAnchorName[] = ['chat-text-3', 'chat-dim']
+  const BODY_INK: SkinSchemeAnchorName[] = ['chat-text', 'chat-text-hi', 'chat-text-2', 'chat-text-3']
+  const FAINT_INK: SkinSchemeAnchorName[] = ['chat-dim']
   const STATUS: SkinSchemeAnchorName[] = ['chat-accent', 'chat-danger', 'chat-success', 'chat-warn']
   const BACKDROPS: SkinSchemeAnchorName[] = ['chat-panel', 'chat-ground']
 
