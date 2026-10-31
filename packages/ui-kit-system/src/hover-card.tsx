@@ -1,8 +1,8 @@
 import type {JSX} from 'solid-js'
 import {HoverCard as Ark} from '@ark-ui/solid/hover-card'
+import {POPUP_ENTER} from './list-panel.js'
 
-const CONTENT =
-  'hidden data-[state=open]:block data-[state=open]:anim-combo z-[2147483647] w-60 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-[0.75rem] focus-visible:outline-none'
+const CONTENT = `hidden data-[state=open]:block ${POPUP_ENTER} z-[2147483647] w-60 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-[0.75rem] focus-visible:outline-none`
 
 export function HoverCard(props: {
   trigger: JSX.Element

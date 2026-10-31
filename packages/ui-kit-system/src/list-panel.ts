@@ -1,3 +1,6 @@
+export const POPUP_ENTER =
+  '[transform-origin:var(--transform-origin)] data-[state=open]:animate-chat-presence-in data-[state=open]:animate-duration-[150ms] data-[state=open]:animate-ease-chat data-[state=open]:motion-reduce:animate-none'
+
 export const LIST_PANEL =
   'z-[2147483647] min-w-44 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 focus-visible:outline-none'
 
