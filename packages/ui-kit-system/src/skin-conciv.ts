@@ -27,7 +27,7 @@ export const concivSkin: Skin = {
     'chat-line-2': {light: 'rgba(15, 18, 24, 0.18)', dark: '#322e33'},
     'chat-accent': {light: '#2563eb', dark: '#c9857f'},
     'chat-on-accent': {light: '#ffffff', dark: '#14100f'},
-    'chat-danger': {light: '#dc2626', dark: '#d98070'},
+    'chat-danger': {light: '#dc2626', dark: '#f0645a'},
     'chat-success': {light: '#16a34a', dark: '#6fbf8b'},
     'chat-warn': {light: '#a16207', dark: '#c9a86a'},
     'chat-dim': {light: '#6b717a', dark: '#8d8887'},

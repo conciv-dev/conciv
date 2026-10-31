@@ -18,7 +18,7 @@
   --chat-line-2: light-dark(rgba(15, 18, 24, 0.18), #322e33);
   --chat-accent: light-dark(#2563eb, #c9857f);
   --chat-on-accent: light-dark(#ffffff, #14100f);
-  --chat-danger: light-dark(#dc2626, #d98070);
+  --chat-danger: light-dark(#dc2626, #f0645a);
   --chat-success: light-dark(#16a34a, #6fbf8b);
   --chat-warn: light-dark(#a16207, #c9a86a);
   --chat-dim: light-dark(#6b717a, #8d8887);
