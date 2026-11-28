@@ -2,6 +2,7 @@ import {Effect, Schema} from 'effect'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import type {CheckerShape, CheckOutcome} from '../check/checker.js'
 import {RoundMachine} from '../check/round-machine.js'
+import {CheckReply as CheckOutput} from '../model/check.js'
 import type {Options} from '../options.js'
 import {toToolError} from './tool-error.js'
 
@@ -10,12 +11,6 @@ const CheckInput = Schema.Struct({
     description: 'the frame keys design_get returned (frame); omit them for every frame this session read',
   }),
   nodes: Schema.optional(Schema.Array(Schema.String)).annotate({description: 'only the rows of these design node ids'}),
-})
-
-const CheckOutput = Schema.Struct({
-  verdict: Schema.String,
-  reasons: Schema.Array(Schema.String),
-  frames: Schema.Array(Schema.Unknown),
 })
 
 function reply(outcome: CheckOutcome, options: Options, nodes: readonly string[] | undefined) {

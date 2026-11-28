@@ -169,3 +169,27 @@ export const NOTHING_MEASURED: Counts = {
   paint: 0,
   drift: 0,
 }
+
+export const TokenGroup = Schema.Struct({token: Schema.String, text: Schema.String})
+export type TokenGroup = typeof TokenGroup.Type
+
+export const ReplyFrame = Schema.Struct({
+  width: Schema.Finite,
+  round: Schema.NullOr(Schema.Int),
+  verdict: Verdict,
+  unchanged: Opt(Schema.Literal(true)),
+  unsettled: Opt(Schema.Literal(true)),
+  rows: Schema.Array(Schema.Union([Row, TokenGroup])),
+  coverage: Schema.NullOr(Coverage),
+  counts: Schema.NullOr(Counts),
+  pixels: Schema.NullOr(Schema.Struct({share: Schema.Finite})),
+  progress: Opt(Schema.NullOr(Progress)),
+})
+export type ReplyFrame = typeof ReplyFrame.Type
+
+export const CheckReply = Schema.Struct({
+  verdict: Verdict,
+  reasons: Schema.Array(Schema.String),
+  frames: Schema.Array(ReplyFrame),
+})
+export type CheckReply = typeof CheckReply.Type

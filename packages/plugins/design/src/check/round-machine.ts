@@ -1,6 +1,18 @@
 export * as RoundMachine from './round-machine.js'
 import {groupBy} from 'es-toolkit'
-import type {Broken, Counts, Coverage, Progress, ReflowWidth, Round, Row, Verdict, Width} from '../model/check.js'
+import type {
+  Broken,
+  CheckReply,
+  Counts,
+  Coverage,
+  Progress,
+  ReflowWidth,
+  Round,
+  Row,
+  TokenGroup,
+  Verdict,
+  Width,
+} from '../model/check.js'
 import {NOTHING_MEASURED} from '../model/check.js'
 import type {Measured} from '../model/live.js'
 import {pageRowCount, readVerdict, type Status} from './verdict-machine.js'
@@ -213,7 +225,7 @@ export function orderReasons(input: {
   return [...status.reasons.slice(0, pages), ...(lead === null ? [] : [lead]), ...status.reasons.slice(pages), ...late]
 }
 
-export function groupTokens(rows: readonly Row[]): readonly (Row | {readonly token: string; readonly text: string})[] {
+export function groupTokens(rows: readonly Row[]): readonly (Row | TokenGroup)[] {
   const [tokened, plain] = [
     rows.filter((row) => row.magnitude === 'paint' && row.token !== undefined),
     rows.filter((row) => !(row.magnitude === 'paint' && row.token !== undefined)),
@@ -242,23 +254,6 @@ export type FrameReply =
       readonly unchanged: boolean
     }
   | {readonly type: 'unsettled'; readonly width: number; readonly text: string; readonly route: string}
-
-export type CheckReply = {
-  readonly verdict: Verdict
-  readonly reasons: readonly string[]
-  readonly frames: readonly {
-    readonly width: number
-    readonly round: number | null
-    readonly verdict: Verdict
-    readonly unchanged?: true
-    readonly unsettled?: true
-    readonly rows: readonly (Row | {readonly token: string; readonly text: string})[]
-    readonly coverage: Coverage | null
-    readonly counts: Counts | null
-    readonly pixels: {readonly share: number} | null
-    readonly progress?: Progress | null
-  }[]
-}
 
 export function shapeReply(input: {
   readonly frames: readonly FrameReply[]

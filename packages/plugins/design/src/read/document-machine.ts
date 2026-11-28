@@ -1,30 +1,11 @@
 export * as DocumentMachine from './document-machine.js'
-import type {Design, DesignNode, Facts, Font} from '../model/design.js'
+import type {Design, Facts, Font} from '../model/design.js'
+import type * as DocumentSchema from '../model/document.js'
 import {walkTree} from '../model/tree-machine.js'
 
-export type DocumentNode = Facts & {
-  readonly id: string
-  readonly type: string
-  readonly name: string
-  readonly within: string | null
-  readonly depth: number
-  readonly box: DesignNode['box']
-  readonly absolute?: true
-  readonly implied?: true
-  readonly reflow?: {readonly kind: string; readonly minChildWidth?: number}
-  readonly selector?: string
-  readonly text?: string
-}
+export type DocumentNode = DocumentSchema.DocumentNode
 
-export type Document = {
-  readonly frame: string
-  readonly root: string
-  readonly count: number
-  readonly viewport: Design['viewport']
-  readonly rules: readonly string[]
-  readonly warnings: readonly string[]
-  readonly nodes: readonly DocumentNode[]
-}
+export type Document = DocumentSchema.DesignDocument
 
 const NODE_FIELDS =
   'Every node has its id, type, name, within (the node it sits in), absolute box, fills, strokes, text, font (font.lineHeight.value is the line height in px Figma lays the text out at, absent when leading trim, font.trim, cuts an auto line to its glyphs) and auto-layout fields, tokens: the design variables its fields are bound to, and asset: the file to show for an image or vector node, or the finished background of a frame that has children, its fill layers already flattened into it (assetLayers lists them).'

@@ -1,6 +1,7 @@
 import {Effect, Schema} from 'effect'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import type {MachineDriver} from '../machine-driver.js'
+import {DesignDocument} from '../model/document.js'
 import {DocumentMachine} from '../read/document-machine.js'
 import type {DesignReaderShape} from '../read/design-reader.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
@@ -29,7 +30,7 @@ export const DesignGetInput = Schema.Struct({
 })
 
 export const DesignGetOutput = Schema.Struct({
-  frames: Schema.Array(Schema.Unknown),
+  frames: Schema.Array(DesignDocument),
   note: Schema.NullOr(Schema.String),
 })
 
