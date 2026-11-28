@@ -9,7 +9,7 @@ import {pastSessions} from '../fixtures/past-sessions.js'
 import {addSession, browserTabsOnceCounted, renameFromElsewhere, titleSentSession} from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
-import {sessionBadgePlugin} from '../utils/sample-plugins.js'
+import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
   test('the user searches the sessions, switches to one and starts a new one, the open widget is a browser tab that moves with the session, and a header a plugin draws without a framework follows the session', async () => {
@@ -379,34 +379,52 @@ describe('the launcher while a run works', () => {
     expect(screen.queryByRole('button', {name: 'Open conciv chat', busy: false})).not.toBeInTheDocument()
 
     gate.release()
-    expect(await screen.findByRole('button', {name: 'Open conciv chat', busy: false})).toBeVisible()
-    expect(screen.queryByRole('button', {name: 'Open conciv chat', busy: true})).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', {name: 'Open conciv chat, conciv finished its reply', busy: false}),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', {name: /^Open conciv chat/, busy: true})).not.toBeInTheDocument()
   })
 })
 
-describe('the launcher while a run waits', () => {
-  test('the launcher tells the user a run waits for their Allow', async () => {
+describe('the launcher while something waits for the user', () => {
+  test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(
       createFakeEngine({tools: {release_ship: {ask: {title: 'release_ship main', always: true}}}}),
     )
+    const gate = engine.gate()
     engine.reply(FakeLLM.toolCall('c1', 'release_ship', {branch: 'main'}, {shipped: true}), FakeLLM.text('Done'))
-    await mountShell({engine, initialEntries: ['/']})
+    await mountShell({engine, initialEntries: ['/'], plugins: [deployWatchPlugin]})
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship main')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
-    expect(await screen.findByRole('group', {name: 'Permission request'})).toBeVisible()
+    await gate.started
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    gate.release()
 
-    await user.click(await screen.findByRole('button', {name: 'Waiting for approval. Open conciv chat'}))
+    const waiting = await screen.findByRole('button', {
+      name: 'Open conciv chat, release_ship main needs your permission',
+    })
+    expect(within(waiting).getByText('1')).toBeVisible()
+    await user.click(waiting)
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     await user.click(within(ask).getByRole('button', {name: 'Allow once'}))
-
     expect(await screen.findByText('conciv replied.')).toBeVisible()
+
+    const input = screen.getByRole('textbox', {name: 'Message the conciv agent'})
+    await user.type(input, '/deployed')
+    await user.click(await screen.findByRole('option', {name: '/deployed'}))
+    await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    expect(screen.getByRole('status', {name: 'conciv announcements'})).toHaveTextContent('conciv: The deploy finished')
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'}))
+
+    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
+    await user.click(await screen.findByRole('option', {name: '/deployed'}))
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), '/deploy-seen')
+    await user.click(await screen.findByRole('option', {name: '/deploy-seen'}))
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
-    expect(screen.queryByRole('button', {name: /^Waiting for approval/})).not.toBeInTheDocument()
   })
 })
 

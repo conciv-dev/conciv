@@ -142,7 +142,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 13

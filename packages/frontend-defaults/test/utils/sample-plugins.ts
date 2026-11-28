@@ -142,3 +142,25 @@ export const reviewNotesPlugin: ShellPlugin = {
     },
   }),
 }
+
+export const deployWatchPlugin: ShellPlugin = {
+  id: 'deploy-watch',
+  plugin: Plugin.define({
+    setup(ctx) {
+      ctx.add(Command, {
+        id: 'deployed',
+        title: 'Deployed',
+        description: 'Tell the user the deploy finished',
+        slash: {name: 'deployed'},
+        run: () => void ctx.attention.notify({id: 'deploy', title: 'The deploy finished'}),
+      })
+      ctx.add(Command, {
+        id: 'deploy-seen',
+        title: 'Deploy seen',
+        description: 'Take back the deploy notice',
+        slash: {name: 'deploy-seen'},
+        run: () => ctx.attention.clear('deploy'),
+      })
+    },
+  }),
+}
