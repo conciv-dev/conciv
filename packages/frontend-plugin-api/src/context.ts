@@ -150,8 +150,15 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly tabs: Tabs
-  /** @remarks Not implemented yet. Always undefined in this version. */
-  readonly attention: Attention | undefined
+  /**
+   * Tells the user something waits for them while the panel is closed, through the launcher.
+   *
+   * @example
+   * ```ts
+   * void ctx.attention.notify({ id: "review", title: "The review is ready", session: { server: session.server.id, id: session.id } })
+   * ```
+   */
+  readonly attention: Attention
   /** @remarks Not implemented yet. Always undefined in this version. */
   readonly commands: Commands | undefined
   /**

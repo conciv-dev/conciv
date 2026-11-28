@@ -256,7 +256,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     router: () => ({routing: () => false, path: () => '/'}),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
-    sessions: () => ({list: () => [session], current: () => session}),
+    sessions: () => ({list: () => [session], current: () => session, attached: () => session}),
     tabs: () => ({
       list: () => [{key: session.tab, session, active: true}],
       open: () => undefined,
@@ -272,7 +272,10 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
         return {dismiss: register(dismiss)}
       },
     }),
-    attention: () => undefined,
+    attention: () => ({
+      notify: () => Promise.resolve({notification: false, sound: false}),
+      clear: () => undefined,
+    }),
     commands: () => undefined,
     screen: () => ({current: () => screen}),
     layout: (plugin) => ({

@@ -8,6 +8,7 @@ import type {ConcivEnvironment} from '../router.js'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
+import type {Attention} from './attention.js'
 import type {HostTheme} from '../lib/color-scheme.js'
 import type {LauncherAnchor} from '../lib/draggable-position.js'
 import type {PreferencesApi} from '../settings/preferences-schema.js'
@@ -22,6 +23,8 @@ export type AppContextValue = {
   data: AppData
   liveSessions: LiveSessions
   warmSession: WarmSession
+  activeSession: Accessor<string | null>
+  attention: Attention
   queryClient: QueryClient
   announce: (message: string, assertive?: boolean) => void
   layers: LayerStack
@@ -78,6 +81,14 @@ export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> 
 
 export function useWarmSession(): WarmSession {
   return useAppScope('useWarmSession', (app) => app.warmSession)
+}
+
+export function useActiveSession(): Accessor<string | null> {
+  return useAppScope('useActiveSession', (app) => app.activeSession)
+}
+
+export function useAttention(): Attention {
+  return useAppScope('useAttention', (app) => app.attention)
 }
 
 export function useAppQueryClient(): QueryClient {
