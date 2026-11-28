@@ -46,9 +46,10 @@ type Loaded = Ctx & {
   readonly catalogData: CatalogRoundMachine.CatalogData
   readonly attempt: number
   readonly updates: number
+  readonly lastUpdateAt: number | null
 }
 
-type Measuring = Loaded & {readonly first: Measured; readonly widths: readonly Width[]}
+type Measuring = Loaded & {readonly first: Measured; readonly measuredAt: number; readonly widths: readonly Width[]}
 
 type Measures = Measuring & {readonly others: readonly {readonly width: number; readonly measured: Measured}[]}
 
@@ -98,8 +99,13 @@ export type CheckEvent =
       readonly catalog: CatalogRoundMachine.CatalogData
     }
   | {readonly type: 'resolved'; readonly resolved: Readonly<Record<string, boolean>>}
-  | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null; readonly updates: number}
-  | {readonly type: 'measured'; readonly measured: Measured; readonly sources: Sources}
+  | {
+      readonly type: 'settled'
+      readonly compile: CompileMachine.CompileError | null
+      readonly updates: number
+      readonly lastUpdateAt: number | null
+    }
+  | {readonly type: 'measured'; readonly measured: Measured; readonly sources: Sources; readonly at: number}
   | {
       readonly type: 'widths.measured'
       readonly others: readonly {readonly width: number; readonly measured: Measured}[]
@@ -161,11 +167,12 @@ export function checkTransition(state: CheckState, event: CheckEvent): Step {
       catalogData: event.catalog,
       attempt: 1,
       updates: 0,
+      lastUpdateAt: null,
     })
   if (state.step === 'settling' && event.type === 'settled')
-    return afterSettle({...state, updates: event.updates}, event.compile)
+    return afterSettle({...state, updates: event.updates, lastUpdateAt: event.lastUpdateAt}, event.compile)
   if (state.step === 'measuring' && event.type === 'measured')
-    return measuredFirst(state, sourced(event.measured, event.sources))
+    return measuredFirst(state, sourced(event.measured, event.sources), event.at)
   if (state.step === 'widths' && event.type === 'widths.measured') {
     const others = event.others.map((other) => ({...other, measured: sourced(other.measured, event.sources)}))
     return {state: {...state, step: 'confirming', others}, effects: [{type: 'confirm'}]}
@@ -184,12 +191,27 @@ function laterTransition(state: CheckState, event: CheckEvent): Step {
   return {state, effects: []}
 }
 
-function measuredFirst(state: Loaded, measured: Measured): Step {
+function measuredFirst(state: Loaded, measured: Measured, measuredAt: number): Step {
   const widths = WidthsMachine.readWidths(state.design, measured.queries, state.variants)
-  const inputs = widths
-    .filter((entry) => entry.width !== state.design.viewport.width)
-    .map((entry) => ({route: route(state), width: entry.width, height: state.rules.reflow.height, fresh: false}))
-  return {state: {...state, step: 'widths', first: measured, widths}, effects: [{type: 'measure.widths', inputs}]}
+  const next: Measuring = {...state, first: measured, measuredAt, widths}
+  const exits = readExit(next).type !== 'continue'
+  const inputs = exits
+    ? []
+    : widths
+        .filter((entry) => entry.width !== state.design.viewport.width)
+        .map((entry) => ({route: route(state), width: entry.width, height: state.rules.reflow.height, fresh: false}))
+  return {state: {...next, step: 'widths'}, effects: [{type: 'measure.widths', inputs}]}
+}
+
+function readExit(state: Measuring): RoundMachine.Exit {
+  return RoundMachine.earlyExit({
+    measured: state.first,
+    hash: buildTree(state, false).hash,
+    history: RoundMachine.readHistory(state.memory.rounds),
+    streak: state.memory.streak,
+    editedAgoMs: state.lastUpdateAt === null ? Number.POSITIVE_INFINITY : state.measuredAt - state.lastUpdateAt,
+    stallRounds: state.rules.stallRounds,
+  })
 }
 
 function afterSettle(state: Loaded, compile: CompileMachine.CompileError | null): Step {
@@ -221,7 +243,7 @@ function confirmed(state: Measures, edited: boolean): Step {
   return {state: {...state, step: 'decoding'}, effects: [{type: 'decode', image: state.image, shot: state.first.image}]}
 }
 
-function buildTree(state: Measures, revote: boolean): IdTreeMachine.IdTree {
+function buildTree(state: Measuring, revote: boolean): IdTreeMachine.IdTree {
   return IdTreeMachine.buildIdTree({
     live: state.first.root,
     sheets: state.first.sheets,
@@ -274,14 +296,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
   const history = RoundMachine.readHistory(memory.rounds)
   const roundNumber = memory.rounds.length + 1
   const built = buildTree(state, false)
-  const exit = RoundMachine.earlyExit({
-    measured: first,
-    hash: built.hash,
-    history,
-    streak: memory.streak,
-    editedAgoMs: rules.settleWait,
-    stallRounds: rules.stallRounds,
-  })
+  const exit = readExit(state)
   if (exit.type !== 'continue') {
     const settled = RoundMachine.exitOutcome({
       exit,

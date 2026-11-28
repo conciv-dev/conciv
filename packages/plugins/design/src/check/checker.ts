@@ -196,11 +196,17 @@ export const checkerLayer = (input: {
               yield* untilQuiet({startedAt, quiet: effect.quiet, wait: effect.wait})
               const compile = yield* SubscriptionRef.get(input.compile.state)
               if (compile.updates !== before) yield* page.settle(sessionId, effect.quiet)
-              return eventResult({type: 'settled', compile: compile.failed, updates: compile.updates})
+              return eventResult({
+                type: 'settled',
+                compile: compile.failed,
+                updates: compile.updates,
+                lastUpdateAt: compile.lastUpdateAt,
+              })
             })
           case 'measure':
-            return Effect.map(Effect.all([page.measure(sessionId, effect.input), sources]), ([measured, found]) =>
-              eventResult({type: 'measured', measured, sources: found}),
+            return Effect.map(
+              Effect.all([page.measure(sessionId, effect.input), sources, Clock.currentTimeMillis]),
+              ([measured, found, at]) => eventResult({type: 'measured', measured, sources: found, at}),
             )
           case 'measure.widths':
             return Effect.map(

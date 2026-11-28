@@ -8,6 +8,7 @@ import type {Options} from '../options.js'
 import type {CheckStoreShape} from '../store/check-store.js'
 import type {Tolerances} from '../tolerances.js'
 import {DesignDocument} from '../model/document.js'
+import {PagePath} from '../model/live.js'
 import {DocumentMachine} from '../read/document-machine.js'
 import type {DesignReaderShape} from '../read/design-reader.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
@@ -30,8 +31,8 @@ export const DesignGetInput = Schema.Struct({
   frames: Schema.Array(FrameInput)
     .check(Schema.isMinLength(1))
     .annotate({description: 'the frames to read; a responsive set (one page at several widths) is one call'}),
-  route: Schema.optional(Schema.String).annotate({
-    description: 'the page route the frames are built at; design_check measures that route',
+  route: Schema.optional(PagePath).annotate({
+    description: 'the page route the frames are built at, a path such as /pricing; design_check measures that route',
   }),
 })
 

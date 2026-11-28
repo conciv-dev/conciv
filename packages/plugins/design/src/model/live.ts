@@ -118,8 +118,12 @@ export const Measured = Schema.Struct({
 })
 export type Measured = typeof Measured.Type
 
+export const PagePath = Schema.String.check(Schema.isPattern(/^\/(?!\/)/u)).annotate({
+  description: 'a path on the page origin: starts with one /, no scheme or host',
+})
+
 export const MeasureInput = Schema.Struct({
-  route: Schema.String,
+  route: PagePath,
   width: Schema.Finite,
   height: Schema.Finite,
   fresh: Schema.Boolean,
@@ -127,7 +131,7 @@ export const MeasureInput = Schema.Struct({
 export type MeasureInput = typeof MeasureInput.Type
 
 export const ShotsInput = Schema.Struct({
-  route: Schema.String,
+  route: PagePath,
   width: Schema.Finite,
   height: Schema.Finite,
   nodes: Schema.Array(

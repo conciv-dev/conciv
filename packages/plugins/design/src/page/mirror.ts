@@ -1,4 +1,4 @@
-import {Clock, Context, Effect, Layer, Option, Ref, Result} from 'effect'
+import {Clock, Context, Effect, Layer, Option, Ref, Result, Semaphore} from 'effect'
 import type {EvlogError} from 'evlog'
 import {designErrors} from '../errors/errors.js'
 import {MIRROR_ATTRIBUTE, type MeasureInput} from '../model/live.js'
@@ -17,6 +17,7 @@ export interface MirrorShape {
   readonly frozen: <A, E, R>(doc: Document, effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
   readonly settled: (doc: Document) => Effect.Effect<number | null>
   readonly errors: Effect.Effect<readonly RawThrown[]>
+  readonly alone: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 }
 
 export const Mirror = Context.Service<MirrorShape>('@conciv/plugin-design/Mirror')
@@ -34,13 +35,14 @@ export const mirrorLayer = (rules: Tolerances) =>
   Layer.effect(Mirror)(
     Effect.gen(function* () {
       const slot = yield* Ref.make<Slot | null>(null)
+      const lock = yield* Semaphore.make(1)
       const errors = yield* Ref.make<readonly RawThrown[]>([])
-      const record = (error: RawThrown) =>
-        Effect.runSync(Ref.update(errors, (kept) => PageMachine.keptErrors(kept, error)))
-      yield* Effect.acquireRelease(
-        Effect.sync(() => listenErrors(window, record)),
-        (off) => Effect.sync(off),
-      )
+      const record = (error: Thrown) =>
+        Effect.runSync(
+          Effect.flatMap(Clock.currentTimeMillis, (at) =>
+            Ref.update(errors, (kept) => PageMachine.keptErrors(kept, {...error, at})),
+          ),
+        )
       yield* Effect.addFinalizer(() =>
         Effect.flatMap(Ref.get(slot), (current) => Effect.sync(() => current?.frame.parentElement?.remove())),
       )
@@ -119,6 +121,7 @@ export const mirrorLayer = (rules: Tolerances) =>
             return yield* Effect.fail(designErrors.PAGE({detail: `the mirror frame did not load ${input.route}`}))
           }
           const {doc, view} = yield* documentIn(frame)
+          yield* Ref.set(errors, [])
           yield* Effect.sync(() => listenErrors(view, record))
           yield* quiet(doc, view)
           return frame
@@ -183,26 +186,24 @@ export const mirrorLayer = (rules: Tolerances) =>
           )
         })
 
-      return {open, frozen, settled, errors: Ref.get(errors)} satisfies MirrorShape
+      return {open, frozen, settled, errors: Ref.get(errors), alone: lock.withPermits(1)} satisfies MirrorShape
     }),
   )
 
-function listenErrors(target: Window, record: (error: RawThrown) => void): () => void {
+type Thrown = Omit<RawThrown, 'at'>
+
+function listenErrors(target: Window, record: (error: Thrown) => void): void {
   const onError = (event: ErrorEvent) => {
     const cause: unknown = event.error
-    record({message: event.message, stack: cause instanceof Error ? (cause.stack ?? '') : '', at: Date.now()})
+    record({message: event.message, stack: cause instanceof Error ? (cause.stack ?? '') : ''})
   }
   const onRejection = (event: PromiseRejectionEvent) => {
     const reason: unknown = event.reason
     const message = reason instanceof Error ? reason.message : String(reason)
-    record({message, stack: reason instanceof Error ? (reason.stack ?? '') : '', at: Date.now()})
+    record({message, stack: reason instanceof Error ? (reason.stack ?? '') : ''})
   }
   target.addEventListener('error', onError)
   target.addEventListener('unhandledrejection', onRejection)
-  return () => {
-    target.removeEventListener('error', onError)
-    target.removeEventListener('unhandledrejection', onRejection)
-  }
 }
 
 function heldNow(animation: Animation): Held {
