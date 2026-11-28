@@ -48,6 +48,9 @@ catalogs:
     '@lydell/node-pty':
       specifier: ^1.1.0
       version: 1.1.0
+    '@marcbachmann/cel-js':
+      specifier: ^8.0.0
+      version: 8.0.0
     '@modelcontextprotocol/sdk':
       specifier: ^1.32.2
       version: 1.32.2
@@ -3671,6 +3674,12 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      '@effect/sql-sqlite-node':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)
+      '@marcbachmann/cel-js':
+        specifier: 'catalog:'
+        version: 8.0.0
       '@zumer/snapdom':
         specifier: 'catalog:'
         version: 3.3.3
@@ -3683,6 +3692,9 @@ importers:
       diff:
         specifier: 'catalog:'
         version: 9.0.0
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.5(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@electric-sql/pglite@0.3.16)(@libsql/client@0.18.0)(@opentelemetry/api@1.9.1)(effect@4.1.5)(zod@4.6.7)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -8181,6 +8193,11 @@ packages:
   '@mapbox/node-pre-gyp@2.0.3':
     resolution: {integrity: sha512-uwPAhccfFJlsfCxMYTwOdVfOz3xqyj8xYL3zJj8f0pb30tLohnnFPhLuqp4/qoEz8sNxe4SESZedcBojRefIzg==}
     engines: {node: '>=18'}
+    hasBin: true
+
+  '@marcbachmann/cel-js@8.0.0':
+    resolution: {integrity: sha512-oaTrAziGr3zDLFiMt/yLU3nZuRMawyWQB5X1a0I7s9eGy3JYzX9l8ZXXHyMd64nzbeVFZTewuUShwsZQdK6UCA==}
+    engines: {node: '>=20.19.0'}
     hasBin: true
 
   '@mdx-js/mdx@3.1.1':
@@ -23118,6 +23135,8 @@ snapshots:
     transitivePeerDependencies:
       - encoding
       - supports-color
+
+  '@marcbachmann/cel-js@8.0.0': {}
 
   '@mdx-js/mdx@3.1.1':
     dependencies:

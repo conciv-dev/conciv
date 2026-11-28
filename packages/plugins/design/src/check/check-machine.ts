@@ -8,6 +8,7 @@ import {RasterMachine} from '../raster/raster-machine.js'
 import type {FrameCheck, FrameMemory} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {CompileMachine} from './compile-machine.js'
+import {LogMachine} from '../store/log-machine.js'
 import {ExtrasMachine} from './extras-machine.js'
 import {GateMachine} from './gate-machine.js'
 import {IdTreeMachine} from './id-tree-machine.js'
@@ -81,6 +82,7 @@ export type CheckEffect =
   | {readonly type: 'decode'; readonly image: Uint8Array; readonly shot: string}
   | {readonly type: 'compare'; readonly live: Bitmap; readonly design: Bitmap; readonly before: Bitmap | null}
   | {readonly type: 'persist'; readonly frame: string; readonly check: FrameCheck}
+  | {readonly type: 'log'; readonly records: readonly LogMachine.LogRecord[]}
   | {readonly type: 'reply'; readonly outcome: FrameOutcome}
   | {readonly type: 'fail'; readonly reason: 'edited'}
 
@@ -152,7 +154,7 @@ function compileBroken(state: Loaded, compile: CompileMachine.CompileError): Ste
     route: frame.route,
     rules,
   })
-  return finish(frame.key, broken.check, broken.outcome)
+  return finish(state, broken.check, broken.outcome)
 }
 
 function confirmed(state: Measures, edited: boolean): Step {
@@ -174,11 +176,12 @@ function buildTree(state: Measures, revote: boolean): IdTreeMachine.IdTree {
   })
 }
 
-function finish(frame: string, check: FrameCheck, outcome: FrameOutcome): Step {
+function finish(state: Loaded, check: FrameCheck, outcome: FrameOutcome): Step {
   return {
     state: DONE,
     effects: [
-      {type: 'persist', frame, check},
+      {type: 'persist', frame: state.frame.key, check},
+      ...LogMachine.logEffects({before: state.memory.rounds, check, design: state.design}),
       {type: 'reply', outcome},
     ],
   }
@@ -226,7 +229,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
       at: state.at,
       rules,
     })
-    return finish(frame.key, settled.check, settled.outcome)
+    return finish(state, settled.check, settled.outcome)
   }
   const looks = LookMachine.readLooks(design)
   const exact = first.width === design.viewport.width
@@ -260,7 +263,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
   const streak = unsettled === null ? 0 : memory.streak + 1
   if (unsettled !== null && streak < rules.stallRounds)
     return finish(
-      frame.key,
+      state,
       {...memory, streak},
       {
         type: 'unsettled',
@@ -352,7 +355,7 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
   const round: Round = {...draft, verdict: status.verdict, reasons: status.reasons}
   const settled = unsettled === null
   return finish(
-    frame.key,
+    state,
     {
       rounds: [...memory.rounds, round],
       ids: settled ? {...state.built, root: mapped.root} : memory.ids,

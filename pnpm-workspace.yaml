@@ -30,6 +30,7 @@ catalog:
   npm-package-arg: 13.0.2
   pacote: 21.5.1
   '@jridgewell/trace-mapping': 0.3.31
+  '@marcbachmann/cel-js': ^8.0.0
   '@modelcontextprotocol/sdk': ^1.32.2
   '@orpc/client': 2.0.0-beta.53
   '@orpc/contract': 2.0.0-beta.53

@@ -19,10 +19,14 @@ import {Checker, checkerLayer} from './check/checker.js'
 import {designPageLayer} from './check/page.js'
 import {CompileMachine} from './check/compile-machine.js'
 import {pixelLayers} from './raster/raster.js'
+import {Cel, celLayer} from './store/cel.js'
+import {CheckStore, checkStoreLayer} from './store/check-store.js'
+import {designQueryTool} from './tools/design-query.js'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
   const options = yield* readOptions(ctx.options)
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+  const path = yield* Path.Path
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
   const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, FetchHttpClient.layer)))
@@ -45,12 +49,16 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), cache)),
     Layer.provideMerge(api),
   )
+  const store = checkStoreLayer(path.join(ctx.storage.directory, 'store'))
   const checking = checkerLayer({session, compile, rules: tolerances}).pipe(
     Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
+    Layer.provideMerge(store),
   )
-  const services = yield* Layer.build(Layer.merge(reading, checking)).pipe(Effect.provideContext(platform))
+  const services = yield* Layer.build(Layer.mergeAll(reading, checking, celLayer)).pipe(Effect.provideContext(platform))
   const reader = yield* DesignReader.pipe(Effect.provideContext(services))
   const checker = yield* Checker.pipe(Effect.provideContext(services))
+  const checkStore = yield* CheckStore.pipe(Effect.provideContext(services))
+  const cel = yield* Cel.pipe(Effect.provideContext(services))
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'design',
@@ -59,6 +67,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     })
     editor.add(designGetTool({reader, session}))
     designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
+    editor.add(designQueryTool({store: checkStore, cel}))
   })
   const keys: KeyMap = new Map()
   const root = ctx.location.directory

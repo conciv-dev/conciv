@@ -4,6 +4,7 @@ import type * as Session from '@conciv/protocol/schema/session'
 import {designErrors} from '../errors/errors.js'
 import type {MachineDriver} from '../machine-driver.js'
 import {DesignCache} from '../read/design-cache.js'
+import {CheckStore} from '../store/check-store.js'
 import {Png, PixelMasks, PixelScore} from '../raster/raster.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
@@ -45,6 +46,7 @@ export const checkerLayer = (input: {
       const png = yield* Png
       const score = yield* PixelScore
       const masks = yield* PixelMasks
+      const store = yield* CheckStore
       const locks = yield* Cache.make({
         capacity: Number.MAX_SAFE_INTEGER,
         lookup: (_setKey: string) => Semaphore.make(1),
@@ -114,6 +116,13 @@ export const checkerLayer = (input: {
           case 'persist':
             return Effect.as(
               session.dispatch({type: 'frame.checked', sessionId, setKey, frame: effect.frame, check: effect.check}),
+              NONE,
+            )
+          case 'log':
+            return Effect.as(
+              Effect.flatMap(Clock.currentTimeMillis, (at) =>
+                store.write({session: sessionId, frames: setKey, at, records: effect.records}),
+              ),
               NONE,
             )
           case 'reply':

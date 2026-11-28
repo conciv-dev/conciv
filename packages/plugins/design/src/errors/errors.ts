@@ -76,6 +76,15 @@ export const designErrors = defineErrorCatalog('design', {
     status: 500,
     message: ({detail}: {detail: string}) => `the design store failed: ${detail}`,
   },
+  CEL_PARSE: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression does not parse: ${detail}`,
+    fix: 'Write a CEL expression over the source fields, e.g. round == 3 && magnitude == "much".',
+  },
+  CEL_EVAL: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression failed on a row: ${detail}`,
+  },
   RASTER: {
     status: 500,
     message: ({detail}: {detail: string}) => `an image could not be read: ${detail}`,
