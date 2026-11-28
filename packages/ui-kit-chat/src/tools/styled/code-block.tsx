@@ -1,4 +1,5 @@
 import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
+import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
@@ -23,8 +24,18 @@ const CodeView = lazy(() => loadCodeDiffView().then((view) => ({default: view.Co
 
 const FileDiffView = lazy(() => loadCodeDiffView().then((view) => ({default: view.FileDiffView})))
 
+export function preloadCodeViews(): void {
+  void CodeView.preload()
+  void FileDiffView.preload()
+}
+
 function PlainCode(props: {class: string; text: string}): JSX.Element {
-  return <pre class={`${props.class} whitespace-pre-wrap`}>{props.text}</pre>
+  const plainText = useContext(PlainTextFallbackContext)
+  return (
+    <Show when={plainText}>
+      <pre class={`${props.class} whitespace-pre-wrap`}>{props.text}</pre>
+    </Show>
+  )
 }
 
 export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line-soft rounded-chat-sm'
