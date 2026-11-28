@@ -60,11 +60,19 @@ function reportRouteChanges(report: () => void, signal: AbortSignal) {
   navigation.addEventListener('currententrychange', report, {signal})
 }
 
+const DOCUMENT_FOCUS_EVENTS = ['focusin', 'focusout']
+
 export function reportBrowserTabChanges(report: () => void, signal: AbortSignal) {
   TAB_EVENTS.forEach((type) => window.addEventListener(type, report, {signal}))
   document.addEventListener('visibilitychange', report, {signal})
   reportRouteChanges(report, signal)
-  const last = {title: document.title}
+  const last = {title: document.title, focused: document.hasFocus()}
+  const reportFocusChange = () => {
+    if (document.hasFocus() === last.focused) return
+    last.focused = document.hasFocus()
+    report()
+  }
+  DOCUMENT_FOCUS_EVENTS.forEach((type) => document.addEventListener(type, reportFocusChange, {signal}))
   const titles = new MutationObserver(() => {
     if (document.title === last.title) return
     last.title = document.title
