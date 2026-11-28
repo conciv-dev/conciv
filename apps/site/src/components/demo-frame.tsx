@@ -39,13 +39,13 @@ function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
 
 function DemoStages({stages, stage}: {stages: readonly string[]; stage: number}) {
   return (
-    <Breadcrumb aria-label="Steps">
+    <Breadcrumb aria-label="Steps" className="sm:shrink-0">
       <BreadcrumbList className={cn(LABEL, 'gap-x-2 gap-y-1')}>
         {stages.map((label, index) => {
           const state = readStage(index, stage)
           return (
             <Fragment key={index}>
-              {index > 0 && <BreadcrumbSeparator />}
+              {index > 0 && <BreadcrumbSeparator className="flex items-center text-muted-foreground" />}
               <BreadcrumbItem>
                 <span
                   aria-current={state === 'current' ? 'step' : undefined}
@@ -109,11 +109,11 @@ export function DemoFrame({
       size="sm"
       role="figure"
       aria-label={title}
-      className={cn('not-prose my-8 gap-0 py-0', className)}
+      className={cn('not-prose my-8 gap-0 rounded-xl border bg-fd-card py-0 ring-0', className)}
     >
-      <CardHeader className="flex items-center gap-2 border-b py-2">
+      <CardHeader className="flex h-12 items-center gap-2.5 border-b ps-4 pe-3 [.border-b]:pb-0">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <CardTitle className="shrink-0">{title}</CardTitle>
+        <CardTitle className="shrink-0 font-sans text-sm leading-none font-medium">{title}</CardTitle>
         <span
           aria-live="polite"
           className={cn(
@@ -154,7 +154,7 @@ export function DemoFrame({
       </CardHeader>
       <CardContent className="px-0">{children}</CardContent>
       {stages !== undefined && (
-        <CardFooter className="gap-3 py-2.5">
+        <CardFooter className="min-h-11 gap-4 bg-transparent px-4 py-2">
           <DemoStages stages={stages} stage={stage} />
           {caption !== undefined && (
             <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground max-sm:hidden">{caption}</span>

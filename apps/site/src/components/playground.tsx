@@ -113,7 +113,7 @@ function readFrame(script: PlaygroundScriptId, state: PlaygroundState) {
   return {
     status: describeProgress(state),
     done: progress?.ended === true,
-    started: progress !== undefined && !progress.ended,
+    started: progress !== undefined,
     counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
     stages,
     caption: playgroundScripts[script].caption,
