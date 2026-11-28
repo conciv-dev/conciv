@@ -71,6 +71,11 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design', {
     message: ({frames}: {frames: string}) => `design_get has not read ${frames} in this session`,
     fix: 'Call design_get with these frames first, then design_check.',
   },
+  NO_PAGE: {
+    status: 409,
+    message: 'no page is open in this session, so the design check cannot measure it',
+    fix: 'Ask the user to open the page with the conciv panel and wait for it to connect, then call design_check again.',
+  },
   PAGE: {
     status: 502,
     message: ({detail}: {detail: string}) => detail,

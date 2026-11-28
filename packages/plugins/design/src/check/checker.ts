@@ -290,7 +290,11 @@ export const checkerLayer = (input: {
           const next = CheckMachine.readResults(results)
           if (next.type === 'reply') return next.outcome
           if (next.type === 'stuck')
-            return yield* Effect.fail(designErrors.PAGE({detail: 'the check stopped without a reply'}))
+            return yield* Effect.fail(
+              designErrors.PAGE({
+                detail: `the check stopped without a reply at ${step.state.step} after ${step.effects.map((each) => each.type).join(', ') || 'no effect'}`,
+              }),
+            )
           return yield* runFrame(sessionId, setKey, CheckMachine.checkTransition(step.state, next.event))
         })
 

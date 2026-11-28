@@ -137,7 +137,7 @@ export type Step = Transition<CheckState, CheckEffect>
 const DONE: CheckState = {step: 'done'}
 
 export function start(input: Ctx): Step {
-  return {state: {step: 'loading', ...input}, effects: [{type: 'load', designId: input.frame.designId}]}
+  return {state: {...input, step: 'loading'}, effects: [{type: 'load', designId: input.frame.designId}]}
 }
 
 export function variantWidths(frames: readonly FrameMemory[]): readonly number[] {
@@ -150,7 +150,7 @@ export function routed(frames: readonly FrameMemory[]): boolean {
 
 function settle(loaded: Loaded): Step {
   return {
-    state: {step: 'settling', ...loaded},
+    state: {...loaded, step: 'settling'},
     effects: [{type: 'settle', quiet: loaded.rules.settleQuiet, wait: loaded.rules.settleWait}],
   }
 }
