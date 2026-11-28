@@ -11,19 +11,53 @@ export type CompileError = {
   readonly column: number | null
 }
 
-export type CompileState = {readonly failed: CompileError | null; readonly sourceFile: string | null}
+export type CompileState = {
+  readonly failed: CompileError | null
+  readonly updates: number
+  readonly lastUpdateAt: number | null
+}
 
-export type CompileEvent = {readonly type: 'diagnostic'; readonly diagnostic: Bundler.Diagnostic; readonly cwd: string}
+export type CompileEvent =
+  | {
+      readonly type: 'diagnostic'
+      readonly diagnostic: Bundler.Diagnostic
+      readonly cwd: string
+      readonly at: number
+    }
+  | {readonly type: 'status'; readonly status: Bundler.Status}
 
-export const initialCompile: CompileState = {failed: null, sourceFile: null}
+export const initialCompile: CompileState = {failed: null, updates: 0, lastUpdateAt: null}
+
+export type SettleStep = {readonly type: 'quiet'} | {readonly type: 'wait'; readonly ms: number}
+
+export function settleStep(input: {
+  readonly lastUpdateAt: number | null
+  readonly now: number
+  readonly startedAt: number
+  readonly quiet: number
+  readonly wait: number
+}): SettleStep {
+  const quietFor = input.lastUpdateAt === null ? Number.POSITIVE_INFINITY : input.now - input.lastUpdateAt
+  if (quietFor >= input.quiet) return {type: 'quiet'}
+  const left = input.startedAt + input.quiet + input.wait - input.now
+  if (left <= 0) return {type: 'quiet'}
+  return {type: 'wait', ms: Math.min(input.quiet - quietFor, left)}
+}
 
 export function compileTransition(state: CompileState, event: CompileEvent): Transition<CompileState, never> {
+  if (event.type === 'status')
+    return {state: event.status === 'connected' ? {...state, failed: null} : state, effects: []}
   const {diagnostic} = event
   if (diagnostic.kind === 'build-error')
-    return {state: {failed: compileError(diagnostic, event.cwd), sourceFile: sourcePath(diagnostic.file)}, effects: []}
-  if (diagnostic.kind !== 'hmr-update' || state.failed === null) return {state, effects: []}
-  const fixed = state.sourceFile === null || sourcePath(diagnostic.file) === state.sourceFile
-  return {state: fixed ? initialCompile : state, effects: []}
+    return {
+      state: {...state, failed: compileError(diagnostic, event.cwd)},
+      effects: [],
+    }
+  if (diagnostic.kind !== 'hmr-update') return {state, effects: []}
+  return {
+    state: {...state, updates: state.updates + 1, lastUpdateAt: event.at, failed: null},
+    effects: [],
+  }
 }
 
 function sourcePath(file: string | null): string | null {

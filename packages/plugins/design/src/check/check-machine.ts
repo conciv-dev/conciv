@@ -45,6 +45,7 @@ type Loaded = Ctx & {
   readonly image: Uint8Array
   readonly catalogData: CatalogRoundMachine.CatalogData
   readonly attempt: number
+  readonly updates: number
 }
 
 type Measuring = Loaded & {readonly first: Measured; readonly widths: readonly Width[]}
@@ -97,21 +98,21 @@ export type CheckEvent =
       readonly catalog: CatalogRoundMachine.CatalogData
     }
   | {readonly type: 'resolved'; readonly resolved: Readonly<Record<string, boolean>>}
-  | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null}
+  | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null; readonly updates: number}
   | {readonly type: 'measured'; readonly measured: Measured; readonly sources: Sources}
   | {
       readonly type: 'widths.measured'
       readonly others: readonly {readonly width: number; readonly measured: Measured}[]
       readonly sources: Sources
     }
-  | {readonly type: 'confirmed'; readonly edited: boolean}
+  | {readonly type: 'confirmed'; readonly updates: number}
   | {readonly type: 'decoded'; readonly design: Bitmap; readonly live: Bitmap}
   | {readonly type: 'image'; readonly event: ImageMachine.ImageEvent}
   | {readonly type: 'compared'; readonly pixels: Compared; readonly changed: Compared | null}
 
 export type CheckEffect =
   | {readonly type: 'load'; readonly key: string}
-  | {readonly type: 'settle'; readonly timeout: number}
+  | {readonly type: 'settle'; readonly quiet: number; readonly wait: number}
   | {readonly type: 'measure'; readonly input: MeasureInput}
   | {readonly type: 'measure.widths'; readonly inputs: readonly MeasureInput[]}
   | {readonly type: 'confirm'}
@@ -143,7 +144,7 @@ export function routed(frames: readonly FrameMemory[]): boolean {
 function settle(loaded: Loaded): Step {
   return {
     state: {step: 'settling', ...loaded},
-    effects: [{type: 'settle', timeout: loaded.rules.settleQuiet + loaded.rules.settleWait}],
+    effects: [{type: 'settle', quiet: loaded.rules.settleQuiet, wait: loaded.rules.settleWait}],
   }
 }
 
@@ -153,8 +154,16 @@ function route(ctx: Ctx): string {
 
 export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'loading' && event.type === 'loaded')
-    return settle({...state, design: event.design, image: event.image, catalogData: event.catalog, attempt: 1})
-  if (state.step === 'settling' && event.type === 'settled') return afterSettle(state, event.compile)
+    return settle({
+      ...state,
+      design: event.design,
+      image: event.image,
+      catalogData: event.catalog,
+      attempt: 1,
+      updates: 0,
+    })
+  if (state.step === 'settling' && event.type === 'settled')
+    return afterSettle({...state, updates: event.updates}, event.compile)
   if (state.step === 'measuring' && event.type === 'measured')
     return measuredFirst(state, sourced(event.measured, event.sources))
   if (state.step === 'widths' && event.type === 'widths.measured') {
@@ -165,7 +174,8 @@ export function checkTransition(state: CheckState, event: CheckEvent): Step {
 }
 
 function laterTransition(state: CheckState, event: CheckEvent): Step {
-  if (state.step === 'confirming' && event.type === 'confirmed') return confirmed(state, event.edited)
+  if (state.step === 'confirming' && event.type === 'confirmed')
+    return confirmed(state, event.updates !== state.updates)
   if (state.step === 'decoding' && event.type === 'decoded') return decoded(state, event.design, event.live)
   if (state.step === 'imaging' && event.type === 'image')
     return imaging(state, ImageMachine.imageTransition(state.pictures, event.event))

@@ -1,4 +1,4 @@
-import {Cache, Clock, Context, Effect, Layer, Ref, Schema, Semaphore, SubscriptionRef} from 'effect'
+import {Cache, Clock, Context, Duration, Effect, Layer, Ref, Schema, Semaphore, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Session from '@conciv/protocol/schema/session'
 import {StampMachine} from '../com/stamp-machine.js'
@@ -14,7 +14,7 @@ import {CatalogRoundMachine} from '../catalog/catalog-round-machine.js'
 import {ComponentRowsMachine} from '../catalog/component-rows-machine.js'
 import {CheckMachine} from './check-machine.js'
 import type {ImageMachine} from './image-machine.js'
-import type {CompileMachine} from './compile-machine.js'
+import {CompileMachine} from './compile-machine.js'
 import {DesignPage} from './page.js'
 
 type Driver = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Event, DesignSessionMachine.Effect>
@@ -68,6 +68,24 @@ export const checkerLayer = (input: {
             return yield* Effect.fail(designErrors.NOT_READ({frames: gate.missing.join(', ')}))
           return gate
         })
+
+      const untilQuiet = (window: {
+        readonly startedAt: number
+        readonly quiet: number
+        readonly wait: number
+      }): Effect.Effect<void> =>
+        Effect.flatMap(
+          Effect.all([Clock.currentTimeMillis, SubscriptionRef.get(input.compile.state)]),
+          ([now, compile]) => {
+            const step = CompileMachine.settleStep({...window, now, lastUpdateAt: compile.lastUpdateAt})
+            return step.type === 'quiet'
+              ? Effect.void
+              : Effect.andThen(
+                  Effect.sleep(Duration.millis(step.ms)),
+                  Effect.suspend(() => untilQuiet(window)),
+                )
+          },
+        )
 
       const loadDesign = (key: string) =>
         Effect.flatMap(cache.get(key), (found) =>
@@ -172,11 +190,14 @@ export const checkerLayer = (input: {
               (found) => eventResult({type: 'resolved', resolved: Object.fromEntries(found)}),
             )
           case 'settle':
-            return Effect.andThen(page.settle(sessionId, effect.timeout), () =>
-              Effect.map(SubscriptionRef.get(input.compile.state), (compile) =>
-                eventResult({type: 'settled', compile: compile.failed}),
-              ),
-            )
+            return Effect.gen(function* () {
+              const startedAt = yield* Clock.currentTimeMillis
+              const before = (yield* SubscriptionRef.get(input.compile.state)).updates
+              yield* untilQuiet({startedAt, quiet: effect.quiet, wait: effect.wait})
+              const compile = yield* SubscriptionRef.get(input.compile.state)
+              if (compile.updates !== before) yield* page.settle(sessionId, effect.quiet)
+              return eventResult({type: 'settled', compile: compile.failed, updates: compile.updates})
+            })
           case 'measure':
             return Effect.map(Effect.all([page.measure(sessionId, effect.input), sources]), ([measured, found]) =>
               eventResult({type: 'measured', measured, sources: found}),
@@ -192,8 +213,8 @@ export const checkerLayer = (input: {
               ([others, found]) => eventResult({type: 'widths.measured', others, sources: found}),
             )
           case 'confirm':
-            return Effect.map(page.settle(sessionId, 1), (after) =>
-              eventResult({type: 'confirmed', edited: after.applied}),
+            return Effect.map(SubscriptionRef.get(input.compile.state), (compile) =>
+              eventResult({type: 'confirmed', updates: compile.updates}),
             )
           case 'decode':
             return Effect.map(Effect.all([png.decode(effect.image), decodeShot(effect.shot)]), ([design, live]) =>

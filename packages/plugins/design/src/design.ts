@@ -1,4 +1,4 @@
-import {Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
+import {Clock, Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
 import type {HttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
@@ -49,8 +49,14 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   })
   yield* ctx.event.subscribe({types: ['bundler.diagnostic']}).pipe(
     Stream.runForEach((event) =>
-      compile.dispatch({type: 'diagnostic', diagnostic: event.data.diagnostic, cwd: ctx.location.directory}),
+      Effect.flatMap(Clock.currentTimeMillis, (at) =>
+        compile.dispatch({type: 'diagnostic', diagnostic: event.data.diagnostic, cwd: ctx.location.directory, at}),
+      ),
     ),
+    Effect.forkScoped({startImmediately: true}),
+  )
+  yield* ctx.event.subscribe({types: ['bundler.status']}).pipe(
+    Stream.runForEach((event) => compile.dispatch({type: 'status', status: event.data.status})),
     Effect.forkScoped({startImmediately: true}),
   )
   const cache = designCacheLayer(ctx.storage)
