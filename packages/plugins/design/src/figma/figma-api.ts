@@ -1,5 +1,5 @@
 import {Context, Effect, Layer, Redacted, Schema} from 'effect'
-import {HttpClient, type HttpClientResponse} from 'effect/http'
+import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import type {EvlogError} from 'evlog'
 import {designErrors} from '../errors/errors.js'
 import {readRefusal, type FigmaLink} from './link-machine.js'
@@ -14,6 +14,7 @@ import {
 
 const FIGMA_API = 'https://api.figma.com/v1'
 const URI_TOO_LONG = 414
+const TOKEN_HEADER = 'x-figma-token'
 
 export interface FigmaKeyShape {
   readonly read: Effect.Effect<Redacted.Redacted<string> | null, EvlogError>
@@ -66,10 +67,14 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const secret = yield* token
       const response = yield* client
-        .get(`${FIGMA_API}${path}`, {headers: {'X-Figma-Token': Redacted.value(secret)}})
+        .get(`${FIGMA_API}${path}`, {headers: {[TOKEN_HEADER]: Redacted.value(secret)}})
         .pipe(
+          Effect.provideServiceEffect(
+            Headers.CurrentRedactedNames,
+            Effect.map(Effect.service(Headers.CurrentRedactedNames), (names) => [...names, TOKEN_HEADER]),
+          ),
           Effect.mapError((cause) =>
-            designErrors.FIGMA_REQUEST({detail: `Figma did not answer for ${link.nodeId}`, cause}),
+            designErrors.FIGMA_REQUEST({detail: `Figma did not answer for ${link.nodeId}: ${cause.reason._tag}`}),
           ),
         )
       if (response.status === URI_TOO_LONG || (response.status >= 200 && response.status < 300)) return response
