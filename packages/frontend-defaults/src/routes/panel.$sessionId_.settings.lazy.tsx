@@ -42,6 +42,15 @@ type BuiltinTab = TabFace & {id: SettingsTabId}
 
 type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
 
+const SECTION_ROUTE_IDS = [
+  '/panel/$sessionId_/settings/general',
+  '/panel/$sessionId_/settings/shortcuts',
+  '/panel/$sessionId_/settings/plugins/',
+  '/panel/$sessionId_/settings/plugins/$page',
+  '/panel/$sessionId_/settings/advanced',
+  '/panel/$sessionId_/settings/advanced/reset',
+] as const
+
 const MAIN_TABS: BuiltinTab[] = [
   {id: 'general', label: 'General', icon: 'sliders-horizontal'},
   {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard'},
@@ -65,6 +74,7 @@ function SettingsLayout(): JSX.Element {
   const navigate = Route.useNavigate()
   const matchRoute = useMatchRoute()
   const router = useRouter()
+  for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
   const search = Route.useSearch()
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
