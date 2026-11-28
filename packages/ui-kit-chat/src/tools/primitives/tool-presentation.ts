@@ -1,7 +1,5 @@
-import type {FileOptions} from '@conciv/solid-diffs'
 import type {ToolResultPart} from '@conciv/types/chat-message-types'
 import type {StatusDotTone} from '@conciv/ui-kit-system'
-import {codeTheme} from '../../theme/code-theme.js'
 import type {ToolStatus} from './tool-status.js'
 
 export type CardPhase = 'running' | 'done'
@@ -30,16 +28,6 @@ export const DANGER_TEXT_CLASS =
 
 export const FILE_HEADER_CSS =
   '[data-diffs-header=default]{box-sizing:border-box;block-size:2rem;min-height:0;padding-inline:0.75rem 0.25rem;background-color:var(--chat-fill);border-block-end:1px solid var(--chat-line-soft);color:var(--chat-text-2);font-size:var(--chat-text-xs);font-family:var(--chat-mono)}[data-diffs-header]~[data-file] [data-code],[data-diffs-header]~[data-diff] [data-code]{padding-top:var(--diffs-gap-block,var(--diffs-gap-fallback))}'
-
-export function codeContentOptions(view: {wrap: boolean; lineNumbers: boolean}): FileOptions<undefined, undefined> {
-  return {
-    theme: codeTheme(),
-    themeType: 'system',
-    disableFileHeader: true,
-    disableLineNumbers: !view.lineNumbers,
-    overflow: view.wrap ? 'wrap' : 'scroll',
-  }
-}
 
 export function displayValue(value: unknown): string {
   if (typeof value === 'string') return value

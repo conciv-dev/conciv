@@ -9,6 +9,7 @@ Themed tool-call cards and building blocks: the generic tool card and fallback, 
 - `tool-card.tsx`, `card-shell.tsx`, `card-chrome.tsx`, `card-headline.tsx`: the tool card and its shell; a card renders in full or embedded layout (`useEmbeddedCard`).
 - `tool-fallback.tsx`, `generic-tool-headline.ts`, `meta-tool-card.tsx`, `tool-call-card.tsx`, `tool-error-card.tsx`: the cards for a call no tool card draws, a meta tool, and a trace row.
 - `chip.tsx`, `code-block.tsx`, `json-tree.tsx`, `shaped-content.tsx`, `error-block.tsx`, `result-image.tsx`, `inline-row.tsx`, `note-row.tsx`, `action-row.tsx`, `collapsible-section.tsx`, `tool-icon.tsx`, `tool-display.tsx`: the pieces cards are built from.
+- `code-block.tsx` draws code and diffs through `code-diff-view.tsx` (the only module here that imports `@conciv/solid-diffs` components), loaded with `lazy()` behind a Suspense that shows the plain code until it loads, so a card with a code block does not load the diff renderer with the page.
 - `collapsible-card.tsx`: kit-internal.
 
 ## Invariants

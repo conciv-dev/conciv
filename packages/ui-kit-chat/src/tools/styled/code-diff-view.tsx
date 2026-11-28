@@ -1,0 +1,53 @@
+import type {JSX} from 'solid-js'
+import {SolidCodeBlock, SolidFileDiff, type FileDiffOptions, type FileOptions} from '@conciv/solid-diffs'
+import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
+import {codeTheme} from '../../theme/code-theme.js'
+
+type CodeFile = {name: string; lang?: string; contents: string}
+
+function codeOptions(view: {wrap: boolean; lineNumbers: boolean}): FileOptions<undefined, undefined> {
+  return {
+    theme: codeTheme(),
+    themeType: 'system',
+    disableFileHeader: true,
+    disableLineNumbers: !view.lineNumbers,
+    overflow: view.wrap ? 'wrap' : 'scroll',
+  }
+}
+
+function diffOptions(): FileDiffOptions<undefined, undefined> {
+  return {
+    theme: codeTheme(),
+    themeType: 'system',
+    diffStyle: 'unified',
+    overflow: 'wrap',
+    unsafeCSS: FILE_HEADER_CSS,
+  }
+}
+
+export function CodeView(props: {class: string; file: CodeFile; wrap: boolean; lineNumbers: boolean}): JSX.Element {
+  return (
+    <SolidCodeBlock
+      class={props.class}
+      options={codeOptions({wrap: props.wrap, lineNumbers: props.lineNumbers})}
+      file={props.file}
+    />
+  )
+}
+
+export function FileDiffView(props: {
+  class: string
+  oldFile: CodeFile
+  newFile: CodeFile
+  headerMetadata: JSX.Element
+}): JSX.Element {
+  return (
+    <SolidFileDiff
+      class={props.class}
+      options={diffOptions()}
+      oldFile={props.oldFile}
+      newFile={props.newFile}
+      headerMetadata={props.headerMetadata}
+    />
+  )
+}
