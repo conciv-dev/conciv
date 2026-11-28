@@ -52,6 +52,15 @@ function writeModels(harness: Harness) {
   return readModels(harness).length > 0 ? 'its own list' : 'read from the CLI'
 }
 
+function writeOtherCli(harness: Harness) {
+  if (harness.bin === harness.id) return []
+  return [
+    <Fragment key={harness.id}>
+      , except {harness.name}, which runs <code>{harness.bin}</code>
+    </Fragment>,
+  ]
+}
+
 function writeModelList(harness: Harness) {
   const models = readModels(harness)
   if (models.length === 0) return []
@@ -78,29 +87,16 @@ export function HarnessTable() {
             <tr>
               <th />
               {harnessList.map((harness) => (
-                <th key={harness.id}>{harness.name}</th>
+                <th key={harness.id}>
+                  <span className="flex flex-col items-center gap-1.5">
+                    {harness.name}
+                    <code className="font-normal">{harness.id}</code>
+                  </span>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                <code>harness</code>
-              </td>
-              {harnessList.map((harness) => (
-                <td key={harness.id}>
-                  <code>{harness.id}</code>
-                </td>
-              ))}
-            </tr>
-            <tr>
-              <td>CLI on your PATH</td>
-              {harnessList.map((harness) => (
-                <td key={harness.id}>
-                  <code>{harness.bin}</code>
-                </td>
-              ))}
-            </tr>
             <tr>
               <td>Models in the menu</td>
               {harnessList.map((harness) => (
@@ -124,6 +120,10 @@ export function HarnessTable() {
           </tbody>
         </Table>
       </ComparisonTable>
+      <p>
+        The second line of each heading is its <code>harness</code> value. Each one runs the CLI of the same name
+        {harnessList.flatMap(writeOtherCli)}.
+      </p>
       {harnessList.flatMap(writeModelList)}
     </>
   )

@@ -56,6 +56,7 @@ export function createPlaygroundRuns() {
     if (state.paused) return
     started = true
     tell(id, {command: 'start', speed: state.speed})
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mountNext()
   }
   const swap = (): void => {
     const next = upcoming()
@@ -99,7 +100,7 @@ export function createPlaygroundRuns() {
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (current()?.id !== id || state.fading) return
     set({progress})
-    if (!progress.ended || upcoming() !== undefined) return
+    if (!progress.ended || hold.armed) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     resetHold(true, false)
     mountNext()

@@ -10,6 +10,9 @@ import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
 
+export const FRAME_BUTTON =
+  'text-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground dark:hover:bg-fd-accent dark:hover:text-fd-accent-foreground'
+
 type DemoFrameProps = {
   readonly title: string
   readonly icon: LucideIcon
@@ -135,6 +138,7 @@ export function DemoFrame({
           <Button
             variant="ghost"
             size="icon-xs"
+            className={FRAME_BUTTON}
             aria-label={sequence.paused ? 'Play animation' : 'Pause animation'}
             disabled={!sequence.started}
             onClick={sequence.toggle}
@@ -144,6 +148,7 @@ export function DemoFrame({
           <Button
             variant="ghost"
             size="icon-xs"
+            className={FRAME_BUTTON}
             aria-label="Restart animation"
             disabled={!sequence.started}
             onClick={sequence.restart}
