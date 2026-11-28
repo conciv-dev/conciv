@@ -1,4 +1,5 @@
 export * as DesignSessionMachine from './session-machine.js'
+import {omit} from 'es-toolkit'
 import type {Round} from '../model/check.js'
 import type {IdTree, Mapping} from '../check/id-tree-machine.js'
 import type {Bitmap} from '../raster/raster-machine.js'
@@ -45,6 +46,7 @@ export type Event =
       readonly check: FrameCheck
     }
   | {readonly type: 'set.opened'; readonly sessionId: string; readonly setKey: string; readonly memory: SetMemory}
+  | {readonly type: 'ended'; readonly sessionId: string}
 
 export type Effect = {readonly type: 'restarted'; readonly setKeys: readonly string[]}
 
@@ -75,6 +77,7 @@ function withSession(state: State, sessionId: string, memory: SessionMemory): St
 }
 
 export function transition(state: State, event: Event): Transition<State, Effect> {
+  if (event.type === 'ended') return {state: {sessions: omit(state.sessions, [event.sessionId])}, effects: []}
   const memory = session(state, event.sessionId)
   if (event.type === 'read') {
     const frames = {...memory.frames, ...Object.fromEntries(event.frames.map((frame) => [frame.key, frame]))}

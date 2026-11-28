@@ -229,7 +229,7 @@ function compileBroken(state: Loaded, compile: CompileMachine.CompileError): Ste
     memory,
     frame,
     design,
-    roundNumber: memory.rounds.length + 1,
+    roundNumber: RoundMachine.nextRound(memory.rounds),
     at: state.at,
     route: frame.route,
     rules,
@@ -266,7 +266,11 @@ function finish(
   return {
     state: DONE,
     effects: [
-      {type: 'persist', frame: state.frame.key, check},
+      {
+        type: 'persist',
+        frame: state.frame.key,
+        check: {...check, rounds: RoundMachine.keptRounds(check.rounds, state.rules.keptRounds)},
+      },
       ...(related.length === 0 ? [] : [{type: 'log' as const, records: related}]),
       ...LogMachine.logEffects({before: state.memory.rounds, check, design: state.design, imageMismatch}),
       {type: 'reply', outcome},
@@ -295,7 +299,7 @@ export function readResults(results: readonly Result[]): Next {
 function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Step {
   const {first, memory, frame, design, rules} = state
   const history = RoundMachine.readHistory(memory.rounds)
-  const roundNumber = memory.rounds.length + 1
+  const roundNumber = RoundMachine.nextRound(memory.rounds)
   const built = buildTree(state, false)
   const exit = readExit(state)
   if (exit.type !== 'continue') {
@@ -415,7 +419,7 @@ function imaging(state: Gated, step: ImageMachine.ImageStep): Step {
       reads: state.mapped.reads,
       setKey: state.setKey,
       frame: state.frame.key,
-      round: state.memory.rounds.length + 1,
+      round: RoundMachine.nextRound(state.memory.rounds),
       settled: state.unsettled === null,
       rules: state.rules,
     })
@@ -457,7 +461,7 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
     scheme: first.scheme,
   })
   const assembled = RoundMachine.assemble({
-    round: memory.rounds.length + 1,
+    round: RoundMachine.nextRound(memory.rounds),
     frame: frame.key,
     width: first.width,
     gateRows: named.gateRows,

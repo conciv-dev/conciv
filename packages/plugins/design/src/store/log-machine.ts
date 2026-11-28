@@ -33,13 +33,13 @@ export function logEffects(input: {
   readonly imageMismatch: Readonly<Record<string, number>>
 }): {readonly type: 'log'; readonly records: readonly LogRecord[]}[] {
   const {before, check, design} = input
-  const round = check.rounds.length > before.length ? check.rounds.at(-1) : undefined
-  if (round === undefined) return []
+  const round = check.rounds.at(-1)
+  if (round === undefined || round.round === before.at(-1)?.round) return []
   const records = roundRecords({
     round,
     design,
     mapping: check.mapping,
-    firstRound: before.length === 0,
+    firstRound: round.round === 1,
     imageMismatch: input.imageMismatch,
   })
   return [{type: 'log', records}]

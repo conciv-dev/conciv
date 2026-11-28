@@ -26,6 +26,16 @@ export type History = {
   readonly settled: Round | undefined
 }
 
+export function nextRound(rounds: readonly Round[]): number {
+  return (rounds.at(-1)?.round ?? 0) + 1
+}
+
+export function keptRounds(rounds: readonly Round[], limit: number): readonly Round[] {
+  const recent = rounds.slice(-limit)
+  const settled = rounds.findLast((round) => round.broken === null && round.unsettled === null)
+  return settled === undefined || recent.includes(settled) ? recent : [settled, ...recent]
+}
+
 export function readHistory(rounds: readonly Round[]): History {
   const measured = rounds.filter((round) => round.broken === null)
   return {

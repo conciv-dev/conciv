@@ -24,6 +24,7 @@ export type CheckOutcome = {readonly frames: readonly CheckMachine.FrameOutcome[
 export interface CheckerShape {
   readonly check: (sessionId: Session.Id, frames: readonly string[]) => Effect.Effect<CheckOutcome, EvlogError>
   readonly status: (sessionId: Session.Id, frames: readonly string[]) => Effect.Effect<CheckOutcome, EvlogError>
+  readonly ended: (sessionId: Session.Id) => Effect.Effect<void>
 }
 
 export const Checker = Context.Service<CheckerShape>('@conciv/plugin-design/Checker')
@@ -318,6 +319,18 @@ export const checkerLayer = (input: {
           return {frames: outcomes, routed: CheckMachine.routed(gate.frames)} satisfies CheckOutcome
         })
 
-      return {check, status} satisfies CheckerShape
+      const ended = (sessionId: Session.Id) =>
+        Effect.andThen(
+          session.dispatch({type: 'ended', sessionId}),
+          Effect.flatMap(Cache.keys(locks), (keys) =>
+            Effect.forEach(
+              [...keys].filter((key) => key.startsWith(`${sessionId}/`)),
+              (key) => Cache.invalidate(locks, key),
+              {discard: true},
+            ),
+          ),
+        )
+
+      return {check, status, ended} satisfies CheckerShape
     }),
   )

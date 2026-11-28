@@ -93,6 +93,10 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   const checkStore = yield* CheckStore.pipe(Effect.provideContext(services))
   const cel = yield* Cel.pipe(Effect.provideContext(services))
   const catalog = yield* Catalog.pipe(Effect.provideContext(services))
+  yield* ctx.event.subscribe({types: ['session.deleted']}).pipe(
+    Stream.runForEach((event) => checker.ended(event.data.sessionID)),
+    Effect.forkScoped({startImmediately: true}),
+  )
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'design',
