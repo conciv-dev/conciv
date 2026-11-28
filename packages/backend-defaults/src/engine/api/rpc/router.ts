@@ -46,8 +46,7 @@ import {
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {callTrace, hubOrigin} from '../call-trace.js'
-import {outsideCodeJob} from './outside-code-job.js'
+import {callTrace} from '../call-trace.js'
 import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
@@ -283,7 +282,7 @@ function hubTraced<Value, Failure, Services>(
   })
 }
 
-type CodeCall = {context: RpcContext; signal: AbortSignal}
+type CodeCall = {context: RpcContext; signal: AbortSignal; admit?: (signal: AbortSignal) => Promise<void>}
 
 async function resolveCodeSession(
   deps: RpcDeps,
@@ -297,6 +296,7 @@ async function resolveCodeSession(
     trace,
     outside: trace.hub !== null && sessionId === undefined,
     signal: call.signal,
+    admit: call.admit,
   })
   if (code === null || code.sandbox === null) throw engineErrors.NO_CODE_MODE()
   return code.sandbox
@@ -598,14 +598,19 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       execute: os.code.execute.handler(
         handlerGen(function* ({input, context, path}) {
-          const run = Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
+          const sessionId = input.sessionId
+          const admit =
+            sessionId === undefined
+              ? undefined
+              : (signal: AbortSignal) =>
+                  Effect.runPromise(
+                    admitOutsideCall(deps, context, deps.runtime.forSession(sessionId), path.join('.')),
+                    {signal},
+                  )
+          return yield* Effect.promise(async (signal) => {
+            const code = await resolveCodeSession(deps, input.sessionId, {context, signal, admit})
             return (await code.execute(input.typescriptCode)).result
           })
-          const hub = hubOrigin((header) => rpcHeader(context, header))
-          if (hub === null || input.sessionId === undefined) return yield* run
-          const admitted = admitOutsideCall(deps, context, deps.runtime.forSession(input.sessionId), path.join('.'))
-          return yield* outsideCodeJob(deps.code.ids, input.sessionId, admitted.pipe(Effect.andThen(run)))
         }),
       ),
       discover: os.code.discover.handler(

@@ -36,6 +36,7 @@ import {createMCPServer} from '../../ai.js'
 import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
+import {handedOffText, type CodeModeJob} from '../../code-mode-job.js'
 import {
   EXECUTE_TOOL_NAME,
   ExecuteInputSchema,
@@ -218,6 +219,7 @@ type McpDeps = {
   staleness: () => Promise<EngineStaleness>
   runtime: EngineRuntime
   ids: Maker
+  codeModeJob: CodeModeJob
 }
 
 export type McpVars = {mcp: McpDeps}
@@ -230,7 +232,12 @@ function gated<Args>(admit: () => Promise<string | null>, run: (args: Args) => P
   }
 }
 
-type CodeCaller = {trace: CallTrace; outside: boolean; signal: AbortSignal}
+type CodeCaller = {
+  trace: CallTrace
+  outside: boolean
+  signal: AbortSignal
+  admit?: (signal: AbortSignal) => Promise<void>
+}
 
 type CodeRun = {result: CodeExecuteResult; reply: CodeReply}
 
@@ -297,7 +304,23 @@ export async function openCodeSession(
       discover: code.discover?.description ?? null,
     }),
     execute: async (typescriptCode) => {
-      const result = await runExecute(code, typescriptCode, calls)
+      const result = await deps.codeModeJob<CodeExecuteResult>({
+        sessionID: scope.id,
+        origin: hub ? 'hub' : 'chat',
+        callId: caller.trace.callId,
+        signal: caller.signal,
+        run: async (signal) => {
+          await caller.admit?.(signal)
+          return runExecute(code, typescriptCode, {...calls, signal})
+        },
+        outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
+        handedOff: (id, origin) => ({
+          ok: true,
+          result: handedOffText(id, origin),
+          logs: [],
+          calls: [caller.trace.callId],
+        }),
+      })
       return {result, reply: codeExecuteReply(result)}
     },
     discover: async (toolNames) => {

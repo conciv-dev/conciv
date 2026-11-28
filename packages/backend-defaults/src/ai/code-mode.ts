@@ -29,6 +29,9 @@ import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
 import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
+import {safeStringify} from '@conciv/protocol'
+import type {SessionId} from '@conciv/types/chat-types'
+import {handedOffText, type CodeModeJob, type CodeModeOutcome} from '../code-mode-job.js'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 
@@ -139,6 +142,33 @@ function endingCalls(tool: ChatTool): ChatTool {
         ended.abort()
       }
     },
+  }
+}
+
+export type CodeModeJobBinding = {run: CodeModeJob; sessionID: SessionId}
+
+function executeOutcome(value: unknown): CodeModeOutcome {
+  const parsed = ExecuteResultSchema.safeParse(value)
+  if (!parsed.success) return {text: safeStringify(value), failed: false}
+  if (!parsed.data.success) return {text: parsed.data.error?.message ?? 'the script failed', failed: true}
+  return {text: safeStringify(parsed.data.result), failed: false}
+}
+
+function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
+  const execute = tool.execute
+  if (!execute || job === null) return tool
+  return {
+    ...tool,
+    execute: (args: unknown, context?: ToolContext) =>
+      job.run({
+        sessionID: job.sessionID,
+        origin: 'chat',
+        callId: context?.toolCallId ?? '',
+        signal: context?.abortSignal,
+        run: (signal) => execute(args, {...context, abortSignal: signal}),
+        outcome: executeOutcome,
+        handedOff: (id, origin) => ({success: true, result: handedOffText(id, origin), logs: []}),
+      }),
   }
 }
 
@@ -301,6 +331,7 @@ export function codeModeTools(
   tracer: Tracer | undefined,
   ids: Maker,
   timeoutMs = CODE_MODE_TIMEOUT_MS,
+  job: CodeModeJobBinding | null = null,
 ): CodeModeTools | null {
   const serverTools = tools.filter(isServerTool).map(convertedSchemas)
   if (serverTools.length === 0) return null
@@ -346,7 +377,7 @@ export function codeModeTools(
         return files.length === 0 ? result : {...result, files}
       }),
   }
-  const execute = withResult(endingCalls(program), shapeResult)
+  const execute = withResult(asJob(endingCalls(program), job), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
   return {

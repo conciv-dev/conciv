@@ -3,4 +3,4 @@
 '@conciv/cli': patch
 ---
 
-An outside agent's call into a tab that is still waiting after 10 seconds, most often for the user to allow it, no longer dies with the agent's request: it runs on as an engine job, the call answers with its id, and the agent reads the result with the hub's new `wait_jobs` tool (or an MCP task). The user's Stop in the tab cancels it.
+Every Code Mode script, the in-chat agent's and an outside agent's, runs as an engine job: one still running after 10 seconds (most often waiting for the user to allow it) answers with its id and runs on. In chat its result arrives in the session; an outside agent reads it with the hub's new `wait_jobs` tool (or an MCP task). The user's Stop cancels it.

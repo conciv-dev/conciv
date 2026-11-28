@@ -1,6 +1,7 @@
 import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {z} from 'zod'
+import {TestLLM} from '../utils/engine.js'
 
 describe.concurrent('asks', () => {
   test('a permission rule that denies the action fails the call and says it is denied', async ({
@@ -21,16 +22,32 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
     createEngine,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'})
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'},
+      {clock: 'test'},
+    )
 
     const call = engine.session.tool('guarded_read').call({file: 'notes.txt'})
     await engine.session.approve()
 
     expect(await call).toEqual({read: 'notes.txt'})
+
+    await engine.reply(TestLLM.text('Noted'))
+    const woken = await engine.gate()
+    const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
+    expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
+    await engine.session.approve()
+    await woken.started
+    await woken.release()
+
+    const [wake] = await engine.requests()
+    expect(wake?.messages.at(-1)).toEqual(
+      expect.objectContaining({role: 'user', content: expect.stringContaining('later.txt')}),
+    )
   })
 
   test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file so the next call does not ask, and reject fails the call", async ({
