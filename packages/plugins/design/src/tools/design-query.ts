@@ -5,6 +5,7 @@ import type {CheckStoreShape} from '../store/check-store.js'
 import {LogMachine} from '../store/log-machine.js'
 import {QueryMachine} from '../store/query-machine.js'
 import {toToolError} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 const Expression = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000))
 
@@ -40,6 +41,7 @@ export function designQueryTool(input: {readonly store: CheckStoreShape; readonl
   const {store, cel} = input
   const query: Tool.Info<typeof QueryInput, typeof QueryOutput> = {
     name: 'query',
+    options: DESIGN_TOOL_OPTIONS,
     description: `Read the design check log and return {results, total, next}: from names the source; rows of this session only unless where names session; where is a CEL predicate (a row it fails on does not match), select a CEL expression per row (a row it fails on gives null), order the fields to sort by, limit the most rows, cursor the next page. ${SOURCES_TEXT}`,
     input: QueryInput,
     output: QueryOutput,

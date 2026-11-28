@@ -6,6 +6,7 @@ import {Component, NodeRef, Ranked} from '../model/catalog.js'
 import type {Options} from '../options.js'
 import type {CheckStoreShape} from '../store/check-store.js'
 import {toToolError} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 const Named = Schema.optional(Schema.String.check(Schema.isMinLength(1)))
 
@@ -36,6 +37,7 @@ export function designComponentsTool(input: {
   const {catalog, store, options} = input
   const tool: Tool.Info<typeof ComponentsInput, typeof ComponentsOutput> = {
     name: 'components',
+    options: DESIGN_TOOL_OPTIONS,
     description:
       'Lists the components of this project to build the page from, ranked: the kit first in full, then the app own components, then a count of the rest; each with its import line, file, sentence, the props that matter, a usage and how often it is imported and rendered on the page. show gives one component with every prop and the design nodes it rendered; prefer, doNotUse and clear mark a component by name. Build from these before writing a new component.',
     input: ComponentsInput,

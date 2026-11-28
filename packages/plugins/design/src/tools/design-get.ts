@@ -14,6 +14,7 @@ import {DocumentMachine} from '../read/document-machine.js'
 import type {DesignReaderShape} from '../read/design-reader.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import {toToolError} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 export const FrameInput = Schema.Struct({
   link: Schema.optional(Schema.String).annotate({
@@ -58,6 +59,7 @@ export function designGetTool(input: {
   const listing = options.sources.length > 0 && (options.section || options.hint)
   const tool: Tool.Info<typeof DesignGetInput, typeof DesignGetOutput> = {
     name: 'get',
+    options: DESIGN_TOOL_OPTIONS,
     description:
       'Read Figma frames into the design the page is built from: every node with its box, fills, strokes, text, font, layout, tokens and asset files (written to public/design/), plus the build rules. Pass several frames of one page at different widths in one call. design_check is refused for frames this session has not read.',
     input: DesignGetInput,

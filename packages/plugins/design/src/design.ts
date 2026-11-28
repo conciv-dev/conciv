@@ -1,5 +1,5 @@
-import {Clock, Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
-import type {HttpClient} from 'effect/http'
+import {Clock, Effect, FileSystem, Layer, Option, Path, Ref, Stream} from 'effect'
+import {FetchHttpClient, HttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {readReactVersion, stampHooks} from './com/stamp.js'
@@ -24,6 +24,7 @@ import {designAssetsLayer} from './assets/design-assets.js'
 import {Cel, celLayer} from './store/cel.js'
 import {CheckStore, checkStoreLayer, storeDbLayer} from './store/check-store.js'
 import {designQueryTool} from './tools/design-query.js'
+import {DESIGN_NAMESPACE} from './tools/tool-options.js'
 import {designComponentsTool} from './tools/design-components.js'
 import {Catalog, catalogLayer} from './catalog/catalog.js'
 import {moduleWalkLayer} from './catalog/module-walk.js'
@@ -32,13 +33,16 @@ import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
   const options = yield* readOptions(ctx.options)
-  const platform = yield* Effect.context<
-    FileSystem.FileSystem | Path.Path | ChildProcessSpawner | HttpClient.HttpClient
-  >()
+  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path | ChildProcessSpawner>()
+  const client = yield* Effect.serviceOption(HttpClient.HttpClient)
+  const http = Option.match(client, {
+    onNone: () => FetchHttpClient.layer,
+    onSome: (found) => Layer.succeed(HttpClient.HttpClient)(found),
+  })
   const path = yield* Path.Path
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
-  const api = figmaApiLayer.pipe(Layer.provide(keyLayer))
+  const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, http)))
   const keys = yield* Ref.make<StampMachine.KeyFiles>({})
   const session = yield* makeMachineDriver({
     initial: DesignSessionMachine.initial,
@@ -100,7 +104,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   )
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
-      name: 'design',
+      name: DESIGN_NAMESPACE,
       description:
         'The Figma design the page is built from: read frames, check the page against them, query past checks.',
     })

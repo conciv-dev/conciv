@@ -5,6 +5,7 @@ import {RoundMachine} from '../check/round-machine.js'
 import {CheckReply as CheckOutput} from '../model/check.js'
 import type {Options} from '../options.js'
 import {toToolError} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 const CheckInput = Schema.Struct({
   frames: Schema.optional(Schema.Array(Schema.String)).annotate({
@@ -30,6 +31,7 @@ export function designCheckTools(input: {readonly checker: CheckerShape; readonl
   const {checker, options} = input
   const check: Tool.Info<typeof CheckInput, typeof CheckOutput> = {
     name: 'check',
+    options: DESIGN_TOOL_OPTIONS,
     description:
       'Measure the page against the frames design_get read and return the rows to fix and the verdict (done, not yet, stalled, unsettled, broken). Call it after each round of edits; it waits for the edits to land.',
     input: CheckInput,
@@ -42,6 +44,7 @@ export function designCheckTools(input: {readonly checker: CheckerShape; readonl
   }
   const status: Tool.Info<typeof CheckInput, typeof CheckOutput> = {
     name: 'status',
+    options: DESIGN_TOOL_OPTIONS,
     description: 'The verdict and rows of the last design_check for these frames, without measuring again.',
     input: CheckInput,
     output: CheckOutput,
