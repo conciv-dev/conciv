@@ -8,6 +8,7 @@ import {Png, PixelMasks, PixelScore} from '../raster/raster.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {CheckMachine} from './check-machine.js'
+import type {CompileMachine} from './compile-machine.js'
 import {DesignPage} from './page.js'
 
 type Driver = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Event, DesignSessionMachine.Effect>
@@ -29,7 +30,13 @@ function eventResult(event: CheckMachine.CheckEvent): Result {
   return {type: 'event', event}
 }
 
-export const checkerLayer = (input: {readonly session: Driver; readonly rules: Tolerances}) =>
+type CompileDriver = MachineDriver<CompileMachine.CompileState, CompileMachine.CompileEvent, never>
+
+export const checkerLayer = (input: {
+  readonly session: Driver
+  readonly compile: CompileDriver
+  readonly rules: Tolerances
+}) =>
   Layer.effect(Checker)(
     Effect.gen(function* () {
       const {session, rules} = input
@@ -72,7 +79,11 @@ export const checkerLayer = (input: {readonly session: Driver; readonly rules: T
           case 'load':
             return Effect.map(loadDesign(effect.key), ({design, image}) => eventResult({type: 'loaded', design, image}))
           case 'settle':
-            return Effect.as(page.settle(sessionId, effect.timeout), eventResult({type: 'settled'}))
+            return Effect.andThen(page.settle(sessionId, effect.timeout), () =>
+              Effect.map(SubscriptionRef.get(input.compile.state), (compile) =>
+                eventResult({type: 'settled', compile: compile.failed}),
+              ),
+            )
           case 'measure':
             return Effect.map(page.measure(sessionId, effect.input), (measured) =>
               eventResult({type: 'measured', measured}),

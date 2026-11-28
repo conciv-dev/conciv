@@ -7,6 +7,7 @@ import type {Bitmap, Compared} from '../raster/raster-machine.js'
 import {RasterMachine} from '../raster/raster-machine.js'
 import type {FrameCheck, FrameMemory} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
+import {CompileMachine} from './compile-machine.js'
 import {ExtrasMachine} from './extras-machine.js'
 import {GateMachine} from './gate-machine.js'
 import {IdTreeMachine} from './id-tree-machine.js'
@@ -61,7 +62,7 @@ export type CheckState =
 
 export type CheckEvent =
   | {readonly type: 'loaded'; readonly design: Design; readonly image: Uint8Array}
-  | {readonly type: 'settled'}
+  | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null}
   | {readonly type: 'measured'; readonly measured: Measured}
   | {
       readonly type: 'widths.measured'
@@ -113,11 +114,7 @@ function route(ctx: Ctx): string {
 export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'loading' && event.type === 'loaded')
     return settle({...state, design: event.design, image: event.image, attempt: 1})
-  if (state.step === 'settling' && event.type === 'settled') {
-    const {design} = state
-    const input = {route: route(state), width: design.viewport.width, height: design.viewport.height, fresh: true}
-    return {state: {...state, step: 'measuring'}, effects: [{type: 'measure', input}]}
-  }
+  if (state.step === 'settling' && event.type === 'settled') return afterSettle(state, event.compile)
   if (state.step === 'measuring' && event.type === 'measured') {
     const widths = WidthsMachine.readWidths(state.design, event.measured.queries, state.variants)
     const inputs = widths
@@ -134,6 +131,28 @@ export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'decoding' && event.type === 'decoded') return decoded(state, event.design, event.live)
   if (state.step === 'comparing' && event.type === 'compared') return compared(state, event.pixels, event.changed)
   return {state, effects: []}
+}
+
+function afterSettle(state: Loaded, compile: CompileMachine.CompileError | null): Step {
+  const {design} = state
+  if (compile !== null) return compileBroken(state, compile)
+  const input = {route: route(state), width: design.viewport.width, height: design.viewport.height, fresh: true}
+  return {state: {...state, step: 'measuring'}, effects: [{type: 'measure', input}]}
+}
+
+function compileBroken(state: Loaded, compile: CompileMachine.CompileError): Step {
+  const {memory, frame, design, rules} = state
+  const broken = RoundMachine.brokenOutcome({
+    broken: {by: 'compile', line: CompileMachine.compileLine(compile)},
+    memory,
+    frame,
+    design,
+    roundNumber: memory.rounds.length + 1,
+    at: state.at,
+    route: frame.route,
+    rules,
+  })
+  return finish(frame.key, broken.check, broken.outcome)
 }
 
 function confirmed(state: Measures, edited: boolean): Step {

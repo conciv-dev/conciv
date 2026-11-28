@@ -1,4 +1,4 @@
-import {Effect, FileSystem, Layer, Path} from 'effect'
+import {Effect, FileSystem, Layer, Path, Stream} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
@@ -17,6 +17,7 @@ import {designGetTool} from './tools/design-get.js'
 import {designCheckTools} from './tools/design-check.js'
 import {Checker, checkerLayer} from './check/checker.js'
 import {designPageLayer} from './check/page.js'
+import {CompileMachine} from './check/compile-machine.js'
 import {pixelLayers} from './raster/raster.js'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
@@ -29,12 +30,22 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     initial: DesignSessionMachine.initial,
     transition: DesignSessionMachine.transition,
   })
+  const compile = yield* makeMachineDriver({
+    initial: CompileMachine.initialCompile,
+    transition: CompileMachine.compileTransition,
+  })
+  yield* ctx.event.subscribe({types: ['bundler.diagnostic']}).pipe(
+    Stream.runForEach((event) =>
+      compile.dispatch({type: 'diagnostic', diagnostic: event.data.diagnostic, cwd: ctx.location.directory}),
+    ),
+    Effect.forkScoped({startImmediately: true}),
+  )
   const cache = designCacheLayer(ctx.storage)
   const reading = designReaderLayer(tolerances).pipe(
     Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), cache)),
     Layer.provideMerge(api),
   )
-  const checking = checkerLayer({session, rules: tolerances}).pipe(
+  const checking = checkerLayer({session, compile, rules: tolerances}).pipe(
     Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
   )
   const services = yield* Layer.build(Layer.merge(reading, checking)).pipe(Effect.provideContext(platform))

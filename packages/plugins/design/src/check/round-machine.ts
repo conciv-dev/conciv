@@ -164,15 +164,6 @@ export function brokenRound(input: {
   }
 }
 
-export function compileLine(error: {
-  readonly file: string
-  readonly line: number
-  readonly column: number
-  readonly message: string
-}) {
-  return `${error.file}:${error.line}:${error.column}: ${error.message}`
-}
-
 export type Variant = {readonly width: number; readonly status: Status; readonly round: Round | undefined}
 
 export function combineVariants(variants: readonly Variant[]): {
@@ -356,6 +347,37 @@ type ExitMemory = {
   readonly streak: number
 }
 
+export function brokenOutcome<M extends ExitMemory>(input: {
+  readonly broken: Broken
+  readonly memory: M
+  readonly frame: {readonly key: string; readonly width: number}
+  readonly design: {readonly root: Parameters<typeof readVerdict>[0]}
+  readonly roundNumber: number
+  readonly at: number
+  readonly route: string | null
+  readonly rules: Parameters<typeof readVerdict>[2]
+}) {
+  const {frame, memory} = input
+  const round = brokenRound({
+    round: input.roundNumber,
+    frame: frame.key,
+    width: frame.width,
+    broken: input.broken,
+    at: input.at,
+    route: input.route,
+  })
+  const rounds = [...memory.rounds, round]
+  return {
+    check: {...memory, rounds},
+    outcome: {
+      type: 'round' as const,
+      width: frame.width,
+      round,
+      status: readVerdict(input.design.root, rounds, input.rules),
+    },
+  }
+}
+
 export function exitOutcome<M extends ExitMemory>(input: {
   readonly exit: Exclude<Exit, {readonly type: 'continue'}>
   readonly measured: Measured
@@ -369,19 +391,16 @@ export function exitOutcome<M extends ExitMemory>(input: {
   const {exit, measured, memory, frame, design, rules} = input
   if (exit.type === 'thrown') {
     const line = measured.thrown === null ? 'the page threw' : thrownLine(measured.thrown)
-    const round = brokenRound({
-      round: input.roundNumber,
-      frame: frame.key,
-      width: frame.width,
+    return brokenOutcome({
       broken: {by: 'runtime', line},
+      memory,
+      frame,
+      design,
+      roundNumber: input.roundNumber,
       at: input.at,
       route: measured.route,
+      rules,
     })
-    const rounds = [...memory.rounds, round]
-    return {
-      check: {...memory, rounds},
-      outcome: {type: 'round' as const, width: frame.width, round, status: readVerdict(design.root, rounds, rules)},
-    }
   }
   if (exit.type === 'blank')
     return {
