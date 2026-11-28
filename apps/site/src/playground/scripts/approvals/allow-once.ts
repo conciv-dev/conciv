@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Allow a change once',
+  caption: 'The agent asks before it edits your source, and you allow it once',
   screen: 'panel',
   plugins: [],
   turns: [

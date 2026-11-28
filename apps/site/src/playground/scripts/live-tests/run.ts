@@ -30,6 +30,7 @@ const result: RunResult = {
 
 export default {
   title: 'Run the tests live',
+  caption: 'The agent runs your tests and the results show in the Tests tab',
   screen: 'panel',
   plugins: ['test-runner'],
   turns: [

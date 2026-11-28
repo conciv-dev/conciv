@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Ask the dev server about a build error',
+  caption: 'The agent reads the console and asks the dev server why an import fails',
   screen: 'panel',
   plugins: [],
   turns: [

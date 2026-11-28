@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Point at an element and change it',
+  caption: 'You point at an element, and the agent changes it',
   screen: 'panel',
   plugins: [],
   turns: [

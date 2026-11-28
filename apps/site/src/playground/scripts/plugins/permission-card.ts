@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Your tool asks for permission',
+  caption: 'The plugin tool asks for permission before it runs',
   screen: 'panel',
   plugins: [],
   turns: [

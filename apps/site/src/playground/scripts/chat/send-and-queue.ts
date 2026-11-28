@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Send, then queue the next message',
+  caption: 'A second message waits in the queue until the first one is done',
   screen: 'panel',
   plugins: [],
   turns: [
@@ -27,7 +28,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_settext',
-          step: 'Changes the counter',
+          step: 'Changes the button',
           input: {selector: 'button.counter', text: 'Clicks 0'},
           result: {ok: true},
           page: {button: 'Clicks'},

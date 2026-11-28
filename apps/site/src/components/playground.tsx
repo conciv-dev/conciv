@@ -104,7 +104,6 @@ function turnStages(steps: readonly PlaygroundStep[], progress: PlaygroundProgre
   return {
     labels: inTurn.map(({step}) => step.label),
     reached: countReached(inTurn, progress),
-    prompt: inTurn[0]?.step.detail ?? '',
   }
 }
 
@@ -117,7 +116,7 @@ function readFrame(script: PlaygroundScriptId, state: PlaygroundState) {
     started: progress !== undefined && !progress.ended,
     counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
     stages,
-    caption: stages.prompt === '' ? undefined : `“${stages.prompt}”`,
+    caption: playgroundScripts[script].caption,
   }
 }
 

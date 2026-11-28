@@ -4,6 +4,7 @@ const manifest = {name: 'vite-project', version: '0.0.0'}
 
 export default {
   title: 'A tool called directly, then from code mode',
+  caption: 'The same tool called directly, then from code mode',
   screen: 'panel',
   plugins: ['project-version'],
   turns: [

@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'A command from the quick terminal',
+  caption: 'One command, and the agent clicks the counter three times',
   screen: 'quick',
   plugins: [],
   turns: [

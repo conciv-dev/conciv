@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Ask about the page',
+  caption: 'The agent reads the open page and names the file that renders it',
   screen: 'panel',
   plugins: [],
   turns: [

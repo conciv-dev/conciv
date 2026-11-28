@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'A first session',
+  caption: 'The agent reads the page you see, then changes it',
   screen: 'panel',
   plugins: [],
   turns: [
