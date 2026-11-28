@@ -74,7 +74,7 @@ const make = Effect.gen(function* () {
             Effect.map(Effect.service(Headers.CurrentRedactedNames), (names) => [...names, TOKEN_HEADER]),
           ),
           Effect.mapError((cause) =>
-            designErrors.FIGMA_REQUEST({detail: `Figma did not answer for ${link.nodeId}: ${cause.reason._tag}`}),
+            designErrors.FIGMA_REQUEST({detail: `Figma did not answer for ${link.nodeId}: ${cause.message}`}),
           ),
         )
       if (response.status === URI_TOO_LONG || (response.status >= 200 && response.status < 300)) return response
