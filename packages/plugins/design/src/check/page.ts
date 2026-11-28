@@ -10,6 +10,8 @@ import {
   PICTURES_OPERATION,
   PicturesOutput,
   type PicturesInput,
+  ROUTE_OPERATION,
+  RouteOutput,
   SHOTS_OPERATION,
   ShotsOutput,
   type MeasureInput,
@@ -21,6 +23,7 @@ export interface DesignPageShape {
   readonly measure: (sessionId: Session.Id, input: MeasureInput) => Effect.Effect<Measured, EvlogError>
   readonly shots: (sessionId: Session.Id, input: ShotsInput) => Effect.Effect<ShotsOutput, EvlogError>
   readonly pictures: (sessionId: Session.Id, input: PicturesInput) => Effect.Effect<PicturesOutput, EvlogError>
+  readonly route: (sessionId: Session.Id) => Effect.Effect<RouteOutput, EvlogError>
 }
 
 export const DesignPage = Context.Service<DesignPageShape>('@conciv/plugin-design/DesignPage')
@@ -51,6 +54,7 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
           {pictures: input.pictures.map((picture) => ({...picture}))},
           PicturesOutput,
         ),
+      route: (sessionId) => operate(sessionId, ROUTE_OPERATION, {}, RouteOutput),
     }
     return service
   })

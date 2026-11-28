@@ -16,7 +16,7 @@ import {tolerances} from './tolerances.js'
 import {designGetTool} from './tools/design-get.js'
 import {designCheckTools} from './tools/design-check.js'
 import {Checker, checkerLayer} from './check/checker.js'
-import {designPageLayer} from './check/page.js'
+import {DesignPage, designPageLayer} from './check/page.js'
 import {CompileMachine} from './check/compile-machine.js'
 import {photonLayer} from './raster/photon.js'
 import {pixelLayers, pngLayer} from './raster/raster.js'
@@ -81,11 +81,13 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     Layer.provideMerge(store),
   )
   const catalogSettings = {cwd, hint: options.catalog.hint, hintConfidence: options.catalog.hintConfidence}
+  const pageLayer = designPageLayer(ctx)
   const checking = checkerLayer({session, compile, keys, catalogSettings, rules: tolerances}).pipe(
-    Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
-    Layer.provideMerge(catalogging),
+    Layer.provide(Layer.mergeAll(cache, pixelLayers(tolerances.perceptualThreshold))),
+    Layer.provideMerge(Layer.merge(catalogging, pageLayer)),
   )
   const services = yield* Layer.build(Layer.mergeAll(reading, checking, celLayer)).pipe(Effect.provideContext(platform))
+  const page = yield* DesignPage.pipe(Effect.provideContext(services))
   const reader = yield* DesignReader.pipe(Effect.provideContext(services))
   const checker = yield* Checker.pipe(Effect.provideContext(services))
   const checkStore = yield* CheckStore.pipe(Effect.provideContext(services))
@@ -98,7 +100,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
         'The Figma design the page is built from: read frames, check the page against them, query past checks.',
     })
     editor.add(
-      designGetTool({reader, session, catalog, store: checkStore, options: options.catalog, rules: tolerances}),
+      designGetTool({reader, page, session, catalog, store: checkStore, options: options.catalog, rules: tolerances}),
     )
     designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
     editor.add(designQueryTool({store: checkStore, cel}))

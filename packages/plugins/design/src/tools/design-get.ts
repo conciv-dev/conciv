@@ -2,6 +2,7 @@ import {Clock, Effect, Schema} from 'effect'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import {CatalogMachine} from '../catalog/catalog-machine.js'
 import type {CatalogShape} from '../catalog/catalog.js'
+import type {DesignPageShape} from '../check/page.js'
 import {HintMachine} from '../catalog/hint-machine.js'
 import type {MachineDriver} from '../machine-driver.js'
 import type {Options} from '../options.js'
@@ -32,7 +33,8 @@ export const DesignGetInput = Schema.Struct({
     .check(Schema.isMinLength(1))
     .annotate({description: 'the frames to read; a responsive set (one page at several widths) is one call'}),
   route: Schema.optional(PagePath).annotate({
-    description: 'the page route the frames are built at, a path such as /pricing; design_check measures that route',
+    description:
+      'the page route the frames are built at, a path such as /pricing; design_check measures that route. Left out, the current path of the tab is used',
   }),
 })
 
@@ -45,13 +47,14 @@ type Session = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Ev
 
 export function designGetTool(input: {
   readonly reader: DesignReaderShape
+  readonly page: DesignPageShape
   readonly session: Session
   readonly catalog: CatalogShape
   readonly store: CheckStoreShape
   readonly options: Options['catalog']
   readonly rules: Tolerances
 }) {
-  const {reader, session, catalog, store, options, rules} = input
+  const {reader, page, session, catalog, store, options, rules} = input
   const listing = options.sources.length > 0 && (options.section || options.hint)
   const tool: Tool.Info<typeof DesignGetInput, typeof DesignGetOutput> = {
     name: 'get',
@@ -62,6 +65,7 @@ export function designGetTool(input: {
     execute: (args, context) =>
       Effect.gen(function* () {
         const read = yield* Effect.forEach(args.frames, reader.read, {concurrency: 4})
+        const route = args.route ?? (yield* probeRoute(page, context.sessionId))
         const effects = yield* session.dispatch({
           type: 'read',
           sessionId: context.sessionId,
@@ -70,7 +74,7 @@ export function designGetTool(input: {
             designId: frame.design.id,
             width: frame.design.viewport.width,
             height: frame.design.viewport.height,
-            route: args.route ?? null,
+            route,
           })),
         })
         const widths = read.map((frame) => frame.design.viewport.width)
@@ -101,4 +105,13 @@ export function designGetTool(input: {
       }).pipe(Effect.mapError(toToolError)),
   }
   return tool
+}
+
+function probeRoute(page: DesignPageShape, sessionId: Parameters<DesignPageShape['route']>[0]) {
+  return page.route(sessionId).pipe(
+    Effect.map((found): string | null => found.route),
+    Effect.catch((failure) =>
+      Effect.as(Effect.logWarning('design_get could not read the tab route, design_check measures /', failure), null),
+    ),
+  )
 }

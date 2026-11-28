@@ -6,6 +6,7 @@ import {
   Measured,
   PicturesInput,
   PicturesOutput,
+  RouteOutput,
   ShotsInput,
   ShotsOutput,
   type NodeShot,
@@ -118,4 +119,8 @@ export function picturesOperation(raw: unknown) {
     )
     return yield* encoded(PicturesOutput, {pictures})
   })
+}
+
+export function routeOperation(pathname: () => string) {
+  return Effect.flatMap(Effect.sync(pathname), (route) => encoded(RouteOutput, {route}))
 }

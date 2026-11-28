@@ -6,6 +6,7 @@ const Opt = Schema.optional
 export const MEASURE_OPERATION = 'design.measure'
 export const SHOTS_OPERATION = 'design.shots'
 export const PICTURES_OPERATION = 'design.pictures'
+export const ROUTE_OPERATION = 'design.route'
 export const MIRROR_ATTRIBUTE = 'data-conciv-mirror'
 
 export const Side = Schema.Literals(['top', 'right', 'bottom', 'left'])
@@ -171,3 +172,6 @@ export const PicturesOutput = Schema.Struct({
   pictures: Schema.Array(Schema.Struct({image: Schema.NullOr(Schema.String), error: Schema.NullOr(Schema.String)})),
 })
 export type PicturesOutput = typeof PicturesOutput.Type
+
+export const RouteOutput = Schema.Struct({route: PagePath})
+export type RouteOutput = typeof RouteOutput.Type
