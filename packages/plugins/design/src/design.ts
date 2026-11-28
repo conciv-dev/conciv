@@ -1,9 +1,9 @@
-import {Effect, FileSystem, Layer, Path, Stream} from 'effect'
+import {Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import type {KeyMap} from './com/key-map.js'
-import {stampJsx} from './com/stamp.js'
+import {stampHooks} from './com/stamp.js'
+import type {StampMachine} from './com/stamp-machine.js'
 import {FigmaKey, figmaApiLayer} from './figma/figma-api.js'
 import {declareFigmaKey, findFigmaKey} from './figma/figma-key.js'
 import {makeMachineDriver} from './machine-driver.js'
@@ -32,6 +32,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
   const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, FetchHttpClient.layer)))
+  const keys = yield* Ref.make<StampMachine.KeyFiles>({})
   const session = yield* makeMachineDriver({
     initial: DesignSessionMachine.initial,
     transition: DesignSessionMachine.transition,
@@ -61,7 +62,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     Layer.provideMerge(api),
   )
   const store = checkStoreLayer(path.join(ctx.storage.directory, 'store'))
-  const checking = checkerLayer({session, compile, rules: tolerances}).pipe(
+  const checking = checkerLayer({session, compile, keys, rules: tolerances}).pipe(
     Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
     Layer.provideMerge(store),
   )
@@ -80,11 +81,8 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
     editor.add(designQueryTool({store: checkStore, cel}))
   })
-  const keys: KeyMap = new Map()
-  const root = ctx.location.directory
-  yield* ctx.bundler.transform((editor) =>
-    editor.add({transform: (code, id) => stampJsx({keys, root, code, id}).pipe(Effect.provideContext(platform))}),
-  )
+  const fs = yield* FileSystem.FileSystem
+  yield* ctx.bundler.transform((editor) => editor.add(stampHooks({keys, root: ctx.location.directory, fs})))
 })
 
 export default Plugin.define({id: 'design', effect: start})

@@ -1,4 +1,5 @@
 export * as CheckMachine from './check-machine.js'
+import {StampMachine} from '../com/stamp-machine.js'
 import type {Design} from '../model/design.js'
 import type {Round, Row, Width} from '../model/check.js'
 import type {Measured, MeasureInput} from '../model/live.js'
@@ -55,6 +56,12 @@ type Gated = Measures & {
 
 type Scored = Gated & {readonly imageRows: readonly Row[]}
 
+type Sources = Readonly<Record<string, string>>
+
+function sourced(measured: Measured, sources: Sources): Measured {
+  return {...measured, root: StampMachine.filledSources(measured.root, sources)}
+}
+
 export type CheckState =
   | ({readonly step: 'loading'} & Ctx)
   | ({readonly step: 'settling'} & Loaded)
@@ -69,10 +76,11 @@ export type CheckState =
 export type CheckEvent =
   | {readonly type: 'loaded'; readonly design: Design; readonly image: Uint8Array}
   | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null}
-  | {readonly type: 'measured'; readonly measured: Measured}
+  | {readonly type: 'measured'; readonly measured: Measured; readonly sources: Sources}
   | {
       readonly type: 'widths.measured'
       readonly others: readonly {readonly width: number; readonly measured: Measured}[]
+      readonly sources: Sources
     }
   | {readonly type: 'confirmed'; readonly edited: boolean}
   | {readonly type: 'decoded'; readonly design: Bitmap; readonly live: Bitmap}
@@ -124,9 +132,12 @@ export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'loading' && event.type === 'loaded')
     return settle({...state, design: event.design, image: event.image, attempt: 1})
   if (state.step === 'settling' && event.type === 'settled') return afterSettle(state, event.compile)
-  if (state.step === 'measuring' && event.type === 'measured') return measuredFirst(state, event.measured)
-  if (state.step === 'widths' && event.type === 'widths.measured')
-    return {state: {...state, step: 'confirming', others: event.others}, effects: [{type: 'confirm'}]}
+  if (state.step === 'measuring' && event.type === 'measured')
+    return measuredFirst(state, sourced(event.measured, event.sources))
+  if (state.step === 'widths' && event.type === 'widths.measured') {
+    const others = event.others.map((other) => ({...other, measured: sourced(other.measured, event.sources)}))
+    return {state: {...state, step: 'confirming', others}, effects: [{type: 'confirm'}]}
+  }
   return laterTransition(state, event)
 }
 

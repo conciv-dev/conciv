@@ -1,6 +1,7 @@
-import {Cache, Clock, Context, Effect, Layer, Schema, Semaphore, SubscriptionRef} from 'effect'
+import {Cache, Clock, Context, Effect, Layer, Ref, Schema, Semaphore, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Session from '@conciv/protocol/schema/session'
+import {StampMachine} from '../com/stamp-machine.js'
 import {designErrors} from '../errors/errors.js'
 import type {MachineDriver} from '../machine-driver.js'
 import {DesignCache} from '../read/design-cache.js'
@@ -37,6 +38,7 @@ type CompileDriver = MachineDriver<CompileMachine.CompileState, CompileMachine.C
 export const checkerLayer = (input: {
   readonly session: Driver
   readonly compile: CompileDriver
+  readonly keys: Ref.Ref<StampMachine.KeyFiles>
   readonly rules: Tolerances
 }) =>
   Layer.effect(Checker)(
@@ -72,6 +74,8 @@ export const checkerLayer = (input: {
           Effect.mapError(() => designErrors.RASTER({detail: 'the page screenshot is not base64'})),
           Effect.flatMap(png.decode),
         )
+
+      const sources = Effect.map(Ref.get(input.keys), StampMachine.keySources)
 
       const decodeOptional = (shot: string | null) =>
         shot === null ? Effect.succeed(null) : decodeShot(shot).pipe(Effect.orElseSucceed(() => null))
@@ -144,15 +148,18 @@ export const checkerLayer = (input: {
               ),
             )
           case 'measure':
-            return Effect.map(page.measure(sessionId, effect.input), (measured) =>
-              eventResult({type: 'measured', measured}),
+            return Effect.map(Effect.all([page.measure(sessionId, effect.input), sources]), ([measured, found]) =>
+              eventResult({type: 'measured', measured, sources: found}),
             )
           case 'measure.widths':
             return Effect.map(
-              Effect.forEach(effect.inputs, (each) =>
-                Effect.map(page.measure(sessionId, each), (measured) => ({width: each.width, measured})),
-              ),
-              (others) => eventResult({type: 'widths.measured', others}),
+              Effect.all([
+                Effect.forEach(effect.inputs, (each) =>
+                  Effect.map(page.measure(sessionId, each), (measured) => ({width: each.width, measured})),
+                ),
+                sources,
+              ]),
+              ([others, found]) => eventResult({type: 'widths.measured', others, sources: found}),
             )
           case 'confirm':
             return Effect.map(page.settle(sessionId, 1), (after) =>
