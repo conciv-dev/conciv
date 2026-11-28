@@ -1,4 +1,4 @@
-import {Cause, Deferred, Duration, Effect, Exit, Option} from 'effect'
+import {Cause, Deferred, Duration, Effect, Option} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
@@ -60,11 +60,9 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
     )
     const run = Effect.promise((signal) => input.run(signal)).pipe(
       Effect.interruptible,
-      Effect.exit,
-      Effect.tap((exit) => Deferred.done(result, exit)),
-      Effect.flatMap((exit) => {
-        if (Exit.isFailure(exit)) return Effect.failCause(exit.cause)
-        const outcome = input.outcome(exit.value)
+      Effect.onExit((exit) => Deferred.done(result, exit)),
+      Effect.flatMap((value) => {
+        const outcome = input.outcome(value)
         return outcome.failed ? Effect.fail(new Error(outcome.text)) : Effect.succeed(outcome.text)
       }),
     )
@@ -77,6 +75,7 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           metadata: {toolCallId: input.callId, origin: input.origin},
           recovery: {kind: 'codemode', sessionID, jobID: id},
           run,
+          cancel: Deferred.interrupt(result).pipe(Effect.asVoid),
         })
         const blocked = yield* restore(jobs.block({id, sessionID}).pipe(Effect.timeoutOption(CODE_MODE_HAND_OFF))).pipe(
           Effect.onInterrupt(() => jobs.cancel(id)),
