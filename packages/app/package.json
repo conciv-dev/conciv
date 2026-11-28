@@ -21,6 +21,11 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./dist/conciv-widget.global.js",
+    "./dist/conciv-widget-native.global.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/mount.d.ts",

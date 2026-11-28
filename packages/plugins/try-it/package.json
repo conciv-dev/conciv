@@ -20,6 +20,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/plugin-experimental.d.ts",

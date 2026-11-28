@@ -144,7 +144,7 @@ export const simulationErrorEntries = {
   },
 } as const satisfies ErrorCatalogMap
 
-export const simulationErrors = defineErrorCatalog('simulation', simulationErrorEntries)
+export const simulationErrors = /* @__PURE__ */ defineErrorCatalog('simulation', simulationErrorEntries)
 
 declare module 'evlog' {
   interface RegisteredErrorCatalogs {

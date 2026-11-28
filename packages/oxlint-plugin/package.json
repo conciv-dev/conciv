@@ -11,6 +11,7 @@
     "directory": "packages/oxlint-plugin"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/plugin.js"
   },

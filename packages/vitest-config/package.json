@@ -11,6 +11,7 @@
     "directory": "packages/vitest-config"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/reporters.ts",
     "./test-layout": "./src/test-layout.ts",

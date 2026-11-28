@@ -20,6 +20,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./chat-types": {
       "types": "./dist/chat-types.d.ts",

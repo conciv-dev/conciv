@@ -3,7 +3,7 @@ import {defineErrorCatalog} from 'evlog'
 const SILENT_HINT =
   'a dev server still starting answers once it is ready; run the command again, or restart the dev server if it stays silent.'
 
-export const cliErrors = defineErrorCatalog('cli', {
+export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   ARGUMENT_MISSING: {
     status: 400,
     message: ({argument, about}: {argument: string; about: string}) => `${argument}: missing; pass ${about}`,

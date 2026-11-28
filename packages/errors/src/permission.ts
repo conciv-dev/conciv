@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const permissionErrors = defineErrorCatalog('permission', {
+export const permissionErrors = /* @__PURE__ */ defineErrorCatalog('permission', {
   DECLINED: {
     status: 403,
     message: 'The permission request was declined',

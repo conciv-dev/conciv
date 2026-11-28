@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const sourceErrors = defineErrorCatalog('whiteboard.source', {
+export const sourceErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.source', {
   NOT_A_FILE: {
     status: 400,
     message: ({file}: {file: string}) => `refusing non-filesystem path: ${file}`,

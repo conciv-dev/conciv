@@ -15,6 +15,10 @@
     "conciv-publish": "./src/cli.ts"
   },
   "type": "module",
+  "sideEffects": [
+    "./src/cli.ts",
+    "./src/ci-shards.ts"
+  ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p turbo/generators/tsconfig.json --noEmit",
     "test": "vitest run"

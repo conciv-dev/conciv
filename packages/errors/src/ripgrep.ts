@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const ripgrepErrors = defineErrorCatalog('ripgrep', {
+export const ripgrepErrors = /* @__PURE__ */ defineErrorCatalog('ripgrep', {
   FAILED: {
     message: 'ripgrep failed',
   },

@@ -17,6 +17,7 @@
     "tsconfig.react.json",
     "tsconfig.build.json"
   ],
+  "sideEffects": false,
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./tsconfig.web.json": "./tsconfig.web.json",

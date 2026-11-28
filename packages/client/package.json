@@ -21,6 +21,7 @@
     "skills"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/client.d.ts",

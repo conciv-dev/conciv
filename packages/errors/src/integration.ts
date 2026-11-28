@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const integrationErrors = defineErrorCatalog('integration', {
+export const integrationErrors = /* @__PURE__ */ defineErrorCatalog('integration', {
   CODE_REQUIRED: {
     status: 400,
     message: ({attemptId}: {attemptId: string}) => `Authorization code is required for attempt ${attemptId}`,

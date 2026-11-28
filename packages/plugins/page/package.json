@@ -19,6 +19,9 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/operations.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/page.d.ts",

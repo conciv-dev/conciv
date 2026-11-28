@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const coreErrors = defineErrorCatalog('core', {
+export const coreErrors = /* @__PURE__ */ defineErrorCatalog('core', {
   INVALID_DURABLE_EVENT: {
     message: ({type, reason}: {type: string; reason: string}) => `Invalid durable event ${type}: ${reason}`,
   },

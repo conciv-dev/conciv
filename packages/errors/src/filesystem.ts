@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const filesystemErrors = defineErrorCatalog('filesystem', {
+export const filesystemErrors = /* @__PURE__ */ defineErrorCatalog('filesystem', {
   FILESYSTEM_FAILED: {
     message: ({method}: {method: string}) => `Filesystem operation failed: ${method}`,
   },

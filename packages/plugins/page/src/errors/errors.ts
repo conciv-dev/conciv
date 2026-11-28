@@ -1,7 +1,7 @@
 import {defineErrorCatalog} from 'evlog'
 import {PAGE_QUEUE_STOPPED_MESSAGE} from '../page-types.js'
 
-export const pageErrors = defineErrorCatalog('page', {
+export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
   TAB_GONE_BEFORE_DISPATCH: {
     message: 'The page tab went away before the action was sent',
     why: 'The tab closed or reloaded while the action waited to be sent.',

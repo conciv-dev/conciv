@@ -4,6 +4,10 @@
   "private": true,
   "description": "The conciv browser shell with no plugin in it: router, pane, composer, sessions and settings over the @conciv/protocol rpc surface. Inlined by @conciv/app.",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/entry-standalone.tsx"
+  ],
   "exports": {
     ".": "./src/frontend-defaults.tsx",
     "./drive": "./src/drive/drive.ts",

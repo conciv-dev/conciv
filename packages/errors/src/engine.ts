@@ -213,7 +213,7 @@ export const engineErrorEntries = {
   },
 } as const satisfies ErrorCatalogMap
 
-export const engineErrors = defineErrorCatalog('engine', engineErrorEntries)
+export const engineErrors = /* @__PURE__ */ defineErrorCatalog('engine', engineErrorEntries)
 
 declare module 'evlog' {
   interface RegisteredErrorCatalogs {

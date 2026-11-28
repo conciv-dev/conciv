@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const driveErrors = defineErrorCatalog('drive', {
+export const driveErrors = /* @__PURE__ */ defineErrorCatalog('drive', {
   CLICK_OUTSIDE_TARGET: {
     status: 400,
     message: 'the click position must be within the target element',

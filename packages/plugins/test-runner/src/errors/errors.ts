@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const testRunnerErrors = defineErrorCatalog('testRunner', {
+export const testRunnerErrors = /* @__PURE__ */ defineErrorCatalog('testRunner', {
   RUNNER_UNAVAILABLE: {
     message: 'The test runner is unavailable',
     why: 'The configured runner is not installed in the project, or its process stopped.',

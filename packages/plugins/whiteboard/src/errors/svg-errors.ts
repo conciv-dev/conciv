@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const svgErrors = defineErrorCatalog('whiteboard.svg', {
+export const svgErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.svg', {
   TOO_LARGE: {status: 413, message: 'svg exceeds 64kb', fix: 'Draw fewer or simpler shapes.'},
   NO_ROOT: {status: 400, message: 'markup must have an <svg> root', fix: 'Wrap the shapes in an <svg> element.'},
   SCRIPT: {status: 400, message: 'script elements are not allowed', fix: 'Remove every <script> element.'},

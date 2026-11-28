@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const chatKitErrors = defineErrorCatalog('chat-kit', {
+export const chatKitErrors = /* @__PURE__ */ defineErrorCatalog('chat-kit', {
   OUTSIDE_PROVIDER: {
     message: ({part, provider}: {part: string; provider: string}) => `${part} must be used within ${provider}`,
     fix: 'Render the part inside the component the message names.',
