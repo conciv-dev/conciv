@@ -1,5 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {findChangesetProblems, findDependencyLoops, findPublicTypeViolations} from '../../src/guards.ts'
+import {findUnpublished} from '../../src/sync.ts'
 import type {Manifest} from '../../src/workspace.ts'
 
 describe('the workspace dependency loop check', () => {
@@ -70,8 +71,8 @@ describe('the published types check', () => {
   })
 })
 
-describe('the changeset names check', () => {
-  test('refuses a private package next to a published one, and a name outside the workspace', () => {
+describe('what a release ships', () => {
+  test('refuses a private package next to a published one and a name outside the workspace, and publishes only versions npm lacks', () => {
     const packages = [
       {dir: '/repo/packages/app', relativeDir: 'packages/app', manifest: {name: '@conciv/app', version: '0.0.9'}},
       {
@@ -97,5 +98,19 @@ describe('the changeset names check', () => {
       unknown: [],
       private: [],
     })
+    expect(
+      findUnpublished(
+        [
+          {name: '@conciv/app', version: '0.0.9'},
+          {name: '@conciv/cli', version: '0.0.9'},
+          {name: '@conciv/plugin-new', version: '0.0.9'},
+        ],
+        new Map([
+          ['@conciv/app', {exists: true, versions: ['0.0.8']}],
+          ['@conciv/cli', {exists: true, versions: ['0.0.8', '0.0.9']}],
+          ['@conciv/plugin-new', {exists: false, versions: []}],
+        ]),
+      ),
+    ).toEqual([{name: '@conciv/app', version: '0.0.9'}])
   })
 })
