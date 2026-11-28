@@ -1,8 +1,8 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "07232236-0943-4fbb-a747-ba62f764ae8c",
-  "prevIds": ["89e79da7-e8f2-4802-b759-1ec4ec0e3853"],
+  "id": "683f732a-4b7f-4033-869d-2cb20e86277c",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
     {
       "name": "check_log",

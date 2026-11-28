@@ -1,3 +1,14 @@
+CREATE TABLE `check_log` (
+	`seq` integer PRIMARY KEY AUTOINCREMENT,
+	`source` text NOT NULL,
+	`session` text NOT NULL,
+	`frames` text NOT NULL,
+	`round` integer NOT NULL,
+	`at` integer NOT NULL,
+	`fields` text NOT NULL,
+	`image_mismatch` text
+);
+--> statement-breakpoint
 CREATE TABLE `component_flags` (
 	`project` text NOT NULL,
 	`component_id` text NOT NULL,
@@ -48,5 +59,6 @@ CREATE TABLE `components` (
 	CONSTRAINT `components_pk` PRIMARY KEY(`project`, `tree`, `id`)
 );
 --> statement-breakpoint
+CREATE INDEX `check_log_source` ON `check_log` (`source`,`session`);--> statement-breakpoint
 CREATE INDEX `component_scans_tree` ON `component_scans` (`project`,`tree`);--> statement-breakpoint
 CREATE INDEX `component_sites_component` ON `component_sites` (`project`,`tree`,`component_id`);
