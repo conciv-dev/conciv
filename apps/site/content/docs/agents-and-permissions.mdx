@@ -53,6 +53,8 @@ The last rule that matches decides. The engine reads them in this order:
 
 A `deny` among the first three always wins, before any saved answer is read. When no rule matches, the call asks.
 
+<PermissionCheckDemo />
+
 ## Fallback ask
 
 A risky tool asks for `fallback: 'ask'`. Then a call that only the catch-all `*` rule allows asks you instead. That is
