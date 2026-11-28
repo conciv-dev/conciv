@@ -3747,6 +3747,9 @@ importers:
       '@internal/engine-kit':
         specifier: workspace:*
         version: link:../../engine-kit
+      '@internal/frontend-test-utils':
+        specifier: workspace:*
+        version: link:../../frontend-test-utils
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
