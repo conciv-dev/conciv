@@ -163,7 +163,7 @@ describe.concurrent('outside agents', () => {
     const job = readJobId(handedOff)
     await engine.session.approve()
 
-    expect(await engine.clock.advance(hub.jobs.wait({ids: [job], waitMs: 30_000}))).toEqual({
+    expect(await hub.jobs.wait({ids: [job], waitMs: 30_000})).toEqual({
       data: [{id: job, status: 'completed', output: expect.stringContaining('Hello')}],
     })
 
@@ -171,7 +171,7 @@ describe.concurrent('outside agents', () => {
     const stoppedJob = readJobId(again)
     await engine.session.stop()
 
-    expect(await engine.clock.advance(hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000}))).toEqual({
+    expect(await hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000})).toEqual({
       data: [expect.objectContaining({id: stoppedJob, status: 'cancelled'})],
     })
 
