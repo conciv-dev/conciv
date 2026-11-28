@@ -474,6 +474,9 @@ catalogs:
     get-port:
       specifier: ^7.2.0
       version: 7.2.0
+    get-tsconfig:
+      specifier: ^4.14.0
+      version: 4.14.0
     glob:
       specifier: 13.0.5
       version: 13.0.5
@@ -516,6 +519,9 @@ catalogs:
     oxc-parser:
       specifier: ^0.156.0
       version: 0.156.0
+    oxc-resolver:
+      specifier: ^11.21.2
+      version: 11.21.2
     oxfmt:
       specifier: 0.75.0
       version: 0.75.0
@@ -525,6 +531,9 @@ catalogs:
     pacote:
       specifier: 21.5.1
       version: 21.5.1
+    parse5:
+      specifier: ^8.0.1
+      version: 8.0.1
     picomatch:
       specifier: 4.0.7
       version: 4.0.7
@@ -3707,6 +3716,9 @@ importers:
       evlog:
         specifier: 'catalog:'
         version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+      get-tsconfig:
+        specifier: 'catalog:'
+        version: 4.14.0
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
@@ -3716,6 +3728,12 @@ importers:
       oxc-parser:
         specifier: 'catalog:'
         version: 0.156.0
+      oxc-resolver:
+        specifier: 'catalog:'
+        version: 11.21.2
+      parse5:
+        specifier: 'catalog:'
+        version: 8.0.1
       pixelmatch:
         specifier: 'catalog:'
         version: 8.0.0
@@ -30874,8 +30892,7 @@ snapshots:
   entities@7.0.1:
     optional: true
 
-  entities@8.0.0:
-    optional: true
+  entities@8.0.0: {}
 
   env-paths@2.2.1: {}
 
@@ -34498,7 +34515,6 @@ snapshots:
   parse5@8.0.1:
     dependencies:
       entities: 8.0.0
-    optional: true
 
   parseurl@1.3.3: {}
 

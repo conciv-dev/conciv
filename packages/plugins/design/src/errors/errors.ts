@@ -16,6 +16,9 @@ export const designErrors = defineErrorCatalog('design', {
   UNWRITABLE: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be written: ${detail}`,
   },
+  WALK: {
+    message: ({detail}: {detail: string}) => `the module walk failed: ${detail}`,
+  },
   NO_COMPONENT: {
     status: 404,
     message: ({name}: {name: string}) => `no component named ${name} in the catalog`,

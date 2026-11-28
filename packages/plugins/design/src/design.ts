@@ -26,6 +26,7 @@ import {CheckStore, checkStoreLayer, storeDbLayer} from './store/check-store.js'
 import {designQueryTool} from './tools/design-query.js'
 import {designComponentsTool} from './tools/design-components.js'
 import {Catalog, catalogLayer} from './catalog/catalog.js'
+import {moduleWalkLayer} from './catalog/module-walk.js'
 import {projectFactsLayer} from './catalog/project-facts.js'
 import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 
@@ -77,7 +78,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   const store = checkStoreLayer.pipe(Layer.provideMerge(storeDb))
   const cwd = ctx.location.directory
   const catalogging = catalogLayer({cwd, options: options.catalog}).pipe(
-    Layer.provide(projectFactsLayer(cwd)),
+    Layer.provide(Layer.merge(projectFactsLayer(cwd), moduleWalkLayer(cwd))),
     Layer.provideMerge(store),
   )
   const catalogSettings = {cwd, hint: options.catalog.hint, hintConfidence: options.catalog.hintConfidence}
