@@ -15,14 +15,12 @@ import {playgroundSteps, type PlaygroundProgress, type PlaygroundStep} from '@/p
 import {playgroundCommand, type PlaygroundSpeed} from '@/playground/shell-api'
 import {Button} from './ui/button'
 import {DemoFrame} from './demo-frame'
-import {PlaygroundSpeedSlider} from './playground-speed'
+import {PlaygroundSpeedButton} from './playground-speed'
 import {followPlayground} from './follow-playground'
 import {startInView} from '@/lib/use-timed-sequence'
 import {PanelStill} from './playground-still'
 
-const FRAME_HEIGHT = 750
-
-const BAR_HEIGHT = 40
+const WIDGET_HEIGHT = 710
 
 function readPlayground(page: string, script: string): {page: PlaygroundPage; script: PlaygroundScriptId} {
   if (!isPlaygroundPage(page)) throw new Error(`no playground page ${page}`)
@@ -90,8 +88,7 @@ type PlaygroundState = {
 }
 
 function describeProgress({live, paused, progress}: PlaygroundState): string {
-  if (!live || progress === undefined) return 'Starting'
-  if (progress.ended) return 'Done'
+  if (live && progress?.ended === true) return 'Done'
   return paused ? 'Paused' : 'Playing'
 }
 
@@ -118,7 +115,7 @@ function readFrame(script: PlaygroundScriptId, state: PlaygroundState) {
     status: describeProgress(state),
     done: progress?.ended === true,
     started: progress !== undefined && !progress.ended,
-    counter: progress === undefined ? undefined : {label: 'turn', current: progress.turn, total: progress.turns},
+    counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
     stages,
     caption: stages.prompt === '' ? undefined : `“${stages.prompt}”`,
   }
@@ -194,7 +191,7 @@ export function Playground(props: {page: string; script: string; caption?: strin
         observe={observe}
         sequence={{paused, started: view.started, toggle, restart: play}}
         counter={view.counter}
-        actions={<PlaygroundSpeedSlider speed={speed} onSpeed={changeSpeed} />}
+        actions={<PlaygroundSpeedButton speed={speed} onSpeed={changeSpeed} />}
         stages={view.stages.labels}
         stage={view.stages.reached}
         caption={view.caption}
@@ -207,16 +204,10 @@ export function Playground(props: {page: string; script: string; caption?: strin
             title={title}
             src={`/playground/${page}/${script}`}
             className="block w-full border-0"
-            style={{height: FRAME_HEIGHT - BAR_HEIGHT}}
+            style={{height: WIDGET_HEIGHT}}
           />
         ) : (
-          <Still
-            script={script}
-            title={title}
-            height={FRAME_HEIGHT - BAR_HEIGHT}
-            poster={props.look === 'poster'}
-            onPlay={play}
-          />
+          <Still script={script} title={title} height={WIDGET_HEIGHT} poster={props.look === 'poster'} onPlay={play} />
         )}
       </DemoFrame>
       {props.caption === undefined ? null : <p className="text-sm text-muted-foreground">{props.caption}</p>}

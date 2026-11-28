@@ -2,14 +2,7 @@
 
 import {Pause, Play, RotateCcw, type LucideIcon} from 'lucide-react'
 import {Fragment, type ReactNode} from 'react'
-import {Badge} from '@/components/ui/badge'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
 import {Button} from '@/components/ui/button'
 import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 import {cn} from '@/lib/utils'
@@ -33,27 +26,33 @@ type DemoFrameProps = {
   readonly children: ReactNode
 }
 
+const STAGE_CLASS = {
+  passed: 'text-foreground',
+  current: 'text-primary',
+  future: 'text-muted-foreground',
+} as const
+
+function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
+  if (index === stage - 1) return 'current'
+  return index < stage ? 'passed' : 'future'
+}
+
 function DemoStages({stages, stage}: {stages: readonly string[]; stage: number}) {
   return (
-    <Breadcrumb aria-label="Stages">
-      <BreadcrumbList className={cn(LABEL, 'gap-1.5 text-[11px]')}>
+    <Breadcrumb aria-label="Steps">
+      <BreadcrumbList className={cn(LABEL, 'gap-x-2 gap-y-1')}>
         {stages.map((label, index) => {
-          const reached = stage > index
-          const className = cn(
-            'transition-colors duration-300',
-            !reached && 'text-muted-foreground',
-            reached && index < stages.length - 1 && 'text-foreground',
-            reached && index === stages.length - 1 && 'text-primary',
-          )
+          const state = readStage(index, stage)
           return (
             <Fragment key={index}>
               {index > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem>
-                {stage === index + 1 ? (
-                  <BreadcrumbPage className={className}>{label}</BreadcrumbPage>
-                ) : (
-                  <span className={className}>{label}</span>
-                )}
+                <span
+                  aria-current={state === 'current' ? 'step' : undefined}
+                  className={cn('transition-colors duration-300', STAGE_CLASS[state])}
+                >
+                  {label}
+                </span>
               </BreadcrumbItem>
             </Fragment>
           )
@@ -127,10 +126,10 @@ export function DemoFrame({
         </span>
         <CardAction className="ms-auto flex items-center gap-1 self-center">
           {counter !== undefined && (
-            <Badge variant="outline" className="me-1 tabular-nums max-sm:hidden">
+            <span className={cn(LABEL, 'me-1 text-muted-foreground tabular-nums max-sm:hidden')}>
               {counter.label === undefined ? '' : `${counter.label} `}
               {counter.current} / {counter.total}
-            </Badge>
+            </span>
           )}
           {actions}
           <Button
