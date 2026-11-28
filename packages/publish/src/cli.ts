@@ -33,6 +33,7 @@ import {checkNodeFloor} from './node-floor.ts'
 import {
   buildSyncPlan,
   pushMissingTags,
+  readUnpublished,
   registryRecord,
   type RegistryState,
   type SyncPackageState,
@@ -222,6 +223,24 @@ const release = defineCommand({
     await turbo('build', 'publint', 'attw')
     await assertPublicTypesPublic(cwd)
     await changeset('publish')
+  },
+})
+
+const unpublished = defineCommand({
+  meta: {
+    name: 'unpublished',
+    description:
+      "Exit 1 when npm lacks this checkout's version of a published package that is already on npm, and name them; exit 0 when every one is published",
+  },
+  async run() {
+    const {cwd} = await atRoot()
+    const missing = await readUnpublished(cwd, PUBLIC_PACKAGES)
+    if (missing.length > 0) {
+      throw publishErrors.VERSIONS_UNPUBLISHED({
+        versions: missing.map(({name, version}) => `${name}@${version}`).join(', '),
+      })
+    }
+    console.log(`npm has this checkout's version of all ${PUBLIC_PACKAGES.length} published packages`)
   },
 })
 
@@ -733,6 +752,7 @@ const main = defineCommand({
     'check-node-floor': checkNodeFloorCommand,
     check,
     release,
+    unpublished,
     snapshot,
     sync,
     'swift-mirror': swiftMirror,

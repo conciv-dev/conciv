@@ -6,7 +6,7 @@ The `conciv-publish` citty command tree. It runs release guards (workspace root,
 
 ## Interface
 
-- Subcommands of `conciv-publish` (`cli.ts`): `version`, `check-changesets` (`--require-coverage`, `--base <ref>`), `check-catalog`, `check-typecheck-coverage`, `check-test-budget`, `check-turbo-depends-on`, `check-dependency-loops`, `check-plugin-ui-kit`, `check`, `release`, `snapshot` (positional `tag`, default `beta`), `sync` (`--dry-run`, `--json`, `--verbose`, `--log-level <level>`), `swift-mirror` (`--dry-run`).
+- Subcommands of `conciv-publish` (`cli.ts`): `version`, `check-changesets` (`--require-coverage`, `--base <ref>`), `check-catalog`, `check-typecheck-coverage`, `check-test-budget`, `check-turbo-depends-on`, `check-dependency-loops`, `check-plugin-ui-kit`, `check`, `release`, `unpublished`, `snapshot` (positional `tag`, default `beta`), `sync` (`--dry-run`, `--json`, `--verbose`, `--log-level <level>`), `swift-mirror` (`--dry-run`).
 
 ## Invariants
 
@@ -34,6 +34,7 @@ The `conciv-publish` citty command tree. It runs release guards (workspace root,
 
 - Spawns `pnpm exec changeset ...`, `pnpm exec turbo run ...`, `pnpm install --lockfile-only` with inherited stdio through execa (`cli.ts`).
 - Publishes to npm: `changeset publish`, and `pnpm --filter <name> publish --access public --no-git-checks` (`firstPublish`).
+- `unpublished` reads each published package's local version and its npm packument (`readUnpublished`, `findUnpublished` in `sync.ts`) and exits 1 naming every package npm has without that version; a package not on npm at all is left to `sync`. The Release workflow runs it before `changesets/action` and runs `release` when it exits 1, so a version ships even while changesets are pending.
 - `sync` checks every package to first-publish with `assertBootstrappable`, builds them all in one `turbo run build publint attw` with a `--filter` per package, and publishes nothing if that run fails (`applySyncPlan`).
 - `sync` checks `npm --version` once (npm >= 11.15, for `npm trust`) and calls `npm` directly, never through npx. Then, all at once: `npm whoami`, the public-deps guard, and for all packages in parallel the registry read and, for each package on npm, the trust list read, captured (`gatherSyncStates`). When any trust read fails (npm may ask 2FA for it), one `npm trust list` runs on the terminal so npm asks 2FA once, then the failed reads run again in parallel. A package still `unknown` is listed, gets no action, and sync exits non-zero naming it, without pushing tags.
 - npm calls in `sync` that can ask the user (first publish, trust setup) run on the real terminal through `atRoot`'s `run` (stdin and stderr inherited, stdout the terminal, or stderr with `--json`), one package after another, so npm shows its 2FA QR code and browser link and waits (`npmOnTerminal`). Only trust list reads capture output, since sync parses it (`readTrustList`, fixed arguments). A trust setup that fails is read again and counts as done when the config is there, so npm's 409 for an existing config is not a failure. A call that still fails fails only its package; the others go on, and sync exits non-zero naming the failed packages without pushing tags. Rerunning is idempotent.

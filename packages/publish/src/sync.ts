@@ -18,6 +18,32 @@ export async function registryRecord(name: string): Promise<RegistryRecord> {
   return {exists: true, versions: Object.keys(registryDocumentSchema.parse(await response.json()).versions ?? {})}
 }
 
+export type LocalVersion = {name: string; version: string}
+
+export function findUnpublished(
+  locals: readonly LocalVersion[],
+  records: ReadonlyMap<string, RegistryRecord>,
+): LocalVersion[] {
+  return locals.filter(({name, version}) => {
+    const record = records.get(name)
+    return record !== undefined && record.exists && !record.versions.includes(version)
+  })
+}
+
+export async function readUnpublished(cwd: string, names: readonly string[]): Promise<LocalVersion[]> {
+  const packages = await readWorkspacePackages(cwd)
+  const locals = names.flatMap((name) => {
+    const version = packages.find((pkg) => pkg.manifest.name === name)?.manifest.version
+    return version === undefined ? [] : [{name, version}]
+  })
+  const records = new Map(
+    await Promise.all(
+      locals.map(async ({name}): Promise<[string, RegistryRecord]> => [name, await registryRecord(name)]),
+    ),
+  )
+  return findUnpublished(locals, records)
+}
+
 export type SyncPackageState = {name: string; state: RegistryState; versions: string[]}
 export type SyncAction = 'publish' | 'trust' | 'tag'
 export type SyncPlanEntry = {name: string; state: RegistryState; actions: SyncAction[]}

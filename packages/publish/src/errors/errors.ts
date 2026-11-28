@@ -99,6 +99,10 @@ export const publishErrors = defineErrorCatalog('publish', {
       `could not find the commit that set ${path} version to ${version}: the mirror tree must be anchored to the release commit, so full history is required`,
     fix: 'Check out with fetch-depth: 0.',
   },
+  VERSIONS_UNPUBLISHED: {
+    message: ({versions}: {versions: string}) => `npm lacks main's version of: ${versions}`,
+    fix: 'The Release workflow runs "pnpm release" to publish them.',
+  },
   REGISTRY_LOOKUP_FAILED: {
     message: ({name, httpStatus}: {name: string; httpStatus: number}) =>
       `registry lookup for ${name} failed with ${httpStatus}`,
