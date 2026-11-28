@@ -13,6 +13,8 @@ The one set of vitest defaults every package uses, through `concivTest()` in its
 - `tempDir(prefix)` (`temp-dir.ts`, export `./temp-dir`): a folder inside one `conciv-test-*` folder per test file, removed once that file is done.
 - `isolatedEnv(source, home, temporary)` (`isolated-env.ts`, export `./isolated-env`): the env with provider keys, secrets, `CONCIV_*` and agent shell variables removed and HOME, XDG and TMPDIR pointed at the given folders.
 
+- The `browser` and `perf` projects set Vite's `server.warmup.clientFiles` to the widget's lazy chunk (`@conciv/app` `dist/mount-impl-*.js`, resolved from the package's own `node_modules`) when the package depends on the widget, so Vite transforms that chunk and its static imports while the test starts, not on the first open of the widget. Resolution is unchanged.
+
 ## Side Effects
 
 - `isolated-home.ts` (globalSetup): makes a `conciv-test-home-*` folder under the OS temp dir, replaces `process.env` with `isolatedEnv` of it (keeping the Playwright browsers folder) and removes it when the run ends. A nested run (marked by `VITEST_ISOLATED_HOME`) keeps its parent's home.
