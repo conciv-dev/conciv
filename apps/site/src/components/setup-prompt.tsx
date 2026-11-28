@@ -1,11 +1,11 @@
 'use client'
 
-import {Check, ChevronDown, Copy, MousePointer2, SquareTerminal} from 'lucide-react'
+import {Check, ChevronDown, Copy, SquareTerminal} from 'lucide-react'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
 import {cn} from '@/lib/utils'
 import {useSound} from '@/lib/sounds'
-import {writeAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
+import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
   DropdownMenu,
@@ -83,7 +83,7 @@ function CopyPromptButton({text}: {text: string}) {
       aria-live="polite"
     >
       {copied ? <Check /> : <Copy />}
-      {copied ? 'Copied' : 'Copy Prompt'}
+      {copied ? 'Copied' : 'Copy prompt'}
     </Button>
   )
 }
@@ -144,24 +144,34 @@ function PluginsMenu({
   )
 }
 
+type OpenIn = 'cursor' | 'claude'
+
 const OPEN_IN = [
-  {name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text='},
-  {name: 'Claude', url: 'claude://code/new?q='},
+  {id: 'cursor', name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text='},
+  {id: 'claude', name: 'Claude', url: 'claude://code/new?q='},
 ] as const
 
-export function PromptActions({text}: {text: string}) {
+function CursorLogo() {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M11.503.131L1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23" />
+    </svg>
+  )
+}
+
+export function PromptActions({text, open = ['cursor', 'claude']}: {text: string; open?: readonly OpenIn[]}) {
+  return (
+    <div className="ms-auto flex flex-wrap items-center gap-1.5">
       <CopyPromptButton text={text} />
-      {OPEN_IN.map((target) => (
+      {OPEN_IN.filter((target) => open.includes(target.id)).map((target) => (
         <Button
-          key={target.name}
+          key={target.id}
           type="button"
           variant="outline"
           size="sm"
           onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
         >
-          {target.name === 'Claude' ? <img src="/icons/claude-ai.svg" alt="" className="size-4" /> : <MousePointer2 />}
+          {target.id === 'claude' ? <img src="/icons/claude-ai.svg" alt="" className="size-4" /> : <CursorLogo />}
           Open in {target.name}
         </Button>
       ))}
@@ -244,15 +254,38 @@ export function SetupPrompt() {
   )
 }
 
-export function Prompt({description, children}: {description: string; children: string}) {
-  return <PromptCard description={description} text={children.trim()} />
+export function Prompt({
+  description,
+  icon = <SquareTerminal />,
+  open,
+  children,
+}: {
+  description: string
+  icon?: ReactNode
+  open?: readonly OpenIn[]
+  children: string
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={description}
+      className="not-prose my-5 flex flex-wrap items-center gap-2 rounded-xl border bg-fd-card px-4 py-3"
+    >
+      <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
+        {icon}
+      </span>
+      <p className="m-0 min-w-0 text-sm/6 font-medium text-fd-foreground">{description}</p>
+      <PromptActions text={children.trim()} open={open} />
+    </div>
+  )
 }
 
 export function AgentPrompt({prompt}: {prompt: 'setup' | AgentPromptId}) {
   if (prompt === 'setup') return <SetupPrompt />
+  const {title, icon: Icon, text} = readAgentPrompt(prompt)
   return (
-    <Prompt description="Copy this prompt into your agent. It builds this in your project from this page.">
-      {writeAgentPrompt(prompt)}
+    <Prompt description={title} icon={<Icon />}>
+      {text}
     </Prompt>
   )
 }
