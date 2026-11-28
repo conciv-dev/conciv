@@ -11,6 +11,7 @@
     "directory": "packages/frontend-app-api"
   },
   "type": "module",
+  "sideEffects": false,
   "main": "src/opaque.ts",
   "types": "src/opaque.ts",
   "exports": {

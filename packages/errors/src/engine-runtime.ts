@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const engineRuntimeErrors = defineErrorCatalog('engine-runtime', {
+export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
   SESSION_ID_INVALID: {
     message: ({declared}: {declared: string}) =>
       `the configured conciv session id "${declared}" is not a conciv session id (ses_...)`,

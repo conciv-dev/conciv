@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const storeErrors = defineErrorCatalog('whiteboard.store', {
+export const storeErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.store', {
   UNREADABLE: {
     message: ({key, reason}: {key: string; reason: string}) => `whiteboard state ${key} is unreadable: ${reason}`,
     why: 'A stored whiteboard row does not match the shape this version of the plugin reads.',

@@ -23,6 +23,7 @@
     "plugins"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/registry.d.ts",

@@ -22,6 +22,9 @@
     "LICENSE-APACHE"
   ],
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/solid-streamdown.d.ts",

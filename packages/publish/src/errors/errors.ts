@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const publishErrors = defineErrorCatalog('publish', {
+export const publishErrors = /* @__PURE__ */ defineErrorCatalog('publish', {
   NOT_AT_WORKSPACE_ROOT: {
     message: ({cwd}: {cwd: string}) => `conciv-publish must run at the workspace root; cwd is ${cwd}`,
     fix: 'Run it through the root pnpm scripts, from the repository root.',

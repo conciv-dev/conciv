@@ -11,6 +11,7 @@
     "directory": "packages/engine-kit"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/engine.ts",
     "./clock-steps": "./src/clock-steps.ts"

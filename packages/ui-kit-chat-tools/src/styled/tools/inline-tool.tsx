@@ -4,6 +4,7 @@ import type {ToolUIComponent} from '@conciv/ui-kit-chat/tools'
 import {InlineRow, toolStatus} from '@conciv/ui-kit-chat/tools'
 import {basename, inlineValue, shortenPath, SUMMARY_KEYS, truncate} from '../../primitives/tools/inline-tool.js'
 
+/* @__NO_SIDE_EFFECTS__ */
 export function inlineTool(
   argKeys: string | readonly string[],
   format: (value: string) => string = truncate,

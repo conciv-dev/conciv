@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const sessionErrors = defineErrorCatalog('session', {
+export const sessionErrors = /* @__PURE__ */ defineErrorCatalog('session', {
   NOT_FOUND: {
     status: 404,
     message: ({sessionId}: {sessionId: string}) => `Session not found: ${sessionId}`,

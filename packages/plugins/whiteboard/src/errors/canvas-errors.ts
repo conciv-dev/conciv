@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const canvasErrors = defineErrorCatalog('whiteboard.canvas', {
+export const canvasErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.canvas', {
   NOT_ATTACHED: {
     message: ({scope}: {scope: string}) =>
       `[whiteboard] the canvas has not attached yet, so a ${scope} export has nothing to render`,

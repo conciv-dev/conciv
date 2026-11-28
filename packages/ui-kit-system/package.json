@@ -24,6 +24,9 @@
     "src/tokens.css"
   ],
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/ui-kit-system.d.ts",

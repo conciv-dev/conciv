@@ -39,6 +39,7 @@ function joinExpectedVersions(versions: ReadonlySet<string | undefined>): string
   return names.length > 2 ? names.join(', ') : names.join(' ')
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function createOpaqueType<T extends OpaqueShape>(options: {
   type: T['public']['$$type']
   versions: Array<T['versions']['version']>

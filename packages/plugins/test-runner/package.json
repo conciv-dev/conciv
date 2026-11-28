@@ -22,6 +22,10 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/playwright-child.js",
+    "./dist/vitest-child.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/test-runner.d.ts",

@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const tryItErrors = defineErrorCatalog('tryIt', {
+export const tryItErrors = /* @__PURE__ */ defineErrorCatalog('tryIt', {
   PROBE_FAILED: {
     message: ({port}: {port: number}) => `No conciv engine answered on port ${port}`,
   },

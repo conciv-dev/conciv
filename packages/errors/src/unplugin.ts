@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const unpluginErrors = defineErrorCatalog('unplugin', {
+export const unpluginErrors = /* @__PURE__ */ defineErrorCatalog('unplugin', {
   ENGINE_START_FAILED: {message: 'conciv: the engine failed to start'},
   WIDGET_CLIENT_NOT_REWRITTEN: {
     message: ({port}: {port: number}) => `conciv: could not rewrite the widget client for port ${String(port)}`,

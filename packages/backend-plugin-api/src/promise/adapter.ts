@@ -73,7 +73,7 @@ const PermissionReplySchemas = {
     message: Schema.String.pipe(Schema.optional),
   }),
 }
-const passingUnknownKeys = <Fields extends Schema.Struct.Fields>(fields: Fields) => ({
+const passingUnknownKeys = /* @__NO_SIDE_EFFECTS__ */ <Fields extends Schema.Struct.Fields>(fields: Fields) => ({
   input: Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)]),
 })
 const SessionCreateSchemas = passingUnknownKeys({id: Schema.optional(Session.Id)})

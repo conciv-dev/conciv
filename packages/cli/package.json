@@ -22,6 +22,10 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/bin.js",
+    "./dist/commands-json.js"
+  ],
   "exports": {
     "./bin": "./dist/bin.js",
     "./commands.json": "./dist/commands.json"

@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const storyErrors = defineErrorCatalog('story', {
+export const storyErrors = /* @__PURE__ */ defineErrorCatalog('story', {
   ELEMENT_MISSING: {
     message: ({element}: {element: string}) => `The story renders no ${element}`,
     fix: 'Check that the story still renders the element its play function looks for.',

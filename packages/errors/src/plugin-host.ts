@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const pluginHostErrors = defineErrorCatalog('plugin-host', {
+export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host', {
   ENTRYPOINT_NOT_FOUND: {
     status: 404,
     message: ({target}: {target: string}) => `Plugin entrypoint not found: ${target}`,

@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const toolErrors = defineErrorCatalog('tool', {
+export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
   NAME_INVALID: {
     status: 400,
     message: ({name}: {name: string}) => `Invalid tool name: ${name}`,

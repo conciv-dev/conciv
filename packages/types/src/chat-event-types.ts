@@ -20,6 +20,7 @@ export type ChatEventDefinition<Name extends string, Schema extends z.ZodType> =
   read: (eventName: string, value: unknown) => z.output<Schema> | null
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function defineChatEvent<Name extends string, Schema extends z.ZodType>(
   name: Name,
   schema: Schema,

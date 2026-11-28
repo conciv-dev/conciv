@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const toolErrors = defineErrorCatalog('whiteboard.tool', {
+export const toolErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.tool', {
   COMMENT_NOT_FOUND: {
     status: 404,
     message: ({cid}: {cid: string}) => `comment ${cid} not found`,

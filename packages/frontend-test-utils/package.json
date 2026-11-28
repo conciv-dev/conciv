@@ -11,6 +11,7 @@
     "directory": "packages/frontend-test-utils"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/frontend-test-utils.tsx",
     "./app": {

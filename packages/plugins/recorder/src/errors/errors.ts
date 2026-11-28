@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const recorderErrors = defineErrorCatalog('recorder', {
+export const recorderErrors = /* @__PURE__ */ defineErrorCatalog('recorder', {
   CONFIG_INVALID: {
     status: 400,
     message: ({detail}: {detail: string}) => `Invalid recorder plugin options: ${detail}`,

@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const tryErrors = defineErrorCatalog('try', {
+export const tryErrors = /* @__PURE__ */ defineErrorCatalog('try', {
   INVALID_WORKSPACE: {
     message: 'workspace must be "." when provided',
     fix: 'Pass --workspace . to use the current folder, or leave it out for a fresh one.',

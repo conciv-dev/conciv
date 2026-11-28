@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const vitestErrors = defineErrorCatalog('vitest', {
+export const vitestErrors = /* @__PURE__ */ defineErrorCatalog('vitest', {
   DATABASE_NOT_DELETED: {
     message: ({name}: {name: string}) => `could not delete the database ${name}`,
   },

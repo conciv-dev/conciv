@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const bundleSizeErrors = defineErrorCatalog('bundleSize', {
+export const bundleSizeErrors = /* @__PURE__ */ defineErrorCatalog('bundleSize', {
   WORKER_SIZE_LINE_COUNT: {
     message: ({found}: {found: number}) =>
       `expected exactly one wrangler size line, found ${found}. Could not read the worker size from wrangler output`,

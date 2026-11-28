@@ -22,6 +22,9 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/bin.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/connect.d.ts",

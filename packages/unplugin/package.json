@@ -22,6 +22,9 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/nextjs-widget.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/unplugin.d.ts",

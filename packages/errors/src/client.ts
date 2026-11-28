@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const clientErrors = defineErrorCatalog('client', {
+export const clientErrors = /* @__PURE__ */ defineErrorCatalog('client', {
   ENGINE_UNREACHABLE: {
     status: 503,
     message: 'the engine cannot be reached',

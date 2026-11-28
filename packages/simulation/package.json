@@ -21,6 +21,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./test-llm": {
       "types": "./dist/test-llm.d.ts",

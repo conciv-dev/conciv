@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const persistenceErrors = defineErrorCatalog('persistence', {
+export const persistenceErrors = /* @__PURE__ */ defineErrorCatalog('persistence', {
   NOT_STORED: {
     status: 413,
     message: ({key}: {key: string}) => `${key} could not be stored in this browser`,
