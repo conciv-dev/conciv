@@ -18,6 +18,7 @@ import {designCheckTools} from './tools/design-check.js'
 import {Checker, checkerLayer} from './check/checker.js'
 import {designPageLayer} from './check/page.js'
 import {CompileMachine} from './check/compile-machine.js'
+import {photonLayer} from './raster/photon.js'
 import {pixelLayers, pngLayer} from './raster/raster.js'
 import {designAssetsLayer} from './assets/design-assets.js'
 import {Cel, celLayer} from './store/cel.js'
@@ -52,7 +53,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
         frameReaderLayer(ctx.location.directory),
         cache,
         designAssetsLayer({project: ctx.location.directory, storage: ctx.storage.directory, rules: tolerances}).pipe(
-          Layer.provide(pngLayer),
+          Layer.provide(Layer.merge(pngLayer, photonLayer)),
         ),
         pngLayer,
       ),

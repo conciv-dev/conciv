@@ -1,12 +1,13 @@
 import {uniq} from 'es-toolkit'
 import {Context, Effect, FileSystem, Layer, Option, Path} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, designErrors} from '../errors/errors.js'
+import {designErrors} from '../errors/errors.js'
 import {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaLink} from '../figma/link-machine.js'
 import type {Design} from '../model/design.js'
+import {Images} from '../raster/photon.js'
 import {Png} from '../raster/raster.js'
-import {RasterMachine, type Bitmap} from '../raster/raster-machine.js'
+import {RasterMachine} from '../raster/raster-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {AssetsMachine} from './assets-machine.js'
 import {FillStackMachine} from './fill-stack-machine.js'
@@ -24,11 +25,6 @@ export const DesignAssets = Context.Service<DesignAssetsShape>('@conciv/plugin-d
 
 const EXPORTS: readonly AssetsMachine.Ext[] = ['png', 'svg']
 
-const loadPhoton = Effect.tryPromise({
-  try: () => import('@silvia-odwyer/photon-node'),
-  catch: (cause) => designErrors.RASTER({detail: 'the image decoder did not load', ...causeFrom(cause)}),
-})
-
 export const designAssetsLayer = (input: {
   readonly project: string
   readonly storage: string
@@ -40,24 +36,10 @@ export const designAssetsLayer = (input: {
       const path = yield* Path.Path
       const api = yield* FigmaApi
       const png = yield* Png
-      const photon = yield* Effect.cached(loadPhoton)
+      const images = yield* Images
 
       const unwritable = (file: string) => (cause: {readonly message: string}) =>
         designErrors.UNWRITABLE({file, detail: cause.message})
-
-      const decodeAny = (bytes: Uint8Array) =>
-        Effect.gen(function* () {
-          const library = yield* photon
-          return yield* Effect.try({
-            try: (): Bitmap => {
-              const decoded = library.PhotonImage.new_from_byteslice(bytes)
-              const bitmap = {width: decoded.get_width(), height: decoded.get_height(), data: decoded.get_raw_pixels()}
-              decoded.free()
-              return bitmap
-            },
-            catch: (cause) => designErrors.RASTER({detail: 'an image fill could not be decoded', ...causeFrom(cause)}),
-          })
-        })
 
       const fromCache = (folder: string, wanted: readonly AssetsMachine.Wanted[]) =>
         Effect.map(
@@ -119,29 +101,41 @@ export const designAssetsLayer = (input: {
             refs.map((ref) => [ref, fills[ref] ?? null] as const),
           )
           const decoded = yield* Effect.forEach(fetched, ([ref, bytes]) =>
-            Effect.map(Effect.option(decodeAny(bytes)), (bitmap) =>
+            Effect.map(Effect.option(images.decode(bytes)), (bitmap) =>
               Option.isNone(bitmap) ? [] : [[ref, bitmap.value] as const],
             ),
           )
-          const images = Object.fromEntries(decoded.flat())
-          const done = yield* Effect.forEach(stacks, (entry) => {
-            const size = FillStackMachine.canvasSize(
-              {w: entry.box.w / scale, h: entry.box.h / scale},
-              input.rules.assetScale,
-            )
-            const flat = FillStackMachine.flatten({
-              id: entry.id,
-              layers: entry.stack ?? [],
-              images,
-              ...size,
-              backdrop: entry.backdrop,
-              assetScale: input.rules.assetScale,
-            })
-            return Effect.map(png.encode(flat.bitmap), (bytes) => ({
-              file: {id: entry.id, file: AssetsMachine.fileName(entry.id, 'png'), bytes},
-              notes: flat.notes,
-            }))
-          })
+          const sources = Object.fromEntries(decoded.flat())
+          const done = yield* Effect.forEach(stacks, (entry) =>
+            Effect.gen(function* () {
+              const size = FillStackMachine.canvasSize(
+                {w: entry.box.w / scale, h: entry.box.h / scale},
+                input.rules.assetScale,
+              )
+              const layers = entry.stack ?? []
+              const assetScale = input.rules.assetScale
+              const plan = FillStackMachine.resizes({layers, images: sources, ...size, assetScale})
+              const resized = yield* Effect.forEach(plan, (step) => {
+                const source = sources[step.ref]
+                return source === undefined
+                  ? Effect.succeed([])
+                  : Effect.map(images.resize(source, step.width, step.height), (bitmap) => [
+                      [step.key, bitmap] as const,
+                    ])
+              })
+              const flat = FillStackMachine.flatten({
+                id: entry.id,
+                layers,
+                images: sources,
+                resized: Object.fromEntries(resized.flat()),
+                ...size,
+                backdrop: entry.backdrop,
+                assetScale,
+              })
+              const bytes = yield* png.encode(flat.bitmap)
+              return {file: {id: entry.id, file: AssetsMachine.fileName(entry.id, 'png'), bytes}, notes: flat.notes}
+            }),
+          )
           return {files: done.map((each) => each.file), notes: done.flatMap((each) => each.notes)} satisfies Fetched
         })
 

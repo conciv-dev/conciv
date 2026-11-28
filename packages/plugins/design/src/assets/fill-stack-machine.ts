@@ -60,10 +60,49 @@ export function imageRefs(layers: readonly Layer[]): string[] {
   return layers.flatMap((layer) => (layer.ref === undefined ? [] : [layer.ref]))
 }
 
+export type Resize = {readonly ref: string; readonly key: string; readonly width: number; readonly height: number}
+
+type Size = {readonly width: number; readonly height: number}
+
+function resizeKey(ref: string, size: Size) {
+  return `${ref}@${size.width}x${size.height}`
+}
+
+function drawnSize(layer: Layer, image: Size, canvas: Size, assetScale: number): Size {
+  if (layer.scale === 'TILE') {
+    const width = Math.max(1, Math.round(image.width * (layer.scalingFactor ?? 1) * assetScale))
+    return {width, height: Math.max(1, Math.round((image.height * width) / image.width))}
+  }
+  const fit = SCALES[layer.scale ?? 'FILL'] ?? 'cover'
+  const scaleX = canvas.width / image.width
+  const scaleY = canvas.height / image.height
+  const scale = fit === 'cover' ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY)
+  return {
+    width: Math.max(1, Math.round(image.width * (fit === 'fill' ? scaleX : scale))),
+    height: Math.max(1, Math.round(image.height * (fit === 'fill' ? scaleY : scale))),
+  }
+}
+
+export function resizes(input: {
+  readonly layers: readonly Layer[]
+  readonly images: Readonly<Record<string, Size>>
+  readonly width: number
+  readonly height: number
+  readonly assetScale: number
+}): Resize[] {
+  return input.layers.flatMap((layer) => {
+    const image = layer.ref === undefined ? undefined : input.images[layer.ref]
+    if (layer.type !== 'image' || layer.ref === undefined || image === undefined) return []
+    const size = drawnSize(layer, image, input, input.assetScale)
+    return [{ref: layer.ref, key: resizeKey(layer.ref, size), ...size}]
+  })
+}
+
 export function flatten(input: {
   readonly id: string
   readonly layers: readonly Layer[]
   readonly images: Readonly<Record<string, Bitmap>>
+  readonly resized: Readonly<Record<string, Bitmap>>
   readonly width: number
   readonly height: number
   readonly backdrop: string | null
@@ -128,6 +167,7 @@ function drawLayer(
   layer: Layer,
   input: {
     readonly images: Readonly<Record<string, Bitmap>>
+    readonly resized: Readonly<Record<string, Bitmap>>
     readonly width: number
     readonly height: number
     readonly assetScale: number
@@ -136,11 +176,12 @@ function drawLayer(
   const {width, height} = input
   if (layer.type === 'solid') return filled(width, height, rgba(layer.color ?? '', 1))
   if (GRADIENTS.includes(layer.type)) return gradient(layer, width, height)
-  const source = layer.ref === undefined ? undefined : input.images[layer.ref]
-  if (layer.type !== 'image' || source === undefined) return null
+  const original = layer.ref === undefined ? undefined : input.images[layer.ref]
+  if (layer.type !== 'image' || layer.ref === undefined || original === undefined) return null
+  const source = input.resized[resizeKey(layer.ref, drawnSize(layer, original, input, input.assetScale))]
+  if (source === undefined) return null
   const image = layer.filters === undefined ? source : modulated(source, layer.filters)
-  if (layer.scale === 'TILE') return tiled(image, (layer.scalingFactor ?? 1) * input.assetScale, width, height)
-  return fitted(image, SCALES[layer.scale ?? 'FILL'] ?? 'cover', width, height)
+  return layer.scale === 'TILE' ? tiled(image, width, height) : placed(image, width, height)
 }
 
 function gradient(layer: Layer, width: number, height: number): Bitmap {
@@ -193,34 +234,19 @@ function modulated(image: Bitmap, filters: Readonly<Record<string, number>>): Bi
   })
 }
 
-function sampled(image: Bitmap, x: number, y: number): Rgba {
-  const column = Math.min(image.width - 1, Math.max(0, Math.floor(x)))
-  const row = Math.min(image.height - 1, Math.max(0, Math.floor(y)))
-  return pixelAt(image, column, row)
-}
-
-function fitted(image: Bitmap, fit: 'cover' | 'contain' | 'fill', width: number, height: number): Bitmap {
-  const scaleX = width / image.width
-  const scaleY = height / image.height
-  const scale = fit === 'cover' ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY)
-  const sx = fit === 'fill' ? scaleX : scale
-  const sy = fit === 'fill' ? scaleY : scale
-  const left = (width - image.width * sx) / 2
-  const top = (height - image.height * sy) / 2
+function placed(image: Bitmap, width: number, height: number): Bitmap {
+  const left = Math.round((width - image.width) / 2)
+  const top = Math.round((height - image.height) / 2)
   return pixels(width, height, (x, y) => {
-    const u = (x + 0.5 - left) / sx
-    const v = (y + 0.5 - top) / sy
+    const u = x - left
+    const v = y - top
     if (u < 0 || v < 0 || u >= image.width || v >= image.height) return TRANSPARENT
-    return sampled(image, u, v)
+    return pixelAt(image, u, v)
   })
 }
 
-function tiled(image: Bitmap, factor: number, width: number, height: number): Bitmap {
-  const tileWidth = Math.max(1, Math.round(image.width * factor))
-  const tileHeight = Math.max(1, Math.round((image.height * tileWidth) / image.width))
-  return pixels(width, height, (x, y) =>
-    sampled(image, ((x % tileWidth) * image.width) / tileWidth, ((y % tileHeight) * image.height) / tileHeight),
-  )
+function tiled(image: Bitmap, width: number, height: number): Bitmap {
+  return pixels(width, height, (x, y) => pixelAt(image, x % image.width, y % image.height))
 }
 
 function layerNotes(id: string, layer: Layer): string[] {
