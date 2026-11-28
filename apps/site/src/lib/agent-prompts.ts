@@ -1,10 +1,12 @@
 import {
   ArrowLeftRight,
+  BookOpen,
   FlaskConical,
   PanelRight,
   Puzzle,
   Settings,
   Share2,
+  ShieldCheck,
   TextCursorInput,
   Wrench,
   type LucideIcon,
@@ -56,21 +58,21 @@ const PROMPTS = {
     check: [`${TOOLS_CHECK} The new tool must be listed.`],
   },
   panel: {
-    title: 'Add a tab to the conciv panel',
+    title: 'Add a tab to the panel',
     icon: PanelRight,
     slug: 'plugins/guides/panel',
     goal: ['Add a tab to the conciv panel from my plugin.', ASK, FRAMEWORK],
     check: ['Tell me to open the conciv panel and look for the tab.'],
   },
   'slot-pill': {
-    title: 'Add a slot or a composer pill',
+    title: 'Add a slot or a pill',
     icon: TextCursorInput,
     slug: 'plugins/guides/slot-pill',
     goal: ['Add a slot in the conciv panel, or a pill above the composer, from my plugin.', ASK, FRAMEWORK],
     check: ['Tell me where to look for it in the conciv panel.'],
   },
   settings: {
-    title: 'Give your plugin options and settings',
+    title: 'Give your plugin settings',
     icon: Settings,
     slug: 'plugins/guides/settings',
     goal: [
@@ -81,7 +83,7 @@ const PROMPTS = {
     check: ['Tell me where the option goes in my config, or where the setting shows in the widget settings.'],
   },
   rpc: {
-    title: 'Share an RPC method between engine and browser',
+    title: 'Share an RPC method',
     icon: ArrowLeftRight,
     slug: 'plugins/guides/rpc',
     goal: [
@@ -93,6 +95,26 @@ const PROMPTS = {
       'While the dev server runs, call the method with `npx @conciv/cli plugin call <plugin> <method> --data <json>` and show me the output.',
     ],
   },
+  permission: {
+    title: 'Ask before a tool acts',
+    icon: ShieldCheck,
+    slug: 'plugins/guides/permission',
+    goal: [
+      "Make one of my plugin's tools ask me before it acts: call ctx.permission.assert at the start of the tool, as the page shows.",
+      'Ask me which tool, if I did not say.',
+    ],
+    check: ['Tell me to ask the conciv chat to use that tool, and to look for the permission card before it acts.'],
+  },
+  skill: {
+    title: 'Add a skill to your plugin',
+    icon: BookOpen,
+    slug: 'plugins/guides/skill',
+    goal: [
+      'Add a skill to my plugin: a SKILL.md in the plugin folder that says when and how to use its tools, added in ctx.skill.transform, as the page shows.',
+      ASK,
+    ],
+    check: ['Tell me to ask the conciv chat a question that needs the skill, and to check that the agent loads it.'],
+  },
   testing: {
     title: 'Test your plugin',
     icon: FlaskConical,
@@ -103,7 +125,7 @@ const PROMPTS = {
     check: ['Run the test with `npx vitest run <the test file>` and show me the result.'],
   },
   'share-a-plugin': {
-    title: 'Share a plugin across projects',
+    title: 'Share a plugin',
     icon: Share2,
     slug: 'recipes/share-a-plugin-across-projects',
     goal: [

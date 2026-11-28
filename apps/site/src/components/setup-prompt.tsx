@@ -1,8 +1,12 @@
 'use client'
 
-import {Check, ChevronDown, Copy, SquareTerminal} from 'lucide-react'
+import {Check, ChevronDown, SquareTerminal} from 'lucide-react'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
+import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
+import CopyIcon from '@/components/ui/copy-icon'
+import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
+import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {cn} from '@/lib/utils'
 import {useSound} from '@/lib/sounds'
 import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
@@ -73,16 +77,18 @@ function useCopied() {
 function CopyPromptButton({text}: {text: string}) {
   const {copied, copy} = useCopied()
   const sound = useSound('hi75-soft')
+  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
     <Button
       type="button"
       variant="default"
       size="sm"
+      {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
       aria-live="polite"
     >
-      {copied ? <Check /> : <Copy />}
+      {copied ? <Check /> : <CopyIcon ref={iconRef} />}
       {copied ? 'Copied' : 'Copy prompt'}
     </Button>
   )
@@ -145,33 +151,35 @@ function PluginsMenu({
 }
 
 const OPEN_IN = [
-  {id: 'cursor', name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text='},
-  {id: 'claude', name: 'Claude', url: 'claude://code/new?q='},
+  {name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text=', Icon: CursorLogoIcon},
+  {name: 'Claude', url: 'claude://code/new?q=', Icon: ClaudeLogoIcon},
 ] as const
 
-function CursorLogo() {
+function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: string}) {
+  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M11.503.131L1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23" />
-    </svg>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      {...triggerProps}
+      onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
+    >
+      <target.Icon ref={iconRef} />
+      <span>
+        <span className="max-sm:sr-only">Open in </span>
+        {target.name}
+      </span>
+    </Button>
   )
 }
 
 export function PromptActions({text}: {text: string}) {
   return (
-    <div className="ms-auto flex flex-wrap items-center gap-1.5">
+    <div className="ms-auto flex flex-wrap items-center gap-1.5 sm:shrink-0">
       <CopyPromptButton text={text} />
       {OPEN_IN.map((target) => (
-        <Button
-          key={target.id}
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
-        >
-          {target.id === 'claude' ? <img src="/icons/claude-ai.svg" alt="" className="size-4" /> : <CursorLogo />}
-          Open in {target.name}
-        </Button>
+        <OpenInButton key={target.name} target={target} text={text} />
       ))}
     </div>
   )
@@ -265,12 +273,12 @@ export function Prompt({
     <div
       role="group"
       aria-label={description}
-      className="not-prose my-5 flex flex-wrap items-center gap-2 rounded-xl border bg-fd-card px-4 py-3"
+      className="not-prose my-5 flex flex-wrap items-center gap-2 rounded-xl border bg-fd-card px-4 py-3 sm:flex-nowrap"
     >
       <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
         {icon}
       </span>
-      <p className="m-0 min-w-0 text-sm/6 font-medium text-fd-foreground">{description}</p>
+      <p className="m-0 min-w-0 truncate text-sm/6 font-medium text-fd-foreground">{description}</p>
       <PromptActions text={children.trim()} />
     </div>
   )
