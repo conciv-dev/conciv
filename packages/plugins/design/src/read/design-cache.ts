@@ -10,6 +10,7 @@ export type CachedFrame = {readonly design: Design; readonly image: Uint8Array}
 
 export interface DesignCacheShape {
   readonly get: (key: string) => Effect.Effect<CachedFrame | null, EvlogError>
+  readonly version: (designId: string) => Effect.Effect<CachedFrame | null, EvlogError>
   readonly put: (key: string, frame: CachedFrame) => Effect.Effect<void, EvlogError>
   readonly image: (design: Design) => Effect.Effect<Uint8Array, EvlogError>
 }
@@ -33,9 +34,9 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
             ),
           )
 
-      const get = (key: string) =>
+      const load = (entry: string) =>
         Effect.gen(function* () {
-          const stored = yield* storage.get(`frames/${key}`)
+          const stored = yield* storage.get(entry)
           if (typeof stored !== 'string') return null
           const decoded = yield* Schema.decodeUnknownEffect(Cached)(stored).pipe(Effect.orElseSucceed(() => null))
           if (decoded === null) return null
@@ -55,8 +56,12 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
             Effect.mapError((cause) => designErrors.STORE({detail: cause.message, cause})),
           )
           yield* storage.set(`frames/${key}`, encoded)
+          yield* storage.set(`designs/${frame.design.id}`, encoded)
         })
 
-      return {get, put, image} satisfies DesignCacheShape
+      const get = (key: string) => load(`frames/${key}`)
+      const version = (designId: string) => load(`designs/${designId}`)
+
+      return {get, version, put, image} satisfies DesignCacheShape
     }),
   )

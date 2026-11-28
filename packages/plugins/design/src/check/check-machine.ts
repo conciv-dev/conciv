@@ -118,7 +118,7 @@ export type CheckEvent =
   | {readonly type: 'compared'; readonly pixels: Compared; readonly changed: Compared | null}
 
 export type CheckEffect =
-  | {readonly type: 'load'; readonly key: string}
+  | {readonly type: 'load'; readonly designId: string}
   | {readonly type: 'settle'; readonly quiet: number; readonly wait: number}
   | {readonly type: 'measure'; readonly input: MeasureInput}
   | {readonly type: 'measure.widths'; readonly inputs: readonly MeasureInput[]}
@@ -137,7 +137,7 @@ export type Step = Transition<CheckState, CheckEffect>
 const DONE: CheckState = {step: 'done'}
 
 export function start(input: Ctx): Step {
-  return {state: {step: 'loading', ...input}, effects: [{type: 'load', key: input.frame.key}]}
+  return {state: {step: 'loading', ...input}, effects: [{type: 'load', designId: input.frame.designId}]}
 }
 
 export function variantWidths(frames: readonly FrameMemory[]): readonly number[] {

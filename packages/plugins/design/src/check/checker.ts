@@ -87,8 +87,8 @@ export const checkerLayer = (input: {
           },
         )
 
-      const loadDesign = (key: string) =>
-        Effect.flatMap(cache.get(key), (found) =>
+      const loadDesign = (designId: string) =>
+        Effect.flatMap(cache.version(designId), (found) =>
           found === null ? Effect.fail(designErrors.NO_TARGET()) : Effect.succeed(found),
         )
 
@@ -176,8 +176,9 @@ export const checkerLayer = (input: {
       ): Effect.Effect<Result, EvlogError> => {
         switch (effect.type) {
           case 'load':
-            return Effect.map(Effect.all([loadDesign(effect.key), catalogData(sessionId)]), ([{design, image}, data]) =>
-              eventResult({type: 'loaded', design, image, catalog: data}),
+            return Effect.map(
+              Effect.all([loadDesign(effect.designId), catalogData(sessionId)]),
+              ([{design, image}, data]) => eventResult({type: 'loaded', design, image, catalog: data}),
             )
           case 'resolve':
             return Effect.map(
@@ -310,7 +311,7 @@ export const checkerLayer = (input: {
         Effect.gen(function* () {
           const gate = yield* opened(sessionId, frames)
           const outcomes = yield* Effect.forEach(gate.frames, (frame) =>
-            Effect.map(loadDesign(frame.key), ({design}) =>
+            Effect.map(loadDesign(frame.designId), ({design}) =>
               CheckMachine.statusOutcome(frame, design, gate.memory.checks[frame.key]?.rounds ?? [], rules),
             ),
           )
