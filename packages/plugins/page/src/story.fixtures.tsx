@@ -3,7 +3,7 @@ import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-type
 import type {ElementCapture, ToolCaptureView} from './element-capture-types.js'
 import type {ToolProps} from '@conciv/frontend-plugin-api'
 import {ToolDisplay, Trace, type TraceItem} from '@conciv/ui-kit-chat/tools'
-import {pageToolCards} from './cards.js'
+import {pageToolCards} from './card-entries.js'
 
 export type StoryCall = ToolProps & {id: string}
 
