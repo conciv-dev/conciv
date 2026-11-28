@@ -1,6 +1,7 @@
 import type {PluginInfo} from '@conciv/client'
 import {EvlogError} from 'evlog'
-import {createMemo, createSignal, createUniqueId, For, Show} from 'solid-js'
+import {createMemo, createSignal, createUniqueId, Show, type Accessor} from 'solid-js'
+import {Key} from '@solid-primitives/keyed'
 import {Button, Switch} from '@conciv/ui-kit-system'
 import Box from 'lucide-solid/icons/box'
 import {pluginLabel} from './plugin-label'
@@ -17,6 +18,8 @@ const NOTE = `m-0 ${STATUS}`
 const FAILURE = 'm-0 font-chat-mono text-chat-xs text-chat-danger whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
+
+type PluginRow = {key: string; id: string | undefined; name: string; builtin?: boolean; plugin?: PluginInfo}
 
 function createPluginRows(plugins: () => readonly PluginInfo[]) {
   const host = usePluginHost()
@@ -53,7 +56,18 @@ function createPluginRows(plugins: () => readonly PluginInfo[]) {
       ),
   )
 
-  return {listed, unnamed, failedBuiltins, builtin, itemOf, errorOf, fixOf}
+  const entries = createMemo((): readonly PluginRow[] => [
+    ...listed().map((plugin) => ({
+      key: plugin.id ? `plugin:${plugin.id}` : `source:${pluginLabel(plugin)}`,
+      id: plugin.id,
+      name: pluginLabel(plugin),
+      plugin,
+    })),
+    ...unnamed().map((id) => ({key: `plugin:${id}`, id, name: id})),
+    ...failedBuiltins().map((id) => ({key: `builtin:${id}`, id, name: id, builtin: true})),
+  ])
+
+  return {entries, builtin, itemOf, errorOf, fixOf}
 }
 
 export function ExtensionPlugins(props: {plugins: readonly PluginInfo[]}) {
@@ -107,12 +121,13 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
     run(plugins()?.reload(id))
   }
 
-  const row = (input: {id: string | undefined; name: string; builtin?: boolean; plugin?: PluginInfo}) => {
+  const row = (entry: Accessor<PluginRow>) => {
+    const input = entry()
     const state = () => (input.builtin ? 'loaded' : kind(input.id))
     const part = input.builtin ? 'builtin' : 'config'
     const live = () => (state() === 'loaded' ? input.id : undefined)
     const failure = () => {
-      const listedState = input.plugin?.state
+      const listedState = entry().plugin?.state
       return listedState?.status === 'failed' ? listedState : undefined
     }
     const label = () => {
@@ -133,7 +148,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
         label={
           <>
             <bdi dir="ltr" class="min-w-0 truncate">
-              {input.name}
+              {entry().name}
             </bdi>
             <Show when={live()}>
               {(id) => (
@@ -187,9 +202,9 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
   return (
     <>
       <Group>
-        <For each={props.rows.listed()}>{(plugin) => row({id: plugin.id, name: pluginLabel(plugin), plugin})}</For>
-        <For each={props.rows.unnamed()}>{(id) => row({id, name: id})}</For>
-        <For each={props.rows.failedBuiltins()}>{(id) => row({id, name: id, builtin: true})}</For>
+        <Key each={props.rows.entries()} by="key">
+          {row}
+        </Key>
       </Group>
       <Show when={host.installed().some((item) => !item.builtin)}>
         <p class={NOTE}>
