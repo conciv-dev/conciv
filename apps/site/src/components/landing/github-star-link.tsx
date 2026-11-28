@@ -82,9 +82,9 @@ function CompactGitHubLink({className}: {className?: string}) {
         className,
       )}
     >
-      <GithubIcon ref={githubRef} className="size-4" />
+      <GithubIcon ref={githubRef} delay={{fill: 0.3, drain: 0}} className="size-4" />
       <StarCount className="pl-1">
-        <StarIcon ref={starRef} className="size-3" />
+        <StarIcon ref={starRef} delay={{fill: 0, drain: 0.2}} className="size-3" />
       </StarCount>
     </a>
   )

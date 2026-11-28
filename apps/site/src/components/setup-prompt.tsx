@@ -1,8 +1,9 @@
 'use client'
 
-import {Check, ChevronDown, SquareTerminal} from 'lucide-react'
+import {ChevronDown, SquareTerminal} from 'lucide-react'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
+import ClickSpark from '@/components/ClickSpark'
 import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
 import CopyIcon from '@/components/ui/copy-icon'
 import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
@@ -74,9 +75,32 @@ function useCopied() {
   return {copied, copy}
 }
 
-const SWAP = 'inline-grid place-items-center'
-const SWAP_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-150 ease-out'
-const SWAP_HIDDEN = 'scale-92 opacity-0'
+const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
+
+function drawStroke(path: SVGPathElement | null): void {
+  if (path === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  path.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {
+    duration: 300,
+    delay: 60,
+    easing: 'ease-out',
+    fill: 'both',
+  })
+}
+
+function DrawnCheck() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path ref={drawStroke} d="M20 6 9 17l-5-5" pathLength={1} strokeDasharray={1} />
+    </svg>
+  )
+}
 
 function CopyPromptButton({text}: {text: string}) {
   const {copied, copy} = useCopied()
@@ -90,23 +114,16 @@ function CopyPromptButton({text}: {text: string}) {
       {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
-      aria-live="polite"
     >
-      <span className={SWAP}>
-        <span aria-hidden="true" className={cn(SWAP_LAYER, copied && SWAP_HIDDEN)}>
+      <span aria-hidden="true" className="inline-grid place-items-center">
+        <span className={cn(ICON_LAYER, copied && 'scale-50 opacity-0')}>
           <CopyIcon ref={iconRef} />
         </span>
-        <span aria-hidden="true" className={cn(SWAP_LAYER, !copied && SWAP_HIDDEN)}>
-          <Check />
-        </span>
+        <span className={cn(ICON_LAYER, !copied && 'scale-50 opacity-0')}>{copied && <DrawnCheck />}</span>
       </span>
-      <span className="inline-grid items-center justify-items-start">
-        <span aria-hidden={copied} className={cn(SWAP_LAYER, copied && SWAP_HIDDEN)}>
-          Copy prompt
-        </span>
-        <span aria-hidden={!copied} className={cn(SWAP_LAYER, !copied && SWAP_HIDDEN)}>
-          Copied
-        </span>
+      Copy prompt
+      <span role="status" className="sr-only">
+        {copied ? 'Copied' : ''}
       </span>
     </Button>
   )
@@ -288,16 +305,16 @@ export function Prompt({
   children: string
 }) {
   return (
-    <div
-      role="group"
-      aria-label={description}
-      className="not-prose my-5 flex flex-wrap items-center gap-2 rounded-xl border bg-fd-card px-4 py-3 sm:flex-nowrap"
-    >
-      <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
-        {icon}
-      </span>
-      <p className="m-0 min-w-0 truncate text-sm/6 font-medium text-fd-foreground">{description}</p>
-      <PromptActions text={children.trim()} />
+    <div role="group" aria-label={description} className="not-prose my-5 rounded-xl border bg-fd-card">
+      <ClickSpark sparkColor="var(--od-accent)" sparkRadius={18} sparkCount={6} duration={420}>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
+          <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
+            {icon}
+          </span>
+          <p className="m-0 min-w-0 truncate text-sm/6 font-medium text-fd-foreground">{description}</p>
+          <PromptActions text={children.trim()} />
+        </div>
+      </ClickSpark>
     </div>
   )
 }

@@ -36,9 +36,13 @@ export function AnimatedSvg({ref, start, stop, children, ...svgProps}: AnimatedS
   )
 }
 
-type FillIconProps = IconProps & {d: string; fillClassName: string; strokeWidth?: number}
+export type FillDelay = {readonly fill: number; readonly drain: number}
 
-export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIconProps) {
+export type FillIconProps = IconProps & {delay?: FillDelay}
+
+type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth?: number}
+
+export function FillIcon({d, fillClassName, strokeWidth = 2, delay = {fill: 0, drain: 0}, ...props}: FillPathProps) {
   const clipId = useId()
   const reduced = useReducedMotion()
   return (
@@ -46,10 +50,18 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIcon
       {...props}
       strokeWidth={strokeWidth}
       start={(animate) => {
-        animate('.icon-fill-clip', {attrY: 0}, reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut'})
+        animate(
+          '.icon-fill-clip',
+          {attrY: 0},
+          reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut', delay: delay.fill},
+        )
       }}
       stop={(animate) => {
-        animate('.icon-fill-clip', {attrY: 24}, reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn'})
+        animate(
+          '.icon-fill-clip',
+          {attrY: 24},
+          reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn', delay: delay.drain},
+        )
       }}
     >
       <defs>
