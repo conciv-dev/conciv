@@ -4,23 +4,37 @@ description: Your coding agent, inside the app you are running. It sees the page
 icon: Info
 ---
 
-An agent in a terminal works on files it cannot see rendered. You describe the page to it, then copy errors and markup
-back and forth. conciv adds a panel to your app in development. The agent there reads the page you are on, drives it,
-and edits the source that renders it. With the test runner plugin, it runs your tests too. It uses the agent CLI
-you already have, on your own machine.
+import {Bug, CircleCheck, MousePointerClick, SquareTerminal} from 'lucide-react'
 
-Reach for conciv when:
+**conciv** is a panel in your app, in development, where your coding agent works. It reads the page you are on and
+edits the code behind it.
 
-- You want to point at something on the page and say "change this".
-- A bug only shows in the running app, with its real data and state.
-- You want the agent to check its own change in the browser before it says it is done.
-- You want the agent in your terminal to see and drive the tab you have open.
+## Why
+
+An agent in a terminal cannot see your app, so you describe the page and paste errors back and forth. In conciv it
+sees the page itself.
+
+<Cards>
+  <Card icon={<MousePointerClick />} title="Point and change">
+    Pick something on the page and say "change this".
+  </Card>
+  <Card icon={<Bug />} title="Bugs where they happen">
+    The agent sees the running app, with its real data and state.
+  </Card>
+  <Card icon={<CircleCheck />} title="Checks its own work">
+    It looks at its change in the browser before it says it is done.
+  </Card>
+  <Card icon={<SquareTerminal />} title="Your agent, your machine">
+    It runs the agent CLI you already have. Your terminal agent can drive the open tab too.
+  </Card>
+</Cards>
 
 <Playground
   page="vite-react"
   script="intro/first-session"
-  caption="One session: a question about the page, a change, and the agent checking the result."
 />
+
+## Next steps
 
 <Cards>
   <Card
