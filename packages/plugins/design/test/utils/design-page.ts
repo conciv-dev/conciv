@@ -9,10 +9,7 @@ export type Engine = Awaited<ReturnType<EngineFixtures['createEngine']>>
 
 const HOST = '/test/fixtures/host/index.html'
 
-export async function openDesign(
-  createEngine: EngineFixtures['createEngine'],
-  config: {readonly show?: readonly string[]} = {},
-) {
+export async function openDesign(createEngine: EngineFixtures['createEngine'], config: {show?: string[]} = {}) {
   const engine = await createEngine({plugins: [['@conciv/plugin-design', config]]}, {plugins: ['@conciv/plugin-page']})
   const served = await engine.event('rpc.experimental.page.permissions.synced', {
     data: {sessionId: engine.session.id, allow: true},
