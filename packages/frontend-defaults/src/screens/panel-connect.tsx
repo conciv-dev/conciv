@@ -1,4 +1,4 @@
-import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
+import {createLazyRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation} from '@conciv/client'
 import {Show, type JSX} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
@@ -10,12 +10,12 @@ import {usePluginServers, type ServerBinding} from '@internal/frontend-app-api/p
 const BIND_FAILED_MESSAGE = "conciv couldn't connect to that workspace. Check that the dev server is still running."
 const GENERIC_ERROR_MESSAGE = 'Something went wrong connecting to that workspace. Try again.'
 
-export const Route = createLazyFileRoute('/panel/connect')({component: ConnectRoute})
+export const PanelConnectRoute = createLazyRoute('/panel/connect')({component: ConnectRoute})
 
 function ConnectRoute(): JSX.Element {
   const binding = useConnectBinding()
   const router = useRouter()
-  const connection = Route.useRouteContext({select: (context) => context.connection})
+  const connection = PanelConnectRoute.useRouteContext({select: (context) => context.connection})
 
   const bind = useMutation(() => ({
     mutationFn: (server: ServerBinding) => binding.bind(server),

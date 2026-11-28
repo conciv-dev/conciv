@@ -17,7 +17,7 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 
 - `widget-styles.ts:widgetSheet`: es-toolkit `once`, so the page's `document` gets one sheet, made on first call; every widget root in it (widget, plugin overlays) adopts the same object; the picture-in-picture window makes and holds its own (`shell/pip.ts`) and no root carries the CSS text in a `<style>`; `@property` and `@font-face` stay in `document.head` (`registerWind4Properties`, `registerFonts`)
 - `quick-search.ts:quickPaneIds`: only values passing `isSessionId` are kept; invalid `panes`/`focus` fall back to `''`/`0`
-- `../routes/__root.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
+- `../screens/root.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
 - `draggable-physics.ts:parsePlacement`: anything that is not a preset string or a valid placement reads as `undefined`, so the configured position wins; percents outside 0 to 100 are rejected
 
 ## Side Effects
@@ -25,7 +25,7 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `draggable-position.ts:createDraggablePosition`: reads and writes the placement (a corner, a free spot as a percent of the free space, or a hidden edge, as JSON; a stored preset string from before still reads as that corner) under `storageKey` through `readStorage`/`writeStorage` from `@conciv/ui-kit-system`; window pointer and Escape listeners; pointer capture on the pressed launcher; a Web Animations settle or throw on release, skipped under reduced motion
 - `shadow.ts:styleRoot`: adds the fonts to the document for any root; for a shadow root it also sets `adoptedStyleSheets` to the widget sheet and adds the CSS properties to the document
 - `color-scheme.ts:createHostTheme`: `MutationObserver` on `document.body` and `documentElement` class changes
-- `../routes/__root.tsx:setShutter`: router navigation that replaces the history entry
+- `../screens/root.tsx:setShutter`: router navigation that replaces the history entry
 
 ## Verification
 

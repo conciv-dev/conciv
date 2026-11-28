@@ -1,13 +1,13 @@
-import {Outlet, createLazyFileRoute} from '@tanstack/solid-router'
+import {Outlet, createLazyRoute} from '@tanstack/solid-router'
 import {Show, type JSX} from 'solid-js'
 import {useConnectionGeneration} from '../app/context.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {CHAT_VIEW_ID} from '@internal/frontend-app-api/lib/view-tab-ids'
 
-export const Route = createLazyFileRoute('/panel/$sessionId/_chat')({component: ChatPaneRoute})
+export const PanelChatRoute = createLazyRoute('/panel/$sessionId/_chat')({component: ChatPaneRoute})
 
 function ChatPaneRoute(): JSX.Element {
-  const params = Route.useParams()
+  const params = PanelChatRoute.useParams()
   const generation = useConnectionGeneration()
   const keyed = () => ({sessionId: params().sessionId, generation: generation()})
   return (

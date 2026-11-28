@@ -4,6 +4,7 @@ import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {
+  bindRouteMap,
   ConcivApp,
   WIDGET_LAYER,
   createBrowserEngine,
@@ -165,6 +166,7 @@ export function mountImpl(
     onInteractive: interactive.resolve,
     timings: init.timings,
     draftStore: openBrowserDraftStore,
+    bindRoutes: bindRouteMap,
   }
   const container = document.createElement('div')
   shadow.root.appendChild(container)
