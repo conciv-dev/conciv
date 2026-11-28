@@ -1,6 +1,6 @@
 {
   "name": "conciv-e2e-harnesses",
-  "version": "0.0.14",
+  "version": "0.0.15",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,5 +24,8 @@
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
   }
 }

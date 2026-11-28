@@ -1,6 +1,6 @@
 {
   "name": "site",
-  "version": "0.0.24",
+  "version": "0.0.25",
   "private": true,
   "homepage": "https://conciv.dev",
   "repository": {
@@ -55,6 +55,7 @@
     "mermaid": "catalog:",
     "motion": "catalog:",
     "next-themes": "^0.4.6",
+    "ocache": "catalog:",
     "radix-ui": "^1.8.1",
     "react": "catalog:",
     "react-dom": "catalog:",
@@ -109,5 +110,8 @@
     "vite-plugin-solid": "catalog:",
     "vitest": "catalog:",
     "wrangler": "4.160.0"
+  },
+  "conciv": {
+    "testBudget": 3
   }
 }

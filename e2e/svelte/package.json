@@ -1,6 +1,6 @@
 {
   "name": "conciv-e2e-svelte",
-  "version": "0.0.17",
+  "version": "0.0.18",
   "private": true,
   "type": "module",
   "imports": {
@@ -31,5 +31,8 @@
     "svelte-check": "^4.7.7",
     "typescript": "catalog:ts6",
     "vite": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }

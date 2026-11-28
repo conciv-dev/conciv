@@ -1,6 +1,6 @@
 {
   "name": "conciv-e2e-vite-react-component",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,5 +27,8 @@
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }
