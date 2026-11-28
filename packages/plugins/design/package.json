@@ -54,6 +54,7 @@
     "@conciv/protocol": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
+    "@silvia-odwyer/photon-node": "catalog:",
     "@zumer/snapdom": "catalog:",
     "color-blend": "catalog:",
     "culori": "catalog:",

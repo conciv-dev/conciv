@@ -6,6 +6,8 @@ import {documentVersion, type FrameInput} from '../figma/link-machine.js'
 import type {Design} from '../model/design.js'
 import type {Tolerances} from '../tolerances.js'
 import {DesignCache} from './design-cache.js'
+import {Png} from '../raster/raster.js'
+import {DesignAssets} from '../assets/design-assets.js'
 import {FrameReader} from './frame-reader.js'
 import {ReadMachine} from './read-machine.js'
 
@@ -25,6 +27,8 @@ export const designReaderLayer = (tolerances: Tolerances) =>
       const reader = yield* FrameReader
       const cache = yield* DesignCache
       const api = yield* FigmaApi
+      const png = yield* Png
+      const assets = yield* DesignAssets
 
       const variables = (design: Design) => {
         const source = ReadMachine.variablesSource(design)
@@ -42,7 +46,10 @@ export const designReaderLayer = (tolerances: Tolerances) =>
           const cached = yield* cache.get(frame.key)
           if (cached !== null && ReadMachine.reuseCached(cached, version))
             return {key: frame.key, design: cached.design, image: cached.image} satisfies ReadFrame
+          const image = yield* frame.image
+          const bitmap = yield* png.decode(image)
           const built = ReadMachine.buildDesign({
+            bitmap,
             document: frame.document,
             link: frame.link,
             ref: frame.ref,
@@ -50,9 +57,10 @@ export const designReaderLayer = (tolerances: Tolerances) =>
             tolerances,
           })
           if (built.type === 'missing') return yield* Effect.fail(designErrors.FIGMA_FRAME({detail: built.message}))
-          const image = yield* frame.image
           const named = ReadMachine.nameTokens(built.design, yield* variables(built.design))
-          const design = ReadMachine.finishDesign(named)
+          const finished = ReadMachine.finishDesign(named)
+          const placed = yield* assets.write(finished, image)
+          const design = {...placed.design, warnings: [...placed.design.warnings, placed.line]}
           yield* cache.put(frame.key, {design, image})
           return {key: frame.key, design, image} satisfies ReadFrame
         })

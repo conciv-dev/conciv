@@ -18,7 +18,8 @@ import {designCheckTools} from './tools/design-check.js'
 import {Checker, checkerLayer} from './check/checker.js'
 import {designPageLayer} from './check/page.js'
 import {CompileMachine} from './check/compile-machine.js'
-import {pixelLayers} from './raster/raster.js'
+import {pixelLayers, pngLayer} from './raster/raster.js'
+import {designAssetsLayer} from './assets/design-assets.js'
 import {Cel, celLayer} from './store/cel.js'
 import {CheckStore, checkStoreLayer} from './store/check-store.js'
 import {designQueryTool} from './tools/design-query.js'
@@ -46,7 +47,16 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
   )
   const cache = designCacheLayer(ctx.storage)
   const reading = designReaderLayer(tolerances).pipe(
-    Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), cache)),
+    Layer.provide(
+      Layer.mergeAll(
+        frameReaderLayer(ctx.location.directory),
+        cache,
+        designAssetsLayer({project: ctx.location.directory, storage: ctx.storage.directory, rules: tolerances}).pipe(
+          Layer.provide(pngLayer),
+        ),
+        pngLayer,
+      ),
+    ),
     Layer.provideMerge(api),
   )
   const store = checkStoreLayer(path.join(ctx.storage.directory, 'store'))

@@ -10,6 +10,8 @@ import {StructureMachine} from '../figma/structure-machine.js'
 import {ReflowTagsMachine} from '../figma/reflow-tags-machine.js'
 import {ComponentsMachine} from '../figma/components-machine.js'
 import {documentVersion, type FigmaLink} from '../figma/link-machine.js'
+import {PaintSampleMachine} from '../figma/paint-sample-machine.js'
+import type {Bitmap} from '../raster/raster-machine.js'
 
 export type Built =
   | {readonly type: 'built'; readonly design: Design; readonly frameNode: string}
@@ -25,12 +27,13 @@ export function buildDesign(input: {
   readonly ref: string
   readonly scale: number
   readonly tolerances: Tolerances
+  readonly bitmap: Bitmap
 }): Built {
   const {document, link, ref, scale, tolerances} = input
   const pick = FigmaTreeMachine.pickFrame(document, link?.nodeId ?? null)
   if (pick.type === 'missing') return pick
   const {frame} = pick
-  const tree = FigmaTreeMachine.readTree(frame.node, scale)
+  const tree = PaintSampleMachine.samplePaint(FigmaTreeMachine.readTree(frame.node, scale), input.bitmap, tolerances)
   const shaped = ReflowTagsMachine.tagReflow(
     StructureMachine.structure(
       LayoutMachine.inferLayout(RolesMachine.assignRoles(tree), tolerances.layoutTolerance),
