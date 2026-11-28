@@ -174,6 +174,15 @@ describe.concurrent('outside agents', () => {
     expect(await engine.clock.advance(hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000}))).toEqual({
       data: [expect.objectContaining({id: stoppedJob, status: 'cancelled'})],
     })
+
+    const asked = await engine.event('permission.asked')
+    const early = outside.call('desk_echo', {text: 'Early'})
+    await asked.arrived
+    await engine.session.stop()
+    const earlyJob = readJobId(await early)
+    expect(await engine.clock.advance(hub.jobs.wait({ids: [earlyJob], waitMs: 30_000}))).toEqual({
+      data: [expect.objectContaining({id: earlyJob, status: 'cancelled'})],
+    })
   })
 
   test('with open access a call into a session runs without asking', async ({createEngine, expect}) => {

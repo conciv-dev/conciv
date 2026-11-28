@@ -67,7 +67,10 @@ describe.concurrent('asks', () => {
 
     const wake = (await engine.requests()).at(-1)
     expect(wake?.messages.at(-1)).toEqual(
-      expect.objectContaining({role: 'user', content: expect.stringContaining('later.txt')}),
+      expect.objectContaining({
+        role: 'user',
+        content: expect.stringContaining(JSON.stringify({result: {read: 'later.txt'}, logs: []})),
+      }),
     )
   })
 

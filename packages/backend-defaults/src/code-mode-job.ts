@@ -93,6 +93,7 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
 
 export const cancelCodeModeJobs = Effect.fn('CodeModeJob.cancelSession')(function* (sessionID: SessionId) {
   const jobs = yield* Job.Service
+  yield* jobs.backgroundAll({sessionID, type: 'codemode'})
   const owned = (yield* jobs.backgroundJobs).filter((item) => item.sessionID === sessionID)
   const cancelled = yield* Effect.forEach(owned, (item) =>
     jobs

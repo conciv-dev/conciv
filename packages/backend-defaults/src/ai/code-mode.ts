@@ -150,8 +150,14 @@ export type CodeModeJobBinding = {run: CodeModeJob; sessionID: SessionId}
 function executeOutcome(value: unknown): CodeModeOutcome {
   const parsed = ExecuteResultSchema.safeParse(value)
   if (!parsed.success) return {text: safeStringify(value), failed: false}
-  if (!parsed.data.success) return {text: parsed.data.error?.message ?? 'the script failed', failed: true}
-  return {text: safeStringify(parsed.data.result), failed: false}
+  const logs = parsed.data.logs ?? []
+  const notes = (parsed.data.files ?? []).flatMap((part) => (part.type === 'text' ? [part.content] : []))
+  const images = (parsed.data.files ?? []).filter((part) => part.type !== 'text').length
+  const shown = images === 0 ? notes : [...notes, `${images} file(s) the script returned are not shown here`]
+  const body = parsed.data.success
+    ? {result: parsed.data.result, logs}
+    : {error: parsed.data.error ?? {message: 'the script failed'}, logs}
+  return {text: [safeStringify(body), ...shown].join('\n'), failed: !parsed.data.success}
 }
 
 function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {

@@ -313,7 +313,10 @@ export async function openCodeSession(
           await caller.admit?.(signal)
           return runExecute(code, typescriptCode, {...calls, signal})
         },
-        outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
+        outcome: (done) => {
+          const reply = codeExecuteReply(done)
+          return {text: hub ? safeStringify(reply) : replyText(reply), failed: !done.ok}
+        },
         handedOff: (id, origin) => ({
           ok: true,
           result: handedOffText(id, origin),

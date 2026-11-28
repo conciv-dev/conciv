@@ -95,6 +95,15 @@ const TasksCapableSchema = z.object({
   [CLIENT_CAPABILITIES]: z.object({extensions: z.object({[TASKS_EXTENSION]: z.unknown()})}),
 })
 
+const JobReplySchema = z.object({
+  content: z.array(
+    z.discriminatedUnion('type', [
+      z.object({type: z.literal('text'), text: z.string()}),
+      z.object({type: z.literal('image'), data: z.string(), mimeType: z.string()}),
+    ]),
+  ),
+})
+
 const TaskIdSchema = z.string().startsWith('tsk_').brand<'Task.ID'>()
 
 const TaskIdParamsSchema = z.object({taskId: z.string().min(1)})
@@ -122,6 +131,8 @@ type TabOwner = {
   instructions: string | null
   rpc: EngineClient
 }
+
+type OwnerLookup = {owner: TabOwner; failure: null} | {owner: null; failure: string}
 
 type TabEntry = {owner: Promise<TabOwner> | null; greeted: boolean; jobs: string[]}
 
@@ -346,13 +357,15 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   ): Promise<Waited[]> {
     entry.jobs = owed
     if (owed.length === 0 || signal.aborted) return []
-    const waited = await rpc.jobs.wait({ids: owed, waitMs}, {signal}).catch((error: unknown) => {
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(waitMs + ENGINE_READ_MS)])
+    const waited = await rpc.jobs.wait({ids: owed, waitMs}, {signal: deadline}).catch((error: unknown) => {
+      if (unrun(error)) entry.owner = null
       logHub('reading the jobs owed to this hub failed; the next call asks again', error)
       return null
     })
     if (waited === null) return []
     const stillRunning = waited.data.filter((job) => job.status === 'running').map((job) => job.id)
-    entry.jobs = entry.jobs.filter((id) => stillRunning.includes(id))
+    entry.jobs = entry.jobs.filter((id) => !owed.includes(id) || stillRunning.includes(id))
     return waited.data.filter((job) => job.status !== 'running')
   }
 
@@ -388,7 +401,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         pollIntervalMs: TASK_POLL_MS,
       }
     }
-    const result = {...current.reply, content: [...current.reply.content, ...finished.map(jobPart)]}
+    const result = {...current.reply, content: [...current.reply.content, ...finished.flatMap(jobParts)]}
     const answer = {
       resultType: 'complete',
       ...stamped,
@@ -416,15 +429,28 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return withFinished(discovered.reply, await reportedJobs(owner.rpc, entry, entry.jobs, signal))
   }
 
-  async function waitJobsCall(input: z.infer<typeof WaitJobsInputSchema>, signal: AbortSignal): Promise<Reply> {
+  async function waitJobsCall(
+    input: z.infer<typeof WaitJobsInputSchema>,
+    signal: AbortSignal,
+    retried = false,
+  ): Promise<Reply> {
     const tab = SessionId.parse(input.tab)
     const entry = tabs.get(tab)
-    const owner = await entry?.owner?.catch(() => null)
-    if (entry === undefined || owner === undefined || owner === null || entry.jobs.length === 0)
+    if (entry === undefined || entry.jobs.length === 0)
       return {content: [{type: 'text', text: `No script is running on tab ${tab}.`}]}
-    const finished = await reportedJobs(owner.rpc, entry, entry.jobs, signal, WAIT_JOBS_MS)
+    const kept = (entry.owner ??= findOwner(home, tab, headers))
+    const found = await kept.then(
+      (owner): OwnerLookup => ({owner, failure: null}),
+      (error: unknown): OwnerLookup => {
+        forget(entry, kept)
+        return {owner: null, failure: errorText(error)}
+      },
+    )
+    if (found.owner === null) return failed(found.failure)
+    const finished = await reportedJobs(found.owner.rpc, entry, entry.jobs, signal, WAIT_JOBS_MS)
+    if (entry.owner === null && !retried) return waitJobsCall(input, signal, true)
     const running = entry.jobs.length === 0 ? [] : [{type: 'text' as const, text: stillRunningText(entry.jobs)}]
-    return {content: [...finished.map(jobPart), ...running]}
+    return {content: [...finished.flatMap(jobParts), ...running]}
   }
 
   function serveTools(server: McpServer): void {
@@ -609,8 +635,18 @@ function buildSessionInput(tab: SessionId | undefined): {sessionId?: SessionId} 
   return tab === undefined ? {} : {sessionId: tab}
 }
 
-function jobPart(job: Waited): {type: 'text'; text: string} {
-  return {type: 'text', text: cappedText(job.output ?? job.error ?? job.status)}
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function jobParts(job: Waited): Reply['content'] {
+  const text = job.output ?? job.error ?? job.status
+  const reply = JobReplySchema.safeParse(readJson(text))
+  return reply.success ? reply.data.content : [{type: 'text', text: cappedText(text)}]
 }
 
 function stillRunningText(ids: readonly string[]): string {
@@ -619,7 +655,7 @@ function stillRunningText(ids: readonly string[]): string {
 
 function withFinished(reply: Reply, finished: readonly Waited[]): Reply {
   if (finished.length === 0) return reply
-  return {...reply, content: [...finished.map(jobPart), ...reply.content]}
+  return {...reply, content: [...finished.flatMap(jobParts), ...reply.content]}
 }
 
 function unrun(error: unknown): boolean {
