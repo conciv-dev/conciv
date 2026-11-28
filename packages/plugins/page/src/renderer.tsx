@@ -19,6 +19,7 @@ import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
+import {PageSessionCard} from './page-session.js'
 import {SessionCaptures} from './captures.js'
 import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
 import {makeSimulator} from './simulator.js'
@@ -48,6 +49,9 @@ export default Plugin.define({
   beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
+    void PageToolCard.preload()
+    void PageFailedTool.preload()
+    void PageSessionCard.preload()
     const routed = () => ctx.sessions.current()
 
     const queryClient = useQueryClient()

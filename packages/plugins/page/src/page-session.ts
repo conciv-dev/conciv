@@ -19,10 +19,9 @@ type PageSessionGrouperConfig = {actNames: readonly string[]; toolPrefix: string
 
 export const PAGE_SESSION_GROUP_KEY: GroupKey = 'group-page-session'
 
-export const pageSessionEntry: GroupEntry = {
-  key: PAGE_SESSION_GROUP_KEY,
-  render: lazy(() => import('./cards.js').then((cards) => ({default: cards.PageSessionCard}))),
-}
+export const PageSessionCard = lazy(() => import('./cards.js').then((cards) => ({default: cards.PageSessionCard})))
+
+export const pageSessionEntry: GroupEntry = {key: PAGE_SESSION_GROUP_KEY, render: PageSessionCard}
 
 const PAGE_SESSION_PATH: GroupPath = [PAGE_SESSION_GROUP_KEY]
 
