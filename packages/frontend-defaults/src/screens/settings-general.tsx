@@ -1,4 +1,4 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
+import {createLazyRoute} from '@tanstack/solid-router'
 import type {JSX} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
 import {useHostTheme, usePreferences} from '../app/context.js'
@@ -17,7 +17,7 @@ const WEB_LAUNCHERS = [
   {value: 'hidden', label: 'Hidden'},
 ]
 
-export const Route = createLazyFileRoute('/panel/$sessionId_/settings/general')({component: GeneralSettings})
+export const SettingsGeneralRoute = createLazyRoute('/panel/$sessionId_/settings/general')({component: GeneralSettings})
 
 function GeneralSettings(): JSX.Element {
   const theme = useHostTheme()

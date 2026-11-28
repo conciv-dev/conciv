@@ -6,7 +6,13 @@ import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {builtins as pageBuiltins} from '@conciv/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
+import {
+  bindRouteMap,
+  ConcivApp,
+  type BuiltinPlugins,
+  type ComposedPlugin,
+  type Platform,
+} from '@internal/frontend-defaults'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import {playgroundScripts} from '../src/playground/playground-scripts'
 import type {PlaygroundPluginId, PlaygroundScript} from '../src/playground/script'
@@ -114,6 +120,7 @@ export const startPlayground: StartPlayground = (options) => {
     root,
     plugins: localPlugins(script),
     builtins,
+    bindRoutes: bindRouteMap,
     onInteractive: () => {
       engine.play().catch((error: unknown) => console.error('[playground] the script stopped', error))
     },

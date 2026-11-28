@@ -1,7 +1,13 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {
+  RouterProvider,
+  createBrowserHistory,
+  createMemoryHistory,
+  type AnyRouter,
+  type RouterHistory,
+} from '@tanstack/solid-router'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -25,6 +31,7 @@ export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtim
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
+export {bindRouteMap, routeMap, type RouterIds, type RouterMap} from './route-map.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
 
@@ -44,6 +51,7 @@ export type Platform = {
   onInteractive?: () => void
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
+  bindRoutes: (router: AnyRouter) => void
 }
 
 declare global {
@@ -100,6 +108,7 @@ function routerConfig(
     notifyInteractive: parts.platform.onInteractive,
     timings: parts.platform.timings,
     draftStore: parts.platform.draftStore,
+    bindRoutes: parts.platform.bindRoutes,
     bindActiveSession: (read: () => string | null) => {
       session.read = read
     },

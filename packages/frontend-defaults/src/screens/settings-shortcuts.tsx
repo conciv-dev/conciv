@@ -1,4 +1,4 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
+import {createLazyRoute} from '@tanstack/solid-router'
 import type {JSX} from 'solid-js'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
@@ -10,10 +10,12 @@ const COMMANDS: ShortcutEntry[] = [
   {command: 'quickNewPane', label: 'New quick terminal pane'},
 ]
 
-export const Route = createLazyFileRoute('/panel/$sessionId_/settings/shortcuts')({component: ShortcutsSettings})
+export const SettingsShortcutsRoute = createLazyRoute('/panel/$sessionId_/settings/shortcuts')({
+  component: ShortcutsSettings,
+})
 
 function ShortcutsSettings(): JSX.Element {
-  const search = Route.useSearch()
+  const search = SettingsShortcutsRoute.useSearch()
   return (
     <PreferencesForm label="Shortcuts">
       {(form) => (

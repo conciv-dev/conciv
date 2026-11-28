@@ -1,4 +1,4 @@
-import {Outlet, createLazyFileRoute, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyRoute, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
@@ -12,7 +12,7 @@ import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pa
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
-import {Route as SettingsRoute} from './panel.$sessionId_.settings'
+import {Route as SettingsRoute} from '../routes/panel.$sessionId_.settings.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const BACK = 'size-8 shrink-0'
@@ -49,7 +49,7 @@ const MAIN_TABS: BuiltinTab[] = [
 ]
 const ADVANCED_TAB: BuiltinTab = {id: 'advanced', label: 'Advanced', icon: 'shield'}
 
-export const Route = createLazyFileRoute('/panel/$sessionId_/settings')({component: SettingsLayout})
+export const SettingsLayoutRoute = createLazyRoute('/panel/$sessionId_/settings')({component: SettingsLayout})
 
 function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
   return (
@@ -61,11 +61,11 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 }
 
 function SettingsLayout(): JSX.Element {
-  const params = Route.useParams()
-  const navigate = Route.useNavigate()
+  const params = SettingsLayoutRoute.useParams()
+  const navigate = SettingsLayoutRoute.useNavigate()
   const matchRoute = useMatchRoute()
   const router = useRouter()
-  const search = Route.useSearch()
+  const search = SettingsLayoutRoute.useSearch()
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
     selected: matchRoute({

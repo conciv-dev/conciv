@@ -1,5 +1,5 @@
 import {render} from 'solid-js/web'
-import {ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
+import {bindRouteMap, ConcivApp, createBrowserEngine, openBrowserDraftStore} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
 
 function start(root: HTMLElement): void {
@@ -15,6 +15,7 @@ function start(root: HTMLElement): void {
           root: document,
           settings: readSettingsInit(params.get('settings') ?? ''),
           draftStore: openBrowserDraftStore,
+          bindRoutes: bindRouteMap,
         }}
       />
     ),

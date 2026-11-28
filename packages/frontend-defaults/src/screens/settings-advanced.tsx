@@ -1,4 +1,4 @@
-import {Link, Outlet, createLazyFileRoute} from '@tanstack/solid-router'
+import {Link, Outlet, createLazyRoute} from '@tanstack/solid-router'
 import {For, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
@@ -8,18 +8,20 @@ import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
-import {Route as AdvancedRoute} from './panel.$sessionId_.settings.advanced'
+import {Route as AdvancedRoute} from '../routes/panel.$sessionId_.settings.advanced.js'
 
 const RESETS: {label: string; hint: string; action: string; keys: PreferenceKey[]}[] = [
   {label: 'Shortcuts', hint: 'Back to the default keys.', action: 'Reset shortcuts', keys: ['commandShortcuts']},
 ]
 
-export const Route = createLazyFileRoute('/panel/$sessionId_/settings/advanced')({component: AdvancedSettings})
+export const SettingsAdvancedRoute = createLazyRoute('/panel/$sessionId_/settings/advanced')({
+  component: AdvancedSettings,
+})
 
 function AdvancedSettings(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
-  const search = Route.useSearch()
+  const search = SettingsAdvancedRoute.useSearch()
   const reset = useMutation(() => ({
     mutationFn: (keys: PreferenceKey[]) => preferences.reset(search().scope, keys),
     onSuccess: () => announce('Settings reset'),

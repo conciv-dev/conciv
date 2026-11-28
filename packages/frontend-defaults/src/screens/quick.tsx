@@ -1,4 +1,4 @@
-import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
+import {createLazyRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery, useMutation} from '@conciv/client'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -34,7 +34,7 @@ const ADD_PANE_FAILED_MESSAGE = 'conciv could not start a pane. Check the engine
 
 type StartSession = () => Promise<{sessionId: string}>
 
-export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
+export const QuickRoute = createLazyRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
   return "text-sm text-chat-text leading-[1.45] font-normal font-chat border-b border-b-chat-line rounded-b-chat-surface-lg bg-chat-glass flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-chat-lg left-0 right-0 top-0 fixed backdrop-blur-[20px] backdrop-saturate-[1.4] after:accent-sweep after:opacity-55 after:h-px after:content-[''] after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full"
@@ -116,7 +116,7 @@ function QuickLayer(): JSX.Element {
   const preferences = usePreferences()
   const router = useRouter()
   const generation = useConnectionGeneration()
-  const search = Route.useSearch()
+  const search = QuickRoute.useSearch()
   const onGutterDown = createGutterDrag()
   const paneIds = () => quickPaneIds(search())
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))

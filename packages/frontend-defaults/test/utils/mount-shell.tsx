@@ -7,6 +7,7 @@ import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {
+  bindRouteMap,
   ConcivApp,
   createDraftStore,
   WIDGET_LAYER,
@@ -127,6 +128,7 @@ export async function mountShell(options: MountShellOptions): Promise<void> {
     },
     timings: TIMINGS,
     draftStore: memoryDrafts,
+    bindRoutes: bindRouteMap,
     onInteractive: interactive.resolve,
   }
   const container = document.createElement('div')
