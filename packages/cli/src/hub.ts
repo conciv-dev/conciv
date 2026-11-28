@@ -45,6 +45,10 @@ const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
 
+const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
+
+const WAIT_JOBS_MS = 20_000
+
 const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
 
 const CLIENT_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities'
@@ -72,8 +76,18 @@ const DiscoverInputSchema = z.object({toolNames: z.array(z.string()), tab: TabIn
 
 const ListTabsInputSchema = z.object({})
 
+const WaitJobsInputSchema = z.object({
+  tab: SessionId.describe('The tab the execute_typescript call that answered with a running script was made on.'),
+})
+
+const HAND_OFF_ADVICE =
+  ' A call into a tab that is still running after about 10 seconds (most often because it waits for the user to approve it in the tab) answers "Script <id> is still running" instead of its result; the script keeps running. Call wait_jobs with the same tab, again while it says the script is still running, to get its result; do not run the code again.'
+
+const WAIT_JOBS_DESCRIPTION =
+  'Wait up to 20 seconds for the scripts still running on a conciv tab (execute_typescript answered "Script <id> is still running", usually because the user is approving it in the tab) and return the result of each one that finished. If one is still running, call wait_jobs again with the same tab; do not run its code again. A script the user stopped in the tab returns as cancelled.'
+
 const LIST_TABS_DESCRIPTION =
-  'List the open conciv tabs of every running conciv dev server on this machine. conciv tabs are live web pages running the conciv widget. When the user refers to a conciv tab, session or page in words, call list_tabs and match their words against project, branch, root, href, pageTitle and sessionTitle. If exactly one tab matches, use it and tell the user which one you picked (project, branch, URL). If more than one matches, do not guess: ask the user which one, naming the field that differs. Prefer a tab whose state is visible only when the user says "this one" or "the one I have open". If none match, say so and list what is open. Then pass the id of that tab as tab on every execute_typescript and discover_tools call; the first reply for a tab starts with its instructions, follow them. When a session has more than one browser tab (browserTabs lists each with its href), calls go to the one focused last, which is the first listed; tell the user which one (href). A call into a tab waits until the user approves it in that tab; if it says the user denied you access, stop and tell the user, do not retry. If a call says the tab is not open, call list_tabs again. Dev servers that did not answer are listed under unreachable.'
+  'List the open conciv tabs of every running conciv dev server on this machine. conciv tabs are live web pages running the conciv widget. When the user refers to a conciv tab, session or page in words, call list_tabs and match their words against project, branch, root, href, pageTitle and sessionTitle. If exactly one tab matches, use it and tell the user which one you picked (project, branch, URL). If more than one matches, do not guess: ask the user which one, naming the field that differs. Prefer a tab whose state is visible only when the user says "this one" or "the one I have open". If none match, say so and list what is open. Then pass the id of that tab as tab on every execute_typescript and discover_tools call; the first reply for a tab starts with its instructions, follow them. When a session has more than one browser tab (browserTabs lists each with its href), calls go to the one focused last, which is the first listed; tell the user which one (href). A call into a tab waits until the user approves it in that tab, and answers with a running script to fetch with wait_jobs when the approval takes long; if it says the user denied you access, stop and tell the user, do not retry. If a call says the tab is not open, call list_tabs again. Dev servers that did not answer are listed under unreachable.'
 
 const RefusedSchema = z.object({cause: z.object({code: z.literal('ECONNREFUSED')})})
 
@@ -328,10 +342,11 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     entry: TabEntry,
     owed: string[],
     signal: AbortSignal,
+    waitMs = 0,
   ): Promise<Waited[]> {
     entry.jobs = owed
     if (owed.length === 0 || signal.aborted) return []
-    const waited = await rpc.jobs.wait({ids: owed, waitMs: 0}, {signal}).catch((error: unknown) => {
+    const waited = await rpc.jobs.wait({ids: owed, waitMs}, {signal}).catch((error: unknown) => {
       logHub('reading the jobs owed to this hub failed; the next call asks again', error)
       return null
     })
@@ -401,6 +416,17 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return withFinished(discovered.reply, await reportedJobs(owner.rpc, entry, entry.jobs, signal))
   }
 
+  async function waitJobsCall(input: z.infer<typeof WaitJobsInputSchema>, signal: AbortSignal): Promise<Reply> {
+    const tab = SessionId.parse(input.tab)
+    const entry = tabs.get(tab)
+    const owner = await entry?.owner?.catch(() => null)
+    if (entry === undefined || owner === undefined || owner === null || entry.jobs.length === 0)
+      return {content: [{type: 'text', text: `No script is running on tab ${tab}.`}]}
+    const finished = await reportedJobs(owner.rpc, entry, entry.jobs, signal, WAIT_JOBS_MS)
+    const running = entry.jobs.length === 0 ? [] : [{type: 'text' as const, text: stillRunningText(entry.jobs)}]
+    return {content: [...finished.map(jobPart), ...running]}
+  }
+
   function serveTools(server: McpServer): void {
     server.registerTool(
       EXECUTE_TOOL_NAME,
@@ -413,6 +439,11 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       async (input, ctx) => discoverCall(input, ctx.mcpReq.signal),
     )
     server.registerTool(
+      WAIT_JOBS_TOOL_NAME,
+      {description: WAIT_JOBS_DESCRIPTION, inputSchema: WaitJobsInputSchema},
+      async (input, ctx) => waitJobsCall(input, ctx.mcpReq.signal),
+    )
+    server.registerTool(
       LIST_TABS_TOOL_NAME,
       {description: LIST_TABS_DESCRIPTION, inputSchema: ListTabsInputSchema},
       async () => listTabsCall(home),
@@ -422,7 +453,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 
   const descriptions = await currentRunner().then(
     (runner) => toolDescriptions(runner.described),
-    () => FALLBACK_DESCRIPTIONS,
+    () => toolDescriptions(null),
   )
   const server = createMCPServer({
     name: 'conciv-hub',
@@ -479,9 +510,10 @@ async function runnerAt(row: EngineRow, headers: Record<string, string>): Promis
 }
 
 function toolDescriptions(described: CodeDescriptions | null): Record<ToolName, string> {
-  if (described === null) return FALLBACK_DESCRIPTIONS
+  if (described === null)
+    return {...FALLBACK_DESCRIPTIONS, [EXECUTE_TOOL_NAME]: FALLBACK_DESCRIPTIONS[EXECUTE_TOOL_NAME] + HAND_OFF_ADVICE}
   return {
-    [EXECUTE_TOOL_NAME]: described.execute,
+    [EXECUTE_TOOL_NAME]: described.execute + HAND_OFF_ADVICE,
     [DISCOVER_TOOL_NAME]: described.discover ?? FALLBACK_DESCRIPTIONS[DISCOVER_TOOL_NAME],
   }
 }
@@ -579,6 +611,10 @@ function buildSessionInput(tab: SessionId | undefined): {sessionId?: SessionId} 
 
 function jobPart(job: Waited): {type: 'text'; text: string} {
   return {type: 'text', text: cappedText(job.output ?? job.error ?? job.status)}
+}
+
+function stillRunningText(ids: readonly string[]): string {
+  return `Still running: ${ids.join(', ')}. Call wait_jobs with the same tab again for the result.`
 }
 
 function withFinished(reply: Reply, finished: readonly Waited[]): Reply {

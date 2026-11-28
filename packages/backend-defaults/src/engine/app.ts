@@ -119,6 +119,7 @@ import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
 import * as LogLevel from '../util/observability/log-level.js'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
+import {cancelOutsideCodeJobs} from './api/rpc/outside-code-job.js'
 
 type ServeBindings = Parameters<ServeFetch>[1]
 
@@ -916,6 +917,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     model: sessionModel,
     staleness,
     interruptIdle,
+    cancelOutsideJobs: (sessionId) => pluginHost.runPromise(cancelOutsideCodeJobs(sessionId)),
     runtime: pluginHost,
   })
 

@@ -13,6 +13,7 @@ export type CoreRuntimeDeps = {
   model: (sessionId: SessionId) => Promise<string | null>
   staleness: () => Promise<EngineStaleness>
   interruptIdle: (sessionId: SessionId, stopped: boolean) => Promise<boolean>
+  cancelOutsideJobs: (sessionId: SessionId) => Promise<boolean>
   runtime: EngineRuntime
 }
 
@@ -40,7 +41,8 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       stop: async (runIds) => {
         const {stopped} = await deps.plane.stop(id, runIds)
         const interrupted = await deps.interruptIdle(id, stopped)
-        return {ok: true, stopped: stopped || interrupted}
+        const cancelled = await deps.cancelOutsideJobs(id)
+        return {ok: true, stopped: stopped || interrupted || cancelled}
       },
       compact: async () => {
         await deps.interruptIdle(id, true)

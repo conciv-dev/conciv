@@ -46,7 +46,8 @@ import {
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {callTrace} from '../call-trace.js'
+import {callTrace, hubOrigin} from '../call-trace.js'
+import {outsideCodeJob} from './outside-code-job.js'
 import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
@@ -596,11 +597,15 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
         }),
       ),
       execute: os.code.execute.handler(
-        handlerGen(function* ({input, context}) {
-          return yield* Effect.promise(async (signal) => {
+        handlerGen(function* ({input, context, path}) {
+          const run = Effect.promise(async (signal) => {
             const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
             return (await code.execute(input.typescriptCode)).result
           })
+          const hub = hubOrigin((header) => rpcHeader(context, header))
+          if (hub === null || input.sessionId === undefined) return yield* run
+          const admitted = admitOutsideCall(deps, context, deps.runtime.forSession(input.sessionId), path.join('.'))
+          return yield* outsideCodeJob(deps.code.ids, input.sessionId, admitted.pipe(Effect.andThen(run)))
         }),
       ),
       discover: os.code.discover.handler(
