@@ -77,25 +77,25 @@ export const frameReaderLayer = (project: string) =>
 
       const read = (input: FrameInput, scale: number) =>
         Effect.gen(function* () {
-          const keyed = yield* api.keyed
-          const reader = routeReader(input, keyed)
-          const ref = input.link ?? (typeof input.document === 'string' ? input.document : 'attached')
+          const reader = routeReader(input)
           if (reader.type === 'refused') {
             if (reader.reason === 'link') return yield* Effect.fail(designErrors.FIGMA_LINK())
-            if (reader.reason === 'key') return yield* Effect.fail(designErrors.FIGMA_KEY_MISSING())
             return yield* Effect.fail(designErrors.FIGMA_SOURCE())
           }
           if (reader.type === 'rest') {
+            if (!(yield* api.keyed)) return yield* Effect.fail(designErrors.FIGMA_KEY_MISSING())
             const document = yield* api.nodes(reader.link)
             const image = api.render(reader.link, scale)
-            return {key: frameKey(reader.link, ref), ref, link: reader.link, document, image} satisfies FrameRead
+            const ref = input.link ?? ''
+            return {key: frameKey(reader.link, document), ref, link: reader.link, document, image} satisfies FrameRead
           }
+          const ref = input.link ?? (reader.type === 'document-file' ? reader.path : 'attached')
           const document =
             reader.type === 'document-file'
               ? yield* readDocumentFile(reader.path)
               : yield* readDocument(reader.document)
           const image = readImage(reader.image)
-          return {key: frameKey(reader.link, ref), ref, link: reader.link, document, image} satisfies FrameRead
+          return {key: frameKey(reader.link, document), ref, link: reader.link, document, image} satisfies FrameRead
         })
 
       return {read} satisfies FrameReaderShape

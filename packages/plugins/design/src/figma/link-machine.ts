@@ -1,4 +1,5 @@
 export * as FigmaLinkMachine from './link-machine.js'
+import type {FigmaNodesDocument} from './figma-schema.js'
 
 export type FigmaLink = {readonly fileKey: string; readonly nodeId: string}
 
@@ -12,7 +13,7 @@ export type Reader =
   | {readonly type: 'rest'; readonly link: FigmaLink}
   | {readonly type: 'attached'; readonly link: FigmaLink | null; readonly document: unknown; readonly image: string}
   | {readonly type: 'document-file'; readonly link: FigmaLink | null; readonly path: string; readonly image: string}
-  | {readonly type: 'refused'; readonly reason: 'link' | 'key' | 'source'}
+  | {readonly type: 'refused'; readonly reason: 'link' | 'source'}
 
 export type Refusal =
   | {readonly type: 'token'; readonly detail: string}
@@ -49,7 +50,7 @@ export function parseLink(ref: string): FigmaLink | null {
   return {fileKey, nodeId: node.replaceAll('-', ':')}
 }
 
-export function routeReader(input: FrameInput, keyed: boolean): Reader {
+export function routeReader(input: FrameInput): Reader {
   const link = input.link === undefined ? null : parseLink(input.link)
   if (input.link !== undefined && link === null && !jsonRef(input.link)) return {type: 'refused', reason: 'link'}
   const document = input.document ?? (input.link !== undefined && jsonRef(input.link) ? input.link : undefined)
@@ -58,7 +59,7 @@ export function routeReader(input: FrameInput, keyed: boolean): Reader {
       return {type: 'document-file', link, path: document, image: input.image}
     return {type: 'attached', link, document, image: input.image}
   }
-  if (link !== null) return keyed ? {type: 'rest', link} : {type: 'refused', reason: 'key'}
+  if (link !== null) return {type: 'rest', link}
   return {type: 'refused', reason: 'source'}
 }
 
@@ -80,8 +81,10 @@ export function readRefusal(input: {status: number; said: string | undefined; li
   return {type: 'other', detail: `Figma answered ${input.status} for ${input.link.nodeId}: ${said}`}
 }
 
-export function frameKey(link: FigmaLink | null, ref: string): string {
-  return link === null ? ref : `${link.fileKey}/${link.nodeId}`
+export function frameKey(link: FigmaLink | null, document: FigmaNodesDocument): string {
+  if (link !== null) return `${link.fileKey}/${link.nodeId}`
+  const first = Object.entries(document.nodes).find(([, entry]) => entry !== null)?.[0] ?? ''
+  return `attached/${documentVersion(document) || 'unversioned'}/${first}`
 }
 
 export function documentVersion(document: {
