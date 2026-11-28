@@ -9,6 +9,7 @@ import {Png, PixelMasks, PixelScore} from '../raster/raster.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {CheckMachine} from './check-machine.js'
+import type {ImageMachine} from './image-machine.js'
 import type {CompileMachine} from './compile-machine.js'
 import {DesignPage} from './page.js'
 
@@ -72,6 +73,62 @@ export const checkerLayer = (input: {
           Effect.flatMap(png.decode),
         )
 
+      const decodeOptional = (shot: string | null) =>
+        shot === null ? Effect.succeed(null) : decodeShot(shot).pipe(Effect.orElseSucceed(() => null))
+
+      const performImage = (
+        sessionId: Session.Id,
+        effect: ImageMachine.ImageEffect,
+      ): Effect.Effect<ImageMachine.ImageEvent, EvlogError> => {
+        switch (effect.type) {
+          case 'pictures':
+            return Effect.map(
+              page.pictures(sessionId, {pictures: effect.pictures}).pipe(
+                Effect.flatMap((answer) =>
+                  Effect.forEach(effect.pictures, (picture, index) =>
+                    Effect.map(
+                      decodeOptional(answer.pictures[index]?.image ?? null),
+                      (bitmap) => [picture.key, bitmap] as const,
+                    ),
+                  ),
+                ),
+                Effect.orElseSucceed(() => effect.pictures.map((picture) => [picture.key, null] as const)),
+              ),
+              (loaded) => ({type: 'pictures', loaded: Object.fromEntries(loaded)}),
+            )
+          case 'diff':
+            return Effect.map(
+              Effect.forEach(effect.pairs, (pair) =>
+                Effect.map(masks.compare(pair.a, pair.b), (compared) => [pair.key, compared.mask] as const),
+              ),
+              (found) => ({type: 'diffed', masks: Object.fromEntries(found)}),
+            )
+          case 'shots':
+            return Effect.map(
+              page.shots(sessionId, effect.input).pipe(
+                Effect.flatMap((answer) =>
+                  Effect.forEach(effect.input.nodes, (_node, index): Effect.Effect<ImageMachine.Taken> => {
+                    const taken = answer.shots[index]
+                    if (taken === undefined || taken.shot === null)
+                      return Effect.succeed({type: 'failed', error: taken?.error ?? 'no image'})
+                    const {shot} = taken
+                    return Effect.all([decodeShot(shot.image), decodeOptional(shot.reference)]).pipe(
+                      Effect.map(([image, reference]): ImageMachine.Taken => ({type: 'shot', image, reference})),
+                      Effect.catch((failure) => Effect.succeed({type: 'failed', error: failure.message} as const)),
+                    )
+                  }),
+                ),
+                Effect.catch((failure) =>
+                  Effect.succeed(
+                    effect.input.nodes.map((): ImageMachine.Taken => ({type: 'failed', error: failure.message})),
+                  ),
+                ),
+              ),
+              (taken) => ({type: 'shots', taken}),
+            )
+        }
+      }
+
       const perform = (
         sessionId: Session.Id,
         setKey: string,
@@ -105,6 +162,8 @@ export const checkerLayer = (input: {
             return Effect.map(Effect.all([png.decode(effect.image), decodeShot(effect.shot)]), ([design, live]) =>
               eventResult({type: 'decoded', design, live}),
             )
+          case 'image':
+            return Effect.map(performImage(sessionId, effect.effect), (event) => eventResult({type: 'image', event}))
           case 'compare':
             return Effect.map(
               Effect.all([

@@ -7,6 +7,9 @@ import {designErrors} from '../errors/errors.js'
 import {
   MEASURE_OPERATION,
   Measured,
+  PICTURES_OPERATION,
+  PicturesOutput,
+  type PicturesInput,
   SHOTS_OPERATION,
   ShotsOutput,
   type MeasureInput,
@@ -17,6 +20,7 @@ export interface DesignPageShape {
   readonly settle: (sessionId: Session.Id, timeout: number) => Effect.Effect<{readonly applied: boolean}, EvlogError>
   readonly measure: (sessionId: Session.Id, input: MeasureInput) => Effect.Effect<Measured, EvlogError>
   readonly shots: (sessionId: Session.Id, input: ShotsInput) => Effect.Effect<ShotsOutput, EvlogError>
+  readonly pictures: (sessionId: Session.Id, input: PicturesInput) => Effect.Effect<PicturesOutput, EvlogError>
 }
 
 export const DesignPage = Context.Service<DesignPageShape>('@conciv/plugin-design/DesignPage')
@@ -40,6 +44,13 @@ export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
       measure: (sessionId, input) => operate(sessionId, MEASURE_OPERATION, input, Measured),
       shots: (sessionId, input) =>
         operate(sessionId, SHOTS_OPERATION, {...input, nodes: input.nodes.map((node) => ({...node}))}, ShotsOutput),
+      pictures: (sessionId, input) =>
+        operate(
+          sessionId,
+          PICTURES_OPERATION,
+          {pictures: input.pictures.map((picture) => ({...picture}))},
+          PicturesOutput,
+        ),
     }
     return service
   })

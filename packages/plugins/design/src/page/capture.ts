@@ -23,6 +23,7 @@ export interface CaptureShape {
   ) => Effect.Effect<string, EvlogError>
   readonly node: (doc: Document, node: ShotNode) => Effect.Effect<Shot, EvlogError>
   readonly hash: (text: string) => Effect.Effect<string, EvlogError>
+  readonly picture: (url: string, width: number, height: number) => Effect.Effect<string, EvlogError>
 }
 
 export const Capture = Context.Service<CaptureShape>('@conciv/plugin-design/Capture')
@@ -161,6 +162,9 @@ export const captureLayer = (readCapture: () => PageCapture) =>
           (digest) => Schema.encodeSync(Schema.Uint8ArrayFromHex)(new Uint8Array(digest)),
         )
 
-      return {page, node, hash} satisfies CaptureShape
+      const picture = (url: string, width: number, height: number) =>
+        Effect.map(imageAt(url), (image) => PageMachine.dataUrlBody(pngUrl(image, width, height)))
+
+      return {page, node, hash, picture} satisfies CaptureShape
     }),
   )

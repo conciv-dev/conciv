@@ -82,8 +82,16 @@ export function collapsed(measured: Measured, rendered: number, settled: Round |
   return measured.pageError === null && settled !== undefined && rendered < settled.coverage.rendered / 2
 }
 
-export function addCounts(counts: Counts, extra: {readonly reflow: number; readonly rows: number}): Counts {
-  return {...counts, reflow: counts.reflow + extra.reflow, rows: counts.rows + extra.rows}
+export function addCounts(
+  counts: Counts,
+  extra: {readonly reflow: number; readonly rows: number; readonly paint?: number},
+): Counts {
+  return {
+    ...counts,
+    reflow: counts.reflow + extra.reflow,
+    rows: counts.rows + extra.rows,
+    paint: counts.paint + (extra.paint ?? 0),
+  }
 }
 
 export function assemble(input: {
@@ -93,6 +101,7 @@ export function assemble(input: {
   readonly gateRows: readonly Row[]
   readonly slight: readonly Row[]
   readonly extraRows: readonly Row[]
+  readonly imageRows: readonly Row[]
   readonly reflowRows: readonly Row[]
   readonly reflow: readonly ReflowWidth[]
   readonly widths: readonly Width[]
@@ -108,7 +117,7 @@ export function assemble(input: {
 }): Omit<Round, 'verdict' | 'reasons'> {
   const pageRows = input.extraRows.filter((row) => row.kind === 'page')
   const otherExtras = input.extraRows.filter((row) => row.kind !== 'page')
-  const rows = [...pageRows, ...input.gateRows, ...otherExtras, ...input.reflowRows]
+  const rows = [...pageRows, ...input.gateRows, ...otherExtras, ...input.imageRows, ...input.reflowRows]
   return {
     round: input.round,
     frame: input.frame,
@@ -120,7 +129,8 @@ export function assemble(input: {
     coverage: input.coverage,
     counts: addCounts(input.counts, {
       reflow: input.extraRows.length + input.reflowRows.length,
-      rows: input.extraRows.length + input.reflowRows.length,
+      paint: input.imageRows.length,
+      rows: input.extraRows.length + input.reflowRows.length + input.imageRows.length,
     }),
     pixels: input.pixels,
     progress: input.progress,

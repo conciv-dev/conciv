@@ -5,8 +5,8 @@ import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api
 import pluginCss from './.generated/css.js'
 import {FIGMA_KEY_SETTINGS} from './key/figma-key-model.js'
 import {DesignGetFailed, FigmaKeySettings} from './key/figma-key-views.js'
-import {MEASURE_OPERATION, SHOTS_OPERATION} from './model/live.js'
-import {measureOperation, pageOperationsLayer, shotsOperation} from './page/operations.js'
+import {MEASURE_OPERATION, PICTURES_OPERATION, SHOTS_OPERATION} from './model/live.js'
+import {measureOperation, pageOperationsLayer, picturesOperation, shotsOperation} from './page/operations.js'
 import {tolerances} from './tolerances.js'
 
 const NO_CAPTURE: PageCapture = {exclude: '', plugins: []}
@@ -39,6 +39,10 @@ const design: Plugin.Definition = Plugin.define({
     ctx.add(PageOperation, {
       name: SHOTS_OPERATION,
       run: (input, signal) => runtime.runPromise(shotsOperation(input), {signal}),
+    })
+    ctx.add(PageOperation, {
+      name: PICTURES_OPERATION,
+      run: (input, signal) => runtime.runPromise(picturesOperation(input), {signal}),
     })
   },
 })

@@ -5,6 +5,7 @@ const Opt = Schema.optional
 
 export const MEASURE_OPERATION = 'design.measure'
 export const SHOTS_OPERATION = 'design.shots'
+export const PICTURES_OPERATION = 'design.pictures'
 export const MIRROR_ATTRIBUTE = 'data-conciv-mirror'
 
 export const Side = Schema.Literals(['top', 'right', 'bottom', 'left'])
@@ -156,3 +157,13 @@ export type NodeShot = typeof NodeShot.Type
 
 export const ShotsOutput = Schema.Struct({shots: Schema.Array(NodeShot)})
 export type ShotsOutput = typeof ShotsOutput.Type
+
+export const PicturesInput = Schema.Struct({
+  pictures: Schema.Array(Schema.Struct({url: Schema.String, width: Schema.Int, height: Schema.Int})),
+})
+export type PicturesInput = typeof PicturesInput.Type
+
+export const PicturesOutput = Schema.Struct({
+  pictures: Schema.Array(Schema.Struct({image: Schema.NullOr(Schema.String), error: Schema.NullOr(Schema.String)})),
+})
+export type PicturesOutput = typeof PicturesOutput.Type

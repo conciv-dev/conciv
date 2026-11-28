@@ -11,6 +11,7 @@ import {CompileMachine} from './compile-machine.js'
 import {LogMachine} from '../store/log-machine.js'
 import {ExtrasMachine} from './extras-machine.js'
 import {GateMachine} from './gate-machine.js'
+import {ImageMachine} from './image-machine.js'
 import {IdTreeMachine} from './id-tree-machine.js'
 import {LookMachine} from './look-machine.js'
 import {MappingMachine} from './mapping-machine.js'
@@ -40,7 +41,8 @@ type Measuring = Loaded & {readonly first: Measured; readonly widths: readonly W
 
 type Measures = Measuring & {readonly others: readonly {readonly width: number; readonly measured: Measured}[]}
 
-type Scored = Measures & {
+type Gated = Measures & {
+  readonly designBitmap: Bitmap
   readonly liveBitmap: Bitmap
   readonly built: IdTreeMachine.IdTree
   readonly mapped: MappingMachine.Mapped
@@ -51,6 +53,8 @@ type Scored = Measures & {
   readonly atWidths: readonly ReflowMachine.ReflowAt[]
 }
 
+type Scored = Gated & {readonly imageRows: readonly Row[]}
+
 export type CheckState =
   | ({readonly step: 'loading'} & Ctx)
   | ({readonly step: 'settling'} & Loaded)
@@ -58,6 +62,7 @@ export type CheckState =
   | ({readonly step: 'widths'} & Measuring)
   | ({readonly step: 'confirming'} & Measures)
   | ({readonly step: 'decoding'} & Measures)
+  | ({readonly step: 'imaging'; readonly pictures: ImageMachine.ImageState} & Gated)
   | ({readonly step: 'comparing'} & Scored)
   | {readonly step: 'done'}
 
@@ -71,6 +76,7 @@ export type CheckEvent =
     }
   | {readonly type: 'confirmed'; readonly edited: boolean}
   | {readonly type: 'decoded'; readonly design: Bitmap; readonly live: Bitmap}
+  | {readonly type: 'image'; readonly event: ImageMachine.ImageEvent}
   | {readonly type: 'compared'; readonly pixels: Compared; readonly changed: Compared | null}
 
 export type CheckEffect =
@@ -80,6 +86,7 @@ export type CheckEffect =
   | {readonly type: 'measure.widths'; readonly inputs: readonly MeasureInput[]}
   | {readonly type: 'confirm'}
   | {readonly type: 'decode'; readonly image: Uint8Array; readonly shot: string}
+  | {readonly type: 'image'; readonly effect: ImageMachine.ImageEffect}
   | {readonly type: 'compare'; readonly live: Bitmap; readonly design: Bitmap; readonly before: Bitmap | null}
   | {readonly type: 'persist'; readonly frame: string; readonly check: FrameCheck}
   | {readonly type: 'log'; readonly records: readonly LogMachine.LogRecord[]}
@@ -117,22 +124,27 @@ export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'loading' && event.type === 'loaded')
     return settle({...state, design: event.design, image: event.image, attempt: 1})
   if (state.step === 'settling' && event.type === 'settled') return afterSettle(state, event.compile)
-  if (state.step === 'measuring' && event.type === 'measured') {
-    const widths = WidthsMachine.readWidths(state.design, event.measured.queries, state.variants)
-    const inputs = widths
-      .filter((entry) => entry.width !== state.design.viewport.width)
-      .map((entry) => ({route: route(state), width: entry.width, height: state.rules.reflow.height, fresh: false}))
-    return {
-      state: {...state, step: 'widths', first: event.measured, widths},
-      effects: [{type: 'measure.widths', inputs}],
-    }
-  }
+  if (state.step === 'measuring' && event.type === 'measured') return measuredFirst(state, event.measured)
   if (state.step === 'widths' && event.type === 'widths.measured')
     return {state: {...state, step: 'confirming', others: event.others}, effects: [{type: 'confirm'}]}
+  return laterTransition(state, event)
+}
+
+function laterTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'confirming' && event.type === 'confirmed') return confirmed(state, event.edited)
   if (state.step === 'decoding' && event.type === 'decoded') return decoded(state, event.design, event.live)
+  if (state.step === 'imaging' && event.type === 'image')
+    return imaging(state, ImageMachine.imageTransition(state.pictures, event.event))
   if (state.step === 'comparing' && event.type === 'compared') return compared(state, event.pixels, event.changed)
   return {state, effects: []}
+}
+
+function measuredFirst(state: Loaded, measured: Measured): Step {
+  const widths = WidthsMachine.readWidths(state.design, measured.queries, state.variants)
+  const inputs = widths
+    .filter((entry) => entry.width !== state.design.viewport.width)
+    .map((entry) => ({route: route(state), width: entry.width, height: state.rules.reflow.height, fresh: false}))
+  return {state: {...state, step: 'widths', first: measured, widths}, effects: [{type: 'measure.widths', inputs}]}
 }
 
 function afterSettle(state: Loaded, compile: CompileMachine.CompileError | null): Step {
@@ -301,9 +313,39 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
     const reads = IdTreeMachine.readIds(MappingMachine.pinMapping(tree.root, mapped.mapping), measured.root)
     return ReflowMachine.reflowAt({root: design.root, reads, width, overflowX: measured.overflowX, rules})
   })
+  const gatedState: Gated = {
+    ...state,
+    designBitmap,
+    liveBitmap,
+    built,
+    mapped,
+    gated,
+    unsettled,
+    streak,
+    extras,
+    atWidths,
+  }
+  return imaging(
+    gatedState,
+    ImageMachine.startImages({
+      candidates: ImageMachine.candidates(looks, mapped.reads),
+      screen: liveBitmap,
+      scale: first.width === 0 ? 1 : liveBitmap.width / first.width,
+      shots: {route: route(state), width: first.width, height: design.viewport.height},
+      rules,
+    }),
+  )
+}
+
+function imaging(state: Gated, step: ImageMachine.ImageStep): Step {
+  if (step.state.phase === 'done')
+    return {
+      state: {...state, step: 'comparing', imageRows: step.state.rows},
+      effects: [{type: 'compare', live: state.liveBitmap, design: state.designBitmap, before: state.memory.live}],
+    }
   return {
-    state: {...state, step: 'comparing', liveBitmap, built, mapped, gated, unsettled, streak, extras, atWidths},
-    effects: [{type: 'compare', live: liveBitmap, design: designBitmap, before: memory.live}],
+    state: {...state, step: 'imaging', pictures: step.state},
+    effects: step.effects.map((effect) => ({type: 'image', effect})),
   }
 }
 
@@ -337,6 +379,7 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
     gateRows: gated.rows,
     slight: gated.slight,
     extraRows: state.extras,
+    imageRows: state.imageRows,
     reflowRows: state.atWidths.flatMap((entry) => entry.rows),
     reflow: state.atWidths.map((entry) => entry.reflow),
     widths: state.widths,

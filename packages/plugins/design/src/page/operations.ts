@@ -1,6 +1,15 @@
 import {Clock, Effect, Layer, Schema} from 'effect'
 import {designErrors} from '../errors/errors.js'
-import {MIRROR_ATTRIBUTE, MeasureInput, Measured, ShotsInput, ShotsOutput, type NodeShot} from '../model/live.js'
+import {
+  MIRROR_ATTRIBUTE,
+  MeasureInput,
+  Measured,
+  PicturesInput,
+  PicturesOutput,
+  ShotsInput,
+  ShotsOutput,
+  type NodeShot,
+} from '../model/live.js'
 import type {Tolerances} from '../tolerances.js'
 import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 import {Capture, captureLayer} from './capture.js'
@@ -78,5 +87,21 @@ export function shotsOperation(raw: unknown) {
       ),
     )
     return yield* encoded(ShotsOutput, {shots})
+  })
+}
+
+export function picturesOperation(raw: unknown) {
+  return Effect.gen(function* () {
+    const asked = yield* decoded(PicturesInput, raw)
+    const capture = yield* Capture
+    const pictures = yield* Effect.forEach(asked.pictures, (picture) =>
+      capture.picture(picture.url, picture.width, picture.height).pipe(
+        Effect.match({
+          onSuccess: (image) => ({image, error: null}),
+          onFailure: (error) => ({image: null, error: error.message}),
+        }),
+      ),
+    )
+    return yield* encoded(PicturesOutput, {pictures})
   })
 }

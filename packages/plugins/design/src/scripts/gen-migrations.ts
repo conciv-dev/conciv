@@ -1,12 +1,15 @@
 import {writeFileSync} from 'node:fs'
-import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {readMigrationFiles} from 'drizzle-orm/migrator'
 
-const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
-const migrations = readMigrationFiles({migrationsFolder: join(packageRoot, 'drizzle')})
-const body = `export const migrations: MigrationMeta[] = ${JSON.stringify(migrations, null, 2)}`
+const inPackage = (path: string) => fileURLToPath(new URL(path, import.meta.url))
+const meta = readMigrationFiles({migrationsFolder: inPackage('../../drizzle')})
 writeFileSync(
-  join(packageRoot, 'src', 'store', 'migrations.gen.ts'),
-  `import type {MigrationMeta} from 'drizzle-orm/migrator'\n\n${body}\n`,
+  inPackage('../store/migrations.gen.ts'),
+  [
+    "import type {MigrationMeta} from 'drizzle-orm/migrator'",
+    '',
+    `export const migrations: MigrationMeta[] = ${JSON.stringify(meta, null, 2)}`,
+    '',
+  ].join('\n'),
 )
