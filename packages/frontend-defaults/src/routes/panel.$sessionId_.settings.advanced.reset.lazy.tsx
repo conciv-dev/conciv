@@ -1,19 +1,17 @@
-import {createLazyRoute} from '@tanstack/solid-router'
+import {createLazyFileRoute} from '@tanstack/solid-router'
 import type {JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
 import {ConfirmDialog} from '@conciv/ui-kit-system'
 import {useAnnounce, usePreferences} from '../app/context.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
 
-export const SettingsResetRoute = createLazyRoute('/panel/$sessionId_/settings/advanced/reset')({
-  component: ResetAllDialog,
-})
+export const Route = createLazyFileRoute('/panel/$sessionId_/settings/advanced/reset')({component: ResetAllDialog})
 
 function ResetAllDialog(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
-  const navigate = SettingsResetRoute.useNavigate()
-  const search = SettingsResetRoute.useSearch()
+  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
   const reset = useMutation(() => ({
     mutationFn: () => preferences.clear(search().scope),
     onSuccess: () => announce('Settings reset'),

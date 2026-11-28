@@ -2,7 +2,7 @@ import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
-import type {AnyRouter, RouterHistory} from '@tanstack/solid-router'
+import type {RouterHistory} from '@tanstack/solid-router'
 import {QueryClient, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
@@ -107,7 +107,6 @@ export type ConcivRouterConfig = {
   login?: EngineLogin
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
-  bindRoutes: (router: AnyRouter) => void
 }
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
@@ -239,7 +238,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       void data.forgetLocalDrafts()
     },
   })
-  config.bindRoutes(router)
   return router
 }
 

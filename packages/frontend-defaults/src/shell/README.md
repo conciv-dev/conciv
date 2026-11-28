@@ -7,7 +7,7 @@ App shell pieces: launcher FAB, notices and toasts, engine stale and unreachable
 ## Interface
 
 - `fab.tsx`: the launcher button controlling `#conciv-chat-panel`; the robot's binary digits avoid the open panel's frame.
-- `notices.tsx`, `notice-context.tsx`: the one notice store, provided in `screens/root.tsx`; the panel, quick terminal and picture-in-picture layouts each draw the surface, and a standing notice a layout raises is removed when that layout unmounts.
+- `notices.tsx`, `notice-context.tsx`: the one notice store, provided in `routes/__root.tsx`; the panel, quick terminal and picture-in-picture layouts each draw the surface, and a standing notice a layout raises is removed when that layout unmounts.
 - `engine-notice.tsx`, `engine-lock-messages.ts`: the standing engine notices (stale, unreachable, locked, outdated) and the locked notice's sentence, also the pane's send refusal and disabled Send label while locked. The outdated notice reads the connection's `version()` (the `x-conciv-version` header of `${apiBase}/health`, `packages/client/src/engine-connection.ts:547`) and asks to update the @conciv packages when it is missing or semver-older than the widget.
 - `pip.ts`: the picture-in-picture popup, with a shadow root that adopts a widget sheet made for the popup's own document.
 - `plugin-surfaces.tsx`: where the routes draw the plugin host: route-backed panel tabs and their status bar entries, the `page.overlay` slot (inside an Ark `FocusTrap` while an overlay that hides the widget is open) and the `window.bottom` slot.

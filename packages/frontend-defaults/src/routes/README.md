@@ -4,7 +4,7 @@
 
 TanStack Solid file routes; the route is the layout: closed, panel, per-session panel and plugin panel tabs, connect, quick terminal and picture-in-picture.
 
-A route file holds only the route's definition: path, params, search, `beforeLoad`, loader, `onEnter`. No component. Each screen is its own module in `../screens/`: the lazy ones export `createLazyRoute('<route id>')({component})`. `../route-map.tsx` holds the typed `RouterMap` (one entry per route id, as TanStack's `router-monorepo-simple-lazy` example): a lazy screen's `import()`, an eager component (`/` is `Closed`, `/panel` is `PanelLayout`) or `null` for a route with no screen of its own. `bindRouteMap` binds it to a router with `routesById[id].lazy(...)` and `routesById[id].update({component})`, the root's `RootComponent` included. Every renderer passes it to the shell as `Platform.bindRoutes`, so the build loads each lazy screen on first use.
+A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`). The screen's component is in the matching `.lazy.tsx` file (`createLazyFileRoute`), which `routeTree.gen.ts` binds with `.lazy(() => import(...))`, so the build loads each screen on first use (TanStack Router's lazy file routes). `__root.tsx`, `index.tsx` and `panel.tsx` keep their components in the route file: they draw before the panel opens.
 
 ## Interface
 

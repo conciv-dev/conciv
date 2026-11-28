@@ -1,4 +1,12 @@
-import {Link, Outlet, createLazyRoute, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {
+  Link,
+  Outlet,
+  createLazyFileRoute,
+  useCanGoBack,
+  useMatch,
+  useMatchRoute,
+  useRouter,
+} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import {
@@ -72,7 +80,7 @@ const RAIL_MENU_ROW =
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 const SLIDE_CLASS = {right: 'anim-tab-right', left: 'anim-tab-left', none: ''}
 
-export const PanelSessionRoute = createLazyRoute('/panel/$sessionId')({component: PanelSession})
+export const Route = createLazyFileRoute('/panel/$sessionId')({component: PanelSession})
 
 function SessionTitle(props: {
   sessionId: string
@@ -213,14 +221,14 @@ function showPopOutLost(lost: () => boolean, popOut: () => void): void {
 }
 
 function PanelSession(): JSX.Element {
-  const params = PanelSessionRoute.useParams()
+  const params = Route.useParams()
   const appData = useAppData()
   const queryClient = useAppQueryClient()
   const announce = useAnnounce()
   const router = useRouter()
-  const navigate = PanelSessionRoute.useNavigate()
+  const navigate = Route.useNavigate()
   const sessionMenu = useSessionMenu(() => params().sessionId)
-  const search = PanelSessionRoute.useSearch()
+  const search = Route.useSearch()
   const popOut = () => {
     const sessionId = params().sessionId
     if (openPipTarget()) {

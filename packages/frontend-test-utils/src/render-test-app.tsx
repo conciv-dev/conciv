@@ -6,7 +6,6 @@ import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {
-  bindRouteMap,
   ConcivApp,
   createBrowserEngine,
   createDraftStore,
@@ -99,7 +98,6 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     draftStore: memoryDraftStore,
-    bindRoutes: bindRouteMap,
     onInteractive: interactive.resolve,
   }
   const container = document.createElement('div')

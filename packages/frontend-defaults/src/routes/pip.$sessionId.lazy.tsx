@@ -1,4 +1,4 @@
-import {createLazyRoute} from '@tanstack/solid-router'
+import {createLazyFileRoute} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
@@ -17,11 +17,11 @@ const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text ho
 const POPPED_OUT =
   'fixed inset-0 pointer-events-auto flex flex-col items-center justify-center gap-3 p-6 text-center [background:var(--chat-bg)] text-chat-text font-chat text-[0.875rem] leading-[1.45]'
 
-export const PipRoute = createLazyRoute('/pip/$sessionId')({component: PipSession})
+export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
 
 function PipSession(): JSX.Element {
-  const params = PipRoute.useParams()
-  const navigate = PipRoute.useNavigate()
+  const params = Route.useParams()
+  const navigate = Route.useNavigate()
   const settings = useSettings()
   const generation = useConnectionGeneration()
   const theme = useHostTheme()
