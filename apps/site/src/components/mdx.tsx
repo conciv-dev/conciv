@@ -23,6 +23,7 @@ import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
 import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
 import {No, Partly, Yes} from './comparison-status'
+import {ComparisonTable} from './comparison-table'
 import {InstallSteps} from './landing/install-steps'
 import {OutsideAgentVideo} from './outside-agent-video'
 import {PermissionCheckDemo} from './permission-check-demo'
@@ -62,6 +63,7 @@ function getMDXComponents(components?: MDXComponents) {
     AgentPrompt,
     InstallSteps,
     OutsideAgentVideo,
+    ComparisonTable,
     Yes,
     Partly,
     No,

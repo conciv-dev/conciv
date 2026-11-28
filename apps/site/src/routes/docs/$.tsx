@@ -53,7 +53,7 @@ function DocsServerPage({page}: {page: DocsSourcePage}) {
         </DocsTitle>
         <DocsDescription className="text-xl max-sm:mb-4 max-sm:text-lg">{page.data.description}</DocsDescription>
         <DocsPageActionsRow markdownUrl={markdownUrl} githubUrl={githubUrl} />
-        <DocsBody className={page.path.startsWith('comparison') ? comparisonTableClass : undefined}>
+        <DocsBody>
           <MDX components={useMDXComponents()} />
         </DocsBody>
       </DocsPage>
@@ -65,28 +65,6 @@ function Page() {
   const {Renderable} = Route.useLoaderData()
   return <>{Renderable}</>
 }
-
-const comparisonTableClass = [
-  'xl:[&_div:has(>table)]:docs-breakout',
-  '[&_table]:w-full',
-  '[&_table]:min-w-2xl',
-  '[&_table]:table-fixed',
-  '[&_table]:bg-transparent',
-  '[&_table]:text-sm',
-  '[&_:is(th,td)]:border-s-0',
-  '[&_:is(th,td)]:px-4',
-  '[&_:is(th,td)]:py-3.5',
-  '[&_:is(th,td)]:align-middle',
-  '[&_th]:bg-transparent',
-  '[&_th]:font-medium',
-  '[&_th:not(:first-child)]:w-40',
-  '[&_table:has(th:nth-child(5))_th:not(:first-child)]:w-32',
-  '[&_td:first-child_a]:font-normal',
-  '[&_td:first-child_a]:text-fd-foreground',
-  '[&_td:first-child_a]:decoration-dotted',
-  '[&_td:first-child_a]:decoration-fd-muted-foreground',
-  '[&_td:first-child_a]:underline-offset-4',
-].join(' ')
 
 const tocListClass = '[&_a:hover]:text-fd-foreground [&_a[data-active=true]:hover]:text-fd-primary'
 

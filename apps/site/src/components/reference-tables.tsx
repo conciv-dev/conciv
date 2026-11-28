@@ -1,6 +1,11 @@
 import {TypeTable, type TypeNode} from 'fumadocs-ui/components/type-table'
+import defaultMdxComponents from 'fumadocs-ui/mdx'
 import commands from '@internal/reference/data/commands.json'
 import harnessList from '@internal/reference/data/harnesses.json'
+import {No, Yes} from './comparison-status'
+import {ComparisonTable} from './comparison-table'
+
+const Table = defaultMdxComponents.table
 
 type Param = {kind?: string; label?: string; description?: string}
 
@@ -35,7 +40,7 @@ const CAPABILITY_LABELS = [
 type Harness = (typeof harnessList)[number]
 
 function writeCapability(value: string | boolean) {
-  return value === false || value === 'none' ? 'no' : 'yes'
+  return value === false || value === 'none' ? <No /> : <Yes />
 }
 
 function writeModels(harness: Harness) {
@@ -44,55 +49,57 @@ function writeModels(harness: Harness) {
 
 export function HarnessTable() {
   return (
-    <table>
-      <thead>
-        <tr>
-          <th />
-          {harnessList.map((harness) => (
-            <th key={harness.id}>{harness.name}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <code>harness</code>
-          </td>
-          {harnessList.map((harness) => (
-            <td key={harness.id}>
-              <code>{harness.id}</code>
-            </td>
-          ))}
-        </tr>
-        <tr>
-          <td>CLI on your PATH</td>
-          {harnessList.map((harness) => (
-            <td key={harness.id}>
-              <code>{harness.bin}</code>
-            </td>
-          ))}
-        </tr>
-        <tr>
-          <td>Models in the menu</td>
-          {harnessList.map((harness) => (
-            <td key={harness.id}>{writeModels(harness)}</td>
-          ))}
-        </tr>
-        {CAPABILITY_LABELS.map(([key, label]) => (
-          <tr key={key}>
-            <td>{label}</td>
+    <ComparisonTable>
+      <Table>
+        <thead>
+          <tr>
+            <th />
             {harnessList.map((harness) => (
-              <td key={harness.id}>{writeCapability(harness.capabilities[key])}</td>
+              <th key={harness.id}>{harness.name}</th>
             ))}
           </tr>
-        ))}
-        <tr>
-          <td>Terminal tab</td>
-          {harnessList.map((harness) => (
-            <td key={harness.id}>{writeCapability(harness.terminal)}</td>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>harness</code>
+            </td>
+            {harnessList.map((harness) => (
+              <td key={harness.id}>
+                <code>{harness.id}</code>
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td>CLI on your PATH</td>
+            {harnessList.map((harness) => (
+              <td key={harness.id}>
+                <code>{harness.bin}</code>
+              </td>
+            ))}
+          </tr>
+          <tr>
+            <td>Models in the menu</td>
+            {harnessList.map((harness) => (
+              <td key={harness.id}>{writeModels(harness)}</td>
+            ))}
+          </tr>
+          {CAPABILITY_LABELS.map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              {harnessList.map((harness) => (
+                <td key={harness.id}>{writeCapability(harness.capabilities[key])}</td>
+              ))}
+            </tr>
           ))}
-        </tr>
-      </tbody>
-    </table>
+          <tr>
+            <td>Terminal tab</td>
+            {harnessList.map((harness) => (
+              <td key={harness.id}>{writeCapability(harness.terminal)}</td>
+            ))}
+          </tr>
+        </tbody>
+      </Table>
+    </ComparisonTable>
   )
 }
