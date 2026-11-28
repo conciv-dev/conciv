@@ -98,7 +98,6 @@ export const layer = Layer.effect(
       }),
     })
     const transform = Effect.fn('Plugin.transform')(function* (code: string, id: string) {
-      yield* ready.await
       const chain = yield* Effect.reduce(
         bundler.get(),
         (): TransformChain => ({result: undefined, changes: 0}),
@@ -117,7 +116,6 @@ export const layer = Layer.effect(
       return chain.changes === 1 ? chain.result : {code: chain.result.code}
     })
     const resolveId = Effect.fn('Plugin.resolveId')(function* (id: string, importer: string | undefined) {
-      yield* ready.await
       return yield* firstAnswer(bundler.get(), (registration) => {
         const hook = registration.hooks.resolveId
         return hook === undefined
@@ -126,7 +124,6 @@ export const layer = Layer.effect(
       })
     })
     const loadModule = Effect.fn('Plugin.loadModule')(function* (id: string) {
-      yield* ready.await
       return yield* firstAnswer(bundler.get(), (registration) => {
         const hook = registration.hooks.load
         return hook === undefined
