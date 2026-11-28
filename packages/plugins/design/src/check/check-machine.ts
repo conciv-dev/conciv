@@ -29,6 +29,7 @@ export type FrameOutcome =
   | {readonly type: 'round'; readonly width: number; readonly round: Round; readonly status: VerdictMachine.Status}
   | {readonly type: 'unchanged'; readonly width: number; readonly round: Round; readonly status: VerdictMachine.Status}
   | {readonly type: 'unsettled'; readonly width: number; readonly text: string; readonly route: string}
+  | {readonly type: 'none'; readonly width: number; readonly text: string}
 
 type Ctx = {
   readonly setKey: string
@@ -524,6 +525,6 @@ export function statusOutcome(
   const status = VerdictMachine.readVerdict(design.root, rounds, rules)
   const last = rounds.at(-1)
   return last === undefined
-    ? {type: 'unsettled', width: frame.width, route: frame.route ?? '/', text: status.reasons.join(' ')}
+    ? {type: 'none', width: frame.width, text: status.reasons.join(' ')}
     : {type: 'round', width: frame.width, round: last, status}
 }

@@ -16,7 +16,9 @@ const CheckInput = Schema.Struct({
 function reply(outcome: CheckOutcome, options: Options, nodes: readonly string[] | undefined) {
   return RoundMachine.shapeReply({
     frames: outcome.frames.map((frame) =>
-      frame.type === 'unsettled' ? frame : {...frame, type: 'round' as const, unchanged: frame.type === 'unchanged'},
+      frame.type === 'unsettled' || frame.type === 'none'
+        ? frame
+        : {...frame, type: 'round' as const, unchanged: frame.type === 'unchanged'},
     ),
     routed: outcome.routed,
     showProgress: options.show.includes('progress'),

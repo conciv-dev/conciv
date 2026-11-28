@@ -270,6 +270,25 @@ export type FrameReply =
       readonly unchanged: boolean
     }
   | {readonly type: 'unsettled'; readonly width: number; readonly text: string; readonly route: string}
+  | {readonly type: 'none'; readonly width: number; readonly text: string}
+
+function noRound(width: number, verdict: 'not yet' | 'unsettled', text: string) {
+  const status: Status = {verdict, reasons: [text], round: 0, rows: [], counts: null, coverage: null, progress: null}
+  return {
+    width,
+    status,
+    reply: {
+      width,
+      round: null,
+      verdict,
+      ...(verdict === 'unsettled' ? {unsettled: true as const} : {}),
+      rows: [],
+      coverage: null,
+      counts: null,
+      pixels: null,
+    },
+  }
+}
 
 export function shapeReply(input: {
   readonly frames: readonly FrameReply[]
@@ -278,31 +297,8 @@ export function shapeReply(input: {
   readonly nodes: readonly string[] | undefined
 }): CheckReply {
   const shaped = input.frames.map((frame) => {
-    if (frame.type === 'unsettled') {
-      const status: Status = {
-        verdict: 'unsettled',
-        reasons: [frame.text],
-        round: 0,
-        rows: [],
-        counts: null,
-        coverage: null,
-        progress: null,
-      }
-      return {
-        width: frame.width,
-        status,
-        reply: {
-          width: frame.width,
-          round: null,
-          verdict: 'unsettled' as const,
-          unsettled: true as const,
-          rows: [],
-          coverage: null,
-          counts: null,
-          pixels: null,
-        },
-      }
-    }
+    if (frame.type === 'none') return noRound(frame.width, 'not yet', frame.text)
+    if (frame.type === 'unsettled') return noRound(frame.width, 'unsettled', frame.text)
     const reasons = orderReasons({
       status: frame.status,
       route: frame.round.route ?? '/',
