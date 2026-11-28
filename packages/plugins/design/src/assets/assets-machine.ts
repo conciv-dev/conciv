@@ -84,7 +84,7 @@ function allVectors(node: DesignNode): boolean {
 }
 
 export function fileName(id: string, ext: Ext): string {
-  return `${id.replaceAll(':', '-')}.${ext}`
+  return `${id.replaceAll(/[^A-Za-z0-9_]/gu, '-')}.${ext}`
 }
 
 export function cacheNames(entry: Wanted): string[] {

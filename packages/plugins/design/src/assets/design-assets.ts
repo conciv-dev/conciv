@@ -192,6 +192,8 @@ export const designAssetsLayer = (input: {
                 files,
                 (file) => {
                   const target = path.join(folder, file.file)
+                  if (path.dirname(path.resolve(target)) !== path.resolve(folder))
+                    return Effect.fail(unwritable(target)({message: 'the asset file name leaves the asset folder'}))
                   return fs.writeFile(target, file.bytes).pipe(Effect.mapError(unwritable(target)))
                 },
                 {discard: true},
