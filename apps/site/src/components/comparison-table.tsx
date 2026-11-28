@@ -11,6 +11,7 @@ const COMPARISON_TABLE = [
   '[&_:is(th,td)]:px-4',
   '[&_:is(th,td)]:py-3.5',
   '[&_:is(th,td)]:align-middle',
+  '[&_:is(th,td)_code]:whitespace-nowrap',
   '[&_th]:bg-transparent',
   '[&_th]:font-medium',
   '[&_th:first-child]:w-44',
