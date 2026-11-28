@@ -3,7 +3,8 @@ import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-type
 import type {ElementCapture, ToolCaptureView} from './element-capture-types.js'
 import type {ToolProps} from '@conciv/frontend-plugin-api'
 import {ToolDisplay, Trace, type TraceItem} from '@conciv/ui-kit-chat/tools'
-import {pageToolCards} from './card-entries.js'
+import * as cards from './cards.js'
+import {pageCardTools} from './card-entries.js'
 
 export type StoryCall = ToolProps & {id: string}
 
@@ -24,7 +25,8 @@ export const SESSION_STAGE_RESIZE_INDICATOR_CLASS =
   'w-1 h-8 rounded-[var(--chat-radius-pill)] [background:var(--chat-line)]'
 
 function pageCard(name: string) {
-  return {render: pageToolCards.find((entry) => entry.tools.includes(name))?.card}
+  const entry = pageCardTools.find((candidate) => candidate.tools.includes(name))
+  return {render: entry === undefined ? undefined : cards[entry.name]}
 }
 
 export function StoryTool(props: {call: StoryCall}): JSX.Element {

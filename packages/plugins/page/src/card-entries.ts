@@ -6,8 +6,17 @@ import {PAGE_TOOL_PREFIX} from './rpc.js'
 
 type Cards = typeof import('./cards.js')
 
-function lazyCard(pick: (cards: Cards) => ToolComponent): ToolComponent {
-  return lazy(() => import('./cards.js').then((cards) => ({default: pick(cards)})))
+type CardName =
+  | 'ReadValueCard'
+  | 'ConsoleCard'
+  | 'ReadBulkCard'
+  | 'ReactCard'
+  | 'EffectCard'
+  | 'ActCard'
+  | 'EditLiveCard'
+
+function lazyCard(name: CardName): ToolComponent {
+  return lazy(() => import('./cards.js').then((cards: Cards) => ({default: cards[name]})))
 }
 
 function pageNames(verbs: string[]): string[] {
@@ -25,20 +34,20 @@ export const PageFailedTool: ToolComponent = lazy(() =>
 
 export const GrabNoteCard = lazy(() => import('./grab-card.js').then((card) => ({default: card.GrabNoteCard})))
 
-export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}> = [
+export const pageCardTools: ReadonlyArray<{name: CardName; tools: string[]}> = [
   {
-    card: lazyCard((cards) => cards.ReadValueCard),
+    name: 'ReadValueCard',
     tools: pageNames(['route', 'exists', 'screenshot', 'hmr', 'text', 'value', 'attr']),
   },
-  {card: lazyCard((cards) => cards.ConsoleCard), tools: pageNames(['console'])},
-  {card: lazyCard((cards) => cards.ReadBulkCard), tools: pageNames(['dom', 'query', 'snapshot'])},
+  {name: 'ConsoleCard', tools: pageNames(['console'])},
+  {name: 'ReadBulkCard', tools: pageNames(['dom', 'query', 'snapshot'])},
   {
-    card: lazyCard((cards) => cards.ReactCard),
+    name: 'ReactCard',
     tools: pageNames(['locate', 'inspect', 'override', 'tree', 'find', 'track']),
   },
-  {card: lazyCard((cards) => cards.EffectCard), tools: pageNames(['effect'])},
+  {name: 'EffectCard', tools: pageNames(['effect'])},
   {
-    card: lazyCard((cards) => cards.ActCard),
+    name: 'ActCard',
     tools: pageNames([
       'wait',
       'reload',
@@ -55,7 +64,7 @@ export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}
     ]),
   },
   {
-    card: lazyCard((cards) => cards.EditLiveCard),
+    name: 'EditLiveCard',
     tools: pageNames([
       'setattr',
       'removeattr',
@@ -71,3 +80,8 @@ export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}
     ]),
   },
 ]
+
+export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}> = pageCardTools.map((entry) => ({
+  card: lazyCard(entry.name),
+  tools: entry.tools,
+}))
