@@ -2,7 +2,7 @@ import {Clock, Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
 import type {HttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import {stampHooks} from './com/stamp.js'
+import {readReactVersion, stampHooks} from './com/stamp.js'
 import type {StampMachine} from './com/stamp-machine.js'
 import {FigmaKey, figmaApiLayer} from './figma/figma-api.js'
 import {declareFigmaKey, findFigmaKey} from './figma/figma-key.js'
@@ -107,7 +107,15 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     editor.add(designComponentsTool({catalog, store: checkStore, options: options.catalog}))
   })
   const fs = yield* FileSystem.FileSystem
-  yield* ctx.bundler.transform((editor) => editor.add(stampHooks({keys, root: ctx.location.directory, fs})))
+  const react = yield* readReactVersion(cwd).pipe(
+    Effect.catch((failure) =>
+      Effect.as(
+        Effect.logWarning('design could not read the React version, component refs stamped as React 19', failure),
+        null,
+      ),
+    ),
+  )
+  yield* ctx.bundler.transform((editor) => editor.add(stampHooks({keys, root: cwd, fs, react})))
 })
 
 export default Plugin.define({id: 'design', effect: start})

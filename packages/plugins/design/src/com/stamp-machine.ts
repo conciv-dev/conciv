@@ -22,17 +22,50 @@ export const STAMP_MODULE = 'virtual:conciv-design/stamp'
 export const STAMP_MODULE_ID = '\0conciv-design-stamp'
 export const STAMP_FUNCTION = 'concivStamp'
 
+export const STAMP_PROPS_FUNCTION = 'concivStampProps'
+
+const KEY = JSON.stringify(KEY_ATTRIBUTE)
+const SITE = JSON.stringify(SITE_ATTRIBUTE)
+
 export const STAMP_MODULE_CODE = [
-  `export function ${STAMP_FUNCTION}(key, site, userRef, assign) {`,
+  'const plain = new Map()',
+  'const held = new Map()',
+  'function wrap(key, site, userRef, assign) {',
   '  return function (node) {',
   "    if (typeof Element !== 'undefined' && node instanceof Element) {",
-  `      if (!node.hasAttribute(${JSON.stringify(KEY_ATTRIBUTE)})) node.setAttribute(${JSON.stringify(KEY_ATTRIBUTE)}, key)`,
-  `      node.setAttribute(${JSON.stringify(SITE_ATTRIBUTE)}, site)`,
+  `      if (!node.hasAttribute(${KEY})) node.setAttribute(${KEY}, key)`,
+  `      node.setAttribute(${SITE}, site)`,
   '    }',
-  "    if (typeof userRef === 'function') userRef(node)",
-  "    else if (userRef !== null && typeof userRef === 'object' && Object.hasOwn(userRef, 'current')) userRef.current = node",
+  "    if (typeof userRef === 'function') return userRef(node)",
+  "    if (userRef !== null && typeof userRef === 'object' && Object.hasOwn(userRef, 'current')) userRef.current = node",
   '    else if (assign !== undefined) assign(node)',
   '  }',
+  '}',
+  `export function ${STAMP_FUNCTION}(key, site, userRef, assign) {`,
+  '  if (assign !== undefined) return wrap(key, site, userRef, assign)',
+  "  const id = key + '\\u0000' + site",
+  '  if (userRef === undefined || userRef === null) {',
+  '    const found = plain.get(id)',
+  '    if (found !== undefined) return found',
+  '    const made = wrap(key, site, userRef, undefined)',
+  '    plain.set(id, made)',
+  '    return made',
+  '  }',
+  "  if (typeof userRef !== 'function' && typeof userRef !== 'object') return wrap(key, site, userRef, undefined)",
+  '  const refs = held.get(id) ?? new WeakMap()',
+  '  held.set(id, refs)',
+  '  const found = refs.get(userRef)',
+  '  if (found !== undefined) return found',
+  '  const made = wrap(key, site, userRef, undefined)',
+  '  refs.set(userRef, made)',
+  '  return made',
+  '}',
+  'function plainFunction(type) {',
+  "  return typeof type === 'function' && !(type.prototype && type.prototype.isReactComponent)",
+  '}',
+  `export function ${STAMP_PROPS_FUNCTION}(type, key, site) {`,
+  "  const memo = type !== null && typeof type === 'object' && type.$$typeof === Symbol.for('react.memo')",
+  `  return plainFunction(memo ? type.type : type) ? {} : {ref: ${STAMP_FUNCTION}(key, site, undefined, undefined)}`,
   '}',
   '',
 ].join('\n')
@@ -270,16 +303,28 @@ function stampSite(input: {
   readonly key: string
   readonly site: string
   readonly assignable: readonly string[]
+  readonly functionRefs: boolean
 }): boolean {
   const {magic, code, node, key, site, assignable} = input
   const ref = readAttribute(node, REF)
   const value = ref?.value ?? null
   if (value !== null && value.type !== 'JSXExpressionContainer') return false
   const expression = value === null || value.expression.type === 'JSXEmptyExpression' ? null : value.expression
-  const call = `${STAMP_FUNCTION}(${JSON.stringify(key)}, ${JSON.stringify(site)}, ${refArgument({code, value: expression, assignable})})`
+  const named = `${JSON.stringify(key)}, ${JSON.stringify(site)}`
+  if (ref === undefined && !input.functionRefs) {
+    const tag = code.slice(node.name.start, node.name.end)
+    magic.appendLeft(nameEnd(node), ` {...${STAMP_PROPS_FUNCTION}(${tag}, ${named})}`)
+    return true
+  }
+  const call = `${STAMP_FUNCTION}(${named}, ${refArgument({code, value: expression, assignable})})`
   if (ref === undefined) magic.appendLeft(nameEnd(node), ` ${REF}={${call}}`)
   else magic.overwrite(ref.start, ref.end, `${REF}={${call}}`)
   return true
+}
+
+export function functionRefs(react: string | null): boolean {
+  const major = Number.parseInt(react ?? '', 10)
+  return Number.isNaN(major) || major >= 19
 }
 
 export function stampModule(input: {
@@ -289,6 +334,7 @@ export function stampModule(input: {
   readonly code: string
   readonly parsed: Parsed
   readonly disk: Disk | null
+  readonly functionRefs: boolean
 }): Stamped {
   const {root, file, code, parsed, disk} = input
   const relativePath = inside(root, file) ? relative(root, file) : file
@@ -319,12 +365,20 @@ export function stampModule(input: {
     const line = placed === undefined ? placeAt(starts, stamp.node.start).line : placeAt(diskStarts, placed.start).line
     const site = `${relativePath}:${line}`
     magic.appendLeft(insertAt(stamp.node), ` ${SITE_ATTRIBUTE}=${JSON.stringify(site)}`)
-    return stampSite({magic, code, node: stamp.node, key, site, assignable: parsed.assignable})
+    return stampSite({
+      magic,
+      code,
+      node: stamp.node,
+      key,
+      site,
+      assignable: parsed.assignable,
+      functionRefs: input.functionRefs,
+    })
   })
   if (stamped.some(Boolean))
     magic.appendLeft(
       parsed.importAt,
-      `${parsed.importAt === 0 ? '' : '\n'}import {${STAMP_FUNCTION}} from '${STAMP_MODULE}'\n`,
+      `${parsed.importAt === 0 ? '' : '\n'}import {${STAMP_FUNCTION}, ${STAMP_PROPS_FUNCTION}} from '${STAMP_MODULE}'\n`,
     )
   return {output: {code: magic.toString(), map: magic.generateMap({source: file, hires: true})}, keyed}
 }
