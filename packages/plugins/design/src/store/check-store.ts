@@ -7,7 +7,7 @@ import {Context, Effect, FileSystem, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
 import {designErrors} from '../errors/errors.js'
 import type {LogMachine} from './log-machine.js'
-import {storeMigrations} from './store-migrations.js'
+import {migrations} from './migrations.gen.js'
 import {checkLog} from './store-schema.js'
 
 export type StoredRecord = {
@@ -47,7 +47,7 @@ export const checkStoreLayer = (directory: string) =>
         Effect.mapError(storeFailed),
       )
       const db = yield* makeStoreDb.pipe(Effect.provide(client))
-      yield* migrate(storeMigrations, db._.session).pipe(Effect.mapError(storeFailed))
+      yield* migrate(migrations, db._.session).pipe(Effect.mapError(storeFailed))
 
       const write: CheckStoreShape['write'] = (input) =>
         input.records.length === 0

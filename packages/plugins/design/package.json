@@ -45,7 +45,8 @@
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
     "test": "vitest run",
-    "build:css": "node scripts/build-css.ts"
+    "build:css": "node scripts/build-css.ts",
+    "gen-migrations": "node src/scripts/gen-migrations.ts"
   },
   "dependencies": {
     "@blazediff/core": "catalog:",
@@ -81,6 +82,7 @@
     "@types/culori": "catalog:",
     "@types/node": "catalog:",
     "@types/pngjs": "catalog:",
+    "drizzle-kit": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
