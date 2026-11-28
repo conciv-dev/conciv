@@ -224,6 +224,7 @@ What the browser part's `setup` gets as `ctx`:
 - `region`: where the tabs go. It is required, and `'pane'` is the only value.
 - `list`: the tabs to show. It runs again when what it reads changes.
 - `render`: draws a tab's content once.
+- `pendingComponent`: shown while a lazy part of the tab loads.
 - `close`, `closed` and `restore`: run as the user closes a tab, and bring it back.
 - `focus`: runs when one of your tabs is selected.
 - `normalize`, `mobile` and `transient`: how stored tabs are matched, shown on a phone, and kept.
@@ -246,6 +247,7 @@ One tab that `list` returns:
 - `at`: the place: `session.header`, `session.status`, `window.bottom` or `page.overlay`.
 - `order`: sorts the slot among others at the same place.
 - `render`: draws the content once. A `page.overlay` slot also takes `hides`.
+- `pendingComponent`: shown while a lazy part of the content loads.
 
 ### ComposerPill
 
@@ -255,6 +257,7 @@ One tab that `list` returns:
 - `order`: sorts it among the other pills.
 - `show`: what the pill looks like for one composer, or `undefined` to hide it.
 - `menu`: your own content for the popover the pill opens.
+- `pendingComponent`: shown in the popover while a lazy part of `menu` loads.
 
 What `show` returns:
 
@@ -274,6 +277,7 @@ What `show` returns:
 - `title` and `icon`: how the entry reads.
 - `entries`: what the settings search finds.
 - `render`: draws the page, section or row.
+- `pendingComponent`: shown while a lazy part of the page loads.
 
 ### ToolRegistry
 
@@ -282,6 +286,7 @@ What `show` returns:
 - `name`: the tool whose calls this card draws.
 - `render`: draws one call.
 - `errorComponent`: draws a failed call.
+- `pendingComponent`: shown in place of the card while a lazy card loads.
 
 What `render` gets:
 
@@ -292,6 +297,29 @@ What `render` gets:
 - `error`: the message of a failed call.
 - `metadata`: the call's metadata, such as progress updates.
 - The other props are how the widget opens, locks and lays out the card.
+
+## Load a part lazily
+
+Every `render` above can draw a component made with Solid's `lazy()`. The part then loads the first time it shows,
+not with the page:
+
+```tsx title="conciv/plugins/tickets/plugin-experimental.tsx"
+import {lazy} from 'solid-js'
+import {Plugin, ToolRegistry} from '@conciv/frontend-plugin-api'
+
+const TicketCard = lazy(() => import('./ticket-card.js'))
+
+export default Plugin.define({
+  setup(ctx) {
+    ctx.add(ToolRegistry, {name: 'ticket_read', render: TicketCard})
+  },
+})
+```
+
+- The widget wraps every plugin render in Suspense. While a part loads, it shows the entry's `pendingComponent`, or
+  its own small loader when you leave that out.
+- A part that fails to load shows as a failed plugin, the same as a render that throws.
+- The part gets its own chunk only when nothing else in your plugin imports that file directly.
 
 ## Render in any framework
 
