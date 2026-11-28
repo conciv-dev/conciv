@@ -118,6 +118,7 @@ function PanelLayout(): JSX.Element {
     if (open()) setMounted(true)
   })
 
+  let panel: HTMLElement | undefined
   const composerFocus = makePanelComposerFocus()
   const keepTrapFromFocusing = (): false => false
   const focusedOverlay = (): Element | null => document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
@@ -129,6 +130,7 @@ function PanelLayout(): JSX.Element {
     on([open, restoringFocus, composerFocus.handle], ([isOpen, restoring, handle]) => {
       if (!isOpen || restoring) return
       if (hostPageHasFocus(environment.rootNode)) return
+      if (panel?.matches(':focus-within')) return
       handle?.focus()
     }),
   )
@@ -170,7 +172,10 @@ function PanelLayout(): JSX.Element {
                 ? undefined
                 : {...panelPlacement(fabAnchor()), height: `${resizeY.size()}px`, width: `${resizeX.size()}px`}
             }
-            ref={panelChrome.frame}
+            ref={(element) => {
+              panel = element
+              panelChrome.frame(element)
+            }}
             role="dialog"
             aria-label="conciv chat agent"
             id="conciv-chat-panel"
