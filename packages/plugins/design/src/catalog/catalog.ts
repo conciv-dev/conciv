@@ -236,7 +236,11 @@ export const catalogLayer = (input: {readonly cwd: string; readonly options: Opt
           Effect.flatMap(text(file), (css) =>
             Option.isNone(css)
               ? Effect.succeed([])
-              : Effect.try(() => TokenMachine.tokensIn(file, css.value)).pipe(Effect.orElseSucceed(() => [])),
+              : Effect.try(() => TokenMachine.tokensIn(file, css.value)).pipe(
+                  Effect.catch((cause) =>
+                    Effect.as(Effect.logWarning(`design skipped the tokens of ${file}: it does not parse`, cause), []),
+                  ),
+                ),
           ),
         )
         return read.flat()

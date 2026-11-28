@@ -115,7 +115,13 @@ export const checkerLayer = (input: {
       const sources = Effect.map(Ref.get(input.keys), StampMachine.keySources)
 
       const decodeOptional = (shot: string | null) =>
-        shot === null ? Effect.succeed(null) : decodeShot(shot).pipe(Effect.orElseSucceed(() => null))
+        shot === null
+          ? Effect.succeed(null)
+          : decodeShot(shot).pipe(
+              Effect.catch((failure) =>
+                Effect.as(Effect.logWarning('design dropped an image it cannot decode', failure), null),
+              ),
+            )
 
       const performImage = (
         sessionId: Session.Id,
@@ -133,7 +139,12 @@ export const checkerLayer = (input: {
                     ),
                   ),
                 ),
-                Effect.orElseSucceed(() => effect.pictures.map((picture) => [picture.key, null] as const)),
+                Effect.catch((failure) =>
+                  Effect.as(
+                    Effect.logWarning('design could not load the page pictures, image rows use the screen', failure),
+                    effect.pictures.map((picture) => [picture.key, null] as const),
+                  ),
+                ),
               ),
               (loaded) => ({type: 'pictures', loaded: Object.fromEntries(loaded)}),
             )
@@ -185,7 +196,19 @@ export const checkerLayer = (input: {
             return Effect.map(
               Effect.forEach(effect.lookups, (lookup) =>
                 Effect.map(
-                  catalog.resolves(lookup.from, lookup.specifier).pipe(Effect.orElseSucceed(() => false)),
+                  catalog
+                    .resolves(lookup.from, lookup.specifier)
+                    .pipe(
+                      Effect.catch((failure) =>
+                        Effect.as(
+                          Effect.logWarning(
+                            `design could not resolve ${lookup.specifier} from ${lookup.from}`,
+                            failure,
+                          ),
+                          false,
+                        ),
+                      ),
+                    ),
                   (found) => [ComponentRowsMachine.lookupKey(lookup), found] as const,
                 ),
               ),

@@ -38,9 +38,22 @@ export const designCacheLayer = (storage: Pick<PluginContext['storage'], 'get' |
         Effect.gen(function* () {
           const stored = yield* storage.get(entry)
           if (typeof stored !== 'string') return null
-          const decoded = yield* Schema.decodeUnknownEffect(Cached)(stored).pipe(Effect.orElseSucceed(() => null))
+          const decoded = yield* Schema.decodeUnknownEffect(Cached)(stored).pipe(
+            Effect.catch((cause) =>
+              Effect.as(Effect.logWarning(`design cache ${entry} does not decode, read again`, cause), null),
+            ),
+          )
           if (decoded === null) return null
-          const bytes = yield* fs.readFile(decoded.image).pipe(Effect.orElseSucceed(() => null))
+          const bytes = yield* fs
+            .readFile(decoded.image)
+            .pipe(
+              Effect.catch((cause) =>
+                Effect.as(
+                  Effect.logWarning(`design cache image ${decoded.image} is unreadable, read again`, cause),
+                  null,
+                ),
+              ),
+            )
           if (bytes === null) return null
           return {design: decoded.design, image: bytes} satisfies CachedFrame
         })
