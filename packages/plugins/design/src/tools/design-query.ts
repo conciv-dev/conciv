@@ -40,20 +40,23 @@ export function designQueryTool(input: {readonly store: CheckStoreShape; readonl
   const {store, cel} = input
   const query: Tool.Info<typeof QueryInput, typeof QueryOutput> = {
     name: 'query',
-    description: `Read the design check log and return {results, total, next}: from names the source; rows of this session only unless where names session; where is a CEL predicate, select a CEL expression per row (a row it fails on gives null), order the fields to sort by, limit the most rows, cursor the next page. ${SOURCES_TEXT}`,
+    description: `Read the design check log and return {results, total, next}: from names the source; rows of this session only unless where names session; where is a CEL predicate (a row it fails on does not match), select a CEL expression per row (a row it fails on gives null), order the fields to sort by, limit the most rows, cursor the next page. ${SOURCES_TEXT}`,
     input: QueryInput,
     output: QueryOutput,
     execute: (args, context) =>
       Effect.gen(function* () {
         const where = args.where === undefined ? null : yield* cel.compile('where', args.where)
         const select = args.select === undefined ? null : yield* cel.compile('select', args.select)
-        const session = QueryMachine.namesSession(args.where) ? null : context.sessionId
+        const session = QueryMachine.namesSession(where?.run.ast ?? null) ? null : context.sessionId
         const stored = yield* store.read(args.from, session)
         const rows = stored.map(QueryMachine.rowFields)
         const kept = yield* Effect.filter(rows, (row) =>
           where === null
             ? Effect.succeed(true)
-            : Effect.map(cel.evaluate(where, QueryMachine.celContext(row)), (value) => value === true),
+            : cel.evaluate(where, QueryMachine.celContext(row)).pipe(
+                Effect.map((value) => value === true),
+                Effect.orElseSucceed(() => false),
+              ),
         )
         const results = yield* Effect.forEach(QueryMachine.ordered(kept, args.order), (row) =>
           select === null

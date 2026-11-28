@@ -1,4 +1,5 @@
 export * as QueryMachine from './query-machine.js'
+import type {ASTNode} from '@marcbachmann/cel-js'
 import {orderBy} from 'es-toolkit'
 import type {StoredRecord} from './check-store.js'
 
@@ -7,13 +8,21 @@ export type Order = {readonly field: string; readonly dir: 'asc' | 'desc'}
 export type Page = {readonly results: readonly unknown[]; readonly total: number; readonly next: string | null}
 
 const SESSION_FIELD = 'session'
-const WORD_LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789_'
 const DEFAULT_LIMIT = 100
 
-export function namesSession(where: string | undefined): boolean {
-  if (where === undefined) return false
-  const words = [...where].map((letter) => (WORD_LETTERS.includes(letter.toLowerCase()) ? letter : ' ')).join('')
-  return words.split(' ').includes(SESSION_FIELD)
+function astNode(value: unknown): value is ASTNode {
+  return typeof value === 'object' && value !== null && 'op' in value && 'args' in value
+}
+
+function childNodes(value: unknown): readonly ASTNode[] {
+  if (astNode(value)) return [value]
+  return Array.isArray(value) ? value.flatMap(childNodes) : []
+}
+
+export function namesSession(where: ASTNode | null): boolean {
+  if (where === null) return false
+  if (where.op === 'id') return where.args === SESSION_FIELD
+  return childNodes(where.args).some(namesSession)
 }
 
 export function rowFields(record: StoredRecord): Record<string, unknown> {
