@@ -15,6 +15,7 @@ describe('the page plugin in the widget', () => {
     readonly config?: Parameters<EngineFixtures['createEngine']>[0]
     readonly page?: TestPlugin
     readonly plugins?: readonly TestPlugin[]
+    readonly initialEntries?: readonly string[]
   }
 
   function pageServes(engine: Awaited<ReturnType<EngineFixtures['createEngine']>>, sessionId: string, allow = true) {
@@ -24,7 +25,11 @@ describe('the page plugin in the widget', () => {
   async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
     const engine = await createEngine(options.config, {plugins: ['@conciv/plugin-page']})
     const served = await pageServes(engine, engine.session.id)
-    await renderTestApp({engine, plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])]})
+    await renderTestApp({
+      engine,
+      plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
+      initialEntries: options.initialEntries,
+    })
     await served.arrived
     return engine
   }
@@ -593,12 +598,13 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads the address of a tab with secrets in it', () => {
-    test('the tab the page reports and the route both name its address, hiding the token in the query and in the hash', async ({
+    test('with the panel never opened, the tab the page reports and the route both name its address, hiding the token in the query and in the hash', async ({
       createEngine,
     }) => {
       const address = new URL(location.href)
       history.replaceState(null, '', `${address.pathname}?plant=fern&token=abc123#jwt=xyz789`)
-      const engine = await openPage(createEngine)
+      const engine = await openPage(createEngine, {initialEntries: ['/']})
+      expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
       const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
       expect(await engine.session.tool('page_tabs_list').call({})).toMatchObject({

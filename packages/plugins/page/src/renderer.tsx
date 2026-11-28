@@ -76,7 +76,7 @@ export default Plugin.define({
 
     createKeyed(
       () => {
-        const session = routed()
+        const session = ctx.sessions.attached()
 
         return session?.server.compatible && session.server.connected ? session : undefined
       },
