@@ -397,7 +397,11 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         pollIntervalMs: TASK_POLL_MS,
       }
     }
-    const result = {...current.reply, content: [...current.reply.content, ...finished.flatMap(jobParts)]}
+    const result = {
+      ...current.reply,
+      content: [...current.reply.content, ...finished.flatMap(jobParts)],
+      ...failedMark(finished),
+    }
     const answer = {
       resultType: 'complete',
       ...stamped,
@@ -444,9 +448,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
     if (found.owner === null) return failed(found.failure)
     const finished = await reportedJobs({rpc: found.owner.rpc, entry, owed: entry.jobs, signal, waitMs: WAIT_JOBS_MS})
-    if (entry.owner === null && !retried) return waitJobsCall(input, signal, true)
+    if (entry.owner === null && finished.length === 0 && !retried) return waitJobsCall(input, signal, true)
     const running = entry.jobs.length === 0 ? [] : [{type: 'text' as const, text: stillRunningText(entry.jobs)}]
-    return {content: [...finished.flatMap(jobParts), ...running]}
+    return {content: [...finished.flatMap(jobParts), ...running], ...failedMark(finished)}
   }
 
   function serveTools(server: McpServer): void {
@@ -643,6 +647,10 @@ function jobParts(job: Waited): Reply['content'] {
   const text = job.output ?? job.error ?? job.status
   const reply = JobReplySchema.safeParse(readJson(text))
   return reply.success ? reply.data.content : [{type: 'text', text: cappedText(text)}]
+}
+
+function failedMark(finished: readonly Waited[]): {isError?: true} {
+  return finished.some((job) => job.status !== 'completed') ? {isError: true} : {}
 }
 
 function stillRunningText(ids: readonly string[]): string {
