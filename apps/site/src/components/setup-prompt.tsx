@@ -144,8 +144,6 @@ function PluginsMenu({
   )
 }
 
-type OpenIn = 'cursor' | 'claude'
-
 const OPEN_IN = [
   {id: 'cursor', name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text='},
   {id: 'claude', name: 'Claude', url: 'claude://code/new?q='},
@@ -159,11 +157,11 @@ function CursorLogo() {
   )
 }
 
-export function PromptActions({text, open = ['cursor', 'claude']}: {text: string; open?: readonly OpenIn[]}) {
+export function PromptActions({text}: {text: string}) {
   return (
     <div className="ms-auto flex flex-wrap items-center gap-1.5">
       <CopyPromptButton text={text} />
-      {OPEN_IN.filter((target) => open.includes(target.id)).map((target) => (
+      {OPEN_IN.map((target) => (
         <Button
           key={target.id}
           type="button"
@@ -257,12 +255,10 @@ export function SetupPrompt() {
 export function Prompt({
   description,
   icon = <SquareTerminal />,
-  open,
   children,
 }: {
   description: string
   icon?: ReactNode
-  open?: readonly OpenIn[]
   children: string
 }) {
   return (
@@ -275,7 +271,7 @@ export function Prompt({
         {icon}
       </span>
       <p className="m-0 min-w-0 text-sm/6 font-medium text-fd-foreground">{description}</p>
-      <PromptActions text={children.trim()} open={open} />
+      <PromptActions text={children.trim()} />
     </div>
   )
 }

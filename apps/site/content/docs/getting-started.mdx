@@ -4,8 +4,6 @@ description: Paste one prompt into your agent and you are set up. Then ask about
 icon: Rocket
 ---
 
-import {MessageCircle} from 'lucide-react'
-
 conciv puts your coding agent inside the app you are running, where it reads the page you are on and edits the source
 that renders it.
 
@@ -17,7 +15,9 @@ New here? [What is conciv](/docs) shows how it works.
 
 Then open the conciv panel in your app and ask about the page you are on:
 
-<Prompt description="Ask the conciv panel" icon={<MessageCircle />} open={[]}>What is on this page, and which file renders it?</Prompt>
+```text title="Prompt"
+What is on this page, and which file renders it?
+```
 
 ## Use conciv
 
@@ -162,7 +162,6 @@ What is on this page, and which file renders it?
 <Playground
   page="vite-react"
   script="getting-started/ask-about-page"
-  caption="The agent reads the open page and names the file that renders it."
 />
 
 A few things to notice:
