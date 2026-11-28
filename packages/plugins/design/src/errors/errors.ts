@@ -1,7 +1,7 @@
 import {defineErrorCatalog} from 'evlog'
 import {FIGMA_KEY_MISSING, FIGMA_KEY_REFUSED} from '../key/figma-key-text.js'
 
-export const designErrors = defineErrorCatalog('design', {
+export const designErrors = /* @__PURE__ */ defineErrorCatalog('design', {
   INVALID_OPTIONS: {
     status: 400,
     message: ({detail}: {detail: string}) => `Invalid design plugin options: ${detail}`,

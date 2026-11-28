@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const mascotErrors = defineErrorCatalog('mascot', {
+export const mascotErrors = /* @__PURE__ */ defineErrorCatalog('mascot', {
   PART_ALREADY_PROVIDED: {
     message: ({part, component}: {part: string; component: string}) =>
       `mascot part '${part}' is already provided; render exactly one ${component}`,

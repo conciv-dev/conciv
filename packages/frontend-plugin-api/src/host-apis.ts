@@ -208,6 +208,10 @@ export interface Composer {
   readonly focused: (() => boolean) | undefined
 }
 
+export interface AttachedSession extends SessionRef {
+  readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
+}
+
 export interface MountedSession extends SessionRef {
   readonly visit: object
   readonly browserTab: {readonly id: BrowserTabId; readonly connectionId: string}
@@ -233,6 +237,14 @@ export interface Screen {
 export interface Sessions {
   list(): readonly SessionRef[]
   current(): MountedSession | undefined
+  /**
+   * The session this page answers for, the one the engine and outside agents drive. While the panel shows a session
+   * it is that one. While the panel is closed, before its first open included, it is the session the panel last
+   * showed, else the newest session. Reactive.
+   *
+   * @returns The attached session; undefined while no session is known.
+   */
+  attached(): AttachedSession | undefined
 }
 
 export type PanelState = 'closed' | 'open' | 'active' | 'visible'
@@ -700,14 +712,22 @@ export interface NotifyResult {
 
 export interface Attention {
   /**
-   * Sends a system notification while no window of the app has focus, and plays a sound, each only when the user's
-   * notification settings for `variant` allow it. Clicking the notification brings the window forward and opens
-   * `session`, when given. Before the app interface mounts, it waits for it.
+   * Tells the user something waits for them. While the panel is closed the launcher shows it: a count, `title` in its
+   * accessible name, an announcement, and a gentle motion. Clicking the launcher opens the panel on `session`, when
+   * given. The notice goes when the panel opens on its session (on any session, without `session`), when `clear` is
+   * called with its `id`, or when the plugin goes away. A second notify with the same `id` replaces the first. It
+   * never plays a sound.
    *
-   * @param options - What to send.
+   * @param options - What to show.
    * @returns What it did; never rejects.
    */
   notify(options: NotifyOptions): Promise<NotifyResult>
+  /**
+   * Takes back a notice this plugin sent with `id`, for example once the thing it waited for is done.
+   *
+   * @param id - The `id` the notice was sent with.
+   */
+  clear(id: string): void
 }
 
 export interface Commands {

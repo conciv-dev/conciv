@@ -22,12 +22,15 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, and a program call stopped while it waits says it was stopped", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
     createEngine,
     connect,
     expect,
   }) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'})
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'},
+      {clock: 'test'},
+    )
 
     const call = engine.session.tool('guarded_read').call({file: 'notes.txt'})
     await engine.session.approve()
@@ -50,6 +53,24 @@ describe.concurrent('asks', () => {
       expect.objectContaining({
         type: 'tool-result',
         error: expect.stringContaining('The call to tool "guarded_read" was stopped before it finished'),
+      }),
+    )
+
+    await engine.reply(TestLLM.text('Noted'))
+    const woken = await engine.gate()
+    const laterAsked = await engine.event('permission.asked')
+    const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
+    expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
+    const later = z.object({id: z.string()}).parse((await laterAsked.arrived).data)
+    await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: later.id, decision: 'once'})
+    await woken.started
+    await woken.release()
+
+    const wake = (await engine.requests()).at(-1)
+    expect(wake?.messages.at(-1)).toEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: expect.stringContaining(JSON.stringify({result: {read: 'later.txt'}, logs: []})),
       }),
     )
   })

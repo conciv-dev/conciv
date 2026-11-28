@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const generatorErrors = defineErrorCatalog('publish.generator', {
+export const generatorErrors = /* @__PURE__ */ defineErrorCatalog('publish.generator', {
   PACKAGE_EXISTS: {
     message: ({reason}: {reason: string}) => reason,
     fix: 'Pick another name, or remove the old package first.',

@@ -21,6 +21,9 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/nextjs-widget.js"
+  ],
   "exports": {
     "./plugin/vite": {
       "types": "./dist/vite.d.ts",
@@ -90,6 +93,6 @@
     }
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   }
 }

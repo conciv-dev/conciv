@@ -31,6 +31,7 @@ function withNativeFocus<U>(
 
 type PartProps<E extends ElementName> = PolymorphicProps<E> & {ref?: unknown}
 
+/* @__NO_SIDE_EFFECTS__ */
 export function nativeFocusPart<E extends ElementName, P extends PartProps<E>>(
   Part: Component<P>,
   element: E,

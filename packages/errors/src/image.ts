@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const imageErrors = defineErrorCatalog('image', {
+export const imageErrors = /* @__PURE__ */ defineErrorCatalog('image', {
   RESIZER_UNAVAILABLE: {message: 'Image resizer is unavailable'},
   DECODE_FAILED: {
     status: 400,

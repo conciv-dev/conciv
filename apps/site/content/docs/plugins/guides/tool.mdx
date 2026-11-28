@@ -413,6 +413,8 @@ A few things to notice:
 - A denied or cancelled call reaches `render` too, with text that is not JSON. The guarded parse keeps the card up.
 - `errorComponent` draws a failed call, with the message in `props.error`. Without it the widget shows its error
   card.
+- A card that pulls in a large library can load on its first call: give `render` a component made with Solid's
+  `lazy()`. Learn more in [Load a part lazily](/docs/plugins/reference#load-a-part-lazily).
 
 Build or wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part),
 then reload.

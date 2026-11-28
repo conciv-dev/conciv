@@ -80,6 +80,7 @@ type Input<Type extends string, Fields extends Readonly<Record<PropertyKey, Sche
   readonly schema: Fields
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function durable<
   const Type extends string,
   const Fields extends Readonly<Record<PropertyKey, Schema.Codec<unknown, unknown>>>,
@@ -118,6 +119,7 @@ export function durable<
     ) satisfies DurableDefinition<Type, typeof data>
 }
 
+/* @__NO_SIDE_EFFECTS__ */
 export function ephemeral<
   const Type extends string,
   const Fields extends Readonly<Record<PropertyKey, Schema.Codec<unknown, unknown>>>,

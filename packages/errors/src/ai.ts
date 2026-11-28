@@ -2,7 +2,7 @@ import {defineErrorCatalog} from 'evlog'
 
 export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run it'
 
-export const aiErrors = defineErrorCatalog('ai', {
+export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
     status: 403,
     message: ({name}: {name: string}) =>

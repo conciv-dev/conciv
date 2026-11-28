@@ -21,6 +21,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/whiteboard.d.ts",
@@ -100,7 +101,7 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 19

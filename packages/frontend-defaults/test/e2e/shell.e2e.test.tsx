@@ -1,4 +1,6 @@
 import {describe, expect, test, it} from 'vitest'
+import {lazy, type Component} from 'solid-js'
+import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
@@ -451,10 +453,41 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a lazy plugin tab shows the shell loader until its chunk loads and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
-    await mountShell({engine})
+    const shelfChunk = Promise.withResolvers<{default: Component}>()
+    const brokenChunk = Promise.withResolvers<{default: Component}>()
+    const Shelf = lazy(() => shelfChunk.promise)
+    const Broken = lazy(() => brokenChunk.promise)
+    const shelf = Plugin.define({
+      setup(ctx) {
+        ctx.add(Panel, {
+          id: 'shelf',
+          region: 'pane',
+          list: () => [{id: 'shelf', title: 'Shelf', pinned: true}],
+          render: () => <Shelf />,
+        })
+        ctx.add(Panel, {
+          id: 'broken',
+          region: 'pane',
+          list: () => [{id: 'broken', title: 'Broken', pinned: true}],
+          render: () => <Broken />,
+        })
+      },
+    })
+    await mountShell({engine, plugins: [{id: 'shelf', plugin: shelf}]})
+
+    await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
+    const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
+    expect(await within(shelfPanel).findByRole('progressbar')).toBeVisible()
+    shelfChunk.resolve({default: () => <p>Three books</p>})
+    expect(await within(shelfPanel).findByText('Three books')).toBeVisible()
+    expect(within(shelfPanel).queryByRole('progressbar')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('tab', {name: 'Broken'}))
+    expect(await within(screen.getByRole('tabpanel', {name: 'Broken'})).findByRole('progressbar')).toBeVisible()
+    brokenChunk.reject(new Error('the Broken chunk did not load'))
+    expect(await screen.findByText('The shelf plugin crashed')).toBeVisible()
 
     await user.click(await screen.findByRole('tab', {name: 'Desk'}))
     expect(await screen.findByText('The shell-board plugin crashed')).toBeVisible()

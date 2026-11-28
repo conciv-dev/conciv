@@ -29,6 +29,7 @@ import type {ComposerContextValue} from '@conciv/ui-kit-chat'
 import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/client'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
 import type {
+  AttachedSession,
   Layout,
   MountedSession,
   PanelState,
@@ -46,8 +47,11 @@ import type {
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
 import {
+  useActiveSession,
+  useAnnounce,
   useApiBase,
   useAppData,
+  useAttention,
   useAppQueryClient,
   useConnected,
   useGrabProvider,
@@ -94,6 +98,7 @@ import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
   current: Accessor<MountedSession | undefined>
+  attached: Accessor<AttachedSession | undefined>
   tabs: Omit<Tabs, 'move'>
   screen: Accessor<SessionScreen | undefined>
   layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
@@ -146,6 +151,8 @@ export function createHostApis() {
   const apiBase = useApiBase()
   const connected = useConnected()
   const notices = useNotices()
+  const attention = useAttention()
+  const announce = useAnnounce()
   const theme = useHostTheme()
   const systemDark = createMediaQuery('(prefers-color-scheme: dark)')
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
@@ -371,6 +378,7 @@ export function createHostApis() {
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
       current: () => current()?.current(),
+      attached: () => current()?.attached(),
     }),
     tabs: () => ({
       list: () => current()?.tabs.list() ?? [],
@@ -402,7 +410,21 @@ export function createHostApis() {
         return {dismiss: runWithOwner(owner, () => register(dismiss)) ?? dismiss}
       },
     }),
-    attention: () => undefined,
+    attention: (plugin, owner, _context, register) => {
+      const noticeId = (id: string) => `${plugin}:${id}`
+
+      return {
+        notify(options) {
+          const id = noticeId(options.id ?? crypto.randomUUID())
+          attention.notify({id, title: options.title, sessionId: options.session?.id, until: 'seen'})
+          announce(`conciv: ${options.title}`)
+          runWithOwner(owner, () => register(() => attention.clear(id)))
+
+          return Promise.resolve({notification: true, sound: false})
+        },
+        clear: (id) => attention.clear(noticeId(id)),
+      }
+    },
     commands: () => undefined,
     screen: () => ({
       current: () => {
@@ -475,6 +497,7 @@ export function createPluginAttachment(apis: HostApis) {
   const theme = useHostTheme()
   const router = useRouter()
   const route = useRoutedSessions()
+  const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
@@ -531,13 +554,35 @@ export function createPluginAttachment(apis: HostApis) {
   const notices = useNotices()
   const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
 
+  const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
+
+  const attached = createMemo((): AttachedSession | undefined => {
+    const id = active()
+
+    if (id === null) return undefined
+
+    return {
+      key: sessionKey(id),
+      id,
+      tab: id,
+      server: engine,
+      pending: false,
+      browserTab,
+      get location() {
+        const root = attachedRoot()
+
+        return root === undefined ? undefined : {directory: AbsolutePath.make(root)}
+      },
+    }
+  })
+
   createRenderEffect(
-    on([current, connection], ([view, connected]) => {
-      if (!view || !connected || !view.server.compatible) return
+    on([attached, connection, attachedRoot], ([session, connected, root]) => {
+      if (!session || !connected || root === undefined || !session.server.compatible) return
       const held = Effect.runFork(
         openBrowserTab({
-          client: view.server.client,
-          sessionId: view.id,
+          client: session.server.client,
+          sessionId: session.id,
           browserTab,
           redact: (href) => untrack(() => redact(href)),
           refused: (title) => void notices.notify(title, {tone: 'danger'}),
@@ -640,6 +685,7 @@ export function createPluginAttachment(apis: HostApis) {
   const mounted: Omit<Attached, 'directory'> = {
     sessions,
     current,
+    attached,
     tabs: shell,
     mode: () => theme().scheme,
     screen,

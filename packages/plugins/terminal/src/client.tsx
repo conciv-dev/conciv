@@ -1,10 +1,12 @@
+import {lazy} from 'solid-js'
 import {Layer} from 'effect'
 import TerminalIcon from 'lucide-solid/icons/terminal'
 import {createScopedRuntime, Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {terminalDeclarations} from './stores.js'
-import {TerminalPanel} from './terminal-panel.js'
 import {createTerminalState} from './terminal-state.js'
 import pluginCss from './.generated/css.js'
+
+const TerminalPanel = lazy(() => import('./terminal-panel.js').then((panel) => ({default: panel.TerminalPanel})))
 
 const TAB_ID = 'terminal'
 

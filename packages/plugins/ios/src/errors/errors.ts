@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const iosErrors = defineErrorCatalog('ios', {
+export const iosErrors = /* @__PURE__ */ defineErrorCatalog('ios', {
   INVALID_OPTIONS: {
     status: 400,
     message: ({detail}: {detail: string}) => `Invalid ios plugin options: ${detail}`,

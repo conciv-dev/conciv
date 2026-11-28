@@ -4,6 +4,8 @@
 
 TanStack Solid file routes; the route is the layout: closed, panel, per-session panel and plugin panel tabs, connect, quick terminal and picture-in-picture.
 
+A route file holds the route's config (search, `beforeLoad`, loader, `onEnter`). The screen's component is in the matching `.lazy.tsx` file (`createLazyFileRoute`), which `routeTree.gen.ts` binds with `.lazy(() => import(...))`, so the build loads each screen on first use (TanStack Router's lazy file routes). `__root.tsx`, `index.tsx` and `panel.tsx` keep their components in the route file: they draw before the panel opens.
+
 ## Interface
 
 - root `Route` (`__root.tsx`): `createRootRouteWithContext<ConcivRouterContext>()`, search `sessionPickerSearchSchema` (`lib/session-search-schemas.ts`): `open?: true`, `sessionSearch` (the picker's search term, `''` by default) and `allProjects` (`false` by default), all retained across navigations and the defaults stripped from the URL; renders the outlet, `ShellFab` and polite/assertive live regions

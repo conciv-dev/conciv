@@ -11,6 +11,7 @@
     "directory": "packages/frontend-app-api"
   },
   "type": "module",
+  "sideEffects": false,
   "main": "src/opaque.ts",
   "types": "src/opaque.ts",
   "exports": {
@@ -18,6 +19,7 @@
     "./lib/layers": "./src/lib/layers.ts",
     "./plugin/servers": "./src/plugin/servers.tsx",
     "./plugin/host": "./src/plugin/host.tsx",
+    "./plugin/plugin-loader": "./src/plugin/plugin-loader.tsx",
     "./plugin/render": "./src/plugin/render.tsx",
     "./lib/media-query": "./src/lib/media-query.ts",
     "./lib/view-tab-ids": "./src/lib/view-tab-ids.ts",

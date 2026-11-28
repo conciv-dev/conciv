@@ -21,6 +21,11 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./dist/conciv-widget.global.js",
+    "./dist/conciv-widget-native.global.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/mount.d.ts",
@@ -84,7 +89,7 @@
     "zod": "catalog:"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 3

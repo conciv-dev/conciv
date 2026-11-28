@@ -21,6 +21,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./test-llm": {
       "types": "./dist/test-llm.d.ts",
@@ -94,7 +95,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 17

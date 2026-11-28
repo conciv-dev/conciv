@@ -156,8 +156,14 @@ describe.concurrent('the agent records with nothing to record', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {clock: 'test'})
+    const capturing = await engine.event('rpc.recorder.control', {data: {live: true, snapshot: true}})
 
-    expect(await engine.clock.advance(engine.session.tool('recording_start').failure({}))).toMatchObject({
+    const started = engine.session.tool('recording_start').failure({})
+    await capturing.arrived
+    await engine.clock.drain()
+    await engine.clock.drain()
+    await engine.clock.drain()
+    expect(await started).toMatchObject({
       message: expect.stringContaining(
         'No page client attached within 5s; the app page with the widget must be open to record',
       ),

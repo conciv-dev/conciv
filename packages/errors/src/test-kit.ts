@@ -1,6 +1,6 @@
 import {EvlogError, defineErrorCatalog} from 'evlog'
 
-export const testKitErrors = defineErrorCatalog('test-kit', {
+export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
   PROJECT_FILE_OUTSIDE: {
     message: ({path, root}: {path: string; root: string}) =>
       `the project file ${path} resolves outside the project root ${root}`,

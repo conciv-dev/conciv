@@ -282,7 +282,7 @@ function hubTraced<Value, Failure, Services>(
   })
 }
 
-type CodeCall = {context: RpcContext; signal: AbortSignal}
+type CodeCall = {context: RpcContext; signal: AbortSignal; admit?: (signal: AbortSignal) => Promise<void>}
 
 async function resolveCodeSession(
   deps: RpcDeps,
@@ -296,6 +296,7 @@ async function resolveCodeSession(
     trace,
     outside: trace.hub !== null && sessionId === undefined,
     signal: call.signal,
+    admit: call.admit,
   })
   if (code === null || code.sandbox === null) throw engineErrors.NO_CODE_MODE()
   return code.sandbox
@@ -596,9 +597,18 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
         }),
       ),
       execute: os.code.execute.handler(
-        handlerGen(function* ({input, context}) {
+        handlerGen(function* ({input, context, path}) {
+          const sessionId = input.sessionId
+          const admit =
+            sessionId === undefined
+              ? undefined
+              : (signal: AbortSignal) =>
+                  Effect.runPromise(
+                    admitOutsideCall(deps, context, deps.runtime.forSession(sessionId), path.join('.')),
+                    {signal},
+                  )
           return yield* Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
+            const code = await resolveCodeSession(deps, input.sessionId, {context, signal, admit})
             return (await code.execute(input.typescriptCode)).result
           })
         }),

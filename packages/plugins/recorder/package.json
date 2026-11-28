@@ -22,6 +22,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/recorder.d.ts",
@@ -93,7 +94,7 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 10

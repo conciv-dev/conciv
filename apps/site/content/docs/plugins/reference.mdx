@@ -293,6 +293,12 @@ What `render` gets:
 - `metadata`: the call's metadata, such as progress updates.
 - The other props are how the widget opens, locks and lays out the card.
 
+## Load a part lazily
+
+Any `render` above can draw a component made with Solid's `lazy()`, such as
+`render: lazy(() => import('./ticket-card.js'))`. The part loads the first time it shows, and the widget shows its own
+loader until then.
+
 ## Render in any framework
 
 Every `render` above takes a Solid component. Three helpers turn your own UI into one, so a browser part can draw in

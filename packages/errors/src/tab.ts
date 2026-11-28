@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const tabErrors = defineErrorCatalog('tab', {
+export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
   OTHER_LOCATION: {
     status: 503,
     message: 'Session belongs to another location.',

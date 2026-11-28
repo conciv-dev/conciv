@@ -11,6 +11,7 @@
     "directory": "packages/test-utils"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/test-utils.ts"
   },

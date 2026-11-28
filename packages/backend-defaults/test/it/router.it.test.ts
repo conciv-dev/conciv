@@ -140,14 +140,50 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test('with project access a call into a session waits until the user allows it', async ({createEngine, expect}) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'})
+  test('with project access a call into a session waits until the user allows it, and one still waiting after 10 s becomes a job the user can still allow or stop', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'},
+      {clock: 'test'},
+    )
+    const outside = engine.outside({tab: engine.session.id})
+    const hub = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'},
+    })
+    const readJobId = (reply: {content: Array<{type: string; text?: string}>}): string =>
+      /Script (cm_\S+) is still running/.exec(reply.content[0]?.text ?? '')?.[1] ?? ''
 
-    const called = engine.outside({tab: engine.session.id}).call('desk_echo', {text: 'Hello'})
+    const handedOff = await engine.clock.advance(outside.call('desk_echo', {text: 'Hello'}))
+    expect(handedOff).toEqual({
+      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('call wait_jobs')})],
+    })
+    const job = readJobId(handedOff)
     await engine.session.approve()
 
-    expect(await called).toEqual({
-      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('Hello')})],
+    expect(await engine.clock.advance(hub.jobs.wait({ids: [job], waitMs: 30_000}))).toEqual({
+      data: [{id: job, status: 'completed', output: expect.stringContaining('Hello')}],
+    })
+
+    const again = await engine.clock.advance(outside.call('desk_echo', {text: 'Again'}))
+    const stoppedJob = readJobId(again)
+    await engine.session.stop()
+
+    expect(await engine.clock.advance(hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000}))).toEqual({
+      data: [expect.objectContaining({id: stoppedJob, status: 'cancelled'})],
+    })
+
+    const asked = await engine.event('permission.asked')
+    const early = outside.call('desk_echo', {text: 'Early'})
+    await asked.arrived
+    await engine.session.stop()
+    expect(await early).toEqual({
+      content: [
+        expect.objectContaining({type: 'text', text: expect.stringContaining('was stopped before it finished')}),
+      ],
+      isError: true,
     })
   })
 

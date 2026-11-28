@@ -4,7 +4,7 @@ import {difference, partition, uniq} from 'es-toolkit'
 import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
 import {createStore, unwrap} from 'solid-js/store'
 import type {EngineConnection, EngineClient} from '@conciv/client'
-import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
+import {isRunPhaseTerminal, type ApprovalAsk, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
 import type {AppData} from '../data/app-data.js'
 import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
@@ -27,7 +27,7 @@ export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 export type LiveSessions = {
   activityIn: (sessionId: string | null) => PaneActivity
   runLive: (sessionId: string) => boolean
-  waitingIn: (sessionId: string | null) => boolean
+  asksIn: (sessionId: string | null) => readonly ApprovalAsk[]
   open: (sessionId: Accessor<string>) => Accessor<ChatSession>
   reopen: (sessionId: string) => void
   stop: (sessionId: string) => void
@@ -187,8 +187,8 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       if (!entry) return 'unmounted'
       return entry.chat().runInProgress() ? 'running' : 'idle'
     },
-    waitingIn(sessionId) {
-      return (findChat(sessionId)?.chat().pendingApprovals().length ?? 0) > 0
+    asksIn(sessionId) {
+      return findChat(sessionId)?.chat().pendingApprovals() ?? []
     },
     open(sessionId) {
       setState('openers', (list) => [...list, sessionId])

@@ -1,5 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {findDependencyLoops, findPublicTypeViolations} from '../../src/guards.ts'
+import {findChangesetProblems, findDependencyLoops, findPublicTypeViolations} from '../../src/guards.ts'
+import {findUnpublished} from '../../src/sync.ts'
 import type {Manifest} from '../../src/workspace.ts'
 
 describe('the workspace dependency loop check', () => {
@@ -67,5 +68,49 @@ describe('the published types check', () => {
     expect(leaks(['kit/dist/kit.js'])).toEqual([
       'kit/dist/card.d.ts exports card_d_exports, a helper name the bundler generated',
     ])
+  })
+})
+
+describe('what a release ships', () => {
+  test('refuses a private package next to a published one and a name outside the workspace, and publishes only versions npm lacks', () => {
+    const packages = [
+      {dir: '/repo/packages/app', relativeDir: 'packages/app', manifest: {name: '@conciv/app', version: '0.0.9'}},
+      {
+        dir: '/repo/packages/frontend-defaults',
+        relativeDir: 'packages/frontend-defaults',
+        manifest: {name: '@internal/frontend-defaults', private: true},
+      },
+    ]
+
+    expect(
+      findChangesetProblems(
+        [
+          {file: 'shell.md', names: ['@conciv/app', '@internal/frontend-defaults']},
+          {file: 'typo.md', names: ['@conciv/ap']},
+        ],
+        packages,
+      ),
+    ).toEqual({
+      unknown: ['typo.md: package "@conciv/ap" is not in the workspace'],
+      private: ['shell.md: package "@internal/frontend-defaults" is private, and changesets do not version it'],
+    })
+    expect(findChangesetProblems([{file: 'app.md', names: ['@conciv/app']}], packages)).toEqual({
+      unknown: [],
+      private: [],
+    })
+    expect(
+      findUnpublished(
+        [
+          {name: '@conciv/app', version: '0.0.9'},
+          {name: '@conciv/cli', version: '0.0.9'},
+          {name: '@conciv/plugin-new', version: '0.0.9'},
+        ],
+        new Map([
+          ['@conciv/app', {exists: true, versions: ['0.0.8']}],
+          ['@conciv/cli', {exists: true, versions: ['0.0.8', '0.0.9']}],
+          ['@conciv/plugin-new', {exists: false, versions: []}],
+        ]),
+      ),
+    ).toEqual([{name: '@conciv/app', version: '0.0.9'}])
   })
 })

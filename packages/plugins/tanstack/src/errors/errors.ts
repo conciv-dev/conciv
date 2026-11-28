@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const tanstackErrors = defineErrorCatalog('tanstack', {
+export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
   INVALID_OPTIONS: {
     status: 400,
     message: ({detail}: {detail: string}) => `Invalid tanstack plugin options: ${detail}`,

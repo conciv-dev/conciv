@@ -11,6 +11,9 @@
     "directory": "packages/reference"
   },
   "type": "module",
+  "sideEffects": [
+    "./src/generate.ts"
+  ],
   "exports": {
     ".": "./src/reference.ts",
     "./data/*": "./dist/*"

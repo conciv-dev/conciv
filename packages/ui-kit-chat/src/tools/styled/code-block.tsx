@@ -1,4 +1,5 @@
-import {createContext, createMemo, Show, splitProps, useContext, type JSX} from 'solid-js'
+import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
+import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
@@ -11,21 +12,30 @@ import {
   TruncatedText,
   type ClipboardCopyLabels,
 } from '@conciv/ui-kit-system'
-import {SolidCodeBlock, SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
-import {codeContentOptions, FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
 import {countLabel} from '../primitives/tool-row.js'
 import {CLAMP_LINES, ClampFade, createClamp, type Clamp, type TraceClampSize} from '../../styled/trace/clamp.js'
-import {codeTheme} from '../../theme/code-theme.js'
 import {chatKitErrors} from '@conciv/errors'
 
-function blessedDiffOptions(): FileDiffOptions<undefined, undefined> {
-  return {
-    theme: codeTheme(),
-    themeType: 'system',
-    diffStyle: 'unified',
-    overflow: 'wrap',
-    unsafeCSS: FILE_HEADER_CSS,
-  }
+function loadCodeDiffView() {
+  return import('./code-diff-view.js')
+}
+
+const CodeView = lazy(() => loadCodeDiffView().then((view) => ({default: view.CodeView})))
+
+const FileDiffView = lazy(() => loadCodeDiffView().then((view) => ({default: view.FileDiffView})))
+
+export function preloadCodeViews(): void {
+  void CodeView.preload()
+  void FileDiffView.preload()
+}
+
+function PlainCode(props: {class: string; text: string}): JSX.Element {
+  const plainText = useContext(PlainTextFallbackContext)
+  return (
+    <Show when={plainText}>
+      <pre class={`${props.class} whitespace-pre-wrap`}>{props.text}</pre>
+    </Show>
+  )
 }
 
 export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line-soft rounded-chat-sm'
@@ -272,29 +282,19 @@ export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Elemen
 
 export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNumbers?: boolean}): JSX.Element {
   const block = useContext(CodeBlockContext)
-  const options = createMemo(() =>
-    codeContentOptions({wrap: props.wrap ?? true, lineNumbers: props.lineNumbers ?? false}),
+  const view = (contentClass: string) => (
+    <Suspense fallback={<PlainCode class={contentClass} text={props.file.contents} />}>
+      <CodeView
+        class={contentClass}
+        file={props.file}
+        wrap={props.wrap ?? true}
+        lineNumbers={props.lineNumbers ?? false}
+      />
+    </Suspense>
   )
   return (
-    <Show
-      when={block}
-      fallback={
-        <SolidCodeBlock
-          class={`${CODE_CONTENT}  ${TEXT_SIZE.xs}  ${STANDALONE_LINE}`}
-          options={options()}
-          file={props.file}
-        />
-      }
-    >
-      {(current) => (
-        <CodeBlockViewport>
-          <SolidCodeBlock
-            class={`${CODE_CONTENT}  ${TEXT_SIZE[current().size()]}`}
-            options={options()}
-            file={props.file}
-          />
-        </CodeBlockViewport>
-      )}
+    <Show when={block} fallback={view(`${CODE_CONTENT}  ${TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
+      {(current) => <CodeBlockViewport>{view(`${CODE_CONTENT}  ${TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>}
     </Show>
   )
 }
@@ -309,25 +309,25 @@ export function DiffBlock(props: {
   class?: string
 }): JSX.Element {
   const [local] = splitProps(props, ['file', 'size', 'class'])
-  const diffOptions = createMemo(blessedDiffOptions)
   const oldFile = (): CodeFile => ({name: local.file.name, contents: local.file.before, lang: local.file.lang})
   const newFile = (): CodeFile => ({name: local.file.name, contents: local.file.after, lang: local.file.lang})
   return (
     <CodeBlock label={local.file.name} text={local.file.after} maxHeight="log" size={local.size} class={local.class}>
       <CodeBlockViewport headed>
-        <SolidFileDiff
-          class={diffBlock({size: local.size ?? 'xs'})}
-          options={diffOptions()}
-          oldFile={oldFile()}
-          newFile={newFile()}
-          headerMetadata={
-            <HeaderPlacement.Provider value={true}>
-              <CodeBlockActions>
-                <CodeBlockCopyButton />
-              </CodeBlockActions>
-            </HeaderPlacement.Provider>
-          }
-        />
+        <Suspense fallback={<PlainCode class={diffBlock({size: local.size ?? 'xs'})} text={local.file.after} />}>
+          <FileDiffView
+            class={diffBlock({size: local.size ?? 'xs'})}
+            oldFile={oldFile()}
+            newFile={newFile()}
+            headerMetadata={
+              <HeaderPlacement.Provider value={true}>
+                <CodeBlockActions>
+                  <CodeBlockCopyButton />
+                </CodeBlockActions>
+              </HeaderPlacement.Provider>
+            }
+          />
+        </Suspense>
       </CodeBlockViewport>
     </CodeBlock>
   )

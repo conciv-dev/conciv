@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const formErrors = defineErrorCatalog('form', {
+export const formErrors = /* @__PURE__ */ defineErrorCatalog('form', {
   NOT_FOUND: {
     status: 404,
     message: ({id}: {id: string}) => `Form not found: ${id}`,

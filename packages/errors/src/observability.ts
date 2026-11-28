@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const observabilityErrors = defineErrorCatalog('observability', {
+export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {
   LOG_RETENTION_INVALID: {
     message: ({reason}: {reason: string}) => `conciv: logRetention: ${reason}`,
     fix: 'Set logRetention to a duration such as 7d or 12h.',

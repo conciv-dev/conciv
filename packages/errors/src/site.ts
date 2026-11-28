@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const siteErrors = defineErrorCatalog('site', {
+export const siteErrors = /* @__PURE__ */ defineErrorCatalog('site', {
   DOCS_ICON_UNKNOWN: {
     message: ({name}: {name: string}) => `docs icon "${name}" is not in docsIcons`,
     fix: 'Add the lucide icon to docsIcons in apps/site/src/lib/source.ts.',

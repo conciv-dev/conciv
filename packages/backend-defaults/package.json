@@ -19,6 +19,12 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/ai/quickjs-worker.js",
+    "./dist/core/image/photon-worker.js",
+    "./dist/engine/sessions/search-index-worker.js",
+    "./dist/engine/lib/engine-stamp.js"
+  ],
   "imports": {
     "#fff": {
       "types": "./dist/core/filesystem/fff.node.d.ts",
@@ -123,7 +129,7 @@
     "vitest": "catalog:"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 125

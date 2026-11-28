@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const widgetPluginErrors = defineErrorCatalog('widget-plugin', {
+export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plugin', {
   NOT_FOUND: {
     status: 404,
     message: 'Plugin not found',

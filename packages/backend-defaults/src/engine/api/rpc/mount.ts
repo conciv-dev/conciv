@@ -216,6 +216,8 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
 
 const ADMITTED_INSIDE_THE_TOOL: readonly string[] = ['registry.invoke']
 
+const ADMITTED_INSIDE_THE_JOB: readonly string[] = ['code.execute']
+
 export function admitOutsideCall(
   deps: RpcDeps,
   context: RpcContext,
@@ -272,7 +274,8 @@ export function makeHubAdmission(deps: RpcDeps) {
     const procedure = path.join('.')
     if (hub !== null && !ADMITTED_INSIDE_THE_TOOL.includes(procedure)) yield* refuseOutside(deps, hub.client, procedure)
     const named = NamedSessionSchema.safeParse(input)
-    if (named.success) yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId))
+    if (named.success && !ADMITTED_INSIDE_THE_JOB.includes(procedure))
+      yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId))
     return yield* next()
   })
 }

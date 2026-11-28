@@ -38,9 +38,10 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   let wrapper: HTMLDivElement | undefined
   const submit = () => wrapper?.closest('form')?.requestSubmit()
   const cancelOnEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !composer.canCancel()) return
+    if (event.key !== 'Escape' || !(composer.canCancel() || composer.isStopping())) return
     event.preventDefault()
     event.stopPropagation()
+    if (composer.isStopping()) return
     if (handlers.onCancel) {
       handlers.onCancel()
       return

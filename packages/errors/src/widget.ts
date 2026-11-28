@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const widgetErrors = defineErrorCatalog('widget', {
+export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
   LAYERS_OUTSIDE_PROVIDER: {
     message: 'useLayers called outside the layers provider',
     fix: 'Call useLayers from a component rendered inside the layers provider.',

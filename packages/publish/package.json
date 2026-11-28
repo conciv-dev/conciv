@@ -15,6 +15,10 @@
     "conciv-publish": "./src/cli.ts"
   },
   "type": "module",
+  "sideEffects": [
+    "./src/cli.ts",
+    "./src/ci-shards.ts"
+  ],
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p turbo/generators/tsconfig.json --noEmit",
     "test": "vitest run"
@@ -40,11 +44,12 @@
     "@internal/vitest-config": "workspace:*",
     "@turbo/gen": "catalog:",
     "@types/node": "catalog:",
+    "node-plop": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 14
+    "testBudget": 15
   }
 }

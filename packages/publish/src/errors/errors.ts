@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const publishErrors = defineErrorCatalog('publish', {
+export const publishErrors = /* @__PURE__ */ defineErrorCatalog('publish', {
   NOT_AT_WORKSPACE_ROOT: {
     message: ({cwd}: {cwd: string}) => `conciv-publish must run at the workspace root; cwd is ${cwd}`,
     fix: 'Run it through the root pnpm scripts, from the repository root.',
@@ -12,14 +12,11 @@ export const publishErrors = defineErrorCatalog('publish', {
   INVALID_PACKAGE_NAME: {
     message: ({name}: {name: string}) =>
       `invalid package name ${JSON.stringify(name)}: must match /^@conciv\\/[a-z][a-z0-9-]*$/`,
+    fix: 'A package that is not private is published: name it @conciv/<kebab-name>, or set "private": true.',
   },
   STILL_UNVERSIONED: {
     message: ({names}: {names: string}) => `still 0.0.0: ${names}`,
     fix: 'Run "conciv-publish version" before publishing.',
-  },
-  NOT_PUBLIC: {
-    message: ({name}: {name: string}) => `${name} is not in PUBLIC_PACKAGES`,
-    fix: 'Add it to PUBLIC_PACKAGES in packages/publish/src/guards.ts first.',
   },
   PACKAGE_NOT_FOUND: {
     message: ({name}: {name: string}) => `${name} not found in the workspace`,
@@ -46,6 +43,10 @@ export const publishErrors = defineErrorCatalog('publish', {
   CHANGESET_UNKNOWN_PACKAGES: {
     message: ({problems}: {problems: string[]}) => `invalid changeset package names:\n${problems.join('\n')}`,
   },
+  CHANGESET_PRIVATE_PACKAGES: {
+    message: ({problems}: {problems: string[]}) => `changesets name private packages:\n${problems.join('\n')}`,
+    fix: 'Name a published @conciv/* package instead; one entry releases them all.',
+  },
   CHANGESET_MISSING: {
     message: ({packages}: {packages: string}) => `no changeset covers changed published packages: ${packages}`,
     fix: 'Add a changeset naming any published @conciv package (fixed versioning releases the whole set together), or apply the "no-changeset" label if this PR intentionally ships no release.',
@@ -57,11 +58,6 @@ export const publishErrors = defineErrorCatalog('publish', {
           (name) => `${name} must stay private: ${scope}* packages are inlined by conciv's own builds, never published`,
         )
         .join('\n'),
-  },
-  PUBLIC_SET_DRIFT: {
-    message: ({unexpected, missing}: {unexpected: string[]; missing: string[]}) =>
-      `public package set drift - unexpected: [${unexpected.join(', ')}], missing: [${missing.join(', ')}]`,
-    fix: 'Make PUBLIC_PACKAGES in packages/publish/src/guards.ts list exactly the published @conciv packages.',
   },
   PUBLIC_DEPENDS_ON_PRIVATE: {
     message: ({violations}: {violations: string[]}) => violations.join('\n'),
@@ -98,6 +94,10 @@ export const publishErrors = defineErrorCatalog('publish', {
     message: ({path, version}: {path: string; version: string}) =>
       `could not find the commit that set ${path} version to ${version}: the mirror tree must be anchored to the release commit, so full history is required`,
     fix: 'Check out with fetch-depth: 0.',
+  },
+  VERSIONS_UNPUBLISHED: {
+    message: ({versions}: {versions: string}) => `npm lacks main's version of: ${versions}`,
+    fix: 'The Release workflow runs "pnpm release" to publish them.',
   },
   REGISTRY_LOOKUP_FAILED: {
     message: ({name, httpStatus}: {name: string; httpStatus: number}) =>
@@ -163,7 +163,7 @@ export const publishErrors = defineErrorCatalog('publish', {
   },
   NODE_FLOOR_MISSING: {
     message: 'no published package declares engines.node',
-    fix: 'Set engines.node to the oldest Node the published node packages support, e.g. ">=22.16.0".',
+    fix: 'Set engines.node to the oldest Node the published node packages support, e.g. ">=22.19.0".',
   },
   NODE_FLOOR_MIXED: {
     message: ({floors}: {floors: string}) => `published packages declare different engines.node: ${floors}`,

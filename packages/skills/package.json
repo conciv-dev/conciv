@@ -19,6 +19,9 @@
     "!skills/_artifacts"
   ],
   "type": "module",
+  "sideEffects": [
+    "./src/cli.ts"
+  ],
   "publishConfig": {
     "access": "public"
   },

@@ -22,6 +22,10 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": [
+    "./dist/playwright-child.js",
+    "./dist/vitest-child.js"
+  ],
   "exports": {
     ".": {
       "types": "./dist/test-runner.d.ts",
@@ -102,7 +106,7 @@
     "solid-js": "catalog:"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   },
   "conciv": {
     "testBudget": 9

@@ -1,7 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {onCleanup} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
+import {lazy, onCleanup} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -19,10 +18,10 @@ import {answerCommands} from './attachment.js'
 import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
-import {pageToolCards} from './cards.js'
+import {GrabNoteCard} from './grab-card.js'
+import {PageSessionCard} from './page-session.js'
 import {SessionCaptures} from './captures.js'
-import {Definition} from './rpc.js'
-import {PageFailedTool} from './shared.js'
+import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
@@ -30,7 +29,6 @@ import {dehydrate} from './dehydrate.js'
 import {describe, installReactBridge, locate, makeTracker, reactBridge, rootFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
-import {GrabNoteCard} from './grab-card.js'
 import {GRAB_NOTE_ORIGIN} from './rpc.js'
 import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
@@ -38,11 +36,22 @@ import pluginCss from './.generated/css.js'
 
 const PageOptionsSchema = z.object({taskTimeoutMs: z.number().int().positive().optional()}).catch({})
 
+function loadCards() {
+  return import('./cards.js')
+}
+
+const PageToolCard = lazy(() => loadCards().then((cards) => ({default: cards.PageToolCard})))
+
+const PageFailedTool = lazy(() => loadCards().then((cards) => ({default: cards.PageFailedTool})))
+
 export default Plugin.define({
   enforce: 'pre',
   beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
+    void PageToolCard.preload()
+    void PageFailedTool.preload()
+    void PageSessionCard.preload()
     const routed = () => ctx.sessions.current()
 
     const queryClient = useQueryClient()
@@ -78,7 +87,7 @@ export default Plugin.define({
 
     createKeyed(
       () => {
-        const session = routed()
+        const session = ctx.sessions.attached()
 
         return session?.server.compatible && session.server.connected ? session : undefined
       },
@@ -120,18 +129,16 @@ export default Plugin.define({
 
     onCleanup(highlight.mount(ctx.overlay().element))
 
-    pageToolCards.forEach(({card, tools}) =>
-      tools.forEach((name) =>
-        ctx.add(ToolRegistry, {
-          name,
-          render: (props) => (
-            <SessionCaptures sessionID={props.sessionID}>
-              <Dynamic component={card} {...props} />
-            </SessionCaptures>
-          ),
-          errorComponent: PageFailedTool,
-        }),
-      ),
+    Operations.forEach((operation) =>
+      ctx.add(ToolRegistry, {
+        name: `${PAGE_TOOL_PREFIX}${operation.name}`,
+        render: (props) => (
+          <SessionCaptures sessionID={props.sessionID}>
+            <PageToolCard {...props} />
+          </SessionCaptures>
+        ),
+        errorComponent: PageFailedTool,
+      }),
     )
     const grab = createReactGrab(ctx.log)
     ctx.add(

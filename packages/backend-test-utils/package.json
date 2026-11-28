@@ -20,6 +20,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/backend-test-utils.d.ts",
@@ -68,6 +69,6 @@
     "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=22.19.0"
   }
 }

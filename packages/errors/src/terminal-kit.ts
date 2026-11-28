@@ -1,6 +1,6 @@
 import {defineErrorCatalog} from 'evlog'
 
-export const terminalKitErrors = defineErrorCatalog('terminal-kit', {
+export const terminalKitErrors = /* @__PURE__ */ defineErrorCatalog('terminal-kit', {
   OUTSIDE_ROOT: {
     message: 'useTerminal outside <TerminalPrimitive.Root>',
     fix: 'Render the part inside <TerminalPrimitive.Root>.',
