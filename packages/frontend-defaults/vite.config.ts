@@ -6,7 +6,7 @@ import {concivTest} from '@internal/vitest-config/conciv-test'
 
 export default defineConfig({
   plugins: [
-    tanstackRouter({target: 'solid', autoCodeSplitting: true}),
+    tanstackRouter({target: 'solid', autoCodeSplitting: false}),
     UnoCSS(),
     solidPlugin(),
     concivTest({environment: 'happy-dom', browser: true}),
