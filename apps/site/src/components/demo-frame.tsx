@@ -157,7 +157,9 @@ export function DemoFrame({
         <CardFooter className="min-h-11 gap-4 bg-transparent px-4 py-2">
           <DemoStages stages={stages} stage={stage} />
           {caption !== undefined && (
-            <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground max-sm:hidden">{caption}</span>
+            <span className="ms-auto min-w-0 text-right text-xs text-pretty text-muted-foreground max-sm:hidden">
+              {caption}
+            </span>
           )}
         </CardFooter>
       )}

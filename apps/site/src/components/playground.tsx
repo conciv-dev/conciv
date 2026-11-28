@@ -17,10 +17,9 @@ import {Button} from './ui/button'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {followPlayground} from './follow-playground'
+import {PlaygroundStage, STAGE_HEIGHT} from './playground-stage'
 import {startInView} from '@/lib/use-timed-sequence'
 import {PanelStill} from './playground-still'
-
-const WIDGET_HEIGHT = 710
 
 function readPlayground(page: string, script: string): {page: PlaygroundPage; script: PlaygroundScriptId} {
   if (!isPlaygroundPage(page)) throw new Error(`no playground page ${page}`)
@@ -196,18 +195,19 @@ export function Playground(props: {page: string; script: string; caption?: strin
         caption={view.caption}
         className="my-0"
       >
-        {live ? (
-          <iframe
-            key={run}
-            ref={claim}
-            title={title}
-            src={`/playground/${page}/${script}`}
-            className="block w-full border-0"
-            style={{height: WIDGET_HEIGHT}}
-          />
-        ) : (
-          <Still script={script} title={title} height={WIDGET_HEIGHT} poster={props.look === 'poster'} onPlay={play} />
-        )}
+        <PlaygroundStage>
+          {live ? (
+            <iframe
+              key={run}
+              ref={claim}
+              title={title}
+              src={`/playground/${page}/${script}`}
+              className="block size-full border-0"
+            />
+          ) : (
+            <Still script={script} title={title} height={STAGE_HEIGHT} poster={props.look === 'poster'} onPlay={play} />
+          )}
+        </PlaygroundStage>
       </DemoFrame>
       {props.caption === undefined ? null : <p className="text-sm text-muted-foreground">{props.caption}</p>}
     </div>
