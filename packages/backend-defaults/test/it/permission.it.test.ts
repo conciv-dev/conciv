@@ -1,7 +1,7 @@
 import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
-import {z} from 'zod'
 import {TestLLM} from '../utils/engine.js'
+import {z} from 'zod'
 
 describe.concurrent('asks', () => {
   test('a permission rule that denies the action fails the call and says it is denied', async ({
@@ -22,8 +22,9 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
     createEngine,
+    connect,
     expect,
   }) => {
     const engine = await createEngine(
@@ -36,15 +37,35 @@ describe.concurrent('asks', () => {
 
     expect(await call).toEqual({read: 'notes.txt'})
 
+    await engine.reply(
+      TestLLM.toolCall('c1', 'execute_typescript', {
+        typescriptCode: "return await external_guarded_read({file: 'notes.txt'})",
+      }),
+    )
+    const asked = await engine.event('permission.asked')
+    const turn = engine.session.send('Read my notes')
+    await asked.arrived
+    await engine.session.stop()
+    await turn
+
+    const {messages} = await connect(engine).chat.hydrate({sessionId: engine.session.id})
+    expect(messages.flatMap((message) => message.parts)).toContainEqual(
+      expect.objectContaining({
+        type: 'tool-result',
+        error: expect.stringContaining('The call to tool "guarded_read" was stopped before it finished'),
+      }),
+    )
+
     await engine.reply(TestLLM.text('Noted'))
     const woken = await engine.gate()
     const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
     expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
     await engine.session.approve()
+    await engine.session.approve()
     await woken.started
     await woken.release()
 
-    const [wake] = await engine.requests()
+    const wake = (await engine.requests()).at(-1)
     expect(wake?.messages.at(-1)).toEqual(
       expect.objectContaining({role: 'user', content: expect.stringContaining('later.txt')}),
     )
