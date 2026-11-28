@@ -20,6 +20,7 @@
     "@conciv/app": "workspace:*",
     "@conciv/cli": "workspace:*",
     "@conciv/it": "workspace:*",
+    "@conciv/plugin-design": "workspace:*",
     "@conciv/plugin-recorder": "workspace:*",
     "@conciv/plugin-tanstack": "workspace:*",
     "@conciv/plugin-test-runner": "workspace:*",
