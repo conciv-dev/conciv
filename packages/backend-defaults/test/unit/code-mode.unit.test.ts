@@ -16,12 +16,12 @@ describe('the agent runs its own program', () => {
       inputSchema: z.object({plant: z.string()}),
       outputSchema: z.object({count: z.number()}),
     }).server(async ({plant}) => ({count: stock[plant] ?? 0}))
-    const coded = codeModeTools(
+    const coded = codeModeTools({
       driver,
-      [shelfCount],
-      null,
-      (value) => value,
-      {
+      tools: [shelfCount],
+      search: null,
+      shapeResult: (value) => value,
+      debug: {
         errors: false,
         provider: false,
         output: false,
@@ -32,9 +32,9 @@ describe('the agent runs its own program', () => {
         request: false,
         sandbox: false,
       },
-      undefined,
-      makeMaker(),
-    )
+      tracer: undefined,
+      ids: makeMaker(),
+    })
 
     const result = await coded?.execute.execute?.({
       typescriptCode: [
@@ -57,12 +57,12 @@ describe('the agent runs its own program', () => {
       opened.push(apiKey)
       return {open: true}
     })
-    const guarded = codeModeTools(
+    const guarded = codeModeTools({
       driver,
-      [vaultOpen],
-      null,
-      (value) => value,
-      {
+      tools: [vaultOpen],
+      search: null,
+      shapeResult: (value) => value,
+      debug: {
         errors: false,
         provider: false,
         output: false,
@@ -73,9 +73,9 @@ describe('the agent runs its own program', () => {
         request: false,
         sandbox: false,
       },
-      undefined,
-      makeMaker(),
-    )
+      tracer: undefined,
+      ids: makeMaker(),
+    })
 
     const refused = await guarded?.execute.execute?.({
       typescriptCode: "return await external_vault_open({apiKey: 'k-1'})",
@@ -116,12 +116,12 @@ describe('limits', () => {
         inputSchema: z.object({plant: z.string()}),
         outputSchema: z.object({count: z.number()}),
       }).server(async () => ({count: 0}))
-      const coded = codeModeTools(
+      const coded = codeModeTools({
         driver,
-        [shelfCount],
-        null,
-        (value) => value,
-        {
+        tools: [shelfCount],
+        search: null,
+        shapeResult: (value) => value,
+        debug: {
           errors: false,
           provider: false,
           output: false,
@@ -132,10 +132,10 @@ describe('limits', () => {
           request: false,
           sandbox: false,
         },
-        undefined,
-        makeMaker(),
+        tracer: undefined,
+        ids: makeMaker(),
         timeoutMs,
-      )
+      })
 
       const result = await coded?.execute.execute?.({typescriptCode: program})
 

@@ -119,6 +119,7 @@ import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
 import * as LogLevel from '../util/observability/log-level.js'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
+import {cancelCodeModeJobs, runCodeModeJob, type CodeModeJob} from '../code-mode-job.js'
 
 type ServeBindings = Parameters<ServeFetch>[1]
 
@@ -847,6 +848,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
+  const codeModeJob: CodeModeJob = (input) =>
+    pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -880,6 +883,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       pendingPermissions: (sessionId) => pluginHost.runPromise(pendingPermissionCards(sessionId)),
       tracer,
       ids: opts.ids,
+      codeModeJob,
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(
@@ -916,6 +920,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     model: sessionModel,
     staleness,
     interruptIdle,
+    cancelCodeModeJobs: (sessionId) => pluginHost.runPromise(cancelCodeModeJobs(sessionId)),
     runtime: pluginHost,
   })
 
@@ -954,6 +959,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     staleness,
     runtime: pluginHost,
     ids: opts.ids,
+    codeModeJob,
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,

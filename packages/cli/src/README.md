@@ -26,8 +26,12 @@ envelope with a suggested fix.
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs (`serve-argv.ts`:
-  `npx -y @conciv/cli@<this version> mcp serve --agent <agent>`). It offers exactly three tools: `list_tabs`,
-  `execute_typescript` and `discover_tools` (the last two with an optional `tab`). A tab open nowhere answers
+  `npx -y @conciv/cli@<this version> mcp serve --agent <agent>`). It offers exactly four tools: `list_tabs`,
+  `execute_typescript`, `discover_tools` (both with an optional `tab`) and `wait_jobs` (`tab`). An
+  `execute_typescript` into a tab still running after 10 s (most often waiting for the user's Allow) answers
+  `Script <id> is still running` and runs on as an engine job; `wait_jobs` waits up to 20 s (`WAIT_JOBS_MS`) on that
+  tab's running jobs (`jobs.wait`) and answers each finished result, or says which still run; a client that
+  negotiated MCP tasks gets a task for it instead. The execute description says so (`HAND_OFF_ADVICE`). A tab open nowhere answers
   `TAB_NOT_OPEN: tab <id> is not open; call list_tabs` only when every engine answered; otherwise the reply names each
   engine that did not answer and runs nothing.
 - The hub re-sends a call only when nothing ran: a connection refused (`ECONNREFUSED`) or `UNAUTHORIZED` (an engine
