@@ -174,6 +174,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
         run: (signal) => execute(args, {...context, abortSignal: signal}),
         outcome: executeOutcome,
         handedOff: (id, origin) => ({success: true, result: handedOffText(id, origin), logs: []}),
+        stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
       }),
   }
 }

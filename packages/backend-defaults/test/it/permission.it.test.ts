@@ -58,10 +58,11 @@ describe.concurrent('asks', () => {
 
     await engine.reply(TestLLM.text('Noted'))
     const woken = await engine.gate()
+    const laterAsked = await engine.event('permission.asked')
     const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
     expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
-    await engine.session.approve()
-    await engine.session.approve()
+    const later = z.object({id: z.string()}).parse((await laterAsked.arrived).data)
+    await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: later.id, decision: 'once'})
     await woken.started
     await woken.release()
 

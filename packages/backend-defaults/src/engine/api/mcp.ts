@@ -43,7 +43,7 @@ import {
   ExecuteResultSchema,
   type ExecuteResult,
 } from '@conciv/protocol/execute-schemas'
-import {engineErrors} from '@conciv/errors'
+import {aiErrors, engineErrors} from '@conciv/errors'
 
 export function sessionIdFromHeaders(headers: Headers): SessionId | null {
   const raw = headers.get(CONCIV_SESSION_HEADER)?.trim()
@@ -320,6 +320,12 @@ export async function openCodeSession(
         handedOff: (id, origin) => ({
           ok: true,
           result: handedOffText(id, origin),
+          logs: [],
+          calls: [caller.trace.callId],
+        }),
+        stopped: () => ({
+          ok: false,
+          error: {message: aiErrors.TOOL_STOPPED({name: EXECUTE_TOOL_NAME}).message},
           logs: [],
           calls: [caller.trace.callId],
         }),

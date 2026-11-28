@@ -1,4 +1,4 @@
-import {Deferred, Duration, Effect, Exit, Option} from 'effect'
+import {Cause, Deferred, Duration, Effect, Exit, Option} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
@@ -18,6 +18,7 @@ export type CodeModeJobInput<Value> = {
   run: (signal: AbortSignal) => Promise<Value>
   outcome: (value: Value) => CodeModeOutcome
   handedOff: (id: string, origin: CodeModeOrigin) => Value
+  stopped: () => Value
 }
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
@@ -52,6 +53,11 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
     const id = `cm_${ids.ascending()}`
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
+    const settled = Deferred.await(result).pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.succeed(input.stopped()) : Effect.failCause(cause),
+      ),
+    )
     const run = Effect.promise((signal) => input.run(signal)).pipe(
       Effect.interruptible,
       Effect.exit,
@@ -75,9 +81,9 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
         const blocked = yield* restore(jobs.block({id, sessionID}).pipe(Effect.timeoutOption(CODE_MODE_HAND_OFF))).pipe(
           Effect.onInterrupt(() => jobs.cancel(id)),
         )
-        if (Option.isSome(blocked) && blocked.value?.type === 'finished') return yield* Deferred.await(result)
+        if (Option.isSome(blocked)) return yield* restore(settled).pipe(Effect.onInterrupt(() => jobs.cancel(id)))
         const job = yield* jobs.background(id)
-        if (job?.notificationID === undefined) return yield* Deferred.await(result)
+        if (job?.notificationID === undefined) return yield* settled
         if (input.origin === 'chat')
           yield* reportInSession(id, sessionID).pipe(
             Effect.catchCause((cause) =>

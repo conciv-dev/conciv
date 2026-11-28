@@ -179,9 +179,11 @@ describe.concurrent('outside agents', () => {
     const early = outside.call('desk_echo', {text: 'Early'})
     await asked.arrived
     await engine.session.stop()
-    const earlyJob = readJobId(await early)
-    expect(await engine.clock.advance(hub.jobs.wait({ids: [earlyJob], waitMs: 30_000}))).toEqual({
-      data: [expect.objectContaining({id: earlyJob, status: 'cancelled'})],
+    expect(await early).toEqual({
+      content: [
+        expect.objectContaining({type: 'text', text: expect.stringContaining('was stopped before it finished')}),
+      ],
+      isError: true,
     })
   })
 
