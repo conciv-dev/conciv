@@ -75,10 +75,22 @@ describe('sending with the keyboard', () => {
 })
 
 describe('stopping with Escape', () => {
-  test('Escape in the composer stops a reply that is still working', async () => {
+  test('Escape in the composer stops a reply that is still working, does nothing while it stops, then closes the panel', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const stopHeld = Promise.withResolvers<void>()
+    const engine = composerEngine({
+      handlers: {
+        chat: {
+          stop: async () => {
+            await stopHeld.promise
+            gate.release()
+            return {ok: true as const}
+          },
+        },
+      },
+    })
     const gate = engine.gate()
+    engine.reply(FakeLLM.text('Done anyway'))
     await mountShell({engine})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -90,8 +102,17 @@ describe('stopping with Escape', () => {
     expect(input).toHaveFocus()
     await user.keyboard('{Escape}')
 
+    expect(await screen.findByRole('button', {name: 'Stopping the run'})).toBeVisible()
+    await user.keyboard('{Escape}')
+    stopHeld.resolve()
+
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
-    expect(await screen.findByText('Stopped')).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
