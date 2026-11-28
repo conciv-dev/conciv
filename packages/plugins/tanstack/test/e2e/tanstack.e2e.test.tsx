@@ -41,11 +41,15 @@ describe('the agent finds the tab through the TanStack plugin', () => {
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })
+    const focusedTab = {data: {sessionID: engine.session.id, tab: {focused: true}}}
+    const openedFocused = await engine.event('tab.opened', focusedTab)
+    const updatedFocused = await engine.event('tab.updated', focusedTab)
     await renderTestApp({
       engine,
       plugins: [pageTestPlugin],
     })
     await served.arrived
+    await Promise.race([openedFocused.arrived, updatedFocused.arrived])
 
     expect(await engine.session.tool('tanstack_tabs_list').call({})).toMatchObject({
       tabs: [{focused: true, visible: true}],

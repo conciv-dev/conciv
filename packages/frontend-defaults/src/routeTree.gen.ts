@@ -45,17 +45,19 @@ const QuickRoute = QuickRouteImport.update({
   id: '/quick',
   path: '/quick',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() => import('./routes/quick.lazy').then((d) => d.Route))
 const PanelSessionIdRoute = PanelSessionIdRouteImport.update({
   id: '/$sessionId',
   path: '/$sessionId',
   getParentRoute: () => PanelRoute,
-} as any)
+} as any).lazy(() =>
+  import('./routes/panel.$sessionId.lazy').then((d) => d.Route),
+)
 const PanelConnectRoute = PanelConnectRouteImport.update({
   id: '/connect',
   path: '/connect',
   getParentRoute: () => PanelRoute,
-} as any)
+} as any).lazy(() => import('./routes/panel.connect.lazy').then((d) => d.Route))
 const PanelLatestRoute = PanelLatestRouteImport.update({
   id: '/latest',
   path: '/latest',
@@ -65,21 +67,29 @@ const PipSessionIdRoute = PipSessionIdRouteImport.update({
   id: '/pip/$sessionId',
   path: '/pip/$sessionId',
   getParentRoute: () => rootRouteImport,
-} as any)
+} as any).lazy(() =>
+  import('./routes/pip.$sessionId.lazy').then((d) => d.Route),
+)
 const PanelSessionIdViewRoute = PanelSessionIdViewRouteImport.update({
   id: '/$view',
   path: '/$view',
   getParentRoute: () => PanelSessionIdRoute,
-} as any)
+} as any).lazy(() =>
+  import('./routes/panel.$sessionId.$view.lazy').then((d) => d.Route),
+)
 const PanelSessionIdChatRoute = PanelSessionIdChatRouteImport.update({
   id: '/_chat',
   getParentRoute: () => PanelSessionIdRoute,
-} as any)
+} as any).lazy(() =>
+  import('./routes/panel.$sessionId._chat.lazy').then((d) => d.Route),
+)
 const PanelSessionIdSettingsRoute = PanelSessionIdSettingsRouteImport.update({
   id: '/$sessionId_/settings',
   path: '/$sessionId/settings',
   getParentRoute: () => PanelRoute,
-} as any)
+} as any).lazy(() =>
+  import('./routes/panel.$sessionId_.settings.lazy').then((d) => d.Route),
+)
 const PanelSessionIdViewOptionsRoute =
   PanelSessionIdViewOptionsRouteImport.update({
     id: '/options',
@@ -108,13 +118,21 @@ const PanelSessionIdSettingsAdvancedRoute =
     id: '/advanced',
     path: '/advanced',
     getParentRoute: () => PanelSessionIdSettingsRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.advanced.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const PanelSessionIdSettingsGeneralRoute =
   PanelSessionIdSettingsGeneralRouteImport.update({
     id: '/general',
     path: '/general',
     getParentRoute: () => PanelSessionIdSettingsRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.general.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const PanelSessionIdSettingsPluginsRoute =
   PanelSessionIdSettingsPluginsRouteImport.update({
     id: '/plugins',
@@ -126,25 +144,41 @@ const PanelSessionIdSettingsShortcutsRoute =
     id: '/shortcuts',
     path: '/shortcuts',
     getParentRoute: () => PanelSessionIdSettingsRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.shortcuts.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const PanelSessionIdSettingsAdvancedResetRoute =
   PanelSessionIdSettingsAdvancedResetRouteImport.update({
     id: '/reset',
     path: '/reset',
     getParentRoute: () => PanelSessionIdSettingsAdvancedRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.advanced.reset.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const PanelSessionIdSettingsPluginsIndexRoute =
   PanelSessionIdSettingsPluginsIndexRouteImport.update({
     id: '/',
     path: '/',
     getParentRoute: () => PanelSessionIdSettingsPluginsRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.plugins.index.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 const PanelSessionIdSettingsPluginsPageRoute =
   PanelSessionIdSettingsPluginsPageRouteImport.update({
     id: '/$page',
     path: '/$page',
     getParentRoute: () => PanelSessionIdSettingsPluginsRoute,
-  } as any)
+  } as any).lazy(() =>
+    import('./routes/panel.$sessionId_.settings.plugins.$page.lazy').then(
+      (d) => d.Route,
+    ),
+  )
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute

@@ -8,6 +8,7 @@ import {
   onMount,
   runWithOwner,
   Show,
+  Suspense,
   untrack,
   type Component,
   type JSX,
@@ -37,6 +38,7 @@ import {createLinkCheck} from './link-check'
 import {createStyleSheet} from '../lib/style-sheet'
 import {fenceSelector} from '../lib/plugin-fence'
 import {PluginArea} from './plugin-area'
+import {PluginLoader} from './plugin-loader'
 import {widgetPluginErrors} from '@conciv/errors'
 
 export function Contribution(props: {
@@ -62,7 +64,9 @@ export function Contribution(props: {
               return props.crashed?.(reset) ?? props.fallback?.() ?? null
             }}
           >
-            <PluginContext.Provider value={context}>{untrack(props.children)}</PluginContext.Provider>
+            <PluginContext.Provider value={context}>
+              <Suspense fallback={<PluginLoader />}>{untrack(props.children)}</Suspense>
+            </PluginContext.Provider>
           </ErrorBoundary>
         </PluginArea>
       )}

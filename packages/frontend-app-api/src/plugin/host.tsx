@@ -13,6 +13,7 @@ import {
   onCleanup,
   onMount,
   runWithOwner,
+  Suspense,
   untrack,
   useContext,
   type Accessor,
@@ -54,6 +55,7 @@ import {
   type PluginDialogEvent,
 } from './dialog-machine'
 import {PluginArea} from './plugin-area'
+import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {
@@ -399,7 +401,9 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
                       return null
                     }}
                   >
-                    <PluginContext.Provider value={context}>{untrack(() => render(handle))}</PluginContext.Provider>
+                    <PluginContext.Provider value={context}>
+                      <Suspense fallback={<PluginLoader />}>{untrack(() => render(handle))}</Suspense>
+                    </PluginContext.Provider>
                   </ErrorBoundary>
                 </PluginArea>
               )

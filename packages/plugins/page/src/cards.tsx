@@ -1,7 +1,5 @@
 import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
-import type {GroupEntry} from '@conciv/ui-kit-chat'
-import {PageSessionCard} from './session-card.js'
-import {PAGE_SESSION_GROUP_KEY} from './page-session.js'
+import {Dynamic} from 'solid-js/web'
 import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './rpc.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
@@ -16,6 +14,7 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
   Chip,
+  GenericTool,
 } from '@conciv/ui-kit-chat/tools'
 import {
   ELEMENT_TARGET_KEYS,
@@ -36,12 +35,6 @@ import type {TrackReport} from './react.js'
 import {RawFrameSchema} from '@conciv/protocol'
 import type {buildSnapshot} from './snapshot.js'
 import {html} from 'js-beautify'
-
-function pageNames(verbs: string[]): string[] {
-  return verbs.map((verb) => `${PAGE_TOOL_PREFIX}${verb}`)
-}
-
-export const pageSessionEntry: GroupEntry = {key: PAGE_SESSION_GROUP_KEY, render: PageSessionCard}
 
 export function ActCard(props: ToolProps): JSX.Element {
   return <PageTool {...props} subtitle={elementTarget(props.input)} skip={ELEMENT_TARGET_KEYS} hasContent={false} />
@@ -504,6 +497,10 @@ export function formatHtml(src: string): string {
   }
 }
 
+function pageNames(verbs: string[]): string[] {
+  return verbs.map((verb) => `${PAGE_TOOL_PREFIX}${verb}`)
+}
+
 export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}> = [
   {card: ReadValueCard, tools: pageNames(['route', 'exists', 'screenshot', 'hmr', 'text', 'value', 'attr'])},
   {card: ConsoleCard, tools: pageNames(['console'])},
@@ -544,3 +541,11 @@ export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}
     ]),
   },
 ]
+
+export function PageToolCard(props: ToolProps): JSX.Element {
+  const card = () => pageToolCards.find((entry) => entry.tools.includes(props.tool))?.card ?? GenericTool
+  return <Dynamic component={card()} {...props} />
+}
+
+export {PageSessionCard} from './session-card.js'
+export {PageFailedTool} from './shared.js'
