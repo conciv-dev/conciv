@@ -1,8 +1,5 @@
-import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
-import type {GroupEntry} from '@conciv/ui-kit-chat'
-import {PageSessionCard} from './session-card.js'
-import {PAGE_SESSION_GROUP_KEY} from './page-session.js'
-import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './rpc.js'
+import type {ToolProps} from '@conciv/frontend-plugin-api'
+import {pageOperation, pageVerbOfTool} from './rpc.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
   DANGER_TEXT_CLASS,
@@ -36,12 +33,6 @@ import type {TrackReport} from './react.js'
 import {RawFrameSchema} from '@conciv/protocol'
 import type {buildSnapshot} from './snapshot.js'
 import {html} from 'js-beautify'
-
-function pageNames(verbs: string[]): string[] {
-  return verbs.map((verb) => `${PAGE_TOOL_PREFIX}${verb}`)
-}
-
-export const pageSessionEntry: GroupEntry = {key: PAGE_SESSION_GROUP_KEY, render: PageSessionCard}
 
 export function ActCard(props: ToolProps): JSX.Element {
   return <PageTool {...props} subtitle={elementTarget(props.input)} skip={ELEMENT_TARGET_KEYS} hasContent={false} />
@@ -503,44 +494,3 @@ export function formatHtml(src: string): string {
     return src
   }
 }
-
-export const pageToolCards: ReadonlyArray<{card: ToolComponent; tools: string[]}> = [
-  {card: ReadValueCard, tools: pageNames(['route', 'exists', 'screenshot', 'hmr', 'text', 'value', 'attr'])},
-  {card: ConsoleCard, tools: pageNames(['console'])},
-  {card: ReadBulkCard, tools: pageNames(['dom', 'query', 'snapshot'])},
-  {card: ReactCard, tools: pageNames(['locate', 'inspect', 'override', 'tree', 'find', 'track'])},
-  {card: EffectCard, tools: pageNames(['effect'])},
-  {
-    card: ActCard,
-    tools: pageNames([
-      'wait',
-      'reload',
-      'click',
-      'hover',
-      'scroll',
-      'submit',
-      'fill',
-      'select',
-      'check',
-      'uncheck',
-      'press',
-      'queue',
-    ]),
-  },
-  {
-    card: EditLiveCard,
-    tools: pageNames([
-      'setattr',
-      'removeattr',
-      'addclass',
-      'removeclass',
-      'setstyle',
-      'settext',
-      'sethtml',
-      'remove',
-      'insert',
-      'css',
-      'eval',
-    ]),
-  },
-]

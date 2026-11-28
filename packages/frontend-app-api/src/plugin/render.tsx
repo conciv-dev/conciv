@@ -8,12 +8,13 @@ import {
   onMount,
   runWithOwner,
   Show,
+  Suspense,
   untrack,
   type Component,
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {render} from 'solid-js/web'
+import {Dynamic, render} from 'solid-js/web'
 import {isShadowRoot} from '@conciv/ui-kit-system'
 import {
   MarkdownProvider,
@@ -37,6 +38,7 @@ import {createLinkCheck} from './link-check'
 import {createStyleSheet} from '../lib/style-sheet'
 import {fenceSelector} from '../lib/plugin-fence'
 import {PluginArea} from './plugin-area'
+import {PluginPending} from './plugin-pending'
 import {widgetPluginErrors} from '@conciv/errors'
 
 export function Contribution(props: {
@@ -44,6 +46,7 @@ export function Contribution(props: {
   failed?: () => void
   fallback?: () => JSX.Element
   crashed?: (retry: () => void) => JSX.Element
+  pendingComponent?: Component
   children: () => JSX.Element
 }) {
   const host = usePluginHost()
@@ -62,7 +65,11 @@ export function Contribution(props: {
               return props.crashed?.(reset) ?? props.fallback?.() ?? null
             }}
           >
-            <PluginContext.Provider value={context}>{untrack(props.children)}</PluginContext.Provider>
+            <PluginContext.Provider value={context}>
+              <Suspense fallback={<Dynamic component={props.pendingComponent ?? PluginPending} />}>
+                {untrack(props.children)}
+              </Suspense>
+            </PluginContext.Provider>
           </ErrorBoundary>
         </PluginArea>
       )}
@@ -83,7 +90,7 @@ export function PluginSlot<At extends keyof SlotMap>(props: {at: At; input: Slot
   return (
     <For each={items()} fallback={props.fallback}>
       {(item) => (
-        <Contribution plugin={item.plugin}>
+        <Contribution plugin={item.plugin} pendingComponent={item.value.pendingComponent}>
           {() => (item.value.render as (input: SlotMap[At]) => JSX.Element)(props.input)}
         </Contribution>
       )}
@@ -278,7 +285,7 @@ function createCodeBlocks(
         render(
           () => (
             <Provider codeBlocks={false}>
-              <Contribution plugin={item.plugin} failed={fallback}>
+              <Contribution plugin={item.plugin} failed={fallback} pendingComponent={item.value.pendingComponent}>
                 {() => {
                   const drawn = item.value.render(input(block, view))
 

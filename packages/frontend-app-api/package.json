@@ -18,6 +18,7 @@
     "./lib/layers": "./src/lib/layers.ts",
     "./plugin/servers": "./src/plugin/servers.tsx",
     "./plugin/host": "./src/plugin/host.tsx",
+    "./plugin/plugin-pending": "./src/plugin/plugin-pending.tsx",
     "./plugin/render": "./src/plugin/render.tsx",
     "./lib/media-query": "./src/lib/media-query.ts",
     "./lib/view-tab-ids": "./src/lib/view-tab-ids.ts",

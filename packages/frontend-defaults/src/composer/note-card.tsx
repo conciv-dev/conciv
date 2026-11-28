@@ -54,7 +54,11 @@ function DrawnNoteCard(props: {
 
   return (
     <Show when={!state.failed} fallback={<NoteChip note={props.note()} />}>
-      <Contribution plugin={props.claimant.plugin} failed={() => setState('failed', true)}>
+      <Contribution
+        plugin={props.claimant.plugin}
+        failed={() => setState('failed', true)}
+        pendingComponent={props.claimant.value.pendingComponent}
+      >
         {() => {
           const drawn = props.claimant.value.render({
             get note() {

@@ -1,4 +1,4 @@
-import {children, createUniqueId, For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {children, createUniqueId, For, lazy, onCleanup, Show, splitProps, type JSX} from 'solid-js'
 import {
   type Ui,
   type UiIconProps,
@@ -8,20 +8,8 @@ import {
   type UiMenuSubProps,
 } from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalStatusDotProps} from '../frontend-app-api.js'
-import {Icon as KitIcon, Markdown} from '@conciv/ui-kit-chat'
-import {
-  BasicTool,
-  Chip,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
-  ErrorBlock,
-  JsonTree,
-  ResultImage,
-  StatusVisual,
-} from '@conciv/ui-kit-chat/tools'
-import {MentionField} from '@conciv/ui-kit-tap'
+import {Icon as KitIcon} from '@conciv/ui-kit-chat'
+import {Chip, ErrorBlock, ResultImage, StatusVisual} from '@conciv/ui-kit-chat/tools'
 import {isPlainObject} from 'es-toolkit'
 import {
   Avatar,
@@ -49,6 +37,19 @@ import {
 } from '@conciv/ui-kit-system'
 import {ActionRow, Group, SettingsHeader} from './settings-layout'
 import {useLayers} from '../lib/layers'
+
+function heavy() {
+  return import('./ui-heavy.js')
+}
+
+const Markdown = lazy(() => heavy().then((kit) => ({default: kit.Markdown})))
+const BasicTool = lazy(() => heavy().then((kit) => ({default: kit.BasicTool})))
+const CodeBlock = lazy(() => heavy().then((kit) => ({default: kit.CodeBlock})))
+const CodeBlockActions = lazy(() => heavy().then((kit) => ({default: kit.CodeBlockActions})))
+const CodeBlockContent = lazy(() => heavy().then((kit) => ({default: kit.CodeBlockContent})))
+const CodeBlockCopyButton = lazy(() => heavy().then((kit) => ({default: kit.CodeBlockCopyButton})))
+const JsonTree = lazy(() => heavy().then((kit) => ({default: kit.JsonTree})))
+const MentionField = lazy(() => heavy().then((kit) => ({default: kit.MentionField})))
 
 const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
 
