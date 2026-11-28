@@ -74,6 +74,10 @@ function useCopied() {
   return {copied, copy}
 }
 
+const SWAP = 'inline-grid place-items-center'
+const SWAP_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-150 ease-out'
+const SWAP_HIDDEN = 'scale-92 opacity-0'
+
 function CopyPromptButton({text}: {text: string}) {
   const {copied, copy} = useCopied()
   const sound = useSound('hi75-soft')
@@ -88,8 +92,22 @@ function CopyPromptButton({text}: {text: string}) {
       onClick={() => copy(text)}
       aria-live="polite"
     >
-      {copied ? <Check /> : <CopyIcon ref={iconRef} />}
-      {copied ? 'Copied' : 'Copy prompt'}
+      <span className={SWAP}>
+        <span aria-hidden="true" className={cn(SWAP_LAYER, copied && SWAP_HIDDEN)}>
+          <CopyIcon ref={iconRef} />
+        </span>
+        <span aria-hidden="true" className={cn(SWAP_LAYER, !copied && SWAP_HIDDEN)}>
+          <Check />
+        </span>
+      </span>
+      <span className="inline-grid items-center justify-items-start">
+        <span aria-hidden={copied} className={cn(SWAP_LAYER, copied && SWAP_HIDDEN)}>
+          Copy prompt
+        </span>
+        <span aria-hidden={!copied} className={cn(SWAP_LAYER, !copied && SWAP_HIDDEN)}>
+          Copied
+        </span>
+      </span>
     </Button>
   )
 }
