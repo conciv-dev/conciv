@@ -1,4 +1,4 @@
-import type {Component, JSX} from 'solid-js'
+import type {JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
 import {
@@ -99,7 +99,6 @@ export const OpaqueUi: OpaqueType<OpaqueUiShape> = createOpaqueType<OpaqueUiShap
 export interface InternalNoteCard {
   readonly origins: readonly string[]
   render(props: NoteCardProps): JSX.Element | undefined
-  readonly pendingComponent?: Component
 }
 
 type OpaqueNoteCardShape = {

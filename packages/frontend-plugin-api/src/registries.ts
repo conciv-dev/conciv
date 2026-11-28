@@ -127,8 +127,6 @@ export interface Panel {
    * @param props - The tab and session as reactive getters, and the constant owning screen.
    */
   render(props: PanelProps): JSX.Element
-
-  readonly pendingComponent?: Component
   /**
    * Runs after the host removes the tab from the strip.
    *
@@ -188,8 +186,6 @@ export interface SettingsPage {
    * @param input - `target` is the entry search is revealing.
    */
   render(input: {readonly target?: string}): JSX.Element
-
-  readonly pendingComponent?: Component
 }
 
 export type ServerState = 'stopped' | 'starting' | 'auth' | 'ready' | 'failed' | 'incompatible'
@@ -322,8 +318,6 @@ export interface ComposerPill {
    * @param input - The session, its screen, and `close`. Do not destructure.
    */
   menu?(input: ComposerPillMenuProps): JSX.Element
-
-  readonly pendingComponent?: Component
 }
 
 export interface CodeBlockProps {
@@ -344,8 +338,6 @@ export interface CodeBlock {
    * @returns Your UI for the block, or `undefined` or `null` to keep the code.
    */
   render(props: CodeBlockProps): JSX.Element | undefined
-
-  readonly pendingComponent?: Component
 }
 
 export interface CodeBlockAction {
@@ -399,8 +391,6 @@ export type Slot = {
      * @param input - The slot's input.
      */
     render(input: SlotMap[At]): JSX.Element
-
-    readonly pendingComponent?: Component
   } & SlotExtras[At]
 }[keyof SlotMap]
 
@@ -566,8 +556,6 @@ export interface ToolRegistry {
   readonly name: string
   readonly render?: ToolComponent
   readonly errorComponent?: ToolComponent
-
-  readonly pendingComponent?: Component
 }
 
 /**

@@ -453,7 +453,7 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a lazy plugin tab shows its pendingComponent until its chunk loads, one with no pendingComponent shows the shell loader and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a lazy plugin tab shows the shell loader until its chunk loads and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<{default: Component}>()
@@ -467,7 +467,6 @@ describe('a plugin tab, its dialogs and its overlay', () => {
           region: 'pane',
           list: () => [{id: 'shelf', title: 'Shelf', pinned: true}],
           render: () => <Shelf />,
-          pendingComponent: () => <p>Loading the shelf</p>,
         })
         ctx.add(Panel, {
           id: 'broken',
@@ -480,10 +479,11 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     await mountShell({engine, plugins: [{id: 'shelf', plugin: shelf}]})
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
-    expect(await screen.findByText('Loading the shelf')).toBeVisible()
+    const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
+    expect(await within(shelfPanel).findByRole('progressbar')).toBeVisible()
     shelfChunk.resolve({default: () => <p>Three books</p>})
-    expect(await screen.findByText('Three books')).toBeVisible()
-    expect(screen.queryByText('Loading the shelf')).not.toBeInTheDocument()
+    expect(await within(shelfPanel).findByText('Three books')).toBeVisible()
+    expect(within(shelfPanel).queryByRole('progressbar')).not.toBeInTheDocument()
     await user.click(screen.getByRole('tab', {name: 'Broken'}))
     expect(await within(screen.getByRole('tabpanel', {name: 'Broken'})).findByRole('progressbar')).toBeVisible()
     brokenChunk.reject(new Error('the Broken chunk did not load'))

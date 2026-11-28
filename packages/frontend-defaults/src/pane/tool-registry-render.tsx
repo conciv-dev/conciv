@@ -10,11 +10,7 @@ import {useEngineReachability} from '../app/reachability'
 
 function contributed(item: Item<ToolRegistry>, render: ToolComponent, Fallback: ToolComponent): ToolComponent {
   return (props: ToolProps): JSX.Element => (
-    <Contribution
-      plugin={item.plugin}
-      fallback={() => <Fallback {...props} />}
-      pendingComponent={item.value.pendingComponent}
-    >
+    <Contribution plugin={item.plugin} fallback={() => <Fallback {...props} />}>
       {() => <Dynamic component={render} {...props} />}
     </Contribution>
   )

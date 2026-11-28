@@ -14,7 +14,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {Dynamic, render} from 'solid-js/web'
+import {render} from 'solid-js/web'
 import {isShadowRoot} from '@conciv/ui-kit-system'
 import {
   MarkdownProvider,
@@ -46,7 +46,6 @@ export function Contribution(props: {
   failed?: () => void
   fallback?: () => JSX.Element
   crashed?: (retry: () => void) => JSX.Element
-  pendingComponent?: Component
   children: () => JSX.Element
 }) {
   const host = usePluginHost()
@@ -66,9 +65,7 @@ export function Contribution(props: {
             }}
           >
             <PluginContext.Provider value={context}>
-              <Suspense fallback={<Dynamic component={props.pendingComponent ?? PluginPending} />}>
-                {untrack(props.children)}
-              </Suspense>
+              <Suspense fallback={<PluginPending />}>{untrack(props.children)}</Suspense>
             </PluginContext.Provider>
           </ErrorBoundary>
         </PluginArea>
@@ -90,7 +87,7 @@ export function PluginSlot<At extends keyof SlotMap>(props: {at: At; input: Slot
   return (
     <For each={items()} fallback={props.fallback}>
       {(item) => (
-        <Contribution plugin={item.plugin} pendingComponent={item.value.pendingComponent}>
+        <Contribution plugin={item.plugin}>
           {() => (item.value.render as (input: SlotMap[At]) => JSX.Element)(props.input)}
         </Contribution>
       )}
@@ -285,7 +282,7 @@ function createCodeBlocks(
         render(
           () => (
             <Provider codeBlocks={false}>
-              <Contribution plugin={item.plugin} failed={fallback} pendingComponent={item.value.pendingComponent}>
+              <Contribution plugin={item.plugin} failed={fallback}>
                 {() => {
                   const drawn = item.value.render(input(block, view))
 

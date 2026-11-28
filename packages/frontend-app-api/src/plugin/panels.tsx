@@ -255,11 +255,7 @@ export function RegionContent(props: {
                       open: () => props.pane.openFor(plugin),
                     }}
                   >
-                    <Contribution
-                      plugin={plugin}
-                      crashed={(retry) => props.crashed?.(plugin, retry)}
-                      pendingComponent={member()?.provider.pendingComponent}
-                    >
+                    <Contribution plugin={plugin} crashed={(retry) => props.crashed?.(plugin, retry)}>
                       {() =>
                         member()!.provider.render(
                           panelInput(() => props.view, props.screen, {
@@ -300,11 +296,7 @@ export function RegionContent(props: {
                       open: () => props.pane.openFor(plugin),
                     }}
                   >
-                    <Contribution
-                      plugin={plugin}
-                      crashed={(retry) => props.crashed?.(plugin, retry)}
-                      pendingComponent={entry()?.provider.pendingComponent}
-                    >
+                    <Contribution plugin={plugin} crashed={(retry) => props.crashed?.(plugin, retry)}>
                       {() =>
                         entry()!.provider.render(
                           panelInput(() => props.view, props.screen, {
@@ -363,7 +355,7 @@ export function MobilePanel(props: {
         open: props.open,
       }}
     >
-      <Contribution plugin={props.entry.plugin} pendingComponent={props.entry.provider.pendingComponent}>
+      <Contribution plugin={props.entry.plugin}>
         {() =>
           props.entry.provider.render(
             panelInput(() => props.view, props.screen, {

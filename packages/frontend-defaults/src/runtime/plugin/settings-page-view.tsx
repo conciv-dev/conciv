@@ -23,7 +23,7 @@ export function PluginSettingsPages() {
         fallback={<Navigate to="/panel/$sessionId/settings/general" params={{sessionId: params().sessionId}} replace />}
       >
         {(page) => (
-          <Contribution plugin={page.plugin} pendingComponent={page.value.pendingComponent}>
+          <Contribution plugin={page.plugin}>
             {() =>
               page.value.render({
                 get target() {
@@ -44,7 +44,7 @@ export function PluginSettingsSections(props: {page: 'general'; section?: 'gener
   return (
     <For each={plugins.sections(props.page, props.section)}>
       {(item) => (
-        <Contribution plugin={item.plugin} pendingComponent={item.value.pendingComponent}>
+        <Contribution plugin={item.plugin}>
           {() =>
             item.value.render({
               get target() {

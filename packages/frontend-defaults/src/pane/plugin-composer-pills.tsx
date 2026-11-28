@@ -1,6 +1,5 @@
 import {log} from 'evlog'
-import {createMemo, For, Match, Show, Suspense, Switch, untrack, type Component, type JSX} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
+import {createMemo, For, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
 import {
   ComposerPill,
   type ComposerPillMenuProps,
@@ -81,14 +80,7 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
             }
           >
             <Match when={props.pill.menu}>
-              {(menu) => (
-                <MenuPill
-                  view={current()}
-                  menu={menu()}
-                  pendingComponent={props.pill.pendingComponent}
-                  input={props.input}
-                />
-              )}
+              {(menu) => <MenuPill view={current()} menu={menu()} input={props.input} />}
             </Match>
             <Match when={current().rows}>
               {(rows) => (
@@ -143,7 +135,6 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
 function MenuPill(props: {
   view: ComposerPillView
   menu: (input: ComposerPillMenuProps) => JSX.Element
-  pendingComponent: Component | undefined
   input: ComposerPillProps
 }): JSX.Element {
   const popover = usePopover({positioning: PLACEMENT})
@@ -163,7 +154,7 @@ function MenuPill(props: {
             <span dir="auto">{props.view.title ?? props.view.label}</span>
           </Popover.Title>
           <div class={PANEL_BODY}>
-            <Suspense fallback={<Dynamic component={props.pendingComponent ?? PluginPending} />}>
+            <Suspense fallback={<PluginPending />}>
               {untrack(() =>
                 props.menu({
                   get session() {

@@ -1,3 +1,4 @@
+import {lazy} from 'solid-js'
 import {range, uniqBy} from 'es-toolkit'
 import type {ChatPart, ToolCallPart} from '@conciv/types/chat-message-types'
 import {
@@ -5,6 +6,7 @@ import {
   isReplyText,
   readParentToolCallId,
   stickyGrouper,
+  type GroupEntry,
   type GroupKey,
   type GroupPath,
   type Grouper,
@@ -16,6 +18,11 @@ type PageSessionThinkingPart = Extract<ChatPart, {type: 'thinking'}>
 type PageSessionGrouperConfig = {actNames: readonly string[]; toolPrefix: string}
 
 export const PAGE_SESSION_GROUP_KEY: GroupKey = 'group-page-session'
+
+export const pageSessionEntry: GroupEntry = {
+  key: PAGE_SESSION_GROUP_KEY,
+  render: lazy(() => import('./cards.js').then((cards) => ({default: cards.PageSessionCard}))),
+}
 
 const PAGE_SESSION_PATH: GroupPath = [PAGE_SESSION_GROUP_KEY]
 

@@ -1,7 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {onCleanup} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
+import {lazy, onCleanup} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -19,9 +18,9 @@ import {answerCommands} from './attachment.js'
 import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
-import {GrabNoteCard, PageFailedTool, pageToolCards} from './card-entries.js'
+import {GrabNoteCard} from './grab-card.js'
 import {SessionCaptures} from './captures.js'
-import {Definition} from './rpc.js'
+import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
@@ -35,6 +34,14 @@ import {redactedUrl} from './redacted-url.js'
 import pluginCss from './.generated/css.js'
 
 const PageOptionsSchema = z.object({taskTimeoutMs: z.number().int().positive().optional()}).catch({})
+
+function loadCards() {
+  return import('./cards.js')
+}
+
+const PageToolCard = lazy(() => loadCards().then((cards) => ({default: cards.PageToolCard})))
+
+const PageFailedTool = lazy(() => loadCards().then((cards) => ({default: cards.PageFailedTool})))
 
 export default Plugin.define({
   enforce: 'pre',
@@ -118,18 +125,16 @@ export default Plugin.define({
 
     onCleanup(highlight.mount(ctx.overlay().element))
 
-    pageToolCards.forEach(({card, tools}) =>
-      tools.forEach((name) =>
-        ctx.add(ToolRegistry, {
-          name,
-          render: (props) => (
-            <SessionCaptures sessionID={props.sessionID}>
-              <Dynamic component={card} {...props} />
-            </SessionCaptures>
-          ),
-          errorComponent: PageFailedTool,
-        }),
-      ),
+    Operations.forEach((operation) =>
+      ctx.add(ToolRegistry, {
+        name: `${PAGE_TOOL_PREFIX}${operation.name}`,
+        render: (props) => (
+          <SessionCaptures sessionID={props.sessionID}>
+            <PageToolCard {...props} />
+          </SessionCaptures>
+        ),
+        errorComponent: PageFailedTool,
+      }),
     )
     const grab = createReactGrab(ctx.log)
     ctx.add(
