@@ -87,6 +87,8 @@ function drawStroke(path: SVGPathElement | null): void {
   })
 }
 
+const LABEL_LAYER = '[grid-area:1/1] transition-[opacity,translate] duration-200 ease-out'
+
 function DrawnCheck() {
   return (
     <svg
@@ -97,7 +99,7 @@ function DrawnCheck() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path ref={drawStroke} d="M20 6 9 17l-5-5" pathLength={1} strokeDasharray={1} />
+      <path ref={drawStroke} d="M4 12l5 5L20 6" pathLength={1} strokeDasharray={1} />
     </svg>
   )
 }
@@ -121,7 +123,14 @@ function CopyPromptButton({text}: {text: string}) {
         </span>
         <span className={cn(ICON_LAYER, !copied && 'scale-50 opacity-0')}>{copied && <DrawnCheck />}</span>
       </span>
-      Copy prompt
+      <span className="inline-grid items-center justify-items-start overflow-hidden">
+        <span aria-hidden={copied} className={cn(LABEL_LAYER, copied && '-translate-y-2 opacity-0')}>
+          Copy prompt
+        </span>
+        <span aria-hidden={!copied} className={cn(LABEL_LAYER, !copied && 'translate-y-2 opacity-0')}>
+          Copied
+        </span>
+      </span>
       <span role="status" className="sr-only">
         {copied ? 'Copied' : ''}
       </span>
