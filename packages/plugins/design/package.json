@@ -40,32 +40,39 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown && vite build",
+    "build": "pnpm run build:css && tsdown && vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:css": "node scripts/build-css.ts"
   },
   "dependencies": {
+    "@conciv/plugin-page": "workspace:^",
+    "@conciv/protocol": "workspace:^",
     "diff": "catalog:",
     "effect": "catalog:",
+    "es-toolkit": "catalog:",
     "evlog": "catalog:",
+    "lucide-solid": "catalog:",
     "magic-string": "^1.4.5",
-    "oxc-parser": "catalog:",
-    "zod": "catalog:"
+    "oxc-parser": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
+    "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@effect/platform-node": "catalog:",
     "@internal/engine-kit": "workspace:*",
     "@internal/tsconfig": "workspace:*",
+    "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "unocss": "catalog:",
     "unplugin-solid": "catalog:",
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:",

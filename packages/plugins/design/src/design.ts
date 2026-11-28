@@ -1,71 +1,49 @@
-import {Effect, FileSystem} from 'effect'
-import {z} from 'zod'
+import {Effect, FileSystem, Layer, Path} from 'effect'
+import {FetchHttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {KeyMap} from './com/key-map.js'
 import {stampJsx} from './com/stamp.js'
-import {designErrors} from './errors/errors.js'
+import {FigmaKey, figmaApiLayer} from './figma/figma-api.js'
+import {declareFigmaKey, findFigmaKey} from './figma/figma-key.js'
+import {makeMachineDriver} from './machine-driver.js'
+import {readOptions} from './options.js'
+import {designCacheLayer} from './read/design-cache.js'
+import {DesignReader, designReaderLayer} from './read/design-reader.js'
+import {frameReaderLayer} from './read/frame-reader.js'
+import {DesignSessionMachine} from './session/session-machine.js'
+import {tolerances} from './tolerances.js'
+import {designGetTool} from './tools/design-get.js'
 
-const CatalogOptions = z.object({
-  sources: z
-    .array(z.enum(['vite-oxc']))
-    .default(['vite-oxc'])
-    .describe('the component sources to scan; none turns the scan, the section and the hints off'),
-  hint: z.boolean().default(true).describe('design_get names the component a node probably is'),
-  section: z.boolean().default(true).describe('design_get carries the component list'),
-  appTierFull: z
-    .number()
-    .int()
-    .nonnegative()
-    .default(24)
-    .describe('the most app components the list shows in full before it counts the rest'),
-  hintConfidence: z.number().min(0).max(1).default(0.5).describe('the lowest score a hint is given at'),
-  tokens: z
-    .array(z.enum(['css']))
-    .default(['css'])
-    .describe('the token sources to read; none turns token drift off and keeps every paint row'),
-  tokenFiles: z
-    .array(z.string())
-    .default([])
-    .describe('the stylesheets to read tokens from, relative to the project root; none reads the kit exported ones'),
+const start = Effect.fn('design.start')(function* (ctx: Context) {
+  yield* readOptions(ctx.options)
+  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+  yield* declareFigmaKey(ctx)
+  const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
+  const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, FetchHttpClient.layer)))
+  const reading = designReaderLayer(tolerances).pipe(
+    Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), designCacheLayer(ctx.storage))),
+    Layer.provideMerge(api),
+  )
+  const services = yield* Layer.build(reading).pipe(Effect.provideContext(platform))
+  const reader = yield* DesignReader.pipe(Effect.provideContext(services))
+  const session = yield* makeMachineDriver({
+    initial: DesignSessionMachine.initial,
+    transition: DesignSessionMachine.transition,
+  })
+  yield* ctx.tool.transform((editor) => {
+    editor.namespace({
+      name: 'design',
+      description:
+        'The Figma design the page is built from: read frames, check the page against them, query past checks.',
+    })
+    editor.add(designGetTool({reader, session}))
+  })
+  const keys: KeyMap = new Map()
+  const root = ctx.location.directory
+  yield* ctx.bundler.transform((editor) =>
+    editor.add({transform: (code, id) => stampJsx({keys, root, code, id}).pipe(Effect.provideContext(platform))}),
+  )
 })
 
-const Options = z.object({
-  comparator: z.enum(['blazediff', 'pixelmatch']).default('blazediff'),
-  color: z.enum(['ciede2000']).default('ciede2000'),
-  pairer: z.enum(['vote']).default('vote'),
-  ranker: z.enum(['impact']).default('impact'),
-  text: z.enum(['paddle']).default('paddle'),
-  segmenter: z.enum(['threshold']).default('threshold'),
-  roles: z.enum(['rules']).default('rules'),
-  blind: z.boolean().default(false),
-  show: z
-    .array(z.enum(['progress']))
-    .default([])
-    .describe('reply fields sent to the agent beyond the default; progress is computed and stored either way'),
-  catalog: CatalogOptions.prefault({}),
-  hotkeys: z
-    .object({overlay: z.string(), pick: z.string()})
-    .default({overlay: 'Mod+Shift+X', pick: 'Mod+Shift+P'})
-    .describe('the x-ray overlay keys: overlay on and off, pick on and off'),
-})
-
-function readOptions(input: unknown) {
-  const parsed = Options.safeParse(input)
-  if (parsed.success) return Effect.succeed(parsed.data)
-  const detail = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
-  return Effect.fail(designErrors.INVALID_OPTIONS({detail}))
-}
-
-export default Plugin.define({
-  id: 'design',
-  effect: (ctx) =>
-    Effect.gen(function* () {
-      yield* readOptions(ctx.options)
-      const services = yield* Effect.context<FileSystem.FileSystem>()
-      const keys: KeyMap = new Map()
-      const root = ctx.location.directory
-      yield* ctx.bundler.transform((editor) =>
-        editor.add({transform: (code, id) => stampJsx({keys, root, code, id}).pipe(Effect.provide(services))}),
-      )
-    }),
-})
+export default Plugin.define({id: 'design', effect: start})
