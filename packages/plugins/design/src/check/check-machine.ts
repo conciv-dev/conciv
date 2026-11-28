@@ -417,27 +417,9 @@ function comparing(state: Rounded, resolved: Readonly<Record<string, boolean>>):
 
 function compared(state: Scored, pixels: Compared, changed: Compared | null): Step {
   const {first, memory, frame, design, rules, gated, mapped, unsettled, liveBitmap} = state
-  const history = RoundMachine.readHistory(memory.rounds)
   const coverage = RoundMachine.mergeCoverage(gated.coverage, mapped, unsettled)
   const shown = {share: pixels.mismatch}
   const before = memory.live
-  const progress = ProgressMachine.readProgress({
-    rounds: history.previous === undefined ? [] : [history.previous],
-    now: {rows: gated.rows, coverage, pixels: shown},
-    changed:
-      changed === null || before === null
-        ? null
-        : {
-            mismatch: changed.mismatch,
-            mask: changed.mask,
-            width: Math.min(liveBitmap.width, before.width),
-            height: Math.min(liveBitmap.height, before.height),
-            scale: liveBitmap.width / first.width,
-          },
-    ids: mapped.root,
-    root: design.root,
-    rules,
-  })
   const named = CatalogRoundMachine.finishCatalogRound({
     catalog: state.catalogRound,
     resolved: state.resolved,
@@ -465,14 +447,31 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
     coverage,
     counts: gated.counts,
     pixels: shown,
-    progress,
+    progress: null,
     at: state.at,
     tree: state.built.hash,
     unsettled,
     route: first.route,
     fontsWaitedMs: first.fontsLoading,
   })
-  const draft: Round = {...assembled, verdict: 'not yet', reasons: []}
+  const progress = ProgressMachine.readProgress({
+    rounds: memory.rounds.filter((each) => each.broken === null),
+    now: {rows: assembled.rows, coverage, pixels: shown},
+    changed:
+      changed === null || before === null
+        ? null
+        : {
+            mismatch: changed.mismatch,
+            mask: changed.mask,
+            width: Math.min(liveBitmap.width, before.width),
+            height: Math.min(liveBitmap.height, before.height),
+            scale: liveBitmap.width / first.width,
+          },
+    ids: mapped.root,
+    root: design.root,
+    rules,
+  })
+  const draft: Round = {...assembled, progress, verdict: 'not yet', reasons: []}
   const status = VerdictMachine.readVerdict(design.root, [...memory.rounds, draft], rules)
   const round: Round = {...draft, verdict: status.verdict, reasons: status.reasons}
   const settled = unsettled === null
