@@ -24,6 +24,7 @@ export function rowFields(record: StoredRecord): Record<string, unknown> {
     frames: record.frames,
     round: record.round,
     at: record.at,
+    image_mismatch: record.imageMismatch,
   }
 }
 

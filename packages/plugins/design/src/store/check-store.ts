@@ -18,6 +18,7 @@ export type StoredRecord = {
   readonly round: number
   readonly at: number
   readonly fields: Readonly<Record<string, LogMachine.Field>>
+  readonly imageMismatch: Readonly<Record<string, number>> | null
 }
 
 export interface CheckStoreShape {
@@ -73,6 +74,7 @@ export const checkStoreLayer = Layer.effect(CheckStore)(
                 round: record.round,
                 at: input.at,
                 fields: record.fields,
+                imageMismatch: record.imageMismatch ?? null,
               })),
             )
             .pipe(Effect.asVoid, Effect.mapError(storeFailed))

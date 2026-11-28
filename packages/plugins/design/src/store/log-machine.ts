@@ -9,6 +9,7 @@ export type LogRecord = {
   readonly source: Source
   readonly round: number
   readonly fields: Readonly<Record<string, Field>>
+  readonly imageMismatch?: Readonly<Record<string, number>>
 }
 
 export const SOURCES = [
@@ -29,11 +30,18 @@ export function logEffects(input: {
   readonly before: readonly Round[]
   readonly check: {readonly rounds: readonly Round[]; readonly mapping: Mapping}
   readonly design: Design
+  readonly imageMismatch: Readonly<Record<string, number>>
 }): {readonly type: 'log'; readonly records: readonly LogRecord[]}[] {
   const {before, check, design} = input
   const round = check.rounds.length > before.length ? check.rounds.at(-1) : undefined
   if (round === undefined) return []
-  const records = roundRecords({round, design, mapping: check.mapping, firstRound: before.length === 0})
+  const records = roundRecords({
+    round,
+    design,
+    mapping: check.mapping,
+    firstRound: before.length === 0,
+    imageMismatch: input.imageMismatch,
+  })
   return [{type: 'log', records}]
 }
 
@@ -42,6 +50,7 @@ export function roundRecords(input: {
   readonly design: Design
   readonly mapping: Mapping
   readonly firstRound: boolean
+  readonly imageMismatch: Readonly<Record<string, number>>
 }): LogRecord[] {
   const {round, design} = input
   const at = (source: Source, fields: Record<string, Field>): LogRecord => ({
@@ -50,7 +59,7 @@ export function roundRecords(input: {
     fields: {frame: round.frame, width: round.width, ...fields},
   })
   return [
-    at('rounds', roundFields(round)),
+    {...at('rounds', roundFields(round)), imageMismatch: input.imageMismatch},
     ...[...round.rows, ...round.slight].map((row) => at('rows', rowFields(row))),
     ...missingRecords(round).map((fields) => at('missing', fields)),
     ...round.coverage.candidates.flatMap((entry) =>

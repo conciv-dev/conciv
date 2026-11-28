@@ -1,0 +1,1 @@
+ALTER TABLE `check_log` ADD `image_mismatch` text;

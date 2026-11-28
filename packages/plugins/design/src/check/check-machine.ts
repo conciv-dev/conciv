@@ -63,7 +63,11 @@ type Gated = Measures & {
   readonly atWidths: readonly ReflowMachine.ReflowAt[]
 }
 
-type Rounded = Gated & {readonly imageRows: readonly Row[]; readonly catalogRound: CatalogRoundMachine.CatalogRound}
+type Rounded = Gated & {
+  readonly imageRows: readonly Row[]
+  readonly imageMismatch: Readonly<Record<string, number>>
+  readonly catalogRound: CatalogRoundMachine.CatalogRound
+}
 
 type Scored = Rounded & {readonly resolved: Readonly<Record<string, boolean>>}
 
@@ -224,13 +228,14 @@ function finish(
   related: readonly LogMachine.LogRecord[],
   check: FrameCheck,
   outcome: FrameOutcome,
+  imageMismatch: Readonly<Record<string, number>> = {},
 ): Step {
   return {
     state: DONE,
     effects: [
       {type: 'persist', frame: state.frame.key, check},
       ...(related.length === 0 ? [] : [{type: 'log' as const, records: related}]),
-      ...LogMachine.logEffects({before: state.memory.rounds, check, design: state.design}),
+      ...LogMachine.logEffects({before: state.memory.rounds, check, design: state.design, imageMismatch}),
       {type: 'reply', outcome},
     ],
   }
@@ -388,7 +393,12 @@ function imaging(state: Gated, step: ImageMachine.ImageStep): Step {
       settled: state.unsettled === null,
       rules: state.rules,
     })
-    const rounded: Rounded = {...state, imageRows: step.state.rows, catalogRound}
+    const rounded: Rounded = {
+      ...state,
+      imageRows: step.state.rows,
+      imageMismatch: Object.fromEntries(step.state.ratios.map(({node, ratio}) => [node, ratio])),
+      catalogRound,
+    }
     if (catalogRound.lookups.length === 0) return comparing(rounded, {})
     return {state: {...rounded, step: 'resolving'}, effects: [{type: 'resolve', lookups: catalogRound.lookups}]}
   }
@@ -477,6 +487,7 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
       streak: state.streak,
     },
     {type: 'round', width: frame.width, round, status},
+    state.imageMismatch,
   )
 }
 

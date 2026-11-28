@@ -24,5 +24,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1795893891000,
     "hash": "cd726a1a9d9d140afe6401b56125229296ec0c15bc34c7e82918c97e3dea984d",
     "name": "20261128192451_catalog"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `check_log` ADD `image_mismatch` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1795894546000,
+    "hash": "fb1f8ae38271ad83518742e362b2c2f99b51f6dd28b6a9eadc45b9bc8d67d706",
+    "name": "20261128193546_image_mismatch"
   }
 ]

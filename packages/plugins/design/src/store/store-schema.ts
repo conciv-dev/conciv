@@ -11,6 +11,7 @@ export const checkLog = sqliteTable(
     round: integer('round').notNull(),
     at: integer('at').notNull(),
     fields: text('fields', {mode: 'json'}).$type<Readonly<Record<string, Field>>>().notNull(),
+    imageMismatch: text('image_mismatch', {mode: 'json'}).$type<Readonly<Record<string, number>>>(),
   },
   (table) => [index('check_log_source').on(table.source, table.session)],
 )
