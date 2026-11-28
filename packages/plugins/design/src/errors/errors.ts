@@ -87,3 +87,7 @@ declare module 'evlog' {
     design: typeof designErrors
   }
 }
+
+export function causeFrom(cause: unknown): {cause?: Error} {
+  return cause instanceof Error ? {cause} : {}
+}

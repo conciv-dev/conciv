@@ -16,35 +16,6 @@ export const Magnitude = Schema.Literals([
 ])
 export type Magnitude = typeof Magnitude.Type
 
-export const RowKind = Schema.Literals([
-  'width',
-  'height',
-  'width sizing',
-  'height sizing',
-  'text sizing',
-  'flex-direction',
-  'displaced',
-  'left',
-  'top',
-  'lines',
-  'fill',
-  'text color',
-  'font family',
-  'font weight',
-  'font size',
-  'line height',
-  'radius',
-  'border',
-  'opacity',
-  'effect',
-  'image',
-  'page',
-  'reflow',
-  'component',
-  'token',
-])
-export type RowKind = typeof RowKind.Type
-
 export const Row = Schema.Struct({
   node: Schema.String,
   id: Schema.String,
@@ -53,7 +24,7 @@ export const Row = Schema.Struct({
   source: Schema.NullOr(Schema.String),
   confidence: Schema.Finite,
   margin: Schema.Finite,
-  kind: RowKind,
+  kind: Schema.String,
   text: Schema.String,
   magnitude: Magnitude,
   width: Opt(Schema.Finite),
@@ -129,7 +100,7 @@ export const ChangedRegion = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       node: Schema.NullOr(Schema.String),
-      name: Schema.String,
+      name: Schema.NullOr(Schema.String),
       source: Schema.NullOr(Schema.String),
       overlap: Schema.Finite,
     }),
@@ -138,8 +109,8 @@ export const ChangedRegion = Schema.Struct({
 export type ChangedRegion = typeof ChangedRegion.Type
 
 export const Progress = Schema.Struct({
-  closed: Schema.Array(Schema.String),
-  opened: Schema.Array(Schema.String),
+  closed: Schema.Int,
+  opened: Schema.Int,
   kept: Schema.Array(Schema.Struct({node: Schema.String, id: Schema.String, text: Schema.String, repeat: Schema.Int})),
   mapped: Schema.Struct({gained: Schema.Array(Schema.String), lost: Schema.Array(Schema.String)}),
   pixels: Schema.Struct({now: Schema.NullOr(Schema.Finite), before: Schema.NullOr(Schema.Finite)}),

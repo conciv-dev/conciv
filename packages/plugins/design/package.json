@@ -48,15 +48,20 @@
     "build:css": "node scripts/build-css.ts"
   },
   "dependencies": {
+    "@blazediff/core": "catalog:",
     "@conciv/plugin-page": "workspace:^",
     "@conciv/protocol": "workspace:^",
+    "color-blend": "catalog:",
+    "culori": "catalog:",
     "diff": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
     "lucide-solid": "catalog:",
     "magic-string": "^1.4.5",
-    "oxc-parser": "catalog:"
+    "oxc-parser": "catalog:",
+    "pixelmatch": "catalog:",
+    "pngjs": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
@@ -68,7 +73,9 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@types/culori": "catalog:",
     "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",

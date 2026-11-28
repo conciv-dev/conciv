@@ -14,23 +14,32 @@ import {frameReaderLayer} from './read/frame-reader.js'
 import {DesignSessionMachine} from './session/session-machine.js'
 import {tolerances} from './tolerances.js'
 import {designGetTool} from './tools/design-get.js'
+import {designCheckTools} from './tools/design-check.js'
+import {Checker, checkerLayer} from './check/checker.js'
+import {designPageLayer} from './check/page.js'
+import {pixelLayers} from './raster/raster.js'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
-  yield* readOptions(ctx.options)
+  const options = yield* readOptions(ctx.options)
   const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
   const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, FetchHttpClient.layer)))
-  const reading = designReaderLayer(tolerances).pipe(
-    Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), designCacheLayer(ctx.storage))),
-    Layer.provideMerge(api),
-  )
-  const services = yield* Layer.build(reading).pipe(Effect.provideContext(platform))
-  const reader = yield* DesignReader.pipe(Effect.provideContext(services))
   const session = yield* makeMachineDriver({
     initial: DesignSessionMachine.initial,
     transition: DesignSessionMachine.transition,
   })
+  const cache = designCacheLayer(ctx.storage)
+  const reading = designReaderLayer(tolerances).pipe(
+    Layer.provide(Layer.mergeAll(frameReaderLayer(ctx.location.directory), cache)),
+    Layer.provideMerge(api),
+  )
+  const checking = checkerLayer({session, rules: tolerances}).pipe(
+    Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
+  )
+  const services = yield* Layer.build(Layer.merge(reading, checking)).pipe(Effect.provideContext(platform))
+  const reader = yield* DesignReader.pipe(Effect.provideContext(services))
+  const checker = yield* Checker.pipe(Effect.provideContext(services))
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'design',
@@ -38,6 +47,7 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
         'The Figma design the page is built from: read frames, check the page against them, query past checks.',
     })
     editor.add(designGetTool({reader, session}))
+    designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
   })
   const keys: KeyMap = new Map()
   const root = ctx.location.directory

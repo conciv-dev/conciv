@@ -1,5 +1,6 @@
 export * as DesignSessionMachine from './session-machine.js'
 import type {Round} from '../model/check.js'
+import type {IdTree, Mapping} from '../check/id-tree-machine.js'
 import type {Transition} from '../machine-driver.js'
 
 export type FrameMemory = {
@@ -10,11 +11,20 @@ export type FrameMemory = {
   readonly route: string | null
 }
 
+export type FrameCheck = {
+  readonly rounds: readonly Round[]
+  readonly ids: IdTree | null
+  readonly mapping: Mapping
+  readonly live: Uint8Array | null
+  readonly streak: number
+}
+
+export const EMPTY_CHECK: FrameCheck = {rounds: [], ids: null, mapping: {}, live: null, streak: 0}
+
 export type SetMemory = {
   readonly frames: readonly string[]
   readonly designIds: readonly string[]
-  readonly rounds: readonly Round[]
-  readonly unsettled: number
+  readonly checks: Readonly<Record<string, FrameCheck>>
 }
 
 export type SessionMemory = {
@@ -27,13 +37,13 @@ export type State = {readonly sessions: Readonly<Record<string, SessionMemory>>}
 export type Event =
   | {readonly type: 'read'; readonly sessionId: string; readonly frames: readonly FrameMemory[]}
   | {
-      readonly type: 'rounds.added'
+      readonly type: 'frame.checked'
       readonly sessionId: string
       readonly setKey: string
-      readonly rounds: readonly Round[]
+      readonly frame: string
+      readonly check: FrameCheck
     }
   | {readonly type: 'set.opened'; readonly sessionId: string; readonly setKey: string; readonly memory: SetMemory}
-  | {readonly type: 'unsettled.counted'; readonly sessionId: string; readonly setKey: string; readonly count: number}
 
 export type Effect = {readonly type: 'restarted'; readonly setKeys: readonly string[]}
 
@@ -75,7 +85,7 @@ export function transition(state: State, event: Event): Transition<State, Effect
       Object.entries(memory.sets).map(([key, set]) => [
         key,
         changed.includes(key)
-          ? {...set, designIds: set.frames.map((frame) => frames[frame]?.designId ?? ''), rounds: [], unsettled: 0}
+          ? {...set, designIds: set.frames.map((frame) => frames[frame]?.designId ?? ''), checks: {}}
           : set,
       ]),
     )
@@ -93,10 +103,7 @@ export function transition(state: State, event: Event): Transition<State, Effect
   }
   const set = memory.sets[event.setKey]
   if (set === undefined) return {state, effects: []}
-  const next: SetMemory =
-    event.type === 'rounds.added'
-      ? {...set, rounds: [...set.rounds, ...event.rounds]}
-      : {...set, unsettled: event.count}
+  const next: SetMemory = {...set, checks: {...set.checks, [event.frame]: event.check}}
   return {
     state: withSession(state, event.sessionId, {...memory, sets: {...memory.sets, [event.setKey]: next}}),
     effects: [],
@@ -119,7 +126,7 @@ export function gateCheck(state: State, sessionId: string, keys: readonly string
     type: 'ready',
     setKey: key,
     frames: frames.toSorted((a, b) => a.width - b.width),
-    memory: memory.sets[key] ?? {frames: wanted, designIds, rounds: [], unsettled: 0},
+    memory: memory.sets[key] ?? {frames: wanted, designIds, checks: {}},
   }
 }
 

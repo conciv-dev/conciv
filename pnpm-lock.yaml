@@ -9,6 +9,9 @@ catalogs:
     '@ark-ui/solid':
       specifier: ^5.40.0
       version: 5.40.0
+    '@blazediff/core':
+      specifier: ^1.10.0
+      version: 1.10.0
     '@bomb.sh/router':
       specifier: ^0.8.0
       version: 0.8.0
@@ -336,6 +339,9 @@ catalogs:
     '@turbo/gen':
       specifier: 2.11.10
       version: 2.11.10
+    '@types/culori':
+      specifier: ^4.0.1
+      version: 4.0.1
     '@types/node':
       specifier: ^26.6.6
       version: 26.6.6
@@ -348,6 +354,9 @@ catalogs:
     '@types/pacote':
       specifier: 11.1.8
       version: 11.1.8
+    '@types/pngjs':
+      specifier: ^6.0.5
+      version: 6.0.5
     '@types/react':
       specifier: ^19.3.0
       version: 19.3.0
@@ -405,6 +414,12 @@ catalogs:
     class-variance-authority:
       specifier: ^0.7.1
       version: 0.7.1
+    color-blend:
+      specifier: ^4.0.0
+      version: 4.0.0
+    culori:
+      specifier: ^4.0.2
+      version: 4.0.2
     defu:
       specifier: 6.1.7
       version: 6.1.7
@@ -513,12 +528,18 @@ catalogs:
     piscina:
       specifier: ^5.3.2
       version: 5.3.2
+    pixelmatch:
+      specifier: ^8.0.0
+      version: 8.0.0
     playwright:
       specifier: ^1.64.1
       version: 1.64.1
     playwright-core:
       specifier: ^1.64.1
       version: 1.64.1
+    pngjs:
+      specifier: ^7.0.0
+      version: 7.0.0
     postcss:
       specifier: ^8.5.32
       version: 8.5.32
@@ -3641,12 +3662,21 @@ importers:
 
   packages/plugins/design:
     dependencies:
+      '@blazediff/core':
+        specifier: 'catalog:'
+        version: 1.10.0
       '@conciv/plugin-page':
         specifier: workspace:^
         version: link:../page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      color-blend:
+        specifier: 'catalog:'
+        version: 4.0.0
+      culori:
+        specifier: 'catalog:'
+        version: 4.0.2
       diff:
         specifier: 'catalog:'
         version: 9.0.0
@@ -3668,6 +3698,12 @@ importers:
       oxc-parser:
         specifier: 'catalog:'
         version: 0.156.0
+      pixelmatch:
+        specifier: 'catalog:'
+        version: 8.0.0
+      pngjs:
+        specifier: 'catalog:'
+        version: 7.0.0
     devDependencies:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
@@ -3696,9 +3732,15 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../../vitest-config
+      '@types/culori':
+        specifier: 'catalog:'
+        version: 4.0.1
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      '@types/pngjs':
+        specifier: 'catalog:'
+        version: 6.0.5
       solid-js:
         specifier: 'catalog:'
         version: 1.9.17
@@ -12897,6 +12939,9 @@ packages:
   '@types/css-font-loading-module@0.0.7':
     resolution: {integrity: sha512-nl09VhutdjINdWyXxHWN/w9zlNCfr60JUqJbd24YXUuCwgeL0TpFSdElCwb6cxfB6ybE19Gjj4g0jsgkXxKv1Q==}
 
+  '@types/culori@4.0.1':
+    resolution: {integrity: sha512-43M51r/22CjhbOXyGT361GZ9vncSVQ39u62x5eJdBQFviI8zWp2X5jzqg7k4M6PVgDQAClpy2bUe2dtwEgEDVQ==}
+
   '@types/d3-array@3.2.2':
     resolution: {integrity: sha512-hOLWVbm7uRza0BYXpIIW5pxfrKe0W+D5lrFiAEYR+pb6w3N2SwSMaJbXdUfSEv+dT4MfHBLtn5js0LAWaO6otw==}
 
@@ -13058,6 +13103,9 @@ packages:
 
   '@types/pacote@11.1.8':
     resolution: {integrity: sha512-/XLR0VoTh2JEO0jJg1q/e6Rh9bxjBq9vorJuQmtT7rRrXSiWz7e7NsvXVYJQ0i8JxMlBMPPYDTnrRe7MZRFA8Q==}
+
+  '@types/pngjs@6.0.5':
+    resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
 
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
@@ -14931,6 +14979,10 @@ packages:
   collapse-white-space@2.1.0:
     resolution: {integrity: sha512-loKTxY1zCOuG4j9f6EPnuyyYkf58RnhhWTvRoZEokgB+WbdXehfjFviyOVYkqzEWz1Q5kRiZdBYS5SwxbQYwzw==}
 
+  color-blend@4.0.0:
+    resolution: {integrity: sha512-fYODTHhI/NG+B5GnzvuL3kiFrK/UnkUezWFTgEPBTY5V+kpyfAn95Vn9sJeeCX6omrCOdxnqCL3CvH+6sXtIbw==}
+    engines: {node: '>=10.0.0'}
+
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
     engines: {node: '>=7.0.0'}
@@ -15139,6 +15191,10 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  culori@4.0.2:
+    resolution: {integrity: sha512-1+BhOB8ahCn4O0cep0Sh2l9KCOfOdY+BXJnKMHFFzDEouSr/el18QwXEMRlOj9UY5nCeA8UN3a/82rUWRBeyBw==}
+    engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
   cytoscape-cose-bilkent@4.1.0:
     resolution: {integrity: sha512-wgQlVIUJF13Quxiv5e1gstZ08rnZj2XaLHGoFMYXz7SkNfCDOOteKBE6SYRfA9WxxI/iBc3ajfDoc6hb/MRAHQ==}
@@ -18771,6 +18827,10 @@ packages:
   piscina@5.3.2:
     resolution: {integrity: sha512-vv7l/mM7B9WgrhDaudIqv1x6v4LOBRYYmpWGdWushhpbCmVHp11sUB2v4hj1CAeTGXVxuZFz6xOU1RalAiPKfQ==}
     engines: {node: '>=20.x'}
+
+  pixelmatch@8.0.0:
+    resolution: {integrity: sha512-cIqOLfh5k52us715qf3B3+kTOxZv+WDv77HN7xokLScYQGYQHi4m/ynoDIPpvF2LvCyUJGyvzY64i0QCXtzu1g==}
+    hasBin: true
 
   pkce-challenge@5.0.1:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
@@ -27622,6 +27682,8 @@ snapshots:
 
   '@types/css-font-loading-module@0.0.7': {}
 
+  '@types/culori@4.0.1': {}
+
   '@types/d3-array@3.2.2': {}
 
   '@types/d3-axis@3.0.6':
@@ -27820,6 +27882,10 @@ snapshots:
       '@types/npm-registry-fetch': 8.0.9
       '@types/npmlog': 7.0.0
       '@types/ssri': 7.1.5
+
+  '@types/pngjs@6.0.5':
+    dependencies:
+      '@types/node': 26.6.6
 
   '@types/react-dom@19.3.0(@types/react@19.3.0)':
     dependencies:
@@ -30118,6 +30184,8 @@ snapshots:
 
   collapse-white-space@2.1.0: {}
 
+  color-blend@4.0.0: {}
+
   color-convert@2.0.1:
     dependencies:
       color-name: 1.1.4
@@ -30293,6 +30361,8 @@ snapshots:
     optional: true
 
   csstype@3.2.3: {}
+
+  culori@4.0.2: {}
 
   cytoscape-cose-bilkent@4.1.0(cytoscape@3.34.4):
     dependencies:
@@ -34465,6 +34535,10 @@ snapshots:
   piscina@5.3.2:
     optionalDependencies:
       '@napi-rs/nice': 1.1.1
+
+  pixelmatch@8.0.0:
+    dependencies:
+      pngjs: 7.0.0
 
   pkce-challenge@5.0.1: {}
 

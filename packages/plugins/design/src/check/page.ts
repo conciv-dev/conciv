@@ -1,0 +1,41 @@
+import {Context, Effect, Layer, Schema} from 'effect'
+import type {EvlogError} from 'evlog'
+import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
+import {Definition as PageDefinition} from '@conciv/plugin-page/rpc'
+import type * as Session from '@conciv/protocol/schema/session'
+import {designErrors} from '../errors/errors.js'
+import {Measured, ShotsOutput, type MeasureInput, type ShotsInput} from '../model/live.js'
+
+export const MEASURE_OPERATION = 'design.measure'
+export const SHOTS_OPERATION = 'design.shots'
+
+export interface DesignPageShape {
+  readonly settle: (sessionId: Session.Id, timeout: number) => Effect.Effect<{readonly applied: boolean}, EvlogError>
+  readonly measure: (sessionId: Session.Id, input: MeasureInput) => Effect.Effect<Measured, EvlogError>
+  readonly shots: (sessionId: Session.Id, input: ShotsInput) => Effect.Effect<ShotsOutput, EvlogError>
+}
+
+export const DesignPage = Context.Service<DesignPageShape>('@conciv/plugin-design/DesignPage')
+
+export const designPageLayer = (ctx: Pick<PluginContext, 'rpc'>) =>
+  Layer.sync(DesignPage)(() => {
+    const page = ctx.rpc(PageDefinition)
+    const failed = (cause: {readonly message: string}) => designErrors.PAGE({detail: cause.message})
+    type Payload = Parameters<typeof page.operate>[0]['input']
+    const operate = <A, I>(sessionId: Session.Id, name: string, input: Payload, output: Schema.Codec<A, I>) =>
+      Effect.gen(function* () {
+        const value = yield* page.operate({sessionId, name, input, reading: true}).pipe(Effect.mapError(failed))
+        return yield* Schema.decodeUnknownEffect(output)(value).pipe(
+          Effect.mapError((cause) =>
+            designErrors.PAGE({detail: `the page answered ${name} with an unexpected shape: ${cause.message}`}),
+          ),
+        )
+      })
+    const service: DesignPageShape = {
+      settle: (sessionId, timeout) => page['hmr.wait']({sessionId, timeout}).pipe(Effect.mapError(failed)),
+      measure: (sessionId, input) => operate(sessionId, MEASURE_OPERATION, input, Measured),
+      shots: (sessionId, input) =>
+        operate(sessionId, SHOTS_OPERATION, {...input, nodes: input.nodes.map((node) => ({...node}))}, ShotsOutput),
+    }
+    return service
+  })

@@ -59,6 +59,7 @@ catalog:
   '@tanstack/ai-mcp': 1.1.0
 
   '@ark-ui/solid': '^5.40.0'
+  '@blazediff/core': ^1.10.0
   '@bomb.sh/router': ^0.8.0
   '@clack/prompts': '^1.8.1'
   '@effect/platform-node': 4.1.5
@@ -139,7 +140,9 @@ catalog:
   '@tiptap/extension-text': '^3.32.1'
   '@tiptap/pm': '^3.32.1'
   '@turbo/gen': 2.11.10
+  '@types/culori': ^4.0.1
   '@types/node': '^26.6.6'
+  '@types/pngjs': ^6.0.5
   '@types/react': '^19.3.0'
   '@types/react-dom': '^19.3.0'
   '@types/semver': '^7.7.1'
@@ -157,8 +160,10 @@ catalog:
   # held at the version react-grab 0.2.0 uses, one copy; bippy 0.7's main entry imports react
   bippy: 0.6.1
   button-sounds: 1.0.0
+  color-blend: ^4.0.0
   citty: '^0.2.2'
   class-variance-authority: '^0.7.1'
+  culori: ^4.0.2
   defu: 6.1.7
   detect-libc: 1.0.3
   diff: ^9.0.0
@@ -192,6 +197,8 @@ catalog:
   oxlint: 1.90.0
   picomatch: 4.0.7
   piscina: '^5.3.2'
+  pixelmatch: ^8.0.0
+  pngjs: ^7.0.0
   playwright: '^1.64.1'
   playwright-core: '^1.64.1'
   postcss: '^8.5.32'
