@@ -67,7 +67,7 @@ type Step = {
 
 const HARNESS_ID = 'playground'
 
-const TOKENS_PER_SECOND = 54
+const TOKENS_PER_SECOND = 25
 
 const GRABBED = 'Open grabbed element'
 

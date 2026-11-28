@@ -25,7 +25,7 @@ const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
-const PlaygroundSpeed = z.literal([0.1, 0.25, 0.5, 1, 1.5, 2])
+const PlaygroundSpeed = z.literal([0.5, 1, 2])
 
 export type PlaygroundSpeed = z.infer<typeof PlaygroundSpeed>
 

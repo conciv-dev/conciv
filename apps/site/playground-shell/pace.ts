@@ -48,7 +48,7 @@ export type Pace = {
   readonly setSpeed: (speed: number) => void
 }
 
-const BEAT_MS = 450
+const BEAT_MS = 1100
 
 export function createPace(reducedMotion: boolean, hold: Hold): Pace {
   if (reducedMotion) return {beat: hold.wait, speed: () => 1, setSpeed: () => undefined}
