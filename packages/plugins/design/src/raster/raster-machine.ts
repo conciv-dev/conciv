@@ -1,6 +1,8 @@
 export * as RasterMachine from './raster-machine.js'
 import type {Box} from '../model/design.js'
 
+export type Compared = {readonly mismatch: number; readonly mask: Uint8Array}
+
 export type Bitmap = {readonly width: number; readonly height: number; readonly data: Uint8Array}
 
 const MINIMUM_TRIM_SIDE = 2

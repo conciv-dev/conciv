@@ -352,7 +352,7 @@ type ExitMemory = {
   readonly rounds: readonly Round[]
   readonly ids: unknown
   readonly mapping: unknown
-  readonly live: Uint8Array | null
+  readonly live: unknown
   readonly streak: number
 }
 

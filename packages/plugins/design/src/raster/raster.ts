@@ -4,7 +4,7 @@ import type {EvlogError} from 'evlog'
 import pixelmatch from 'pixelmatch'
 import {PNG} from 'pngjs'
 import {causeFrom, designErrors} from '../errors/errors.js'
-import {RasterMachine, type Bitmap} from './raster-machine.js'
+import {RasterMachine, type Bitmap, type Compared} from './raster-machine.js'
 
 export interface PngShape {
   readonly decode: (bytes: Uint8Array) => Effect.Effect<Bitmap, EvlogError>
@@ -32,8 +32,6 @@ export const pngLayer = Layer.succeed(Png)({
       catch: (cause) => designErrors.RASTER({detail: 'the PNG could not be encoded', ...causeFrom(cause)}),
     }),
 })
-
-export type Compared = {readonly mismatch: number; readonly mask: Uint8Array}
 
 export interface PixelDiffShape {
   readonly compare: (a: Bitmap, b: Bitmap) => Effect.Effect<Compared, EvlogError>

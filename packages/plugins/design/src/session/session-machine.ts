@@ -1,6 +1,7 @@
 export * as DesignSessionMachine from './session-machine.js'
 import type {Round} from '../model/check.js'
 import type {IdTree, Mapping} from '../check/id-tree-machine.js'
+import type {Bitmap} from '../raster/raster-machine.js'
 import type {Transition} from '../machine-driver.js'
 
 export type FrameMemory = {
@@ -15,7 +16,7 @@ export type FrameCheck = {
   readonly rounds: readonly Round[]
   readonly ids: IdTree | null
   readonly mapping: Mapping
-  readonly live: Uint8Array | null
+  readonly live: Bitmap | null
   readonly streak: number
 }
 
@@ -134,4 +135,8 @@ export function restartNote(effects: readonly Effect[]): string | null {
   return effects.some((effect) => effect.type === 'restarted')
     ? 'the design changed in Figma since the last check; progress starts again'
     : null
+}
+
+export function frameCheck(state: State, sessionId: string, set: string, frame: string): FrameCheck {
+  return state.sessions[sessionId]?.sets[set]?.checks[frame] ?? EMPTY_CHECK
 }
