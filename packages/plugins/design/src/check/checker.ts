@@ -1,4 +1,4 @@
-import {Clock, Context, Effect, Layer, Schema, Semaphore, SubscriptionRef} from 'effect'
+import {Cache, Clock, Context, Effect, Layer, Schema, Semaphore, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
 import type * as Session from '@conciv/protocol/schema/session'
 import {designErrors} from '../errors/errors.js'
@@ -38,7 +38,10 @@ export const checkerLayer = (input: {readonly session: Driver; readonly rules: T
       const png = yield* Png
       const score = yield* PixelScore
       const masks = yield* PixelMasks
-      const locks = yield* Semaphore.make(1)
+      const locks = yield* Cache.make({
+        capacity: Number.MAX_SAFE_INTEGER,
+        lookup: (_setKey: string) => Semaphore.make(1),
+      })
 
       const opened = (sessionId: Session.Id, frames: readonly string[]) =>
         Effect.gen(function* () {
@@ -126,6 +129,15 @@ export const checkerLayer = (input: {readonly session: Driver; readonly rules: T
       const check = (sessionId: Session.Id, frames: readonly string[]) =>
         Effect.gen(function* () {
           const gate = yield* opened(sessionId, frames)
+          const lock = yield* Cache.get(locks, `${sessionId}/${gate.setKey}`)
+          return yield* checkSet(sessionId, gate).pipe(lock.withPermits(1))
+        })
+
+      const checkSet = (
+        sessionId: Session.Id,
+        gate: Extract<DesignSessionMachine.CheckGate, {readonly type: 'ready'}>,
+      ) =>
+        Effect.gen(function* () {
           yield* session.dispatch({type: 'set.opened', sessionId, setKey: gate.setKey, memory: gate.memory})
           const variants = CheckMachine.variantWidths(gate.frames)
           const outcomes = yield* Effect.forEach(gate.frames, (frame) =>
@@ -137,7 +149,7 @@ export const checkerLayer = (input: {readonly session: Driver; readonly rules: T
             }),
           )
           return {frames: outcomes, routed: CheckMachine.routed(gate.frames)} satisfies CheckOutcome
-        }).pipe(locks.withPermits(1))
+        })
 
       const status = (sessionId: Session.Id, frames: readonly string[]) =>
         Effect.gen(function* () {

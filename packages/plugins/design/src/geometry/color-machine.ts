@@ -1,5 +1,5 @@
 export * as ColorMachine from './color-machine.js'
-import {differenceCiede2000, formatHex, interpolate, parse} from 'culori'
+import {differenceCiede2000, formatHex, formatHex8, interpolate, parse} from 'culori'
 
 const WHITE = '#ffffff'
 
@@ -42,4 +42,10 @@ export function distance(a: string, b: string): number {
 
 export function under(colors: readonly string[]): string {
   return colors.find(opaque) ?? WHITE
+}
+
+export function liveHex(color: string): string {
+  const parsed = parse(color)
+  if (parsed === undefined) return color
+  return parsed.alpha !== undefined && parsed.alpha < 1 ? formatHex8(parsed) : formatHex(parsed)
 }

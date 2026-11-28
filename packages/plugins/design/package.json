@@ -51,6 +51,7 @@
     "@blazediff/core": "catalog:",
     "@conciv/plugin-page": "workspace:^",
     "@conciv/protocol": "workspace:^",
+    "@zumer/snapdom": "catalog:",
     "color-blend": "catalog:",
     "culori": "catalog:",
     "diff": "catalog:",
@@ -61,7 +62,8 @@
     "magic-string": "^1.4.5",
     "oxc-parser": "catalog:",
     "pixelmatch": "catalog:",
-    "pngjs": "catalog:"
+    "pngjs": "catalog:",
+    "postcss-selector-parser": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",

@@ -4,10 +4,14 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import {Definition as PageDefinition} from '@conciv/plugin-page/rpc'
 import type * as Session from '@conciv/protocol/schema/session'
 import {designErrors} from '../errors/errors.js'
-import {Measured, ShotsOutput, type MeasureInput, type ShotsInput} from '../model/live.js'
-
-export const MEASURE_OPERATION = 'design.measure'
-export const SHOTS_OPERATION = 'design.shots'
+import {
+  MEASURE_OPERATION,
+  Measured,
+  SHOTS_OPERATION,
+  ShotsOutput,
+  type MeasureInput,
+  type ShotsInput,
+} from '../model/live.js'
 
 export interface DesignPageShape {
   readonly settle: (sessionId: Session.Id, timeout: number) => Effect.Effect<{readonly applied: boolean}, EvlogError>

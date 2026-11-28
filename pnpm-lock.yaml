@@ -3671,6 +3671,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      '@zumer/snapdom':
+        specifier: 'catalog:'
+        version: 3.3.3
       color-blend:
         specifier: 'catalog:'
         version: 4.0.0
@@ -3704,6 +3707,9 @@ importers:
       pngjs:
         specifier: 'catalog:'
         version: 7.0.0
+      postcss-selector-parser:
+        specifier: 'catalog:'
+        version: 7.1.7
     devDependencies:
       '@conciv/backend-plugin-api':
         specifier: workspace:^

@@ -3,6 +3,10 @@ import {Box} from './design.js'
 
 const Opt = Schema.optional
 
+export const MEASURE_OPERATION = 'design.measure'
+export const SHOTS_OPERATION = 'design.shots'
+export const MIRROR_ATTRIBUTE = 'data-conciv-mirror'
+
 export const Side = Schema.Literals(['top', 'right', 'bottom', 'left'])
 export type Side = typeof Side.Type
 
@@ -76,13 +80,9 @@ const LiveFields = {
   styles: LiveStyles,
 }
 
-export interface Live extends Schema.Struct.Type<typeof LiveFields> {
-  readonly children: ReadonlyArray<Live>
-}
+export type Live = Schema.Struct.Type<typeof LiveFields> & {readonly children: ReadonlyArray<Live>}
 
-interface LiveEncoded extends Schema.Struct.Encoded<typeof LiveFields> {
-  readonly children: ReadonlyArray<LiveEncoded>
-}
+type LiveEncoded = Schema.Struct.Encoded<typeof LiveFields> & {readonly children: ReadonlyArray<LiveEncoded>}
 
 export const Live = Schema.Struct({
   ...LiveFields,
