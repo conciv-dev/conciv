@@ -364,7 +364,7 @@ export function stampModule(input: {
     const placed = disk?.openings[stamp.index]
     const line = placed === undefined ? placeAt(starts, stamp.node.start).line : placeAt(diskStarts, placed.start).line
     const site = `${relativePath}:${line}`
-    magic.appendLeft(insertAt(stamp.node), ` ${SITE_ATTRIBUTE}=${JSON.stringify(site)}`)
+    magic.appendLeft(nameEnd(stamp.node), ` ${SITE_ATTRIBUTE}=${JSON.stringify(site)}`)
     return stampSite({
       magic,
       code,
