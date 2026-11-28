@@ -17,7 +17,7 @@ export async function holdTestClock(): Promise<HeldClock> {
   const context = await Effect.runPromise(Layer.buildWithScope(TestClock.layer(), scope))
   const tick = async (): Promise<void> => {
     await settle()
-    await Effect.runPromise(TestClock.adjust('500 millis').pipe(Effect.provideContext(context)))
+    await Effect.runPromise(TestClock.adjust('50 millis').pipe(Effect.provideContext(context)))
   }
   return {
     layer: Layer.succeedContext(context),
