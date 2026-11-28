@@ -96,6 +96,35 @@ async function shellDirectories(): Promise<{shell: string; carriers: string[]; c
   return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])], chain}
 }
 
+function dynamicImportSources(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(dynamicImportSources)
+  if (typeof node !== 'object' || node === null) return []
+  const own =
+    'type' in node && node.type === 'ImportExpression' && 'source' in node ? literalValue(node.source) : undefined
+  return [...(own === undefined ? [] : [own]), ...Object.values(node).flatMap(dynamicImportSources)]
+}
+
+function literalValue(node: unknown): string | undefined {
+  const parsed = z.object({type: z.literal('Literal'), value: z.string()}).safeParse(node)
+  return parsed.success ? parsed.data.value : undefined
+}
+
+function warmWorkspaceChunks(): Plugin {
+  return {
+    name: 'conciv:test-warm-workspace-chunks',
+    apply: 'serve',
+    async transform(code, id) {
+      if (this.environment.mode !== 'dev' || id.includes('/node_modules/') || !id.endsWith('.js')) return
+      const environment = this.environment
+      const sources = dynamicImportSources(this.parse(code)).filter((source) => source.startsWith('.'))
+      for (const source of sources) {
+        const resolved = await this.resolve(source, id)
+        if (resolved !== null) void environment.warmupRequest(`/@fs${resolved.id}`)
+      }
+    },
+  }
+}
+
 function shellDependencies(): Plugin {
   return {
     name: 'conciv:test-shell-dependencies',
@@ -196,7 +225,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     browsers: BrowserName[],
   ): TestProjectInlineConfiguration => ({
     extends: true,
-    plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
+    plugins: [styles, shellDependencies(), warmWorkspaceChunks(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}},
     test: {
       name,
