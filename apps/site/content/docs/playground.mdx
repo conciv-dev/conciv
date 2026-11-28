@@ -13,7 +13,7 @@ agent CLI. Each one also sits on the page that explains it.
 
 A question about the page, a change, and the agent checking the result.
 
-<Playground page="vite-react" script="intro/first-session" caption="A first session, start to finish." />
+<Playground page="vite-react" script="intro/first-session" />
 
 ### Ask about the page
 
@@ -22,52 +22,50 @@ The agent reads the open page and names the file that renders it. From [Getting 
 <Playground
   page="vite-react"
   script="getting-started/ask-about-page"
-  look="poster"
-  caption="Ask about the page you are on."
 />
 
 ### Send and queue
 
 A message sent while the agent works waits in the queue, then goes next.
 
-<Playground page="vite-react" script="chat/send-and-queue" caption="Send a message, then queue another." />
+<Playground page="vite-react" script="chat/send-and-queue" />
 
 ### Point and change
 
 Pin an element with the crosshair, then ask for a change to it.
 
-<Playground page="vite-react" script="page-control/point-and-change" caption="Point at an element and change it." />
+<Playground page="vite-react" script="page-control/point-and-change" />
 
 ### Allow once
 
 A risky action asks first. Allow once answers it for this call only.
 
-<Playground page="vite-react" script="approvals/allow-once" caption="A permission card, answered with Allow once." />
+<Playground page="vite-react" script="approvals/allow-once" />
 
 ### Run the tests
 
 A test run streams into the Tests tab, then lands as a card in the thread.
 
-<Playground page="vite-react" script="live-tests/run" caption="A live test run." />
+<Playground page="vite-react" script="live-tests/run" />
 
 ### Quick terminal
 
 The hotkey opens the quick terminal, and a command runs in your project.
 
-<Playground page="vite-react" script="quick-terminal/command" caption="A command in the quick terminal." />
+<Playground page="vite-react" script="quick-terminal/command" />
 
 ### Build errors
 
 The agent reads the dev server's build errors and fixes the source.
 
-<Playground page="vite-react" script="dev-server/build-errors" caption="Ask the agent about build errors." />
+<Playground page="vite-react" script="dev-server/build-errors" />
 
 ### Your first plugin's card
 
 A tool call shows the generic card first, then the card your plugin draws. From
 [Build your first plugin](/docs/plugins/first-plugin).
 
-<Playground page="vite-react" script="plugins/first-plugin-card" caption="The generic card, then your card." />
+<Playground page="vite-react" script="plugins/first-plugin-card" />
 
 ### Direct call or code mode
 
@@ -77,20 +75,19 @@ The same tool, called directly and from inside a code-mode script. From
 <Playground
   page="vite-react"
   script="plugins/tool-direct-vs-codemode"
-  caption="A direct call next to a code-mode call."
 />
 
 ### A plugin's permission card
 
 A plugin tool asks for permission, and the card shows its question.
 
-<Playground page="vite-react" script="plugins/permission-card" caption="The permission card a plugin tool raises." />
+<Playground page="vite-react" script="plugins/permission-card" />
 
 ### A panel tab
 
 A plugin adds its own tab to the panel.
 
-<Playground page="vite-react" script="plugins/panel-tab" caption="A plugin's tab in the panel." />
+<Playground page="vite-react" script="plugins/panel-tab" />
 
 ## Local development
 
@@ -146,7 +143,7 @@ export default {
 Add it to `playground-scripts.ts`, then put it on a page:
 
 ```mdx title="content/docs/usage/chat.mdx"
-<Playground page="vite-react" script="chat/hello" caption="Say hello." />
+<Playground page="vite-react" script="chat/hello" />
 ```
 
 A few things to notice:

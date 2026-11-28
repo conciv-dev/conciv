@@ -1,8 +1,8 @@
 import type {ReactNode} from 'react'
 
-export const STAGE_WIDTH = 1040
+const STAGE_WIDTH = 1040
 
-export const STAGE_HEIGHT = 640
+const STAGE_HEIGHT = 640
 
 function fitStage(element: HTMLDivElement | null) {
   if (element === null) return

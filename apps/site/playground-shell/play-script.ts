@@ -50,6 +50,7 @@ export type PlaygroundEngineOptions = {
 export type PlaygroundEngine = {
   readonly apiBase: string
   readonly connection: EngineConnection
+  readonly ready: Promise<void>
   readonly play: () => Promise<void>
   readonly hold: () => void
   readonly resume: () => void
@@ -191,11 +192,8 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
   const sharedStream = Promise.withResolvers<void>()
-  const drive = createDrive(
-    (type, data) => engine.emit(type, data),
-    options.widgetRoot,
-    Promise.all([options.driveStarted, sharedStream.promise]),
-  )
+  const ready = Promise.all([options.driveStarted, sharedStream.promise]).then(() => undefined)
+  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready)
   const state: {steps: Step[]; current: Step | undefined; gated: boolean; run: AbortSignal} = {
     steps: [],
     current: undefined,
@@ -301,6 +299,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     const run = new AbortController()
     state.run = AbortSignal.any([signal, run.signal])
     state.steps = turn === undefined ? steps(UNSCRIPTED) : steps(turn, index)
+    if (index !== undefined) report(index, stepAt(index))
     arm()
     return {
       runId: sent.data.runId,
@@ -341,7 +340,6 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await performSteps(turn.before)
     if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
-    report(index, stepAt(index))
     await pace.beat(signal)
     if (signal.aborted) return
     await drive.send(turn.prompt, signal)
@@ -361,6 +359,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   return {
     apiBase: engine.apiBase,
     connection: {...engine.connection, link},
+    ready,
     play,
     hold: hold.hold,
     resume: hold.resume,
