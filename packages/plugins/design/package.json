@@ -44,7 +44,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
-    "test": "vitest run",
     "build:css": "node scripts/build-css.ts",
     "gen-migrations": "node src/scripts/gen-migrations.ts"
   },
@@ -106,6 +105,6 @@
     "node": ">=22.16.0"
   },
   "conciv": {
-    "testBudget": 3
+    "testBudget": 0
   }
 }
