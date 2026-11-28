@@ -328,17 +328,29 @@ const ExecuteResultSchema = z.object({
   files: z.array(ChatContentPartSchema).optional(),
 })
 
-export function codeModeTools(
-  driver: IsolateDriver,
-  tools: readonly ChatTool[],
-  search: ((input: unknown) => Promise<unknown>) | null,
-  shapeResult: (value: unknown) => unknown,
-  debug: DebugConfig,
-  tracer: Tracer | undefined,
-  ids: Maker,
+export type CodeModeToolsInput = {
+  driver: IsolateDriver
+  tools: readonly ChatTool[]
+  search: ((input: unknown) => Promise<unknown>) | null
+  shapeResult: (value: unknown) => unknown
+  debug: DebugConfig
+  tracer: Tracer | undefined
+  ids: Maker
+  timeoutMs?: number
+  job?: CodeModeJobBinding | null
+}
+
+export function codeModeTools({
+  driver,
+  tools,
+  search,
+  shapeResult,
+  debug,
+  tracer,
+  ids,
   timeoutMs = CODE_MODE_TIMEOUT_MS,
-  job: CodeModeJobBinding | null = null,
-): CodeModeTools | null {
+  job = null,
+}: CodeModeToolsInput): CodeModeTools | null {
   const serverTools = tools.filter(isServerTool).map(convertedSchemas)
   if (serverTools.length === 0) return null
   const secrets = new Map<string, string>()

@@ -132,6 +132,8 @@ type TabOwner = {
   rpc: EngineClient
 }
 
+type ReportedJobsInput = {rpc: EngineClient; entry: TabEntry; owed: string[]; signal: AbortSignal; waitMs?: number}
+
 type OwnerLookup = {owner: TabOwner; failure: null} | {owner: null; failure: string}
 
 type TabEntry = {owner: Promise<TabOwner> | null; greeted: boolean; jobs: string[]}
@@ -297,7 +299,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const owner = await entry.owner?.catch(() => null)
     if (owner === undefined || owner === null) return executed.reply
     const started = await startedJobs(owner.rpc, tab, executed.value?.calls ?? [], signal)
-    const finished = await reportedJobs(owner.rpc, entry, [...entry.jobs, ...started], signal)
+    const finished = await reportedJobs({rpc: owner.rpc, entry, owed: [...entry.jobs, ...started], signal})
     const reply = withFinished(executed.reply, finished)
     const running = started.filter((id) => entry.jobs.includes(id))
     if (running.length === 0 || !TasksCapableSchema.safeParse(envelope).success) return reply
@@ -348,13 +350,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     )
   }
 
-  async function reportedJobs(
-    rpc: EngineClient,
-    entry: TabEntry,
-    owed: string[],
-    signal: AbortSignal,
-    waitMs = 0,
-  ): Promise<Waited[]> {
+  async function reportedJobs({rpc, entry, owed, signal, waitMs = 0}: ReportedJobsInput): Promise<Waited[]> {
     entry.jobs = owed
     if (owed.length === 0 || signal.aborted) return []
     const deadline = AbortSignal.any([signal, AbortSignal.timeout(waitMs + ENGINE_READ_MS)])
@@ -426,7 +422,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const entry = ensureEntry(tab)
     const owner = await entry.owner?.catch(() => null)
     if (owner === undefined || owner === null) return discovered.reply
-    return withFinished(discovered.reply, await reportedJobs(owner.rpc, entry, entry.jobs, signal))
+    return withFinished(discovered.reply, await reportedJobs({rpc: owner.rpc, entry, owed: entry.jobs, signal}))
   }
 
   async function waitJobsCall(
@@ -447,7 +443,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       },
     )
     if (found.owner === null) return failed(found.failure)
-    const finished = await reportedJobs(found.owner.rpc, entry, entry.jobs, signal, WAIT_JOBS_MS)
+    const finished = await reportedJobs({rpc: found.owner.rpc, entry, owed: entry.jobs, signal, waitMs: WAIT_JOBS_MS})
     if (entry.owner === null && !retried) return waitJobsCall(input, signal, true)
     const running = entry.jobs.length === 0 ? [] : [{type: 'text' as const, text: stillRunningText(entry.jobs)}]
     return {content: [...finished.flatMap(jobParts), ...running]}

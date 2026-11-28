@@ -874,17 +874,16 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       const coded =
         coding === null
           ? null
-          : codeModeTools(
-              coding,
-              tools.codeMode,
-              tools.search,
-              config.codeModeResult,
+          : codeModeTools({
+              driver: coding,
+              tools: tools.codeMode,
+              search: tools.search,
+              shapeResult: config.codeModeResult,
               debug,
               tracer,
-              config.ids,
-              undefined,
-              {run: config.codeModeJob, sessionID: SessionId.parse(turn.threadId)},
-            )
+              ids: config.ids,
+              job: {run: config.codeModeJob, sessionID: SessionId.parse(turn.threadId)},
+            })
       return {
         tools: [...(coded?.tools ?? []), ...tools.direct],
         preface: coded?.preface ?? null,
@@ -985,15 +984,15 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       ),
     codeRunner: (codeMode, search) => {
       if (driver === null) return null
-      const coded = codeModeTools(
-        tracedDriver(driver, tracer),
-        codeMode,
+      const coded = codeModeTools({
+        driver: tracedDriver(driver, tracer),
+        tools: codeMode,
         search,
-        (value) => value,
+        shapeResult: (value) => value,
         debug,
         tracer,
-        config.ids,
-      )
+        ids: config.ids,
+      })
       if (coded === null) return null
       const execute = coded.execute.execute
       if (!execute) return null
