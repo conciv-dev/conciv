@@ -1,6 +1,6 @@
 'use client'
 
-import {Timer} from 'lucide-react'
+import {Info, Timer} from 'lucide-react'
 import type {ReactNode} from 'react'
 import {Badge} from '@/components/ui/badge'
 import {cn} from '@/lib/utils'
@@ -14,14 +14,16 @@ const STAGES: readonly Stage[] = [
   {label: 'the script runs', hint: 'external_page_*', detail: 'the turn waits for its result'},
   {label: '10 s pass', hint: 'still running', detail: 'the script becomes a background job'},
   {label: 'the chat goes on', hint: 'you keep talking', detail: 'the agent answers, the job runs on'},
-  {label: 'the result arrives', hint: '<codemode>', detail: 'the agent reads it in this session'},
+  {label: 'the result arrives', hint: 'a notice', detail: 'the agent reads it in this session'},
 ]
 
 const PROGRAM = [
-  "const next = {selector: '.next'}",
-  'for (let page = 1; page < 6; page++)',
-  '  await external_page_click(next)',
-  "return external_page_text({selector: 'table'})",
+  'let refunds = 0',
+  'for (let page = 1; page <= 6; page++) {',
+  "  if (page > 1) await external_page_click({selector: '.next'})",
+  "  refunds += (await external_page_query({selector: '.refund'})).count",
+  '}',
+  'return refunds',
 ]
 
 const WRITES = 0
@@ -179,13 +181,13 @@ function CodeCard({phase, lines}: {phase: number; lines: number}) {
           {BADGES[Math.max(phase, 0)]}
         </Badge>
       </div>
-      <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed">
+      <pre className="font-mono text-[10px] leading-relaxed whitespace-pre-wrap sm:text-[11px]">
         <code>
           {PROGRAM.map((line, index) => (
             <span
               key={line}
               className={cn(
-                'block transition-all duration-400',
+                'block ps-[4ch] -indent-[4ch] transition-all duration-400',
                 lines > index ? 'translate-x-0 opacity-100' : '-translate-x-2 opacity-0',
               )}
             >
@@ -215,11 +217,17 @@ function ChatPane({phase, lines}: {phase: number; lines: number}) {
           <Message from="you">While that runs: what does the Refund button do?</Message>
           <Message from="agent">It opens the refund dialog for the selected order.</Message>
         </Shown>
-        <Shown
-          when={phase >= ARRIVES}
-          className="flex flex-col gap-1.5 rounded-lg border border-dashed border-primary/40 px-3 py-2"
-        >
-          <span className={cn(MONO, 'text-primary')}>{'<codemode id="cm_1" state="completed">'}</span>
+        <Shown when={phase >= ARRIVES} className="flex flex-col gap-2.5">
+          <div
+            role="note"
+            aria-label="Code Mode script"
+            className="flex items-center gap-2.5 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+          >
+            <span className="inline-flex items-center gap-1.25 text-[11px] font-medium tracking-[0.06em] uppercase">
+              <Info aria-hidden="true" className="size-3" />
+              Code Mode script
+            </span>
+          </div>
           <Message from="agent">14 orders on the six pages were refunded.</Message>
         </Shown>
       </div>

@@ -121,7 +121,7 @@ export function DemoFrame({
           aria-live="polite"
           className={cn(
             LABEL,
-            'truncate transition-colors duration-300',
+            'truncate transition-colors duration-300 max-sm:hidden',
             done ? 'text-primary' : 'text-muted-foreground',
           )}
         >
