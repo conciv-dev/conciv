@@ -44,6 +44,8 @@ import {
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
 import {createWarmSession} from '../app/warm-session.js'
+import {createAttention} from '../app/attention.js'
+import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
@@ -74,6 +76,22 @@ function setShutter(router: AnyRouter, open: boolean): Promise<void> {
     search: (prev: Record<string, unknown>) => ({...prev, open: value}),
     replace: true,
   })
+}
+
+function openPanelOn(
+  router: AnyRouter,
+  input: {waitingOn: string | undefined; onPanel: boolean; warm: string | undefined; replace: boolean},
+): void {
+  if (input.waitingOn === undefined && input.onPanel) {
+    void setShutter(router, true)
+    return
+  }
+  const sessionId = input.waitingOn ?? input.warm
+  if (sessionId) {
+    void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
+    return
+  }
+  void router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
 }
 
 const OPEN_DISMISSABLE_LAYER_SELECTOR = '[data-scope]:not([data-scope="tabs"])[data-part="content"][data-state="open"]'
@@ -168,6 +186,8 @@ function AppRoot() {
     data: app.data,
     liveSessions,
     warmSession: warm,
+    activeSession,
+    attention: createAttention(),
     queryClient: app.queryClient,
     announce,
     layers,
@@ -287,6 +307,12 @@ function RootChrome(props: {
     if (activity === 'unmounted') return activeRowRunning()
     return activity === 'running'
   }
+  const waiting = followCoreAttention({
+    liveSessions,
+    active: () => props.activeSession(),
+    panelOpen,
+    working,
+  })
 
   let rootEl: HTMLDivElement | undefined
   let fabEl: HTMLButtonElement | undefined
@@ -312,21 +338,12 @@ function RootChrome(props: {
       void router.navigate({to: '/', search: {open: true}, replace: Boolean(quickMatch())})
       return
     }
-    if (panelMatch() || connectMatch()) {
-      void setShutter(router, true)
-      return
-    }
-    const sessionId = warm.sessionId()
-    if (sessionId) {
-      void router.navigate({
-        to: '/panel/$sessionId',
-        params: {sessionId},
-        search: {open: true},
-        replace: Boolean(quickMatch()),
-      })
-      return
-    }
-    void router.navigate({to: '/panel/latest', search: {open: true}, replace: Boolean(quickMatch())})
+    openPanelOn(router, {
+      waitingOn: waiting().at(-1)?.sessionId,
+      onPanel: Boolean(panelMatch() || connectMatch()),
+      warm: warm.sessionId(),
+      replace: Boolean(quickMatch()),
+    })
   }
   const closePanel = (restoreFocus = true) => {
     if (settings.surface === 'dock') return
@@ -511,7 +528,7 @@ function RootChrome(props: {
           suppressed={suppressed}
           fab={props.fab}
           locked={() => locked() && !panelOpen()}
-          waiting={() => liveSessions.waitingIn(props.activeSession()) && !panelOpen()}
+          waiting={waiting}
           onToggle={togglePanel}
         />
       </Show>

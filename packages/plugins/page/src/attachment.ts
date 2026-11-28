@@ -1,12 +1,12 @@
 import {Effect, Exit, FiberMap, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
-import type {BaseContext, MountedSession} from '@conciv/frontend-plugin-api'
+import type {AttachedSession, BaseContext} from '@conciv/frontend-plugin-api'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
 import {Command, Control, Definition, Outcome} from './rpc.js'
 import type {PageOperations} from './operations.js'
 
 export type Answering = {
-  readonly session: MountedSession
+  readonly session: AttachedSession
   readonly operations: PageOperations
   readonly registered: () => readonly PageOperation[]
   readonly log: BaseContext['log']
