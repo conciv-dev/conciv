@@ -55,7 +55,7 @@ import {
   type PluginDialogEvent,
 } from './dialog-machine'
 import {PluginArea} from './plugin-area'
-import {PluginPending} from './plugin-pending'
+import {PluginLoader} from './plugin-loader'
 import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
 import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
 import {
@@ -402,7 +402,7 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
                     }}
                   >
                     <PluginContext.Provider value={context}>
-                      <Suspense fallback={<PluginPending />}>{untrack(() => render(handle))}</Suspense>
+                      <Suspense fallback={<PluginLoader />}>{untrack(() => render(handle))}</Suspense>
                     </PluginContext.Provider>
                   </ErrorBoundary>
                 </PluginArea>

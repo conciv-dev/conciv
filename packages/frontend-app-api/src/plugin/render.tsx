@@ -38,7 +38,7 @@ import {createLinkCheck} from './link-check'
 import {createStyleSheet} from '../lib/style-sheet'
 import {fenceSelector} from '../lib/plugin-fence'
 import {PluginArea} from './plugin-area'
-import {PluginPending} from './plugin-pending'
+import {PluginLoader} from './plugin-loader'
 import {widgetPluginErrors} from '@conciv/errors'
 
 export function Contribution(props: {
@@ -65,7 +65,7 @@ export function Contribution(props: {
             }}
           >
             <PluginContext.Provider value={context}>
-              <Suspense fallback={<PluginPending />}>{untrack(props.children)}</Suspense>
+              <Suspense fallback={<PluginLoader />}>{untrack(props.children)}</Suspense>
             </PluginContext.Provider>
           </ErrorBoundary>
         </PluginArea>

@@ -12,7 +12,7 @@ import {Button, LIST_PANEL_GROUP_LABEL, Menu, Popover, usePopover} from '@conciv
 import {Icon} from '@conciv/ui-kit-chat'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
-import {PluginPending} from '@internal/frontend-app-api/plugin/plugin-pending'
+import {PluginLoader} from '@internal/frontend-app-api/plugin/plugin-loader'
 import {Badge} from '../settings/settings-ui'
 
 const TONE: Record<ComposerPillTone, string> = {
@@ -154,7 +154,7 @@ function MenuPill(props: {
             <span dir="auto">{props.view.title ?? props.view.label}</span>
           </Popover.Title>
           <div class={PANEL_BODY}>
-            <Suspense fallback={<PluginPending />}>
+            <Suspense fallback={<PluginLoader />}>
               {untrack(() =>
                 props.menu({
                   get session() {
