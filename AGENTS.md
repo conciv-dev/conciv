@@ -386,7 +386,8 @@ maintainer's yes.
   3. Merging that version PR triggers `pnpm release` in CI: `turbo run build publint attw`, then
      `changeset publish` to npm with provenance.
   4. Every Release run first runs `pnpm conciv-publish unpublished` and, when npm lacks this checkout's
-     version of any published package, `pnpm release`, even with changesets pending. So a version PR
+     version of any published package, `pnpm release` and then pushes the new git tags through the GitHub API,
+     even with changesets pending. So a version PR
      merged while more changesets land still publishes; there is no need to hold merges for a release.
      Release runs queue and are never cancelled mid-publish.
 - All `@conciv/*` share ONE version: `.changeset/config.json` sets `fixed: [["@conciv/*"]]`, so a single

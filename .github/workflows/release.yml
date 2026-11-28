@@ -81,17 +81,42 @@ jobs:
       # some pending it only (re)opens the version PR. So publish first whatever npm lacks
       # of this checkout's versions: a version PR merged while more changesets landed still
       # ships. `unpublished` exits 1 when npm lacks a version (or cannot be read), and
-      # `pnpm release` then publishes every package whose version npm lacks. Same env as
-      # the action's publish below.
+      # `pnpm release` then publishes every package whose version npm lacks and tags it.
+      # Same env as the action's publish below.
       - name: Publish versions npm lacks
+        id: catch-up
         run: |
-          if ! pnpm conciv-publish unpublished; then
-            pnpm release
+          if pnpm conciv-publish unpublished; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          pnpm release
+          echo "published=true" >> "$GITHUB_OUTPUT"
         env:
           NPM_CONFIG_PROVENANCE: 'true' # npm CLI
           PNPM_CONFIG_PROVENANCE: 'true' # pnpm 11 reads pnpm_config_* prefix
           NPM_TOKEN: '' # empty -> npm CLI uses OIDC (.npmrc from registry-url)
+      # `changeset publish` above tagged each version it published, locally, on HEAD (the
+      # checkout fetches no tags, so every tag on HEAD is one it made). Push them the way
+      # changesets/action does, as refs through the GitHub API with the job token
+      # (contents: write), so no git credential is ever written to disk. The token lives in
+      # this step only, not in the publish step that runs build scripts. A tag that already
+      # exists on GitHub is left as it is.
+      - name: Push the tags of the versions published above
+        if: steps.catch-up.outputs.published == 'true'
+        run: |
+          sha=$(git rev-parse HEAD)
+          for tag in $(git tag --points-at HEAD); do
+            if gh api "repos/$REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo "$tag already on GitHub"
+              continue
+            fi
+            gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" >/dev/null
+            echo "pushed $tag"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
       # changesets/action v2 pairs with @changesets/cli v3. push-with-git-cli stays at its
       # false default: the version commit/tags go through the GitHub API, so they come back
       # GPG-signed and attributed to the token's identity, and this job never needs a
