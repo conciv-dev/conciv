@@ -1,5 +1,5 @@
-import {useImperativeHandle, type ComponentProps, type ReactNode, type Ref} from 'react'
-import {m, useAnimate} from 'motion/react'
+import {useId, useImperativeHandle, type ComponentProps, type ReactNode, type Ref} from 'react'
+import {m, useAnimate, useReducedMotion} from 'motion/react'
 import type {AnimatedIconHandle} from './types'
 
 type Animate = ReturnType<typeof useAnimate>[1]
@@ -33,5 +33,32 @@ export function AnimatedSvg({ref, start, stop, children, ...svgProps}: AnimatedS
     >
       {children}
     </m.svg>
+  )
+}
+
+type FillIconProps = IconProps & {d: string; fillClassName: string; strokeWidth?: number}
+
+export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIconProps) {
+  const clipId = useId()
+  const reduced = useReducedMotion()
+  return (
+    <AnimatedSvg
+      {...props}
+      strokeWidth={strokeWidth}
+      start={(animate) => {
+        animate('.icon-fill-clip', {attrY: 0}, reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut'})
+      }}
+      stop={(animate) => {
+        animate('.icon-fill-clip', {attrY: 24}, reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn'})
+      }}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect className="icon-fill-clip" x={-2} y={24} width={28} height={28} />
+        </clipPath>
+      </defs>
+      <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
+      <path d={d} />
+    </AnimatedSvg>
   )
 }
