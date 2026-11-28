@@ -22,6 +22,7 @@ export type PluginEvent = {
 export type ToolReply = {
   readonly kind: 'tool'
   readonly name: string
+  readonly step: string
   readonly input: Readonly<Record<string, unknown>>
   readonly result: unknown
   readonly mode?: 'direct' | 'code'
@@ -50,7 +51,17 @@ export type Turn = {
 export type PlaygroundProgress = {
   readonly turn: number
   readonly turns: number
+  readonly step: number
+  readonly steps: number
   readonly ended: boolean
+}
+
+export type PlaygroundStep = {
+  readonly kind: 'prompt' | 'tool' | 'reply'
+  readonly turn: number
+  readonly reply?: number
+  readonly label: string
+  readonly detail: string
 }
 
 export type PlaygroundPluginId = 'test-runner' | 'project-version' | 'shelf'
@@ -71,3 +82,26 @@ export type PlaygroundScript = {
 }
 
 export const INITIAL_PAGE: PageState = {heading: 'Get started', button: 'Count is', count: 0}
+
+const DETAIL_LENGTH = 72
+
+function shortDetail(text: string): string {
+  const line = text.replaceAll(/\s+/g, ' ').trim()
+  return line.length > DETAIL_LENGTH ? `${line.slice(0, DETAIL_LENGTH - 1)}…` : line
+}
+
+function replySteps(turn: Turn, index: number): PlaygroundStep[] {
+  return turn.replies.flatMap((reply, position): PlaygroundStep[] => {
+    if (reply.kind === 'tool')
+      return [{kind: 'tool', turn: index, reply: position, label: reply.step, detail: reply.ask?.title ?? ''}]
+    if (position !== turn.replies.length - 1) return []
+    return [{kind: 'reply', turn: index, reply: position, label: 'Replies', detail: shortDetail(reply.text)}]
+  })
+}
+
+export function playgroundSteps(script: PlaygroundScript): readonly PlaygroundStep[] {
+  return script.turns.flatMap((turn, index): PlaygroundStep[] => [
+    {kind: 'prompt', turn: index, label: 'You ask', detail: shortDetail(turn.prompt)},
+    ...replySteps(turn, index),
+  ])
+}

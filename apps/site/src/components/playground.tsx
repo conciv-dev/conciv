@@ -1,7 +1,7 @@
 'use client'
 
 import {useCallback, useRef, useState, type CSSProperties} from 'react'
-import {Play} from 'lucide-react'
+import {Play, SquareTerminal} from 'lucide-react'
 import {useSound} from '@/lib/sounds'
 import {cn} from '@/lib/utils'
 import {
@@ -11,10 +11,13 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
-import type {PlaygroundProgress} from '@/playground/script'
-import {PlaygroundReport, playgroundCommand, type PlaygroundSpeed} from '@/playground/shell-api'
+import {playgroundSteps, type PlaygroundProgress, type PlaygroundStep} from '@/playground/script'
+import {playgroundCommand, type PlaygroundSpeed} from '@/playground/shell-api'
 import {Button} from './ui/button'
-import {PlaygroundBar} from './playground-bar'
+import {DemoFrame} from './demo-frame'
+import {PlaygroundSpeedSlider} from './playground-speed'
+import {followPlayground} from './follow-playground'
+import {startInView} from '@/lib/use-timed-sequence'
 import {PanelStill} from './playground-still'
 
 const FRAME_HEIGHT = 750
@@ -80,6 +83,47 @@ function Still(props: {
   )
 }
 
+type PlaygroundState = {
+  readonly live: boolean
+  readonly paused: boolean
+  readonly progress: PlaygroundProgress | undefined
+}
+
+function describeProgress({live, paused, progress}: PlaygroundState): string {
+  if (!live || progress === undefined) return 'Starting'
+  if (progress.ended) return 'Done'
+  return paused ? 'Paused' : 'Playing'
+}
+
+function countReached(inTurn: readonly {index: number}[], progress: PlaygroundProgress | undefined): number {
+  if (progress === undefined) return 0
+  if (progress.ended) return inTurn.length
+  return inTurn.filter(({index}) => index <= progress.step).length
+}
+
+function turnStages(steps: readonly PlaygroundStep[], progress: PlaygroundProgress | undefined) {
+  const turn = (progress?.turn ?? 1) - 1
+  const inTurn = steps.flatMap((step, index) => (step.turn === turn ? [{step, index}] : []))
+  return {
+    labels: inTurn.map(({step}) => step.label),
+    reached: countReached(inTurn, progress),
+    prompt: inTurn[0]?.step.detail ?? '',
+  }
+}
+
+function readFrame(script: PlaygroundScriptId, state: PlaygroundState) {
+  const progress = state.live ? state.progress : undefined
+  const stages = turnStages(playgroundSteps(playgroundScripts[script]), progress)
+  return {
+    status: describeProgress(state),
+    done: progress?.ended === true,
+    started: progress !== undefined && !progress.ended,
+    counter: progress === undefined ? undefined : {label: 'turn', current: progress.turn, total: progress.turns},
+    stages,
+    caption: stages.prompt === '' ? undefined : `“${stages.prompt}”`,
+  }
+}
+
 export function Playground(props: {page: string; script: string; caption?: string; look?: 'frame' | 'poster'}) {
   const {page, script} = readPlayground(props.page, props.script)
   const [chosen, setChosen] = useState<'play' | 'stop' | undefined>(undefined)
@@ -90,77 +134,78 @@ export function Playground(props: {page: string; script: string; caption?: strin
   const frame = useRef<HTMLIFrameElement | null>(null)
   const chosenSpeed = useRef<PlaygroundSpeed>(1)
   const live = chosen === 'play'
-  const claim = useCallback((element: HTMLIFrameElement | null) => {
-    if (element === null) return
-    frame.current = element
-    const listening = new AbortController()
-    window.addEventListener(
-      'message',
-      (event: MessageEvent<unknown>) => {
-        if (event.source !== element.contentWindow || event.origin !== location.origin) return
-        const report = PlaygroundReport.safeParse(event.data)
-        if (!report.success) return
-        setProgress(report.data.progress)
-        element.contentWindow?.postMessage(
-          playgroundCommand({command: 'speed', speed: chosenSpeed.current}),
-          location.origin,
-        )
-      },
-      {signal: listening.signal},
-    )
-    return () => {
-      listening.abort()
-      frame.current = null
-    }
-  }, [])
-  const command = (name: 'hold' | 'resume'): void => {
-    frame.current?.contentWindow?.postMessage(playgroundCommand({command: name}), location.origin)
-    setPaused(name === 'hold')
-  }
-  const changeSpeed = (next: PlaygroundSpeed): void => {
-    chosenSpeed.current = next
-    setSpeed(next)
-    frame.current?.contentWindow?.postMessage(playgroundCommand({command: 'speed', speed: next}), location.origin)
-  }
+  const view = readFrame(script, {live, paused, progress})
   const reset = (): void => {
     setPaused(false)
     setProgress(undefined)
   }
-  const restart = (): void => {
+  const play = (): void => {
     reset()
+    setChosen('play')
     setRun((current) => current + 1)
+  }
+  const observe = useCallback(
+    (element: HTMLElement | null) => {
+      if (element === null) return
+      return startInView(element, () => setChosen((current) => current ?? 'play'))
+    },
+    [setChosen],
+  )
+  const claim = useCallback(
+    (element: HTMLIFrameElement | null) => {
+      if (element === null) return
+      frame.current = element
+      const stop = followPlayground(element, {
+        speed: () => chosenSpeed.current,
+        onProgress: setProgress,
+        onLoop: () => {
+          setPaused(false)
+          setProgress(undefined)
+          setRun((current) => current + 1)
+        },
+      })
+      return () => {
+        stop()
+        frame.current = null
+      }
+    },
+    [setPaused, setProgress, setRun],
+  )
+  const send = (instruction: Parameters<typeof playgroundCommand>[0]): void => {
+    frame.current?.contentWindow?.postMessage(playgroundCommand(instruction), location.origin)
+  }
+  const toggle = (): void => {
+    send({command: paused ? 'resume' : 'hold'})
+    setPaused(!paused)
+  }
+  const changeSpeed = (next: PlaygroundSpeed): void => {
+    chosenSpeed.current = next
+    setSpeed(next)
+    send({command: 'speed', speed: next})
   }
   const title = playgroundScripts[script].title
   return (
-    <figure className="@container not-prose my-6 flex flex-col gap-2 xl:docs-breakout">
-      <div className="overflow-hidden rounded-xl border bg-fd-card">
-        <PlaygroundBar
-          title={title}
-          controls={
-            live
-              ? {
-                  progress,
-                  paused,
-                  speed,
-                  onSpeed: changeSpeed,
-                  onPause: () => command('hold'),
-                  onResume: () => command('resume'),
-                  onRestart: restart,
-                  onTranscript: () => {
-                    reset()
-                    setChosen('stop')
-                  },
-                }
-              : undefined
-          }
-        />
+    <div className="@container not-prose my-6 flex flex-col gap-2 xl:docs-breakout">
+      <DemoFrame
+        title={title}
+        icon={SquareTerminal}
+        status={view.status}
+        done={view.done}
+        observe={observe}
+        sequence={{paused, started: view.started, toggle, restart: play}}
+        counter={view.counter}
+        actions={<PlaygroundSpeedSlider speed={speed} onSpeed={changeSpeed} />}
+        stages={view.stages.labels}
+        stage={view.stages.reached}
+        caption={view.caption}
+        className="my-0"
+      >
         {live ? (
           <iframe
             key={run}
             ref={claim}
             title={title}
             src={`/playground/${page}/${script}`}
-            loading="lazy"
             className="block w-full border-0"
             style={{height: FRAME_HEIGHT - BAR_HEIGHT}}
           />
@@ -170,16 +215,11 @@ export function Playground(props: {page: string; script: string; caption?: strin
             title={title}
             height={FRAME_HEIGHT - BAR_HEIGHT}
             poster={props.look === 'poster'}
-            onPlay={() => {
-              reset()
-              setChosen('play')
-            }}
+            onPlay={play}
           />
         )}
-      </div>
-      {props.caption === undefined ? null : (
-        <figcaption className="text-sm text-fd-muted-foreground">{props.caption}</figcaption>
-      )}
-    </figure>
+      </DemoFrame>
+      {props.caption === undefined ? null : <p className="text-sm text-muted-foreground">{props.caption}</p>}
+    </div>
   )
 }

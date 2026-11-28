@@ -12,6 +12,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the heading',
           input: {selector: 'h1', text: 'Hello conciv'},
           result: {ok: true},
           page: {heading: 'Hello conciv'},
@@ -26,6 +27,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the counter',
           input: {selector: 'button.counter', text: 'Clicks 0'},
           result: {ok: true},
           page: {button: 'Clicks'},

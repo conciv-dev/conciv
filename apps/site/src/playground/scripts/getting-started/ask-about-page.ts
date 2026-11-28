@@ -8,10 +8,17 @@ export default {
     {
       prompt: 'What does the button on this page do?',
       replies: [
-        {kind: 'tool', name: 'page_text', input: {selector: 'button'}, result: {text: 'Count is 0'}},
+        {
+          kind: 'tool',
+          name: 'page_text',
+          step: 'Reads the button',
+          input: {selector: 'button'},
+          result: {text: 'Count is 0'},
+        },
         {
           kind: 'tool',
           name: 'page_find',
+          step: 'Finds the component',
           input: {name: 'App'},
           result: {matches: [{name: 'App', file: 'src/App.tsx', line: 7}]},
         },

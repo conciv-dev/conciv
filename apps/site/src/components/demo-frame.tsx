@@ -13,7 +13,7 @@ import {
 import {Button} from '@/components/ui/button'
 import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 import {cn} from '@/lib/utils'
-import type {TimedSequence} from '@/lib/use-timed-sequence'
+import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
 
@@ -22,9 +22,11 @@ type DemoFrameProps = {
   readonly icon: LucideIcon
   readonly status: string
   readonly done: boolean
-  readonly sequence: TimedSequence
+  readonly sequence: SequenceControls
   readonly observe: (element: HTMLElement | null) => (() => void) | undefined
-  readonly counter?: {readonly current: number; readonly total: number}
+  readonly counter?: {readonly current: number; readonly total: number; readonly label?: string}
+  readonly actions?: ReactNode
+  readonly className?: string
   readonly stages?: readonly string[]
   readonly stage?: number
   readonly caption?: ReactNode
@@ -44,7 +46,7 @@ function DemoStages({stages, stage}: {stages: readonly string[]; stage: number})
             reached && index === stages.length - 1 && 'text-primary',
           )
           return (
-            <Fragment key={label}>
+            <Fragment key={index}>
               {index > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem>
                 {stage === index + 1 ? (
@@ -98,10 +100,18 @@ export function DemoFrame({
   stages,
   stage = 0,
   caption,
+  actions,
+  className,
   children,
 }: DemoFrameProps) {
   return (
-    <Card ref={observe} size="sm" role="figure" aria-label={title} className="not-prose my-8 gap-0 py-0">
+    <Card
+      ref={observe}
+      size="sm"
+      role="figure"
+      aria-label={title}
+      className={cn('not-prose my-8 gap-0 py-0', className)}
+    >
       <CardHeader className="flex items-center gap-2 border-b py-2">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
         <CardTitle className="shrink-0">{title}</CardTitle>
@@ -118,9 +128,11 @@ export function DemoFrame({
         <CardAction className="ms-auto flex items-center gap-1 self-center">
           {counter !== undefined && (
             <Badge variant="outline" className="me-1 tabular-nums max-sm:hidden">
+              {counter.label === undefined ? '' : `${counter.label} `}
               {counter.current} / {counter.total}
             </Badge>
           )}
+          {actions}
           <Button
             variant="ghost"
             size="icon-xs"
@@ -146,7 +158,7 @@ export function DemoFrame({
         <CardFooter className="gap-3 py-2.5">
           <DemoStages stages={stages} stage={stage} />
           {caption !== undefined && (
-            <span className="ms-auto text-xs text-muted-foreground max-sm:hidden">{caption}</span>
+            <span className="ms-auto min-w-0 truncate text-xs text-muted-foreground max-sm:hidden">{caption}</span>
           )}
         </CardFooter>
       )}

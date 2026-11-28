@@ -16,12 +16,14 @@ export default {
         {
           kind: 'tool',
           name: 'page_locate',
+          step: 'Finds the heading in code',
           input: {selector: 'h1'},
           result: {name: 'App', file: 'src/App.tsx', line: 19},
         },
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the heading',
           input: {selector: 'h1', text: 'Welcome'},
           result: {ok: true},
           page: {heading: 'Welcome'},

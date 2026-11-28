@@ -4,6 +4,19 @@ type SequenceState = {readonly fired: number; readonly paused: boolean; readonly
 
 type SequenceOptions = {readonly at: readonly number[]; readonly total: number; readonly loop?: boolean}
 
+export function startInView(element: HTMLElement, onVisible: () => void): () => void {
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return
+      observer.disconnect()
+      onVisible()
+    },
+    {threshold: 0.25},
+  )
+  observer.observe(element)
+  return () => observer.disconnect()
+}
+
 const INITIAL: SequenceState = {fired: 0, paused: false, started: false}
 
 function createSequence({at, total, loop = true}: SequenceOptions) {
@@ -81,17 +94,9 @@ function createSequence({at, total, loop = true}: SequenceOptions) {
 
   const observe = (element: HTMLElement | null) => {
     if (element === null) return
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return
-        observer.disconnect()
-        start()
-      },
-      {threshold: 0.25},
-    )
-    observer.observe(element)
+    const stopObserving = startInView(element, start)
     return () => {
-      observer.disconnect()
+      stopObserving()
       cancel()
     }
   }
@@ -105,6 +110,8 @@ function createSequence({at, total, loop = true}: SequenceOptions) {
 }
 
 export type TimedSequence = ReturnType<typeof useTimedSequence>['sequence']
+
+export type SequenceControls = Pick<TimedSequence, 'paused' | 'started' | 'toggle' | 'restart'>
 
 export function useTimedSequence(options: SequenceOptions) {
   const [sequence] = useState(() => createSequence(options))

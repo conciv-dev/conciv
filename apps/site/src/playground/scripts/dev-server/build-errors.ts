@@ -11,6 +11,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_console',
+          step: 'Reads the console',
           input: {},
           result: {
             entries: [
@@ -21,12 +22,14 @@ export default {
         {
           kind: 'tool',
           name: 'server_resolve',
+          step: 'Resolves hero.webp',
           input: {spec: './assets/hero.webp', importer: 'src/App.tsx'},
           result: {id: null},
         },
         {
           kind: 'tool',
           name: 'server_resolve',
+          step: 'Resolves hero.png',
           input: {spec: './assets/hero.png', importer: 'src/App.tsx'},
           result: {id: '/workspace/src/assets/hero.png'},
         },

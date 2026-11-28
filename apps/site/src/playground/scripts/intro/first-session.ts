@@ -11,6 +11,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_text',
+          step: 'Reads the page',
           input: {selector: 'main'},
           result: {
             text: 'Get started. Edit src/App.tsx and save to test HMR. Count is 0. Documentation. Connect with us.',
@@ -28,6 +29,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the counter',
           input: {selector: 'button.counter', text: 'Count is 5'},
           result: {ok: true},
           page: {count: 5},

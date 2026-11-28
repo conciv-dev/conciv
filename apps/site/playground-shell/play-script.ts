@@ -13,11 +13,13 @@ import {
 } from '@internal/test-utils'
 import {
   PLAYGROUND_LABELS,
+  playgroundSteps,
   type Ask,
   type PageEdit,
   type PlaygroundLabels,
   type PlaygroundProgress,
   type PlaygroundScript,
+  type PlaygroundStep,
   type PluginEvent,
   type Reply,
   type ToolReply,
@@ -59,6 +61,8 @@ type Step = {
   readonly reply: FakeReply
   readonly answer?: Ask['answer']
   readonly settle?: () => Promise<unknown>
+  readonly turn?: number
+  readonly at?: number
 }
 
 const HARNESS_ID = 'playground'
@@ -178,6 +182,11 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const director = new AbortController()
   const {signal} = director
   const {turns} = options.script
+  const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
+  const stepAt = (turn: number, reply?: number): number =>
+    scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
+  const report = (turn: number, step: number, ended = false): void =>
+    options.onProgress({turn: turn + 1, turns: turns.length, step, steps: scriptSteps.length, ended})
   const labels = options.script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
@@ -202,7 +211,14 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       [WidgetDrive.id, {result: (input: unknown) => drive.answer(input)}],
     ]),
     tools: scriptTools(options.script, () => state.current?.settle?.() ?? {}),
-    ...(options.reducedMotion ? {} : {tokensPerSecond: TOKENS_PER_SECOND}),
+    ...(options.reducedMotion
+      ? {}
+      : {
+          tokensPerSecond: async () => {
+            await hold.wait(signal)
+            return TOKENS_PER_SECOND * pace.speed()
+          },
+        }),
     handlers: {
       meta: {project: () => ({name: 'vite-project', root: engine.directory, branch: null, instructions: null})},
     },
@@ -241,8 +257,12 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (reply.kind === 'thinking') return {reply: FakeLLM.thinking(reply.text)}
     return {reply: last ? FakeLLM.text(reply.text) : FakeLLM.partialText(reply.text)}
   }
-  const steps = (turn: Turn): Step[] =>
-    turn.replies.map((reply, index) => step(reply, index === turn.replies.length - 1))
+  const steps = (turn: Turn, index?: number): Step[] =>
+    turn.replies.map((reply, position) => {
+      const at = index === undefined ? -1 : stepAt(index, position)
+      const made = step(reply, position === turn.replies.length - 1)
+      return at < 0 || index === undefined ? made : {...made, turn: index, at}
+    })
   const answer = (label: Ask['answer'], run: AbortSignal): void => {
     pace
       .beat(run)
@@ -262,6 +282,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       const next = state.steps.shift() ?? steps(UNSCRIPTED)[0]
       if (next === undefined) return
       state.current = next
+      if (next.turn !== undefined && next.at !== undefined) report(next.turn, next.at)
       engine.reply(next.reply)
       if (state.steps.length > 0) arm()
       gate.release()
@@ -279,7 +300,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     const turn = index === undefined ? undefined : turns[index]
     const run = new AbortController()
     state.run = AbortSignal.any([signal, run.signal])
-    state.steps = steps(turn ?? UNSCRIPTED)
+    state.steps = turn === undefined ? steps(UNSCRIPTED) : steps(turn, index)
     arm()
     return {
       runId: sent.data.runId,
@@ -320,7 +341,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await performSteps(turn.before)
     if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
-    options.onProgress({turn: index + 1, turns: turns.length, ended: false})
+    report(index, stepAt(index))
     await pace.beat(signal)
     if (signal.aborted) return
     await drive.send(turn.prompt, signal)
@@ -328,10 +349,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await performSteps(turn.after)
   }
   const playTurns = async (): Promise<void> => {
-    options.onProgress({turn: 1, turns: turns.length, ended: false})
+    report(0, -1)
     for (const [index, turn] of turns.entries()) await playTurn(turn, index)
     await waitFor(finished.at(-1)?.promise)
-    if (!signal.aborted) options.onProgress({turn: turns.length, turns: turns.length, ended: true})
+    if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)
   }
   const play = (): Promise<void> =>
     playTurns().catch((error: unknown) => {

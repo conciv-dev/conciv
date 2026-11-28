@@ -39,6 +39,7 @@ export default {
         {
           kind: 'tool',
           name: 'test_runner_run',
+          step: 'Runs the tests',
           input: {},
           result,
           events: [

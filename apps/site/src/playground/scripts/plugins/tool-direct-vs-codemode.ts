@@ -10,14 +10,21 @@ export default {
     {
       prompt: 'Which version is this project?',
       replies: [
-        {kind: 'tool', name: 'project_version', input: {}, result: manifest},
+        {kind: 'tool', name: 'project_version', step: 'Reads the version', input: {}, result: manifest},
         {kind: 'text', text: 'Called directly: **vite-project 0.0.0**.'},
       ],
     },
     {
       prompt: 'Read it again from code mode.',
       replies: [
-        {kind: 'tool', name: 'project_version', input: {}, result: manifest, mode: 'code'},
+        {
+          kind: 'tool',
+          name: 'project_version',
+          step: 'Reads it from code mode',
+          input: {},
+          result: manifest,
+          mode: 'code',
+        },
         {
           kind: 'text',
           text: 'Same answer. In code mode the call runs inside a TypeScript program, and its card sits inside the program card.',

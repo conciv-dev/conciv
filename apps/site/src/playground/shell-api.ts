@@ -25,7 +25,7 @@ const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
-const PlaygroundSpeed = z.literal([0.5, 1, 1.5, 2, 3])
+const PlaygroundSpeed = z.literal([0.1, 0.25, 0.5, 1, 1.5, 2])
 
 export type PlaygroundSpeed = z.infer<typeof PlaygroundSpeed>
 
@@ -42,7 +42,13 @@ export const PlaygroundCommand = z.intersection(z.object({source: z.literal(PLAY
 
 export const PlaygroundReport = z.object({
   source: z.literal(PLAYGROUND_SOURCE),
-  progress: z.object({turn: z.number(), turns: z.number(), ended: z.boolean()}),
+  progress: z.object({
+    turn: z.number(),
+    turns: z.number(),
+    step: z.number(),
+    steps: z.number(),
+    ended: z.boolean(),
+  }),
 })
 
 export function playgroundCommand(instruction: PlaygroundInstruction): z.infer<typeof PlaygroundCommand> {

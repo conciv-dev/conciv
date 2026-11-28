@@ -110,7 +110,7 @@ export type FakeEngineOptions = {
   readonly plugins?: Readonly<Record<string, Readonly<Record<string, FakePluginHandler>>>>
   readonly bundles?: readonly FakeBundle[]
   readonly tools?: Readonly<Record<string, FakeTool>>
-  readonly tokensPerSecond?: number
+  readonly tokensPerSecond?: number | (() => number | Promise<number>)
   readonly handlers?: FakeEngineHandlers
 }
 
