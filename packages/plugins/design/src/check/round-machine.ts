@@ -111,6 +111,9 @@ export function assemble(input: {
   readonly frame: string
   readonly width: number
   readonly gateRows: readonly Row[]
+  readonly componentRows: readonly Row[]
+  readonly replaced: number
+  readonly drift: number
   readonly slight: readonly Row[]
   readonly extraRows: readonly Row[]
   readonly imageRows: readonly Row[]
@@ -129,7 +132,24 @@ export function assemble(input: {
 }): Omit<Round, 'verdict' | 'reasons'> {
   const pageRows = input.extraRows.filter((row) => row.kind === 'page')
   const otherExtras = input.extraRows.filter((row) => row.kind !== 'page')
-  const rows = [...pageRows, ...input.gateRows, ...otherExtras, ...input.imageRows, ...input.reflowRows]
+  const rows = [
+    ...pageRows,
+    ...input.gateRows,
+    ...otherExtras,
+    ...input.imageRows,
+    ...input.reflowRows,
+    ...input.componentRows,
+  ]
+  const added = addCounts(input.counts, {
+    reflow: input.extraRows.length + input.reflowRows.length,
+    paint: input.imageRows.length - input.replaced,
+    rows:
+      input.extraRows.length +
+      input.reflowRows.length +
+      input.imageRows.length -
+      input.replaced +
+      input.componentRows.length,
+  })
   return {
     round: input.round,
     frame: input.frame,
@@ -139,11 +159,7 @@ export function assemble(input: {
     reflow: input.reflow,
     widths: input.widths,
     coverage: input.coverage,
-    counts: addCounts(input.counts, {
-      reflow: input.extraRows.length + input.reflowRows.length,
-      paint: input.imageRows.length,
-      rows: input.extraRows.length + input.reflowRows.length + input.imageRows.length,
-    }),
+    counts: {...added, drift: input.drift},
     pixels: input.pixels,
     progress: input.progress,
     at: input.at,

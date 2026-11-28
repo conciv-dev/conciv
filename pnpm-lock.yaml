@@ -3722,6 +3722,9 @@ importers:
       pngjs:
         specifier: 'catalog:'
         version: 7.0.0
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.32
       postcss-selector-parser:
         specifier: 'catalog:'
         version: 7.1.7

@@ -114,6 +114,12 @@ export const Facts = Schema.Struct({
   asset: Opt(Schema.String),
   assetLayers: Opt(Schema.Array(Layer)),
   gapWords: Opt(Schema.String),
+  componentProperties: Opt(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({type: Schema.String, value: Schema.Union([Schema.String, Schema.Boolean, Schema.Finite])}),
+    ),
+  ),
 })
 export type Facts = typeof Facts.Type
 

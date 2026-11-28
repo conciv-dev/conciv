@@ -22,12 +22,16 @@ import {photonLayer} from './raster/photon.js'
 import {pixelLayers, pngLayer} from './raster/raster.js'
 import {designAssetsLayer} from './assets/design-assets.js'
 import {Cel, celLayer} from './store/cel.js'
-import {CheckStore, checkStoreLayer} from './store/check-store.js'
+import {CheckStore, checkStoreLayer, storeDbLayer} from './store/check-store.js'
 import {designQueryTool} from './tools/design-query.js'
+import {designComponentsTool} from './tools/design-components.js'
+import {Catalog, catalogLayer} from './catalog/catalog.js'
+import {projectFactsLayer} from './catalog/project-facts.js'
+import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
   const options = yield* readOptions(ctx.options)
-  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path>()
+  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path | ChildProcessSpawner>()
   const path = yield* Path.Path
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
@@ -61,25 +65,36 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     ),
     Layer.provideMerge(api),
   )
-  const store = checkStoreLayer(path.join(ctx.storage.directory, 'store'))
-  const checking = checkerLayer({session, compile, keys, rules: tolerances}).pipe(
-    Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
+  const storeDb = storeDbLayer(path.join(ctx.storage.directory, 'store'))
+  const store = checkStoreLayer.pipe(Layer.provideMerge(storeDb))
+  const cwd = ctx.location.directory
+  const catalogging = catalogLayer({cwd, options: options.catalog}).pipe(
+    Layer.provide(projectFactsLayer(cwd)),
     Layer.provideMerge(store),
+  )
+  const catalogSettings = {cwd, hint: options.catalog.hint, hintConfidence: options.catalog.hintConfidence}
+  const checking = checkerLayer({session, compile, keys, catalogSettings, rules: tolerances}).pipe(
+    Layer.provide(Layer.mergeAll(cache, designPageLayer(ctx), pixelLayers(tolerances.perceptualThreshold))),
+    Layer.provideMerge(catalogging),
   )
   const services = yield* Layer.build(Layer.mergeAll(reading, checking, celLayer)).pipe(Effect.provideContext(platform))
   const reader = yield* DesignReader.pipe(Effect.provideContext(services))
   const checker = yield* Checker.pipe(Effect.provideContext(services))
   const checkStore = yield* CheckStore.pipe(Effect.provideContext(services))
   const cel = yield* Cel.pipe(Effect.provideContext(services))
+  const catalog = yield* Catalog.pipe(Effect.provideContext(services))
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'design',
       description:
         'The Figma design the page is built from: read frames, check the page against them, query past checks.',
     })
-    editor.add(designGetTool({reader, session}))
+    editor.add(
+      designGetTool({reader, session, catalog, store: checkStore, options: options.catalog, rules: tolerances}),
+    )
     designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
     editor.add(designQueryTool({store: checkStore, cel}))
+    editor.add(designComponentsTool({catalog, store: checkStore, options: options.catalog}))
   })
   const fs = yield* FileSystem.FileSystem
   yield* ctx.bundler.transform((editor) => editor.add(stampHooks({keys, root: ctx.location.directory, fs})))

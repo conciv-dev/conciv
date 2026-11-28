@@ -9,6 +9,9 @@ import {CheckStore} from '../store/check-store.js'
 import {Png, PixelMasks, PixelScore} from '../raster/raster.js'
 import {DesignSessionMachine} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
+import {Catalog} from '../catalog/catalog.js'
+import {CatalogRoundMachine} from '../catalog/catalog-round-machine.js'
+import {ComponentRowsMachine} from '../catalog/component-rows-machine.js'
 import {CheckMachine} from './check-machine.js'
 import type {ImageMachine} from './image-machine.js'
 import type {CompileMachine} from './compile-machine.js'
@@ -39,6 +42,7 @@ export const checkerLayer = (input: {
   readonly session: Driver
   readonly compile: CompileDriver
   readonly keys: Ref.Ref<StampMachine.KeyFiles>
+  readonly catalogSettings: CatalogRoundMachine.CatalogSettings
   readonly rules: Tolerances
 }) =>
   Layer.effect(Checker)(
@@ -50,6 +54,7 @@ export const checkerLayer = (input: {
       const score = yield* PixelScore
       const masks = yield* PixelMasks
       const store = yield* CheckStore
+      const catalog = yield* Catalog
       const locks = yield* Cache.make({
         capacity: Number.MAX_SAFE_INTEGER,
         lookup: (_setKey: string) => Semaphore.make(1),
@@ -74,6 +79,19 @@ export const checkerLayer = (input: {
           Effect.mapError(() => designErrors.RASTER({detail: 'the page screenshot is not base64'})),
           Effect.flatMap(png.decode),
         )
+
+      const catalogData = (sessionId: Session.Id) =>
+        catalog.walking
+          ? Effect.map(
+              Effect.all([
+                catalog.list({live: [], hidden: false}),
+                catalog.list({live: [], hidden: true}),
+                catalog.tokens,
+                store.read('node_components', sessionId),
+              ]),
+              ([ranked, walked, tokens, stored]): CatalogRoundMachine.CatalogData => ({ranked, walked, tokens, stored}),
+            )
+          : Effect.succeed(CatalogRoundMachine.NO_CATALOG)
 
       const sources = Effect.map(Ref.get(input.keys), StampMachine.keySources)
 
@@ -140,7 +158,19 @@ export const checkerLayer = (input: {
       ): Effect.Effect<Result, EvlogError> => {
         switch (effect.type) {
           case 'load':
-            return Effect.map(loadDesign(effect.key), ({design, image}) => eventResult({type: 'loaded', design, image}))
+            return Effect.map(Effect.all([loadDesign(effect.key), catalogData(sessionId)]), ([{design, image}, data]) =>
+              eventResult({type: 'loaded', design, image, catalog: data}),
+            )
+          case 'resolve':
+            return Effect.map(
+              Effect.forEach(effect.lookups, (lookup) =>
+                Effect.map(
+                  catalog.resolves(lookup.from, lookup.specifier).pipe(Effect.orElseSucceed(() => false)),
+                  (found) => [ComponentRowsMachine.lookupKey(lookup), found] as const,
+                ),
+              ),
+              (found) => eventResult({type: 'resolved', resolved: Object.fromEntries(found)}),
+            )
           case 'settle':
             return Effect.andThen(page.settle(sessionId, effect.timeout), () =>
               Effect.map(SubscriptionRef.get(input.compile.state), (compile) =>
@@ -231,7 +261,19 @@ export const checkerLayer = (input: {
               const state = yield* SubscriptionRef.get(session.state)
               const memory = DesignSessionMachine.frameCheck(state, sessionId, gate.setKey, frame.key)
               const at = yield* Clock.currentTimeMillis
-              return yield* runFrame(sessionId, gate.setKey, CheckMachine.start({frame, memory, variants, at, rules}))
+              return yield* runFrame(
+                sessionId,
+                gate.setKey,
+                CheckMachine.start({
+                  setKey: gate.setKey,
+                  catalogSettings: input.catalogSettings,
+                  frame,
+                  memory,
+                  variants,
+                  at,
+                  rules,
+                }),
+              )
             }),
           )
           return {frames: outcomes, routed: CheckMachine.routed(gate.frames)} satisfies CheckOutcome

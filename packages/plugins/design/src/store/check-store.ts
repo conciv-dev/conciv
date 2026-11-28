@@ -34,12 +34,16 @@ export const CheckStore = Context.Service<CheckStoreShape>('@conciv/plugin-desig
 
 const makeStoreDb = makeWithDefaults()
 
-function storeFailed(cause: {readonly message: string}) {
+export function storeFailed(cause: {readonly message: string}) {
   return designErrors.STORE({detail: cause.message})
 }
 
-export const checkStoreLayer = (directory: string) =>
-  Layer.effect(CheckStore)(
+export type StoreDatabase = Effect.Success<typeof makeStoreDb>
+
+export const StoreDb = Context.Service<StoreDatabase>('@conciv/plugin-design/StoreDb')
+
+export const storeDbLayer = (directory: string) =>
+  Layer.effect(StoreDb)(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       yield* fs.makeDirectory(directory, {recursive: true}).pipe(Effect.mapError(storeFailed))
@@ -48,36 +52,43 @@ export const checkStoreLayer = (directory: string) =>
       )
       const db = yield* makeStoreDb.pipe(Effect.provide(client))
       yield* migrate(migrations, db._.session).pipe(Effect.mapError(storeFailed))
-
-      const write: CheckStoreShape['write'] = (input) =>
-        input.records.length === 0
-          ? Effect.void
-          : db
-              .insert(checkLog)
-              .values(
-                input.records.map((record) => ({
-                  source: record.source,
-                  session: input.session,
-                  frames: input.frames,
-                  round: record.round,
-                  at: input.at,
-                  fields: record.fields,
-                })),
-              )
-              .pipe(Effect.asVoid, Effect.mapError(storeFailed))
-
-      const read: CheckStoreShape['read'] = (source, session) =>
-        db
-          .select()
-          .from(checkLog)
-          .where(
-            session === null
-              ? eq(checkLog.source, source)
-              : and(eq(checkLog.source, source), eq(checkLog.session, session)),
-          )
-          .orderBy(asc(checkLog.seq))
-          .pipe(Effect.mapError(storeFailed))
-
-      return {write, read} satisfies CheckStoreShape
+      return db
     }),
   )
+
+export const checkStoreLayer = Layer.effect(CheckStore)(
+  Effect.gen(function* () {
+    const db = yield* StoreDb
+
+    const write: CheckStoreShape['write'] = (input) =>
+      input.records.length === 0
+        ? Effect.void
+        : db
+            .insert(checkLog)
+            .values(
+              input.records.map((record) => ({
+                source: record.source,
+                session: input.session,
+                frames: input.frames,
+                round: record.round,
+                at: input.at,
+                fields: record.fields,
+              })),
+            )
+            .pipe(Effect.asVoid, Effect.mapError(storeFailed))
+
+    const read: CheckStoreShape['read'] = (source, session) =>
+      db
+        .select()
+        .from(checkLog)
+        .where(
+          session === null
+            ? eq(checkLog.source, source)
+            : and(eq(checkLog.source, source), eq(checkLog.session, session)),
+        )
+        .orderBy(asc(checkLog.seq))
+        .pipe(Effect.mapError(storeFailed))
+
+    return {write, read} satisfies CheckStoreShape
+  }),
+)

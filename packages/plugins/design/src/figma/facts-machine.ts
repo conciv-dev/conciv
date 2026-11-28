@@ -55,6 +55,7 @@ export function readFacts(input: {node: FigmaNode; origin: Origin; marks: Marks}
     ...(marks.crop ? {crop: true} : {}),
     ...(split.stack.length === 0 ? {} : {stack: split.stack}),
     ...readTokens(node),
+    ...(node.componentProperties === undefined ? {} : {componentProperties: node.componentProperties}),
   }
   return {
     type: node.type,

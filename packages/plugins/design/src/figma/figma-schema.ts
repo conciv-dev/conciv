@@ -99,6 +99,12 @@ const FigmaNodeFields = {
   layoutSizingVertical: Opt(Schema.String),
   layoutGrow: Opt(Schema.Finite),
   componentId: Opt(Schema.String),
+  componentProperties: Opt(
+    Schema.Record(
+      Schema.String,
+      Schema.Struct({type: Schema.String, value: Schema.Union([Schema.String, Schema.Boolean, Schema.Finite])}),
+    ),
+  ),
   boundVariables: Opt(Schema.Record(Schema.String, Schema.Union([Alias, Schema.Array(Alias)]))),
 }
 

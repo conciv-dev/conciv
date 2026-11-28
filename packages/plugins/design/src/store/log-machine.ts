@@ -11,7 +11,18 @@ export type LogRecord = {
   readonly fields: Readonly<Record<string, Field>>
 }
 
-export const SOURCES = ['rounds', 'rows', 'missing', 'candidates', 'widths', 'regions', 'fom', 'nodes'] as const
+export const SOURCES = [
+  'rounds',
+  'rows',
+  'missing',
+  'candidates',
+  'widths',
+  'regions',
+  'fom',
+  'nodes',
+  'hints',
+  'node_components',
+] as const
 export type Source = (typeof SOURCES)[number]
 
 export function logEffects(input: {

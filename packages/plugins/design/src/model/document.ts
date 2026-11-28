@@ -1,4 +1,5 @@
 import {Schema} from 'effect'
+import {Hint} from './catalog.js'
 import {Box, Facts} from './design.js'
 
 const Opt = Schema.optional
@@ -16,6 +17,7 @@ export const DocumentNode = Schema.Struct({
   reflow: Opt(Schema.Struct({kind: Schema.String, minChildWidth: Opt(Schema.Finite)})),
   selector: Opt(Schema.String),
   text: Opt(Schema.String),
+  hint: Opt(Hint),
 })
 export type DocumentNode = typeof DocumentNode.Type
 
@@ -27,5 +29,6 @@ export const DesignDocument = Schema.Struct({
   rules: Schema.Array(Schema.String),
   warnings: Schema.Array(Schema.String),
   nodes: Schema.Array(DocumentNode),
+  components: Opt(Schema.String),
 })
 export type DesignDocument = typeof DesignDocument.Type

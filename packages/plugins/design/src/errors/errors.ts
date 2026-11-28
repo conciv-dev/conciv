@@ -16,6 +16,10 @@ export const designErrors = defineErrorCatalog('design', {
   UNWRITABLE: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be written: ${detail}`,
   },
+  NO_COMPONENT: {
+    status: 404,
+    message: ({name}: {name: string}) => `no component named ${name} in the catalog`,
+  },
   FIGMA_LINK: {
     status: 400,
     message: 'the Figma link must point at a frame: https://www.figma.com/design/<fileKey>/<name>?node-id=<id>',

@@ -68,6 +68,7 @@
     "oxc-parser": "catalog:",
     "pixelmatch": "catalog:",
     "pngjs": "catalog:",
+    "postcss": "catalog:",
     "postcss-selector-parser": "catalog:"
   },
   "devDependencies": {

@@ -10,6 +10,8 @@ import type {FrameCheck, FrameMemory} from '../session/session-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {CompileMachine} from './compile-machine.js'
 import {LogMachine} from '../store/log-machine.js'
+import {CatalogRoundMachine} from '../catalog/catalog-round-machine.js'
+import type {ComponentRowsMachine} from '../catalog/component-rows-machine.js'
 import {ExtrasMachine} from './extras-machine.js'
 import {GateMachine} from './gate-machine.js'
 import {ImageMachine} from './image-machine.js'
@@ -29,6 +31,8 @@ export type FrameOutcome =
   | {readonly type: 'unsettled'; readonly width: number; readonly text: string; readonly route: string}
 
 type Ctx = {
+  readonly setKey: string
+  readonly catalogSettings: CatalogRoundMachine.CatalogSettings
   readonly frame: FrameMemory
   readonly memory: FrameCheck
   readonly variants: readonly number[]
@@ -36,7 +40,12 @@ type Ctx = {
   readonly rules: Tolerances
 }
 
-type Loaded = Ctx & {readonly design: Design; readonly image: Uint8Array; readonly attempt: number}
+type Loaded = Ctx & {
+  readonly design: Design
+  readonly image: Uint8Array
+  readonly catalogData: CatalogRoundMachine.CatalogData
+  readonly attempt: number
+}
 
 type Measuring = Loaded & {readonly first: Measured; readonly widths: readonly Width[]}
 
@@ -54,7 +63,9 @@ type Gated = Measures & {
   readonly atWidths: readonly ReflowMachine.ReflowAt[]
 }
 
-type Scored = Gated & {readonly imageRows: readonly Row[]}
+type Rounded = Gated & {readonly imageRows: readonly Row[]; readonly catalogRound: CatalogRoundMachine.CatalogRound}
+
+type Scored = Rounded & {readonly resolved: Readonly<Record<string, boolean>>}
 
 type Sources = Readonly<Record<string, string>>
 
@@ -70,11 +81,18 @@ export type CheckState =
   | ({readonly step: 'confirming'} & Measures)
   | ({readonly step: 'decoding'} & Measures)
   | ({readonly step: 'imaging'; readonly pictures: ImageMachine.ImageState} & Gated)
+  | ({readonly step: 'resolving'} & Rounded)
   | ({readonly step: 'comparing'} & Scored)
   | {readonly step: 'done'}
 
 export type CheckEvent =
-  | {readonly type: 'loaded'; readonly design: Design; readonly image: Uint8Array}
+  | {
+      readonly type: 'loaded'
+      readonly design: Design
+      readonly image: Uint8Array
+      readonly catalog: CatalogRoundMachine.CatalogData
+    }
+  | {readonly type: 'resolved'; readonly resolved: Readonly<Record<string, boolean>>}
   | {readonly type: 'settled'; readonly compile: CompileMachine.CompileError | null}
   | {readonly type: 'measured'; readonly measured: Measured; readonly sources: Sources}
   | {
@@ -95,6 +113,7 @@ export type CheckEffect =
   | {readonly type: 'confirm'}
   | {readonly type: 'decode'; readonly image: Uint8Array; readonly shot: string}
   | {readonly type: 'image'; readonly effect: ImageMachine.ImageEffect}
+  | {readonly type: 'resolve'; readonly lookups: readonly ComponentRowsMachine.Lookup[]}
   | {readonly type: 'compare'; readonly live: Bitmap; readonly design: Bitmap; readonly before: Bitmap | null}
   | {readonly type: 'persist'; readonly frame: string; readonly check: FrameCheck}
   | {readonly type: 'log'; readonly records: readonly LogMachine.LogRecord[]}
@@ -130,7 +149,7 @@ function route(ctx: Ctx): string {
 
 export function checkTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'loading' && event.type === 'loaded')
-    return settle({...state, design: event.design, image: event.image, attempt: 1})
+    return settle({...state, design: event.design, image: event.image, catalogData: event.catalog, attempt: 1})
   if (state.step === 'settling' && event.type === 'settled') return afterSettle(state, event.compile)
   if (state.step === 'measuring' && event.type === 'measured')
     return measuredFirst(state, sourced(event.measured, event.sources))
@@ -146,6 +165,7 @@ function laterTransition(state: CheckState, event: CheckEvent): Step {
   if (state.step === 'decoding' && event.type === 'decoded') return decoded(state, event.design, event.live)
   if (state.step === 'imaging' && event.type === 'image')
     return imaging(state, ImageMachine.imageTransition(state.pictures, event.event))
+  if (state.step === 'resolving' && event.type === 'resolved') return comparing(state, event.resolved)
   if (state.step === 'comparing' && event.type === 'compared') return compared(state, event.pixels, event.changed)
   return {state, effects: []}
 }
@@ -177,7 +197,7 @@ function compileBroken(state: Loaded, compile: CompileMachine.CompileError): Ste
     route: frame.route,
     rules,
   })
-  return finish(state, broken.check, broken.outcome)
+  return finish(state, [], broken.check, broken.outcome)
 }
 
 function confirmed(state: Measures, edited: boolean): Step {
@@ -194,16 +214,22 @@ function buildTree(state: Measures, revote: boolean): IdTreeMachine.IdTree {
     mapping: revote ? {} : state.memory.mapping,
     previous: state.memory.ids,
     revote,
-    catalog: '',
+    catalog: CatalogRoundMachine.roundCatalogKey(state.catalogData),
     shiftPx: state.rules.slightShiftPx,
   })
 }
 
-function finish(state: Loaded, check: FrameCheck, outcome: FrameOutcome): Step {
+function finish(
+  state: Loaded,
+  related: readonly LogMachine.LogRecord[],
+  check: FrameCheck,
+  outcome: FrameOutcome,
+): Step {
   return {
     state: DONE,
     effects: [
       {type: 'persist', frame: state.frame.key, check},
+      ...(related.length === 0 ? [] : [{type: 'log' as const, records: related}]),
       ...LogMachine.logEffects({before: state.memory.rounds, check, design: state.design}),
       {type: 'reply', outcome},
     ],
@@ -252,7 +278,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
       at: state.at,
       rules,
     })
-    return finish(state, settled.check, settled.outcome)
+    return finish(state, [], settled.check, settled.outcome)
   }
   const looks = LookMachine.readLooks(design)
   const exact = first.width === design.viewport.width
@@ -287,6 +313,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
   if (unsettled !== null && streak < rules.stallRounds)
     return finish(
       state,
+      [],
       {...memory, streak},
       {
         type: 'unsettled',
@@ -318,7 +345,7 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
       mapping: mapped.mapping,
       previous: null,
       revote: false,
-      catalog: '',
+      catalog: CatalogRoundMachine.roundCatalogKey(state.catalogData),
       shiftPx: rules.slightShiftPx,
     })
     const reads = IdTreeMachine.readIds(MappingMachine.pinMapping(tree.root, mapped.mapping), measured.root)
@@ -349,14 +376,32 @@ function decoded(state: Measures, designBitmap: Bitmap, liveBitmap: Bitmap): Ste
 }
 
 function imaging(state: Gated, step: ImageMachine.ImageStep): Step {
-  if (step.state.phase === 'done')
-    return {
-      state: {...state, step: 'comparing', imageRows: step.state.rows},
-      effects: [{type: 'compare', live: state.liveBitmap, design: state.designBitmap, before: state.memory.live}],
-    }
+  if (step.state.phase === 'done') {
+    const catalogRound = CatalogRoundMachine.startCatalogRound({
+      data: state.catalogData,
+      settings: state.catalogSettings,
+      design: state.design,
+      reads: state.mapped.reads,
+      setKey: state.setKey,
+      frame: state.frame.key,
+      round: state.memory.rounds.length + 1,
+      settled: state.unsettled === null,
+      rules: state.rules,
+    })
+    const rounded: Rounded = {...state, imageRows: step.state.rows, catalogRound}
+    if (catalogRound.lookups.length === 0) return comparing(rounded, {})
+    return {state: {...rounded, step: 'resolving'}, effects: [{type: 'resolve', lookups: catalogRound.lookups}]}
+  }
   return {
     state: {...state, step: 'imaging', pictures: step.state},
     effects: step.effects.map((effect) => ({type: 'image', effect})),
+  }
+}
+
+function comparing(state: Rounded, resolved: Readonly<Record<string, boolean>>): Step {
+  return {
+    state: {...state, step: 'comparing', resolved},
+    effects: [{type: 'compare', live: state.liveBitmap, design: state.designBitmap, before: state.memory.live}],
   }
 }
 
@@ -383,11 +428,24 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
     root: design.root,
     rules,
   })
+  const named = CatalogRoundMachine.finishCatalogRound({
+    catalog: state.catalogRound,
+    resolved: state.resolved,
+    data: state.catalogData,
+    settings: state.catalogSettings,
+    design,
+    reads: mapped.reads,
+    gateRows: gated.rows,
+    scheme: first.scheme,
+  })
   const assembled = RoundMachine.assemble({
     round: memory.rounds.length + 1,
     frame: frame.key,
     width: first.width,
-    gateRows: gated.rows,
+    gateRows: named.gateRows,
+    componentRows: named.componentRows,
+    replaced: named.replaced,
+    drift: named.drift,
     slight: gated.slight,
     extraRows: state.extras,
     imageRows: state.imageRows,
@@ -410,6 +468,7 @@ function compared(state: Scored, pixels: Compared, changed: Compared | null): St
   const settled = unsettled === null
   return finish(
     state,
+    state.catalogRound.records,
     {
       rounds: [...memory.rounds, round],
       ids: settled ? {...state.built, root: mapped.root} : memory.ids,
