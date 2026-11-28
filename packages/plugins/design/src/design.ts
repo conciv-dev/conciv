@@ -1,5 +1,5 @@
 import {Effect, FileSystem, Layer, Path, Ref, Stream} from 'effect'
-import {FetchHttpClient} from 'effect/http'
+import type {HttpClient} from 'effect/http'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {stampHooks} from './com/stamp.js'
@@ -31,11 +31,13 @@ import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 
 const start = Effect.fn('design.start')(function* (ctx: Context) {
   const options = yield* readOptions(ctx.options)
-  const platform = yield* Effect.context<FileSystem.FileSystem | Path.Path | ChildProcessSpawner>()
+  const platform = yield* Effect.context<
+    FileSystem.FileSystem | Path.Path | ChildProcessSpawner | HttpClient.HttpClient
+  >()
   const path = yield* Path.Path
   yield* declareFigmaKey(ctx)
   const keyLayer = Layer.succeed(FigmaKey)({read: findFigmaKey(ctx)})
-  const api = figmaApiLayer.pipe(Layer.provide(Layer.merge(keyLayer, FetchHttpClient.layer)))
+  const api = figmaApiLayer.pipe(Layer.provide(keyLayer))
   const keys = yield* Ref.make<StampMachine.KeyFiles>({})
   const session = yield* makeMachineDriver({
     initial: DesignSessionMachine.initial,
