@@ -1,5 +1,6 @@
 import {describe, expect, test as baseTest} from 'vitest'
 import {page} from 'vitest/browser'
+import {createFakeEngine} from '@internal/test-utils'
 import {createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -59,6 +60,30 @@ describe('the host page drives the widget through its handle', () => {
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
     await handle.mount(element)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+  })
+
+  test('the widget mounts on the connection the host hands it and opens its panel, and after an unmount the host mounts a new widget on the same connection', async ({
+    element,
+    handles,
+  }) => {
+    const engine = createFakeEngine()
+    const binding = {apiBase: engine.apiBase, connection: engine.connection}
+    const first = createConciv({engine: binding})
+    handles.push(first)
+
+    await first.mount(element)
+    const launcher = page.getByRole('button', {name: 'Open conciv chat'})
+    await expect.element(launcher).toBeVisible()
+    first.open()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    first.unmount()
+    await expect.element(launcher).not.toBeInTheDocument()
+
+    const second = createConciv({engine: binding})
+    handles.push(second)
+    await second.mount(element)
+    second.open()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 })

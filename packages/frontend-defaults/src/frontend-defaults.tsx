@@ -6,6 +6,7 @@ import {
   makeEngineRpcClient,
   normalizeApiBase,
   startWidgetLog,
+  type EngineBinding,
   type EngineConnection,
   type EngineClient,
 } from '@conciv/client'
@@ -27,8 +28,6 @@ export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
-
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
 
 export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
 

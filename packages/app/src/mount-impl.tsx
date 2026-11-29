@@ -9,6 +9,7 @@ import {
   createBrowserEngine,
   openBrowserDraftStore,
   type Platform,
+  type PlatformEngine,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -136,6 +137,20 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
+type WidgetEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
+
+function startEngine(init: ConcivInit): WidgetEngine {
+  if (init.engine === undefined) {
+    return createBrowserEngine({
+      apiBase: initialApiBase(init),
+      tokenSource: init.engineToken,
+      timings: init.timings?.engine,
+    })
+  }
+  const bound: PlatformEngine = {kind: 'bound', ...init.engine}
+  return {engine: () => bound, dispose: () => {}}
+}
+
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
@@ -146,11 +161,7 @@ export function mountImpl(
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const engine = createBrowserEngine({
-    apiBase: initialApiBase(init),
-    tokenSource: init.engineToken,
-    timings: init.timings?.engine,
-  })
+  const engine = startEngine(init)
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
   const platform: Platform = {

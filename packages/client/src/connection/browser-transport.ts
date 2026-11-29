@@ -16,6 +16,7 @@ export {
 export {
   engineUnreachable,
   isEngineUnreachable,
+  type EngineBinding,
   type EngineConnection,
   type EngineTokenSource,
   type EngineTrust,

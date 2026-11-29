@@ -1,5 +1,5 @@
 import {initLogger, log} from 'evlog'
-import type {EngineConnectionTimings} from '@conciv/client'
+import type {EngineBinding, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -10,18 +10,34 @@ export type {ConcivSettingsInit} from '@conciv/types/config-types'
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
-export type ConcivInit = {
+type ConcivInitShared = {
   plugins?: readonly PluginEntry[]
   settings?: ConcivSettingsInit
-  apiBase?: string
   grabProvider?: GrabProvider
+  logLevel?: LogLevel
+}
+
+type ConcivInitEngineUrl = ConcivInitShared & {
+  engine?: never
+  apiBase?: string
   engineToken?: () => Promise<string>
   timings?: {
     engine?: Partial<EngineConnectionTimings>
     queryRetryDelayMs?: number
   }
-  logLevel?: LogLevel
 }
+
+type ConcivInitBoundEngine = ConcivInitShared & {
+  engine: EngineBinding
+  apiBase?: never
+  engineToken?: never
+  timings?: {
+    engine?: never
+    queryRetryDelayMs?: number
+  }
+}
+
+export type ConcivInit = ConcivInitEngineUrl | ConcivInitBoundEngine
 
 export type ConcivHandle = {
   mount: (el: HTMLElement) => Promise<void>
