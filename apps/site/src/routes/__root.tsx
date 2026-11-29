@@ -9,7 +9,6 @@ import {APPLE_TOUCH_ICON_URL, FAVICON_SVG_URL, OG_DEFAULT_URL, TWITTER_CARD_URL}
 import {canonicalHeadTags, DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE} from '@/lib/site-urls'
 import {seo} from '@/lib/seo'
 import {buildRootJsonLd} from '@/lib/structured-data'
-import '@/lib/try-session.functions'
 
 const OG_IMAGE = `${SITE}${OG_DEFAULT_URL}`
 const TWITTER_IMAGE = `${SITE}${TWITTER_CARD_URL}`

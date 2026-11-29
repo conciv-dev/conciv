@@ -1,5 +1,3 @@
-'use client'
-
 import type {ComponentProps, MouseEvent, ReactNode} from 'react'
 import {Tab as FumadocsTab, Tabs as FumadocsTabs} from 'fumadocs-ui/components/tabs'
 import {cn} from '@/lib/utils'

@@ -1,5 +1,3 @@
-'use client'
-
 import {useState, useSyncExternalStore} from 'react'
 import {SquareTerminal} from 'lucide-react'
 import {ClientOnly} from '@tanstack/react-router'
