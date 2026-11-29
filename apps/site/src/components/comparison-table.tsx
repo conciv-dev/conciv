@@ -76,7 +76,21 @@ export function DocsLink(props: ComponentProps<typeof Link>) {
   )
 }
 
-export function DocsCode(props: ComponentProps<'code'>) {
+function breakBeforeSlashes(text: string): ReactNode[] {
+  return text.split(/(?=\/)/).flatMap((segment, index) => [
+    index > 0 && <wbr key={`break-${index}`} />,
+    <span key={index} className="whitespace-nowrap">
+      {segment}
+    </span>,
+  ])
+}
+
+export function DocsCode({children, ...props}: ComponentProps<'code'>) {
   const inCell = use(InComparisonCell)
-  return <code {...props} className={cn(inCell && 'whitespace-nowrap', props.className)} />
+  if (typeof children !== 'string') return <code {...props}>{children}</code>
+  return (
+    <code {...props} className={cn('box-decoration-clone', inCell && 'whitespace-nowrap', props.className)}>
+      {/^\S*\/\S*$/.test(children) ? breakBeforeSlashes(children) : children}
+    </code>
+  )
 }
