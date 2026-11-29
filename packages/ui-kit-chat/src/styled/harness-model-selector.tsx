@@ -78,9 +78,10 @@ const EFFORT_DEFAULT = 'default'
 const EFFORT_DEFAULT_NAME = 'Default'
 
 const PROMPT_FONT = '[font-family:var(--chat-mono)] text-[13px] leading-[1.45]'
-const PROMPT_SLOT = 'flex-none flex items-center gap-1.5 min-h-7 select-none'
-const PROMPT = `inline-flex items-center gap-1 min-h-7 overflow-hidden -ms-1.5 px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-[state=open]:bg-chat-fill-strong ${PROMPT_FONT}`
-const PROMPT_MODEL = 'max-w-[32ch] truncate text-chat-text-3 anim-word-in tracking-[-0.04em] [word-spacing:-0.3em]'
+const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
+const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden -ms-1.5 px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-[state=open]:bg-chat-fill-strong ${PROMPT_FONT}`
+const PROMPT_MODEL =
+  'min-w-0 max-w-[32ch] truncate text-chat-text-3 anim-word-in tracking-[-0.04em] [word-spacing:-0.3em]'
 const PROMPT_GLYPH = 'text-chat-accent'
 const PILL_NAME = 'min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
@@ -89,7 +90,7 @@ const PILL_GHOST = `${PILL_LAYER} invisible`
 const PILL_GHOST_NAME = `${PILL_NAME} before:content-[attr(data-label)]`
 const PILL_STATES = [PILL_LOADING, PILL_FAILED, PILL_EMPTY]
 const FAILED_ICON = 'text-chat-text-3 shrink-0 size-3.5 block'
-const BARS = 'inline-flex items-end gap-[2px] h-[0.75em]'
+const BARS = 'shrink-0 inline-flex items-end gap-[2px] h-[0.75em]'
 const BAR =
   'w-[2px] rounded-[1px] [transition:background-color_160ms_var(--chat-ease)_var(--bar-delay)] motion-reduce:[transition:none]'
 const BAR_STEP_MS = 45
@@ -491,7 +492,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
               size="none"
               class={pill() ? MODEL_SELECTOR_TRIGGER : PROMPT}
               disabled={(props.disabled === true && !failed()) || (pill() && noModels())}
-              title={pill() ? pillLabel() : undefined}
+              title={pill() ? pillLabel() : failed() ? MODELS_UNAVAILABLE : shownName()}
               aria-label={pill() ? pillLabel() : failed() ? MODELS_UNAVAILABLE : promptAriaLabel(shownName(), effort())}
             >
               <Switch>
@@ -604,7 +605,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
         )}
       </Show>
       <Show when={!pill()}>
-        <span class={PROMPT_FONT}>
+        <span class={`shrink-0 ${PROMPT_FONT}`}>
           <span class={PROMPT_GLYPH} aria-hidden="true">
             ❯
           </span>
