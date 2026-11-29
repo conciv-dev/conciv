@@ -4,6 +4,7 @@ import {Badge} from '@/components/ui/badge'
 import {cn} from '@/lib/utils'
 import {useTimedSequence} from '@/lib/use-timed-sequence'
 import {DemoFrame, DemoPane} from './demo-frame'
+import {DemoStats, type DemoStat} from './demo-stats'
 
 type Stage = {readonly label: string; readonly hint: string; readonly detail: string}
 
@@ -65,13 +66,24 @@ const HEADLINES = ['idle', 'writing', 'running', 'handed off', 'chat goes on', '
 
 const MONO = 'font-mono text-[11px] sm:text-xs'
 
+const JOB = ['—', 'running', 'background', 'background', 'completed']
+
+function readStats(phase: number, lines: number): readonly DemoStat[] {
+  return [
+    {label: 'Script lines', value: {text: String(lines), tone: 'count', total: PROGRAM.length}},
+    {label: 'Job', value: {text: JOB[Math.max(phase, 0)] ?? '—', tone: 'step'}},
+    {label: 'Messages', value: {text: String(phase >= GOES_ON ? 2 : Math.min(phase + 1, 1)), tone: 'count'}},
+    {label: 'Refunds', value: phase >= ARRIVES ? {text: '14', tone: 'pass'} : {text: '—', tone: 'plain'}},
+  ]
+}
+
 function readBeat(fired: number): {phase: number; lines: number} {
   return BEATS[fired - 1] ?? {phase: -1, lines: 0}
 }
 
 function StageRail({phase}: {phase: number}) {
   return (
-    <ol className="relative flex flex-col gap-3.5 px-4 py-6 sm:px-6">
+    <ol className="relative flex flex-col gap-3.5 px-4 py-6 sm:px-6 sm:py-7">
       {STAGES.map((stage, index) => {
         const reached = phase >= index
         const active = phase === index
@@ -110,7 +122,7 @@ function StageRail({phase}: {phase: number}) {
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span
                   className={cn(
-                    'text-sm transition-colors duration-300',
+                    'font-mono text-xs transition-colors duration-300 sm:text-sm',
                     reached ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >
@@ -118,7 +130,7 @@ function StageRail({phase}: {phase: number}) {
                 </span>
                 <span
                   className={cn(
-                    'font-mono text-[11px] transition-colors duration-300',
+                    'font-mono text-[10px] transition-colors duration-300 sm:text-[11px]',
                     reached ? 'text-muted-foreground' : 'text-muted-foreground/60',
                   )}
                 >
@@ -127,7 +139,7 @@ function StageRail({phase}: {phase: number}) {
               </span>
               <span
                 className={cn(
-                  'block text-xs leading-relaxed text-muted-foreground transition-opacity duration-500',
+                  'block font-mono text-[10px] leading-relaxed text-muted-foreground transition-opacity duration-500 sm:text-[11px]',
                   reached ? 'opacity-100' : 'opacity-0',
                 )}
               >
@@ -141,9 +153,19 @@ function StageRail({phase}: {phase: number}) {
   )
 }
 
-function Shown({when, children, className}: {when: boolean; children: ReactNode; className?: string}) {
+function Shown({
+  when,
+  children,
+  className,
+  dim = false,
+}: {
+  when: boolean
+  children: ReactNode
+  className?: string
+  dim?: boolean
+}) {
   return (
-    <div className={cn('transition-opacity duration-500', when ? 'opacity-100' : 'opacity-0', className)}>
+    <div className={cn('transition-opacity duration-500', !when && (dim ? 'opacity-30' : 'opacity-0'), className)}>
       {children}
     </div>
   )
@@ -210,11 +232,11 @@ function ChatPane({phase, lines}: {phase: number; lines: number}) {
         <Shown when={phase >= 0}>
           <CodeCard phase={phase} lines={lines} />
         </Shown>
-        <Shown when={phase >= GOES_ON} className="flex flex-col gap-2">
+        <Shown when={phase >= GOES_ON} dim={phase >= 0} className="flex flex-col gap-2">
           <Message from="you">While that runs: what does the Refund button do?</Message>
           <Message from="agent">It opens the refund dialog for the selected order.</Message>
         </Shown>
-        <Shown when={phase >= ARRIVES} className="flex flex-col gap-2.5">
+        <Shown when={phase >= ARRIVES} dim={phase >= 0} className="flex flex-col gap-2.5">
           <div
             role="note"
             aria-label="Code Mode script"
@@ -251,6 +273,7 @@ export function CodeModeJobDemo() {
         </div>
         <ChatPane phase={phase} lines={lines} />
       </div>
+      <DemoStats stats={readStats(phase, lines)} />
     </DemoFrame>
   )
 }

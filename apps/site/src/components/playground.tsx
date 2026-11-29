@@ -9,7 +9,8 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
-import {readPlaygroundStats, type StatTone, type StatValue} from '@/playground/stats'
+import {readPlaygroundStats} from '@/playground/stats'
+import {DemoStats} from './demo-stats'
 import {INITIAL_PAGE} from '@/playground/script'
 import {ViteReactPage} from '@/playground/pages/vite-react/vite-react-page'
 import {PlaygroundPanes} from './playground-panes'
@@ -28,50 +29,6 @@ function describeProgress({paused, progress, started}: RunsState): string {
   if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
-}
-
-const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'
-
-const STAT_VALUE = 'text-[10px] tabular-nums'
-
-const STAT_TONE: Record<StatTone, string> = {
-  step: 'truncate text-primary',
-  count: 'text-(--od-run)',
-  pass: 'text-(--od-pass)',
-  plain: '',
-}
-
-const STAT_ALIGN = ['', 'text-right @sm:text-center', '@sm:text-center', 'text-right']
-
-function Stat({label, value, className}: {label: string; value: StatValue; className?: string}) {
-  return (
-    <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
-      <span className={STAT_LABEL}>{label}</span>
-      <span className={cn(STAT_VALUE, value.total === undefined && STAT_TONE[value.tone])}>
-        {value.total === undefined ? (
-          value.text
-        ) : (
-          <>
-            <span className={STAT_TONE[value.tone]}>{value.text}</span>{' '}
-            <span className="text-muted-foreground">/ {value.total}</span>
-          </>
-        )}
-      </span>
-    </div>
-  )
-}
-
-function PlaygroundStats({stats}: {stats: ReturnType<typeof readPlaygroundStats>}) {
-  if (stats.length === 0) return null
-  return (
-    <footer className="@container border-t px-4 py-3 font-mono">
-      <div className="grid grid-cols-2 gap-3 @sm:flex @sm:justify-between">
-        {stats.map((stat, index) => (
-          <Stat key={stat.label} label={stat.label} value={stat.value} className={STAT_ALIGN[index]} />
-        ))}
-      </div>
-    </footer>
-  )
 }
 
 function readFrame(script: PlaygroundScriptId, state: RunsState) {
@@ -135,7 +92,7 @@ export function Playground(props: {page: string; script: string}) {
             )}
           </ClientOnly>
         </PlaygroundStage>
-        <PlaygroundStats stats={view.stats} />
+        <DemoStats stats={view.stats} />
       </DemoFrame>
     </div>
   )
