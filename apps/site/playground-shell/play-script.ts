@@ -25,6 +25,7 @@ import {
   type Reply,
   type ToolReply,
   type Turn,
+  type UiPlace,
   type UiStep,
 } from '../src/playground/script'
 import {COMPOSER, createDrive, type Drive} from './widget-drive'
@@ -198,7 +199,13 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const {turns} = options.script
   const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
   const stepAt = (turn: number, reply?: number): number =>
-    scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
+    scriptSteps.findIndex(
+      (candidate) => candidate.kind !== 'ui' && candidate.turn === turn && candidate.reply === reply,
+    )
+  const uiStepAt = (turn: number, place: UiPlace, index: number): number =>
+    scriptSteps.findIndex(
+      (candidate) => candidate.turn === turn && candidate.ui?.place === place && candidate.ui.index === index,
+    )
   const start = startProgress(options.script)
   const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
@@ -363,7 +370,8 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     const shown = await drive.present(uiStep.role, uiStep.label, signal)
     return shown ? index : resumeAt(uiSteps, index - 1)
   }
-  const performSteps = async (uiSteps: readonly UiStep[] | undefined, from = 0): Promise<void> => {
+  const performSteps = async (turn: number, place: UiPlace, from = 0): Promise<void> => {
+    const uiSteps = turns[turn]?.[place]
     if (uiSteps === undefined || from >= uiSteps.length) return
     const unit = new AbortController()
     const interrupted = new AbortController()
@@ -373,6 +381,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     try {
       for (; at.index < uiSteps.length; at.index++) {
         const uiStep = uiSteps[at.index]
+        report(turn, uiStepAt(turn, place, at.index))
         await pace.beat(run)
         if (run.aborted || uiStep === undefined) break
         await performStep(drive, pace, options.withFocus, uiStep, run)
@@ -384,7 +393,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     }
     if (!interrupted.signal.aborted || signal.aborted || at.index >= uiSteps.length) return
     await pace.beat(signal)
-    return performSteps(uiSteps, await resumeAt(uiSteps, at.index))
+    return performSteps(turn, place, await resumeAt(uiSteps, at.index))
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])
@@ -394,9 +403,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await options.withFocus(signal, () => drive.send(prompt, signal))
   }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
-    await performSteps(turn.before)
+    await performSteps(index, 'before')
     if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
+    if (turn.queued !== true) report(index, stepAt(index))
     await pace.beat(signal)
     if (signal.aborted) return
     await sendWhenFree(turn.prompt)
@@ -405,7 +415,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       report(reported.turn, reported.step, reported.ended)
     }
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
-    await performSteps(turn.after)
+    await performSteps(index, 'after')
   }
   const playTurns = async (): Promise<void> => {
     report(0, start.step)

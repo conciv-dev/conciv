@@ -33,10 +33,6 @@ function finished({progress}: StatRun, index: number): boolean {
   return progress.ended || index < progress.step
 }
 
-function turnPassed({progress}: StatRun, turn: number): boolean {
-  return progress.ended || progress.turn - 1 > turn
-}
-
 function toolSteps(script: PlaygroundScript): readonly {readonly index: number; readonly tool: ToolReply}[] {
   return playgroundSteps(script).flatMap((step, index) => {
     const reply = step.reply === undefined ? undefined : script.turns[step.turn]?.replies[step.reply]
@@ -72,21 +68,15 @@ function isPluginTool(script: PlaygroundScript, tool: ToolReply): boolean {
   return script.plugins.some((plugin) => tool.name.startsWith(plugin.replaceAll('-', '_')))
 }
 
-function countUiSteps(run: StatRun, keep: (step: UiStep) => boolean): number {
-  return run.script.turns.reduce(
-    (sum, turn, index) => sum + (turnPassed(run, index) ? (turn.after ?? []).filter(keep).length : 0),
-    0,
-  )
+function reachedUiSteps(run: StatRun): readonly UiStep[] {
+  return playgroundSteps(run.script).flatMap((step, index) => {
+    const ui = step.ui === undefined ? undefined : run.script.turns[step.turn]?.[step.ui.place]?.[step.ui.index]
+    return ui !== undefined && reached(run, index) ? [ui] : []
+  })
 }
 
 function readPointedAt(run: StatRun): string {
-  const steps = playgroundSteps(run.script)
-  const pointed = run.script.turns.flatMap((turn, index) => {
-    const prompt = steps.findIndex((step) => step.kind === 'prompt' && step.turn === index)
-    if (!reached(run, prompt)) return []
-    return (turn.before ?? []).flatMap((step) => (step.kind === 'point' ? [step.role] : []))
-  })
-  return pointed.at(-1) ?? '—'
+  return reachedUiSteps(run).findLast((step) => step.kind === 'point')?.role ?? '—'
 }
 
 const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
@@ -133,10 +123,7 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
   tabsAdded: {
     label: 'Tabs added',
     read: (run) =>
-      count(
-        countUiSteps(run, (step) => step.kind === 'click' && step.role === 'tab'),
-        'pass',
-      ),
+      count(reachedUiSteps(run).filter((step) => step.kind === 'click' && step.role === 'tab').length, 'pass'),
   },
   directCalls: {
     label: 'Direct calls',

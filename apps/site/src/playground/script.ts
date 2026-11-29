@@ -37,8 +37,10 @@ export type TextReply = {readonly kind: 'text'; readonly text: string}
 export type Reply = TextReply | {readonly kind: 'thinking'; readonly text: string} | ToolReply
 
 export type UiStep =
-  | {readonly kind: 'click'; readonly role: string; readonly label: string}
-  | {readonly kind: 'point'; readonly role: string; readonly label: string}
+  | {readonly kind: 'click'; readonly role: string; readonly label: string; readonly step: string}
+  | {readonly kind: 'point'; readonly role: string; readonly label: string; readonly step: string}
+
+export type UiPlace = 'before' | 'after'
 
 export type Turn = {
   readonly prompt: string
@@ -59,9 +61,10 @@ export type PlaygroundProgress = {
 }
 
 export type PlaygroundStep = {
-  readonly kind: 'prompt' | 'tool' | 'reply'
+  readonly kind: 'prompt' | 'tool' | 'reply' | 'ui'
   readonly turn: number
   readonly reply?: number
+  readonly ui?: {readonly place: UiPlace; readonly index: number}
   readonly label: string
 }
 
@@ -126,9 +129,20 @@ export function startProgress(script: PlaygroundScript): PlaygroundProgress {
   }
 }
 
+function uiSteps(turn: Turn, index: number, place: UiPlace): PlaygroundStep[] {
+  return (turn[place] ?? []).map((ui, position) => ({
+    kind: 'ui',
+    turn: index,
+    ui: {place, index: position},
+    label: ui.step,
+  }))
+}
+
 export function playgroundSteps(script: PlaygroundScript): readonly PlaygroundStep[] {
   return script.turns.flatMap((turn, index): PlaygroundStep[] => [
+    ...uiSteps(turn, index, 'before'),
     {kind: 'prompt', turn: index, label: 'You ask'},
     ...replySteps(turn, index),
+    ...uiSteps(turn, index, 'after'),
   ])
 }

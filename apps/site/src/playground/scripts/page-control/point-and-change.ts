@@ -12,9 +12,9 @@ export default {
   turns: [
     {
       before: [
-        {kind: 'click', role: 'button', label: 'More composer actions'},
-        {kind: 'click', role: 'menuitem', label: 'Select an element from the page'},
-        {kind: 'point', role: 'heading', label: 'Get started'},
+        {kind: 'click', role: 'button', label: 'More composer actions', step: 'Opens composer actions'},
+        {kind: 'click', role: 'menuitem', label: 'Select an element from the page', step: 'Picks an element'},
+        {kind: 'point', role: 'heading', label: 'Get started', step: 'Points at the heading'},
       ],
       prompt: 'Make this heading say Welcome.',
       replies: [
