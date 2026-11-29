@@ -33,7 +33,7 @@ export function playgroundShellConfig({watch}: {watch: boolean}): InlineConfig {
     plugins: [UnoCSS({content: {filesystem: SCANNED}, presets: [presetConciv()]}), solid()],
     build: {
       outDir: 'public/playground-shell',
-      emptyOutDir: true,
+      emptyOutDir: !watch,
       sourcemap: false,
       cssCodeSplit: false,
       rollupOptions: {output: {minify: true}},

@@ -26,47 +26,60 @@ function dropOnnxRuntimeWasmFromServerBundle(): Plugin {
   }
 }
 
-export default defineConfig(async ({command, mode}) => {
-  if (command === 'serve' && mode !== 'test') await build(playgroundShellConfig({watch: true}))
+function watchPlaygroundShell(): Plugin {
+  const watchers: {close: () => Promise<void>}[] = []
   return {
-    server: {
-      port: 3001,
+    name: 'watch-playground-shell',
+    apply: (_config, {command, mode}) => command === 'serve' && mode !== 'test',
+    async configureServer() {
+      const output = await build(playgroundShellConfig({watch: true}))
+      if ('close' in output) watchers.push(output)
     },
-    preview: {
-      host: '127.0.0.1',
-    },
-    plugins: [
-      sourceAnnotations(import.meta.dirname),
-      dropOnnxRuntimeWasmFromServerBundle(),
-      mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr', childEnvironments: ['rsc']}}),
-      mdx(),
-      tailwindcss(),
-      tanstackStart({
-        rsc: {enabled: true},
-        prerender: {
-          enabled: true,
-          autoSubfolderIndex: false,
-          filter: ({path}) => !path.startsWith('/assets/'),
-        },
-      }),
-      rsc(),
-      react(),
-      conciv({widget: false}),
-      concivTest(),
-      sentryTanstackStart({org: 'conciv', project: 'site', authToken: process.env.SENTRY_AUTH_TOKEN, telemetry: false}),
-    ],
-    test: {
-      coverage: {exclude: ['dist/**']},
-    },
-    optimizeDeps: {
-      include: ['fumadocs-ui > react-remove-scroll > tslib'],
-    },
-    ssr: {
-      noExternal: ['gsap', '@gsap/react'],
-    },
-    resolve: {
-      tsconfigPaths: true,
-      alias: [{find: /^tslib$/, replacement: 'tslib/tslib.es6.js'}, brandAssetsAlias],
+    async closeBundle() {
+      await Promise.all(watchers.splice(0).map((watcher) => watcher.close()))
     },
   }
-})
+}
+
+export default defineConfig(({mode}) => ({
+  server: {
+    port: 3001,
+  },
+  preview: {
+    host: '127.0.0.1',
+  },
+  plugins: [
+    sourceAnnotations(import.meta.dirname),
+    dropOnnxRuntimeWasmFromServerBundle(),
+    watchPlaygroundShell(),
+    mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr', childEnvironments: ['rsc']}}),
+    mdx(),
+    tailwindcss(),
+    tanstackStart({
+      rsc: {enabled: true},
+      prerender: {
+        enabled: true,
+        autoSubfolderIndex: false,
+        filter: ({path}) => !path.startsWith('/assets/'),
+      },
+    }),
+    rsc(),
+    react(),
+    conciv({widget: false}),
+    concivTest(),
+    sentryTanstackStart({org: 'conciv', project: 'site', authToken: process.env.SENTRY_AUTH_TOKEN, telemetry: false}),
+  ],
+  test: {
+    coverage: {exclude: ['dist/**']},
+  },
+  optimizeDeps: {
+    include: ['fumadocs-ui > react-remove-scroll > tslib'],
+  },
+  ssr: {
+    noExternal: ['gsap', '@gsap/react'],
+  },
+  resolve: {
+    tsconfigPaths: true,
+    alias: [{find: /^tslib$/, replacement: 'tslib/tslib.es6.js'}, brandAssetsAlias],
+  },
+}))
