@@ -107,8 +107,9 @@ export function createLogs() {
   const rows: LogEvent[] = []
   return {
     level: async function* (_input: unknown, call: Call) {
+      const later = changes.read(call.signal)
       yield {...levels}
-      yield* changes.read(call.signal)
+      yield* later
     },
     setLevel: (input: {level: LogLevel; scope: 'engine' | 'widget' | 'all'}) => {
       if (input.scope !== 'widget') levels.engine = input.level

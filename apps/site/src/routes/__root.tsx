@@ -3,6 +3,7 @@ import * as React from 'react'
 import appCss from '@/styles/app.css?url'
 import {RootProvider} from 'fumadocs-ui/provider/tanstack'
 import {LiveWidgetMount} from '@/components/live-widget-mount'
+import {SiteMotion} from '@/components/site-motion'
 import {rootSearchSchema} from '@/lib/search-schemas'
 import {APPLE_TOUCH_ICON_URL, FAVICON_SVG_URL, OG_DEFAULT_URL, TWITTER_CARD_URL} from '@/lib/brand-assets'
 import {canonicalHeadTags, DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE} from '@/lib/site-urls'
@@ -70,7 +71,9 @@ function RootComponent() {
       </head>
       <body className="flex flex-col min-h-screen">
         <RootProvider theme={{hotKey: isThemeHotKey}}>
-          <Outlet />
+          <SiteMotion>
+            <Outlet />
+          </SiteMotion>
         </RootProvider>
         <LiveWidgetMount />
         <Scripts />

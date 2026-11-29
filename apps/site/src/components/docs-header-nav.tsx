@@ -41,7 +41,6 @@ const more: MenuItemType = {
   type: 'menu',
   text: 'More',
   items: [
-    {text: 'Discussions', url: `${repoUrl}/discussions`, external: true},
     {text: 'llms.txt', url: '/llms.txt', external: true},
     {text: 'llms-full.txt', url: '/llms-full.txt', external: true},
   ],

@@ -78,8 +78,9 @@ export function createTabs(input: TabsInput) {
     list: ({sessionId}) => list(sessionId),
     sessions: () => [...new Set([...open.values()].map((entry) => entry.sessionId))],
     changes: async function* (_request, call) {
+      const later = changes.read(call.signal)
       yield {version: version.current}
-      yield* changes.read(call.signal)
+      yield* later
     },
   }
   const forget = (sessionId: string): void =>

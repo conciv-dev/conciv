@@ -40,9 +40,16 @@ export type FillDelay = {readonly fill: number; readonly drain: number}
 
 export type FillIconProps = IconProps & {delay?: FillDelay}
 
-type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth?: number}
+type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth?: number; wiggle?: boolean}
 
-export function FillIcon({d, fillClassName, strokeWidth = 2, delay = {fill: 0, drain: 0}, ...props}: FillPathProps) {
+export function FillIcon({
+  d,
+  fillClassName,
+  strokeWidth = 2,
+  delay = {fill: 0, drain: 0},
+  wiggle = false,
+  ...props
+}: FillPathProps) {
   const clipId = useId()
   const reduced = useReducedMotion()
   return (
@@ -50,6 +57,9 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, delay = {fill: 0, d
       {...props}
       strokeWidth={strokeWidth}
       start={(animate) => {
+        if (wiggle && !reduced) {
+          animate('.icon-wiggle', {scale: [1, 1.1, 1], rotate: [0, -5, 5, 0]}, {duration: 0.5, ease: 'easeInOut'})
+        }
         animate(
           '.icon-fill-clip',
           {attrY: 0},
@@ -57,6 +67,9 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, delay = {fill: 0, d
         )
       }}
       stop={(animate) => {
+        if (wiggle && !reduced) {
+          animate('.icon-wiggle', {scale: 1, rotate: 0}, {duration: 0.2, ease: 'easeOut'})
+        }
         animate(
           '.icon-fill-clip',
           {attrY: 24},
@@ -69,8 +82,10 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, delay = {fill: 0, d
           <rect className="icon-fill-clip" x={-2} y={24} width={28} height={28} />
         </clipPath>
       </defs>
-      <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
-      <path d={d} />
+      <m.g className="icon-wiggle" style={{transformOrigin: 'center'}}>
+        <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
+        <path d={d} />
+      </m.g>
     </AnimatedSvg>
   )
 }
