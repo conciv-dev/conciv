@@ -29,8 +29,8 @@ import {
   type SetupChoice,
 } from '@/lib/setup-prompt'
 
-export function useSetupChoice() {
-  const [choice, setChoice] = useState<SetupChoice>({framework: 'vite', harness: 'claude', plugins: []})
+export function useSetupChoice(framework: FrameworkId = 'vite') {
+  const [choice, setChoice] = useState<SetupChoice>({framework, harness: 'claude', plugins: []})
   const setFramework = (value: string) => {
     const framework = FRAMEWORKS.find((entry) => entry.id === value)?.id
     if (framework !== undefined) setChoice((current) => ({...current, framework}))
@@ -250,8 +250,8 @@ function PromptCard({
   )
 }
 
-export function SetupPrompt() {
-  const {choice, prompt, setFramework, setHarness, setPlugin} = useSetupChoice()
+export function SetupPrompt({framework}: {framework?: FrameworkId}) {
+  const {choice, prompt, setFramework, setHarness, setPlugin} = useSetupChoice(framework)
   return (
     <PromptCard
       description="Pick your framework, then copy this prompt into your agent."
