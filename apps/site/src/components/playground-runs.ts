@@ -4,11 +4,18 @@ import {followPlayground, tellPlayground} from './follow-playground'
 
 const TAIL_HOLD = 3800
 
+const CLOCK_TICK = 250
+
+const IN_VIEW = 0.25
+
+const MOUNT_DWELL = 400
+
+const FRAME_SLOTS = ['conciv-playground-frame-1', 'conciv-playground-frame-2']
+
 type Frame = {readonly id: number; readonly ready: boolean}
 
 export type RunsState = {
-  readonly frames: readonly Frame[]
-  readonly fading: boolean
+  readonly frame: Frame | undefined
   readonly progress: PlaygroundProgress
   readonly started: boolean
   readonly paused: boolean
@@ -16,37 +23,57 @@ export type RunsState = {
   readonly seconds: number
 }
 
-const CLOCK_TICK = 250
-
-const IN_VIEW = 0.25
-
 type Hold = {
   timer: ReturnType<typeof setTimeout> | undefined
   remaining: number
   since: number
   armed: boolean
-  done: boolean
+}
+
+function takeFrameSlot(signal: AbortSignal): Promise<void> {
+  const granted = Promise.withResolvers<void>()
+  const asks = FRAME_SLOTS.map((name) => ({name, controller: new AbortController()}))
+  const taken = {slot: false}
+  asks.forEach((ask) => {
+    navigator.locks
+      .request(ask.name, {signal: AbortSignal.any([signal, ask.controller.signal])}, () => {
+        if (taken.slot) return undefined
+        taken.slot = true
+        asks.forEach((other) => other !== ask && other.controller.abort())
+        granted.resolve()
+        return new Promise<void>((release) => signal.addEventListener('abort', () => release(), {once: true}))
+      })
+      .catch(() => undefined)
+  })
+  return granted.promise
+}
+
+function reducedMotion(): boolean {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 export function createPlaygroundRuns(script: PlaygroundScript) {
   const startValues = startProgress(script)
   let state: RunsState = {
-    frames: [{id: 1, ready: false}],
-    fading: false,
+    frame: undefined,
     progress: startValues,
     started: false,
     paused: false,
     speed: 1,
     seconds: 0,
   }
-  let lastId = 1
+  let lastId = 0
   let visible = false
-  let started = false
+  let running = false
   let halted = false
   let readerTyping = false
-  const clicked = {inside: false}
   let waitingStart: number | undefined
-  const hold: Hold = {timer: undefined, remaining: 0, since: 0, armed: false, done: false}
+  const slot: {asking: AbortController | undefined; dwell: ReturnType<typeof setTimeout> | undefined} = {
+    asking: undefined,
+    dwell: undefined,
+  }
+  const clicked = {inside: false}
+  const hold: Hold = {timer: undefined, remaining: TAIL_HOLD, since: 0, armed: false}
   const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
     total: 0,
     since: undefined,
@@ -60,8 +87,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     state = {...state, ...next}
     listeners.forEach((listener) => listener())
   }
-  const current = (): Frame | undefined => state.frames[0]
-  const upcoming = (): Frame | undefined => state.frames[1]
   const clockMs = (): number => clock.total + (clock.since === undefined ? 0 : performance.now() - clock.since)
   const tickClock = (): void => {
     const seconds = Math.floor(clockMs() / 1000)
@@ -82,36 +107,40 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const resetClock = (): void => {
     stopClock()
     clock.total = 0
-    set({seconds: 0})
   }
-  const tell = (id: number | undefined, instruction: Parameters<typeof tellPlayground>[1]): void =>
+  const tell = (instruction: Parameters<typeof tellPlayground>[1]): void => {
+    const id = state.frame?.id
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
+  }
+  const resetHold = (): void => {
+    clearTimeout(hold.timer)
+    Object.assign(hold, {timer: undefined, remaining: TAIL_HOLD, since: 0, armed: false})
+  }
 
   const held = (): boolean => state.paused || !visible || readerTyping
   const start = (id: number): void => {
     waitingStart = held() ? id : undefined
     if (held()) return
-    started = true
-    resetClock()
+    running = true
     runClock()
     set({started: true})
-    tell(id, {command: 'start', speed: state.speed})
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mountNext()
+    tell({command: 'start', speed: state.speed})
   }
-  const swap = (): void => {
-    const next = upcoming()
-    if (held() || state.fading || next?.ready !== true || !hold.done) return
+  const clear = (): void => {
+    resetHold()
     resetClock()
-    set({fading: true, progress: startValues})
+    running = false
+    waitingStart = undefined
+  }
+  const remount = (): void => {
+    clear()
+    lastId += 1
+    set({frame: {id: lastId, ready: false}, progress: startValues, seconds: 0})
   }
   const runHold = (): void => {
-    if (!hold.armed || hold.done || hold.timer !== undefined) return
+    if (!hold.armed || hold.timer !== undefined) return
     hold.since = performance.now()
-    hold.timer = setTimeout(() => {
-      hold.timer = undefined
-      hold.done = true
-      swap()
-    }, hold.remaining)
+    hold.timer = setTimeout(remount, hold.remaining)
   }
   const pauseHold = (): void => {
     if (hold.timer === undefined) return
@@ -119,33 +148,35 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     hold.timer = undefined
     hold.remaining -= performance.now() - hold.since
   }
-  const resetHold = (armed: boolean, done: boolean): void => {
-    clearTimeout(hold.timer)
-    Object.assign(hold, {timer: undefined, remaining: TAIL_HOLD, since: 0, armed, done})
+  const mount = (): void => {
+    slot.dwell = undefined
+    if (slot.asking !== undefined || !visible) return
+    const asking = new AbortController()
+    slot.asking = asking
+    void takeFrameSlot(asking.signal).then(() => {
+      if (!asking.signal.aborted) remount()
+    })
   }
-  const mountNext = (): void => {
-    if (state.frames.length > 1) return
-    lastId += 1
-    set({frames: [...state.frames, {id: lastId, ready: false}]})
-  }
-  const startFirst = (): void => {
-    const first = current()
-    if (started || first?.ready !== true) return
-    if (visible || matchMedia('(prefers-reduced-motion: reduce)').matches) start(first.id)
+  const unmount = (): void => {
+    clearTimeout(slot.dwell)
+    slot.dwell = undefined
+    slot.asking?.abort()
+    slot.asking = undefined
+    clear()
+    set({frame: undefined, progress: startValues, seconds: 0, started: false})
   }
   const ready = (id: number): void => {
-    set({frames: state.frames.map((frame) => (frame.id === id ? {...frame, ready: true} : frame))})
-    if (current()?.id === id && state.frames.length === 1) startFirst()
-    else swap()
+    if (state.frame?.id !== id) return
+    set({frame: {id, ready: true}})
+    if (visible || reducedMotion()) start(id)
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
-    if (current()?.id !== id || state.fading) return
+    if (state.frame?.id !== id) return
     set({progress})
-    if (progress.ended) stopClock()
     if (!progress.ended || hold.armed) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    resetHold(true, false)
-    mountNext()
+    stopClock()
+    if (reducedMotion()) return
+    hold.armed = true
     if (!held()) runHold()
   }
   const frameRef = (id: number) => {
@@ -178,28 +209,20 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     }
     return refs[id]
   }
-  const fadeEnded = (): void => {
-    if (!state.fading) return
-    const next = upcoming()
-    set({frames: next === undefined ? [] : [next], fading: false})
-    resetHold(false, false)
-    if (next !== undefined) start(next.id)
-  }
 
   const followHold = (): void => {
     if (held() === halted) return
     halted = held()
     if (halted) {
-      tell(current()?.id, {command: 'hold'})
+      tell({command: 'hold'})
       pauseHold()
       stopClock()
       return
     }
-    tell(current()?.id, {command: 'resume'})
-    if (state.started && !state.progress.ended) runClock()
+    tell({command: 'resume'})
+    if (running && !state.progress.ended) runClock()
     if (waitingStart !== undefined) start(waitingStart)
     runHold()
-    swap()
   }
 
   const watchReader = (element: HTMLElement): (() => void) => {
@@ -250,8 +273,14 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const watchView = (element: HTMLElement): (() => void) => {
     const observer = new IntersectionObserver(
       ([entry]) => {
-        visible = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
-        startFirst()
+        const onScreen = entry !== undefined && entry.isIntersecting
+        visible = onScreen && entry.intersectionRatio >= IN_VIEW
+        if (visible && slot.dwell === undefined) slot.dwell = setTimeout(mount, MOUNT_DWELL)
+        if (!visible) {
+          clearTimeout(slot.dwell)
+          slot.dwell = undefined
+        }
+        if (!onScreen) unmount()
         followHold()
       },
       {threshold: [0, IN_VIEW]},
@@ -267,7 +296,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     },
     read: () => state,
     frameRef,
-    fadeEnded,
     observe: (element: HTMLElement | null) => {
       if (element === null) return undefined
       const stopWatching = watchView(element)
@@ -275,13 +303,11 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       return () => {
         stopWatching()
         stopReading()
-        stopClock()
+        unmount()
       }
     },
     restart: (): void => {
-      resetHold(false, true)
-      mountNext()
-      swap()
+      if (state.frame !== undefined) remount()
     },
     toggle: (): void => {
       set({paused: !state.paused})
@@ -289,7 +315,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     },
     setSpeed: (speed: PlaygroundSpeed): void => {
       set({speed})
-      tell(current()?.id, {command: 'speed', speed})
+      tell({command: 'speed', speed})
     },
   }
 }

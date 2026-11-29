@@ -12,6 +12,9 @@ import {
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
 import {readPlaygroundStats, type StatTone, type StatValue} from '@/playground/stats'
+import {INITIAL_PAGE} from '@/playground/script'
+import {ViteReactPage} from '@/playground/pages/vite-react/vite-react-page'
+import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
@@ -88,10 +91,9 @@ function readFrame(script: PlaygroundScriptId, state: RunsState) {
   }
 }
 
-function frameClass(index: number, fading: boolean): string {
-  if (index === 0) return cn('z-10', fading && 'opacity-0')
-  return fading ? 'opacity-100' : 'opacity-0'
-}
+const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground'
+
+function ignoreCount(): void {}
 
 export function Playground(props: {page: string; script: string}) {
   const {page, script} = readPlayground(props.page, props.script)
@@ -114,23 +116,27 @@ export function Playground(props: {page: string; script: string}) {
         className="my-0"
       >
         <PlaygroundStage>
+          <div aria-hidden="true" inert className="absolute inset-0">
+            <PlaygroundPanes
+              page={page}
+              script={script}
+              app={<ViteReactPage page={INITIAL_PAGE} onCount={ignoreCount} />}
+              panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
+            />
+          </div>
           <ClientOnly>
-            {state.frames.map((frame, index) => (
+            {state.frame !== undefined && (
               <iframe
-                key={frame.id}
-                ref={runs.frameRef(frame.id)}
+                key={state.frame.id}
+                ref={runs.frameRef(state.frame.id)}
                 title={title}
                 src={`/playground/${page}/${script}`}
-                loading="lazy"
-                aria-hidden={index > 0 && !state.fading ? true : undefined}
-                inert={index > 0}
-                onTransitionEnd={index === 0 ? runs.fadeEnded : undefined}
                 className={cn(
-                  'absolute inset-0 block size-full border-0 transition-opacity duration-500',
-                  frameClass(index, state.fading),
+                  'absolute inset-0 block size-full border-0 transition-opacity duration-300',
+                  state.frame.ready ? 'opacity-100' : 'opacity-0',
                 )}
               />
-            ))}
+            )}
           </ClientOnly>
         </PlaygroundStage>
         <PlaygroundStats stats={view.stats} />
