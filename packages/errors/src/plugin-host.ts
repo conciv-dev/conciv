@@ -10,6 +10,11 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
   EXPERIMENTAL_UNREADABLE: {
     message: ({entry}: {entry: string}) => `The ./plugin-experimental file ${entry} can't be read`,
   },
+  EXPERIMENTAL_BUILD_FAILED: {
+    message: ({entry, reason}: {entry: string; reason: string}) =>
+      `The ./plugin-experimental source ${entry} did not build: ${reason}`,
+    fix: 'Fix the file and line the build names. The build needs @conciv/frontend-plugin-api, solid-js, vite and vite-plugin-solid installed in the project.',
+  },
   EXPERIMENTAL_OPTIONS_NOT_JSON: {
     status: 400,
     message: 'Plugin options must be JSON to reach its ./plugin-experimental',

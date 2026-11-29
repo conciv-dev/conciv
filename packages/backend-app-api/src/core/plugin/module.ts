@@ -1,5 +1,6 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Host from '@conciv/backend-plugin-api/host'
+import type {buildExperimental} from '@conciv/frontend-plugin-api/vite'
 import {ExperimentalBundle, type Source} from '@conciv/protocol/schema/plugin'
 import {createPluginSources} from '../../plugin/source.js'
 import {Hash} from '../../util/hash.js'
@@ -7,7 +8,7 @@ import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import * as Npm from '../../util/npm.js'
 import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schema, Stream} from 'effect'
 import path from 'path'
-import {readFile, stat} from 'node:fs/promises'
+import {readFile, realpath, stat} from 'node:fs/promises'
 import {z} from 'zod'
 import {fileURLToPath, pathToFileURL} from 'url'
 import type * as ConfigPluginSource from '../config/plugin/source.js'
@@ -143,18 +144,68 @@ const loadExperimental = Effect.fn('PluginModule.loadExperimental')(function* (
 ) {
   const entry = fileURLToPath(file)
   if (watch) yield* watch(entry)
-  const code = yield* Effect.tryPromise({
-    try: () => readFile(entry, 'utf8'),
-    catch: (cause) => pluginHostErrors.EXPERIMENTAL_UNREADABLE({entry, ...causeFrom(cause)}),
-  })
+  const bundle = /\.tsx?$/.test(entry) ? yield* buildSource(entry, watch) : yield* readBuilt(entry)
   return {
     file,
-    code,
-    revision: Hash.sha256(JSON.stringify([revision, watch ? Hash.sha256(code) : undefined])),
+    code: bundle.code,
+    revision: Hash.sha256(JSON.stringify([revision, watch ? Hash.sha256(bundle.code) : undefined])),
     options: yield* Schema.decodeUnknownEffect(ExperimentalOptions)(options).pipe(
       Effect.mapError((cause) => pluginHostErrors.EXPERIMENTAL_OPTIONS_NOT_JSON({cause})),
     ),
+    chunks: bundle.chunks,
+  }
+})
+
+const readBuilt = Effect.fn('PluginModule.readBuilt')(function* (entry: string) {
+  return {
+    code: yield* Effect.tryPromise({
+      try: () => readFile(entry, 'utf8'),
+      catch: (cause) => pluginHostErrors.EXPERIMENTAL_UNREADABLE({entry, ...causeFrom(cause)}),
+    }),
     chunks: yield* readChunks(entry),
+  }
+})
+
+const Builder = Schema.Struct({
+  buildExperimental: Schema.declare<typeof buildExperimental>(
+    (input): input is typeof buildExperimental => typeof input === 'function',
+  ),
+})
+
+const buildSource = Effect.fn('PluginModule.buildSource')(function* (
+  entry: string,
+  watch: ((file: string) => Effect.Effect<void>) | undefined,
+) {
+  const folder = path.dirname(entry)
+  if (watch) yield* watch(folder)
+  const built = yield* Effect.tryPromise({
+    try: async () => {
+      const builder = Schema.decodeUnknownSync(Builder)(await Host.load('@conciv/frontend-plugin-api/vite', folder))
+      return builder.buildExperimental(entry)
+    },
+    catch: (cause) =>
+      pluginHostErrors.EXPERIMENTAL_BUILD_FAILED({
+        entry,
+        reason: cause instanceof Error ? cause.message : String(cause),
+        ...causeFrom(cause),
+      }),
+  })
+  const real = yield* Effect.promise(() => realpath(folder))
+  const outside = built.files.filter(
+    (read) => !read.startsWith(real + path.sep) && !read.split(path.sep).includes('node_modules'),
+  )
+  if (watch) yield* Effect.forEach(outside, watch, {discard: true})
+  return {
+    code: built.code,
+    chunks: {
+      start: built.start,
+      files: new Map(
+        built.chunks.map((chunk) => [
+          chunk.file,
+          {sha256: Hash.sha256(chunk.code), imports: chunk.imports, code: chunk.code},
+        ]),
+      ),
+    } satisfies Chunks,
   }
 })
 

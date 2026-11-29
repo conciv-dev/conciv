@@ -409,7 +409,10 @@ function servedChunks(entry: string, chunks: Chunks, roots: readonly string[]) {
     closure(chunks, roots),
     (file) =>
       Effect.tryPromise({
-        try: () => readFile(path.join(path.dirname(entry), file)),
+        try: async () => {
+          const code = chunks.files.get(file)?.code
+          return code === undefined ? readFile(path.join(path.dirname(entry), file)) : Buffer.from(code)
+        },
         catch: () => Plugin.ChunkNotFound.make({file}),
       }).pipe(
         Effect.flatMap((bytes) =>

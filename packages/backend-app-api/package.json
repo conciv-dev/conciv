@@ -63,6 +63,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@conciv/frontend-plugin-api": "workspace:^",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
@@ -89,6 +90,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 3
   }
 }

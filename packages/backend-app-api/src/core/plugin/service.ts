@@ -50,7 +50,10 @@ export type Generation = PluginDefinition<Services, Error> & {
 
 export type Chunks = {
   readonly start: readonly string[]
-  readonly files: ReadonlyMap<string, {readonly sha256: string; readonly imports: readonly string[]}>
+  readonly files: ReadonlyMap<
+    string,
+    {readonly sha256: string; readonly imports: readonly string[]; readonly code?: string}
+  >
 }
 
 export const Service = Context.Service<Interface>('@conciv/Plugin')

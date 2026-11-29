@@ -2300,6 +2300,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@conciv/frontend-plugin-api':
+        specifier: workspace:^
+        version: link:../frontend-plugin-api
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

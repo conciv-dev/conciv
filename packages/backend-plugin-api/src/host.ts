@@ -42,8 +42,8 @@ export async function resolve(input: Target): Promise<Entrypoints> {
   }
 }
 
-export function load(entrypoint: string): Promise<unknown> {
-  return importModule(entrypoint)
+export async function load(entrypoint: string, directory?: string): Promise<unknown> {
+  return importModule(directory ? ((await resolveModule(entrypoint, directory)) ?? entrypoint) : entrypoint)
 }
 
 export async function packageId(target: Target) {
