@@ -28,6 +28,7 @@ import {InstallSteps} from './landing/install-steps'
 import {OutsideAgentVideo} from './outside-agent-video'
 import {PermissionCheckDemo} from './permission-check-demo'
 import {CodeModeJobDemo} from './code-mode-job-demo'
+import {OutsideAgentDemo} from './outside-agent-demo'
 import type {MDXComponents} from 'mdx/types'
 
 function getMDXComponents(components?: MDXComponents) {
@@ -62,6 +63,7 @@ function getMDXComponents(components?: MDXComponents) {
     Prompt,
     PermissionCheckDemo,
     CodeModeJobDemo,
+    OutsideAgentDemo,
     AgentPrompt,
     InstallSteps,
     OutsideAgentVideo,
