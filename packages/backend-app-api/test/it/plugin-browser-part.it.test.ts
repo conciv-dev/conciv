@@ -50,12 +50,14 @@ describe('a local plugin whose browser part is a plugin-experimental.tsx', () =>
         })
 
         const first = yield* part()
-        expect(first?.file).toBe(pathToFileURL(path.join(folder, 'plugin-experimental.cjs')).href)
-        expect(first?.code).toContain('Open the version')
-        expect(first?.code).toContain('solid-js/web')
-        const [details] = first?.chunks.files ?? []
-        expect(details?.[0]).toMatch(/^details-.+\.cjs$/)
-        expect(details?.[1].code).toContain('1.0.0')
+        expect(first).toMatchObject({
+          file: pathToFileURL(path.join(folder, 'plugin-experimental.cjs')).href,
+          code: expect.stringMatching(/solid-js\/web[\s\S]*Open the version/),
+          chunks: {start: []},
+        })
+        expect([...(first?.chunks.files ?? [])]).toMatchObject([
+          [expect.stringMatching(/^details-.+\.cjs$/), {code: expect.stringContaining('1.0.0')}],
+        ])
         expect(yield* watcher.subscriptions()).toContainEqual({path: folder, type: 'directory'})
 
         const changed = yield* modules
@@ -64,9 +66,10 @@ describe('a local plugin whose browser part is a plugin-experimental.tsx', () =>
         writeFileSync(entry, panel('Show the version'))
         yield* watcher.emit({path: entry, type: 'update'})
         yield* Fiber.join(changed)
-        const edited = yield* part()
-        expect(edited?.code).toContain('Show the version')
-        expect(edited?.revision).not.toBe(first?.revision)
+        expect(yield* part()).toMatchObject({
+          code: expect.stringContaining('Show the version'),
+          revision: expect.not.stringMatching(first?.revision ?? ''),
+        })
 
         writeFileSync(entry, `import {Plugin} from '@conciv/frontend-plugin-api'\n\nexport default <p>broken</p\n`)
         const failure = yield* Effect.flip(part())
@@ -74,7 +77,7 @@ describe('a local plugin whose browser part is a plugin-experimental.tsx', () =>
         expect(failure.message).toContain('(4:')
 
         writeFileSync(path.join(folder, 'plugin-experimental.cjs'), 'exports.default = {setup() {}}\n')
-        expect((yield* part())?.code).toBe('exports.default = {setup() {}}\n')
+        expect(yield* part()).toMatchObject({code: 'exports.default = {setup() {}}\n'})
       }).pipe(Effect.scoped, Effect.provide(services)),
     )
   })
