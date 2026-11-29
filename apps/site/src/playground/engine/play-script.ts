@@ -344,8 +344,15 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     state.steps = steps(turn, index)
     report(index, stepAt(index))
     arm()
-    engine
-      .synthetic(sessionId, {text: turn.prompt, metadata: {displayText: turn.prompt, comments, attachments: []}})
+    const message = {
+      id: `msg_${crypto.randomUUID()}`,
+      role: 'user',
+      parts: [{type: 'text', content: turn.prompt}],
+      metadata: {displayText: turn.prompt, comments, attachments: []},
+    }
+    client.chat
+      .send({sessionId, runId: `run_${crypto.randomUUID()}`, messages: [message]}, {signal})
+      .then((events) => drain(events[Symbol.asyncIterator]()))
       .catch((error: unknown) => {
         if (!signal.aborted) console.error('[playground] the scripted prompt did not run', error)
       })
@@ -355,7 +362,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       })
   }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
-    await waitFor(finished[index - 1]?.promise)
+    if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
     await pace.beat(signal)
     if (signal.aborted) return
