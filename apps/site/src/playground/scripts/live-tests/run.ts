@@ -30,8 +30,9 @@ const result: RunResult = {
 
 export default {
   title: 'Run the tests live',
-  caption: 'The agent runs your tests and the results show in the Tests tab',
+  notes: {app: 'the page does not change while the tests run', panel: 'results land in the Tests tab: 2 pass, 1 fails'},
   screen: 'panel',
+  stats: ['step', 'passed', 'failed', 'time'],
   plugins: ['test-runner'],
   turns: [
     {
@@ -55,7 +56,7 @@ export default {
           text: 'Two tests pass and one fails: **the counter starts at zero** expects 0 but the page starts at 5. Open the **Tests** tab to see the run.',
         },
       ],
-      openTab: {plugin: 'test-runner', panel: 'tests'},
+      after: [{kind: 'click', role: 'tab', label: 'Tests', step: 'Opens the Tests tab'}],
     },
   ],
 } satisfies PlaygroundScript

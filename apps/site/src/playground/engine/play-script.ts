@@ -25,10 +25,11 @@ import {
   type PermissionAnswer,
   type PluginEvent,
   type Reply,
+  startProgress,
   type ToolReply,
-  type GrabTarget,
-  type PanelTabTarget,
   type Turn,
+  type UiPlace,
+  type UiStep,
 } from '../script'
 import {aborted, createHold, createPace} from './pace'
 
@@ -46,8 +47,8 @@ export type PlaygroundEngineOptions = {
   readonly bundles: readonly FakeBundle[]
   readonly rpc: readonly PlaygroundRpc[]
   readonly version: string
-  readonly openTab: (sessionId: string, tab: PanelTabTarget) => void
-  readonly grab: (target: GrabTarget) => Promise<NoteComment>
+  readonly openTab: (sessionId: string, label: string) => void
+  readonly grab: (role: string, label: string) => Promise<NoteComment>
 }
 
 export type PlaygroundEngine = {
@@ -183,9 +184,27 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const {turns} = options.script
   const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
   const stepAt = (turn: number, reply?: number): number =>
-    scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
-  const report = (turn: number, step: number, ended = false): void =>
-    options.onProgress({turn: turn + 1, turns: turns.length, step, steps: scriptSteps.length, ended})
+    scriptSteps.findIndex(
+      (candidate) => candidate.kind !== 'ui' && candidate.turn === turn && candidate.reply === reply,
+    )
+  const uiStepAt = (turn: number, place: UiPlace, index: number): number =>
+    scriptSteps.findIndex(
+      (candidate) => candidate.turn === turn && candidate.ui?.place === place && candidate.ui.index === index,
+    )
+  const start = startProgress(options.script)
+  const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, count: start.count, queued: 0}
+  const report = (turn: number, step: number, ended = false): void => {
+    Object.assign(reported, {turn, step, ended})
+    options.onProgress({
+      ...start,
+      turn: turn + 1,
+      step,
+      pageChanges: reported.pageChanges,
+      count: reported.count,
+      queued: reported.queued,
+      ended,
+    })
+  }
   const labels = options.script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
@@ -198,12 +217,14 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     gated: boolean
     run: AbortSignal
     answer: PermissionAnswer | undefined
+    grab: UiStep | undefined
   } = {
     steps: [],
     current: undefined,
     gated: false,
     run: signal,
     answer: undefined,
+    grab: undefined,
   }
   const engine = createFakeEngine({
     sessions: [{id: sessionId, title: labels.session}],
@@ -235,7 +256,12 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       publish(event)
     }
     await pace.beat(signal)
-    if (reply.page !== undefined) options.editPage(reply.page)
+    if (reply.page !== undefined) {
+      options.editPage(reply.page)
+      reported.pageChanges += 1
+      reported.count = reply.page.count ?? reported.count
+      report(reported.turn, reported.step, reported.ended)
+    }
     return reply.result
   }
   const toolStep = (reply: ToolReply): Step => {
@@ -338,11 +364,23 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const prompt = async (turn: Turn, index: number): Promise<void> => {
     const position = unplayed.indexOf(index)
     if (position >= 0) unplayed.splice(position, 1)
-    const comments = turn.grab === undefined ? [] : [await options.grab(turn.grab)]
+    const grabbed = state.grab
+    state.grab = undefined
+    const comments = grabbed === undefined ? [] : [await options.grab(grabbed.role, grabbed.label)]
     const run = new AbortController()
-    state.run = AbortSignal.any([signal, run.signal])
-    state.steps = steps(turn, index)
-    report(index, stepAt(index))
+    if (turn.queued === true) {
+      state.steps = [...state.steps, ...steps(turn, index)]
+      reported.queued += 1
+      report(reported.turn, reported.step, reported.ended)
+      void waitFor(finished[index - 1]?.promise).then(() => {
+        reported.queued = Math.max(reported.queued - 1, 0)
+        state.run = AbortSignal.any([signal, run.signal])
+      })
+    } else {
+      state.run = AbortSignal.any([signal, run.signal])
+      state.steps = steps(turn, index)
+      report(index, stepAt(index))
+    }
     arm()
     const message = {
       id: `msg_${crypto.randomUUID()}`,
@@ -361,19 +399,35 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
         finished[index]?.resolve()
       })
   }
+  const performStep = (uiStep: UiStep): void => {
+    if (uiStep.kind === 'point') {
+      state.grab = uiStep
+      return
+    }
+    if (uiStep.role === 'tab') options.openTab(sessionId, uiStep.label)
+  }
+  const performSteps = async (turn: number, place: UiPlace): Promise<void> => {
+    for (const [index, uiStep] of (turns[turn]?.[place] ?? []).entries()) {
+      report(turn, uiStepAt(turn, place, index))
+      await pace.beat(signal)
+      if (signal.aborted) return
+      performStep(uiStep)
+    }
+  }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
+    await performSteps(index, 'before')
     if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
     await pace.beat(signal)
+    await hold.wait(signal)
     if (signal.aborted) return
     await prompt(turn, index)
-    if (turn.openTab === undefined) return
+    if (turn.after === undefined) return
     await waitFor(finished[index]?.promise)
-    await pace.beat(signal)
-    if (!signal.aborted) options.openTab(sessionId, turn.openTab)
+    await performSteps(index, 'after')
   }
   const playTurns = async (): Promise<void> => {
-    report(0, -1)
+    report(0, start.step)
     answerAsks().catch((error: unknown) => {
       if (!signal.aborted) console.error('[playground] the scripted answers stopped', error)
     })

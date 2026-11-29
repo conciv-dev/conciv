@@ -1,5 +1,5 @@
 import {createMemoryHistory, type RouterHistory} from '@tanstack/react-router'
-import type {PluginEntry} from '@conciv/app'
+import type {ConcivSettingsInit, PluginEntry} from '@conciv/app'
 import type {EngineBinding} from '@conciv/client'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {builtins as pageBuiltins} from '@conciv/plugin-page/builtins'
@@ -8,7 +8,7 @@ import type {NoteComment} from '@conciv/types/chat-message-types'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import type {FakeBundle} from '@internal/test-utils'
 import {playgroundScripts, type PlaygroundScriptId} from '../playground-scripts'
-import type {GrabTarget, PageEdit, PlaygroundPluginId, PlaygroundProgress, PlaygroundScript} from '../script'
+import type {PageEdit, PlaygroundPluginId, PlaygroundProgress, PlaygroundScript} from '../script'
 import {projectVersion, shelf} from './demo-plugins'
 import {createPlaygroundEngine, type PlaygroundRpc} from './play-script'
 import {builtinBundle, createPageRpc, createTestRunnerRpc, testRunnerBundle} from './served-plugins'
@@ -25,6 +25,7 @@ export type PlaygroundRun = {
   readonly engine: EngineBinding
   readonly history: RouterHistory
   readonly plugins: readonly PluginEntry[]
+  readonly settings: ConcivSettingsInit | undefined
   readonly ready: Promise<void>
   readonly start: (speed: number) => void
   readonly hold: () => void
@@ -37,7 +38,11 @@ type Served = {readonly bundle: FakeBundle; readonly rpc: () => PlaygroundRpc}
 
 const START = {launcher: '/', panel: '/panel/latest?open=true', quick: '/quick'} as const
 
-const PAGE_SELECTORS: Readonly<Record<GrabTarget['role'], string>> = {
+const DOCKED: ConcivSettingsInit = {surface: 'dock', launcher: false}
+
+const TAB_VIEWS: Readonly<Record<string, string>> = {Shelf: 'shelf:shelf', Tests: 'test-runner:tests'}
+
+const PAGE_SELECTORS: Readonly<Record<string, string>> = {
   heading: 'h1,h2,h3,h4,h5,h6',
   button: 'button',
   link: 'a[href]',
@@ -66,11 +71,13 @@ function servedPlugins(script: PlaygroundScript): readonly Served[] {
   })
 }
 
-function findPageElement(page: Element | Document, target: GrabTarget): Element {
-  const found = Array.from(page.querySelectorAll(PAGE_SELECTORS[target.role])).find(
-    (element) => element.textContent.trim() === target.label,
-  )
-  if (found === undefined) throw new Error(`the page shows no ${target.role} named ${target.label}`)
+function findPageElement(page: Element | Document, role: string, label: string): Element {
+  const selector = PAGE_SELECTORS[role]
+  const found =
+    selector === undefined
+      ? undefined
+      : Array.from(page.querySelectorAll(selector)).find((element) => element.textContent.trim() === label)
+  if (found === undefined) throw new Error(`the page shows no ${role} named ${label}`)
   return found
 }
 
@@ -85,8 +92,8 @@ export function createPlaygroundRun(options: PlaygroundRunOptions): PlaygroundRu
   const served = servedPlugins(script)
   const pageRpc = createPageRpc()
   const history = createMemoryHistory({initialEntries: [START[script.screen]]})
-  const grab = async (target: GrabTarget): Promise<NoteComment> => {
-    const stored = grabElement(findPageElement(options.page(), target))
+  const grab = async (role: string, label: string): Promise<NoteComment> => {
+    const stored = grabElement(findPageElement(options.page(), role, label))
     return {
       type: 'note',
       origin: GRAB_NOTE_ORIGIN,
@@ -109,13 +116,17 @@ export function createPlaygroundRun(options: PlaygroundRunOptions): PlaygroundRu
     ],
     rpc: [pageRpc, ...served.map((plugin) => plugin.rpc())],
     version: shell.version,
-    openTab: (sessionId, tab) => history.push(`/panel/${sessionId}/${tab.plugin}:${tab.panel}?open=true`),
+    openTab: (sessionId, label) => {
+      const view = TAB_VIEWS[label]
+      if (view !== undefined) history.push(`/panel/${sessionId}/${view}?open=true`)
+    },
     grab,
   })
   return {
     engine: {apiBase: engine.apiBase, connection: engine.connection},
     history,
     plugins: localPlugins(script),
+    settings: script.screen === 'launcher' ? undefined : DOCKED,
     ready: engine.ready,
     start: (speed) => {
       engine.setSpeed(speed)

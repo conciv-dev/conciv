@@ -2,8 +2,9 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Your plugin draws its own card',
-  caption: 'The plugin tool answers, and its card shows the result',
+  notes: {app: 'the page does not change: the tool only reads', panel: 'project_version answers in its plugin card'},
   screen: 'panel',
+  stats: ['step', 'pluginTools', 'pageChanges', 'time'],
   plugins: ['project-version'],
   turns: [
     {

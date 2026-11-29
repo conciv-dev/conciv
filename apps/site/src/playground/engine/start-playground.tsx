@@ -37,7 +37,7 @@ export const startPlayground: StartPlayground = (options) => {
   const mounted = widgetRoot(options.host, lifetime.signal)
   const run = createPlaygroundRun({...options, page: () => document})
   const root = createRoot(options.host)
-  root.render(<ConcivWidget engine={run.engine} history={run.history} plugins={run.plugins} />)
+  root.render(<ConcivWidget engine={run.engine} history={run.history} plugins={run.plugins} settings={run.settings} />)
   run.ready
     .then(() => mounted)
     .then(settled)

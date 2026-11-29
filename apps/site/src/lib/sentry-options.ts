@@ -4,8 +4,9 @@ export const SENTRY_DSN =
 export function sentryOptions() {
   return {
     dsn: SENTRY_DSN,
-    environment: import.meta.env.PROD ? 'production' : 'development',
-    tracesSampleRate: import.meta.env.PROD ? 0.1 : 1.0,
+    enabled: import.meta.env.PROD,
+    environment: 'production',
+    tracesSampleRate: 0.1,
     dataCollection: {
       userInfo: false,
       cookies: false,

@@ -66,9 +66,11 @@ Learn more in [Connect your agents](/docs/agents).
 
 conciv runs only in development:
 
-- `vite dev` starts it. `vite build` leaves it out.
-- `next dev` starts it. `next build` and `next start` leave it out.
-- webpack and Rspack run it when the build mode is not `production`.
+| Bundler         | Starts it                             | Leaves it out                 |
+| --------------- | ------------------------------------- | ----------------------------- |
+| Vite            | `vite dev`                            | `vite build`                  |
+| Next.js         | `next dev`                            | `next build` and `next start` |
+| webpack, Rspack | a build mode that is not `production` | a `production` build mode     |
 
 Learn more in [Keep conciv out of production](/docs/recipes/keep-conciv-out-of-production).
 

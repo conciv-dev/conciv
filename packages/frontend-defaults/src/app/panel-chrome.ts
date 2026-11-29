@@ -4,6 +4,7 @@ import {widgetErrors} from '@conciv/errors'
 export type PanelChrome = {
   close: () => void
   frame: (element: HTMLElement) => void
+  widget: () => HTMLElement | undefined
 }
 
 export const PanelChromeContext = createContext<PanelChrome>()

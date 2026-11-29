@@ -7,7 +7,7 @@ import icons from './icons.svg?url'
 const LINK =
   'flex gap-2 items-center whitespace-nowrap rounded-md bg-[#f4f3ec80] px-2.5 py-1 text-sm text-[#08060d] no-underline transition-shadow hover:shadow-lg dark:bg-[#2f303a80] dark:text-[#f3f4f6]'
 
-const SECTION = 'flex-1 p-5 text-base max-lg:px-5 max-lg:py-6'
+const SECTION = 'flex-1 px-5 py-6 text-base'
 
 const HEADING = 'mb-1 text-xl font-medium text-[#08060d] dark:text-[#f3f4f6]'
 
@@ -25,11 +25,14 @@ function Ticks() {
   )
 }
 
-export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => void}) {
+export function App({page, onCount}: {page: PageState; onCount: () => void}) {
   return (
-    <div className="min-h-svh bg-white text-[18px] sm:pr-134 leading-[145%] tracking-[0.18px] text-[#6b6375] dark:bg-[#16171d] dark:text-[#9ca3af]">
-      <div className="mx-auto flex min-h-svh w-[1126px] max-w-full flex-col border-x border-[#e5e4e7] text-center dark:border-[#2e303a]">
-        <section className="flex grow flex-col place-content-center place-items-center gap-6 max-lg:px-5 max-lg:pt-8 max-lg:pb-6">
+    <div
+      data-tsd-source="/src/App.tsx:10:5"
+      className="h-full overflow-hidden bg-white text-[18px] leading-[145%] tracking-[0.18px] text-[#6b6375] dark:bg-[#16171d] dark:text-[#9ca3af]"
+    >
+      <div className="mx-auto flex min-h-full w-[1126px] max-w-full flex-col border-x border-[#e5e4e7] text-center dark:border-[#2e303a]">
+        <section className="flex grow flex-col place-content-center place-items-center gap-6 px-5 pt-8 pb-6">
           <div className="relative">
             <img src={heroImage} className="relative z-0 mx-auto w-[170px]" width="170" height="179" alt="" />
             <img
@@ -44,7 +47,10 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
             />
           </div>
           <div>
-            <h1 className="my-4 text-[56px] font-medium tracking-[-1.68px] text-[#08060d] max-lg:my-5 max-lg:text-4xl dark:text-[#f3f4f6]">
+            <h1
+              data-tsd-source="/src/App.tsx:19:11"
+              className="my-5 text-4xl font-medium tracking-[-1.68px] text-[#08060d] dark:text-[#f3f4f6]"
+            >
               {page.heading}
             </h1>
             <p>
@@ -67,14 +73,12 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
           </button>
         </section>
         <Ticks />
-        <section className="flex border-t border-[#e5e4e7] text-left max-lg:flex-col max-lg:text-center dark:border-[#2e303a]">
-          <div
-            className={`${SECTION} border-r border-[#e5e4e7] max-lg:border-r-0 max-lg:border-b dark:border-[#2e303a]`}
-          >
+        <section className="flex flex-col border-t border-[#e5e4e7] text-center dark:border-[#2e303a]">
+          <div className={`${SECTION} border-b border-[#e5e4e7] dark:border-[#2e303a]`}>
             <Icon id="documentation-icon" className="mb-3 size-[22px]" />
             <h2 className={HEADING}>Documentation</h2>
             <p>Your questions, answered</p>
-            <ul className="mt-4 flex list-none flex-wrap gap-2 p-0 max-lg:justify-center">
+            <ul className="mt-4 flex list-none flex-wrap justify-center gap-2 p-0">
               <li>
                 <a className={LINK} href="https://vite.dev/" target="_blank" rel="noreferrer">
                   <img className="h-4" src={viteLogo} alt="" />
@@ -93,7 +97,7 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
             <Icon id="social-icon" className="mb-3 size-[22px]" />
             <h2 className={HEADING}>Connect with us</h2>
             <p>Join the Vite community</p>
-            <ul className="mt-4 flex list-none flex-wrap gap-2 p-0 max-lg:justify-center">
+            <ul className="mt-4 flex list-none flex-wrap justify-center gap-2 p-0">
               <li>
                 <a className={LINK} href="https://github.com/vitejs/vite" target="_blank" rel="noreferrer">
                   <Icon id="github-icon" className="size-4 dark:invert" />
@@ -125,3 +129,5 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
     </div>
   )
 }
+
+App.displayName = 'App'
