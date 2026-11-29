@@ -1,83 +1,44 @@
-import React, {useState, useEffect, useRef, type ReactNode, type HTMLAttributes} from 'react'
+import {animate, m, useMotionValue} from 'motion/react'
+import type {ReactNode} from 'react'
 
-interface MagnetProps extends HTMLAttributes<HTMLDivElement> {
+type MagnetProps = {
   children: ReactNode
-  padding?: number
-  disabled?: boolean
-  magnetStrength?: number
-  activeTransition?: string
-  inactiveTransition?: string
-  wrapperClassName?: string
-  innerClassName?: string
+  padding: number
+  magnetStrength: number
 }
 
-const Magnet: React.FC<MagnetProps> = ({
-  children,
-  padding = 100,
-  disabled = false,
-  magnetStrength = 2,
-  activeTransition = 'transform 0.3s ease-out',
-  inactiveTransition = 'transform 0.5s ease-in-out',
-  wrapperClassName = '',
-  innerClassName = '',
-  ...props
-}) => {
-  const [isActive, setIsActive] = useState<boolean>(false)
-  const [position, setPosition] = useState<{x: number; y: number}>({x: 0, y: 0})
-  const magnetRef = useRef<HTMLDivElement>(null)
+export default function Magnet({children, padding, magnetStrength}: MagnetProps) {
+  const x = useMotionValue(0)
+  const y = useMotionValue(0)
 
-  useEffect(() => {
-    if (disabled) return
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!magnetRef.current) return
-
-      const {left, top, width, height} = magnetRef.current.getBoundingClientRect()
+  const followPointer = (wrapper: HTMLDivElement) => {
+    let active = false
+    const onMouseMove = (event: MouseEvent) => {
+      const {left, top, width, height} = wrapper.getBoundingClientRect()
       const centerX = left + width / 2
       const centerY = top + height / 2
-
-      const distX = Math.abs(centerX - e.clientX)
-      const distY = Math.abs(centerY - e.clientY)
-
-      if (distX < width / 2 + padding && distY < height / 2 + padding) {
-        setIsActive(true)
-        const offsetX = (e.clientX - centerX) / magnetStrength
-        const offsetY = (e.clientY - centerY) / magnetStrength
-        setPosition({x: offsetX, y: offsetY})
-      } else {
-        setIsActive(false)
-        setPosition((prev) => (prev.x === 0 && prev.y === 0 ? prev : {x: 0, y: 0}))
+      const near =
+        Math.abs(centerX - event.clientX) < width / 2 + padding &&
+        Math.abs(centerY - event.clientY) < height / 2 + padding
+      if (near) {
+        active = true
+        animate(x, (event.clientX - centerX) / magnetStrength, {duration: 0.3, ease: 'easeOut'})
+        animate(y, (event.clientY - centerY) / magnetStrength, {duration: 0.3, ease: 'easeOut'})
+      } else if (active) {
+        active = false
+        animate(x, 0, {duration: 0.5, ease: 'easeInOut'})
+        animate(y, 0, {duration: 0.5, ease: 'easeInOut'})
       }
     }
-
-    window.addEventListener('mousemove', handleMouseMove)
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove)
-    }
-  }, [padding, disabled, magnetStrength])
-
-  const offset = disabled ? {x: 0, y: 0} : position
-  const transitionStyle = isActive ? activeTransition : inactiveTransition
+    window.addEventListener('mousemove', onMouseMove)
+    return () => window.removeEventListener('mousemove', onMouseMove)
+  }
 
   return (
-    <div
-      ref={magnetRef}
-      className={wrapperClassName}
-      style={{position: 'relative', display: 'inline-block'}}
-      {...props}
-    >
-      <div
-        className={innerClassName}
-        style={{
-          transform: `translate3d(${offset.x}px, ${offset.y}px, 0)`,
-          transition: transitionStyle,
-          willChange: 'transform',
-        }}
-      >
+    <div ref={followPointer} className="relative inline-block">
+      <m.div style={{x, y}} className="will-change-transform">
         {children}
-      </div>
+      </m.div>
     </div>
   )
 }
-
-export default Magnet
