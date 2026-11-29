@@ -34,11 +34,11 @@ export async function resolve(input: Target): Promise<Entrypoints> {
   }
   const experimental = await (target.name
     ? entry(['plugin-experimental'])
-    : entry(['plugin-experimental.cjs', 'plugin-experimental.js']))
+    : entry(['plugin-experimental.cjs', 'plugin-experimental.js', 'plugin-experimental.tsx', 'plugin-experimental.ts']))
   return {
     server: await entry(['server', '']),
     rpc: await entry(['rpc']),
-    experimental: experimental && /\.c?js$/.test(experimental) ? experimental : undefined,
+    experimental: experimental && (!target.name || /\.c?js$/.test(experimental)) ? experimental : undefined,
   }
 }
 
