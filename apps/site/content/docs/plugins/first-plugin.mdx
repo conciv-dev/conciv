@@ -144,7 +144,7 @@ A folder elsewhere, such as one shared across projects, loads through the `plugi
 The browser part draws a tool's calls as your own card. Write it in Solid, React, Preact or plain DOM. Pick a tab: the
 site keeps your pick on every page.
 
-- **Solid** and **plain DOM**: the browser part sits in the plugin folder, and you build it into one file.
+- **Solid** and **plain DOM**: the browser part sits in the plugin folder, and the engine builds it for you.
 - **React** and **Preact**: the card lives in your app and draws inside your app's own tree, so your providers reach
   it. Your app's bundler compiles it, with no extra build.
 
@@ -290,8 +290,8 @@ export const projectVersion: Plugin.Setup = (ctx) => {
 </Tab>
 <Tab value="Plain DOM">
 
-Install what the browser part is built with. The build helper compiles with `vite-plugin-solid`, so it needs Solid
-even when your code does not use it:
+Install what the engine builds the browser part with. It compiles with `vite-plugin-solid`, so it needs Solid even
+when your code does not use it:
 
 ```package-install
 npm install -D @conciv/frontend-plugin-api solid-js vite vite-plugin-solid
@@ -344,32 +344,17 @@ A few things to notice:
 - In Solid, `ctx.ui.Icon` draws an icon from the widget's set. The names are [lucide](https://lucide.dev/icons) names.
 - `reactRender`, `preactRender` and `mountRender` each turn your component into the `render` the registry takes.
 
-## Build or wire the browser part
+## Load or wire the browser part
 
 <Tabs groupId="ui-framework" persist items={['Solid', 'React', 'Preact', 'Plain DOM']}>
 <Tab value="Solid">
 
-The engine looks for exactly `plugin-experimental.cjs` (or `.js`) in the plugin folder. The name says "experimental"
-because the browser API can still change. Add a Vite config that builds it:
+The engine finds `plugin-experimental.tsx` in the plugin folder and builds it with the packages you installed
+above. There is no Vite config and no build command. The name says "experimental" because the browser API can still
+change.
 
-```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
-import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
-
-export default defineConfig({
-  root: import.meta.dirname, // <- entry and outFile resolve from the plugin folder
-  publicDir: false,
-  plugins: [experimental({entry: 'plugin-experimental.tsx', outFile: 'plugin-experimental.cjs'})],
-})
-```
-
-Build it from your project folder:
-
-```bash title="terminal"
-npx vite build --config conciv/plugins/project-version/vite.config.ts
-```
-
-Run the build again after each change to the browser part, then reload your app.
+Save the file and the widget loads the new build, with no page reload. A build error shows on the plugin's row in
+Settings and in the engine log, with the file and line.
 
 </Tab>
 <Tab value="React">
@@ -458,27 +443,12 @@ A card drawn outside a `<ConcivWidget>` throws. Use the engine part's id, here `
 </Tab>
 <Tab value="Plain DOM">
 
-The engine looks for exactly `plugin-experimental.cjs` (or `.js`) in the plugin folder. The name says "experimental"
-because the browser API can still change. Add a Vite config that builds it:
+The engine finds `plugin-experimental.ts` in the plugin folder and builds it with the packages you installed
+above. There is no Vite config and no build command. The name says "experimental" because the browser API can still
+change.
 
-```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
-import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
-
-export default defineConfig({
-  root: import.meta.dirname, // <- entry and outFile resolve from the plugin folder
-  publicDir: false,
-  plugins: [experimental({entry: 'plugin-experimental.ts', outFile: 'plugin-experimental.cjs'})],
-})
-```
-
-Build it from your project folder:
-
-```bash title="terminal"
-npx vite build --config conciv/plugins/project-version/vite.config.ts
-```
-
-Run the build again after each change to the browser part, then reload your app.
+Save the file and the widget loads the new build, with no page reload. A build error shows on the plugin's row in
+Settings and in the engine log, with the file and line.
 
 </Tab>
 </Tabs>

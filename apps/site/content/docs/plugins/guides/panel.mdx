@@ -7,7 +7,7 @@ A panel adds a tab next to the chat, for something your plugin shows all the tim
 write the browser part in Solid, React, Preact or plain DOM. Pick a tab: the site keeps your pick on every page.
 
 In React and Preact the panel lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part). The widget's `ctx.ui` parts,
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part). The widget's `ctx.ui` parts,
 such as `Icon`, are Solid components. The other tabs draw plain elements instead.
 
 <AgentPrompt prompt="panel" />
@@ -154,8 +154,7 @@ A few things to notice:
 - `render` draws a tab's content once. Your component updates itself from then on.
 - `props.session` is the session on screen. Read it where you use it. It changes without a remount.
 
-Build or wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part),
-then reload.
+Load or wire it as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ## Show a tab only some of the time
 
@@ -263,9 +262,8 @@ export default Plugin.define({
 </Tab>
 </Tabs>
 
-A tab that is not pinned shows only while the user has it open. When they close it, it leaves `input.open`. Build or
-wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part), then
-reload.
+A tab that is not pinned shows only while the user has it open. When they close it, it leaves `input.open`. Load or
+wire it as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ## Load data into the tab
 
@@ -468,8 +466,8 @@ export default Plugin.define({
 </Tabs>
 
 `ctx.client.rpc(Shelf)` calls your engine part through its contract. See
-[Share an RPC method](/docs/plugins/guides/rpc). Build or wire it as in
-[Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part), then reload.
+[Share an RPC method](/docs/plugins/guides/rpc). Load or wire it as in
+[Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ## Next steps
 

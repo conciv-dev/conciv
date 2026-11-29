@@ -169,7 +169,7 @@ export default Plugin.define({
 <Tab value="React">
 
 The row lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```tsx twoslash title="src/conciv/tickets.tsx"
 // @jsx: react-jsx
@@ -238,7 +238,7 @@ const plugins = [[{id: 'tickets', ...ticketsDeclarations, windowEntry: async () 
 <Tab value="Preact">
 
 The row lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```tsx twoslash title="src/conciv/tickets.tsx"
 // @jsx: react-jsx
@@ -351,8 +351,7 @@ A few things to notice:
 - `entries` is what the settings search finds.
 - With no `page`, the entry is a page of its own. With only `page: 'general'`, it is a section on the General page.
 
-Build or wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part),
-then reload.
+Load or wire it as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 <Accordions>
 <Accordion title="A value per project or per session">

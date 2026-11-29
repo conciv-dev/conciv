@@ -276,7 +276,7 @@ export default Plugin.define({
 <Tab value="React">
 
 The card lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```tsx twoslash title="src/conciv/tickets.tsx"
 // @jsx: react-jsx
@@ -319,7 +319,7 @@ export const tickets: Plugin.Setup = (ctx) => {
 <Tab value="Preact">
 
 The card lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```tsx twoslash title="src/conciv/tickets.tsx"
 // @jsx: react-jsx
@@ -412,8 +412,7 @@ A few things to notice:
 - A card that pulls in a large library can load on its first call: give `render` a component made with Solid's
   `lazy()`. Learn more in [Load a part lazily](/docs/plugins/reference#load-a-part-lazily).
 
-Build or wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part),
-then reload.
+Load or wire it as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 <Accordions>
 <Accordion title="The schemas a tool can take">

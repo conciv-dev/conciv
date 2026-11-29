@@ -20,13 +20,13 @@ here is the public contract of two published packages:
 
 ## The shape: up to three parts
 
-| Part         | Runs in                     | Written with                                                               | In a folder                           | In a package                       |
-| ------------ | --------------------------- | -------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------- |
-| Engine part  | the conciv engine (Node)    | `Plugin.define` from `@conciv/backend-plugin-api/effect` or the root entry | a `server` file, else an `index` file | the `./server` export, else `.`    |
-| RPC contract | both parts and the terminal | `Rpc.define({id, methods, events})` from `@conciv/protocol/schema/rpc`     | an `rpc` file                         | the `./rpc` export                 |
-| Browser part | the widget (Solid)          | `Plugin.define({setup})` from `@conciv/frontend-plugin-api`                | `plugin-experimental.cjs` or `.js`    | the `./plugin-experimental` export |
+| Part         | Runs in                     | Written with                                                               | In a folder                                       | In a package                       |
+| ------------ | --------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------- |
+| Engine part  | the conciv engine (Node)    | `Plugin.define` from `@conciv/backend-plugin-api/effect` or the root entry | a `server` file, else an `index` file             | the `./server` export, else `.`    |
+| RPC contract | both parts and the terminal | `Rpc.define({id, methods, events})` from `@conciv/protocol/schema/rpc`     | an `rpc` file                                     | the `./rpc` export                 |
+| Browser part | the widget (Solid)          | `Plugin.define({setup})` from `@conciv/frontend-plugin-api`                | `plugin-experimental.tsx`, `.ts`, `.cjs` or `.js` | the `./plugin-experimental` export |
 
-The engine finds the parts with `resolve` in `packages/backend-plugin-api/src/host.ts:17-42`.
+The engine finds the parts with `resolve` in `packages/backend-plugin-api/src/host.ts:17-43`.
 
 conciv finds plugins two ways (`apps/site/content/docs/plugins/index.mdx`):
 
@@ -116,24 +116,12 @@ export default Plugin.define({
 })
 ```
 
-Its build with `experimental`, from `apps/examples/tanstack-start/conciv/plugins/deploy/vite.config.ts:1-13`, run with
-`vite build --config conciv/plugins/deploy/vite.config.ts` (add `--watch` while you work):
-
-```ts
-import {defineConfig} from 'vite'
-import {experimental} from '@conciv/frontend-plugin-api/vite'
-
-export default defineConfig({
-  publicDir: false,
-  logLevel: 'warn',
-  plugins: [
-    experimental({
-      entry: 'conciv/plugins/deploy/plugin-experimental.tsx',
-      outFile: 'conciv/plugins/deploy/plugin-experimental.cjs',
-    }),
-  ],
-})
-```
+A plugin folder needs no build for it: the engine builds `plugin-experimental.tsx` (or `.ts`) in memory with
+`buildExperimental` from `@conciv/frontend-plugin-api/vite`, the same plugins as `experimental()`, resolved from the
+plugin folder, so the project installs `@conciv/frontend-plugin-api`, `solid-js`, `vite` and `vite-plugin-solid`
+(`packages/backend-app-api/src/core/plugin/module.ts`, `buildSource`). It watches the folder and rebuilds on save; a
+new build changes the part's revision and the widget reloads the plugin. A build error is the plugin's load failure
+`EXPERIMENTAL_BUILD_FAILED`, with the file and line. A prebuilt `plugin-experimental.cjs` or `.js` beside it wins.
 
 Call it from a terminal in the project: `conciv plugin call deploy run --data '{"env":"staging"}'`
 (`apps/examples/tanstack-start/conciv/README.md`).
@@ -289,9 +277,9 @@ A mounted session's `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts
 widget opened for it, the id the engine lists in `tabs.list`; the engine part reads the list with
 `ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:50-53`).
 
-`experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
-`dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both
-(`packages/frontend-plugin-api/src/vite.ts:7-44`). The widget provides `effect`, `zod`, `solid-js`,
+`experimental()` from `@conciv/frontend-plugin-api/vite` builds a published package's `src/plugin-experimental.tsx`
+into `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both
+(`packages/frontend-plugin-api/src/vite.ts:67-113`). The widget provides `effect`, `zod`, `solid-js`,
 `solid-js/web`, `solid-js/store`, `@conciv/client`, `@conciv/frontend-plugin-api`,
 `@conciv/frontend-plugin-api/page`, `@conciv/frontend-plugin-api/grab` and
 `@conciv/protocol/schema/rpc` (`packages/frontend-plugin-api/src/modules.ts:1-16`). The build keeps

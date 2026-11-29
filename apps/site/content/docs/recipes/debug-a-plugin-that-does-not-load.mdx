@@ -38,11 +38,11 @@ conciv/
   plugins/
     tickets/          <- one folder per plugin, or a single .ts or .js file
       server.ts       <- the engine part: server, or index
-      plugin-experimental.cjs   <- the browser part, built
+      plugin-experimental.tsx   <- the browser part: .tsx or .ts, or a built .cjs or .js
 ```
 
 - A folder plugin sits in `conciv/plugins/` at the project root. `conciv/plugin/` works too.
-- A folder needs a `server` or `index` file, or a built `plugin-experimental.cjs`. A folder with none is skipped.
+- A folder needs a `server` or `index` file, or a `plugin-experimental` file. A folder with none is skipped.
 - A path in the `plugins` option starts with `./` or `../`. Without it, the engine reads the value as an npm package
   name.
 - A path to a single file is refused with `configured plugin path must be a directory`.
@@ -62,8 +62,11 @@ card. Learn more in [Tools and code mode](/docs/tools-and-code-mode).
 
 ### The card or panel is missing
 
-The browser part loads from `plugin-experimental.cjs` in the plugin folder. The engine looks for exactly that name. A source file next to it is not enough. Build it, then reload the page. A
-code-mode call never shows your card. Only a direct tool's call does. Learn more in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+The engine builds `plugin-experimental.tsx` or `.ts` from the plugin folder. A built `plugin-experimental.cjs` or
+`.js` next to it wins, so delete an old build you no longer run. A build error shows on the plugin's row in Settings,
+with the file and line: fix it and save. The build needs `@conciv/frontend-plugin-api`, `solid-js`, `vite` and
+`vite-plugin-solid` installed in your project. A code-mode call never shows your card. Only a direct tool's call does.
+Learn more in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 <Accordions>
   <Accordion title="It says Duplicate plugin ID">

@@ -175,7 +175,7 @@ export default Plugin.define({
 <Tab value="React">
 
 The code lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```ts twoslash title="src/conciv/plant-shelf.ts"
 // @filename: conciv/plugins/plant-shelf/rpc.ts
@@ -212,7 +212,7 @@ export const plantShelf: Plugin.Setup = (ctx) => {
 <Tab value="Preact">
 
 The code lives in your app. Give it to `<ConcivWidget>` as in
-[Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
+[Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ```ts twoslash title="src/conciv/plant-shelf.ts"
 // @filename: conciv/plugins/plant-shelf/rpc.ts
@@ -284,8 +284,8 @@ export default Plugin.define({
 </Tab>
 </Tabs>
 
-Read `ctx.client` where you call it, because the widget makes a new client after the engine restarts. Build or wire it
-as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part), then reload.
+Read `ctx.client` where you call it, because the widget makes a new client after the engine restarts. Load or wire it
+as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ## Follow the events
 
@@ -431,8 +431,7 @@ A few things to notice:
 - `event.data` is what the engine part sent. Check it with your schema before you use it.
 - `ctx.signal` ends the loop when the plugin reloads or stops.
 
-Build or wire it as in [Build or wire the browser part](/docs/plugins/first-plugin#build-or-wire-the-browser-part),
-then reload.
+Load or wire it as in [Load or wire the browser part](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 ## Call it from a terminal
 

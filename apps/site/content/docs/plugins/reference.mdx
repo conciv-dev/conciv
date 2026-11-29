@@ -321,8 +321,8 @@ tool card.
   They need a `<ConcivWidget>` from the same package above them, and throw without one.
 - `<ConcivWidget>` mounts the widget itself. Set `widget: false` on the conciv bundler plugin, so the page does not
   get a second one.
-- A plugin folder's browser part is built with `experimental()`, which compiles Solid. React and Preact UI lives in
-  your app as a `Plugin.Setup`. You give it to `<ConcivWidget>` in its plugins.
+- The engine builds a plugin folder's browser part with the plugins of `experimental()`, which compile Solid. React and
+  Preact UI lives in your app as a `Plugin.Setup`. You give it to `<ConcivWidget>` in its plugins.
 - The widget's reactive values, such as `run.status()`, are Solid signals. So is a store's value. Outside Solid, read
   them in the function you pass to `ctx.add`, which runs again when they change.
 
