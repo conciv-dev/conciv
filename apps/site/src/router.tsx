@@ -16,9 +16,9 @@ export function getRouter() {
     Wrap: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   })
 
-  if (!router.isServer) {
-    Sentry.init({...sentryOptions(), integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)]})
-  }
+  if (router.isServer) return router
+  if (window.self !== window.top) Sentry.init({...sentryOptions(), tracesSampleRate: 0})
+  else Sentry.init({...sentryOptions(), integrations: [Sentry.tanstackRouterBrowserTracingIntegration(router)]})
 
   return router
 }
