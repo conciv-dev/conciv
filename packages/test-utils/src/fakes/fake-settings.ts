@@ -27,8 +27,9 @@ export function createSettings(initial: FakeEngineOptions['settings']) {
       return write(input, kept)
     },
     changes: async function* (input: {scope: 'global' | 'project'; namespace: string}, call: Call) {
+      const later = changes.read(call.signal)
       yield read(input)
-      for await (const change of changes.read(call.signal)) if (change.key === settingsKey(input)) yield change.snapshot
+      for await (const change of later) if (change.key === settingsKey(input)) yield change.snapshot
     },
   }
 }
