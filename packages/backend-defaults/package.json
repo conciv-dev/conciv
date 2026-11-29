@@ -116,6 +116,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@conciv/frontend-plugin-api": "workspace:^",
     "@effect/vitest": "catalog:",
     "@internal/engine-kit": "workspace:*",
     "@internal/tsconfig": "workspace:*",
