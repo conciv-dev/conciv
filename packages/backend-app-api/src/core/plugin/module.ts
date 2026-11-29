@@ -146,7 +146,7 @@ const loadExperimental = Effect.fn('PluginModule.loadExperimental')(function* (
   if (watch) yield* watch(entry)
   const bundle = /\.tsx?$/.test(entry) ? yield* buildSource(entry, watch) : yield* readBuilt(entry)
   return {
-    file,
+    file: bundle.file,
     code: bundle.code,
     revision: Hash.sha256(JSON.stringify([revision, watch ? Hash.sha256(bundle.code) : undefined])),
     options: yield* Schema.decodeUnknownEffect(ExperimentalOptions)(options).pipe(
@@ -158,6 +158,7 @@ const loadExperimental = Effect.fn('PluginModule.loadExperimental')(function* (
 
 const readBuilt = Effect.fn('PluginModule.readBuilt')(function* (entry: string) {
   return {
+    file: pathToFileURL(entry).href,
     code: yield* Effect.tryPromise({
       try: () => readFile(entry, 'utf8'),
       catch: (cause) => pluginHostErrors.EXPERIMENTAL_UNREADABLE({entry, ...causeFrom(cause)}),
@@ -196,6 +197,7 @@ const buildSource = Effect.fn('PluginModule.buildSource')(function* (
   )
   if (watch) yield* Effect.forEach(outside, watch, {discard: true})
   return {
+    file: pathToFileURL(path.join(folder, 'plugin-experimental.cjs')).href,
     code: built.code,
     chunks: {
       start: built.start,

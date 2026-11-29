@@ -1,6 +1,6 @@
 import {mkdirSync, symlinkSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Effect, Fiber, Layer, Stream} from 'effect'
@@ -50,6 +50,7 @@ describe('a local plugin whose browser part is a plugin-experimental.tsx', () =>
         })
 
         const first = yield* part()
+        expect(first?.file).toBe(pathToFileURL(path.join(folder, 'plugin-experimental.cjs')).href)
         expect(first?.code).toContain('Open the version')
         expect(first?.code).toContain('solid-js/web')
         const [details] = first?.chunks.files ?? []
