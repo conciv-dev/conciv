@@ -1,34 +1,96 @@
-import type {ReactNode} from 'react'
+import {Children, createContext, use, type ComponentProps, type ReactNode} from 'react'
+import Link from 'fumadocs-core/link'
+import {cn} from 'cn'
 
-const COMPARISON_TABLE = [
-  'xl:[&_div:has(>table)]:docs-breakout',
-  '[&_table]:w-full',
-  '[&_table]:min-w-2xl',
-  '[&_table]:table-fixed',
-  '[&_table]:overflow-clip',
-  '[&_table]:bg-transparent',
-  '[&_table]:text-sm',
-  '[&_:is(th,td)]:border-s-0',
-  '[&_:is(th,td)]:px-4',
-  '[&_:is(th,td)]:py-3.5',
-  '[&_:is(th,td)]:align-middle',
-  '[&_:is(th,td)_code]:whitespace-nowrap',
-  '[&_th]:bg-transparent',
-  '[&_th]:font-medium',
-  '[&_th:first-child]:w-44',
-  '[&_:is(th,td):first-child]:sticky',
-  '[&_:is(th,td):first-child]:start-0',
-  '[&_:is(th,td):first-child]:z-10',
-  '[&_:is(th,td):first-child]:bg-fd-background',
-  '[&_:is(th,td):first-child]:scrolled-divider',
-  '[&_table:has(th:nth-child(6))_:is(th,td)]:px-3',
-  '[&_td:first-child_a]:font-normal',
-  '[&_td:first-child_a]:text-fd-foreground',
-  '[&_td:first-child_a]:decoration-dotted',
-  '[&_td:first-child_a]:decoration-fd-muted-foreground',
-  '[&_td:first-child_a]:underline-offset-4',
-].join(' ')
+const InComparison = createContext(false)
+const InComparisonCell = createContext(false)
+const InFirstColumn = createContext(false)
 
 export function ComparisonTable({children}: {children: ReactNode}) {
-  return <div className={COMPARISON_TABLE}>{children}</div>
+  return <InComparison value={true}>{children}</InComparison>
+}
+
+export function DocsTable(props: ComponentProps<'table'>) {
+  const comparison = use(InComparison)
+  return (
+    <div className={cn('relative my-6 overflow-auto prose-no-margin', comparison && 'xl:docs-breakout')} tabIndex={0}>
+      <table
+        {...props}
+        className={cn(
+          comparison &&
+            'w-full min-w-2xl table-fixed overflow-clip bg-transparent text-sm [--cell-x:--spacing(4)] has-[th:nth-child(6)]:[--cell-x:--spacing(3)]',
+          props.className,
+        )}
+      />
+    </div>
+  )
+}
+
+export function DocsTableRow({children, ...props}: ComponentProps<'tr'>) {
+  const comparison = use(InComparison)
+  if (!comparison) return <tr {...props}>{children}</tr>
+  return (
+    <tr {...props}>
+      {Children.map(children, (cell, index) =>
+        index === 0 ? <InFirstColumn value={true}>{cell}</InFirstColumn> : cell,
+      )}
+    </tr>
+  )
+}
+
+const comparisonCell =
+  'border-s-0 px-(--cell-x) py-3.5 align-middle first:sticky first:start-0 first:z-10 first:bg-fd-background first:scrolled-divider'
+
+export function DocsTableHeader({children, ...props}: ComponentProps<'th'>) {
+  const comparison = use(InComparison)
+  return (
+    <th
+      {...props}
+      className={cn(comparison && [comparisonCell, 'bg-transparent font-medium first:w-44'], props.className)}
+    >
+      <InComparisonCell value={comparison}>{children}</InComparisonCell>
+    </th>
+  )
+}
+
+export function DocsTableCell({children, ...props}: ComponentProps<'td'>) {
+  const comparison = use(InComparison)
+  return (
+    <td {...props} className={cn(comparison && comparisonCell, props.className)}>
+      <InComparisonCell value={comparison}>{children}</InComparisonCell>
+    </td>
+  )
+}
+
+export function DocsLink(props: ComponentProps<typeof Link>) {
+  const firstColumn = use(InFirstColumn)
+  return (
+    <Link
+      {...props}
+      className={cn(
+        firstColumn &&
+          'font-normal text-fd-foreground decoration-fd-muted-foreground decoration-dotted underline-offset-4',
+        props.className,
+      )}
+    />
+  )
+}
+
+function breakBeforeSlashes(text: string): ReactNode[] {
+  return text.split(/(?=\/)/).flatMap((segment, index) => [
+    index > 0 && <wbr key={`break-${index}`} />,
+    <span key={index} className="whitespace-nowrap">
+      {segment}
+    </span>,
+  ])
+}
+
+export function DocsCode({children, ...props}: ComponentProps<'code'>) {
+  const inCell = use(InComparisonCell)
+  if (typeof children !== 'string') return <code {...props}>{children}</code>
+  return (
+    <code {...props} className={cn('box-decoration-clone', inCell && 'whitespace-nowrap', props.className)}>
+      {/^\S*\/\S*$/.test(children) ? breakBeforeSlashes(children) : children}
+    </code>
+  )
 }

@@ -27,6 +27,8 @@ type LocalPlugin = {readonly id: string; readonly plugin: Plugin.Definition}
 
 const START = {launcher: '/', panel: '/panel/latest?open=true', quick: '/quick'} as const
 
+const DOCKED = {surface: 'dock', launcher: false} as const
+
 type Served = {readonly bundle: FakeBundle; readonly rpc: () => PlaygroundRpc}
 
 const SERVED: Partial<Record<PlaygroundPluginId, Served>> = {
@@ -112,6 +114,7 @@ export const startPlayground: StartPlayground = (options) => {
     version: shell.version,
     widgetRoot: root,
     driveStarted: driveStarted.promise,
+    withFocus: options.withFocus ?? ((_signal, run) => run()),
   })
   const container = document.createElement('div')
   root.append(container)
@@ -124,6 +127,7 @@ export const startPlayground: StartPlayground = (options) => {
     engine: () => binding,
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
     root,
+    ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
     onInteractive: () => {

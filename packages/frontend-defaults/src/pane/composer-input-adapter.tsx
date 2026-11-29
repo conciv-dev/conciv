@@ -70,7 +70,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   return (
     <div class="contents" ref={bind}>
       <RichTextField
-        class="grow basis-16"
+        class="grow basis-1/3 min-w-0"
         value={composer.text()}
         onValueChange={composer.setText}
         onSubmit={submit}

@@ -1,5 +1,5 @@
 import {Badge} from '@/components/ui/badge'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {SparkMark} from '../spark-mark'
 import type {Message} from './demo-data'
 

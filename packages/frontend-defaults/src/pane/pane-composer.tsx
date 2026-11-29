@@ -149,7 +149,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex flex-wrap items-center gap-[10px] min-h-9 pe-2 ps-5">
+      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-5">
         <Show
           when={props.prompt}
           fallback={
@@ -162,7 +162,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
         </Show>
         <ComposerInputAdapter
           placeholder={placeholder()}
-          editableClass={`${INPUT} flex-1 ${locked() ? LOCKED_INPUT : ''}`}
+          editableClass={`${INPUT} flex-1 min-w-0 ${locked() ? LOCKED_INPUT : ''}`}
           disabled={locked()}
           inputLabel={props.inputLabel}
           addAttachmentOnPaste={props.attachmentAdapter !== undefined}
@@ -171,28 +171,30 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           onSelectionChange={props.onSelectionChange}
           menuBoundary={props.menuBoundary}
         />
-        <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
-          <ComposerActions.Trigger>
-            <Ellipsis class="size-4 block" aria-hidden="true" />
-          </ComposerActions.Trigger>
-          <ComposerActions.Leading>
-            <Show when={props.attachmentAdapter}>
-              <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-                {(buttonProps) => (
-                  <ComposerPrimitive.AddAttachment {...buttonProps()} class={GHOST} disabled={locked()}>
-                    <Plus size={16} aria-hidden="true" />
-                  </ComposerPrimitive.AddAttachment>
-                )}
-              </TooltipIconButtonSlot>
-            </Show>
-          </ComposerActions.Leading>
-          <ComposerActions.Trailing>
-            <Show when={props.busy} fallback={<ComposerSendControl />}>
-              {props.busy}
-            </Show>
-          </ComposerActions.Trailing>
-          {props.children}
-        </ComposerActionsHost>
+        <div class="shrink-0">
+          <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
+            <ComposerActions.Trigger>
+              <Ellipsis class="size-4 block" aria-hidden="true" />
+            </ComposerActions.Trigger>
+            <ComposerActions.Leading>
+              <Show when={props.attachmentAdapter}>
+                <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
+                  {(buttonProps) => (
+                    <ComposerPrimitive.AddAttachment {...buttonProps()} class={GHOST} disabled={locked()}>
+                      <Plus size={16} aria-hidden="true" />
+                    </ComposerPrimitive.AddAttachment>
+                  )}
+                </TooltipIconButtonSlot>
+              </Show>
+            </ComposerActions.Leading>
+            <ComposerActions.Trailing>
+              <Show when={props.busy} fallback={<ComposerSendControl />}>
+                {props.busy}
+              </Show>
+            </ComposerActions.Trailing>
+            {props.children}
+          </ComposerActionsHost>
+        </div>
       </div>
     </ComposerPrimitive.Root>
   )
