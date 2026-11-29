@@ -199,6 +199,7 @@ async function renderDiagram(id: string, source: string, style: DiagramStyle): P
     suppressErrorRendering: true,
     fontFamily: style.fontFamily,
     theme: 'base',
+    layout: 'dagre',
     themeVariables: {...style.themeVariables, darkMode: style.darkMode, fontFamily: style.fontFamily},
   })
   const {svg} = await mermaid.render(id, source)
