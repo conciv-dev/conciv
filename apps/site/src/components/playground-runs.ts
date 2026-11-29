@@ -10,7 +10,7 @@ const IN_VIEW = 0.25
 
 const NEAR_VIEW = '-12% 0px 50% 0px'
 
-const MOUNT_DWELL = 400
+const MOUNT_DWELL = 600
 
 const FRAME_SLOTS = ['conciv-playground-frame-1', 'conciv-playground-frame-2']
 
