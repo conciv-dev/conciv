@@ -3,14 +3,13 @@ import rsc from '@vitejs/plugin-rsc'
 import {tanstackStart} from '@tanstack/react-start/plugin/vite'
 import {sentryTanstackStart} from '@sentry/tanstackstart-react/vite'
 import {cloudflare} from '@cloudflare/vite-plugin'
-import {build, defineConfig, type Plugin} from 'vite'
+import {defineConfig, type Plugin} from 'vite'
 import tailwindcss from '@tailwindcss/vite'
 import mdx from 'fumadocs-mdx/vite'
 import conciv from '@conciv/it/plugin/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 import {sourceAnnotations} from './src/lib/source-annotations.ts'
 import {brandAssetsAlias} from './brand-assets-alias.ts'
-import {playgroundShellConfig} from './scripts/build-playground-shell.ts'
 
 const ONNX_RUNTIME_WASM_PREFIX = 'assets/ort-'
 
@@ -26,21 +25,6 @@ function dropOnnxRuntimeWasmFromServerBundle(): Plugin {
   }
 }
 
-function watchPlaygroundShell(): Plugin {
-  const watchers: {close: () => Promise<void>}[] = []
-  return {
-    name: 'watch-playground-shell',
-    apply: (_config, {command, mode}) => command === 'serve' && mode !== 'test',
-    async configureServer() {
-      const output = await build(playgroundShellConfig({watch: true}))
-      if ('close' in output) watchers.push(output)
-    },
-    async closeBundle() {
-      await Promise.all(watchers.splice(0).map((watcher) => watcher.close()))
-    },
-  }
-}
-
 export default defineConfig(({mode}) => ({
   server: {
     port: 3001,
@@ -51,7 +35,6 @@ export default defineConfig(({mode}) => ({
   plugins: [
     sourceAnnotations(import.meta.dirname),
     dropOnnxRuntimeWasmFromServerBundle(),
-    watchPlaygroundShell(),
     mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr', childEnvironments: ['rsc']}}),
     mdx(),
     tailwindcss(),

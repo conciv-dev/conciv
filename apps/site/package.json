@@ -11,8 +11,9 @@
   "type": "module",
   "sideEffects": false,
   "scripts": {
-    "dev": "fumadocs-mdx && node scripts/build-playground-shell.ts && vite dev --port 3001",
-    "build": "node scripts/build-source-manifest.mjs && node scripts/build-playground-shell.ts && vite build",
+    "dev": "fumadocs-mdx && vite build -c vite.playground-shell.config.ts && vite dev --port 3001",
+    "dev:playground-shell": "vite build -c vite.playground-shell.config.ts --watch --emptyOutDir false",
+    "build": "node scripts/build-source-manifest.mjs && vite build -c vite.playground-shell.config.ts && vite build",
     "start": "vite preview",
     "preview": "vite preview",
     "deploy": "pnpm run build && wrangler deploy",
