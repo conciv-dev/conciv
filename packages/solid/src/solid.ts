@@ -12,14 +12,7 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
   const el = document.createElement('div')
   let handle: ConcivHandle | undefined
   createEffect(() => {
-    const init: ConcivInit = {
-      apiBase: props.apiBase,
-      settings: props.settings,
-      plugins: props.plugins,
-      grabProvider: props.grabProvider,
-      engineToken: props.engineToken,
-      logLevel: props.logLevel,
-    }
+    const init: ConcivInit = {...props}
     handle?.unmount()
     handle = createConciv(init)
     handle
