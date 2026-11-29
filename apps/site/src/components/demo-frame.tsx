@@ -18,6 +18,7 @@ type DemoFrameProps = {
   readonly icon: LucideIcon
   readonly status: string
   readonly done: boolean
+  readonly playing?: boolean
   readonly sequence: SequenceControls
   readonly observe: (element: HTMLElement | null) => (() => void) | undefined
   readonly counter?: {readonly current: number; readonly total: number; readonly label?: string}
@@ -34,6 +35,11 @@ const STAGE_CLASS = {
   current: 'text-primary',
   future: 'text-muted-foreground',
 } as const
+
+function readStatusTone(done: boolean, playing: boolean): string {
+  if (done) return 'text-primary'
+  return playing ? 'text-(--od-run)' : 'text-muted-foreground'
+}
 
 function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
   if (index === stage - 1) return 'current'
@@ -96,6 +102,7 @@ export function DemoFrame({
   icon: Icon,
   status,
   done,
+  playing = false,
   sequence,
   observe,
   counter,
@@ -119,11 +126,7 @@ export function DemoFrame({
         <CardTitle className="shrink-0 font-sans text-sm leading-none font-medium">{title}</CardTitle>
         <span
           aria-live="polite"
-          className={cn(
-            LABEL,
-            'truncate transition-colors duration-300 max-sm:hidden',
-            done ? 'text-primary' : 'text-muted-foreground',
-          )}
+          className={cn(LABEL, 'truncate transition-colors duration-300 max-sm:hidden', readStatusTone(done, playing))}
         >
           {status}
         </span>

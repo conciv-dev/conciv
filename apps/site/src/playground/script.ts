@@ -53,6 +53,7 @@ export type PlaygroundProgress = {
   readonly turns: number
   readonly step: number
   readonly steps: number
+  readonly pageChanges: number
   readonly ended: boolean
 }
 
@@ -74,7 +75,7 @@ export const PLAYGROUND_LABELS: PlaygroundLabels = {session: 'Playground', model
 
 export type PlaygroundScript = {
   readonly title: string
-  readonly caption: string
+  readonly notes: {readonly app: string; readonly panel: string}
   readonly labels?: PlaygroundLabels
   readonly screen: 'launcher' | 'panel' | 'quick'
   readonly plugins: readonly PlaygroundPluginId[]

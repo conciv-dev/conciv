@@ -1,6 +1,6 @@
 'use client'
 
-import {useState, useSyncExternalStore} from 'react'
+import {useState, useSyncExternalStore, type ReactNode} from 'react'
 import {SquareTerminal} from 'lucide-react'
 import {ClientOnly} from '@tanstack/react-router'
 import {cn} from '@/lib/utils'
@@ -11,7 +11,7 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
-import {playgroundSteps, type PlaygroundProgress, type PlaygroundStep} from '@/playground/script'
+import {playgroundSteps, type PlaygroundStep} from '@/playground/script'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
@@ -29,31 +29,63 @@ function describeProgress({paused, progress}: RunsState): string {
   return paused ? 'Paused' : 'Playing'
 }
 
-function countReached(inTurn: readonly {index: number}[], progress: PlaygroundProgress | undefined): number {
-  if (progress === undefined) return 0
-  if (progress.ended) return inTurn.length
-  return inTurn.filter(({index}) => index <= progress.step).length
+const STAT_LABEL = 'text-[10px] tracking-[0.08em] text-muted-foreground uppercase'
+
+const STAT_VALUE = 'text-xs tabular-nums'
+
+function readStats(steps: readonly PlaygroundStep[], {progress, seconds}: RunsState) {
+  const reached = (index: number) => progress !== undefined && (progress.ended || index <= progress.step)
+  const tools = steps.flatMap((step, index) => (step.kind === 'tool' ? [index] : []))
+  const current = progress === undefined ? undefined : steps[progress.ended ? steps.length - 1 : progress.step]
+  return {
+    step: current?.label ?? '—',
+    toolsCalled: tools.filter(reached).length,
+    tools: tools.length,
+    pageChanges: progress?.pageChanges ?? 0,
+    time: `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`,
+  }
 }
 
-function turnStages(steps: readonly PlaygroundStep[], progress: PlaygroundProgress | undefined) {
-  const turn = (progress?.turn ?? 1) - 1
-  const inTurn = steps.flatMap((step, index) => (step.turn === turn ? [{step, index}] : []))
-  return {
-    labels: inTurn.map(({step}) => step.label),
-    reached: countReached(inTurn, progress),
-  }
+function Stat({label, align, children}: {label: string; align: string; children: ReactNode}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1', align)}>
+      <span className={STAT_LABEL}>{label}</span>
+      {children}
+    </div>
+  )
+}
+
+function PlaygroundStats({stats}: {stats: ReturnType<typeof readStats>}) {
+  return (
+    <footer className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-3 border-t px-4 py-3 font-mono max-sm:grid-cols-2">
+      <Stat label="Step" align="items-start">
+        <span className={cn(STAT_VALUE, 'truncate text-primary')}>{stats.step}</span>
+      </Stat>
+      <Stat label="Tools called" align="items-center max-sm:items-end">
+        <span className={STAT_VALUE}>
+          <span className="text-(--od-run)">{stats.toolsCalled}</span>{' '}
+          <span className="text-muted-foreground">/ {stats.tools}</span>
+        </span>
+      </Stat>
+      <Stat label="Page changes" align="items-center max-sm:items-start">
+        <span className={cn(STAT_VALUE, 'text-(--od-pass)')}>{stats.pageChanges}</span>
+      </Stat>
+      <Stat label="Time" align="items-end">
+        <span className={STAT_VALUE}>{stats.time}</span>
+      </Stat>
+    </footer>
+  )
 }
 
 function readFrame(script: PlaygroundScriptId, state: RunsState) {
   const {progress} = state
-  const stages = turnStages(playgroundSteps(playgroundScripts[script]), progress)
   return {
     status: describeProgress(state),
     done: progress?.ended === true,
+    playing: progress !== undefined && !progress.ended && !state.paused,
     started: progress !== undefined,
     counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
-    stages,
-    caption: playgroundScripts[script].caption,
+    stats: readStats(playgroundSteps(playgroundScripts[script]), state),
   }
 }
 
@@ -75,13 +107,11 @@ export function Playground(props: {page: string; script: string}) {
         icon={SquareTerminal}
         status={view.status}
         done={view.done}
+        playing={view.playing}
         observe={runs.observe}
         sequence={{paused: state.paused, started: view.started, toggle: runs.toggle, restart: runs.restart}}
         counter={view.counter}
         actions={<PlaygroundSpeedButton speed={state.speed} onSpeed={runs.setSpeed} />}
-        stages={view.stages.labels}
-        stage={view.stages.reached}
-        caption={view.caption}
         className="my-0"
       >
         <PlaygroundStage>
@@ -104,6 +134,7 @@ export function Playground(props: {page: string; script: string}) {
             ))}
           </ClientOnly>
         </PlaygroundStage>
+        <PlaygroundStats stats={view.stats} />
       </DemoFrame>
     </div>
   )

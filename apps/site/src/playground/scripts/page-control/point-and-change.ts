@@ -2,7 +2,10 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Point at an element and change it',
-  caption: 'You point at an element, and the agent changes it',
+  notes: {
+    app: 'you pick the heading, and it changes to Welcome',
+    panel: 'page_locate finds the heading in src/App.tsx',
+  },
   screen: 'panel',
   plugins: [],
   turns: [

@@ -2,7 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Ask about the page',
-  caption: 'The agent reads the open page and names the file that renders it',
+  notes: {app: 'the agent reads the button, the page does not change', panel: 'it names the file: src/App.tsx line 7'},
   screen: 'panel',
   plugins: [],
   turns: [

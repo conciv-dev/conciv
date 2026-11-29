@@ -40,6 +40,7 @@ html > body[data-scroll-locked] {
   --od-accent: oklch(0.6 0.207 27);
   --od-accent-soft: oklch(0.6 0.207 27 / 0.12);
   --od-pass: oklch(0.62 0.16 150);
+  --od-run: oklch(0.62 0.14 70);
   --od-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
   --od-mono: 'JetBrains Mono', ui-monospace, monospace;
   --background: var(--od-paper);
@@ -85,6 +86,7 @@ html > body[data-scroll-locked] {
   --od-accent: oklch(0.7 0.19 32);
   --od-accent-soft: oklch(0.7 0.19 32 / 0.16);
   --od-pass: oklch(0.74 0.16 152);
+  --od-run: oklch(0.8 0.15 80);
   --background: var(--od-paper);
   --foreground: var(--od-ink);
   --card: var(--od-panel);

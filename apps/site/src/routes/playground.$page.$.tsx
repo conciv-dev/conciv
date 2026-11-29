@@ -1,24 +1,31 @@
 import {useCallback, useState} from 'react'
 import {createFileRoute, notFound} from '@tanstack/react-router'
-import {RotateCcw} from 'lucide-react'
+import {CircleCheck, PenLine, RotateCcw, type LucideIcon} from 'lucide-react'
+import type {ReactNode} from 'react'
 import {ViteReactPage} from '@/playground/pages/vite-react/vite-react-page'
-import {isPlaygroundPage, isPlaygroundScriptId} from '@/playground/playground-scripts'
-import {INITIAL_PAGE, type PageEdit, type PageState, type PlaygroundProgress} from '@/playground/script'
-import {Button} from '@/components/ui/button'
-import type {z} from 'zod'
 import {
-  mountPlayground,
-  PLAYGROUND_HOST_CLASS,
-  PlaygroundCommand,
-  playgroundReport,
-  type Playback,
-} from '@/playground/shell-api'
+  isPlaygroundPage,
+  isPlaygroundScriptId,
+  playgroundHosts,
+  playgroundScripts,
+} from '@/playground/playground-scripts'
+import {
+  INITIAL_PAGE,
+  PLAYGROUND_LABELS,
+  type PageEdit,
+  type PageState,
+  type PlaygroundProgress,
+} from '@/playground/script'
+import {Button} from '@/components/ui/button'
+import {cn} from '@/lib/utils'
+import type {z} from 'zod'
+import {mountPlayground, PlaygroundCommand, playgroundReport, type Playback} from '@/playground/shell-api'
 
 export const Route = createFileRoute('/playground/$page/$')({
   loader: ({params}) => {
     const script = params._splat ?? ''
     if (!isPlaygroundPage(params.page) || !isPlaygroundScriptId(script)) throw notFound()
-    return {script}
+    return {script, host: playgroundHosts[params.page]}
   },
   head: () => ({meta: [{title: 'conciv playground'}, {name: 'robots', content: 'noindex'}]}),
   component: PlaygroundFrame,
@@ -48,8 +55,46 @@ function follow(instruction: z.infer<typeof PlaygroundCommand>, playback: Playba
   freezeAnimations(host, instruction.command)
 }
 
+const LABEL_ROW =
+  'flex h-4 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'
+
+const CONTENT_BOX = 'relative mx-4 h-95 overflow-hidden rounded-lg border'
+
+const NOTE_ROW = 'flex h-10 items-center gap-2 border-t px-4 font-mono text-[11px] text-muted-foreground'
+
+function Pane({
+  label,
+  aside,
+  note,
+  icon: Icon,
+  iconClass,
+  children,
+}: {
+  label: ReactNode
+  aside: string
+  note: string
+  icon: LucideIcon
+  iconClass: string
+  children: ReactNode
+}) {
+  return (
+    <section className="flex min-w-0 flex-col gap-2.5 bg-card pt-3">
+      <div className={LABEL_ROW}>
+        {label}
+        <span className="ms-auto">{aside}</span>
+      </div>
+      {children}
+      <p className={NOTE_ROW}>
+        <Icon aria-hidden="true" className={cn('size-3.25 shrink-0', iconClass)} />
+        <span className="truncate">{note}</span>
+      </p>
+    </section>
+  )
+}
+
 function PlaygroundFrame() {
-  const {script} = Route.useLoaderData()
+  const {script, host: site} = Route.useLoaderData()
+  const {notes, labels = PLAYGROUND_LABELS} = playgroundScripts[script]
   const [page, setPage] = useState<PageState>(INITIAL_PAGE)
   const [failure, setFailure] = useState<string | undefined>(undefined)
   const count = useCallback(() => setPage((current) => ({...current, count: current.count + 1})), [])
@@ -85,11 +130,38 @@ function PlaygroundFrame() {
     [script],
   )
   return (
-    <div className="h-svh overflow-clip">
-      <ViteReactPage page={page} onCount={count} />
-      {failure === undefined ? (
-        <div ref={mount} className={PLAYGROUND_HOST_CLASS} />
-      ) : (
+    <div className="grid h-svh grid-cols-[minmax(0,1fr)_380px] gap-px overflow-clip bg-border max-[700px]:grid-cols-1">
+      <Pane
+        label={
+          <>
+            <span>Your app</span>
+            <span aria-hidden="true">·</span>
+            <span className="tracking-normal normal-case">{site.address}</span>
+          </>
+        }
+        aside={site.name}
+        note={notes.app}
+        icon={PenLine}
+        iconClass="text-primary"
+      >
+        <div className={CONTENT_BOX}>
+          <div className="h-[125%] [zoom:0.8]">
+            <ViteReactPage page={page} onCount={count} />
+          </div>
+        </div>
+      </Pane>
+      <Pane
+        label={<span>conciv panel</span>}
+        aside={labels.session}
+        note={notes.panel}
+        icon={CircleCheck}
+        iconClass="text-(--od-pass)"
+      >
+        <div className={CONTENT_BOX}>
+          {failure === undefined && <div ref={mount} className="absolute inset-0 [contain:layout]" />}
+        </div>
+      </Pane>
+      {failure !== undefined && (
         <div className="fixed inset-0 flex items-center justify-center bg-fd-background/80 p-4">
           <div
             role="alert"

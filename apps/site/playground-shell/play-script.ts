@@ -186,8 +186,18 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
   const stepAt = (turn: number, reply?: number): number =>
     scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
-  const report = (turn: number, step: number, ended = false): void =>
-    options.onProgress({turn: turn + 1, turns: turns.length, step, steps: scriptSteps.length, ended})
+  const reported = {turn: 0, step: -1, ended: false, pageChanges: 0}
+  const report = (turn: number, step: number, ended = false): void => {
+    Object.assign(reported, {turn, step, ended})
+    options.onProgress({
+      turn: turn + 1,
+      turns: turns.length,
+      step,
+      steps: scriptSteps.length,
+      pageChanges: reported.pageChanges,
+      ended,
+    })
+  }
   const labels = options.script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
@@ -233,7 +243,11 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       publish(event)
     }
     await pace.beat(signal)
-    if (reply.page !== undefined) options.editPage(reply.page)
+    if (reply.page !== undefined) {
+      options.editPage(reply.page)
+      reported.pageChanges += 1
+      report(reported.turn, reported.step, reported.ended)
+    }
     return reply.result
   }
   const toolStep = (reply: ToolReply): Step => {

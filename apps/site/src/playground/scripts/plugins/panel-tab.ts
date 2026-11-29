@@ -2,7 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Your plugin adds a tab',
-  caption: 'The plugin adds its own tab to the panel',
+  notes: {app: 'the page does not change', panel: 'the shelf plugin adds a Shelf tab to the panel'},
   screen: 'panel',
   plugins: ['shelf'],
   turns: [

@@ -13,6 +13,7 @@ export type RunsState = {
   readonly progress: PlaygroundProgress | undefined
   readonly paused: boolean
   readonly speed: PlaygroundSpeed
+  readonly seconds: number
 }
 
 const INITIAL: RunsState = {
@@ -21,7 +22,10 @@ const INITIAL: RunsState = {
   progress: undefined,
   paused: false,
   speed: 1,
+  seconds: 0,
 }
+
+const CLOCK_TICK = 250
 
 type Hold = {
   timer: ReturnType<typeof setTimeout> | undefined
@@ -38,6 +42,11 @@ export function createPlaygroundRuns() {
   let started = false
   let waitingStart: number | undefined
   const hold: Hold = {timer: undefined, remaining: 0, since: 0, armed: false, done: false}
+  const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
+    total: 0,
+    since: undefined,
+    timer: undefined,
+  }
   const elements: Record<number, HTMLIFrameElement | undefined> = {}
   const refs: Record<number, ((element: HTMLIFrameElement | null) => (() => void) | undefined) | undefined> = {}
   const listeners = new Set<() => void>()
@@ -48,6 +57,28 @@ export function createPlaygroundRuns() {
   }
   const current = (): Frame | undefined => state.frames[0]
   const upcoming = (): Frame | undefined => state.frames[1]
+  const clockMs = (): number => clock.total + (clock.since === undefined ? 0 : performance.now() - clock.since)
+  const tickClock = (): void => {
+    const seconds = Math.floor(clockMs() / 1000)
+    if (seconds !== state.seconds) set({seconds})
+  }
+  const runClock = (): void => {
+    if (clock.since !== undefined) return
+    clock.since = performance.now()
+    clock.timer = setInterval(tickClock, CLOCK_TICK)
+  }
+  const stopClock = (): void => {
+    if (clock.since === undefined) return
+    clock.total = clockMs()
+    clock.since = undefined
+    clearInterval(clock.timer)
+    tickClock()
+  }
+  const resetClock = (): void => {
+    stopClock()
+    clock.total = 0
+    set({seconds: 0})
+  }
   const tell = (id: number | undefined, instruction: Parameters<typeof tellPlayground>[1]): void =>
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
 
@@ -55,12 +86,15 @@ export function createPlaygroundRuns() {
     waitingStart = state.paused ? id : undefined
     if (state.paused) return
     started = true
+    resetClock()
+    runClock()
     tell(id, {command: 'start', speed: state.speed})
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mountNext()
   }
   const swap = (): void => {
     const next = upcoming()
     if (state.paused || state.fading || next?.ready !== true || !hold.done) return
+    resetClock()
     set({fading: true, progress: undefined})
   }
   const runHold = (): void => {
@@ -100,6 +134,7 @@ export function createPlaygroundRuns() {
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (current()?.id !== id || state.fading) return
     set({progress})
+    if (progress.ended) stopClock()
     if (!progress.ended || hold.armed) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     resetHold(true, false)
@@ -143,7 +178,14 @@ export function createPlaygroundRuns() {
     read: () => state,
     frameRef,
     fadeEnded,
-    observe: (element: HTMLElement | null) => (element === null ? undefined : startInView(element, seen)),
+    observe: (element: HTMLElement | null) => {
+      if (element === null) return undefined
+      const stopWatching = startInView(element, seen)
+      return () => {
+        stopWatching()
+        stopClock()
+      }
+    },
     restart: (): void => {
       resetHold(false, true)
       mountNext()
@@ -155,8 +197,10 @@ export function createPlaygroundRuns() {
       tell(current()?.id, {command: paused ? 'hold' : 'resume'})
       if (paused) {
         pauseHold()
+        stopClock()
         return
       }
+      if (state.progress !== undefined && !state.progress.ended) runClock()
       if (waitingStart !== undefined) start(waitingStart)
       runHold()
       swap()

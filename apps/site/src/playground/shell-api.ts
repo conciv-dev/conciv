@@ -49,6 +49,7 @@ const PlaygroundUpdate = z.union([
       turns: z.number(),
       step: z.number(),
       steps: z.number(),
+      pageChanges: z.number(),
       ended: z.boolean(),
     }),
   }),
