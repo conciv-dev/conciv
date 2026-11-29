@@ -1,168 +1,79 @@
-import React, {useRef, useEffect, useCallback} from 'react'
+import {useRef, type MouseEvent, type ReactNode, type RefObject} from 'react'
 
-interface ClickSparkProps {
-  sparkColor?: string
-  sparkSize?: number
-  sparkRadius?: number
-  sparkCount?: number
-  duration?: number
-  easing?: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out'
-  extraScale?: number
-  children?: React.ReactNode
+type ClickSparkProps = {
+  sparkColor: string
+  sparkRadius: number
+  sparkCount: number
+  duration: number
+  children: ReactNode
 }
 
-interface Spark {
-  x: number
-  y: number
-  angle: number
-  startTime: number
+type Burst = {x: number; y: number; start: number}
+
+const SPARK_SIZE = 10
+
+function readColor(canvas: HTMLCanvasElement, color: string): string {
+  const variable = /^var\((--[\w-]+)\)$/.exec(color)?.[1]
+  return variable === undefined ? color : getComputedStyle(canvas).getPropertyValue(variable).trim()
 }
 
-const ClickSpark: React.FC<ClickSparkProps> = ({
-  sparkColor = '#fff',
-  sparkSize = 10,
-  sparkRadius = 15,
-  sparkCount = 8,
-  duration = 400,
-  easing = 'ease-out',
-  extraScale = 1.0,
-  children,
-}) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const sparksRef = useRef<Spark[]>([])
-  const startTimeRef = useRef<number | null>(null)
-  const animationRef = useRef<number | null>(null)
-  const startLoopRef = useRef<() => void>(() => {})
+function fitCanvas(canvas: HTMLCanvasElement) {
+  const {width, height} = canvas.getBoundingClientRect()
+  if (canvas.width !== Math.floor(width)) canvas.width = width
+  if (canvas.height !== Math.floor(height)) canvas.height = height
+}
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
+type Look = {
+  context: CanvasRenderingContext2D
+  color: string
+  sparkRadius: number
+  sparkCount: number
+  duration: number
+}
 
-    const parent = canvas.parentElement
-    if (!parent) return
-
-    let resizeTimeout: ReturnType<typeof setTimeout>
-
-    const resizeCanvas = () => {
-      const {width, height} = parent.getBoundingClientRect()
-      if (canvas.width !== width || canvas.height !== height) {
-        canvas.width = width
-        canvas.height = height
-      }
+function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, look: Look) {
+  const {context, color, sparkRadius, sparkCount, duration} = look
+  const now = performance.now()
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  bursts.current = bursts.current.filter((burst) => now - burst.start < duration)
+  context.strokeStyle = color
+  context.lineWidth = 2
+  for (const burst of bursts.current) {
+    const progress = (now - burst.start) / duration
+    const eased = progress * (2 - progress)
+    const distance = eased * sparkRadius
+    const length = SPARK_SIZE * (1 - eased)
+    for (let index = 0; index < sparkCount; index++) {
+      const angle = (2 * Math.PI * index) / sparkCount
+      context.beginPath()
+      context.moveTo(burst.x + distance * Math.cos(angle), burst.y + distance * Math.sin(angle))
+      context.lineTo(burst.x + (distance + length) * Math.cos(angle), burst.y + (distance + length) * Math.sin(angle))
+      context.stroke()
     }
+  }
+  if (bursts.current.length > 0) requestAnimationFrame(() => drawBursts(bursts, canvas, look))
+}
 
-    const handleResize = () => {
-      clearTimeout(resizeTimeout)
-      resizeTimeout = setTimeout(resizeCanvas, 100)
-    }
+export default function ClickSpark({sparkColor, sparkRadius, sparkCount, duration, children}: ClickSparkProps) {
+  const bursts = useRef<Burst[]>([])
 
-    const ro = new ResizeObserver(handleResize)
-    ro.observe(parent)
-
-    resizeCanvas()
-
-    return () => {
-      ro.disconnect()
-      clearTimeout(resizeTimeout)
-    }
-  }, [])
-
-  const easeFunc = useCallback(
-    (t: number) => {
-      switch (easing) {
-        case 'linear':
-          return t
-        case 'ease-in':
-          return t * t
-        case 'ease-in-out':
-          return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t
-        default:
-          return t * (2 - t)
-      }
-    },
-    [easing],
-  )
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    const variable = /^var\((--[\w-]+)\)$/.exec(sparkColor)?.[1]
-    const color = variable === undefined ? sparkColor : getComputedStyle(canvas).getPropertyValue(variable).trim()
-
-    const draw = (timestamp: number) => {
-      if (!startTimeRef.current) {
-        startTimeRef.current = timestamp
-      }
-      ctx?.clearRect(0, 0, canvas.width, canvas.height)
-
-      sparksRef.current = sparksRef.current.filter((spark: Spark) => {
-        const elapsed = timestamp - spark.startTime
-        if (elapsed >= duration) {
-          return false
-        }
-
-        const progress = elapsed / duration
-        const eased = easeFunc(progress)
-
-        const distance = eased * sparkRadius * extraScale
-        const lineLength = sparkSize * (1 - eased)
-
-        const x1 = spark.x + distance * Math.cos(spark.angle)
-        const y1 = spark.y + distance * Math.sin(spark.angle)
-        const x2 = spark.x + (distance + lineLength) * Math.cos(spark.angle)
-        const y2 = spark.y + (distance + lineLength) * Math.sin(spark.angle)
-
-        ctx.strokeStyle = color
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(x1, y1)
-        ctx.lineTo(x2, y2)
-        ctx.stroke()
-
-        return true
-      })
-
-      if (sparksRef.current.length > 0) animationRef.current = requestAnimationFrame(draw)
-      else animationRef.current = null
-    }
-
-    startLoopRef.current = () => {
-      if (animationRef.current == null) animationRef.current = requestAnimationFrame(draw)
-    }
-
-    return () => {
-      if (animationRef.current != null) cancelAnimationFrame(animationRef.current)
-      animationRef.current = null
-    }
-  }, [sparkColor, sparkSize, sparkRadius, duration, easeFunc, extraScale])
-
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>): void => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const rect = canvas.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-
-    const now = performance.now()
-    const newSparks: Spark[] = Array.from({length: sparkCount}, (_, i) => ({
-      x,
-      y,
-      angle: (2 * Math.PI * i) / sparkCount,
-      startTime: now,
-    }))
-
-    sparksRef.current.push(...newSparks)
-    startLoopRef.current()
+  const spark = (event: MouseEvent<HTMLDivElement>) => {
+    const canvas = event.currentTarget.querySelector(':scope > canvas')
+    if (!(canvas instanceof HTMLCanvasElement)) return
+    const context = canvas.getContext('2d')
+    if (!context) return
+    fitCanvas(canvas)
+    const {left, top} = canvas.getBoundingClientRect()
+    const idle = bursts.current.length === 0
+    bursts.current.push({x: event.clientX - left, y: event.clientY - top, start: performance.now()})
+    const look = {context, color: readColor(canvas, sparkColor), sparkRadius, sparkCount, duration}
+    if (idle) requestAnimationFrame(() => drawBursts(bursts, canvas, look))
   }
 
   return (
-    <div className="relative w-full h-full" onClick={handleClick}>
-      <canvas ref={canvasRef} className="absolute inset-0 pointer-events-none z-[60]" />
+    <div className="relative size-full" onClick={spark}>
+      <canvas className="pointer-events-none absolute inset-0 z-60" />
       {children}
     </div>
   )
 }
-
-export default ClickSpark
