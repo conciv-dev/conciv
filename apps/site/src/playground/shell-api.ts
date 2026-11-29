@@ -23,8 +23,6 @@ export type StartPlayground = (options: StartPlaygroundOptions) => Playback
 
 export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-2147483000'
 
-const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
-
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
 const PlaygroundSpeed = z.literal([0.5, 1, 2])
@@ -67,13 +65,9 @@ export function playgroundReport(update: PlaygroundUpdate): z.infer<typeof Playg
   return {source: PLAYGROUND_SOURCE, ...update}
 }
 
-const ShellModule = z.object({
-  startPlayground: z.custom<StartPlayground>((value) => typeof value === 'function'),
-})
-
 async function loadPlayground(): Promise<StartPlayground> {
-  const loaded: unknown = await import(/* @vite-ignore */ new URL(PLAYGROUND_SHELL_URL, document.baseURI).href)
-  return ShellModule.parse(loaded).startPlayground
+  const loaded = await import('./engine/start-playground')
+  return loaded.startPlayground
 }
 
 export type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
