@@ -48,6 +48,8 @@ const TOTAL = CARD_AT + 3 * BEAT + TAIL_HOLD
 
 const HEADLINES = ['idle', 'calling', 'asking in the tab', 'allowed once', 'running in the page', 'answered']
 
+const LABEL_LAYER = '[grid-area:1/1] transition-[opacity,translate] duration-200 ease-out'
+
 const MONO = 'font-mono text-[11px] leading-relaxed sm:text-xs'
 
 function readBeat(fired: number): {phase: number; lines: number} {
@@ -106,13 +108,8 @@ function PermissionCard({phase}: {phase: number}) {
     >
       <span className="font-mono text-[11px] tracking-[0.06em] text-primary uppercase">⚠ Permission</span>
       <span className={MONO}>outside-agent claude</span>
-      <div className="relative flex h-6 items-center">
-        <span
-          className={cn(
-            'flex gap-1.5 transition-opacity duration-300',
-            allowed ? 'pointer-events-none opacity-0' : 'opacity-100',
-          )}
-        >
+      <div className="grid h-6 items-center justify-items-start overflow-hidden">
+        <span className={cn(LABEL_LAYER, 'flex gap-1.5', allowed && 'pointer-events-none -translate-y-2 opacity-0')}>
           <Button
             variant={pressed ? 'default' : 'outline'}
             size="xs"
@@ -128,10 +125,7 @@ function PermissionCard({phase}: {phase: number}) {
             Deny
           </Button>
         </span>
-        <Badge
-          variant="outline"
-          className={cn('absolute start-0 transition-opacity duration-300', allowed ? 'opacity-100' : 'opacity-0')}
-        >
+        <Badge variant="outline" className={cn(LABEL_LAYER, !allowed && 'translate-y-2 opacity-0')}>
           Allowed
         </Badge>
       </div>
