@@ -1,7 +1,7 @@
 import {m} from 'motion/react'
 import {Tabs as TabsPrimitive} from 'radix-ui'
 import {ShikiMagicMovePrecompiled} from '@shikijs/magic-move/react'
-import {createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
+import {createContext, useCallback, useContext, useRef, useState, type ReactNode} from 'react'
 import '@shikijs/magic-move/style.css'
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger} from '@/components/ui/select'
@@ -293,30 +293,20 @@ function Code() {
   const [anchors, setAnchors] = useState<Anchor[]>([])
   const {fade, watch, refresh} = useEdgeFade()
   const containerRef = useRef<HTMLDivElement>(null)
-  const activeIdRef = useRef(active.id)
   const step = Math.max(0, MAGIC_MOVE_STEP_IDS.indexOf(active.id))
   const completion = SNIPPET_TWOSLASH.find((entry) => entry.id === active.id)?.completion ?? null
-
-  const twoslashRef = useRef(active.twoslash === true)
 
   const settle = () => {
     const container = containerRef.current
     if (!container) return
-    setAnchors(twoslashRef.current ? measureAnchors(container, activeIdRef.current) : [])
+    setAnchors(active.twoslash === true ? measureAnchors(container, active.id) : [])
     refresh()
   }
-  const settleRef = useRef(settle)
-  useLayoutEffect(() => {
-    activeIdRef.current = active.id
-    twoslashRef.current = active.twoslash === true
-    settleRef.current = settle
-  })
 
   const attach = useCallback(
     (el: HTMLDivElement | null) => {
       containerRef.current = el
       watch(el)
-      if (el && twoslashRef.current) requestAnimationFrame(() => settleRef.current())
     },
     [watch],
   )
