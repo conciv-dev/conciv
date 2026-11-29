@@ -15,7 +15,15 @@ import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
 import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
 import {No, Partly, Yes} from './comparison-status'
-import {ComparisonTable} from './comparison-table'
+import {
+  ComparisonTable,
+  DocsCode,
+  DocsLink,
+  DocsTable,
+  DocsTableCell,
+  DocsTableHeader,
+  DocsTableRow,
+} from './comparison-table'
 import {InstallSteps} from './landing/install-steps'
 import {OutsideAgentVideo} from './outside-agent-video'
 import {PermissionCheckDemo} from './permission-check-demo'
@@ -31,6 +39,12 @@ function getMDXComponents(components?: MDXComponents) {
     PopupContent,
     PopupTrigger,
     pre: CodeBlockPre,
+    table: DocsTable,
+    tr: DocsTableRow,
+    th: DocsTableHeader,
+    td: DocsTableCell,
+    a: DocsLink,
+    code: DocsCode,
     CodeBlockTabs,
     CodeBlockTabsList,
     CodeBlockTabsTrigger,
