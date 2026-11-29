@@ -1,10 +1,11 @@
 import {Outlet, createFileRoute, useLocation} from '@tanstack/solid-router'
 import {FocusTrap, createResizable} from '@conciv/ui-kit-system'
-import {Show, createEffect, createMemo, createSignal, on, type JSX, type ParentProps} from 'solid-js'
+import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps} from 'solid-js'
 import {createActiveElement} from '@solid-primitives/active-element'
 import {panelPlacement} from '../lib/draggable-position.js'
 import {useEnvironment, useFabAnchor, useLayers, usePanelWidthCap, useSettings, useSuppressed} from '../app/context.js'
 import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-focus.js'
+import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {hostPageHasFocus} from '../lib/host-focus.js'
@@ -119,19 +120,20 @@ function PanelLayout(): JSX.Element {
   })
 
   const composerFocus = makePanelComposerFocus()
-  const keepTrapFromFocusing = (): false => false
   const focusedOverlay = (): Element | null => document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
   const overlaysKeepFocus = [focusedOverlay]
   const activeElement = createActiveElement()
   const hostHoldsFocus = createMemo(() => activeElement() !== null && hostPageHasFocus(environment.rootNode))
   const restoringFocus = useLocation({select: (location) => location.state.restoreFocus !== undefined})
-  createEffect(
-    on([open, restoringFocus, composerFocus.handle], ([isOpen, restoring, handle]) => {
-      if (!isOpen || restoring) return
-      if (hostPageHasFocus(environment.rootNode)) return
-      handle?.focus()
-    }),
-  )
+  const panelHoldsFocus = (): boolean => {
+    const root = environment.rootNode
+    const active = root instanceof ShadowRoot ? root.activeElement : document.activeElement
+    return active?.closest('[data-conciv-panel]') != null
+  }
+  const focusComposerOnActivate = (handle: ComposerInputHandle | undefined) => (): false => {
+    if (handle && !restoringFocus() && !panelHoldsFocus()) handle.focus()
+    return false
+  }
 
   const resizeY = createResizable({
     initial: defaultPanelHeight(window.innerHeight, rootFontSizePx()),
@@ -155,7 +157,7 @@ function PanelLayout(): JSX.Element {
       <PanelComposerFocusContext.Provider value={composerFocus}>
         <FocusTrap
           disabled={docked || !open() || layers.anyOpen() || hostHoldsFocus()}
-          initialFocus={keepTrapFromFocusing}
+          initialFocus={focusComposerOnActivate(composerFocus.handle())}
           returnFocusOnDeactivate={false}
           persistentElements={overlaysKeepFocus}
         >
@@ -172,6 +174,7 @@ function PanelLayout(): JSX.Element {
             }
             ref={panelChrome.frame}
             role="dialog"
+            tabindex={-1}
             aria-label="conciv chat agent"
             id="conciv-chat-panel"
           >
