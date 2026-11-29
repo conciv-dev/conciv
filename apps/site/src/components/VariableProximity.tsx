@@ -1,4 +1,5 @@
-import {useEffect, useMemo, useRef, type CSSProperties, type HTMLAttributes, type RefObject} from 'react'
+import {useReducedMotion} from 'motion/react'
+import type {CSSProperties, HTMLAttributes, RefObject} from 'react'
 
 type Falloff = 'linear' | 'exponential' | 'gaussian'
 
@@ -31,6 +32,10 @@ const falloffValue = (kind: Falloff, distance: number, radius: number) => {
   return norm
 }
 
+function isInside(container: HTMLElement | null, target: EventTarget | null): boolean {
+  return container === null || (target instanceof Node && container.contains(target))
+}
+
 export default function VariableProximity({
   label,
   fromFontVariationSettings,
@@ -42,64 +47,52 @@ export default function VariableProximity({
   style,
   ...rest
 }: VariableProximityProps) {
-  const letterRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const reduced = useReducedMotion()
+  const from = parseSettings(fromFontVariationSettings)
+  const to = parseSettings(toFontVariationSettings)
+  const axes = [...from.entries()].map(([axis, fromValue]) => ({axis, fromValue, toValue: to.get(axis) ?? fromValue}))
 
-  const axes = useMemo(() => {
-    const from = parseSettings(fromFontVariationSettings)
-    const to = parseSettings(toFontVariationSettings)
-    return [...from.entries()].map(([axis, fromValue]) => ({axis, fromValue, toValue: to.get(axis) ?? fromValue}))
-  }, [fromFontVariationSettings, toFontVariationSettings])
-
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const followPointer = (root: HTMLSpanElement) => {
+    if (reduced) return
+    const letters = root.querySelectorAll<HTMLSpanElement>('[data-letter]')
     let frame = 0
     const update = (clientX: number, clientY: number) => {
       frame = 0
-      letterRefs.current.forEach((letter) => {
-        if (!letter) return
+      for (const letter of letters) {
         const rect = letter.getBoundingClientRect()
         const distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2))
         if (distance >= radius) {
           letter.style.fontVariationSettings = fromFontVariationSettings
-          return
+          continue
         }
         const strength = falloffValue(falloff, distance, radius)
         letter.style.fontVariationSettings = axes
           .map(({axis, fromValue, toValue}) => `'${axis}' ${fromValue + (toValue - fromValue) * strength}`)
           .join(', ')
-      })
+      }
     }
     const onPointerMove = (event: PointerEvent) => {
-      if (frame) return
+      if (frame || !isInside(containerRef.current, event.target)) return
       frame = requestAnimationFrame(() => update(event.clientX, event.clientY))
     }
-    const target = containerRef.current ?? window
-    target.addEventListener('pointermove', onPointerMove as EventListener)
+    document.addEventListener('pointermove', onPointerMove)
     return () => {
-      target.removeEventListener('pointermove', onPointerMove as EventListener)
+      document.removeEventListener('pointermove', onPointerMove)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [axes, containerRef, falloff, fromFontVariationSettings, radius])
+  }
 
   const words = label.split(' ')
   let letterIndex = -1
 
   return (
-    <span className={className} style={{display: 'inline', ...style}} {...rest}>
+    <span ref={followPointer} className={className} style={{display: 'inline', ...style}} {...rest}>
       {words.map((word, wordIndex) => (
         <span key={wordIndex} className="inline-block whitespace-nowrap">
           {[...word].map((letter) => {
             letterIndex += 1
-            const current = letterIndex
             return (
-              <span
-                key={current}
-                aria-hidden
-                className="inline-block"
-                ref={(el) => {
-                  letterRefs.current[current] = el
-                }}
-              >
+              <span key={letterIndex} aria-hidden data-letter="" className="inline-block">
                 {letter}
               </span>
             )
