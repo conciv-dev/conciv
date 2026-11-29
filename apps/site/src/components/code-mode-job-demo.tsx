@@ -215,7 +215,7 @@ function CodeCard({phase, lines}: {phase: number; lines: number}) {
           ))}
         </code>
       </pre>
-      <Shown when={background} className={cn(MONO, 'border-t pt-2 text-muted-foreground')}>
+      <Shown when={background && !done} className={cn(MONO, 'border-t pt-2 text-muted-foreground')}>
         Script cm_1 is still running; its result will arrive in this session.
       </Shown>
     </div>
