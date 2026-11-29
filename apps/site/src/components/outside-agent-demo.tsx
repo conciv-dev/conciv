@@ -1,4 +1,4 @@
-import {SquareTerminal} from 'lucide-react'
+import {MousePointerClick, ShieldCheck, SquareTerminal, type LucideIcon} from 'lucide-react'
 import type {ReactNode} from 'react'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
@@ -62,8 +62,13 @@ function Shown({when, children, className}: {when: boolean; children: ReactNode;
   )
 }
 
-function Note({children}: {children: ReactNode}) {
-  return <p className="mt-auto border-t pt-2 text-xs text-muted-foreground">{children}</p>
+function Note({icon: Icon, iconClass, children}: {icon: LucideIcon; iconClass: string; children: ReactNode}) {
+  return (
+    <p className="mt-auto flex items-center gap-2 border-t pt-2 font-mono text-[10px] text-muted-foreground">
+      <Icon aria-hidden="true" className={cn('size-3 shrink-0', iconClass)} />
+      <span>{children}</span>
+    </p>
+  )
 }
 
 function TerminalPane({phase, lines}: {phase: number; lines: number}) {
@@ -91,7 +96,9 @@ function TerminalPane({phase, lines}: {phase: number; lines: number}) {
           </Shown>
         </div>
       </div>
-      <Note>The agent never answers the card. You do, in the tab.</Note>
+      <Note icon={MousePointerClick} iconClass="text-primary">
+        The agent never answers the card. You do, in the tab.
+      </Note>
     </DemoPane>
   )
 }
@@ -153,8 +160,8 @@ function TabPane({phase}: {phase: number}) {
           </Badge>
         </Shown>
       </div>
-      <Note>
-        With <code className="font-mono text-[11px]">hubAccess: &apos;project&apos;</code> the first call asks here.
+      <Note icon={ShieldCheck} iconClass="text-(--od-pass)">
+        With <code>hubAccess: &apos;project&apos;</code> the first call asks here.
       </Note>
     </DemoPane>
   )
