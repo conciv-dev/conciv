@@ -229,9 +229,11 @@ export const nativeLayer = Layer.effect(
         ).pipe(
           Effect.tap((handle) =>
             Effect.sync(() =>
-              handle.on('error', (error: unknown) =>
-                Effect.runFork(Effect.logError('watcher callback failed', {path: directory, error})),
-              ),
+              handle
+                .setMaxListeners(0)
+                .on('error', (error: unknown) =>
+                  Effect.runFork(Effect.logError('watcher callback failed', {path: directory, error})),
+                ),
             ),
           ),
         ),
