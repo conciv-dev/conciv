@@ -19,6 +19,8 @@ const BROWSER_SETUP = fileURLToPath(new URL('./browser-setup.ts', import.meta.ur
 const SHELL = '@internal/frontend-defaults'
 const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
+const WORKER_CARRIERS = ['@conciv/ui-kit-chat', '@conciv/solid-diffs']
+const WORKER_FILES = 'dist/**/*-worker.js'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
 
 const SHELL_DEPENDENCIES = [
@@ -32,24 +34,6 @@ const SHELL_DEPENDENCIES = [
   'semver/functions/valid',
   '@conciv/mascot > gsap',
   '@conciv/mascot > gsap/MotionPathPlugin',
-  '@conciv/ui-kit-chat > @conciv/solid-diffs > @pierre/diffs/worker/worker.js',
-  '@conciv/ui-kit-chat > shiki/engine/javascript',
-  '@conciv/ui-kit-chat > shiki/langs/bash.mjs',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/css',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/diff',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/go',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/html',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/javascript',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/json',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/jsx',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/markdown',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/python',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/rust',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/scss',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/sql',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/tsx',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/typescript',
-  '@conciv/ui-kit-chat > @shikijs/langs-precompiled/yaml',
 ]
 
 type BrowserName = 'chromium' | 'firefox'
@@ -129,6 +113,18 @@ async function shellDirectories(): Promise<{shell: string; carriers: string[]; c
   return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])], chain}
 }
 
+async function workerEntries(shell: string): Promise<string[]> {
+  const entries: string[] = []
+  let carrier = shell
+  for (const name of WORKER_CARRIERS) {
+    const directory = packageDirectory(name, carrier)
+    if (directory === undefined) return entries
+    for await (const file of glob(join(directory, WORKER_FILES))) entries.push(file)
+    carrier = directory
+  }
+  return entries
+}
+
 function shellDependencies(): Plugin {
   return {
     name: 'conciv:test-shell-dependencies',
@@ -137,6 +133,7 @@ function shellDependencies(): Plugin {
       if (directories === undefined) return
       return {
         optimizeDeps: {
+          entries: await workerEntries(directories.shell),
           include: SHELL_DEPENDENCIES.map((dependency) => [...directories.chain, dependency].join(' > ')),
         },
       }

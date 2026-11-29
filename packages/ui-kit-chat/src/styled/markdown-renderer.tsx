@@ -11,7 +11,6 @@ import {
   type JSX,
 } from 'solid-js'
 import {mapValues, memoize, once} from 'es-toolkit'
-import {bundledLanguages, bundledLanguagesInfo} from 'shiki/langs'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
 import {
@@ -22,7 +21,7 @@ import {
   type HighlightCode,
 } from '@conciv/solid-streamdown'
 import {HIGHLIGHT_LANGUAGES, type HighlightLanguage, type WorkerToMainMessage} from './highlight-shared.js'
-import {MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
+import {loadMermaid, MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -62,9 +61,46 @@ type HighlightBackend = {
 
 type DeferredHighlight = {key: string; code: string}
 
+const LANGUAGE_NAMES: Record<HighlightLanguage, string> = {
+  typescript: 'TypeScript',
+  tsx: 'TSX',
+  javascript: 'JavaScript',
+  jsx: 'JSX',
+  json: 'JSON',
+  css: 'CSS',
+  html: 'HTML',
+  markdown: 'Markdown',
+  scss: 'SCSS',
+  yaml: 'YAML',
+  diff: 'Diff',
+  sql: 'SQL',
+  python: 'Python',
+  go: 'Go',
+  rust: 'Rust',
+  shellscript: 'Shell',
+}
+
+const LANGUAGE_ALIASES: Record<string, HighlightLanguage> = {
+  ts: 'typescript',
+  cts: 'typescript',
+  mts: 'typescript',
+  js: 'javascript',
+  cjs: 'javascript',
+  mjs: 'javascript',
+  md: 'markdown',
+  yml: 'yaml',
+  py: 'python',
+  rs: 'rust',
+  bash: 'shellscript',
+  sh: 'shellscript',
+  shell: 'shellscript',
+  zsh: 'shellscript',
+}
+
 function highlightLanguage(language: string): HighlightLanguage | undefined {
-  const id = bundledLanguagesInfo.find((info) => info.id === language || info.aliases?.includes(language))?.id
-  return HIGHLIGHT_LANGUAGES.find((known) => known === id)
+  const known = HIGHLIGHT_LANGUAGES.find((id) => id === language)
+  if (known !== undefined) return known
+  return Object.hasOwn(LANGUAGE_ALIASES, language) ? LANGUAGE_ALIASES[language] : undefined
 }
 
 function createWorkerBackend(worker: Worker): HighlightBackend {
@@ -181,10 +217,6 @@ function diagramStyle(element: HTMLElement): DiagramStyle {
 function parseDiagram(svg: string): Node[] {
   const parsed = new DOMParser().parseFromString(svg, 'text/html').body
   return Array.from(parsed.childNodes, (node) => document.importNode(node, true))
-}
-
-function loadMermaid() {
-  return import('mermaid')
 }
 
 async function renderDiagram(id: string, source: string, style: DiagramStyle): Promise<string> {
@@ -399,15 +431,15 @@ const codeBlockView = memoize((language: string): FenceView => (props) => (
 ))
 
 function highlightableLanguage(language: string): string {
-  return Object.hasOwn(bundledLanguages, language) ? language : 'text'
+  return highlightLanguage(language) ?? 'text'
 }
 
 const MarkdownStreamingContext = createContext<() => boolean>(() => false)
 
 function languageName(language: string): string {
   if (!language) return 'Text'
-  const known = bundledLanguagesInfo.find((info) => info.id === language || info.aliases?.includes(language))
-  return known?.name ?? language
+  const known = highlightLanguage(language)
+  return known === undefined ? language : LANGUAGE_NAMES[known]
 }
 
 function FenceCard(props: {language: string; code: string}): JSX.Element {
@@ -476,9 +508,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   const streaming = () => props.streaming === true
   const fenceFallback = (language: string): FencedView['fallback'] => {
     if (language !== 'mermaid') return sharedFenceView(language)
-    if (!streaming()) return MermaidDiagram
-    void loadMermaid().catch(() => undefined)
-    return undefined
+    return streaming() ? undefined : MermaidDiagram
   }
   const highlightCode: HighlightCode = (_code, lang) => {
     const language = fenceLanguage(lang)
