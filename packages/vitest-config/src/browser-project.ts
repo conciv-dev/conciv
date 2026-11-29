@@ -1,7 +1,7 @@
 import {existsSync, realpathSync} from 'node:fs'
 import {readFile, glob} from 'node:fs/promises'
 import {createRequire} from 'node:module'
-import {join, matchesGlob} from 'node:path'
+import {join, matchesGlob, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {Plugin, UserConfig} from 'vite'
 import {configDefaults, type TestProjectInlineConfiguration} from 'vitest/config'
@@ -68,6 +68,21 @@ async function engineCommands(): Promise<EngineCommandSet | undefined> {
   if (file === undefined) return undefined
   const loaded = EngineCommandsModuleSchema.parse(await import(pathToFileURL(file).href))
   return loaded.engineCommands()
+}
+
+function failureTraceCommands() {
+  const traced = new Set<string>()
+  const concivTraceStart: BrowserCommand<[]> = async ({context, sessionId}) => {
+    if (!traced.has(sessionId)) {
+      await context.tracing.start({snapshots: true, screenshots: false})
+      traced.add(sessionId)
+    }
+    await context.tracing.startChunk()
+  }
+  const concivTraceStop: BrowserCommand<[path?: string]> = async ({context, project}, path) => {
+    await context.tracing.stopChunk(path === undefined ? {} : {path: resolve(project.config.root, path)})
+  }
+  return {concivTraceStart, concivTraceStop}
 }
 
 function closeEngines(engines: EngineCommandSet | undefined): Plugin {
@@ -203,7 +218,11 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
       include,
       exclude: [...configDefaults.exclude, ...exclude],
       setupFiles: [BROWSER_SETUP],
-      provide: {concivPollTimeoutMs: POLL_TIMEOUT_MS, concivViewport: VIEWPORT},
+      provide: {
+        concivPollTimeoutMs: POLL_TIMEOUT_MS,
+        concivViewport: VIEWPORT,
+        concivTraceFailures: process.env.CI === 'true',
+      },
       browser: {
         enabled: true,
         headless: true,
@@ -211,7 +230,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
         provider: playwright({contextOptions: {reducedMotion: 'reduce'}}),
         instances: browsers.map((browser) => ({browser})),
         viewport: VIEWPORT,
-        commands: engines?.commands,
+        commands: {...engines?.commands, ...failureTraceCommands()},
       },
     },
   })
