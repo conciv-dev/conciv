@@ -1,5 +1,3 @@
-'use client'
-
 import {Info, Timer} from 'lucide-react'
 import type {ReactNode} from 'react'
 import {Badge} from '@/components/ui/badge'
