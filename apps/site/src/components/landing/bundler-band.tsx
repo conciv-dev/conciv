@@ -31,8 +31,6 @@ export function BundlerBand() {
         speed={36}
         gap={48}
         logoHeight={20}
-        pauseOnHover
-        fadeOut
         fadeOutColor="var(--od-paper)"
         ariaLabel="Supported bundlers"
         className="mx-auto max-w-[1180px]"
