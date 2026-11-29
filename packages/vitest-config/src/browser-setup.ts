@@ -1,10 +1,19 @@
 import '@testing-library/jest-dom/vitest'
 import {afterEach, beforeAll, beforeEach, inject} from 'vitest'
-import {page, server} from 'vitest/browser'
+import {commands, page, server} from 'vitest/browser'
 import {cleanup, configure} from '@solidjs/testing-library'
 import {vitestErrors} from '@conciv/errors'
 
 configure({asyncUtilTimeout: inject('concivPollTimeoutMs')})
+
+declare module 'vitest/browser' {
+  interface BrowserCommands {
+    concivTraceStart: () => Promise<void>
+    concivTraceStop: (path?: string) => Promise<void>
+  }
+}
+
+const traceFailures = inject('concivTraceFailures')
 
 const lazyRoutes = import.meta.glob('/src/**/*.lazy.{ts,tsx}')
 const packageWarmers = import.meta.glob<{default: () => Promise<unknown>}>('/test/utils/warm-lazy-chunks.{ts,tsx}')
@@ -61,12 +70,19 @@ afterEach(cleanup)
 
 const SHOT_NAME_MAX = 200
 
+beforeEach(async () => {
+  if (traceFailures) await commands.concivTraceStart()
+})
+
 afterEach(async ({task}) => {
-  if (task.result?.state !== 'fail') return
+  const failed = task.result?.state === 'fail'
+  if (!failed && !traceFailures) return
   const name = task.fullTestName.replace(/\W/g, '-')
   const capped = name.length > SHOT_NAME_MAX ? `${name.slice(0, SHOT_NAME_MAX)}-${task.id}` : name
   const file = task.file.filepath.split('/').at(-1) ?? 'test'
-  await page.screenshot({path: `${server.config.attachmentsDir}/failure-screenshots/${file}/${capped}.png`})
+  const saved = `${server.config.attachmentsDir}/failure-screenshots/${file}/${capped}`
+  if (failed) await page.screenshot({path: `${saved}.png`})
+  if (traceFailures) await commands.concivTraceStop(failed ? `${saved}.trace.zip` : undefined)
 })
 
 const viewport = inject('concivViewport')
