@@ -21,7 +21,7 @@ import {
   type HastElement,
   type HighlightCode,
 } from '@conciv/solid-streamdown'
-import type {WorkerToMainMessage} from './highlight-shared.js'
+import {HIGHLIGHT_LANGUAGES, type HighlightLanguage, type WorkerToMainMessage} from './highlight-shared.js'
 import {MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
 import {
   CodeBlock,
@@ -50,7 +50,6 @@ function createBoundedCache<Value>() {
 const highlights = createBoundedCache<HastElement>()
 const diagrams = createBoundedCache<string>()
 const latestStreamedCode = createBoundedCache<string>()
-const [backendReadyTick, bumpBackendReadyTick] = createSignal(0, {equals: false})
 
 function cacheKey(language: string, code: string): string {
   return `${language}::${code}`
@@ -63,19 +62,24 @@ type HighlightBackend = {
 
 type DeferredHighlight = {key: string; code: string}
 
-function createWorkerBackend(worker: Promise<Worker | null>): HighlightBackend {
-  let precompiledLanguages: Set<string> | null = null
-  let regexLanguages: Set<string> | null = null
+function highlightLanguage(language: string): HighlightLanguage | undefined {
+  const id = bundledLanguagesInfo.find((info) => info.id === language || info.aliases?.includes(language))?.id
+  return HIGHLIGHT_LANGUAGES.find((known) => known === id)
+}
+
+function createWorkerBackend(worker: Worker): HighlightBackend {
   let nextId = 0
   const resultCallbacks = new Map<string, (pre: HastElement | null) => void>()
   const streamingRequests = new Map<string, DeferredHighlight | null>()
   const pendingHighlights = new Set<string>()
 
-  function isSupportedLanguage(language: string): boolean {
-    return (regexLanguages?.has(language) ?? false) || (precompiledLanguages?.has(language) ?? false)
-  }
-
-  function postHighlight(key: string, language: string, code: string, streaming: boolean): void {
+  function postHighlight(
+    key: string,
+    language: string,
+    lang: HighlightLanguage,
+    code: string,
+    streaming: boolean,
+  ): void {
     pendingHighlights.add(key)
     if (streaming) streamingRequests.set(language, null)
     const id = String(nextId)
@@ -88,50 +92,42 @@ function createWorkerBackend(worker: Promise<Worker | null>): HighlightBackend {
       const deferred = streamingRequests.get(language)
       streamingRequests.delete(language)
       if (deferred === null || deferred === undefined) return
-      if (!highlights.entries.has(deferred.key)) postHighlight(deferred.key, language, deferred.code, true)
+      if (!highlights.entries.has(deferred.key)) postHighlight(deferred.key, language, lang, deferred.code, true)
     })
-    void worker.then((ready) => ready?.postMessage({type: 'highlight', id, code, lang: language}))
+    worker.postMessage({type: 'highlight', id, code, lang})
   }
 
-  function onMessage(event: MessageEvent<WorkerToMainMessage>): void {
-    const message = event.data
-    if (message.type === 'ready') {
-      if (message.core === 'precompiled') precompiledLanguages = new Set(message.languages)
-      else regexLanguages = new Set(message.languages)
-      bumpBackendReadyTick((value) => value + 1)
-      return
-    }
-    const callback = resultCallbacks.get(message.id)
+  worker.addEventListener('message', (event: MessageEvent<WorkerToMainMessage>) => {
+    const callback = resultCallbacks.get(event.data.id)
     if (!callback) return
-    resultCallbacks.delete(message.id)
-    callback(message.pre)
-  }
-
-  void worker.then((ready) => ready?.addEventListener('message', onMessage))
+    resultCallbacks.delete(event.data.id)
+    callback(event.data.pre)
+  })
 
   return {
     isSupported(language) {
-      return isSupportedLanguage(language)
+      return highlightLanguage(language) !== undefined
     },
     requestHighlight(key, language, code, streaming) {
-      if (!isSupportedLanguage(language)) return
+      const lang = highlightLanguage(language)
+      if (lang === undefined) return
       if (pendingHighlights.has(key)) return
-      if (streaming) {
-        if (streamingRequests.has(language)) {
-          streamingRequests.set(language, {key, code})
-          return
-        }
+      if (streaming && streamingRequests.has(language)) {
+        streamingRequests.set(language, {key, code})
+        return
       }
-      postHighlight(key, language, code, streaming)
+      postHighlight(key, language, lang, code, streaming)
     },
   }
 }
 
 function createBackend(): HighlightBackend | null {
   if (typeof Worker === 'undefined') return null
-  return createWorkerBackend(
-    import('./highlight-worker.ts?worker&inline').then((module) => new module.default()).catch(() => null),
-  )
+  try {
+    return createWorkerBackend(new Worker(new URL('./highlight-worker.js', import.meta.url), {type: 'module'}))
+  } catch {
+    return null
+  }
 }
 
 const ensureBackend = once(createBackend)
@@ -262,7 +258,6 @@ type CodeToken = {content: string; style?: string}
 type CodeLine = readonly CodeToken[]
 
 function cachedHighlight(language: string, code: string): HastElement | undefined {
-  backendReadyTick()
   const active = ensureBackend()
   if (!active || !active.isSupported(language)) return undefined
   const exact = highlights.entries.get(cacheKey(language, code))

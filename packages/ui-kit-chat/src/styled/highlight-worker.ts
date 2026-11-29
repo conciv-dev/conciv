@@ -1,79 +1,63 @@
-import {createHighlighterCore, type HighlighterCore} from 'shiki/core'
+import {createHighlighterCore, type HighlighterCore, type LanguageInput} from 'shiki/core'
 import {createJavaScriptRawEngine, createJavaScriptRegexEngine} from 'shiki/engine/javascript'
+import {memoize, once} from 'es-toolkit'
 import type {HastElement} from '@conciv/solid-streamdown'
-import {warmupLanguages, type MainToWorkerMessage, type WorkerToMainMessage} from './highlight-shared.js'
+import type {HighlightLanguage, MainToWorkerMessage, WorkerToMainMessage} from './highlight-shared.js'
 import {CODE_THEME_NAME, concivCodeTheme} from '../theme/code-theme-tokens.js'
 
-type Highlighters = {precompiled: HighlighterCore | null; regex: HighlighterCore | null}
+type Grammar = {engine: 'precompiled' | 'regex'; load: LanguageInput}
+
+const GRAMMARS: Record<HighlightLanguage, Grammar> = {
+  typescript: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/typescript')},
+  tsx: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/tsx')},
+  javascript: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/javascript')},
+  jsx: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/jsx')},
+  json: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/json')},
+  css: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/css')},
+  html: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/html')},
+  markdown: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/markdown')},
+  scss: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/scss')},
+  yaml: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/yaml')},
+  diff: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/diff')},
+  sql: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/sql')},
+  python: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/python')},
+  go: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/go')},
+  rust: {engine: 'precompiled', load: () => import('@shikijs/langs-precompiled/rust')},
+  shellscript: {engine: 'regex', load: () => import('shiki/langs/bash.mjs')},
+}
 
 function post(message: WorkerToMainMessage): void {
   postMessage(message)
 }
 
-function resolveHighlighter(highlighters: Highlighters, requested: string): HighlighterCore | null {
-  if (highlighters.regex && highlighters.regex.getLoadedLanguages().includes(requested)) return highlighters.regex
-  if (highlighters.precompiled && highlighters.precompiled.getLoadedLanguages().includes(requested))
-    return highlighters.precompiled
-  return null
-}
-
-function highlightedPre(highlighters: Highlighters, message: MainToWorkerMessage): HastElement | null {
-  const highlighter = resolveHighlighter(highlighters, message.lang)
-  if (!highlighter) return null
+function highlightedPre(highlighter: HighlighterCore, message: MainToWorkerMessage): HastElement | null {
   const root = highlighter.codeToHast(message.code, {lang: message.lang, theme: CODE_THEME_NAME})
   const pre = root.children[0]
   return pre?.type === 'element' ? pre : null
 }
 
 function startHighlightWorker(): void {
-  const highlighters: Highlighters = {precompiled: null, regex: null}
-
-  void createHighlighterCore({
-    themes: [concivCodeTheme()],
-    langs: [
-      () => import('@shikijs/langs-precompiled/typescript'),
-      () => import('@shikijs/langs-precompiled/tsx'),
-      () => import('@shikijs/langs-precompiled/javascript'),
-      () => import('@shikijs/langs-precompiled/jsx'),
-      () => import('@shikijs/langs-precompiled/json'),
-      () => import('@shikijs/langs-precompiled/css'),
-      () => import('@shikijs/langs-precompiled/html'),
-      () => import('@shikijs/langs-precompiled/markdown'),
-      () => import('@shikijs/langs-precompiled/scss'),
-      () => import('@shikijs/langs-precompiled/yaml'),
-      () => import('@shikijs/langs-precompiled/diff'),
-      () => import('@shikijs/langs-precompiled/sql'),
-      () => import('@shikijs/langs-precompiled/python'),
-      () => import('@shikijs/langs-precompiled/go'),
-      () => import('@shikijs/langs-precompiled/rust'),
-    ],
-    engine: createJavaScriptRawEngine(),
+  const engines = {
+    precompiled: once(() =>
+      createHighlighterCore({themes: [concivCodeTheme()], langs: [], engine: createJavaScriptRawEngine()}),
+    ),
+    regex: once(() =>
+      createHighlighterCore({themes: [concivCodeTheme()], langs: [], engine: createJavaScriptRegexEngine()}),
+    ),
+  }
+  const highlighterFor = memoize(async (language: HighlightLanguage) => {
+    const grammar = GRAMMARS[language]
+    const highlighter = await engines[grammar.engine]()
+    await highlighter.loadLanguage(grammar.load)
+    return highlighter
   })
-    .then((highlighter) => {
-      highlighters.precompiled = highlighter
-      post({type: 'ready', core: 'precompiled', languages: highlighter.getLoadedLanguages()})
-      warmupLanguages(highlighter)
-    })
-    .catch(() => {
-      highlighters.precompiled = null
-    })
-
-  void createHighlighterCore({
-    themes: [concivCodeTheme()],
-    langs: [() => import('shiki/langs/bash.mjs')],
-    engine: createJavaScriptRegexEngine(),
-  })
-    .then((highlighter) => {
-      highlighters.regex = highlighter
-      post({type: 'ready', core: 'regex', languages: highlighter.getLoadedLanguages()})
-      warmupLanguages(highlighter)
-    })
-    .catch(() => {
-      highlighters.regex = null
-    })
 
   self.addEventListener('message', (event: MessageEvent<MainToWorkerMessage>) => {
-    post({type: 'result', id: event.data.id, pre: highlightedPre(highlighters, event.data)})
+    const message = event.data
+    void highlighterFor(message.lang)
+      .then((highlighter) => highlightedPre(highlighter, message))
+      .catch(() => null)
+      .then((pre) => post({type: 'result', id: message.id, pre}))
   })
 }
 

@@ -413,7 +413,11 @@
       }
     },
     {
-      "files": ["**/*.worker.ts", "apps/site/src/components/landing/demo/use-local-model.ts"],
+      "files": [
+        "**/*.worker.ts",
+        "apps/site/src/components/landing/demo/use-local-model.ts",
+        "packages/ui-kit-chat/src/styled/markdown-renderer.tsx"
+      ],
       "rules": {
         "unicorn/require-post-message-target-origin": "off"
       }

@@ -2,12 +2,13 @@
 
 ## Overview
 
-Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change. Also manages a shared highlight worker pool built from an inlined Vite worker. Storybook demos: `code-block.stories.tsx`, `file-diff.stories.tsx`.
+Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change. Also manages a shared highlight worker pool of module workers (`diffs-worker.ts`). Storybook demos: `code-block.stories.tsx`, `file-diff.stories.tsx`.
 
 ## Interface
 
 - `file-diff.tsx`, `code-block.tsx`, `patch-diff.tsx`: the three components (two files, one file, a patch parsed with `getSingularPatch`), each on `syncRender` (`render-sync.ts`).
 - `worker-pool.ts`: the shared highlight worker pool.
+- `diffs-worker.ts`: the worker's entry, `@pierre/diffs/worker/worker.js`.
 - `solid-diffs.tsx`: the entry; also re-exports `registerCustomTheme` and a few types from `@pierre/diffs`.
 - `jsx.d.ts`: declares the `diffs-container` intrinsic element.
 
@@ -21,7 +22,7 @@ Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a 
 
 ## Side Effects
 
-- Spawns 2 Web Workers from `@pierre/diffs/worker/worker-portable.js?worker&inline` (`worker-pool.ts`).
+- Spawns 2 Web Workers with `new Worker(new URL('./diffs-worker.js', import.meta.url), {type: 'module'})` (`worker-pool.ts`); the host's bundler bundles the worker and loads its languages on demand.
 - `File` / `FileDiff.hydrate({fileContainer: node})` renders into the `<diffs-container>` element.
 - `registerCustomTheme` registers themes in the `@pierre/diffs` global registry when called.
 

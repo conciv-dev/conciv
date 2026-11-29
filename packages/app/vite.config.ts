@@ -24,6 +24,11 @@ export default defineConfig({
   plugins: [UnoCSS(), solid(), classicScriptLoaders(), concivTest({browser: true})],
   define: {'define.amd': 'false'},
   server: {warmup: {clientFiles: ['./src/mount-impl.tsx']}},
+  base: './',
+  worker: {
+    format: 'es',
+    rolldownOptions: {output: {entryFileNames: 'widget/[name]-[hash].js', chunkFileNames: 'widget/[name]-[hash].js'}},
+  },
   builder: {},
   environments: {
     client: {

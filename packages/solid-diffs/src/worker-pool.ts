@@ -11,11 +11,11 @@ export type DiffsRenderOptions = Pick<
 
 function highlightWorkerPool(options: DiffsRenderOptions | undefined): Promise<WorkerPoolManager | undefined> {
   if (typeof Worker === 'undefined') return Promise.resolve(undefined)
-  return import('@pierre/diffs/worker/worker-portable.js?worker&inline').then(
-    ({default: DiffsHighlightWorker}) =>
+  return Promise.resolve()
+    .then(() =>
       getOrCreateWorkerPoolSingleton({
         poolOptions: {
-          workerFactory: () => new DiffsHighlightWorker(),
+          workerFactory: () => new Worker(new URL('./diffs-worker.js', import.meta.url), {type: 'module'}),
           poolSize: HIGHLIGHT_WORKER_COUNT,
         },
         highlighterOptions: {
@@ -26,8 +26,8 @@ function highlightWorkerPool(options: DiffsRenderOptions | undefined): Promise<W
           maxLineDiffLength: options?.maxLineDiffLength,
         },
       }),
-    () => undefined,
-  )
+    )
+    .catch(() => undefined)
 }
 
 export function withHighlightWorkerPool(

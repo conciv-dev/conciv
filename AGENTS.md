@@ -101,10 +101,14 @@ Rules that hold the layout:
   `pluginSheetConfig` over the plugin's `src` and
   writes `src/.generated/css.ts` (`export default "<css>"`, gitignored); `build` runs `build:css` first, the browser
   part imports `./.generated/css.js`, and the turbo `build:css` task (outputs `src/.generated/**`, also a `build`
-  output) runs before `typecheck`. The script runs on Node 22.18+ type stripping, so it stays erasable-only TS. The three kits that use Vite's inline imports (`?worker&inline`, `.css?inline`, the
-  `.woff2?inline` fonts) build their JS with Vite in their own `vite.config.ts` (ui-kit-chat, solid-diffs,
-  ui-kit-terminal; `tsdown` writes only their declarations, then `vite build`), so their dist holds the worker, CSS and
-  fonts itself: Next.js and other non-Vite hosts bundle these kits too.
+  output) runs before `typecheck`. The script runs on Node 22.18+ type stripping, so it stays erasable-only TS. A kit's web worker is a file of its own: the kit lists
+  it as a tsdown entry and starts it with `new Worker(new URL('./x.js', import.meta.url), {type: 'module'})`, which
+  tsdown leaves as it is, so the host's bundler (Vite, webpack, Turbopack) bundles the worker and splits what it
+  imports on demand (ui-kit-chat's Shiki grammars, `@pierre/diffs`' languages). A Vite build that bundles such a kit
+  sets `base: './'` and `worker.format: 'es'` (`@conciv/app`). Only Vite's inline imports still need Vite in a kit
+  (`.css?inline`, the `.woff2?inline` fonts): ui-kit-chat builds `theme/fonts` and ui-kit-terminal its JS with Vite in
+  their own `vite.config.ts`, after `tsdown`, so their dist holds the CSS and fonts itself and Next.js and other
+  non-Vite hosts bundle them too.
 - Vite builds only app bundles, each from its own config next to the app code, run after `tsdown` in the `build`
   script: `@conciv/app` (`vite.config.ts`: the `mount` bundle and the widget bundle; `tsdown` writes `mount.d.ts`),
   `@internal/frontend-defaults` (the standalone shell), and the `./plugin-experimental` bundle `experimental()` builds

@@ -28,7 +28,7 @@ The themed component set built on the primitives: thread, composer, markdown wit
 
 ## Side Effects
 
-- `markdown-renderer.tsx` starts an inline web worker (`highlight-worker.ts?worker&inline`) and posts `highlight` requests; `highlight-worker.ts` runs Shiki and posts results.
+- `markdown-renderer.tsx` starts a module web worker (`new Worker(new URL('./highlight-worker.js', import.meta.url), {type: 'module'})`) and posts `highlight` requests for the languages in `HIGHLIGHT_LANGUAGES` (`highlight-shared.ts`, aliases resolved through Shiki's `bundledLanguagesInfo`); `highlight-worker.ts` loads a grammar the first time it is asked for it (`createHighlighterCore` + `loadLanguage`, precompiled grammars on the raw engine, bash on the regex engine), runs Shiki and posts results.
 - `markdown-renderer.tsx` lazily imports `mermaid` and renders diagrams to SVG; it creates probe elements in `document` to read colors.
 - `text-metrics.ts:createTurnEstimator` creates hidden DOM probes to measure text; `now-line.tsx` runs an interval timer for the spinner frames (`FRAME_MS` 90).
 

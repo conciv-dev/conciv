@@ -31,7 +31,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsdown && vite build",
+    "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only"
@@ -49,6 +49,7 @@
     "storybook-solidjs-vite": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "unplugin-solid": "catalog:",
     "vite": "catalog:",
     "vite-plugin-solid": "catalog:"
   },

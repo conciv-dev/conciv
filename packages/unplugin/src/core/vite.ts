@@ -268,6 +268,7 @@ const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
   '@conciv/solid-streamdown > unified',
   '@conciv/solid-diffs > @pierre/diffs',
   '@conciv/solid-diffs > @pierre/diffs/worker',
+  '@conciv/solid-diffs > @pierre/diffs/worker/worker.js',
   '@conciv/solid-diffs > @tanstack/solid-pacer',
   '@conciv/mascot > gsap',
   '@conciv/mascot > gsap/MotionPathPlugin',
