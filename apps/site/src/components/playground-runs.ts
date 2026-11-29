@@ -8,6 +8,8 @@ const CLOCK_TICK = 250
 
 const IN_VIEW = 0.25
 
+const NEAR_VIEW = '-12% 0px 50% 0px'
+
 const MOUNT_DWELL = 400
 
 const FRAME_SLOTS = ['conciv-playground-frame-1', 'conciv-playground-frame-2']
@@ -64,6 +66,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   let lastId = 0
   let visible = false
+  let near = false
   let running = false
   let halted = false
   let readerTyping = false
@@ -132,15 +135,20 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     running = false
     waitingStart = undefined
   }
-  const remount = (): void => {
+  const mountFrame = (): void => {
     clear()
     lastId += 1
     set({frame: {id: lastId, ready: false}, progress: startValues, seconds: 0})
   }
+  const resetRun = (): void => {
+    clear()
+    set({progress: startValues, seconds: 0})
+    tell({command: 'reset'})
+  }
   const runHold = (): void => {
     if (!hold.armed || hold.timer !== undefined) return
     hold.since = performance.now()
-    hold.timer = setTimeout(remount, hold.remaining)
+    hold.timer = setTimeout(resetRun, hold.remaining)
   }
   const pauseHold = (): void => {
     if (hold.timer === undefined) return
@@ -150,11 +158,11 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const mount = (): void => {
     slot.dwell = undefined
-    if (slot.asking !== undefined || !visible) return
+    if (slot.asking !== undefined || !near) return
     const asking = new AbortController()
     slot.asking = asking
     void takeFrameSlot(asking.signal).then(() => {
-      if (!asking.signal.aborted) remount()
+      if (!asking.signal.aborted) mountFrame()
     })
   }
   const unmount = (): void => {
@@ -169,6 +177,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     if (state.frame?.id !== id) return
     set({frame: {id, ready: true}})
     if (visible || reducedMotion()) start(id)
+    else waitingStart = id
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (state.frame?.id !== id) return
@@ -271,22 +280,27 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
 
   const watchView = (element: HTMLElement): (() => void) => {
-    const observer = new IntersectionObserver(
+    const inView = new IntersectionObserver(
       ([entry]) => {
-        const onScreen = entry !== undefined && entry.isIntersecting
-        visible = onScreen && entry.intersectionRatio >= IN_VIEW
-        if (visible && slot.dwell === undefined) slot.dwell = setTimeout(mount, MOUNT_DWELL)
-        if (!visible) {
-          clearTimeout(slot.dwell)
-          slot.dwell = undefined
-        }
-        if (!onScreen) unmount()
+        visible = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
         followHold()
       },
       {threshold: [0, IN_VIEW]},
     )
-    observer.observe(element)
-    return () => observer.disconnect()
+    const nearView = new IntersectionObserver(
+      ([entry]) => {
+        near = entry !== undefined && entry.isIntersecting
+        if (near && slot.dwell === undefined) slot.dwell = setTimeout(mount, MOUNT_DWELL)
+        if (!near) unmount()
+      },
+      {rootMargin: NEAR_VIEW},
+    )
+    inView.observe(element)
+    nearView.observe(element)
+    return () => {
+      inView.disconnect()
+      nearView.disconnect()
+    }
   }
 
   return {
@@ -307,7 +321,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       }
     },
     restart: (): void => {
-      if (state.frame !== undefined) remount()
+      if (state.frame?.ready === true) resetRun()
     },
     toggle: (): void => {
       set({paused: !state.paused})

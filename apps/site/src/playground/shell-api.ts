@@ -40,6 +40,7 @@ export const PLAYGROUND_SPEEDS: readonly PlaygroundSpeed[] = [...PlaygroundSpeed
 
 const PlaygroundInstruction = z.discriminatedUnion('command', [
   z.object({command: z.enum(['hold', 'resume'])}),
+  z.object({command: z.literal('reset')}),
   z.object({command: z.enum(['speed', 'start']), speed: PlaygroundSpeed}),
 ])
 
@@ -178,6 +179,7 @@ async function loadPlayground(): Promise<StartPlayground> {
 
 export type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
   readonly onFailure: (error: unknown) => void
+  readonly hostInert?: boolean
 }
 
 export type MountedPlayground = {
@@ -185,7 +187,7 @@ export type MountedPlayground = {
   readonly stop: () => void
 }
 
-export function mountPlayground({onFailure, ...options}: MountPlaygroundOptions): MountedPlayground {
+export function mountPlayground({onFailure, hostInert = false, ...options}: MountPlaygroundOptions): MountedPlayground {
   const state: {closed: boolean; playback: Playback | undefined} = {closed: false, playback: undefined}
   const closing = new AbortController()
   loadPlayground()
@@ -209,7 +211,7 @@ export function mountPlayground({onFailure, ...options}: MountPlaygroundOptions)
           },
         }
       }
-      if (options.withFocus === undefined) return start(() => undefined)
+      if (options.withFocus === undefined || hostInert) return start(() => undefined)
       return options.withFocus(
         closing.signal,
         () =>
