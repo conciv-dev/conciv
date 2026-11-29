@@ -96,14 +96,17 @@ const TEXT_FIELDS = ['INPUT', 'TEXTAREA', 'SELECT']
 
 function readerBusy(parent: Document): boolean {
   const active = parent.activeElement
-  if (!(active instanceof window.parent.HTMLElement)) return false
+  const realm = parent.defaultView
+  if (realm === null || !(active instanceof realm.HTMLElement)) return false
   if (window.frameElement?.closest('[role=figure]')?.contains(active) === true) return false
   return TEXT_FIELDS.includes(active.tagName) || active.isContentEditable
 }
 
 function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
+  const realm = frame.ownerDocument.defaultView
+  if (realm === null) return Promise.resolve()
   return new Promise((resolve) => {
-    const observer = new window.parent.IntersectionObserver(
+    const observer = new realm.IntersectionObserver(
       ([entry]) => {
         if (entry === undefined || entry.intersectionRatio < FRAME_IN_VIEW) return
         observer.disconnect()
