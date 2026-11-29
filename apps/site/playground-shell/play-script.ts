@@ -207,7 +207,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       (candidate) => candidate.turn === turn && candidate.ui?.place === place && candidate.ui.index === index,
     )
   const start = startProgress(options.script)
-  const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, queued: 0}
+  const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, count: start.count, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
     options.onProgress({
@@ -215,6 +215,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       turn: turn + 1,
       step,
       pageChanges: reported.pageChanges,
+      count: reported.count,
       queued: reported.queued,
       ended,
     })
@@ -267,6 +268,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (reply.page !== undefined) {
       options.editPage(reply.page)
       reported.pageChanges += 1
+      reported.count = reply.page.count ?? reported.count
       report(reported.turn, reported.step, reported.ended)
     }
     return reply.result

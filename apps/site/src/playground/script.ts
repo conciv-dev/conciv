@@ -56,6 +56,7 @@ export type PlaygroundProgress = {
   readonly step: number
   readonly steps: number
   readonly pageChanges: number
+  readonly count: number
   readonly queued: number
   readonly ended: boolean
 }
@@ -124,6 +125,7 @@ export function startProgress(script: PlaygroundScript): PlaygroundProgress {
     step: -1,
     steps: playgroundSteps(script).length,
     pageChanges: 0,
+    count: INITIAL_PAGE.count,
     queued: 0,
     ended: false,
   }

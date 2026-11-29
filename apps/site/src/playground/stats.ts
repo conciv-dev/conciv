@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {
-  INITIAL_PAGE,
   playgroundSteps,
   type PlaygroundProgress,
   type PlaygroundScript,
@@ -140,14 +139,7 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
   },
   counter: {
     label: 'Counter',
-    read: (run) =>
-      count(
-        toolSteps(run.script).reduce(
-          (current, {index, tool}) => (finished(run, index) ? (tool.page?.count ?? current) : current),
-          INITIAL_PAGE.count,
-        ),
-        'pass',
-      ),
+    read: ({progress}) => count(progress.count, 'pass'),
   },
   passed: {
     label: 'Passed',
