@@ -97,7 +97,7 @@ export function Playground(props: {page: string; script: string}) {
   const view = readFrame(script, state)
   const title = playgroundScripts[script].title
   return (
-    <div className="not-prose my-6 xl:docs-breakout">
+    <div className="not-prose my-8">
       <DemoFrame
         title={title}
         icon={SquareTerminal}
