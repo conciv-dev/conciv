@@ -40,8 +40,8 @@ conciv finds plugins two ways (`apps/site/content/docs/plugins/index.mdx`):
 
 Node imports the engine part itself, with its own type stripping: write it as `.ts` or `.js` (or
 `.mts`, `.mjs`, `.cts`, `.cjs`), with erasable syntax only (no `enum`, no parameter properties) and no
-JSX. A sibling import may name the `.js` twin of a `.ts` file, as the example's `./rpc.js` does. The
-browser part is always a built bundle. A plugin that fails to load shows as failed with its error, or
+JSX. A sibling import may name the `.js` twin of a `.ts` file, as the example's `./rpc.js` does. An
+installed package's browser part is a built bundle; a local one may be source the engine builds. A plugin that fails to load shows as failed with its error, or
 `Plugin failed to load` (`packages/backend-app-api/src/core/plugin/supervisor.ts:69`).
 
 ## A folder plugin: the example app's deploy plugin
@@ -122,6 +122,10 @@ plugin folder, so the project installs `@conciv/frontend-plugin-api`, `solid-js`
 (`packages/backend-app-api/src/core/plugin/module.ts`, `buildSource`). It watches the folder and rebuilds on save; a
 new build changes the part's revision and the widget reloads the plugin. A build error is the plugin's load failure
 `EXPERIMENTAL_BUILD_FAILED`, with the file and line. A prebuilt `plugin-experimental.cjs` or `.js` beside it wins.
+A local folder whose `package.json` has a `name` and `exports` is read through its exports only, so a
+`plugin-experimental.tsx` it does not export is not built: export it (`"./plugin-experimental":
+"./src/plugin-experimental.tsx"`) and the engine builds that source. An installed package's export must be the built
+`.cjs` or `.js` (`resolve`, `packages/backend-plugin-api/src/host.ts:17-43`).
 
 Call it from a terminal in the project: `conciv plugin call deploy run --data '{"env":"staging"}'`
 (`apps/examples/tanstack-start/conciv/README.md`).

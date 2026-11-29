@@ -38,7 +38,7 @@ export async function resolve(input: Target): Promise<Entrypoints> {
   return {
     server: await entry(['server', '']),
     rpc: await entry(['rpc']),
-    experimental: experimental && (!target.name || /\.c?js$/.test(experimental)) ? experimental : undefined,
+    experimental: experimental && (!input.name || /\.c?js$/.test(experimental)) ? experimental : undefined,
   }
 }
 
