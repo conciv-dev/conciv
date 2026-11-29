@@ -2,8 +2,9 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Your tool asks for permission',
-  caption: 'The plugin tool asks for permission before it runs',
+  notes: {app: 'the page does not change', panel: 'release_ship asks first, you allow it once'},
   screen: 'panel',
+  stats: ['step', 'asked', 'allowedOnce', 'time'],
   plugins: [],
   turns: [
     {

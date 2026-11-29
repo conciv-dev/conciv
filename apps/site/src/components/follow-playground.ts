@@ -4,6 +4,7 @@ import {PlaygroundReport, playgroundCommand} from '@/playground/shell-api'
 type FollowOptions = {
   readonly onProgress: (progress: PlaygroundProgress) => void
   readonly onReady: () => void
+  readonly onFailed: () => void
 }
 
 export function followPlayground(element: HTMLIFrameElement, options: FollowOptions): () => void {
@@ -15,6 +16,7 @@ export function followPlayground(element: HTMLIFrameElement, options: FollowOpti
       const report = PlaygroundReport.safeParse(event.data)
       if (!report.success) return
       if ('ready' in report.data) options.onReady()
+      else if ('failed' in report.data) options.onFailed()
       else options.onProgress(report.data.progress)
     },
     {signal: listening.signal},

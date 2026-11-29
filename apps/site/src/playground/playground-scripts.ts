@@ -33,14 +33,19 @@ export type PlaygroundScriptId = keyof typeof scripts
 
 export const playgroundScripts: Readonly<Record<PlaygroundScriptId, PlaygroundScript>> = scripts
 
-const playgroundPages = ['vite-react'] as const
+const playgroundPages = {
+  'vite-react': {address: 'localhost:5173', name: 'Vite + React'},
+} satisfies Record<string, {readonly address: string; readonly name: string}>
 
-export type PlaygroundPage = (typeof playgroundPages)[number]
+export type PlaygroundPage = keyof typeof playgroundPages
+
+export const playgroundHosts: Readonly<Record<PlaygroundPage, {readonly address: string; readonly name: string}>> =
+  playgroundPages
 
 export function isPlaygroundScriptId(id: string): id is PlaygroundScriptId {
   return Object.hasOwn(scripts, id)
 }
 
 export function isPlaygroundPage(page: string): page is PlaygroundPage {
-  return playgroundPages.some((known) => known === page)
+  return Object.hasOwn(playgroundPages, page)
 }
