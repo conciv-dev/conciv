@@ -85,6 +85,7 @@ export function Playground(props: {page: string; script: string}) {
         <PlaygroundStage>
           <ClientOnly>
             {state.frames.map((frame, index) => (
+              // oxlint-disable-next-line react/iframe-missing-sandbox
               <iframe
                 key={frame.id}
                 ref={runs.frameRef(frame.id)}

@@ -392,6 +392,19 @@ figure.shiki pre {
   line-height: calc(1em + 4px);
 }
 
+@keyframes scrolled-divider {
+  to {
+    border-inline-end-color: var(--color-fd-border);
+  }
+}
+
+@utility scrolled-divider {
+  border-inline-end: 1px solid transparent;
+  animation: scrolled-divider linear both;
+  animation-timeline: scroll(nearest inline);
+  animation-range: 0 1rem;
+}
+
 @utility docs-breakout {
   width: calc(min(100vw, var(--fd-layout-width, 97rem)) - var(--fd-sidebar-col) - var(--fd-toc-col) - 4rem);
 }
