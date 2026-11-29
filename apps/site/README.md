@@ -15,7 +15,7 @@ pnpm dev
 
 - The docs pages describe the product as the code has it today. Every command, option, message and path on a page is
   read from the current source, and every code block is copied from a real file or a command that was run.
-- Screenshots in `public/screenshots` show only text that still exists in the widget's code. A shot whose labels no
+- A screenshot on a page shows only text that still exists in the widget's code. A shot whose labels no
   longer match is removed, and the page says it in words instead.
 - The ONNX runtime `.wasm` files (`assets/ort-*`) are dropped from the server bundle (`vite.config.ts`).
 - The prerender skips paths under `/assets/`, and `vite preview` (which the prerender uses) binds `127.0.0.1`.
