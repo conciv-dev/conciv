@@ -9,7 +9,7 @@ export type StartPlaygroundOptions = {
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress?: (progress: PlaygroundProgress) => void
   readonly onReady?: () => void
-  readonly mayTakeFocus?: (signal: AbortSignal) => Promise<void>
+  readonly withFocus?: <Value>(signal: AbortSignal, run: () => Promise<Value>) => Promise<Value>
 }
 
 export type Playback = {
@@ -29,6 +29,8 @@ const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
 const FRAME_IN_VIEW = 0.25
+
+const FOCUS_LOCK = 'conciv-playground-focus'
 
 const PlaygroundSpeed = z.literal([0.5, 1, 2])
 
@@ -89,10 +91,13 @@ function focusChange(target: Document, signal: AbortSignal): Promise<void> {
   })
 }
 
+const TEXT_FIELDS = ['INPUT', 'TEXTAREA', 'SELECT']
+
 function readerBusy(parent: Document): boolean {
   const active = parent.activeElement
-  if (active === null || active === parent.body || active.tagName === 'IFRAME') return false
-  return !(window.frameElement?.closest('[role=figure]')?.contains(active) ?? false)
+  if (!(active instanceof window.parent.HTMLElement)) return false
+  if (window.frameElement?.closest('[role=figure]')?.contains(active) === true) return false
+  return TEXT_FIELDS.includes(active.tagName) || active.isContentEditable
 }
 
 function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
@@ -117,7 +122,13 @@ function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
   })
 }
 
-export async function mayTakeFocus(signal: AbortSignal): Promise<void> {
+function frameShown(frame: Element): boolean {
+  const rect = frame.getBoundingClientRect()
+  const shown = Math.min(rect.bottom, window.parent.innerHeight) - Math.max(rect.top, 0)
+  return rect.height > 0 && shown / rect.height >= FRAME_IN_VIEW
+}
+
+async function mayTakeFocus(signal: AbortSignal): Promise<void> {
   const parent = window.parent === window ? undefined : window.parent.document
   const frame = window.frameElement
   if (parent === undefined || frame === null || signal.aborted) return
@@ -125,6 +136,31 @@ export async function mayTakeFocus(signal: AbortSignal): Promise<void> {
   if (signal.aborted || !readerBusy(parent)) return
   await focusChange(parent, signal)
   return mayTakeFocus(signal)
+}
+
+function focusFree(): boolean {
+  const frame = window.frameElement
+  if (window.parent === window || frame === null) return true
+  return frameShown(frame) && !readerBusy(window.parent.document)
+}
+
+function widgetFrames(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+}
+
+type Taken<Value> = {readonly taken: true; readonly value: Value} | {readonly taken: false}
+
+export async function withFocus<Value>(signal: AbortSignal, run: () => Promise<Value>): Promise<Value> {
+  await mayTakeFocus(signal)
+  const outcome = await navigator.locks.request(FOCUS_LOCK, {signal}, async (): Promise<Taken<Value>> => {
+    if (!focusFree()) return {taken: false}
+    const value = await run()
+    await widgetFrames()
+    return {taken: true, value}
+  })
+  if (outcome.taken) return outcome.value
+  await widgetFrames()
+  return withFocus(signal, run)
 }
 
 const ShellModule = z.object({
@@ -148,11 +184,36 @@ export type MountedPlayground = {
 export function mountPlayground({onFailure, ...options}: MountPlaygroundOptions): MountedPlayground {
   const state: {closed: boolean; playback: Playback | undefined} = {closed: false, playback: undefined}
   const closing = new AbortController()
-  Promise.all([loadPlayground(), options.mayTakeFocus?.(closing.signal)])
-    .then(([startPlayground]) => {
+  loadPlayground()
+    .then((startPlayground) => {
       if (state.closed) return
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-      state.playback = startPlayground({...options, reducedMotion})
+      const start = (released: () => void): void => {
+        const playback = startPlayground({
+          ...options,
+          reducedMotion,
+          onReady: () => {
+            released()
+            options.onReady?.()
+          },
+        })
+        state.playback = {
+          ...playback,
+          hold: () => {
+            released()
+            playback.hold()
+          },
+        }
+      }
+      if (options.withFocus === undefined) return start(() => undefined)
+      return options.withFocus(
+        closing.signal,
+        () =>
+          new Promise<void>((resolve) => {
+            closing.signal.addEventListener('abort', () => resolve(), {once: true})
+            start(resolve)
+          }),
+      )
     })
     .catch((error: unknown) => {
       if (!state.closed) onFailure(error)

@@ -26,7 +26,7 @@ import {
   type Turn,
   type UiStep,
 } from '../src/playground/script'
-import {createDrive, type Drive} from './widget-drive'
+import {COMPOSER, createDrive, type Drive} from './widget-drive'
 import {aborted, createHold, createPace, type Pace} from './pace'
 
 export type PlaygroundRpc = {
@@ -45,7 +45,7 @@ export type PlaygroundEngineOptions = {
   readonly version: string
   readonly widgetRoot: Node
   readonly driveStarted: Promise<void>
-  readonly mayTakeFocus: (signal: AbortSignal) => Promise<void>
+  readonly withFocus: <Value>(signal: AbortSignal, run: () => Promise<Value>) => Promise<Value>
 }
 
 export type PlaygroundEngine = {
@@ -72,8 +72,6 @@ const HARNESS_ID = 'playground'
 const TOKENS_PER_SECOND = 25
 
 const GRABBED = 'Open grabbed element'
-
-const SEND_ATTEMPTS = 3
 
 const UNSCRIPTED: Turn = {
   prompt: '',
@@ -173,12 +171,23 @@ function sharedEvents(input: unknown, output: unknown, ready: () => void): unkno
   return announce(stream.data, ready)
 }
 
-async function performStep(drive: Drive, pace: Pace, step: UiStep, signal: AbortSignal): Promise<void> {
-  if (step.kind === 'click') return drive.click(step.role, step.label, signal)
+type WithFocus = PlaygroundEngineOptions['withFocus']
+
+async function performStep(
+  drive: Drive,
+  pace: Pace,
+  withFocus: WithFocus,
+  step: UiStep,
+  signal: AbortSignal,
+): Promise<void> {
+  if (step.kind === 'click') {
+    await drive.shown(step.role, step.label, signal)
+    return withFocus(signal, () => drive.click(step.role, step.label, signal))
+  }
   drive.hover(step.role, step.label)
   await pace.beat(signal)
   if (signal.aborted) return
-  drive.press(step.role, step.label)
+  await withFocus(signal, async () => drive.press(step.role, step.label))
   await drive.shown('button', GRABBED, signal)
 }
 
@@ -281,8 +290,8 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const answer = (label: Ask['answer'], run: AbortSignal): void => {
     pace
       .beat(run)
-      .then(() => options.mayTakeFocus(run))
-      .then(() => drive.click('button', label, run))
+      .then(() => drive.shown('button', label, run))
+      .then(() => options.withFocus(run, () => drive.click('button', label, run)))
       .catch((error: unknown) => {
         if (!run.aborted) console.error('[playground] the scripted answer could not be clicked', error)
       })
@@ -345,26 +354,41 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       return route === 'event.subscribe' ? sharedEvents(input, output, sharedStream.resolve) : output
     },
   }
-  const performSteps = async (uiSteps: readonly UiStep[] | undefined): Promise<void> => {
-    for (const uiStep of uiSteps ?? []) {
-      await pace.beat(signal)
-      await options.mayTakeFocus(signal)
-      if (signal.aborted) return
-      await performStep(drive, pace, uiStep, signal)
+  const resumeAt = async (uiSteps: readonly UiStep[], index: number): Promise<number> => {
+    const uiStep = uiSteps[index]
+    if (index === 0 || uiStep?.kind !== 'click') return index
+    const shown = await drive.present(uiStep.role, uiStep.label, signal)
+    return shown ? index : resumeAt(uiSteps, index - 1)
+  }
+  const performSteps = async (uiSteps: readonly UiStep[] | undefined, from = 0): Promise<void> => {
+    if (uiSteps === undefined || from >= uiSteps.length) return
+    const unit = new AbortController()
+    const interrupted = new AbortController()
+    window.addEventListener('blur', () => interrupted.abort(), {signal: unit.signal})
+    const run = AbortSignal.any([signal, interrupted.signal])
+    const at = {index: from}
+    try {
+      for (; at.index < uiSteps.length; at.index++) {
+        const uiStep = uiSteps[at.index]
+        await pace.beat(run)
+        if (run.aborted || uiStep === undefined) break
+        await performStep(drive, pace, options.withFocus, uiStep, run)
+      }
+    } catch (error) {
+      if (signal.aborted || !interrupted.signal.aborted) throw error
+    } finally {
+      unit.abort()
     }
+    if (!interrupted.signal.aborted || signal.aborted || at.index >= uiSteps.length) return
+    await pace.beat(signal)
+    return performSteps(uiSteps, await resumeAt(uiSteps, at.index))
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])
-  const sendWhenFree = async (prompt: string, attempt = 1): Promise<void> => {
+  const sendWhenFree = async (prompt: string): Promise<void> => {
     await hold.wait(signal)
-    await options.mayTakeFocus(signal)
-    try {
-      await drive.send(prompt, signal)
-    } catch (error) {
-      if (signal.aborted || attempt >= SEND_ATTEMPTS) throw error
-      await pace.beat(signal)
-      return sendWhenFree(prompt, attempt + 1)
-    }
+    await drive.shown('textbox', COMPOSER, signal)
+    await options.withFocus(signal, () => drive.send(prompt, signal))
   }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
     await performSteps(turn.before)

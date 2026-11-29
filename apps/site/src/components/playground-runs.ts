@@ -238,7 +238,7 @@ export function createPlaygroundRuns() {
     doc.addEventListener(
       'focusout',
       (event) => {
-        if (event.relatedTarget === null && reader.field !== undefined) requestAnimationFrame(settle)
+        if (event.relatedTarget === null && reader.field !== undefined) queueMicrotask(settle)
       },
       {signal: listening.signal},
     )

@@ -7,6 +7,8 @@ import {
 } from '@conciv/protocol/simulation'
 import {aborted} from './pace'
 
+export const COMPOSER = 'Message the conciv agent'
+
 const CALL = `rpc.${WidgetDrive.id}.call` as const
 
 const ResultInput = WidgetDrive.methods.result.input
@@ -25,6 +27,7 @@ export type Drive = {
   readonly answer: (input: unknown) => void
   readonly click: (role: string, label: string, signal: AbortSignal) => Promise<void>
   readonly shown: (role: string, label: string, signal: AbortSignal) => Promise<void>
+  readonly present: (role: string, label: string, signal: AbortSignal) => Promise<boolean>
   readonly send: (text: string, signal: AbortSignal) => Promise<void>
   readonly hover: (role: string, label: string) => void
   readonly press: (role: string, label: string) => void
@@ -116,7 +119,7 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>)
     await ask({type: 'ui.click', target: node.element, x: 0, y: 0, semantic}, signal)
   }
   const send = async (text: string, signal: AbortSignal): Promise<void> => {
-    const node = await find('textbox', 'Message the conciv agent', signal)
+    const node = await find('textbox', COMPOSER, signal)
     await ask({type: 'ui.focus', target: node.element}, signal)
     await ask({type: 'ui.type', text}, signal)
     await ask({type: 'ui.enter'}, signal)
@@ -144,6 +147,10 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>)
     click,
     shown: async (role, label, signal) => {
       await find(role, label, signal)
+    },
+    present: async (role, label, signal) => {
+      const snapshot = SemanticSnapshotSchema.parse(await ask({type: 'ui.snapshot'}, signal))
+      return matchNode(snapshot.nodes, role, label) !== undefined
     },
     send,
     hover,
