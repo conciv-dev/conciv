@@ -1,6 +1,5 @@
 import type {PlaygroundProgress} from '@/playground/script'
-import type {PlaygroundSpeed} from '@/playground/shell-api'
-import {startInView} from '@/lib/use-timed-sequence'
+import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
 import {followPlayground, tellPlayground} from './follow-playground'
 
 const TAIL_HOLD = 3800
@@ -27,6 +26,8 @@ const INITIAL: RunsState = {
 
 const CLOCK_TICK = 250
 
+const IN_VIEW = 0.25
+
 type Hold = {
   timer: ReturnType<typeof setTimeout> | undefined
   remaining: number
@@ -40,6 +41,9 @@ export function createPlaygroundRuns() {
   let lastId = 1
   let visible = false
   let started = false
+  let halted = false
+  let readerTyping = false
+  const clicked = {inside: false}
   let waitingStart: number | undefined
   const hold: Hold = {timer: undefined, remaining: 0, since: 0, armed: false, done: false}
   const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
@@ -82,9 +86,10 @@ export function createPlaygroundRuns() {
   const tell = (id: number | undefined, instruction: Parameters<typeof tellPlayground>[1]): void =>
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
 
+  const held = (): boolean => state.paused || !visible || readerTyping
   const start = (id: number): void => {
-    waitingStart = state.paused ? id : undefined
-    if (state.paused) return
+    waitingStart = held() ? id : undefined
+    if (held()) return
     started = true
     resetClock()
     runClock()
@@ -93,7 +98,7 @@ export function createPlaygroundRuns() {
   }
   const swap = (): void => {
     const next = upcoming()
-    if (state.paused || state.fading || next?.ready !== true || !hold.done) return
+    if (held() || state.fading || next?.ready !== true || !hold.done) return
     resetClock()
     set({fading: true, progress: undefined})
   }
@@ -139,18 +144,32 @@ export function createPlaygroundRuns() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     resetHold(true, false)
     mountNext()
-    if (!state.paused) runHold()
+    if (!held()) runHold()
   }
   const frameRef = (id: number) => {
     refs[id] ??= (element: HTMLIFrameElement | null) => {
       if (element === null) return
       elements[id] = element
+      const clicks = new AbortController()
+      element.addEventListener(
+        'load',
+        () =>
+          element.contentWindow?.addEventListener(
+            'pointerdown',
+            (event) => {
+              if (event.isTrusted) clicked.inside = true
+            },
+            {capture: true, signal: clicks.signal},
+          ),
+        {signal: clicks.signal},
+      )
       const stop = followPlayground(element, {
         onReady: () => ready(id),
         onProgress: (progress) => progressed(id, progress),
       })
       return () => {
         stop()
+        clicks.abort()
         delete elements[id]
         delete refs[id]
       }
@@ -165,9 +184,78 @@ export function createPlaygroundRuns() {
     if (next !== undefined) start(next.id)
   }
 
-  const seen = (): void => {
-    visible = true
-    startFirst()
+  const followHold = (): void => {
+    if (held() === halted) return
+    halted = held()
+    if (halted) {
+      tell(current()?.id, {command: 'hold'})
+      pauseHold()
+      stopClock()
+      return
+    }
+    tell(current()?.id, {command: 'resume'})
+    if (state.progress !== undefined && !state.progress.ended) runClock()
+    if (waitingStart !== undefined) start(waitingStart)
+    runHold()
+    swap()
+  }
+
+  const watchReader = (element: HTMLElement): (() => void) => {
+    const doc = element.ownerDocument
+    const listening = new AbortController()
+    const reader: {field: HTMLElement | undefined} = {field: undefined}
+    const follow = (typing: boolean): void => {
+      if (typing === readerTyping) return
+      readerTyping = typing
+      followHold()
+    }
+    const ours = (active: Element | null): boolean =>
+      active instanceof HTMLIFrameElement && Object.values(elements).includes(active)
+    const settle = (): void => {
+      const active = doc.activeElement
+      if (active instanceof HTMLIFrameElement) {
+        if (!ours(active)) return
+        if (!clicked.inside && reader.field?.isConnected === true) {
+          reader.field.focus({preventScroll: true})
+          return
+        }
+      }
+      clicked.inside = false
+      reader.field = undefined
+      follow(false)
+    }
+    doc.addEventListener(
+      'focusin',
+      (event) => {
+        const target = event.target
+        const field = isTextField(target) && !element.contains(target)
+        reader.field = field ? target : undefined
+        if (field) clicked.inside = false
+        follow(field)
+      },
+      {signal: listening.signal},
+    )
+    doc.addEventListener(
+      'focusout',
+      (event) => {
+        if (event.relatedTarget === null && reader.field !== undefined) requestAnimationFrame(settle)
+      },
+      {signal: listening.signal},
+    )
+    return () => listening.abort()
+  }
+
+  const watchView = (element: HTMLElement): (() => void) => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
+        startFirst()
+        followHold()
+      },
+      {threshold: [0, IN_VIEW]},
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
   }
 
   return {
@@ -180,9 +268,11 @@ export function createPlaygroundRuns() {
     fadeEnded,
     observe: (element: HTMLElement | null) => {
       if (element === null) return undefined
-      const stopWatching = startInView(element, seen)
+      const stopWatching = watchView(element)
+      const stopReading = watchReader(element)
       return () => {
         stopWatching()
+        stopReading()
         stopClock()
       }
     },
@@ -192,18 +282,8 @@ export function createPlaygroundRuns() {
       swap()
     },
     toggle: (): void => {
-      const paused = !state.paused
-      set({paused})
-      tell(current()?.id, {command: paused ? 'hold' : 'resume'})
-      if (paused) {
-        pauseHold()
-        stopClock()
-        return
-      }
-      if (state.progress !== undefined && !state.progress.ended) runClock()
-      if (waitingStart !== undefined) start(waitingStart)
-      runHold()
-      swap()
+      set({paused: !state.paused})
+      followHold()
     },
     setSpeed: (speed: PlaygroundSpeed): void => {
       set({speed})

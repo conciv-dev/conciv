@@ -114,6 +114,7 @@ export const startPlayground: StartPlayground = (options) => {
     version: shell.version,
     widgetRoot: root,
     driveStarted: driveStarted.promise,
+    mayTakeFocus: options.mayTakeFocus ?? (() => Promise.resolve()),
   })
   const container = document.createElement('div')
   root.append(container)

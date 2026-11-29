@@ -45,6 +45,7 @@ export type PlaygroundEngineOptions = {
   readonly version: string
   readonly widgetRoot: Node
   readonly driveStarted: Promise<void>
+  readonly mayTakeFocus: (signal: AbortSignal) => Promise<void>
 }
 
 export type PlaygroundEngine = {
@@ -71,6 +72,8 @@ const HARNESS_ID = 'playground'
 const TOKENS_PER_SECOND = 25
 
 const GRABBED = 'Open grabbed element'
+
+const SEND_ATTEMPTS = 3
 
 const UNSCRIPTED: Turn = {
   prompt: '',
@@ -278,6 +281,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const answer = (label: Ask['answer'], run: AbortSignal): void => {
     pace
       .beat(run)
+      .then(() => options.mayTakeFocus(run))
       .then(() => drive.click('button', label, run))
       .catch((error: unknown) => {
         if (!run.aborted) console.error('[playground] the scripted answer could not be clicked', error)
@@ -344,19 +348,31 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const performSteps = async (uiSteps: readonly UiStep[] | undefined): Promise<void> => {
     for (const uiStep of uiSteps ?? []) {
       await pace.beat(signal)
+      await options.mayTakeFocus(signal)
       if (signal.aborted) return
       await performStep(drive, pace, uiStep, signal)
     }
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])
+  const sendWhenFree = async (prompt: string, attempt = 1): Promise<void> => {
+    await hold.wait(signal)
+    await options.mayTakeFocus(signal)
+    try {
+      await drive.send(prompt, signal)
+    } catch (error) {
+      if (signal.aborted || attempt >= SEND_ATTEMPTS) throw error
+      await pace.beat(signal)
+      return sendWhenFree(prompt, attempt + 1)
+    }
+  }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
     await performSteps(turn.before)
     if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
     await pace.beat(signal)
     if (signal.aborted) return
-    await drive.send(turn.prompt, signal)
+    await sendWhenFree(turn.prompt)
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(turn.after)
   }

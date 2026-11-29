@@ -46,9 +46,9 @@ function readStats(steps: readonly PlaygroundStep[], {progress, seconds}: RunsSt
   }
 }
 
-function Stat({label, align, children}: {label: string; align: string; children: ReactNode}) {
+function Stat({label, className, children}: {label: string; className?: string; children: ReactNode}) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1', align)}>
+    <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
       <span className={STAT_LABEL}>{label}</span>
       {children}
     </div>
@@ -57,20 +57,20 @@ function Stat({label, align, children}: {label: string; align: string; children:
 
 function PlaygroundStats({stats}: {stats: ReturnType<typeof readStats>}) {
   return (
-    <footer className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-3 border-t px-4 py-3 font-mono max-sm:grid-cols-2">
-      <Stat label="Step" align="items-start">
+    <footer className="grid grid-cols-2 gap-3 border-t px-4 py-3 font-mono sm:grid-cols-4">
+      <Stat label="Step">
         <span className={cn(STAT_VALUE, 'truncate text-primary')}>{stats.step}</span>
       </Stat>
-      <Stat label="Tools called" align="items-center max-sm:items-end">
+      <Stat label="Tools called">
         <span className={STAT_VALUE}>
           <span className="text-(--od-run)">{stats.toolsCalled}</span>{' '}
           <span className="text-muted-foreground">/ {stats.tools}</span>
         </span>
       </Stat>
-      <Stat label="Page changes" align="items-center max-sm:items-start">
+      <Stat label="Page changes">
         <span className={cn(STAT_VALUE, 'text-(--od-pass)')}>{stats.pageChanges}</span>
       </Stat>
-      <Stat label="Time" align="items-end">
+      <Stat label="Time" className="text-right">
         <span className={STAT_VALUE}>{stats.time}</span>
       </Stat>
     </footer>

@@ -19,7 +19,7 @@ import {
 import {Button} from '@/components/ui/button'
 import {cn} from '@/lib/utils'
 import type {z} from 'zod'
-import {mountPlayground, PlaygroundCommand, playgroundReport, type Playback} from '@/playground/shell-api'
+import {mountPlayground, PlaygroundCommand, playgroundReport, mayTakeFocus, type Playback} from '@/playground/shell-api'
 
 export const Route = createFileRoute('/playground/$page/$')({
   loader: ({params}) => {
@@ -110,6 +110,7 @@ function PlaygroundFrame() {
           window.parent.postMessage(playgroundReport({progress}), location.origin),
         onReady: () => window.parent.postMessage(playgroundReport({ready: true}), location.origin),
         onFailure: (error) => setFailure(describeFailure(error)),
+        mayTakeFocus,
       })
       window.addEventListener(
         'message',
