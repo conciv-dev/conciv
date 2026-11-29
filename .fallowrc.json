@@ -67,9 +67,7 @@
   "duplicates": {
     "minOccurrences": 3
   },
-  "ignoreFindings": ["apps/site/src/components/fumadocs/**"],
   "health": {
-    "ignore": ["apps/site/src/components/fumadocs/**"],
     "maxCyclomatic": 20,
     "maxCrap": 30,
     "thresholdOverrides": [

@@ -15,9 +15,6 @@ export function createLinkItemRenderer({
   SidebarFolderTrigger,
   SidebarItem,
 }: InternalComponents) {
-  /**
-   * Render sidebar items from page tree
-   */
   return function SidebarLinkItem({
     item,
     ...props

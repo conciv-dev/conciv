@@ -2,16 +2,10 @@ import {ArrowUpRight, ChevronDown, Menu} from 'lucide-react'
 import {usePathname} from 'fumadocs-core/framework'
 import Link from 'fumadocs-core/link'
 import {Popover, PopoverContent, PopoverTrigger} from 'fumadocs-ui/components/ui/popover'
-import type {ComponentProps} from 'react'
 import type {DocsLayoutProps} from 'fumadocs-ui/layouts/notebook'
 import {Header} from '@/components/fumadocs/layouts/notebook/slots/header'
-import {
-  Sidebar,
-  SidebarCollapseTrigger,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from '@/components/fumadocs/layouts/notebook/slots/sidebar'
+import {Sidebar} from '@/components/fumadocs/layouts/notebook/slots/sidebar'
+import {SidebarProvider, SidebarTrigger, useSidebar} from '@/components/fumadocs/docs-sidebar/base'
 import {cn} from 'cn'
 import {
   isLinkItemActive,
@@ -146,17 +140,14 @@ export const docsSlots: NonNullable<DocsLayoutProps['slots']> = {
     provider: SidebarProvider,
     root: Sidebar,
     trigger: () => null,
-    collapseTrigger: SidebarCollapseTrigger,
-    useSidebar,
+    collapseTrigger: () => null,
+    useSidebar: useDocsSidebar,
   },
 }
 
-export function SidebarBanner(props: ComponentProps<'div'>) {
-  return <div {...props} className={cn('flex flex-col gap-3 p-4 pb-2 empty:hidden max-md:hidden', props.className)} />
-}
-
-export function SidebarFooter(props: ComponentProps<'div'>) {
-  return <div {...props} className={cn(props.className, 'max-md:hidden')} />
+function useDocsSidebar() {
+  const {open, setOpen} = useSidebar()
+  return {open, setOpen, collapsed: false}
 }
 
 export function DocsDrawerTrigger() {

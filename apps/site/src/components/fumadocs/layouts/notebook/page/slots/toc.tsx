@@ -1,66 +1,22 @@
 import * as TocDefault from '../../../../toc/default'
-import * as TocClerk from '../../../../toc/clerk'
-import * as TocBlock from '../../../../toc/block'
 import * as Base from '../../../../toc'
 import {useTranslations} from '@fuma-translate/react'
 import {cn} from 'cn'
 import {ChevronDown, Text} from 'lucide-react'
-import {
-  createContext,
-  use,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from 'react'
+import {createContext, use, useMemo, useState, type ComponentProps, type ReactNode} from 'react'
 import {useTreePath} from 'fumadocs-ui/contexts/tree'
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible'
-import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook'
-
-const variants = {normal: TocDefault, clerk: TocClerk, block: TocBlock}
-
-export type TOCProviderProps = Base.TOCProviderProps
-
-export function TOCProvider(props: TOCProviderProps) {
-  return <Base.TOCProvider {...props} />
-}
 
 export type TOCProps = {
   container?: ComponentProps<'div'>
-  /**
-   * Custom content in TOC container, before the main TOC
-   */
   header?: ReactNode
-
-  /**
-   * Custom content in TOC container, after the main TOC
-   */
   footer?: ReactNode
-} & (
-  | {
-      style?: 'normal'
-      list?: TocDefault.TOCItemsProps
-    }
-  | {
-      style: 'clerk'
-      list?: TocClerk.TOCItemsProps
-    }
-  | {
-      style: 'block'
-      list?: TocBlock.TOCItemsProps
-    }
-)
+  list?: TocDefault.TOCItemsProps
+}
 
-export function TOC({container, header, footer, style = 'normal', list}: TOCProps) {
+export function TOC({container, header, footer, list}: TOCProps) {
   const items = Base.useTOCItems()
   const t = useTranslations({note: 'table of contents'})
-  const {TOCItems, TOCItem} = variants[style]
-  const {
-    props: {aiChat},
-  } = useNotebookLayout()
 
   if (items.length === 0 && !footer && !header) {
     return <div id="nd-toc-placeholder" className="hidden xl:layout:[--fd-toc-width:268px]" />
@@ -72,9 +28,6 @@ export function TOC({container, header, footer, style = 'normal', list}: TOCProp
       {...container}
       className={cn(
         'sticky top-(--fd-docs-row-3) [grid-area:toc] h-[calc(var(--fd-docs-height)-var(--fd-docs-row-3))] flex flex-col w-(--fd-toc-width) pt-8 pe-4 pb-2 xl:layout:[--fd-toc-width:268px] max-xl:hidden',
-        // AI chat takes its place
-        'transition-[opacity,visibility] duration-300',
-        aiChat?.open && aiChat.panel && 'invisible opacity-0',
         container?.className,
       )}
     >
@@ -86,11 +39,11 @@ export function TOC({container, header, footer, style = 'normal', list}: TOCProp
             {t('On this page')}
           </h3>
           <Base.TOCScrollArea>
-            <TOCItems {...list}>
+            <TocDefault.TOCItems {...list}>
               {items.map((item) => (
-                <TOCItem key={item.url} item={item} />
+                <TocDefault.TOCItem key={item.url} item={item} />
               ))}
-            </TOCItems>
+            </TocDefault.TOCItems>
           </Base.TOCScrollArea>
         </>
       )}
@@ -99,75 +52,42 @@ export function TOC({container, header, footer, style = 'normal', list}: TOCProp
   )
 }
 
-const TocPopoverContext = createContext<{
-  open: boolean
-  setOpen: (open: boolean) => void
-} | null>(null)
+type TocPopoverState = {open: boolean; setOpen: (open: boolean) => void}
+
+const TocPopoverContext = createContext<TocPopoverState | null>(null)
+
+function useTocPopover(): TocPopoverState {
+  const state = use(TocPopoverContext)
+  if (!state) throw new Error('the toc popover trigger needs a TOCPopover around it')
+  return state
+}
 
 export type TOCPopoverProps = {
   container?: ComponentProps<'div'>
   trigger?: ComponentProps<'button'>
   content?: ComponentProps<'div'>
-
-  /**
-   * Custom content in TOC container, before the main TOC
-   */
   header?: ReactNode
-
-  /**
-   * Custom content in TOC container, after the main TOC
-   */
   footer?: ReactNode
-} & (
-  | {
-      style?: 'normal'
-      list?: TocDefault.TOCItemsProps
+  list?: TocDefault.TOCItemsProps
+}
+
+function closeOnClickOutside(open: boolean, close: () => void) {
+  return (node: HTMLElement | null) => {
+    if (!node || !open) return
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Node && !node.contains(event.target)) close()
     }
-  | {
-      style: 'clerk'
-      list?: TocClerk.TOCItemsProps
-    }
-  | {
-      style: 'block'
-      list?: TocBlock.TOCItemsProps
-    }
-)
-
-export function TOCPopover({container, trigger, content, header, footer, style = 'normal', list}: TOCPopoverProps) {
-  const items = Base.useTOCItems()
-  const ref = useRef<HTMLElement>(null)
-  const [open, setOpen] = useState(false)
-  const {isNavTransparent} = useNotebookLayout()
-  const {TOCItems, TOCItem, TOCEmpty} = variants[style]
-
-  const onClickOutside = useEffectEvent((e: Event) => {
-    if (!open || !(e.target instanceof HTMLElement)) return
-
-    if (ref.current && !ref.current.contains(e.target)) setOpen(false)
-  })
-
-  const onClickItem = () => {
-    setOpen(false)
+    window.addEventListener('click', onClick)
+    return () => window.removeEventListener('click', onClick)
   }
+}
 
-  useEffect(() => {
-    window.addEventListener('click', onClickOutside)
-
-    return () => {
-      window.removeEventListener('click', onClickOutside)
-    }
-  }, [])
+export function TOCPopover({container, trigger, content, header, footer, list}: TOCPopoverProps) {
+  const items = Base.useTOCItems()
+  const [open, setOpen] = useState(false)
 
   return (
-    <TocPopoverContext
-      value={useMemo(
-        () => ({
-          open,
-          setOpen,
-        }),
-        [setOpen, open],
-      )}
-    >
+    <TocPopoverContext value={useMemo(() => ({open, setOpen}), [open])}>
       <Collapsible
         open={open}
         onOpenChange={setOpen}
@@ -179,25 +99,19 @@ export function TOCPopover({container, trigger, content, header, footer, style =
         )}
       >
         <header
-          ref={ref}
-          // not the page banner
+          ref={closeOnClickOutside(open, () => setOpen(false))}
           role="none"
-          className={cn(
-            'border-b backdrop-blur-sm transition-colors',
-            (!isNavTransparent || open) && 'bg-fd-background/80',
-            open && 'shadow-lg',
-          )}
+          className={cn('border-b bg-fd-background/80 backdrop-blur-sm transition-colors', open && 'shadow-lg')}
         >
           <PageTOCPopoverTrigger {...trigger} />
           <PageTOCPopoverContent {...content}>
             {header}
             <Base.TOCScrollArea>
-              <TOCItems {...list}>
-                {items.length === 0 && <TOCEmpty />}
+              <TocDefault.TOCItems {...list}>
                 {items.map((item) => (
-                  <TOCItem key={item.url} item={item} onClick={onClickItem} />
+                  <TocDefault.TOCItem key={item.url} item={item} onClick={() => setOpen(false)} />
                 ))}
-              </TOCItems>
+              </TocDefault.TOCItems>
             </Base.TOCScrollArea>
             {footer}
           </PageTOCPopoverContent>
@@ -209,7 +123,7 @@ export function TOCPopover({container, trigger, content, header, footer, style =
 
 function PageTOCPopoverTrigger({className, ...props}: ComponentProps<'button'>) {
   const t = useTranslations({note: 'table of contents'})
-  const {open} = use(TocPopoverContext)!
+  const {open} = useTocPopover()
   const items = Base.useItems()
   const selectedIdx = items.findIndex((item) => item.active)
   const path = useTreePath().at(-1)
@@ -253,7 +167,7 @@ function PageTOCPopoverTrigger({className, ...props}: ComponentProps<'button'>) 
   )
 }
 
-interface ProgressCircleProps extends Omit<React.ComponentProps<'svg'>, 'strokeWidth'> {
+type ProgressCircleProps = Omit<ComponentProps<'svg'>, 'strokeWidth'> & {
   value: number
   strokeWidth?: number
   size?: number

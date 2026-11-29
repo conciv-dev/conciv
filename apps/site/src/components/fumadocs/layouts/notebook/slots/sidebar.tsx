@@ -1,15 +1,10 @@
 import * as Base from '../../../docs-sidebar/base'
 import {cn} from 'cn'
-import {type ComponentProps, createElement, type FC, type ReactNode, useRef} from 'react'
+import type {ComponentProps} from 'react'
 import {cva} from 'class-variance-authority'
 import {createPageTreeRenderer, type SidebarPageTreeComponents} from '../../../docs-sidebar/page-tree'
 import {createLinkItemRenderer} from '../../../docs-sidebar/link-item'
-import {buttonVariants} from '@/components/ui/button'
-import {mergeRefs} from '../../../lib/merge-refs'
-import {LinkItem} from 'fumadocs-ui/layouts/shared'
-import {Languages, SidebarIcon, X} from 'lucide-react'
 import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook'
-import {SidebarTabsDropdown} from '../../../docs-sidebar/tabs/dropdown'
 
 const itemVariants = cva(
   'relative flex flex-row items-center gap-2 rounded-lg p-2 text-start text-fd-muted-foreground wrap-anywhere [&_svg]:size-4 [&_svg]:shrink-0',
@@ -33,81 +28,24 @@ function getItemOffset(depth: number) {
   return `calc(${2 + 3 * depth} * var(--spacing))`
 }
 
-export interface SidebarProps extends ComponentProps<'aside'> {
+export type SidebarProps = {
   components?: Partial<SidebarPageTreeComponents>
-  banner?: ReactNode | FC<ComponentProps<'div'>>
-  footer?: ReactNode | FC<ComponentProps<'div'>>
-  /**
-   * Support collapsing the sidebar on desktop mode
-   *
-   * @defaultValue true
-   */
-  collapsible?: boolean
 }
 
-export type SidebarProviderProps = Base.SidebarProviderProps
-
-export const {useSidebar} = Base
-
-export function SidebarProvider(props: SidebarProviderProps) {
-  return <Base.SidebarProvider {...props} />
-}
-
-export function SidebarTrigger(props: ComponentProps<'button'>) {
-  return <Base.SidebarTrigger {...props} />
-}
-
-export function SidebarCollapseTrigger(props: ComponentProps<'button'>) {
-  return <Base.SidebarCollapseTrigger {...props} />
-}
-
-function SidebarContent({ref: refProp, className, children, ...props}: ComponentProps<'aside'>) {
-  const {
-    props: {nav},
-  } = useNotebookLayout()
-  const navMode = nav?.mode ?? 'auto'
-  const ref = useRef<HTMLElement>(null)
-
+function SidebarContent({children}: ComponentProps<'aside'>) {
   return (
     <Base.SidebarContent>
-      {({collapsed, hovered, ref: asideRef, ...rest}) => (
-        <div
-          data-sidebar-placeholder=""
-          className={cn(
-            'sticky z-20 [grid-area:sidebar] pointer-events-none *:pointer-events-auto md:layout:[--fd-sidebar-width:268px] max-md:hidden',
-            navMode === 'auto'
-              ? 'top-(--fd-docs-row-1) h-[calc(var(--fd-docs-height)-var(--fd-docs-row-1))]'
-              : 'top-(--fd-docs-row-2) h-[calc(var(--fd-docs-height)-var(--fd-docs-row-2))]',
-          )}
+      <div
+        data-sidebar-placeholder=""
+        className="sticky top-(--fd-docs-row-2) z-20 h-[calc(var(--fd-docs-height)-var(--fd-docs-row-2))] [grid-area:sidebar] pointer-events-none *:pointer-events-auto md:layout:[--fd-sidebar-width:268px] max-md:hidden"
+      >
+        <aside
+          id="nd-sidebar"
+          className="absolute inset-s-0 inset-y-0 flex w-full flex-col items-end border-e text-sm duration-250 *:w-(--fd-sidebar-width)"
         >
-          {collapsed && <div className="absolute inset-s-0 inset-y-0 w-4" {...rest} />}
-          <aside
-            id="nd-sidebar"
-            ref={mergeRefs(ref, refProp, asideRef)}
-            data-collapsed={collapsed}
-            data-hovered={collapsed && hovered}
-            inert={collapsed && !hovered}
-            className={cn(
-              'absolute flex flex-col w-full inset-s-0 inset-y-0 items-end border-e text-sm duration-250 *:w-(--fd-sidebar-width)',
-              navMode === 'auto' && 'bg-fd-card border-e',
-              collapsed && [
-                'inset-y-2 rounded-xl bg-fd-card transition-transform border w-(--fd-sidebar-width)',
-                hovered
-                  ? 'shadow-lg translate-x-2 rtl:-translate-x-2'
-                  : '-translate-x-(--fd-sidebar-width) rtl:translate-x-full',
-              ],
-              ref.current &&
-                (ref.current.getAttribute('data-collapsed') === 'true') !== collapsed &&
-                'transition-[width,inset-block,translate,background-color]',
-              className,
-            )}
-            {...props}
-            {...rest}
-          >
-            {children}
-          </aside>
-        </div>
-      )}
+          {children}
+        </aside>
+      </div>
     </Base.SidebarContent>
   )
 }
@@ -172,7 +110,7 @@ function SidebarItem({className, style, children, ...props}: ComponentProps<type
 }
 
 function SidebarFolderTrigger({className, style, ...props}: ComponentProps<typeof Base.SidebarFolderTrigger>) {
-  const {depth, collapsible} = Base.useFolder()!
+  const {depth, collapsible} = Base.useFolder()
 
   return (
     <Base.SidebarFolderTrigger
@@ -240,43 +178,15 @@ const SidebarLinkItem = createLinkItemRenderer({
   SidebarItem,
 })
 
-export function Sidebar({banner, footer, components, collapsible = true, ...rest}: SidebarProps) {
-  const {
-    menuItems,
-    slots,
-    props: {nav, tabs, tabMode},
-  } = useNotebookLayout()
-  const navMode = nav?.mode ?? 'auto'
-  const iconLinks = menuItems.filter((item) => item.type === 'icon')
-
-  function renderHeader(props: ComponentProps<'div'>) {
-    if (typeof banner === 'function') return createElement(banner, props)
-
-    return (
-      <div {...props} className={cn('flex flex-col gap-3 p-4 pb-2 empty:hidden', props.className)}>
-        {props.children}
-        {banner}
-      </div>
-    )
-  }
-
-  function renderFooter(props: ComponentProps<'div'>) {
-    if (typeof footer === 'function') return createElement(footer, props)
-
-    return (
-      <div {...props}>
-        {props.children}
-        {footer}
-      </div>
-    )
-  }
+export function Sidebar({components}: SidebarProps) {
+  const {menuItems} = useNotebookLayout()
 
   const viewport = (
     <Base.SidebarViewport>
       {menuItems
         .filter((item) => item.type !== 'icon')
-        .map((item, i, arr) => (
-          <SidebarLinkItem key={i} item={item} className={cn('lg:hidden', i === arr.length - 1 && 'mb-3')} />
+        .map((item, index, all) => (
+          <SidebarLinkItem key={index} item={item} className={cn('lg:hidden', index === all.length - 1 && 'mb-3')} />
         ))}
       <SidebarPageTree {...components} />
     </Base.SidebarViewport>
@@ -284,114 +194,8 @@ export function Sidebar({banner, footer, components, collapsible = true, ...rest
 
   return (
     <>
-      <SidebarContent {...rest}>
-        {renderHeader({
-          children: (
-            <>
-              {navMode === 'auto' && (
-                <div className="flex justify-between">
-                  {slots.navTitle && <slots.navTitle className="inline-flex items-center gap-2.5 font-medium" />}
-                  {nav?.children}
-                  {collapsible && (
-                    <SidebarCollapseTrigger
-                      className={cn(
-                        buttonVariants({
-                          variant: 'ghost',
-                          size: 'icon-sm',
-                          className: 'mt-px mb-auto text-fd-muted-foreground',
-                        }),
-                      )}
-                    >
-                      <SidebarIcon />
-                    </SidebarCollapseTrigger>
-                  )}
-                </div>
-              )}
-              {tabs.length > 0 && (
-                <SidebarTabsDropdown options={tabs} className={cn(tabMode === 'navbar' && 'lg:hidden')} />
-              )}
-            </>
-          ),
-        })}
-        {viewport}
-        {renderFooter({
-          className: cn(
-            'hidden flex-row text-fd-muted-foreground items-center border-t px-4 py-2.5',
-            iconLinks.length > 0 && 'max-lg:flex',
-          ),
-          children: iconLinks.map((item, i) => (
-            <LinkItem
-              key={i}
-              item={item}
-              className={cn(
-                buttonVariants({
-                  size: 'icon-sm',
-                  variant: 'ghost',
-                  className: 'lg:hidden',
-                }),
-              )}
-              aria-label={item.label}
-            >
-              {item.icon}
-            </LinkItem>
-          )),
-        })}
-      </SidebarContent>
-      <SidebarDrawer {...rest}>
-        {renderHeader({
-          children: (
-            <>
-              <SidebarTrigger
-                className={cn(
-                  buttonVariants({
-                    size: 'icon-sm',
-                    variant: 'ghost',
-                    className: 'ms-auto text-fd-muted-foreground',
-                  }),
-                )}
-              >
-                <X />
-              </SidebarTrigger>
-              {tabs.length > 0 && <SidebarTabsDropdown options={tabs} />}
-            </>
-          ),
-        })}
-        {viewport}
-        {renderFooter({
-          className: cn(
-            'hidden flex-row text-fd-muted-foreground items-center border-t p-4 pt-2 justify-end',
-            (slots.languageSelect || slots.themeSwitch) && 'flex',
-            iconLinks.length > 0 && 'max-lg:flex',
-          ),
-          children: (
-            <>
-              {iconLinks.map((item, i) => (
-                <LinkItem
-                  key={i}
-                  item={item}
-                  className={cn(
-                    buttonVariants({
-                      size: 'icon-sm',
-                      variant: 'ghost',
-                    }),
-                    'text-fd-muted-foreground lg:hidden',
-                    i === iconLinks.length - 1 && 'me-auto',
-                  )}
-                  aria-label={item.label}
-                >
-                  {item.icon}
-                </LinkItem>
-              ))}
-              {slots.languageSelect && (
-                <slots.languageSelect.root>
-                  <Languages className="size-4.5 text-fd-muted-foreground" />
-                </slots.languageSelect.root>
-              )}
-              {slots.themeSwitch && <slots.themeSwitch />}
-            </>
-          ),
-        })}
-      </SidebarDrawer>
+      <SidebarContent>{viewport}</SidebarContent>
+      <SidebarDrawer>{viewport}</SidebarDrawer>
     </>
   )
 }

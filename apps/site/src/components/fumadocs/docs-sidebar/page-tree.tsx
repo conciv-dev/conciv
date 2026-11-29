@@ -41,7 +41,10 @@ export function createPageTreeRenderer({
   }
 
   function PageTreeNode({node}: {node: PageTree.Node}) {
-    const {Separator, Item, Folder, pathname} = use(RendererContext)!
+    const renderer = use(RendererContext)
+    const path = useTreePath()
+    if (!renderer) throw new Error('PageTreeNode needs the page tree renderer around it')
+    const {Separator, Item, Folder, pathname} = renderer
 
     if (node.type === 'separator') {
       if (Separator) return <Separator item={node} />
@@ -54,8 +57,6 @@ export function createPageTreeRenderer({
     }
 
     if (node.type === 'folder') {
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- assume node type unchanged
-      const path = useTreePath()
       if (Folder) return <Folder item={node}>{renderList(node.children)}</Folder>
 
       return (
@@ -88,9 +89,6 @@ export function createPageTreeRenderer({
     )
   }
 
-  /**
-   * Render sidebar items from page tree
-   */
   return function SidebarPageTree(components: Partial<SidebarPageTreeComponents>) {
     const {Folder, Item, Separator} = components
     const {root} = useTreeContext()

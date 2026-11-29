@@ -16,13 +16,12 @@ import {
   docsDrawerLinks,
   DocsHeaderActions,
   docsSlots,
-  SidebarBanner,
-  SidebarFooter,
 } from '@/components/docs-header-nav'
 import {DocsPageActions, DocsPageActionsRow} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
-import {TOC, TOCPopover, TOCProvider} from '@/components/fumadocs/layouts/notebook/page/slots/toc'
+import {TOC, TOCPopover} from '@/components/fumadocs/layouts/notebook/page/slots/toc'
+import {TOCProvider} from '@/components/fumadocs/toc'
 
 export const Route = createFileRoute('/docs/$')({
   component: Page,
@@ -113,12 +112,7 @@ function Page() {
       links={docsDrawerLinks()}
       themeSwitch={{component: <DocsHeaderActions />}}
       slots={docsSlots}
-      sidebar={{
-        collapsible: false,
-        banner: SidebarBanner,
-        footer: SidebarFooter,
-        components: {Separator: DocsSidebarSeparator},
-      }}
+      sidebar={{components: {Separator: DocsSidebarSeparator}}}
       tree={pageTree}
     >
       <Suspense>{clientLoader.useContent(path, {markdownUrl, path})}</Suspense>
