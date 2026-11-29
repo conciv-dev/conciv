@@ -4,7 +4,7 @@ export default {
   title: 'Your plugin adds a tab',
   notes: {app: 'the page does not change', panel: 'the shelf plugin adds a Shelf tab to the panel'},
   screen: 'panel',
-  stats: ['step', 'tabsAdded', 'pageChanges', 'time'],
+  stats: ['step', 'tabsOpened', 'pageChanges', 'time'],
   plugins: ['shelf'],
   turns: [
     {

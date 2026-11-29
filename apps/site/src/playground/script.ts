@@ -79,7 +79,7 @@ export type PlaygroundStatId =
   | 'asked'
   | 'allowedOnce'
   | 'pluginTools'
-  | 'tabsAdded'
+  | 'tabsOpened'
   | 'directCalls'
   | 'codeModeCalls'
   | 'commands'

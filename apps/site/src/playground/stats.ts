@@ -120,8 +120,8 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
     label: 'Plugin tools',
     read: (run) => countToolsWithTotal(run, (tool) => isPluginTool(run.script, tool)),
   },
-  tabsAdded: {
-    label: 'Tabs added',
+  tabsOpened: {
+    label: 'Tabs opened',
     read: (run) =>
       count(reachedUiSteps(run).filter((step) => step.kind === 'click' && step.role === 'tab').length, 'pass'),
   },
