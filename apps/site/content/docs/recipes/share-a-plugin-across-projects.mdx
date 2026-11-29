@@ -62,8 +62,28 @@ For projects in other repos, publish the plugin as a package. Its `package.json`
 - `./server` is the engine part.
 - `./plugin-experimental` is the built browser part.
 
-The browser part is built with `experimental()`, which compiles Solid. So a shared package's UI is Solid or plain
-DOM. React or Preact UI lives in each app instead. Learn more in
+The engine builds a browser part from source only for a plugin folder in the project. A published package ships it
+built, so build it before you publish. Install what the build uses. The build helper compiles with `vite-plugin-solid`,
+so it needs Solid even when your code does not use it:
+
+```bash title="terminal"
+npm install --save-dev @conciv/frontend-plugin-api solid-js vite vite-plugin-solid
+```
+
+Add a Vite config next to `package.json`. By default `experimental()` reads `src/plugin-experimental.tsx` and writes
+`dist/plugin-experimental.cjs`:
+
+```ts twoslash title="vite.config.ts"
+import {defineConfig} from 'vite'
+import {experimental} from '@conciv/frontend-plugin-api/vite'
+
+export default defineConfig({
+  plugins: [experimental()], // <- src/plugin-experimental.tsx to dist/plugin-experimental.cjs
+})
+```
+
+Run `npx vite build` before each publish. Because `experimental()` compiles Solid, a shared package's UI is Solid or
+plain DOM. React or Preact UI lives in each app instead. Learn more about the browser part in
 [Build your first plugin](/docs/plugins/first-plugin#load-or-wire-the-browser-part).
 
 Ship JavaScript. Node does not run TypeScript from a package. Each project then adds the plugin by name:
