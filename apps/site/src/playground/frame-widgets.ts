@@ -37,6 +37,7 @@ function freezeAnimations(host: HTMLElement, command: 'hold' | 'resume'): void {
 
 function showHost(host: HTMLDivElement, shown: boolean): void {
   host.style.visibility = shown ? '' : 'hidden'
+  host.style.contentVisibility = shown ? '' : 'hidden'
   host.inert = !shown
   if (shown) host.removeAttribute('aria-hidden')
   else host.setAttribute('aria-hidden', 'true')
