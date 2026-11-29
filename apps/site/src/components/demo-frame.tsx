@@ -119,12 +119,12 @@ export function DemoFrame({
       aria-label={title}
       className={cn('not-prose my-8 gap-0 rounded-xl border bg-fd-card py-0 ring-0', className)}
     >
-      <CardHeader className="flex h-12 items-center gap-2.5 border-b ps-4 pe-3 [.border-b]:pb-0">
+      <CardHeader className="flex min-h-12 items-center gap-2.5 border-b py-2 ps-4 pe-3 [.border-b]:pb-2">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <CardTitle className="shrink-0 font-sans text-sm leading-none font-medium">{title}</CardTitle>
+        <CardTitle className="min-w-0 font-sans text-sm leading-snug font-medium">{title}</CardTitle>
         <span
           aria-live="polite"
-          className={cn(LABEL, 'truncate transition-colors duration-300 max-sm:hidden', readStatusTone(done, playing))}
+          className={cn(LABEL, 'shrink-0 transition-colors duration-300', readStatusTone(done, playing))}
         >
           {status}
         </span>
