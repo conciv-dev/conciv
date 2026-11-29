@@ -1,13 +1,15 @@
 // @vitest-environment node
+import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'vite'
 import {describe, expect, it} from 'vitest'
-import {experimental} from '../../src/vite.js'
+import {buildExperimental, experimental} from '../../src/vite.js'
 
 describe('building a plugin', () => {
-  it('the browser part builds to a CommonJS entry with its declarations and manifest, a chunk per lazy import, and Solid left to the app', async () => {
+  it('the browser part builds to a CommonJS entry with its declarations and manifest, a chunk per lazy import, and Solid left to the app, on disk or in memory', async () => {
+    const root = fileURLToPath(new URL('../fixtures/bundles/panel-plugin', import.meta.url))
     const output = await build({
-      root: fileURLToPath(new URL('../fixtures/bundles/panel-plugin', import.meta.url)),
+      root,
       configFile: false,
       logLevel: 'silent',
       plugins: experimental(),
@@ -33,6 +35,15 @@ describe('building a plugin', () => {
         ]),
       },
     ])
+
+    const entry = path.join(root, 'src/plugin-experimental.tsx')
+    const built = await buildExperimental(entry)
+    expect(built).toMatchObject({
+      code: expect.stringContaining('solid-js/web'),
+      chunks: [{file: expect.stringMatching(/^lazy-panel-.+\.cjs$/), code: expect.any(String), imports: []}],
+      start: [],
+      files: expect.arrayContaining([entry, path.join(root, 'src/lazy-panel.tsx')]),
+    })
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {

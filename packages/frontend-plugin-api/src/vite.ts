@@ -1,6 +1,6 @@
 import {isBuiltin} from 'node:module'
 import path from 'node:path'
-import type {Environment, Plugin} from 'vite'
+import {build, type Environment, type Plugin, type Rolldown} from 'vite'
 import solid from 'vite-plugin-solid'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
@@ -10,6 +10,42 @@ export interface ExperimentalOptions {
 }
 
 const provided: readonly string[] = [...pluginSharedModules, ...pluginWindowModules]
+
+export interface ExperimentalBuild {
+  readonly code: string
+  readonly chunks: readonly {readonly file: string; readonly code: string; readonly imports: readonly string[]}[]
+  readonly start: readonly string[]
+  readonly files: readonly string[]
+}
+
+/**
+ * Builds a local plugin's browser part in memory with the same plugins as {@link experimental}, so the engine can serve
+ * a `plugin-experimental.tsx` with no build step: nothing is written to disk.
+ *
+ * @param entry - The absolute path of the browser part's entry.
+ * @returns The entry's code, its chunks, the chunks the entry needs at start, and every file the build read.
+ */
+export async function buildExperimental(entry: string): Promise<ExperimentalBuild> {
+  const output = await build({
+    root: path.dirname(entry),
+    configFile: false,
+    envFile: false,
+    logLevel: 'silent',
+    plugins: experimental({entry, outFile: 'plugin-experimental.cjs'}),
+    build: {write: false},
+  })
+  const [main, ...rest] = [output].flat().flatMap((result) => ('output' in result ? [result.output] : []))[0] ?? []
+  if (!main) throw new Error(`${entry} built no bundle`)
+  const chunks = rest.filter((item): item is Rolldown.OutputChunk => item.type === 'chunk')
+  const names = chunks.map((chunk) => chunk.fileName)
+  const local = (imports: readonly string[]) => imports.filter((file) => names.includes(file))
+  return {
+    code: main.code,
+    chunks: chunks.map((chunk) => ({file: chunk.fileName, code: chunk.code, imports: local(chunk.imports)})),
+    start: local(main.imports),
+    files: [...new Set([main, ...chunks].flatMap((chunk) => chunk.moduleIds).filter((id) => path.isAbsolute(id)))],
+  }
+}
 
 /**
  * Builds a plugin's `./plugin-experimental` bundle with Vite: compiles Solid JSX, writes a CommonJS entry plus one
