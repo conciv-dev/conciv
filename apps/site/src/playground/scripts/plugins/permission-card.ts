@@ -4,6 +4,7 @@ export default {
   title: 'Your tool asks for permission',
   notes: {app: 'the page does not change', panel: 'release_ship asks first, you allow it once'},
   screen: 'panel',
+  stats: ['step', 'asked', 'allowedOnce', 'time'],
   plugins: [],
   turns: [
     {

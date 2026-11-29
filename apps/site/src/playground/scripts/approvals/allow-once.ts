@@ -7,6 +7,7 @@ export default {
     panel: 'edit_file asks first, you answer Allow once',
   },
   screen: 'panel',
+  stats: ['step', 'asked', 'allowedOnce', 'pageChanges'],
   plugins: [],
   turns: [
     {

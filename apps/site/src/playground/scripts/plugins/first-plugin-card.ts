@@ -4,6 +4,7 @@ export default {
   title: 'Your plugin draws its own card',
   notes: {app: 'the page does not change: the tool only reads', panel: 'project_version answers in its plugin card'},
   screen: 'panel',
+  stats: ['step', 'pluginTools', 'pageChanges', 'time'],
   plugins: ['project-version'],
   turns: [
     {

@@ -198,7 +198,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
   const stepAt = (turn: number, reply?: number): number =>
     scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
-  const reported = {turn: 0, step: -1, ended: false, pageChanges: 0}
+  const reported = {turn: 0, step: -1, ended: false, pageChanges: 0, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
     options.onProgress({
@@ -207,6 +207,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       step,
       steps: scriptSteps.length,
       pageChanges: reported.pageChanges,
+      queued: reported.queued,
       ended,
     })
   }
@@ -326,6 +327,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     const run = new AbortController()
     state.run = AbortSignal.any([signal, run.signal])
     state.steps = turn === undefined ? steps(UNSCRIPTED) : steps(turn, index)
+    if (turn?.queued === true && reported.queued > 0) reported.queued -= 1
     if (index !== undefined) report(index, stepAt(index))
     arm()
     return {
@@ -397,6 +399,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await pace.beat(signal)
     if (signal.aborted) return
     await sendWhenFree(turn.prompt)
+    if (turn.queued === true && unplayed.includes(index)) {
+      reported.queued += 1
+      report(reported.turn, reported.step, reported.ended)
+    }
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(turn.after)
   }

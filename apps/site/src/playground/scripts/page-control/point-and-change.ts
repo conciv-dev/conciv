@@ -7,6 +7,7 @@ export default {
     panel: 'page_locate finds the heading in src/App.tsx',
   },
   screen: 'panel',
+  stats: ['step', 'pointedAt', 'pageChanges', 'time'],
   plugins: [],
   turns: [
     {

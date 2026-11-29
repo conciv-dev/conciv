@@ -54,6 +54,7 @@ export type PlaygroundProgress = {
   readonly step: number
   readonly steps: number
   readonly pageChanges: number
+  readonly queued: number
   readonly ended: boolean
 }
 
@@ -63,6 +64,26 @@ export type PlaygroundStep = {
   readonly reply?: number
   readonly label: string
 }
+
+export type PlaygroundStatId =
+  | 'turn'
+  | 'step'
+  | 'tools'
+  | 'pageChanges'
+  | 'time'
+  | 'pointedAt'
+  | 'queued'
+  | 'asked'
+  | 'allowedOnce'
+  | 'pluginTools'
+  | 'tabsAdded'
+  | 'directCalls'
+  | 'codeModeCalls'
+  | 'commands'
+  | 'counter'
+  | 'passed'
+  | 'failed'
+  | 'errorsFound'
 
 export type PlaygroundPluginId = 'test-runner' | 'project-version' | 'shelf'
 
@@ -80,6 +101,7 @@ export type PlaygroundScript = {
   readonly screen: 'launcher' | 'panel' | 'quick'
   readonly plugins: readonly PlaygroundPluginId[]
   readonly turns: readonly Turn[]
+  readonly stats?: readonly [PlaygroundStatId, PlaygroundStatId, PlaygroundStatId, PlaygroundStatId]
 }
 
 export const INITIAL_PAGE: PageState = {heading: 'Get started', button: 'Count is', count: 0}

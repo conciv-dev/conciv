@@ -7,6 +7,7 @@ export default {
     panel: 'server_resolve asks the dev server about imports',
   },
   screen: 'panel',
+  stats: ['step', 'tools', 'errorsFound', 'time'],
   plugins: [],
   turns: [
     {

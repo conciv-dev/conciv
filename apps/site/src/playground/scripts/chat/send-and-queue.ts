@@ -4,6 +4,7 @@ export default {
   title: 'Send, then queue the next message',
   notes: {app: 'the heading, then the button, change in turn', panel: 'the second message waits in the queue'},
   screen: 'panel',
+  stats: ['turn', 'queued', 'pageChanges', 'time'],
   plugins: [],
   turns: [
     {
