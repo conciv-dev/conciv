@@ -2,7 +2,7 @@ import {m, useMotionValue, useReducedMotion, useSpring, useTransform} from 'moti
 import {useRef, useState, type ForwardRefExoticComponent, type RefAttributes} from 'react'
 import AnimatedContent from '@/components/AnimatedContent'
 import SplitText from '@/components/SplitText'
-import {easeOut, gsapEaseOut} from '@/lib/motion-tokens'
+import {easeOut} from '@/lib/motion-tokens'
 import type {AnimatedIconHandle, AnimatedIconProps} from '@/components/ui/types'
 import MessageCircleIcon from '@/components/ui/message-circle-icon'
 import MousePointer2Icon from '@/components/ui/mouse-pointer-2-icon'
@@ -134,12 +134,9 @@ export function FeaturesSection() {
         <SplitText
           text="The whole dev loop, in the page"
           tag="h2"
-          splitType="words"
           duration={0.7}
-          delay={40}
-          textAlign="left"
-          from={{opacity: 0, y: 22}}
-          to={{opacity: 1, y: 0}}
+          stagger={0.04}
+          distance={22}
           className="od-display mb-2 text-[clamp(28px,3.4vw,40px)] font-bold tracking-[-0.025em]"
         />
         <p className="mb-10 max-w-[52ch] text-muted-foreground">
@@ -148,14 +145,7 @@ export function FeaturesSection() {
         </p>
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {CAPABILITIES.map((capability, index) => (
-            <AnimatedContent
-              key={capability.title}
-              distance={44}
-              duration={0.7}
-              ease={gsapEaseOut}
-              threshold={0.15}
-              delay={index * 0.06}
-            >
+            <AnimatedContent key={capability.title} distance={44} duration={0.7} threshold={0.15} delay={index * 0.06}>
               <CapabilityCard
                 capability={capability}
                 dimmed={hovered !== null && hovered !== capability.title}

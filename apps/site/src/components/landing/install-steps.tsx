@@ -21,7 +21,6 @@ export function InstallStep({
     <AnimatedContent
       distance={36}
       duration={0.65}
-      ease="power3.out"
       threshold={0.2}
       className="not-prose grid grid-cols-1 gap-2 border-t text-base leading-normal py-[30px] last:border-b sm:grid-cols-[88px_1fr] sm:gap-6"
     >
