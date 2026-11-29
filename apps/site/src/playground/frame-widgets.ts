@@ -79,7 +79,10 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
           if (progress.ended) bootSpare()
         },
         onReady: () => ready.resolve(),
-        onFailure: options.onFailure,
+        onFailure: (error) => {
+          report({failed: true})
+          options.onFailure(error)
+        },
         withFocus,
         hostInert: true,
       }),

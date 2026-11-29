@@ -61,6 +61,7 @@ const PlaygroundUpdate = z.union([
     }),
   }),
   z.object({ready: z.literal(true)}),
+  z.object({failed: z.literal(true)}),
 ])
 
 type PlaygroundUpdate = z.infer<typeof PlaygroundUpdate>

@@ -173,9 +173,12 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     clear()
     set({frame: undefined, progress: startValues, seconds: 0, started: false})
   }
+  const shown = (id: number): void => {
+    if (state.frame?.id === id) set({frame: {id, ready: true}})
+  }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
-    set({frame: {id, ready: true}})
+    shown(id)
     if (visible || reducedMotion()) start(id)
     else waitingStart = id
   }
@@ -207,6 +210,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       )
       const stop = followPlayground(element, {
         onReady: () => ready(id),
+        onFailed: () => shown(id),
         onProgress: (progress) => progressed(id, progress),
       })
       return () => {
