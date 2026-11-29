@@ -30,9 +30,9 @@ function describeProgress({paused, progress, started}: RunsState): string {
   return paused ? 'Paused' : 'Playing'
 }
 
-const STAT_LABEL = 'text-[10px] tracking-[0.08em] text-muted-foreground uppercase'
+const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'
 
-const STAT_VALUE = 'text-xs tabular-nums'
+const STAT_VALUE = 'text-[10px] tabular-nums'
 
 const STAT_TONE: Record<StatTone, string> = {
   step: 'truncate text-primary',
