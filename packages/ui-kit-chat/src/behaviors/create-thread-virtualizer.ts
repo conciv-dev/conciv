@@ -153,7 +153,9 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       landOnEnd()
       return
     }
-    writeScroll(offset + (options.adjustments ?? 0), options.behavior)
+    const correction = options.adjustments ?? 0
+    const base = correction !== 0 && element?.isConnected ? element.scrollTop : offset
+    writeScroll(base + correction, options.behavior)
   }
 
   let recovery: OffsetRecovery = {phase: 'viewport-attached'}
