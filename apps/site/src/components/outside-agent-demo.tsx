@@ -2,7 +2,7 @@ import {MousePointerClick, ShieldCheck, SquareTerminal, type LucideIcon} from 'l
 import type {ReactNode} from 'react'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {useTimedSequence} from '@/lib/use-timed-sequence'
 import {DemoFrame, DemoPane} from './demo-frame'
 

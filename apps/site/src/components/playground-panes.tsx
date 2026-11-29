@@ -7,7 +7,7 @@ import {
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
 import {PLAYGROUND_LABELS} from '@/playground/script'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 const LABEL_ROW =
   'flex h-4 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'

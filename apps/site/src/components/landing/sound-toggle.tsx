@@ -4,7 +4,7 @@ import VolumeXIcon from '@/components/ui/volume-x-icon'
 import {SwapIndicator, SwapRoot} from '@/components/ui/swap'
 import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {setSoundsMuted, useSoundsMuted, useUnmuteSound} from '@/lib/sounds'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 export function SoundToggle({className}: {className?: string}) {
   const muted = useSoundsMuted()

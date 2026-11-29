@@ -3,7 +3,7 @@ import {Fragment, type ReactNode} from 'react'
 import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
 import {Button} from '@/components/ui/button'
 import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'

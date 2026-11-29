@@ -1,7 +1,7 @@
 import {Info, Timer} from 'lucide-react'
 import type {ReactNode} from 'react'
 import {Badge} from '@/components/ui/badge'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {useTimedSequence} from '@/lib/use-timed-sequence'
 import {DemoFrame, DemoPane} from './demo-frame'
 import {DemoStats, type DemoStat} from './demo-stats'

@@ -1,4 +1,4 @@
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import type {StatTone, StatValue} from '@/playground/stats'
 
 const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'

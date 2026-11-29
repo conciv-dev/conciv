@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {brandAssetUrl, isDarkBackdrop} from '@/lib/brand-assets'
 
 const LIGHT_BACKDROP = 'bg-[#F3EEE4] ring-foreground/10'

@@ -4,7 +4,7 @@ import CopyIcon from '@/components/ui/copy-icon'
 import {Button} from '@/components/ui/button'
 import {SwapIndicator, SwapRoot} from '@/components/ui/swap'
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 type Status = 'idle' | 'copied' | 'failed'
 

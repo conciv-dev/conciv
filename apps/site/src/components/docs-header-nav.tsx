@@ -2,17 +2,11 @@ import {ArrowUpRight, ChevronDown, Menu} from 'lucide-react'
 import {usePathname} from 'fumadocs-core/framework'
 import Link from 'fumadocs-core/link'
 import {Popover, PopoverContent, PopoverTrigger} from 'fumadocs-ui/components/ui/popover'
-import type {ComponentProps} from 'react'
 import type {DocsLayoutProps} from 'fumadocs-ui/layouts/notebook'
-import {Header} from 'fumadocs-ui/layouts/notebook/slots/header'
-import {
-  Sidebar,
-  SidebarCollapseTrigger,
-  SidebarProvider,
-  SidebarTrigger,
-  useSidebar,
-} from 'fumadocs-ui/layouts/notebook/slots/sidebar'
-import {cn} from '@/lib/utils'
+import {Header} from '@/components/fumadocs/layouts/notebook/slots/header'
+import {Sidebar} from '@/components/fumadocs/layouts/notebook/slots/sidebar'
+import {SidebarProvider, SidebarTrigger, useSidebar} from '@/components/fumadocs/docs-sidebar/base'
+import {cn} from 'cn'
 import {
   isLinkItemActive,
   LinkItem,
@@ -55,7 +49,7 @@ const headerLinks: HeaderLink[] = [
 ]
 
 const drawerMoreItemClass =
-  'flex items-center justify-between gap-2 rounded-lg px-2 py-0.75 ps-3 text-fd-muted-foreground transition-colors hover:bg-fd-accent/50 hover:text-fd-foreground [&_svg]:size-3.5 [&_svg]:shrink-0'
+  'flex items-center justify-between gap-2 rounded-lg px-2 py-0.75 ps-3 text-fd-muted-foreground transition-colors hover:text-fd-foreground [&_svg]:size-3.5 [&_svg]:shrink-0'
 
 function DrawerMore() {
   return (
@@ -85,11 +79,6 @@ export function docsDrawerLinks(): LinkItemType[] {
     {...changelog, on: 'menu'},
     {type: 'custom', on: 'menu', children: <DrawerMore />},
   ]
-}
-
-function DocsHeader(props: ComponentProps<'header'>) {
-  const {open} = useSidebar()
-  return <Header {...props} className={cn(props.className, open && 'max-md:z-50')} />
 }
 
 type SearchTriggerProps = {hideIfDisabled?: boolean; className?: string}
@@ -145,23 +134,20 @@ function SmallSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
 }
 
 export const docsSlots: NonNullable<DocsLayoutProps['slots']> = {
-  header: DocsHeader,
+  header: Header,
   searchTrigger: {full: FullSearchTrigger, sm: SmallSearchTrigger},
   sidebar: {
     provider: SidebarProvider,
     root: Sidebar,
     trigger: () => null,
-    collapseTrigger: SidebarCollapseTrigger,
-    useSidebar,
+    collapseTrigger: () => null,
+    useSidebar: useDocsSidebar,
   },
 }
 
-export function SidebarBanner(props: ComponentProps<'div'>) {
-  return <div {...props} className={cn('flex flex-col gap-3 p-4 pb-2 empty:hidden max-md:hidden', props.className)} />
-}
-
-export function SidebarFooter(props: ComponentProps<'div'>) {
-  return <div {...props} className={cn(props.className, 'max-md:hidden')} />
+function useDocsSidebar() {
+  const {open, setOpen} = useSidebar()
+  return {open, setOpen, collapsed: false}
 }
 
 export function DocsDrawerTrigger() {
