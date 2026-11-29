@@ -45,13 +45,19 @@ export function readMagicLinkCode(): string | undefined {
   return magicLinkFragment(new URL(location.href)).get(MAGIC_LINK_PARAM) ?? undefined
 }
 
+function stateNextRouterSyncs(state: unknown): unknown {
+  if (typeof state !== 'object' || state === null || !('__NA' in state)) return state
+  const {__NA: _routerMark, ...rest} = state
+  return rest
+}
+
 export function forgetMagicLinkCode(): void {
   if (readMagicLinkCode() === undefined) return
   const url = new URL(location.href)
   const fragment = magicLinkFragment(url)
   fragment.delete(MAGIC_LINK_PARAM)
   url.hash = fragment.toString()
-  history.replaceState(history.state, '', url.href)
+  history.replaceState(stateNextRouterSyncs(history.state), '', url.href)
 }
 
 export function normalizeApiBase(apiBase: string): string {
