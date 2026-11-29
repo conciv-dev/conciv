@@ -37,13 +37,13 @@ describe('building a plugin', () => {
     ])
 
     const entry = path.join(root, 'src/plugin-experimental.tsx')
-    const built = await buildExperimental(entry)
-    expect(built).toMatchObject({
+    const read: string[] = []
+    expect(await buildExperimental(entry, (file) => read.push(file))).toMatchObject({
       code: expect.stringContaining('solid-js/web'),
       chunks: [{file: expect.stringMatching(/^lazy-panel-.+\.cjs$/), code: expect.any(String), imports: []}],
       start: [],
-      files: expect.arrayContaining([entry, path.join(root, 'src/lazy-panel.tsx')]),
     })
+    expect(read).toEqual(expect.arrayContaining([entry, path.join(root, 'src/lazy-panel.tsx')]))
   })
 
   it('a browser part that bundles its own copy of effect fails the build and names the modules the app provides', async () => {

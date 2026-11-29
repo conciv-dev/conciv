@@ -15,7 +15,6 @@ export interface ExperimentalBuild {
   readonly code: string
   readonly chunks: readonly {readonly file: string; readonly code: string; readonly imports: readonly string[]}[]
   readonly start: readonly string[]
-  readonly files: readonly string[]
 }
 
 /**
@@ -23,15 +22,29 @@ export interface ExperimentalBuild {
  * a `plugin-experimental.tsx` with no build step: nothing is written to disk.
  *
  * @param entry - The absolute path of the browser part's entry.
- * @returns The entry's code, its chunks, the chunks the entry needs at start, and every file the build read.
+ * @param read - Called with each file the build reads, before it is parsed, so a build that fails still names them.
+ * @returns The entry's code, its chunks, and the chunks the entry needs at start.
  */
-export async function buildExperimental(entry: string): Promise<ExperimentalBuild> {
+export async function buildExperimental(
+  entry: string,
+  read: (file: string) => void = () => undefined,
+): Promise<ExperimentalBuild> {
   const output = await build({
     root: path.dirname(entry),
     configFile: false,
     envFile: false,
     logLevel: 'silent',
-    plugins: experimental({entry, outFile: 'plugin-experimental.cjs'}),
+    plugins: [
+      {
+        name: 'conciv-experimental-read',
+        enforce: 'pre',
+        load(id) {
+          const file = id.split('?')[0] ?? id
+          if (path.isAbsolute(file)) read(file)
+        },
+      },
+      ...experimental({entry, outFile: 'plugin-experimental.cjs'}),
+    ],
     build: {write: false},
   })
   const [main, ...rest] = [output].flat().flatMap((result) => ('output' in result ? [result.output] : []))[0] ?? []
@@ -43,7 +56,6 @@ export async function buildExperimental(entry: string): Promise<ExperimentalBuil
     code: main.code,
     chunks: chunks.map((chunk) => ({file: chunk.fileName, code: chunk.code, imports: local(chunk.imports)})),
     start: local(main.imports),
-    files: [...new Set([main, ...chunks].flatMap((chunk) => chunk.moduleIds).filter((id) => path.isAbsolute(id)))],
   }
 }
 

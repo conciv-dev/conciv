@@ -9,6 +9,7 @@ import * as Npm from '../../util/npm.js'
 import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schema, Stream} from 'effect'
 import path from 'path'
 import {readFile, realpath, stat} from 'node:fs/promises'
+import {stripVTControlCharacters} from 'node:util'
 import {z} from 'zod'
 import {fileURLToPath, pathToFileURL} from 'url'
 import type * as ConfigPluginSource from '../config/plugin/source.js'
@@ -179,23 +180,30 @@ const buildSource = Effect.fn('PluginModule.buildSource')(function* (
 ) {
   const folder = path.dirname(entry)
   if (watch) yield* watch(folder)
+  const read: string[] = []
+  const watchRead = watch
+    ? Effect.promise(() => realpath(folder)).pipe(
+        Effect.flatMap((real) =>
+          Effect.forEach(
+            read.filter((file) => !file.startsWith(real + path.sep) && !file.split(path.sep).includes('node_modules')),
+            watch,
+            {discard: true},
+          ),
+        ),
+      )
+    : Effect.void
   const built = yield* Effect.tryPromise({
     try: async () => {
       const builder = Schema.decodeUnknownSync(Builder)(await Host.load('@conciv/frontend-plugin-api/vite', folder))
-      return builder.buildExperimental(entry)
+      return builder.buildExperimental(entry, (file) => read.push(file))
     },
     catch: (cause) =>
       pluginHostErrors.EXPERIMENTAL_BUILD_FAILED({
         entry,
-        reason: cause instanceof Error ? cause.message : String(cause),
+        reason: stripVTControlCharacters(cause instanceof Error ? cause.message : String(cause)),
         ...causeFrom(cause),
       }),
-  })
-  const real = yield* Effect.promise(() => realpath(folder))
-  const outside = built.files.filter(
-    (read) => !read.startsWith(real + path.sep) && !read.split(path.sep).includes('node_modules'),
-  )
-  if (watch) yield* Effect.forEach(outside, watch, {discard: true})
+  }).pipe(Effect.ensuring(watchRead))
   return {
     file: pathToFileURL(path.join(folder, 'plugin-experimental.cjs')).href,
     code: built.code,
