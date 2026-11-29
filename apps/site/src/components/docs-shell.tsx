@@ -1,5 +1,3 @@
-'use client'
-
 import type {ReactNode} from 'react'
 import {DocsLayout, type DocsLayoutProps} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions} from '@/lib/layout.shared'
