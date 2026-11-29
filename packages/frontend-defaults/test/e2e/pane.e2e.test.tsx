@@ -24,12 +24,12 @@ describe('a saved session that failed', () => {
 })
 
 describe('a reply with a diagram', () => {
-  test('the user reads a drawn diagram, code blocks as code in any language, and a diagram that fails to draw as its source in plain text', async () => {
+  test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in plain text', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(
       FakeLLM.text(
-        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```ts\nconst total = 1 + 1\n```\n\n```rb\ndef greet\nend\n```\n\nOne of them draws.',
+        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```ts\nconst total = 1 + 1\n```\n\nOne of them draws.',
       ),
     )
     await mountShell({engine})
@@ -54,9 +54,6 @@ describe('a reply with a diagram', () => {
     const code = page.getByRole('article', {name: 'Reply to: Draw both'}).getByRole('group', {name: 'TypeScript'})
     await expect.element(code.getByText('TypeScript', {exact: true})).toBeVisible()
     await expect.element(code.getByText('const total = 1 + 1')).toBeVisible()
-    const ruby = page.getByRole('article', {name: 'Reply to: Draw both'}).getByRole('group', {name: 'Ruby'})
-    await expect.element(ruby.getByText('Ruby', {exact: true})).toBeVisible()
-    await expect.element(ruby.getByText('def', {exact: true})).toBeVisible()
   })
 })
 
@@ -121,10 +118,14 @@ describe('a fresh session', () => {
 })
 
 describe('a markdown reply', () => {
-  test('the user reads a reply with a heading, a list and inline code', async () => {
+  test('the user reads a reply with a heading, a list, inline code and a code block highlighted in its language', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
-    engine.reply(FakeLLM.text('## Plan\n\n- Read the page\n- Change the color\n\nRun `pnpm test` after.'))
+    engine.reply(
+      FakeLLM.text(
+        '## Plan\n\n- Read the page\n- Change the color\n\nRun `pnpm test` after.\n\n```kt\nfun greet() {}\n```',
+      ),
+    )
     await mountShell({engine})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Make a plan')
@@ -140,6 +141,9 @@ describe('a markdown reply', () => {
     expect(items[0]).toMatchTextContent('Read the page')
     expect(items[1]).toMatchTextContent('Change the color')
     expect(within(reply).getByRole('code')).toMatchTextContent('pnpm test')
+    const kotlin = page.getByRole('article', {name: 'Reply to: Make a plan'}).getByRole('group', {name: 'Kotlin'})
+    await expect.element(kotlin.getByText('Kotlin', {exact: true})).toBeVisible()
+    await expect.element(kotlin.getByText('fun', {exact: true})).toBeVisible()
   })
 })
 
