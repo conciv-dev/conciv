@@ -43,6 +43,8 @@ const STAT_TONE: Record<StatTone, string> = {
   plain: '',
 }
 
+const STAT_ALIGN = ['', 'text-right @sm:text-center', '@sm:text-center', 'text-right']
+
 function Stat({label, value, className}: {label: string; value: StatValue; className?: string}) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-0.5', className)}>
@@ -65,14 +67,9 @@ function PlaygroundStats({stats}: {stats: ReturnType<typeof readPlaygroundStats>
   if (stats.length === 0) return null
   return (
     <footer className="@container border-t px-4 py-3 font-mono">
-      <div className="grid grid-cols-2 gap-3 @sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 @sm:flex @sm:justify-between">
         {stats.map((stat, index) => (
-          <Stat
-            key={stat.label}
-            label={stat.label}
-            value={stat.value}
-            className={index === stats.length - 1 ? 'text-right @sm:text-left' : undefined}
-          />
+          <Stat key={stat.label} label={stat.label} value={stat.value} className={STAT_ALIGN[index]} />
         ))}
       </div>
     </footer>
