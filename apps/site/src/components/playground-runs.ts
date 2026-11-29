@@ -1,5 +1,5 @@
 import {startProgress, type PlaygroundProgress, type PlaygroundScript} from '@/playground/script'
-import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
+import {isTextField, pageLock, type PlaygroundSpeed} from '@/playground/shell-api'
 import {followPlayground, tellPlayground} from './follow-playground'
 
 const TAIL_HOLD = 3800
@@ -32,22 +32,44 @@ type Hold = {
   armed: boolean
 }
 
-function takeFrameSlot(signal: AbortSignal): Promise<void> {
-  const granted = Promise.withResolvers<void>()
-  const asks = FRAME_SLOTS.map((name) => ({name, controller: new AbortController()}))
-  const taken = {slot: false}
+const SLOT_ATTRIBUTE = 'data-playground-slot'
+
+type SlotAsk = {readonly signal: AbortSignal; readonly steal?: string; readonly onLost: () => void}
+
+function takeFrameSlot({signal, steal, onLost}: SlotAsk): Promise<string> {
+  const granted = Promise.withResolvers<string>()
+  const names = steal === undefined ? FRAME_SLOTS.map((slot) => pageLock(slot, window)) : [steal]
+  const asks = names.map((name) => ({name, controller: new AbortController()}))
+  const taken: {slot: string | undefined} = {slot: undefined}
   asks.forEach((ask) => {
+    const options = steal === undefined ? {signal: AbortSignal.any([signal, ask.controller.signal])} : {steal: true}
     navigator.locks
-      .request(ask.name, {signal: AbortSignal.any([signal, ask.controller.signal])}, () => {
-        if (taken.slot) return undefined
-        taken.slot = true
+      .request(ask.name, options, () => {
+        if (taken.slot !== undefined || signal.aborted) return undefined
+        taken.slot = ask.name
         asks.forEach((other) => other !== ask && other.controller.abort())
-        granted.resolve()
+        granted.resolve(ask.name)
         return new Promise<void>((release) => signal.addEventListener('abort', () => release(), {once: true}))
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (taken.slot === ask.name && !signal.aborted) onLost()
+      })
   })
   return granted.promise
+}
+
+function shownShare(element: Element): number {
+  const rect = element.getBoundingClientRect()
+  const shown = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
+  return rect.height > 0 ? Math.max(shown, 0) / rect.height : 0
+}
+
+async function findPreloadedSlot(): Promise<string | undefined> {
+  const {held = []} = await navigator.locks.query()
+  const ours = FRAME_SLOTS.map((slot) => pageLock(slot, window))
+  if (ours.some((name) => !held.some((lock) => lock.name === name))) return undefined
+  const preloaded = [...document.querySelectorAll(`[${SLOT_ATTRIBUTE}]`)].find((holder) => shownShare(holder) < IN_VIEW)
+  return preloaded?.getAttribute(SLOT_ATTRIBUTE) ?? undefined
 }
 
 function reducedMotion(): boolean {
@@ -71,10 +93,11 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   let halted = false
   let readerTyping = false
   let waitingStart: number | undefined
-  const slot: {asking: AbortController | undefined; dwell: ReturnType<typeof setTimeout> | undefined} = {
-    asking: undefined,
-    dwell: undefined,
-  }
+  const slot: {
+    asking: AbortController | undefined
+    dwell: ReturnType<typeof setTimeout> | undefined
+    holder: HTMLElement | undefined
+  } = {asking: undefined, dwell: undefined, holder: undefined}
   const clicked = {inside: false}
   const hold: Hold = {timer: undefined, remaining: TAIL_HOLD, since: 0, armed: false}
   const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
@@ -156,13 +179,28 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     hold.timer = undefined
     hold.remaining -= performance.now() - hold.since
   }
+  const ask = (steal?: string): void => {
+    const asking = new AbortController()
+    slot.asking = asking
+    void takeFrameSlot({signal: asking.signal, steal, onLost: lost}).then((name) => {
+      if (asking.signal.aborted) return
+      slot.holder?.setAttribute(SLOT_ATTRIBUTE, name)
+      mountFrame()
+    })
+  }
   const mount = (): void => {
     slot.dwell = undefined
     if (slot.asking !== undefined || !near) return
-    const asking = new AbortController()
-    slot.asking = asking
-    void takeFrameSlot(asking.signal).then(() => {
-      if (!asking.signal.aborted) mountFrame()
+    ask()
+    claim()
+  }
+  const claim = (): void => {
+    const waiting = slot.asking
+    if (!visible || waiting === undefined || state.frame !== undefined) return
+    void findPreloadedSlot().then((name) => {
+      if (name === undefined || slot.asking !== waiting || state.frame !== undefined || !visible) return
+      waiting.abort()
+      ask(name)
     })
   }
   const unmount = (): void => {
@@ -170,8 +208,13 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     slot.dwell = undefined
     slot.asking?.abort()
     slot.asking = undefined
+    slot.holder?.removeAttribute(SLOT_ATTRIBUTE)
     clear()
     set({frame: undefined, progress: startValues, seconds: 0, started: false})
+  }
+  const lost = (): void => {
+    unmount()
+    if (near) slot.dwell = setTimeout(mount, MOUNT_DWELL)
   }
   const shown = (id: number): void => {
     if (state.frame?.id === id) set({frame: {id, ready: true}})
@@ -288,6 +331,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       ([entry]) => {
         visible = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
         followHold()
+        claim()
       },
       {threshold: [0, IN_VIEW]},
     )
@@ -316,12 +360,14 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     frameRef,
     observe: (element: HTMLElement | null) => {
       if (element === null) return undefined
+      slot.holder = element
       const stopWatching = watchView(element)
       const stopReading = watchReader(element)
       return () => {
         stopWatching()
         stopReading()
         unmount()
+        slot.holder = undefined
       }
     },
     restart: (): void => {

@@ -129,6 +129,10 @@ function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
   })
 }
 
+export function pageLock(name: string, page: Window): string {
+  return `${name}:${page.performance.timeOrigin}`
+}
+
 function frameShown(frame: Element): boolean {
   const rect = frame.getBoundingClientRect()
   const shown = Math.min(rect.bottom, window.parent.innerHeight) - Math.max(rect.top, 0)
@@ -159,12 +163,16 @@ type Taken<Value> = {readonly taken: true; readonly value: Value} | {readonly ta
 
 export async function withFocus<Value>(signal: AbortSignal, run: () => Promise<Value>): Promise<Value> {
   await mayTakeFocus(signal)
-  const outcome = await navigator.locks.request(FOCUS_LOCK, {signal}, async (): Promise<Taken<Value>> => {
-    if (!focusFree()) return {taken: false}
-    const value = await run()
-    await widgetFrames()
-    return {taken: true, value}
-  })
+  const outcome = await navigator.locks.request(
+    pageLock(FOCUS_LOCK, window.parent),
+    {signal},
+    async (): Promise<Taken<Value>> => {
+      if (!focusFree()) return {taken: false}
+      const value = await run()
+      await widgetFrames()
+      return {taken: true, value}
+    },
+  )
   if (outcome.taken) return outcome.value
   await widgetFrames()
   return withFocus(signal, run)
