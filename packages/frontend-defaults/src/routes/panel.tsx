@@ -119,6 +119,7 @@ function PanelLayout(): JSX.Element {
   })
 
   let panel: HTMLElement | undefined
+  let composerFocusedSinceOpen = false
   const composerFocus = makePanelComposerFocus()
   const keepTrapFromFocusing = (): false => false
   const focusedOverlay = (): Element | null => document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
@@ -128,10 +129,12 @@ function PanelLayout(): JSX.Element {
   const restoringFocus = useLocation({select: (location) => location.state.restoreFocus !== undefined})
   createEffect(
     on([open, restoringFocus, composerFocus.handle], ([isOpen, restoring, handle]) => {
-      if (!isOpen || restoring) return
+      if (!isOpen) composerFocusedSinceOpen = false
+      if (!isOpen || restoring || !handle) return
       if (hostPageHasFocus(environment.rootNode)) return
-      if (panel?.matches(':focus-within')) return
-      handle?.focus()
+      if (!composerFocusedSinceOpen && panel?.matches(':focus-within')) return
+      composerFocusedSinceOpen = true
+      handle.focus()
     }),
   )
 

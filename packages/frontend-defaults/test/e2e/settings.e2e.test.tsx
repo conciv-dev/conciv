@@ -25,6 +25,7 @@ describe('moving around settings', () => {
 
     await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open or close conciv'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Back to chat'}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
