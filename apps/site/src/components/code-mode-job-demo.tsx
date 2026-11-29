@@ -50,9 +50,8 @@ function buildBeats(): {beats: readonly Beat[]; total: number} {
       cursor += STAGE_DELAY
       return
     }
-    PROGRAM.forEach((_, line) =>
-      beats.push({at: cursor + LINES_PRELUDE + line * LINE_INTERVAL, phase, lines: line + 1}),
-    )
+    for (const line of PROGRAM.keys())
+      beats.push({at: cursor + LINES_PRELUDE + line * LINE_INTERVAL, phase, lines: line + 1})
     cursor += LINES_PRELUDE + PROGRAM.length * LINE_INTERVAL + LINES_AFTER
   })
   return {beats, total: cursor + TAIL_HOLD}
