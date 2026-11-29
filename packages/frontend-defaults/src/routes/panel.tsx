@@ -8,7 +8,7 @@ import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-fo
 import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
-import {hostPageHasFocus} from '../lib/host-focus.js'
+import {hostFocusTarget} from '../lib/host-focus.js'
 import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {
@@ -123,15 +123,19 @@ function PanelLayout(): JSX.Element {
   const focusedOverlay = (): Element | null => document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
   const overlaysKeepFocus = [focusedOverlay]
   const activeElement = createActiveElement()
-  const hostHoldsFocus = createMemo(() => activeElement() !== null && hostPageHasFocus(environment.rootNode))
+  const hostHoldsFocus = createMemo(() => {
+    const widget = panelChrome.widget()
+    return activeElement() !== null && widget !== undefined && hostFocusTarget(widget) !== null
+  })
   const restoringFocus = useLocation({select: (location) => location.state.restoreFocus !== undefined})
   const panelHoldsFocus = (): boolean => {
     const root = environment.rootNode
     const active = root instanceof ShadowRoot ? root.activeElement : document.activeElement
     return active?.closest('[data-conciv-panel]') != null
   }
+  const focusStaysPut = (): boolean => restoringFocus() || panelHoldsFocus() || hostHoldsFocus()
   const focusComposerOnActivate = (handle: ComposerInputHandle | undefined) => (): false => {
-    if (handle && !restoringFocus() && !panelHoldsFocus()) handle.focus()
+    if (handle && !focusStaysPut()) handle.focus()
     return false
   }
 
