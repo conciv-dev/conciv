@@ -360,6 +360,7 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `packages/backend-plugin-api/src/promise/promise.ts`
 - `packages/backend-app-api/src/core/config/plugin/source.ts`
 - `packages/backend-app-api/src/core/plugin/supervisor.ts`
+- `packages/backend-app-api/src/core/plugin/module.ts`
 - `packages/backend-app-api/src/core/tool.ts`
 - `packages/backend-app-api/src/core/tool/runtime.ts`
 - `packages/frontend-plugin-api/package.json`
@@ -374,7 +375,6 @@ builds the `./plugin-experimental` bundle with `experimental()`. `@conciv/backen
 - `apps/examples/tanstack-start/conciv/plugins/deploy/index.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/rpc.ts`
 - `apps/examples/tanstack-start/conciv/plugins/deploy/plugin-experimental.tsx`
-- `apps/examples/tanstack-start/conciv/plugins/deploy/vite.config.ts`
 - `apps/examples/tanstack-start/conciv/README.md`
 - `packages/plugins/test-runner/package.json`
 - `packages/plugins/test-runner/src/test-runner.ts`
