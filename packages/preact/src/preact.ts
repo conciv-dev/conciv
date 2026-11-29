@@ -18,11 +18,12 @@ type Portal = {
   readonly node: ComponentChild
 }
 
-const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken' | 'engine'> = [
+const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken' | 'engine' | 'history'> = [
   'plugins',
   'grabProvider',
   'engineToken',
   'engine',
+  'history',
 ]
 
 export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {

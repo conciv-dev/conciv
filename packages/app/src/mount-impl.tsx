@@ -151,6 +151,11 @@ function startEngine(init: ConcivInit): WidgetEngine {
   return {engine: () => bound, dispose: () => {}}
 }
 
+function widgetNavigation(init: ConcivInit, servers: boolean, settings: ConcivSettingsInit): Platform['navigation'] {
+  if (init.history !== undefined) return {history: init.history}
+  return servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab'
+}
+
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
@@ -167,7 +172,7 @@ export function mountImpl(
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
+    navigation: widgetNavigation(init, servers, settings),
     root: shadow.root,
     settings,
     plugins: init.plugins,

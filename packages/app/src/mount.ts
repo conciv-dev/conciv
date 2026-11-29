@@ -1,5 +1,6 @@
 import {initLogger, log} from 'evlog'
 import type {EngineBinding, EngineConnectionTimings} from '@conciv/client'
+import type {RouterHistory} from '@tanstack/solid-router'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -12,6 +13,7 @@ export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
 type ConcivInitShared = {
   plugins?: readonly PluginEntry[]
+  history?: RouterHistory
   settings?: ConcivSettingsInit
   grabProvider?: GrabProvider
   logLevel?: LogLevel

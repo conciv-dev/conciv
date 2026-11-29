@@ -84,16 +84,17 @@ Each package name links to its page on npm. The guides beside it show the packag
 `close()`, `toggle()` and `rebind(apiBase)`. `@conciv/it` calls it for you; call it yourself only when your page mounts
 the widget on its own.
 
-| Option         | What it does                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `plugins`      | The browser plugins to load, each as `[plugin, options]`.                                                                    |
-| `settings`     | The widget settings. Without it, the widget reads the `conciv-widget` meta tag.                                              |
-| `apiBase`      | The engine's address. Without it, the widget reads `window.__CONCIV_API_BASE__`, then the `conciv-api-base` meta tag.        |
-| `engineToken`  | A function that returns the engine's token, for an engine the page cannot sign in to by itself.                              |
-| `engine`       | A connection to the engine that your page already holds. It replaces `apiBase` and `engineToken`; see below.                 |
-| `grabProvider` | What pins an element from the page into the chat.                                                                            |
-| `timings`      | `engine`: the connection's timeouts and reconnect delays. `queryRetryDelayMs`: the wait before a failed read is tried again. |
-| `logLevel`     | How much the widget logs to the page console. The default is `'off'`.                                                        |
+| Option         | What it does                                                                                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugins`      | The browser plugins to load, each as `[plugin, options]`.                                                                                                                                                                                                                                            |
+| `settings`     | The widget settings. Without it, the widget reads the `conciv-widget` meta tag.                                                                                                                                                                                                                      |
+| `apiBase`      | The engine's address. Without it, the widget reads `window.__CONCIV_API_BASE__`, then the `conciv-api-base` meta tag.                                                                                                                                                                                |
+| `engineToken`  | A function that returns the engine's token, for an engine the page cannot sign in to by itself.                                                                                                                                                                                                      |
+| `engine`       | A connection to the engine that your page already holds. It replaces `apiBase` and `engineToken`; see below.                                                                                                                                                                                         |
+| `history`      | The router history the widget navigates in, from TanStack Router (`createMemoryHistory`). Without it, the widget keeps its last screen for the browser tab. Pass one to choose where it starts, for example `createMemoryHistory({initialEntries: ['/panel/latest?open=true']})` opens on the panel. |
+| `grabProvider` | What pins an element from the page into the chat.                                                                                                                                                                                                                                                    |
+| `timings`      | `engine`: the connection's timeouts and reconnect delays. `queryRetryDelayMs`: the wait before a failed read is tried again.                                                                                                                                                                         |
+| `logLevel`     | How much the widget logs to the page console. The default is `'off'`.                                                                                                                                                                                                                                |
 
 ### Bring your own engine connection
 
