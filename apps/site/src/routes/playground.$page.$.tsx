@@ -1,7 +1,7 @@
 import {useCallback, useState} from 'react'
 import {createFileRoute, notFound} from '@tanstack/react-router'
 import {RotateCcw} from 'lucide-react'
-import {ViteReactPage} from '@/playground/pages/vite-react/vite-react-page'
+import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {isPlaygroundPage, isPlaygroundScriptId} from '@/playground/playground-scripts'
 import {PlaygroundPanes} from '@/components/playground-panes'
 import {INITIAL_PAGE, type PageEdit, type PageState, type PlaygroundProgress} from '@/playground/script'
@@ -85,7 +85,7 @@ function PlaygroundFrame() {
       <PlaygroundPanes
         page={page}
         script={script}
-        app={<ViteReactPage page={state} onCount={count} />}
+        app={<App page={state} onCount={count} />}
         panel={failure === undefined && <div ref={mount} className="absolute inset-0 [contain:layout]" />}
       />
       {failure !== undefined && (

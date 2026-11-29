@@ -12,7 +12,7 @@ import {
 import {readPlaygroundStats} from '@/playground/stats'
 import {DemoStats} from './demo-stats'
 import {INITIAL_PAGE} from '@/playground/script'
-import {ViteReactPage} from '@/playground/pages/vite-react/vite-react-page'
+import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
@@ -72,7 +72,7 @@ export function Playground(props: {page: string; script: string}) {
             <PlaygroundPanes
               page={page}
               script={script}
-              app={<ViteReactPage page={INITIAL_PAGE} onCount={ignoreCount} />}
+              app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
               panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
             />
           </div>
