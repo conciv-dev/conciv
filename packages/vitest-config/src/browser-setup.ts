@@ -1,10 +1,20 @@
 import '@testing-library/jest-dom/vitest'
-import {afterEach, beforeEach, inject} from 'vitest'
+import {afterEach, beforeAll, beforeEach, inject} from 'vitest'
 import {page, server} from 'vitest/browser'
 import {cleanup, configure} from '@solidjs/testing-library'
 import {vitestErrors} from '@conciv/errors'
 
 configure({asyncUtilTimeout: inject('concivPollTimeoutMs')})
+
+const lazyRoutes = import.meta.glob('/src/**/*.lazy.{ts,tsx}')
+const packageWarmers = import.meta.glob<{default: () => Promise<unknown>}>('/test/utils/warm-lazy-chunks.{ts,tsx}')
+
+beforeAll(async () => {
+  await Promise.all([
+    ...Object.values(lazyRoutes).map((load) => load()),
+    ...Object.values(packageWarmers).map(async (load) => (await load()).default()),
+  ])
+})
 
 function deleted(name: string): Promise<void> {
   const request = indexedDB.deleteDatabase(name)
