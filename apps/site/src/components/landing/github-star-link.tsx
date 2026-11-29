@@ -8,7 +8,6 @@ import {formatStarCount} from '@/lib/star-count'
 import GithubIcon from '@/components/ui/github-icon'
 import StarIcon from '@/components/ui/star-icon'
 import type {AnimatedIconHandle} from '@/components/ui/types'
-import {LandingMotion} from './lazy-motion'
 
 function GithubMark({className}: {className?: string}) {
   return (
@@ -38,23 +37,21 @@ function StarCount({children, className}: {children?: ReactNode; className?: str
   const {data: stars, isPending} = useQuery({queryKey: ['github-stars'], queryFn: fetchStars, staleTime: 600_000})
   const known = typeof stars === 'number'
   return (
-    <LandingMotion>
-      <AnimatePresence initial={false}>
-        {(isPending || known) && (
-          <m.span
-            className={cn('inline-flex items-center gap-1 overflow-hidden whitespace-nowrap', className)}
-            exit={{width: 0, opacity: 0, paddingLeft: 0}}
-            transition={reduced ? {duration: 0} : {duration: 0.25, ease: 'easeOut'}}
-          >
-            {children}
-            <span className="tabular-nums">
-              <span aria-hidden="true">{known ? <CountUp key={stars} to={stars} /> : '0'}</span>
-              {known && <span className="sr-only">{stars} stars</span>}
-            </span>
-          </m.span>
-        )}
-      </AnimatePresence>
-    </LandingMotion>
+    <AnimatePresence initial={false}>
+      {(isPending || known) && (
+        <m.span
+          className={cn('inline-flex items-center gap-1 overflow-hidden whitespace-nowrap', className)}
+          exit={{width: 0, opacity: 0, paddingLeft: 0}}
+          transition={reduced ? {duration: 0} : {duration: 0.25, ease: 'easeOut'}}
+        >
+          {children}
+          <span className="tabular-nums">
+            <span aria-hidden="true">{known ? <CountUp key={stars} to={stars} /> : '0'}</span>
+            {known && <span className="sr-only">{stars} stars</span>}
+          </span>
+        </m.span>
+      )}
+    </AnimatePresence>
   )
 }
 
