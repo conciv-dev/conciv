@@ -34,7 +34,7 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     cssCodeSplit: false,
-    rollupOptions: {output: {minify: true}},
+    rollupOptions: {output: {minify: true, chunkFileNames: 'chunks/[name]-[hash].js'}},
     lib: {
       entry: join(siteDir, 'playground-shell/start-playground.ts'),
       formats: ['es'],

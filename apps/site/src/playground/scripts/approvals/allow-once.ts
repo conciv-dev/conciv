@@ -2,8 +2,12 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Allow a change once',
-  caption: 'The agent asks before it edits your source, and you allow it once',
+  notes: {
+    app: 'the counter goes back to 0 once you allow the edit',
+    panel: 'edit_file asks first, you answer Allow once',
+  },
   screen: 'panel',
+  stats: ['step', 'asked', 'allowedOnce', 'pageChanges'],
   plugins: [],
   turns: [
     {

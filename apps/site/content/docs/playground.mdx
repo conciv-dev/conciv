@@ -4,8 +4,26 @@ description: 'Every live playground on one page, and how to run an example app y
 icon: Joystick
 ---
 
-A playground is the real conciv panel, playing a scripted session in your browser. Nothing runs on a server. You need no
-agent CLI. Each one also sits on the page that explains it.
+import {BookOpen, Monitor, PanelRight, Unplug} from 'lucide-react'
+
+A playground is the real conciv panel, playing a scripted session in your browser.
+
+Try a feature before you install anything.
+
+<Cards>
+  <Card icon={<PanelRight />} title="The real panel">
+    The same conciv panel you add to your app, playing a scripted session.
+  </Card>
+  <Card icon={<Monitor />} title="Runs in your browser">
+    Nothing runs on a server.
+  </Card>
+  <Card icon={<Unplug />} title="No agent CLI">
+    You need no agent CLI installed or logged in.
+  </Card>
+  <Card icon={<BookOpen />} title="On its own page too">
+    Each one also sits on the page that explains it.
+  </Card>
+</Cards>
 
 ## Available playgrounds
 
@@ -114,6 +132,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Say hello',
+  notes: {app: 'the heading changes to Hello', panel: 'one tool call, then the reply'}, // <- the line under each pane
   screen: 'panel', // <- or 'quick' for the quick terminal
   plugins: [], // <- browser parts to load, such as 'test-runner'
   turns: [

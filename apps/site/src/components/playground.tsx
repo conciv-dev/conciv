@@ -9,7 +9,11 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
-import {playgroundSteps, type PlaygroundProgress, type PlaygroundStep} from '@/playground/script'
+import {readPlaygroundStats} from '@/playground/stats'
+import {DemoStats} from './demo-stats'
+import {INITIAL_PAGE} from '@/playground/script'
+import {App} from '@/playground/pages/vite-react/vite-react-page'
+import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
 import {PlaygroundSpeedButton} from './playground-speed'
 import {createPlaygroundRuns, type RunsState} from './playground-runs'
@@ -21,88 +25,74 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({paused, progress}: RunsState): string {
-  if (progress === undefined) return 'Ready'
+function describeProgress({paused, progress, started}: RunsState): string {
+  if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
 }
 
-function countReached(inTurn: readonly {index: number}[], progress: PlaygroundProgress | undefined): number {
-  if (progress === undefined) return 0
-  if (progress.ended) return inTurn.length
-  return inTurn.filter(({index}) => index <= progress.step).length
-}
-
-function turnStages(steps: readonly PlaygroundStep[], progress: PlaygroundProgress | undefined) {
-  const turn = (progress?.turn ?? 1) - 1
-  const inTurn = steps.flatMap((step, index) => (step.turn === turn ? [{step, index}] : []))
-  return {
-    labels: inTurn.map(({step}) => step.label),
-    reached: countReached(inTurn, progress),
-  }
-}
-
 function readFrame(script: PlaygroundScriptId, state: RunsState) {
   const {progress} = state
-  const stages = turnStages(playgroundSteps(playgroundScripts[script]), progress)
   return {
     status: describeProgress(state),
-    done: progress?.ended === true,
-    started: progress !== undefined,
-    counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
-    stages,
-    caption: playgroundScripts[script].caption,
+    done: progress.ended,
+    playing: state.started && !progress.ended && !state.paused,
+    started: state.started,
+    counter: {label: 'Turn', current: progress.turn, total: progress.turns},
+    stats: readPlaygroundStats({script: playgroundScripts[script], progress, seconds: state.seconds}),
   }
 }
 
-function frameClass(index: number, fading: boolean): string {
-  if (index === 0) return cn('z-10', fading && 'opacity-0')
-  return fading ? 'opacity-100' : 'opacity-0'
-}
+const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground'
+
+function ignoreCount(): void {}
 
 export function Playground(props: {page: string; script: string}) {
   const {page, script} = readPlayground(props.page, props.script)
-  const [runs] = useState(createPlaygroundRuns)
+  const [runs] = useState(() => createPlaygroundRuns(playgroundScripts[script]))
   const state = useSyncExternalStore(runs.subscribe, runs.read, runs.read)
   const view = readFrame(script, state)
   const title = playgroundScripts[script].title
   return (
-    <div className="not-prose my-6 xl:docs-breakout">
+    <div className="not-prose my-8">
       <DemoFrame
         title={title}
         icon={SquareTerminal}
         status={view.status}
         done={view.done}
+        playing={view.playing}
         observe={runs.observe}
         sequence={{paused: state.paused, started: view.started, toggle: runs.toggle, restart: runs.restart}}
         counter={view.counter}
         actions={<PlaygroundSpeedButton speed={state.speed} onSpeed={runs.setSpeed} />}
-        stages={view.stages.labels}
-        stage={view.stages.reached}
-        caption={view.caption}
         className="my-0"
       >
         <PlaygroundStage>
+          <div aria-hidden="true" inert className="absolute inset-0">
+            <PlaygroundPanes
+              page={page}
+              script={script}
+              app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
+              panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
+            />
+          </div>
           <ClientOnly>
-            {state.frames.map((frame, index) => (
+            {state.frame !== undefined && (
               // oxlint-disable-next-line react/iframe-missing-sandbox
               <iframe
-                key={frame.id}
-                ref={runs.frameRef(frame.id)}
+                key={state.frame.id}
+                ref={runs.frameRef(state.frame.id)}
                 title={title}
                 src={`/playground/${page}/${script}`}
-                loading="lazy"
-                aria-hidden={index > 0 && !state.fading ? true : undefined}
-                inert={index > 0}
-                onTransitionEnd={index === 0 ? runs.fadeEnded : undefined}
                 className={cn(
-                  'absolute inset-0 block size-full border-0 transition-opacity duration-500',
-                  frameClass(index, state.fading),
+                  'absolute inset-0 block size-full border-0 transition-opacity duration-300',
+                  state.frame.ready ? 'opacity-100' : 'opacity-0',
                 )}
               />
-            ))}
+            )}
           </ClientOnly>
         </PlaygroundStage>
+        <DemoStats stats={view.stats} />
       </DemoFrame>
     </div>
   )
