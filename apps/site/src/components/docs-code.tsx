@@ -1,5 +1,3 @@
-'use client'
-
 import {createContext, use, type ComponentProps} from 'react'
 import {
   CodeBlock,
