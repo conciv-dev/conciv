@@ -1,5 +1,6 @@
 import {createFileRoute} from '@tanstack/react-router'
-import {getLlmsIndex} from '@/lib/docs.functions'
+import {llms} from 'fumadocs-core/source'
+import {source} from '@/lib/source'
 import {SITE} from '@/lib/site-urls'
 
 const details = [
@@ -24,8 +25,8 @@ function withDetails(index: string) {
 export const Route = createFileRoute('/llms.txt')({
   server: {
     handlers: {
-      async GET() {
-        return new Response(withDetails(await getLlmsIndex()))
+      GET() {
+        return new Response(withDetails(llms(source).index()))
       },
     },
   },

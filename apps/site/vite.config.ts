@@ -1,5 +1,4 @@
 import react from '@vitejs/plugin-react'
-import rsc from '@vitejs/plugin-rsc'
 import {tanstackStart} from '@tanstack/react-start/plugin/vite'
 import {sentryTanstackStart} from '@sentry/tanstackstart-react/vite'
 import {cloudflare} from '@cloudflare/vite-plugin'
@@ -35,18 +34,16 @@ export default defineConfig(({mode}) => ({
   plugins: [
     sourceAnnotations(import.meta.dirname),
     dropOnnxRuntimeWasmFromServerBundle(),
-    mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr', childEnvironments: ['rsc']}}),
+    mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr'}}),
     mdx(),
     tailwindcss(),
     tanstackStart({
-      rsc: {enabled: true},
       prerender: {
         enabled: true,
         autoSubfolderIndex: false,
         filter: ({path}) => !path.startsWith('/assets/'),
       },
     }),
-    rsc(),
     react(),
     conciv({widget: false}),
     concivTest(),
