@@ -4,7 +4,7 @@ import {type ComponentProps, createElement, type FC, type ReactNode, useRef} fro
 import {cva} from 'class-variance-authority'
 import {createPageTreeRenderer, type SidebarPageTreeComponents} from '../../../docs-sidebar/page-tree'
 import {createLinkItemRenderer} from '../../../docs-sidebar/link-item'
-import {buttonVariants} from '../../../ui/button'
+import {buttonVariants} from '@/components/ui/button'
 import {mergeRefs} from '../../../lib/merge-refs'
 import {LinkItem} from 'fumadocs-ui/layouts/shared'
 import {Languages, SidebarIcon, X} from 'lucide-react'

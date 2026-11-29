@@ -4,7 +4,7 @@ import Link from 'fumadocs-core/link'
 import {usePathname} from 'fumadocs-core/framework'
 import {cn} from '../../../../lib/utils'
 import {useSidebar} from '../base'
-import {Popover, PopoverContent, PopoverTrigger} from '../../ui/popover'
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover'
 import {isLayoutTabActive, type LayoutTab} from 'fumadocs-ui/layouts/shared'
 import {useTabsGroups} from 'fumadocs-ui/contexts/tree'
 
@@ -74,7 +74,10 @@ function Dropdown({
           <ChevronsUpDown className="shrink-0 ms-auto size-4 text-fd-muted-foreground" />
         </PopoverTrigger>
       )}
-      <PopoverContent className="flex flex-col gap-1 w-(--radix-popover-trigger-width) p-1 fd-scroll-container">
+      <PopoverContent
+        side="bottom"
+        className="w-auto min-w-[240px] max-w-[98vw] max-h-(--radix-popover-content-available-height) gap-0 overflow-y-auto rounded-xl border bg-fd-popover/60 p-2 text-fd-popover-foreground shadow-lg ring-0 backdrop-blur-lg data-open:animate-fd-popover-in data-closed:animate-fd-popover-out flex flex-col gap-1 w-(--radix-popover-trigger-width) p-1 fd-scroll-container"
+      >
         {options.map((item) => {
           const isActive = selected && item.url === selected.url
           if (!isActive && item.unlisted) return

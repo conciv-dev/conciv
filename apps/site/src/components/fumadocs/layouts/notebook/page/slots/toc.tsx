@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react'
 import {useTreePath} from 'fumadocs-ui/contexts/tree'
-import {Collapsible, CollapsibleTrigger, CollapsibleContent} from '../../../../ui/collapsible'
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible'
 import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook'
 
 const variants = {normal: TocDefault, clerk: TocClerk, block: TocBlock}
@@ -317,7 +317,10 @@ function PageTOCPopoverContent(props: ComponentProps<'div'>) {
     <CollapsibleContent
       data-toc-popover-content=""
       {...props}
-      className={cn('pb-[max(--spacing(2),env(safe-area-inset-bottom))]', props.className)}
+      className={cn(
+        'overflow-hidden data-[state=closed]:animate-fd-collapsible-up data-[state=open]:animate-fd-collapsible-down pb-[max(--spacing(2),env(safe-area-inset-bottom))]',
+        props.className,
+      )}
     >
       <div className="flex flex-col px-4 max-h-[50vh] md:px-6">{props.children}</div>
     </CollapsibleContent>

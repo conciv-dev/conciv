@@ -16,18 +16,12 @@ import {useOnChange} from 'fumadocs-core/utils/use-on-change'
 import {flushSync} from 'react-dom'
 import {cn} from '../../../lib/utils'
 import {useHotKey} from '../lib/hotkey'
-import {
-  Collapsible,
-  CollapsibleContent,
-  type CollapsibleContentProps,
-  CollapsibleTrigger,
-  type CollapsibleTriggerProps,
-} from '../ui/collapsible'
+import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible'
+import {ScrollArea} from '@/components/ui/scroll-area'
 import {useMediaQuery} from 'fumadocs-core/utils/use-media-query'
 import {Presence} from '@radix-ui/react-presence'
 import scrollIntoView from 'scroll-into-view-if-needed'
 import {usePathname} from 'fumadocs-core/framework'
-import * as ScrollArea from '@radix-ui/react-scroll-area'
 import {useTranslations} from '@fuma-translate/react'
 
 interface SidebarContext {
@@ -209,26 +203,29 @@ export function SidebarViewport({
   viewport,
   children,
 }: {
-  area?: ComponentProps<typeof ScrollArea.Root>
-  viewport?: ComponentProps<typeof ScrollArea.Viewport>
+  area?: ComponentProps<typeof ScrollArea>
+  viewport?: ComponentProps<typeof ScrollArea>['viewport']
   children: ReactNode
 }) {
   return (
-    <ScrollArea.Root type="scroll" {...area} className={cn('overflow-hidden min-h-0 flex-1', area?.className)}>
-      <ScrollArea.Viewport
-        {...viewport}
-        className={cn(
-          'size-full rounded-[inherit] *:flex! *:flex-col! *:gap-0.5! p-4 overscroll-contain mask-[linear-gradient(to_bottom,transparent,white_12px,white_calc(100%-12px),transparent)]',
+    <ScrollArea
+      type="scroll"
+      {...area}
+      className={cn('overflow-hidden min-h-0 flex-1', area?.className)}
+      viewport={{
+        ...viewport,
+        className: cn(
+          '*:flex! *:flex-col! *:gap-0.5! p-4 overscroll-contain mask-[linear-gradient(to_bottom,transparent,white_12px,white_calc(100%-12px),transparent)]',
           viewport?.className,
-        )}
-      >
-        {children}
-      </ScrollArea.Viewport>
-      <ScrollArea.Corner />
-      <ScrollArea.Scrollbar className="flex h-full w-1.5 select-none data-[state=hidden]:animate-fd-fade-out">
-        <ScrollArea.ScrollAreaThumb className="relative flex-1 rounded-full bg-fd-border" />
-      </ScrollArea.Scrollbar>
-    </ScrollArea.Root>
+        ),
+      }}
+      scrollBar={{
+        className: 'data-vertical:w-1.5 data-vertical:border-l-0 p-0 data-[state=hidden]:animate-fd-fade-out',
+        thumb: {className: 'bg-fd-border'},
+      }}
+    >
+      {children}
+    </ScrollArea>
   )
 }
 
@@ -329,7 +326,7 @@ export function SidebarFolder({
   )
 }
 
-export function SidebarFolderTrigger({children, ...props}: CollapsibleTriggerProps) {
+export function SidebarFolderTrigger({children, ...props}: ComponentProps<typeof CollapsibleTrigger>) {
   const {open, collapsible} = use(FolderContext)!
 
   if (collapsible) {
@@ -383,8 +380,18 @@ export function SidebarFolderLink({
   )
 }
 
-export function SidebarFolderContent(props: CollapsibleContentProps) {
-  return <CollapsibleContent {...props}>{props.children}</CollapsibleContent>
+export function SidebarFolderContent(props: ComponentProps<typeof CollapsibleContent>) {
+  return (
+    <CollapsibleContent
+      {...props}
+      className={cn(
+        'overflow-hidden data-[state=closed]:animate-fd-collapsible-up data-[state=open]:animate-fd-collapsible-down',
+        props.className,
+      )}
+    >
+      {props.children}
+    </CollapsibleContent>
+  )
 }
 
 export function SidebarTrigger({children, ...props}: ComponentProps<'button'>) {

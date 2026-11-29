@@ -1,11 +1,11 @@
 import {ChevronDown, Languages, Sidebar as SidebarIcon} from 'lucide-react'
 import {Fragment, type HTMLAttributes, type PointerEvent, useMemo, useRef, useState, type ComponentProps} from 'react'
-import {buttonVariants} from '../../../ui/button'
+import {buttonVariants} from '@/components/ui/button'
 import {cn} from '../../../../../lib/utils'
 import {LinkItem, type LinkItemType, type MenuItemType} from 'fumadocs-ui/layouts/shared'
 import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook'
 import {type LayoutTab, isLayoutTabActive} from 'fumadocs-ui/layouts/shared'
-import {Popover, PopoverTrigger, PopoverContent} from '../../../ui/popover'
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover'
 import {usePathname} from 'fumadocs-core/framework'
 import Link from 'fumadocs-core/link'
 import {useTabsGroups} from 'fumadocs-ui/contexts/tree'
@@ -267,7 +267,8 @@ function NavbarLinkItemMenu({
         <ChevronDown className="size-3" />
       </PopoverTrigger>
       <PopoverContent
-        className="flex flex-col p-1 text-fd-muted-foreground text-start"
+        side="bottom"
+        className="w-auto min-w-[240px] max-w-[98vw] max-h-(--radix-popover-content-available-height) gap-0 overflow-y-auto rounded-xl border bg-fd-popover/60 p-2 text-fd-popover-foreground shadow-lg ring-0 backdrop-blur-lg data-open:animate-fd-popover-in data-closed:animate-fd-popover-out flex flex-col p-1 text-fd-muted-foreground text-start"
         onPointerEnter={onPointerEnter}
         onPointerLeave={onPointerLeave}
       >
