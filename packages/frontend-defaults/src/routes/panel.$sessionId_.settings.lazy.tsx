@@ -1,4 +1,4 @@
-import {Outlet, createLazyFileRoute, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
@@ -38,7 +38,7 @@ type TabFace = {
   icon: IconName
 }
 
-type BuiltinTab = TabFace & {id: SettingsTabId}
+type BuiltinTab = TabFace & {id: SettingsTabId; route: (typeof SECTION_ROUTE_IDS)[number]}
 
 type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
 
@@ -52,11 +52,16 @@ const SECTION_ROUTE_IDS = [
 ] as const
 
 const MAIN_TABS: BuiltinTab[] = [
-  {id: 'general', label: 'General', icon: 'sliders-horizontal'},
-  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard'},
-  {id: 'plugins', label: 'Plugins', icon: 'box'},
+  {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/$sessionId_/settings/general'},
+  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', route: '/panel/$sessionId_/settings/shortcuts'},
+  {id: 'plugins', label: 'Plugins', icon: 'box', route: '/panel/$sessionId_/settings/plugins/'},
 ]
-const ADVANCED_TAB: BuiltinTab = {id: 'advanced', label: 'Advanced', icon: 'shield'}
+const ADVANCED_TAB: BuiltinTab = {
+  id: 'advanced',
+  label: 'Advanced',
+  icon: 'shield',
+  route: '/panel/$sessionId_/settings/advanced',
+}
 
 export const Route = createLazyFileRoute('/panel/$sessionId_/settings')({component: SettingsLayout})
 
@@ -72,18 +77,12 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const navigate = Route.useNavigate()
-  const matchRoute = useMatchRoute()
   const router = useRouter()
   for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
   const search = Route.useSearch()
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
-    selected: matchRoute({
-      from: SettingsRoute.fullPath,
-      to: `./${tab.id}`,
-      fuzzy: tab.id !== 'plugins',
-      includeSearch: false,
-    }),
+    selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
     open: () => void navigate({to: `./${tab.id}`}),
   })
   const mainTabs = MAIN_TABS.map(builtin)
@@ -92,6 +91,11 @@ function SettingsLayout(): JSX.Element {
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: appData.utils.plugin.list.key()}))
   const advancedTab = builtin(ADVANCED_TAB)
   const settingsPages = createSettingsPages()
+  const openPage = useMatch({
+    from: '/panel/$sessionId_/settings/plugins/$page',
+    shouldThrow: false,
+    select: (match) => match.params.page,
+  })
   const pageTabs = createMemo(() =>
     settingsPages.pages().map((item): SettingsTab => {
       const page = panelKey(item.plugin, item.value.id)
@@ -99,11 +103,7 @@ function SettingsLayout(): JSX.Element {
         id: `plugins/${page}`,
         label: item.value.title,
         icon: item.value.icon ?? 'puzzle',
-        selected: matchRoute({
-          to: '/panel/$sessionId/settings/plugins/$page',
-          params: {page},
-          includeSearch: false,
-        }),
+        selected: () => openPage() === page,
         open: () =>
           void navigate({
             to: '/panel/$sessionId/settings/plugins/$page',

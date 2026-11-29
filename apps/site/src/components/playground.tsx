@@ -123,6 +123,7 @@ export function Playground(props: {page: string; script: string}) {
           </div>
           <ClientOnly>
             {state.frame !== undefined && (
+              // oxlint-disable-next-line react/iframe-missing-sandbox
               <iframe
                 key={state.frame.id}
                 ref={runs.frameRef(state.frame.id)}

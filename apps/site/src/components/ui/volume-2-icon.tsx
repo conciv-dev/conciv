@@ -6,11 +6,15 @@ export default function Volume2Icon(props: IconProps) {
     <AnimatedSvg
       {...props}
       start={(animate) => {
-        animate('.wave-inner', {scale: [1, 1.2, 1], opacity: [1, 0.6, 1]}, {duration: 0.6, ease: 'easeInOut'})
+        animate(
+          '.wave-inner',
+          {scale: [1, 1.2, 1], opacity: [1, 0.6, 1]},
+          {duration: 0.6, ease: ['easeInOut', 'easeInOut']},
+        )
         animate(
           '.wave-outer',
           {scale: [1, 1.3, 1], opacity: [1, 0.4, 1]},
-          {duration: 0.7, ease: 'easeInOut', delay: 0.1},
+          {duration: 0.7, ease: ['easeInOut', 'easeInOut'], delay: 0.1},
         )
       }}
       stop={(animate) => {

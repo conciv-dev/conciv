@@ -1,4 +1,5 @@
 import {createFileRoute, notFound} from '@tanstack/react-router'
+import {cn} from '@/lib/utils'
 import {createServerFn} from '@tanstack/react-start'
 import {renderServerComponent} from '@tanstack/react-start/rsc'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
@@ -36,11 +37,11 @@ function DocsServerPage({page}: {page: DocsSourcePage}) {
     <DocsShell tree={source.getPageTree()}>
       <DocsPage
         toc={toc}
-        className="*:max-w-175 md:max-xl:pe-20"
+        className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
           single: true,
           footer: <DocsPageActions markdownUrl={markdownUrl} githubUrl={githubUrl} />,
-          container: {className: toc.length === 0 ? emptyTocClass : undefined},
+          container: {className: cn('pt-8', toc.length === 0 && emptyTocClass)},
           list: {className: tocListClass},
         }}
         tableOfContentPopover={{
@@ -51,7 +52,7 @@ function DocsServerPage({page}: {page: DocsSourcePage}) {
         <DocsTitle className="od-display text-5xl leading-tight font-extrabold max-sm:text-4xl">
           {page.data.title}
         </DocsTitle>
-        <DocsDescription className="text-xl max-sm:mb-4 max-sm:text-lg">{page.data.description}</DocsDescription>
+        <DocsDescription className="mb-2 text-xl max-sm:mb-4 max-sm:text-lg">{page.data.description}</DocsDescription>
         <DocsPageActionsRow markdownUrl={markdownUrl} githubUrl={githubUrl} />
         <DocsBody>
           <MDX components={useMDXComponents()} />
