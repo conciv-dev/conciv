@@ -4,14 +4,14 @@ import Link from 'fumadocs-core/link'
 import {Popover, PopoverContent, PopoverTrigger} from 'fumadocs-ui/components/ui/popover'
 import type {ComponentProps} from 'react'
 import type {DocsLayoutProps} from 'fumadocs-ui/layouts/notebook'
-import {Header} from 'fumadocs-ui/layouts/notebook/slots/header'
+import {Header} from '@/components/fumadocs/layouts/notebook/slots/header'
 import {
   Sidebar,
   SidebarCollapseTrigger,
   SidebarProvider,
   SidebarTrigger,
   useSidebar,
-} from 'fumadocs-ui/layouts/notebook/slots/sidebar'
+} from '@/components/fumadocs/layouts/notebook/slots/sidebar'
 import {cn} from '@/lib/utils'
 import {
   isLinkItemActive,

@@ -23,6 +23,7 @@ import {
 import {DocsPageActions, DocsPageActionsRow} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
+import {TOC, TOCPopover, TOCProvider} from '@/components/fumadocs/layouts/notebook/page/slots/toc'
 
 export const Route = createFileRoute('/docs/$')({
   component: Page,
@@ -68,6 +69,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
     return (
       <DocsPage
         toc={toc}
+        slots={{toc: {provider: TOCProvider, main: TOC, popover: TOCPopover}}}
         className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
           single: true,

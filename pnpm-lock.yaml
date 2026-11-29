@@ -837,7 +837,7 @@ importers:
         version: 0.10.13(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)
       '@tanstack/react-form':
         specifier: ^1.33.5
-        version: 1.33.5(@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.33.5(@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-router':
         specifier: 'catalog:'
         version: 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -846,7 +846,7 @@ importers:
         version: 1.167.2(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@tanstack/router-core@1.171.39)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-start':
         specifier: 'catalog:'
-        version: 1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+        version: 1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       lucide-react:
         specifier: 'catalog:'
         version: 1.73.0(@types/react@19.3.0)(react@19.3.1)
@@ -880,7 +880,7 @@ importers:
         version: 0.5.20(tailwindcss@4.3.3)
       '@tanstack/devtools-vite':
         specifier: 'catalog:'
-        version: 0.8.5(@emnapi/core@2.0.0-beta.3)(@emnapi/runtime@2.0.0-beta.3)(vite@8.3.5)
+        version: 0.8.5(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(vite@8.3.5)
       '@tanstack/router-cli':
         specifier: 'catalog:'
         version: 1.167.46
@@ -935,6 +935,9 @@ importers:
       '@fontsource-variable/geist':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fuma-translate/react':
+        specifier: ^1.0.2
+        version: 1.0.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@3.15.0)(react@19.3.1)
@@ -947,6 +950,18 @@ importers:
       '@internal/brand-react':
         specifier: workspace:*
         version: link:../../packages/brand-react
+      '@radix-ui/react-collapsible':
+        specifier: ^1.2.1
+        version: 1.2.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-popover':
+        specifier: ^1.3.1
+        version: 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-presence':
+        specifier: ^1.1.11
+        version: 1.1.11(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@radix-ui/react-scroll-area':
+        specifier: ^1.4.0
+        version: 1.4.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sentry/cloudflare':
         specifier: 'catalog:'
         version: 11.18.0(vite@8.3.5)(wrangler@4.160.0(@types/node@26.6.6))
@@ -1025,6 +1040,9 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      scroll-into-view-if-needed:
+        specifier: ^3.1.0
+        version: 3.1.0
       shadcn:
         specifier: ^4.23.0
         version: 4.23.0
@@ -2146,7 +2164,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       solid-js:
         specifier: 'catalog:'
         version: 1.9.17
@@ -2283,7 +2301,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       glob:
         specifier: 'catalog:'
         version: 13.0.5
@@ -2568,7 +2586,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2749,7 +2767,7 @@ importers:
         version: 26.6.6
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2813,7 +2831,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       nypm:
         specifier: ^0.6.12
         version: 0.6.12
@@ -2891,7 +2909,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       solid-js:
         specifier: 'catalog:'
         version: 1.9.17
@@ -2971,7 +2989,7 @@ importers:
     dependencies:
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
     devDependencies:
       '@internal/tsconfig':
         specifier: workspace:*
@@ -3035,7 +3053,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       fuzzysort:
         specifier: 'catalog:'
         version: 3.1.0
@@ -3171,7 +3189,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       fuzzysort:
         specifier: 'catalog:'
         version: 3.1.0
@@ -3289,7 +3307,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3454,7 +3472,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1
@@ -3500,7 +3518,7 @@ importers:
         version: 3.0.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3721,7 +3739,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       get-tsconfig:
         specifier: 'catalog:'
         version: 4.14.0
@@ -3839,7 +3857,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3960,7 +3978,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       js-beautify:
         specifier: ^1.15.4
         version: 1.15.4
@@ -4087,7 +4105,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       playwright-core:
         specifier: 'catalog:'
         version: 1.64.1
@@ -4193,7 +4211,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4308,7 +4326,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
@@ -4393,7 +4411,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4493,7 +4511,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4578,7 +4596,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       oxc-parser:
         specifier: 'catalog:'
         version: 0.156.0
@@ -4693,7 +4711,7 @@ importers:
         version: link:../frontend-plugin-api
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       solid-js:
         specifier: 'catalog:'
         version: 1.9.17
@@ -4763,7 +4781,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4809,7 +4827,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       execa:
         specifier: ^10.2.1
         version: 10.2.1
@@ -4870,7 +4888,7 @@ importers:
         version: link:../frontend-plugin-api
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       solid-js:
         specifier: 'catalog:'
         version: 1.9.17
@@ -5248,7 +5266,7 @@ importers:
         version: link:../app
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
     devDependencies:
       '@internal/tsconfig':
         specifier: workspace:*
@@ -5322,7 +5340,7 @@ importers:
         version: 1.47.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       marked:
         specifier: 'catalog:'
         version: 18.1.2
@@ -5475,7 +5493,7 @@ importers:
         version: 4.1.5
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
     devDependencies:
       '@internal/tsconfig':
         specifier: workspace:*
@@ -5605,7 +5623,7 @@ importers:
         version: 1.53.0
       evlog:
         specifier: 'catalog:'
-        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+        version: 2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
@@ -25399,7 +25417,7 @@ snapshots:
 
   '@radix-ui/react-popper@1.4.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react-dom': 2.1.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-arrow': 1.1.17(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-compose-refs': 1.1.5(@types/react@19.3.0)(react@19.3.1)
       '@radix-ui/react-context': 1.3.0(@types/react@19.3.0)(react@19.3.1)
@@ -27268,13 +27286,13 @@ snapshots:
       - solid-js
       - utf-8-validate
 
-  '@tanstack/react-form@1.33.5(@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@tanstack/react-form@1.33.5(@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/form-core': 1.33.5
       '@tanstack/react-store': 0.11.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
     optionalDependencies:
-      '@tanstack/react-start': 1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+      '@tanstack/react-start': 1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
     transitivePeerDependencies:
       - react-dom
 
@@ -27380,14 +27398,14 @@ snapshots:
       - vite-plugin-solid
       - webpack
 
-  '@tanstack/react-start-rsc@0.1.65(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
+  '@tanstack/react-start-rsc@0.1.65(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
     dependencies:
       '@tanstack/react-router': 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/router-core': 1.171.39
       '@tanstack/router-utils': 1.162.4
       '@tanstack/start-client-core': 1.170.39
       '@tanstack/start-fn-stubs': 1.162.0
-      '@tanstack/start-plugin-core': 1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+      '@tanstack/start-plugin-core': 1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       '@tanstack/start-storage-context': 1.167.41
       pathe: 2.0.3
       react: 19.3.1
@@ -27474,15 +27492,15 @@ snapshots:
       - vite-plugin-solid
       - webpack
 
-  '@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
+  '@tanstack/react-start@1.169.4(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
     dependencies:
       '@tanstack/react-router': 1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-start-client': 1.168.44(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/react-start-rsc': 0.1.65(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+      '@tanstack/react-start-rsc': 0.1.65(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@vitejs/plugin-rsc@0.5.39(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       '@tanstack/react-start-server': 1.167.52(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/router-utils': 1.162.4
       '@tanstack/start-client-core': 1.170.39
-      '@tanstack/start-plugin-core': 1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
+      '@tanstack/start-plugin-core': 1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
       '@tanstack/start-server-core': 1.169.45
       pathe: 2.0.3
       react: 19.3.1
@@ -27721,44 +27739,6 @@ snapshots:
       - webpack
 
   '@tanstack/start-plugin-core@1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
-    dependencies:
-      '@babel/code-frame': 7.29.7
-      '@babel/core': 7.29.7
-      '@babel/types': 7.29.11
-      '@jridgewell/remapping': 2.3.5
-      '@tanstack/router-core': 1.171.39
-      '@tanstack/router-generator': 1.167.46
-      '@tanstack/router-plugin': 1.168.48(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))
-      '@tanstack/router-utils': 1.162.4
-      '@tanstack/start-server-core': 1.169.45
-      exsolve: 1.1.3
-      lightningcss: 1.33.0
-      pathe: 2.0.3
-      picomatch: 4.0.7
-      seroval: 1.7.2
-      source-map: 0.7.6
-      srvx: 1.0.8
-      tinyglobby: 0.2.17
-      ufo: 1.6.4
-      vitefu: 1.1.3(vite@8.3.5)
-      xmlbuilder2: 4.0.3
-      zod: 4.6.7
-    optionalDependencies:
-      vite: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
-    transitivePeerDependencies:
-      - '@farmfe/core'
-      - '@rspack/core'
-      - '@tanstack/react-router'
-      - bun-types-no-globals
-      - esbuild
-      - rolldown
-      - rollup
-      - supports-color
-      - unloader
-      - vite-plugin-solid
-      - webpack
-
-  '@tanstack/start-plugin-core@1.171.55(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(vite-plugin-solid@2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5))(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2))':
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.29.7
@@ -31706,6 +31686,17 @@ snapshots:
       effect: 4.1.5
       h3: 1.15.11
       next: 16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0)
+      ofetch: 1.5.1
+      react: 19.3.1
+      vite: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  evlog@2.37.1(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(express@5.2.1)(h3@1.15.11)(hono@4.13.14)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5):
+    optionalDependencies:
+      '@tanstack/start-client-core': 1.170.39
+      effect: 4.1.5
+      express: 5.2.1
+      h3: 1.15.11
+      hono: 4.13.14
       ofetch: 1.5.1
       react: 19.3.1
       vite: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)

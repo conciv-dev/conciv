@@ -631,6 +631,7 @@
     ".conciv",
     "**/*.gen.ts",
     "**/*.gen.tsx",
+    "apps/site/src/components/fumadocs",
     "**/test-results",
     "packages/oxlint-plugin/test/fixtures/test-file-budget",
     "e2e/solid-start/src",
