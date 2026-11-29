@@ -12,7 +12,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/fumadocs/layouts/notebook/slots/sidebar'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {
   isLinkItemActive,
   LinkItem,

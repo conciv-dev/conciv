@@ -3,7 +3,7 @@ import {Button} from '@/components/ui/button'
 import SunIcon from '@/components/ui/sun-icon'
 import MoonIcon from '@/components/ui/moon-icon'
 import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {useSound} from '@/lib/sounds'
 
 export function ThemeToggle({className}: {className?: string}) {

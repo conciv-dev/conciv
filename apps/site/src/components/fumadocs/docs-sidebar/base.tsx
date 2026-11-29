@@ -14,7 +14,7 @@ import {
 import Link, {type LinkProps} from 'fumadocs-core/link'
 import {useOnChange} from 'fumadocs-core/utils/use-on-change'
 import {flushSync} from 'react-dom'
-import {cn} from '../../../lib/utils'
+import {cn} from 'cn'
 import {useHotKey} from '../lib/hotkey'
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from '@/components/ui/collapsible'
 import {ScrollArea} from '@/components/ui/scroll-area'

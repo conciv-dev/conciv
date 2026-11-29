@@ -1,5 +1,5 @@
 import * as Base from '../../../docs-sidebar/base'
-import {cn} from '../../../../../lib/utils'
+import {cn} from 'cn'
 import {type ComponentProps, createElement, type FC, type ReactNode, useRef} from 'react'
 import {cva} from 'class-variance-authority'
 import {createPageTreeRenderer, type SidebarPageTreeComponents} from '../../../docs-sidebar/page-tree'

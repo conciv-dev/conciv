@@ -1,6 +1,6 @@
 import * as Primitive from 'fumadocs-core/toc'
 import {type ComponentProps, useCallback, useMemo} from 'react'
-import {cn} from '../../../lib/utils'
+import {cn} from 'cn'
 import {useTOCItems} from './index'
 import {useTranslations} from '@fuma-translate/react'
 

@@ -1,7 +1,7 @@
 import {ChevronDown, Languages, Sidebar as SidebarIcon} from 'lucide-react'
 import {Fragment, type HTMLAttributes, type PointerEvent, useMemo, useRef, useState, type ComponentProps} from 'react'
 import {buttonVariants} from '@/components/ui/button'
-import {cn} from '../../../../../lib/utils'
+import {cn} from 'cn'
 import {LinkItem, type LinkItemType, type MenuItemType} from 'fumadocs-ui/layouts/shared'
 import {useNotebookLayout} from 'fumadocs-ui/layouts/notebook'
 import {type LayoutTab, isLayoutTabActive} from 'fumadocs-ui/layouts/shared'

@@ -1,7 +1,7 @@
 import {FileText, MessagesSquare, SquarePen} from 'lucide-react'
 import {MarkdownCopyButton, ViewOptionsPopover} from 'fumadocs-ui/layouts/notebook/page'
 import {SITE} from '@/lib/site-urls'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 const rowClass =
   'inline-flex items-center gap-2.5 py-1.5 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground [&_svg]:size-4 [&_svg]:shrink-0'

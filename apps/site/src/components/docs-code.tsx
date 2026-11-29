@@ -8,7 +8,7 @@ import {
 } from 'fumadocs-ui/components/codeblock'
 import {TabsTrigger} from 'fumadocs-ui/components/ui/tabs'
 import {PopupContent as TwoslashPopupContent, PopupTrigger as TwoslashPopupTrigger} from 'fumadocs-twoslash/ui'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import {ClipboardCopyButton} from './clipboard-copy-button'
 import {SlidingTabs} from './docs-tabs'
 

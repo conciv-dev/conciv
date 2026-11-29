@@ -3,7 +3,7 @@ import * as TocClerk from '../../../../toc/clerk'
 import * as TocBlock from '../../../../toc/block'
 import * as Base from '../../../../toc'
 import {useTranslations} from '@fuma-translate/react'
-import {cn} from '../../../../../../lib/utils'
+import {cn} from 'cn'
 import {ChevronDown, Text} from 'lucide-react'
 import {
   createContext,

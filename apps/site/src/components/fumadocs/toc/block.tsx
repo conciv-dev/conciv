@@ -1,6 +1,6 @@
 import * as Primitive from 'fumadocs-core/toc'
 import {type ComponentProps, useCallback} from 'react'
-import {cn} from '../../../lib/utils'
+import {cn} from 'cn'
 
 export {TOCEmpty} from './default'
 

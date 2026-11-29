@@ -1,6 +1,6 @@
 import * as Primitive from 'fumadocs-core/toc'
 import {type ComponentProps, createContext, use, useRef} from 'react'
-import {cn} from '../../../lib/utils'
+import {cn} from 'cn'
 import {mergeRefs} from '../lib/merge-refs'
 
 const TOCContext = createContext<Primitive.TOCItemType[]>([])

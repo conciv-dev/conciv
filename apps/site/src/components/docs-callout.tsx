@@ -1,6 +1,6 @@
 import type {ComponentProps} from 'react'
 import {Callout as FumadocsCallout} from 'fumadocs-ui/components/callout'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 const tipColor: Record<'--callout-color', string> = {'--callout-color': 'var(--color-fd-success)'}
 
