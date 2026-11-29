@@ -1,3 +1,5 @@
+'use client'
+
 import {Pause, Play, RotateCcw, type LucideIcon} from 'lucide-react'
 import {Fragment, type ReactNode} from 'react'
 import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'

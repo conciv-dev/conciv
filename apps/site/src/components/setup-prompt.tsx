@@ -1,3 +1,5 @@
+'use client'
+
 import {ChevronDown, SquareTerminal} from 'lucide-react'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'

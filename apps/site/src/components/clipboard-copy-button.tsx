@@ -1,3 +1,5 @@
+'use client'
+
 import {useRef, useState} from 'react'
 import {Check, TriangleAlert} from 'lucide-react'
 import CopyIcon from '@/components/ui/copy-icon'

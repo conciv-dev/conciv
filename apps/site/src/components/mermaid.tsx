@@ -1,3 +1,5 @@
+'use client'
+
 import {Suspense, lazy, useCallback, useState} from 'react'
 import {ClientOnly} from '@tanstack/react-router'
 
