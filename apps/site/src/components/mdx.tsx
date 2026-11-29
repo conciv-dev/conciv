@@ -1,22 +1,14 @@
 import defaultMdxComponents from 'fumadocs-ui/mdx'
-import * as TabsComponents from 'fumadocs-ui/components/tabs'
 import * as FilesComponents from 'fumadocs-ui/components/files'
 import * as Twoslash from 'fumadocs-twoslash/ui'
 import {Step, Steps} from 'fumadocs-ui/components/steps'
 import {TypeTable} from 'fumadocs-ui/components/type-table'
 import {Accordion, Accordions} from 'fumadocs-ui/components/accordion'
 import {ImageZoom} from 'fumadocs-ui/components/image-zoom'
-import {Callout} from './docs-callout'
-import {Tab, Tabs} from './docs-tabs'
-import {
-  CodeBlockPre,
-  CodeBlockTab,
-  CodeBlockTabs,
-  CodeBlockTabsList,
-  CodeBlockTabsTrigger,
-  PopupContent,
-  PopupTrigger,
-} from './docs-code'
+import {Callout} from './fumadocs/callout'
+import {Tab, Tabs} from './fumadocs/tabs'
+import {CodeBlockTab, CodeBlockTabs, CodeBlockTabsList, CodeBlockTabsTrigger} from './fumadocs/codeblock'
+import {CodeBlockPre, PopupContent, PopupTrigger} from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
 import {ConfigOptions, TestRunnerOptions} from './config-options'
@@ -32,7 +24,6 @@ import type {MDXComponents} from 'mdx/types'
 function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
-    ...TabsComponents,
     Tabs,
     Tab,
     ...FilesComponents,

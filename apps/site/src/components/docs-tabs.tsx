@@ -1,6 +1,4 @@
-import type {ComponentProps, MouseEvent, ReactNode} from 'react'
-import {Tab as FumadocsTab, Tabs as FumadocsTabs} from 'fumadocs-ui/components/tabs'
-import {cn} from 'cn'
+import type {MouseEvent, ReactNode} from 'react'
 
 function placeIndicator(list: HTMLElement) {
   const active = list.querySelector<HTMLElement>(':scope > [role="tab"][data-state="active"]')
@@ -41,29 +39,5 @@ export function SlidingTabs({children}: {children: ReactNode}) {
     <div className="contents" data-sliding-tabs="" ref={watchTabs} onMouseDownCapture={focusWithoutRing}>
       {children}
     </div>
-  )
-}
-
-export function Tabs(props: ComponentProps<typeof FumadocsTabs>) {
-  return (
-    <SlidingTabs>
-      <FumadocsTabs
-        {...props}
-        className={cn(
-          'grid grid-cols-1 [&>[role=tabpanel]]:col-start-1 [&>[role=tabpanel]]:row-start-2',
-          props.className,
-        )}
-      />
-    </SlidingTabs>
-  )
-}
-
-export function Tab(props: ComponentProps<typeof FumadocsTab>) {
-  return (
-    <FumadocsTab
-      forceMount
-      {...props}
-      className={cn('data-[state=inactive]:block data-[state=inactive]:invisible', props.className)}
-    />
   )
 }
