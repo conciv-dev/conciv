@@ -114,6 +114,18 @@ function replySteps(turn: Turn, index: number): PlaygroundStep[] {
   })
 }
 
+export function startProgress(script: PlaygroundScript): PlaygroundProgress {
+  return {
+    turn: 1,
+    turns: script.turns.length,
+    step: -1,
+    steps: playgroundSteps(script).length,
+    pageChanges: 0,
+    queued: 0,
+    ended: false,
+  }
+}
+
 export function playgroundSteps(script: PlaygroundScript): readonly PlaygroundStep[] {
   return script.turns.flatMap((turn, index): PlaygroundStep[] => [
     {kind: 'prompt', turn: index, label: 'You ask'},

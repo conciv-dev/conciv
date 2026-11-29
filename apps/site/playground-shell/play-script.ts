@@ -21,6 +21,7 @@ import {
   type PlaygroundScript,
   type PlaygroundStep,
   type PluginEvent,
+  startProgress,
   type Reply,
   type ToolReply,
   type Turn,
@@ -198,14 +199,14 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const scriptSteps: readonly PlaygroundStep[] = playgroundSteps(options.script)
   const stepAt = (turn: number, reply?: number): number =>
     scriptSteps.findIndex((candidate) => candidate.turn === turn && candidate.reply === reply)
-  const reported = {turn: 0, step: -1, ended: false, pageChanges: 0, queued: 0}
+  const start = startProgress(options.script)
+  const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
     options.onProgress({
+      ...start,
       turn: turn + 1,
-      turns: turns.length,
       step,
-      steps: scriptSteps.length,
       pageChanges: reported.pageChanges,
       queued: reported.queued,
       ended,
@@ -407,7 +408,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     await performSteps(turn.after)
   }
   const playTurns = async (): Promise<void> => {
-    report(0, -1)
+    report(0, start.step)
     for (const [index, turn] of turns.entries()) await playTurn(turn, index)
     await waitFor(finished.at(-1)?.promise)
     if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)

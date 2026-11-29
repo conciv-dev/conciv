@@ -11,7 +11,7 @@ import {
 
 export type StatRun = {
   readonly script: PlaygroundScript
-  readonly progress: PlaygroundProgress | undefined
+  readonly progress: PlaygroundProgress
   readonly seconds: number
 }
 
@@ -26,15 +26,15 @@ const TestSummary = z.object({summary: z.object({passed: z.number(), failed: z.n
 const ConsoleEntries = z.object({entries: z.array(z.object({level: z.string()}))})
 
 function reached({progress}: StatRun, index: number): boolean {
-  return progress !== undefined && (progress.ended || index <= progress.step)
+  return progress.ended || index <= progress.step
 }
 
 function finished({progress}: StatRun, index: number): boolean {
-  return progress !== undefined && (progress.ended || index < progress.step)
+  return progress.ended || index < progress.step
 }
 
 function turnPassed({progress}: StatRun, turn: number): boolean {
-  return progress !== undefined && (progress.ended || progress.turn - 1 > turn)
+  return progress.ended || progress.turn - 1 > turn
 }
 
 function toolSteps(script: PlaygroundScript): readonly {readonly index: number; readonly tool: ToolReply}[] {
@@ -92,22 +92,22 @@ function readPointedAt(run: StatRun): string {
 const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
   turn: {
     label: 'Turn',
-    read: ({script, progress}) => ({
-      text: String(progress === undefined || progress.step < 0 ? 0 : progress.turn),
+    read: ({progress}) => ({
+      text: String(progress.turn),
       tone: 'count',
-      total: script.turns.length,
+      total: progress.turns,
     }),
   },
   step: {
     label: 'Step',
     read: ({script, progress}) => {
       const steps = playgroundSteps(script)
-      const current = progress === undefined ? undefined : steps[progress.ended ? steps.length - 1 : progress.step]
+      const current = steps[progress.ended ? steps.length - 1 : progress.step]
       return {text: current?.label ?? '—', tone: 'step'}
     },
   },
   tools: {label: 'Tools called', read: (run) => countToolsWithTotal(run, () => true)},
-  pageChanges: {label: 'Page changes', read: ({progress}) => count(progress?.pageChanges ?? 0, 'pass')},
+  pageChanges: {label: 'Page changes', read: ({progress}) => count(progress.pageChanges, 'pass')},
   time: {
     label: 'Time',
     read: ({seconds}) => ({
@@ -116,7 +116,7 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
     }),
   },
   pointedAt: {label: 'Pointed at', read: (run) => ({text: readPointedAt(run), tone: 'step'})},
-  queued: {label: 'Queued', read: ({progress}) => count(progress?.queued ?? 0)},
+  queued: {label: 'Queued', read: ({progress}) => count(progress.queued)},
   asked: {label: 'Asked', read: (run) => count(countTools(run, (tool) => tool.ask !== undefined))},
   allowedOnce: {
     label: 'Allowed once',

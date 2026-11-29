@@ -23,8 +23,8 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({paused, progress}: RunsState): string {
-  if (progress === undefined) return 'Ready'
+function describeProgress({paused, progress, started}: RunsState): string {
+  if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
 }
@@ -80,10 +80,10 @@ function readFrame(script: PlaygroundScriptId, state: RunsState) {
   const {progress} = state
   return {
     status: describeProgress(state),
-    done: progress?.ended === true,
-    playing: progress !== undefined && !progress.ended && !state.paused,
-    started: progress !== undefined,
-    counter: progress === undefined ? undefined : {label: 'Turn', current: progress.turn, total: progress.turns},
+    done: progress.ended,
+    playing: state.started && !progress.ended && !state.paused,
+    started: state.started,
+    counter: {label: 'Turn', current: progress.turn, total: progress.turns},
     stats: readPlaygroundStats({script: playgroundScripts[script], progress, seconds: state.seconds}),
   }
 }
@@ -95,7 +95,7 @@ function frameClass(index: number, fading: boolean): string {
 
 export function Playground(props: {page: string; script: string}) {
   const {page, script} = readPlayground(props.page, props.script)
-  const [runs] = useState(createPlaygroundRuns)
+  const [runs] = useState(() => createPlaygroundRuns(playgroundScripts[script]))
   const state = useSyncExternalStore(runs.subscribe, runs.read, runs.read)
   const view = readFrame(script, state)
   const title = playgroundScripts[script].title

@@ -1,4 +1,4 @@
-import type {PlaygroundProgress} from '@/playground/script'
+import {startProgress, type PlaygroundProgress, type PlaygroundScript} from '@/playground/script'
 import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
 import {followPlayground, tellPlayground} from './follow-playground'
 
@@ -9,19 +9,11 @@ type Frame = {readonly id: number; readonly ready: boolean}
 export type RunsState = {
   readonly frames: readonly Frame[]
   readonly fading: boolean
-  readonly progress: PlaygroundProgress | undefined
+  readonly progress: PlaygroundProgress
+  readonly started: boolean
   readonly paused: boolean
   readonly speed: PlaygroundSpeed
   readonly seconds: number
-}
-
-const INITIAL: RunsState = {
-  frames: [{id: 1, ready: false}],
-  fading: false,
-  progress: undefined,
-  paused: false,
-  speed: 1,
-  seconds: 0,
 }
 
 const CLOCK_TICK = 250
@@ -36,8 +28,17 @@ type Hold = {
   done: boolean
 }
 
-export function createPlaygroundRuns() {
-  let state = INITIAL
+export function createPlaygroundRuns(script: PlaygroundScript) {
+  const startValues = startProgress(script)
+  let state: RunsState = {
+    frames: [{id: 1, ready: false}],
+    fading: false,
+    progress: startValues,
+    started: false,
+    paused: false,
+    speed: 1,
+    seconds: 0,
+  }
   let lastId = 1
   let visible = false
   let started = false
@@ -93,6 +94,7 @@ export function createPlaygroundRuns() {
     started = true
     resetClock()
     runClock()
+    set({started: true})
     tell(id, {command: 'start', speed: state.speed})
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) mountNext()
   }
@@ -100,7 +102,7 @@ export function createPlaygroundRuns() {
     const next = upcoming()
     if (held() || state.fading || next?.ready !== true || !hold.done) return
     resetClock()
-    set({fading: true, progress: undefined})
+    set({fading: true, progress: startValues})
   }
   const runHold = (): void => {
     if (!hold.armed || hold.done || hold.timer !== undefined) return
@@ -194,7 +196,7 @@ export function createPlaygroundRuns() {
       return
     }
     tell(current()?.id, {command: 'resume'})
-    if (state.progress !== undefined && !state.progress.ended) runClock()
+    if (state.started && !state.progress.ended) runClock()
     if (waitingStart !== undefined) start(waitingStart)
     runHold()
     swap()
