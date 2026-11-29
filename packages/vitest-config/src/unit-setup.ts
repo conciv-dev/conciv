@@ -5,6 +5,7 @@ declare module 'vitest' {
   export interface ProvidedContext {
     concivPollTimeoutMs: number
     concivViewport: {width: number; height: number}
+    concivTraceFailures: boolean
   }
 }
 

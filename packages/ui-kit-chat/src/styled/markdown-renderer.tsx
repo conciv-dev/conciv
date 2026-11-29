@@ -187,8 +187,12 @@ function parseDiagram(svg: string): Node[] {
   return Array.from(parsed.childNodes, (node) => document.importNode(node, true))
 }
 
+function loadMermaid() {
+  return import('mermaid')
+}
+
 async function renderDiagram(id: string, source: string, style: DiagramStyle): Promise<string> {
-  const {default: mermaid} = await import('mermaid')
+  const {default: mermaid} = await loadMermaid()
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
@@ -476,7 +480,9 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   const streaming = () => props.streaming === true
   const fenceFallback = (language: string): FencedView['fallback'] => {
     if (language !== 'mermaid') return sharedFenceView(language)
-    return streaming() ? undefined : MermaidDiagram
+    if (!streaming()) return MermaidDiagram
+    void loadMermaid().catch(() => undefined)
+    return undefined
   }
   const highlightCode: HighlightCode = (_code, lang) => {
     const language = fenceLanguage(lang)

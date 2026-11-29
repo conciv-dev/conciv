@@ -191,8 +191,9 @@ export function createSessions(
         return page(byNewest([...concivHits, ...pastHits]), input.cursor, input.limit)
       },
       changes: async function* (_input: unknown, call: Call) {
+        const later = changes.read(call.signal)
         yield {version: version.current}
-        yield* changes.read(call.signal)
+        yield* later
       },
       get: ({sessionId}: {sessionId: string}) => found(sessionId),
       preview: (input: {before: string | null; limit: number} & ({sessionId: string} | {nativeId: string})) => {

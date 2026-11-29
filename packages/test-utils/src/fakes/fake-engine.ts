@@ -128,13 +128,8 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     event: {
       subscribe: async function* (_input, call) {
         const live = events.read(call.signal)
-        const first = live.next()
-        try {
-          yield {id: crypto.randomUUID(), type: 'server.connected', data: {}}
-          for (let next = await first; next.done !== true; next = await live.next()) yield next.value
-        } finally {
-          void live.return(undefined)
-        }
+        yield {id: crypto.randomUUID(), type: 'server.connected', data: {}}
+        yield* live
       },
     },
   }
