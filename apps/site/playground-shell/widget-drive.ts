@@ -80,18 +80,18 @@ function matchNode(nodes: readonly SemanticNode[], role: string, label: string):
   return nodes.find((node) => node.role === role && node.label === label && node.disabled !== true)
 }
 
-export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>): Drive {
+export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>, stopping: AbortSignal): Drive {
   const pending = new Map<string, (outcome: WidgetOutcome) => void>()
-  const ask = async (request: WidgetRequest, signal: AbortSignal): Promise<unknown> => {
+  const ask = async (request: WidgetRequest, signal: AbortSignal, answering = signal): Promise<unknown> => {
     await Promise.race([listening, aborted(signal)])
     if (signal.aborted) stopped(signal)
     const requestId = crypto.randomUUID()
     const answered = Promise.withResolvers<WidgetOutcome | undefined>()
     pending.set(requestId, answered.resolve)
     emit(CALL, {requestId, request})
-    const outcome = await Promise.race([answered.promise, aborted(signal).then(() => undefined)])
+    const outcome = await Promise.race([answered.promise, aborted(answering).then(() => undefined)])
     pending.delete(requestId)
-    if (outcome === undefined) return stopped(signal)
+    if (outcome === undefined) return stopped(answering)
     if (outcome.type === 'failure') throw new Error(outcome.message)
     return outcome.value
   }
@@ -116,7 +116,7 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>)
       node.instance === undefined
         ? {id: node.id, element: node.element}
         : {id: node.id, instance: node.instance, element: node.element}
-    await ask({type: 'ui.click', target: node.element, x: 0, y: 0, semantic}, signal)
+    await ask({type: 'ui.click', target: node.element, x: 0, y: 0, semantic}, signal, stopping)
   }
   const send = async (text: string, signal: AbortSignal): Promise<void> => {
     const node = await find('textbox', COMPOSER, signal)

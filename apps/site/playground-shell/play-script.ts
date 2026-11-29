@@ -224,7 +224,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const pace = createPace(options.reducedMotion, hold)
   const sharedStream = Promise.withResolvers<void>()
   const ready = Promise.all([options.driveStarted, sharedStream.promise]).then(() => undefined)
-  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready)
+  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal)
   const state: {steps: Step[]; current: Step | undefined; gated: boolean; run: AbortSignal} = {
     steps: [],
     current: undefined,
