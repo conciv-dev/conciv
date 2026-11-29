@@ -36,16 +36,16 @@ export type TextReply = {readonly kind: 'text'; readonly text: string}
 
 export type Reply = TextReply | {readonly kind: 'thinking'; readonly text: string} | ToolReply
 
-export type UiStep =
-  | {readonly kind: 'click'; readonly role: string; readonly label: string}
-  | {readonly kind: 'point'; readonly role: string; readonly label: string}
+export type PanelTabTarget = {readonly plugin: PlaygroundPluginId; readonly panel: string}
+
+export type GrabTarget = {readonly role: 'heading' | 'button' | 'link'; readonly label: string}
 
 export type Turn = {
   readonly prompt: string
   readonly queued?: boolean
-  readonly before?: readonly UiStep[]
+  readonly grab?: GrabTarget
   readonly replies: readonly [...Reply[], TextReply]
-  readonly after?: readonly UiStep[]
+  readonly openTab?: PanelTabTarget
 }
 
 export type PlaygroundProgress = {

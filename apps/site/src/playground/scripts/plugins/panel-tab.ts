@@ -9,7 +9,7 @@ export default {
     {
       prompt: 'Where do I find the shelf?',
       replies: [{kind: 'text', text: 'Your plugin added a **Shelf** tab to the pane. Here it is.'}],
-      after: [{kind: 'click', role: 'tab', label: 'Shelf'}],
+      openTab: {plugin: 'shelf', panel: 'shelf'},
     },
   ],
 } satisfies PlaygroundScript

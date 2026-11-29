@@ -1,6 +1,9 @@
 import {createORPCClient, type ClientLink} from '@orpc/client'
 import {z} from 'zod'
 import type {EngineClient, EngineConnection, RpcClientContext} from '@conciv/client'
+import {approvalRequestedEvent} from '@conciv/types/chat-event-types'
+import type {NoteComment} from '@conciv/types/chat-message-types'
+import type {PermissionReply} from '@conciv/types/chat-types'
 import {
   createFakeEngine,
   FakeLLM,
@@ -19,14 +22,15 @@ import {
   type PlaygroundProgress,
   type PlaygroundScript,
   type PlaygroundStep,
+  type PermissionAnswer,
   type PluginEvent,
   type Reply,
   type ToolReply,
+  type GrabTarget,
+  type PanelTabTarget,
   type Turn,
-  type UiStep,
 } from '../script'
-import {createDrive, type Drive} from './widget-drive'
-import {aborted, createHold, createPace, type Pace} from './pace'
+import {aborted, createHold, createPace} from './pace'
 
 export type PlaygroundRpc = {
   readonly id: string
@@ -42,7 +46,8 @@ export type PlaygroundEngineOptions = {
   readonly bundles: readonly FakeBundle[]
   readonly rpc: readonly PlaygroundRpc[]
   readonly version: string
-  readonly widgetRoot: Promise<ShadowRoot>
+  readonly openTab: (sessionId: string, tab: PanelTabTarget) => void
+  readonly grab: (target: GrabTarget) => Promise<NoteComment>
 }
 
 export type PlaygroundEngine = {
@@ -68,7 +73,11 @@ const HARNESS_ID = 'playground'
 
 const TOKENS_PER_SECOND = 25
 
-const GRABBED = 'Open grabbed element'
+const PERMISSION_REPLIES: Readonly<Record<PermissionAnswer, PermissionReply>> = {
+  'Allow once': 'once',
+  'Allow always': 'always',
+  Deny: 'reject',
+}
 
 const UNSCRIPTED: Turn = {
   prompt: '',
@@ -168,15 +177,6 @@ function sharedEvents(input: unknown, output: unknown, ready: () => void): unkno
   return announce(stream.data, ready)
 }
 
-async function performStep(drive: Drive, pace: Pace, step: UiStep, signal: AbortSignal): Promise<void> {
-  if (step.kind === 'click') return drive.click(step.role, step.label, signal)
-  drive.hover(step.role, step.label)
-  await pace.beat(signal)
-  if (signal.aborted) return
-  drive.press(step.role, step.label)
-  await drive.shown('button', GRABBED, signal)
-}
-
 export function createPlaygroundEngine(options: PlaygroundEngineOptions): PlaygroundEngine {
   const director = new AbortController()
   const {signal} = director
@@ -190,16 +190,23 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
   const sharedStream = Promise.withResolvers<void>()
-  const ready = Promise.all([options.widgetRoot, sharedStream.promise]).then(() => undefined)
-  const drive = createDrive(options.widgetRoot)
-  const state: {steps: Step[]; current: Step | undefined; gated: boolean; run: AbortSignal} = {
+  const ready = sharedStream.promise
+  const sessionId = `ses_${crypto.randomUUID().replaceAll('-', '')}`
+  const state: {
+    steps: Step[]
+    current: Step | undefined
+    gated: boolean
+    run: AbortSignal
+    answer: PermissionAnswer | undefined
+  } = {
     steps: [],
     current: undefined,
     gated: false,
     run: signal,
+    answer: undefined,
   }
   const engine = createFakeEngine({
-    sessions: [{id: `ses_${crypto.randomUUID().replaceAll('-', '')}`, title: labels.session}],
+    sessions: [{id: sessionId, title: labels.session}],
     harnesses: [harness(labels)],
     bundles: options.bundles,
     plugins: Object.fromEntries(options.rpc.map((provider) => [provider.id, provider.methods] as const)),
@@ -256,14 +263,6 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       const made = step(reply, position === turn.replies.length - 1)
       return at < 0 || index === undefined ? made : {...made, turn: index, at}
     })
-  const answer = (label: Ask['answer'], run: AbortSignal): void => {
-    pace
-      .beat(run)
-      .then(() => drive.click('button', label, run))
-      .catch((error: unknown) => {
-        if (!run.aborted) console.error('[playground] the scripted answer could not be clicked', error)
-      })
-  }
   const arm = (): void => {
     if (state.gated) return
     state.gated = true
@@ -279,7 +278,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       engine.reply(next.reply)
       if (state.steps.length > 0) arm()
       gate.release()
-      if (next.answer !== undefined) answer(next.answer, state.run)
+      if (next.answer !== undefined) state.answer = next.answer
     })
   }
   const finished = turns.map(() => Promise.withResolvers<void>())
@@ -322,27 +321,55 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       return route === 'event.subscribe' ? sharedEvents(input, output, sharedStream.resolve) : output
     },
   }
-  const performSteps = async (uiSteps: readonly UiStep[] | undefined): Promise<void> => {
-    for (const uiStep of uiSteps ?? []) {
-      await pace.beat(signal)
-      if (signal.aborted) return
-      await performStep(drive, pace, uiStep, signal)
-    }
-  }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])
+  const answerAsks = async (): Promise<void> => {
+    const events = await client.chat.events({sessionId}, {signal})
+    for await (const event of events) {
+      const asked = approvalRequestedEvent.parse(event)
+      const answer = state.answer
+      if (asked === null || answer === undefined) continue
+      state.answer = undefined
+      await pace.beat(signal)
+      if (signal.aborted) return
+      await client.chat.permissionDecision({approvalId: asked.approvalId, reply: PERMISSION_REPLIES[answer]})
+    }
+  }
+  const prompt = async (turn: Turn, index: number): Promise<void> => {
+    const position = unplayed.indexOf(index)
+    if (position >= 0) unplayed.splice(position, 1)
+    const comments = turn.grab === undefined ? [] : [await options.grab(turn.grab)]
+    const run = new AbortController()
+    state.run = AbortSignal.any([signal, run.signal])
+    state.steps = steps(turn, index)
+    report(index, stepAt(index))
+    arm()
+    engine
+      .synthetic(sessionId, {text: turn.prompt, metadata: {displayText: turn.prompt, comments, attachments: []}})
+      .catch((error: unknown) => {
+        if (!signal.aborted) console.error('[playground] the scripted prompt did not run', error)
+      })
+      .finally(() => {
+        run.abort()
+        finished[index]?.resolve()
+      })
+  }
   const playTurn = async (turn: Turn, index: number): Promise<void> => {
-    await performSteps(turn.before)
-    if (turn.queued !== true) await waitFor(finished[index - 1]?.promise)
+    await waitFor(finished[index - 1]?.promise)
     if (signal.aborted) return
     await pace.beat(signal)
     if (signal.aborted) return
-    await drive.send(turn.prompt, signal)
-    if (turn.after !== undefined) await waitFor(finished[index]?.promise)
-    await performSteps(turn.after)
+    await prompt(turn, index)
+    if (turn.openTab === undefined) return
+    await waitFor(finished[index]?.promise)
+    await pace.beat(signal)
+    if (!signal.aborted) options.openTab(sessionId, turn.openTab)
   }
   const playTurns = async (): Promise<void> => {
     report(0, -1)
+    answerAsks().catch((error: unknown) => {
+      if (!signal.aborted) console.error('[playground] the scripted answers stopped', error)
+    })
     for (const [index, turn] of turns.entries()) await playTurn(turn, index)
     await waitFor(finished.at(-1)?.promise)
     if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)

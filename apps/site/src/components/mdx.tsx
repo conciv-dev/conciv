@@ -19,6 +19,7 @@ import {
 } from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
+import {InlinePlayground} from './inline-playground'
 import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
 import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
@@ -53,6 +54,7 @@ function getMDXComponents(components?: MDXComponents) {
     ImageZoom,
     Mermaid,
     Playground,
+    InlinePlayground,
     ConfigOptions,
     TestRunnerOptions,
     CliCommands,

@@ -55,7 +55,7 @@ export default {
           text: 'Two tests pass and one fails: **the counter starts at zero** expects 0 but the page starts at 5. Open the **Tests** tab to see the run.',
         },
       ],
-      after: [{kind: 'click', role: 'tab', label: 'Tests'}],
+      openTab: {plugin: 'test-runner', panel: 'tests'},
     },
   ],
 } satisfies PlaygroundScript

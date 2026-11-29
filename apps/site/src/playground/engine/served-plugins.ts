@@ -1,7 +1,7 @@
 import type {z} from 'zod'
 import {TestRunner} from '@conciv/plugin-test-runner/rpc'
 import testRunnerCode from '@conciv/plugin-test-runner/plugin-experimental?raw'
-import {Definition as Page} from '@conciv/plugin-page/rpc'
+import {Definition as Page, GrabId, type StoredGrab} from '@conciv/plugin-page/rpc'
 import type {FakeBundle} from '@internal/test-utils'
 import type {PlaygroundRpc} from './play-script'
 
@@ -10,8 +10,6 @@ type RunResult = z.input<(typeof TestRunner)['methods']['run']['output']>
 type CurrentRun = z.input<(typeof TestRunner)['methods']['current']['output']>
 
 type TestEvent = NonNullable<CurrentRun['events']>[number]
-
-type StoredGrab = z.output<(typeof Page)['methods']['grabs.save']['input']>['grab']
 
 const NO_RUN: RunResult = {summary: {passed: 0, failed: 0, skipped: 0, durationMs: 0}, failures: [], tests: []}
 
@@ -60,18 +58,22 @@ export function createTestRunnerRpc(): PlaygroundRpc {
   }
 }
 
-export function createPageRpc(): PlaygroundRpc {
+export type PageRpc = PlaygroundRpc & {readonly save: (grab: StoredGrab) => GrabId}
+
+export function createPageRpc(): PageRpc {
   const grabs = new Map<string, StoredGrab>()
   const SaveInput = Page.methods['grabs.save'].input
   const GetInput = Page.methods['grabs.get'].input
+  const save = (grab: StoredGrab): GrabId => {
+    const id = GrabId.parse(`grab_${crypto.randomUUID()}`)
+    grabs.set(id, grab)
+    return id
+  }
   return {
     id: Page.id,
+    save,
     methods: {
-      'grabs.save': (input) => {
-        const id = `grab_${crypto.randomUUID()}`
-        grabs.set(id, SaveInput.parse(input).grab)
-        return {id}
-      },
+      'grabs.save': (input) => ({id: save(SaveInput.parse(input).grab)}),
       'grabs.get': (input) => grabs.get(GetInput.parse(input).id) ?? null,
       'captures.list': () => ({captures: [], cssBundles: {}}),
       symbolicate: () => null,

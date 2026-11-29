@@ -7,11 +7,7 @@ export default {
   plugins: [],
   turns: [
     {
-      before: [
-        {kind: 'click', role: 'button', label: 'More composer actions'},
-        {kind: 'click', role: 'menuitem', label: 'Select an element from the page'},
-        {kind: 'point', role: 'heading', label: 'Get started'},
-      ],
+      grab: {role: 'heading', label: 'Get started'},
       prompt: 'Make this heading say Welcome.',
       replies: [
         {
