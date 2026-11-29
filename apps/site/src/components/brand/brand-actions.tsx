@@ -1,4 +1,3 @@
-import {useEffect} from 'react'
 import {useMutation, type MutationStatus} from '@tanstack/react-query'
 import {Check, Copy, Download, TriangleAlert} from 'lucide-react'
 import {Button} from '@/components/ui/button'
@@ -29,17 +28,12 @@ async function copySvgSource(path: string) {
 
 export function CopySvgButton({path}: {path: string}) {
   const {mutate, reset, status} = useMutation({mutationFn: copySvgSource})
-
-  useEffect(() => {
-    if (status === 'idle' || status === 'pending') return
-    const revertTimer = setTimeout(reset, RESET_DELAY)
-    return () => clearTimeout(revertTimer)
-  }, [status, reset])
+  const copy = () => mutate(path, {onSettled: () => setTimeout(reset, RESET_DELAY)})
 
   const Icon = COPY_ICON[status]
 
   return (
-    <Button type="button" variant="secondary" size="sm" disabled={status === 'pending'} onClick={() => mutate(path)}>
+    <Button type="button" variant="secondary" size="sm" disabled={status === 'pending'} onClick={copy}>
       <Icon data-icon="inline-start" />
       {COPY_LABEL[status]}
     </Button>
