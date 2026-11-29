@@ -1,11 +1,20 @@
 import {FileText, MessagesSquare, SquarePen} from 'lucide-react'
 import {MarkdownCopyButton, ViewOptionsPopover} from 'fumadocs-ui/layouts/notebook/page'
 import {SITE} from '@/lib/site-urls'
+import {cn} from '@/lib/utils'
 
 const rowClass =
   'inline-flex items-center gap-2.5 py-1.5 text-sm text-fd-muted-foreground transition-colors hover:text-fd-foreground [&_svg]:size-4 [&_svg]:shrink-0'
 
-export function DocsPageActions({markdownUrl, githubUrl}: {markdownUrl: string; githubUrl: string}) {
+export function DocsPageActions({
+  markdownUrl,
+  githubUrl,
+  className,
+}: {
+  markdownUrl: string
+  githubUrl: string
+  className?: string
+}) {
   const prompt = `Read ${SITE}${markdownUrl}, I want to ask questions about it.`
   const links = [
     {label: 'View .md', href: markdownUrl, icon: <FileText />},
@@ -22,7 +31,7 @@ export function DocsPageActions({markdownUrl, githubUrl}: {markdownUrl: string; 
   ]
 
   return (
-    <div className="flex flex-col border-t pt-4">
+    <div className={cn('flex flex-col border-t pt-4', className)}>
       <a href={githubUrl} target="_blank" rel="noreferrer noopener" className={rowClass}>
         <SquarePen />
         Edit on GitHub

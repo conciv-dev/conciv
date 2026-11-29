@@ -1,5 +1,3 @@
-'use client'
-
 import * as Base from '../../../docs-sidebar/base'
 import {cn} from '../../../../../lib/utils'
 import {type ComponentProps, createElement, type FC, type ReactNode, useRef} from 'react'
@@ -18,8 +16,11 @@ const itemVariants = cva(
   {
     variants: {
       variant: {
-        link: 'transition-colors hover:bg-fd-accent/50 hover:text-fd-accent-foreground/80 hover:transition-none data-[active=true]:bg-fd-primary/10 data-[active=true]:text-fd-primary data-[active=true]:hover:transition-colors',
-        button: 'transition-colors hover:bg-fd-accent/50 hover:text-fd-accent-foreground/80 hover:transition-none',
+        link: 'py-1.5 transition-colors hover:transition-none data-[active=false]:hover:text-fd-foreground data-[active=true]:font-medium data-[active=true]:text-fd-primary data-[active=true]:hover:transition-colors max-md:py-0.75',
+        button: 'py-1.5 transition-colors hover:text-fd-foreground hover:transition-none max-md:py-0.75',
+      },
+      icon: {
+        true: 'gap-2.5 py-1 max-md:py-0.75',
       },
       highlight: {
         true: "data-[active=true]:before:content-[''] data-[active=true]:before:bg-fd-primary data-[active=true]:before:absolute data-[active=true]:before:w-px data-[active=true]:before:inset-y-2.5 data-[active=true]:before:inset-s-2.5",
@@ -87,7 +88,7 @@ function SidebarContent({ref: refProp, className, children, ...props}: Component
             data-hovered={collapsed && hovered}
             inert={collapsed && !hovered}
             className={cn(
-              'absolute flex flex-col w-full inset-s-0 inset-y-0 items-end text-sm duration-250 *:w-(--fd-sidebar-width)',
+              'absolute flex flex-col w-full inset-s-0 inset-y-0 items-end border-e text-sm duration-250 *:w-(--fd-sidebar-width)',
               navMode === 'auto' && 'bg-fd-card border-e',
               collapsed && [
                 'inset-y-2 rounded-xl bg-fd-card transition-transform border w-(--fd-sidebar-width)',
@@ -114,10 +115,10 @@ function SidebarContent({ref: refProp, className, children, ...props}: Component
 function SidebarDrawer({children, className, ...props}: ComponentProps<typeof Base.SidebarDrawerContent>) {
   return (
     <>
-      <Base.SidebarDrawerOverlay className="fixed z-40 inset-0 backdrop-blur-xs data-[state=open]:animate-fd-fade-in data-[state=closed]:animate-fd-fade-out" />
+      <Base.SidebarDrawerOverlay className="fixed z-40 inset-0 bg-fd-background/60 data-[state=open]:animate-fd-fade-in data-[state=closed]:animate-fd-fade-out" />
       <Base.SidebarDrawerContent
         className={cn(
-          'fixed text-[0.9375rem] flex flex-col shadow-lg border-s inset-e-0 inset-y-0 w-[85%] max-w-[380px] z-40 bg-fd-background data-[state=open]:animate-fd-sidebar-in data-[state=closed]:animate-fd-sidebar-out',
+          'fixed text-[0.9375rem] flex flex-col border-e inset-s-0 top-(--fd-docs-row-2) bottom-0 w-3/5 min-w-64 max-w-80 pb-[max(--spacing(4),env(safe-area-inset-bottom))] z-40 bg-fd-background [--fd-sidebar-drawer-offset:-100%] data-[state=open]:animate-fd-sidebar-in data-[state=closed]:animate-fd-sidebar-out',
           className,
         )}
         {...props}
@@ -158,7 +159,7 @@ function SidebarItem({className, style, children, ...props}: ComponentProps<type
 
   return (
     <Base.SidebarItem
-      className={cn(itemVariants({variant: 'link', highlight: depth >= 1}), className)}
+      className={cn(itemVariants({variant: 'link', icon: Boolean(props.icon), highlight: depth >= 1}), className)}
       style={{
         paddingInlineStart: getItemOffset(depth),
         ...style,

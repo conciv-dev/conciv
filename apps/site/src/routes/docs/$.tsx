@@ -1,5 +1,4 @@
 import {createFileRoute, notFound} from '@tanstack/react-router'
-import {cn} from '@/lib/utils'
 import {createServerFn} from '@tanstack/react-start'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
 import {useFumadocsLoader} from 'fumadocs-core/source/client'
@@ -73,13 +72,13 @@ const clientLoader = browserCollections.docs.createClientLoader({
         className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
           single: true,
-          footer: <DocsPageActions markdownUrl={markdownUrl} githubUrl={githubUrl} />,
-          container: {className: cn('pt-8', toc.length === 0 && emptyTocClass)},
-          list: {className: tocListClass},
-        }}
-        tableOfContentPopover={{
-          list: {className: tocListClass},
-          content: {className: 'pb-[max(--spacing(2),env(safe-area-inset-bottom))]'},
+          footer: (
+            <DocsPageActions
+              markdownUrl={markdownUrl}
+              githubUrl={githubUrl}
+              className={toc.length === 0 ? 'border-t-0' : undefined}
+            />
+          ),
         }}
       >
         <DocsTitle className="od-display text-5xl leading-tight font-extrabold max-sm:text-4xl">
@@ -112,12 +111,10 @@ function Page() {
         ),
       }}
       links={docsDrawerLinks()}
-      containerProps={{className: mobileHeaderClass}}
       themeSwitch={{component: <DocsHeaderActions />}}
       slots={docsSlots}
       sidebar={{
         collapsible: false,
-        className: sidebarClass,
         banner: SidebarBanner,
         footer: SidebarFooter,
         components: {Separator: DocsSidebarSeparator},
@@ -128,39 +125,3 @@ function Page() {
     </DocsLayout>
   )
 }
-
-const tocListClass = '[&_a:hover]:text-fd-foreground [&_a[data-active=true]:hover]:text-fd-primary'
-
-const emptyTocClass = '[&>#toc-title]:hidden [&>#toc-title+div]:hidden [&>div:last-child]:border-t-0'
-
-const sidebarClass = [
-  'border-e',
-  'max-md:inset-s-0',
-  'max-md:inset-e-auto',
-  'max-md:top-(--fd-docs-row-2)',
-  'max-md:w-3/5',
-  'max-md:min-w-64',
-  'max-md:max-w-80',
-  'max-md:border-s-0',
-  'max-md:shadow-none',
-  'max-md:pb-[max(--spacing(4),env(safe-area-inset-bottom))]',
-  'max-md:[--fd-sidebar-drawer-offset:-100%]',
-  '[&_:is(a[data-active],button[aria-expanded]:not([data-variant]))]:py-1.5',
-  '[&_:is(a[data-active],button[aria-expanded]:not([data-variant]))]:bg-transparent',
-  '[&_:is(a[data-active=false],button[aria-expanded]:not([data-variant])):hover]:text-fd-foreground',
-  '[&_a[data-active=true]]:font-medium',
-  '[&_a[data-active=true]]:text-fd-primary',
-  '[&_a[data-active]:has([data-docs-icon])]:gap-2.5',
-  '[&_a[data-active]:has([data-docs-icon])]:py-1',
-  'max-md:[&_:is(a[data-active],button[aria-expanded]:not([data-variant]))]:py-0.75',
-  'max-md:[&_a[data-active]:has([data-docs-icon])]:py-0.75',
-].join(' ')
-
-const mobileHeaderClass = [
-  'max-md:[&_[data-header-body]>div:last-child>a]:inline-flex',
-  'max-md:[&_[data-header-body]>div:last-child>a]:order-1',
-  'max-md:[&_[data-header-body]>div:last-child>div:last-child]:flex',
-  'max-md:[&_[data-header-body]>div:last-child>div:last-child]:order-2',
-  'max-md:[&>div:has(+#nd-sidebar-mobile)]:bg-fd-background/60',
-  'max-md:[&>div:has(+#nd-sidebar-mobile)]:backdrop-blur-none',
-].join(' ')

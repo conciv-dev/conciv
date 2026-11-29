@@ -1,4 +1,3 @@
-'use client'
 import * as Primitive from '@radix-ui/react-collapsible'
 import * as React from 'react'
 import {useEffect, useState} from 'react'

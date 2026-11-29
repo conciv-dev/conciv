@@ -55,7 +55,7 @@ const headerLinks: HeaderLink[] = [
 ]
 
 const drawerMoreItemClass =
-  'flex items-center justify-between gap-2 rounded-lg px-2 py-0.75 ps-3 text-fd-muted-foreground transition-colors hover:bg-fd-accent/50 hover:text-fd-foreground [&_svg]:size-3.5 [&_svg]:shrink-0'
+  'flex items-center justify-between gap-2 rounded-lg px-2 py-0.75 ps-3 text-fd-muted-foreground transition-colors hover:text-fd-foreground [&_svg]:size-3.5 [&_svg]:shrink-0'
 
 function DrawerMore() {
   return (
@@ -85,11 +85,6 @@ export function docsDrawerLinks(): LinkItemType[] {
     {...changelog, on: 'menu'},
     {type: 'custom', on: 'menu', children: <DrawerMore />},
   ]
-}
-
-function DocsHeader(props: ComponentProps<'header'>) {
-  const {open} = useSidebar()
-  return <Header {...props} className={cn(props.className, open && 'max-md:z-50')} />
 }
 
 type SearchTriggerProps = {hideIfDisabled?: boolean; className?: string}
@@ -145,7 +140,7 @@ function SmallSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
 }
 
 export const docsSlots: NonNullable<DocsLayoutProps['slots']> = {
-  header: DocsHeader,
+  header: Header,
   searchTrigger: {full: FullSearchTrigger, sm: SmallSearchTrigger},
   sidebar: {
     provider: SidebarProvider,

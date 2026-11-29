@@ -1,4 +1,3 @@
-'use client'
 import {ChevronDown, Languages, Sidebar as SidebarIcon} from 'lucide-react'
 import {Fragment, type HTMLAttributes, type PointerEvent, useMemo, useRef, useState, type ComponentProps} from 'react'
 import {buttonVariants} from '../../../ui/button'
@@ -35,6 +34,7 @@ export function Header(props: ComponentProps<'header'>) {
       className={cn(
         'sticky [grid-area:header] flex flex-col top-(--fd-docs-row-1) z-10 backdrop-blur-sm transition-colors data-[transparent=false]:bg-fd-background/80 layout:[--fd-header-height:--spacing(14)]',
         showLayoutTabs && 'lg:layout:[--fd-header-height:--spacing(24)]',
+        open && 'max-md:z-50',
         props.className,
       )}
     >
@@ -91,7 +91,7 @@ export function Header(props: ComponentProps<'header'>) {
                 item={item}
                 className={cn(
                   buttonVariants({size: 'icon-sm', variant: 'ghost'}),
-                  'text-fd-muted-foreground max-lg:hidden',
+                  'text-fd-muted-foreground max-lg:hidden max-md:inline-flex max-md:order-1',
                 )}
                 aria-label={item.label}
               >
@@ -116,7 +116,7 @@ export function Header(props: ComponentProps<'header'>) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 max-md:hidden">
+          <div className="flex items-center gap-2 max-md:order-2">
             {slots.languageSelect && (
               <slots.languageSelect.root>
                 <Languages className="size-4.5 text-fd-muted-foreground" />

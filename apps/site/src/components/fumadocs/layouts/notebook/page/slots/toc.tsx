@@ -1,4 +1,3 @@
-'use client'
 import * as TocDefault from '../../../../toc/default'
 import * as TocClerk from '../../../../toc/clerk'
 import * as TocBlock from '../../../../toc/block'
@@ -58,7 +57,7 @@ export type TOCProps = {
 export function TOC({container, header, footer, style = 'normal', list}: TOCProps) {
   const items = Base.useTOCItems()
   const t = useTranslations({note: 'table of contents'})
-  const {TOCItems, TOCEmpty, TOCItem} = variants[style]
+  const {TOCItems, TOCItem} = variants[style]
   const {
     props: {aiChat},
   } = useNotebookLayout()
@@ -72,7 +71,7 @@ export function TOC({container, header, footer, style = 'normal', list}: TOCProp
       id="nd-toc"
       {...container}
       className={cn(
-        'sticky top-(--fd-docs-row-3) [grid-area:toc] h-[calc(var(--fd-docs-height)-var(--fd-docs-row-3))] flex flex-col w-(--fd-toc-width) pt-12 pe-4 pb-2 xl:layout:[--fd-toc-width:268px] max-xl:hidden',
+        'sticky top-(--fd-docs-row-3) [grid-area:toc] h-[calc(var(--fd-docs-height)-var(--fd-docs-row-3))] flex flex-col w-(--fd-toc-width) pt-8 pe-4 pb-2 xl:layout:[--fd-toc-width:268px] max-xl:hidden',
         // AI chat takes its place
         'transition-[opacity,visibility] duration-300',
         aiChat?.open && aiChat.panel && 'invisible opacity-0',
@@ -80,18 +79,21 @@ export function TOC({container, header, footer, style = 'normal', list}: TOCProp
       )}
     >
       {header}
-      <h3 id="toc-title" className="inline-flex items-center gap-1.5 text-sm text-fd-muted-foreground">
-        <Text className="size-4" />
-        {t('On this page')}
-      </h3>
-      <Base.TOCScrollArea>
-        <TOCItems {...list}>
-          {items.length === 0 && <TOCEmpty />}
-          {items.map((item) => (
-            <TOCItem key={item.url} item={item} />
-          ))}
-        </TOCItems>
-      </Base.TOCScrollArea>
+      {items.length > 0 && (
+        <>
+          <h3 id="toc-title" className="inline-flex items-center gap-1.5 text-sm text-fd-muted-foreground">
+            <Text className="size-4" />
+            {t('On this page')}
+          </h3>
+          <Base.TOCScrollArea>
+            <TOCItems {...list}>
+              {items.map((item) => (
+                <TOCItem key={item.url} item={item} />
+              ))}
+            </TOCItems>
+          </Base.TOCScrollArea>
+        </>
+      )}
       {footer}
     </div>
   )
@@ -312,7 +314,11 @@ function ProgressCircle({
 
 function PageTOCPopoverContent(props: ComponentProps<'div'>) {
   return (
-    <CollapsibleContent data-toc-popover-content="" {...props}>
+    <CollapsibleContent
+      data-toc-popover-content=""
+      {...props}
+      className={cn('pb-[max(--spacing(2),env(safe-area-inset-bottom))]', props.className)}
+    >
       <div className="flex flex-col px-4 max-h-[50vh] md:px-6">{props.children}</div>
     </CollapsibleContent>
   )

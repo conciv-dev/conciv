@@ -1,4 +1,3 @@
-'use client'
 import * as Primitive from 'fumadocs-core/toc'
 import {type ComponentProps, useCallback, useMemo} from 'react'
 import {cn} from '../../../lib/utils'
@@ -247,7 +246,7 @@ export function TOCItem({item, ...props}: Primitive.TOCItemProps & {item: Primit
       href={item.url}
       {...props}
       className={cn(
-        'prose prose-sm relative py-1.5 scroll-m-4 text-fd-muted-foreground hover:text-fd-accent-foreground transition-colors wrap-anywhere data-[active=true]:text-fd-primary',
+        'prose prose-sm relative py-1.5 scroll-m-4 text-fd-muted-foreground hover:text-fd-foreground transition-colors wrap-anywhere data-[active=true]:text-fd-primary data-[active=true]:hover:text-fd-primary',
         isFirst && 'pt-0',
         isLast && 'pb-0',
         props.className,
