@@ -1,6 +1,6 @@
 'use client'
 
-import {createContext, use, type ComponentProps, type ReactNode} from 'react'
+import {createContext, use, type ComponentProps} from 'react'
 import {
   CodeBlock,
   CodeBlockTab as FumadocsCodeBlockTab,
@@ -11,25 +11,34 @@ import {
 import {TabsTrigger} from 'fumadocs-ui/components/ui/tabs'
 import {PopupContent as TwoslashPopupContent, PopupTrigger as TwoslashPopupTrigger} from 'fumadocs-twoslash/ui'
 import {cn} from '@/lib/utils'
+import {ClipboardCopyButton} from './clipboard-copy-button'
 import {SlidingTabs} from './docs-tabs'
 
 const boxedCopy = '[&_button]:rounded-md [&_button]:border [&_button]:bg-fd-background [&_button]:shadow-xs'
 
-function CopyActions({className, children}: {className?: string; children?: ReactNode}) {
-  return <div className={cn('empty:hidden', boxedCopy, className)}>{children}</div>
+function readCode(button: HTMLButtonElement): string {
+  const pre = button.closest('figure')?.querySelector('pre')
+  if (!pre) return ''
+  const clone = pre.cloneNode(true)
+  if (!(clone instanceof HTMLElement)) return ''
+  for (const node of clone.querySelectorAll('.nd-copy-ignore')) node.replaceWith('\n')
+  return clone.textContent ?? ''
 }
 
-function TabBarCopyActions({className, children}: {className?: string; children?: ReactNode}) {
+function CopyActions({className}: {className?: string}) {
+  return (
+    <div className={cn(boxedCopy, className)}>
+      <ClipboardCopyButton readText={readCode} />
+    </div>
+  )
+}
+
+function TabBarCopyActions({className}: {className?: string}) {
   return (
     <div
-      className={cn(
-        'empty:hidden',
-        boxedCopy,
-        className,
-        'static flex items-center justify-end rounded-none pe-2 backdrop-blur-none',
-      )}
+      className={cn(boxedCopy, className, 'static flex items-center justify-end rounded-none pe-2 backdrop-blur-none')}
     >
-      {children}
+      <ClipboardCopyButton readText={readCode} />
     </div>
   )
 }
@@ -58,6 +67,7 @@ export function CodeBlockPre(props: ComponentProps<'pre'>) {
   return (
     <CodeBlock
       {...props}
+      allowCopy={false}
       className={cn(chrome.figureClass, props.className)}
       viewportProps={{className: chrome.viewportClass}}
       Actions={props.title ? CopyActions : chrome.UntitledActions}
