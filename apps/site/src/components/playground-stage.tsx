@@ -4,13 +4,15 @@ const WIDE = 958
 
 const STACKED = 380
 
-const STACK_BELOW = 672
+const STACK_BELOW_REM = 42
 
 function fitStage(element: HTMLDivElement | null) {
   if (element === null) return
+  const root = element.ownerDocument.documentElement
   const observer = new ResizeObserver(([entry]) => {
     const width = entry?.contentRect.width ?? WIDE
-    element.style.setProperty('--stage-scale', String(width / (width < STACK_BELOW ? STACKED : WIDE)))
+    const stackBelow = STACK_BELOW_REM * Number.parseFloat(getComputedStyle(root).fontSize)
+    element.style.setProperty('--stage-scale', String(width / (width < stackBelow ? STACKED : WIDE)))
   })
   observer.observe(element)
   return () => observer.disconnect()
