@@ -1,4 +1,5 @@
 import {createFileRoute, notFound} from '@tanstack/react-router'
+import {cn} from '@/lib/utils'
 import {createServerFn} from '@tanstack/react-start'
 import {renderServerComponent} from '@tanstack/react-start/rsc'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
@@ -36,11 +37,11 @@ function DocsServerPage({page}: {page: DocsSourcePage}) {
     <DocsShell tree={source.getPageTree()}>
       <DocsPage
         toc={toc}
-        className="*:max-w-175 md:max-xl:pe-20"
+        className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
           single: true,
           footer: <DocsPageActions markdownUrl={markdownUrl} githubUrl={githubUrl} />,
-          container: {className: toc.length === 0 ? emptyTocClass : undefined},
+          container: {className: cn('pt-8', toc.length === 0 && emptyTocClass)},
           list: {className: tocListClass},
         }}
         tableOfContentPopover={{
@@ -51,9 +52,9 @@ function DocsServerPage({page}: {page: DocsSourcePage}) {
         <DocsTitle className="od-display text-5xl leading-tight font-extrabold max-sm:text-4xl">
           {page.data.title}
         </DocsTitle>
-        <DocsDescription className="text-xl max-sm:mb-4 max-sm:text-lg">{page.data.description}</DocsDescription>
+        <DocsDescription className="mb-2 text-xl max-sm:mb-4 max-sm:text-lg">{page.data.description}</DocsDescription>
         <DocsPageActionsRow markdownUrl={markdownUrl} githubUrl={githubUrl} />
-        <DocsBody className={page.path.startsWith('comparison') ? comparisonTableClass : undefined}>
+        <DocsBody>
           <MDX components={useMDXComponents()} />
         </DocsBody>
       </DocsPage>
@@ -65,28 +66,6 @@ function Page() {
   const {Renderable} = Route.useLoaderData()
   return <>{Renderable}</>
 }
-
-const comparisonTableClass = [
-  'xl:[&_div:has(>table)]:docs-breakout',
-  '[&_table]:w-full',
-  '[&_table]:min-w-2xl',
-  '[&_table]:table-fixed',
-  '[&_table]:bg-transparent',
-  '[&_table]:text-sm',
-  '[&_:is(th,td)]:border-s-0',
-  '[&_:is(th,td)]:px-4',
-  '[&_:is(th,td)]:py-3.5',
-  '[&_:is(th,td)]:align-middle',
-  '[&_th]:bg-transparent',
-  '[&_th]:font-medium',
-  '[&_th:not(:first-child)]:w-40',
-  '[&_table:has(th:nth-child(5))_th:not(:first-child)]:w-32',
-  '[&_td:first-child_a]:font-normal',
-  '[&_td:first-child_a]:text-fd-foreground',
-  '[&_td:first-child_a]:decoration-dotted',
-  '[&_td:first-child_a]:decoration-fd-muted-foreground',
-  '[&_td:first-child_a]:underline-offset-4',
-].join(' ')
 
 const tocListClass = '[&_a:hover]:text-fd-foreground [&_a[data-active=true]:hover]:text-fd-primary'
 

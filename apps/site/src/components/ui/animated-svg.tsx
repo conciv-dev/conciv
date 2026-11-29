@@ -36,9 +36,20 @@ export function AnimatedSvg({ref, start, stop, children, ...svgProps}: AnimatedS
   )
 }
 
-type FillIconProps = IconProps & {d: string; fillClassName: string; strokeWidth?: number}
+export type FillDelay = {readonly fill: number; readonly drain: number}
 
-export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIconProps) {
+export type FillIconProps = IconProps & {delay?: FillDelay}
+
+type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth?: number; wiggle?: boolean}
+
+export function FillIcon({
+  d,
+  fillClassName,
+  strokeWidth = 2,
+  delay = {fill: 0, drain: 0},
+  wiggle = false,
+  ...props
+}: FillPathProps) {
   const clipId = useId()
   const reduced = useReducedMotion()
   return (
@@ -46,10 +57,24 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIcon
       {...props}
       strokeWidth={strokeWidth}
       start={(animate) => {
-        animate('.icon-fill-clip', {attrY: 0}, reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut'})
+        if (wiggle && !reduced) {
+          animate('.icon-wiggle', {scale: [1, 1.1, 1], rotate: [0, -5, 5, 0]}, {duration: 0.5, ease: 'easeInOut'})
+        }
+        animate(
+          '.icon-fill-clip',
+          {attrY: 0},
+          reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut', delay: delay.fill},
+        )
       }}
       stop={(animate) => {
-        animate('.icon-fill-clip', {attrY: 24}, reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn'})
+        if (wiggle && !reduced) {
+          animate('.icon-wiggle', {scale: 1, rotate: 0}, {duration: 0.2, ease: 'easeOut'})
+        }
+        animate(
+          '.icon-fill-clip',
+          {attrY: 24},
+          reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn', delay: delay.drain},
+        )
       }}
     >
       <defs>
@@ -57,8 +82,10 @@ export function FillIcon({d, fillClassName, strokeWidth = 2, ...props}: FillIcon
           <rect className="icon-fill-clip" x={-2} y={24} width={28} height={28} />
         </clipPath>
       </defs>
-      <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
-      <path d={d} />
+      <m.g className="icon-wiggle" style={{transformOrigin: 'center'}}>
+        <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
+        <path d={d} />
+      </m.g>
     </AnimatedSvg>
   )
 }

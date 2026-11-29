@@ -25,11 +25,7 @@ export default defineConfig({
 })
 ```
 
-<Playground
-  page="vite-react"
-  script="approvals/allow-once"
-  caption="A Permission card in the chat, answered with Allow once."
-/>
+<Playground page="vite-react" script="approvals/allow-once" />
 
 ## Agent profile
 
@@ -52,6 +48,8 @@ The last rule that matches decides. The engine reads them in this order:
 4. your saved answers.
 
 A `deny` among the first three always wins, before any saved answer is read. When no rule matches, the call asks.
+
+<PermissionCheckDemo />
 
 ## Fallback ask
 

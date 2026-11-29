@@ -8,6 +8,7 @@ export type StartPlaygroundOptions = {
   readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress?: (progress: PlaygroundProgress) => void
+  readonly onReady?: () => void
 }
 
 export type Playback = {
@@ -15,6 +16,7 @@ export type Playback = {
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: PlaygroundSpeed) => void
+  readonly start: (speed: PlaygroundSpeed) => void
 }
 
 export type StartPlayground = (options: StartPlaygroundOptions) => Playback
@@ -25,7 +27,7 @@ const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
-const PlaygroundSpeed = z.literal([0.5, 1, 1.5, 2, 3])
+const PlaygroundSpeed = z.literal([0.5, 1, 2])
 
 export type PlaygroundSpeed = z.infer<typeof PlaygroundSpeed>
 
@@ -33,24 +35,36 @@ export const PLAYGROUND_SPEEDS: readonly PlaygroundSpeed[] = [...PlaygroundSpeed
 
 const PlaygroundInstruction = z.discriminatedUnion('command', [
   z.object({command: z.enum(['hold', 'resume'])}),
-  z.object({command: z.literal('speed'), speed: PlaygroundSpeed}),
+  z.object({command: z.enum(['speed', 'start']), speed: PlaygroundSpeed}),
 ])
 
 type PlaygroundInstruction = z.infer<typeof PlaygroundInstruction>
 
 export const PlaygroundCommand = z.intersection(z.object({source: z.literal(PLAYGROUND_SOURCE)}), PlaygroundInstruction)
 
-export const PlaygroundReport = z.object({
-  source: z.literal(PLAYGROUND_SOURCE),
-  progress: z.object({turn: z.number(), turns: z.number(), ended: z.boolean()}),
-})
+const PlaygroundUpdate = z.union([
+  z.object({
+    progress: z.object({
+      turn: z.number(),
+      turns: z.number(),
+      step: z.number(),
+      steps: z.number(),
+      ended: z.boolean(),
+    }),
+  }),
+  z.object({ready: z.literal(true)}),
+])
+
+type PlaygroundUpdate = z.infer<typeof PlaygroundUpdate>
+
+export const PlaygroundReport = z.intersection(z.object({source: z.literal(PLAYGROUND_SOURCE)}), PlaygroundUpdate)
 
 export function playgroundCommand(instruction: PlaygroundInstruction): z.infer<typeof PlaygroundCommand> {
   return {source: PLAYGROUND_SOURCE, ...instruction}
 }
 
-export function playgroundReport(progress: PlaygroundProgress): z.infer<typeof PlaygroundReport> {
-  return {source: PLAYGROUND_SOURCE, progress}
+export function playgroundReport(update: PlaygroundUpdate): z.infer<typeof PlaygroundReport> {
+  return {source: PLAYGROUND_SOURCE, ...update}
 }
 
 const ShellModule = z.object({

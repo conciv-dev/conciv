@@ -5,11 +5,11 @@ import viteLogo from './vite.svg'
 import icons from './icons.svg?url'
 
 const LINK =
-  'flex gap-2 items-center rounded-md bg-[#f4f3ec80] px-3 py-1.5 text-base text-[#08060d] no-underline transition-shadow hover:shadow-lg dark:bg-[#2f303a80] dark:text-[#f3f4f6]'
+  'flex gap-2 items-center whitespace-nowrap rounded-md bg-[#f4f3ec80] px-2.5 py-1 text-sm text-[#08060d] no-underline transition-shadow hover:shadow-lg dark:bg-[#2f303a80] dark:text-[#f3f4f6]'
 
-const SECTION = 'flex-1 p-8 max-lg:px-5 max-lg:py-6'
+const SECTION = 'flex-1 p-5 text-base max-lg:px-5 max-lg:py-6'
 
-const HEADING = 'mb-2 text-2xl font-medium text-[#08060d] dark:text-[#f3f4f6]'
+const HEADING = 'mb-1 text-xl font-medium text-[#08060d] dark:text-[#f3f4f6]'
 
 function Icon({id, className}: {id: string; className: string}) {
   return (
@@ -44,7 +44,7 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
             />
           </div>
           <div>
-            <h1 className="my-8 text-[56px] font-medium tracking-[-1.68px] text-[#08060d] max-lg:my-5 max-lg:text-4xl dark:text-[#f3f4f6]">
+            <h1 className="my-4 text-[56px] font-medium tracking-[-1.68px] text-[#08060d] max-lg:my-5 max-lg:text-4xl dark:text-[#f3f4f6]">
               {page.heading}
             </h1>
             <p>
@@ -71,58 +71,56 @@ export function ViteReactPage({page, onCount}: {page: PageState; onCount: () => 
           <div
             className={`${SECTION} border-r border-[#e5e4e7] max-lg:border-r-0 max-lg:border-b dark:border-[#2e303a]`}
           >
-            <Icon id="documentation-icon" className="mb-4 size-[22px]" />
+            <Icon id="documentation-icon" className="mb-3 size-[22px]" />
             <h2 className={HEADING}>Documentation</h2>
             <p>Your questions, answered</p>
-            <ul className="mt-8 flex list-none gap-2 p-0 max-lg:mt-5 max-lg:flex-wrap max-lg:justify-center">
+            <ul className="mt-4 flex list-none flex-wrap gap-2 p-0 max-lg:justify-center">
               <li>
                 <a className={LINK} href="https://vite.dev/" target="_blank" rel="noreferrer">
-                  <img className="h-[18px]" src={viteLogo} alt="" />
+                  <img className="h-4" src={viteLogo} alt="" />
                   Explore Vite
                 </a>
               </li>
               <li>
                 <a className={LINK} href="https://react.dev/" target="_blank" rel="noreferrer">
-                  <img className="size-[18px]" src={reactLogo} alt="" />
+                  <img className="size-4" src={reactLogo} alt="" />
                   Learn more
                 </a>
               </li>
             </ul>
           </div>
           <div className={SECTION}>
-            <Icon id="social-icon" className="mb-4 size-[22px]" />
+            <Icon id="social-icon" className="mb-3 size-[22px]" />
             <h2 className={HEADING}>Connect with us</h2>
             <p>Join the Vite community</p>
-            <ul className="mt-8 flex list-none gap-2 p-0 max-lg:mt-5 max-lg:flex-wrap max-lg:justify-center">
+            <ul className="mt-4 flex list-none flex-wrap gap-2 p-0 max-lg:justify-center">
               <li>
                 <a className={LINK} href="https://github.com/vitejs/vite" target="_blank" rel="noreferrer">
-                  <Icon id="github-icon" className="size-[18px] dark:invert" />
+                  <Icon id="github-icon" className="size-4 dark:invert" />
                   GitHub
                 </a>
               </li>
               <li>
                 <a className={LINK} href="https://chat.vite.dev/" target="_blank" rel="noreferrer">
-                  <Icon id="discord-icon" className="size-[18px] dark:invert" />
+                  <Icon id="discord-icon" className="size-4 dark:invert" />
                   Discord
                 </a>
               </li>
               <li>
                 <a className={LINK} href="https://x.com/vite_js" target="_blank" rel="noreferrer">
-                  <Icon id="x-icon" className="size-[18px] dark:invert" />
+                  <Icon id="x-icon" className="size-4 dark:invert" />
                   X.com
                 </a>
               </li>
               <li>
                 <a className={LINK} href="https://bsky.app/profile/vite.dev" target="_blank" rel="noreferrer">
-                  <Icon id="bluesky-icon" className="size-[18px] dark:invert" />
+                  <Icon id="bluesky-icon" className="size-4 dark:invert" />
                   Bluesky
                 </a>
               </li>
             </ul>
           </div>
         </section>
-        <Ticks />
-        <section className="h-22 border-t border-[#e5e4e7] max-lg:h-12 dark:border-[#2e303a]" />
       </div>
     </div>
   )

@@ -88,6 +88,8 @@ const ClickSpark: React.FC<ClickSparkProps> = ({
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+    const variable = /^var\((--[\w-]+)\)$/.exec(sparkColor)?.[1]
+    const color = variable === undefined ? sparkColor : getComputedStyle(canvas).getPropertyValue(variable).trim()
 
     const draw = (timestamp: number) => {
       if (!startTimeRef.current) {
@@ -112,7 +114,7 @@ const ClickSpark: React.FC<ClickSparkProps> = ({
         const x2 = spark.x + (distance + lineLength) * Math.cos(spark.angle)
         const y2 = spark.y + (distance + lineLength) * Math.sin(spark.angle)
 
-        ctx.strokeStyle = sparkColor
+        ctx.strokeStyle = color
         ctx.lineWidth = 2
         ctx.beginPath()
         ctx.moveTo(x1, y1)

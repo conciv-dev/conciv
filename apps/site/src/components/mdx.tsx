@@ -21,10 +21,12 @@ import {Mermaid} from './mermaid'
 import {Playground} from './playground'
 import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
-import {AgentPrompt, CopyPrompt, SetupPrompt} from './setup-prompt'
+import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
 import {No, Partly, Yes} from './comparison-status'
+import {ComparisonTable} from './comparison-table'
 import {InstallSteps} from './landing/install-steps'
 import {OutsideAgentVideo} from './outside-agent-video'
+import {PermissionCheckDemo} from './permission-check-demo'
 import type {MDXComponents} from 'mdx/types'
 
 function getMDXComponents(components?: MDXComponents) {
@@ -56,10 +58,12 @@ function getMDXComponents(components?: MDXComponents) {
     CliCommands,
     HarnessTable,
     SetupPrompt,
-    CopyPrompt,
+    Prompt,
+    PermissionCheckDemo,
     AgentPrompt,
     InstallSteps,
     OutsideAgentVideo,
+    ComparisonTable,
     Yes,
     Partly,
     No,

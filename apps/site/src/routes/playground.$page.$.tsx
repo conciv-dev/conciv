@@ -40,6 +40,10 @@ function follow(instruction: z.infer<typeof PlaygroundCommand>, playback: Playba
     playback.setSpeed(instruction.speed)
     return
   }
+  if (instruction.command === 'start') {
+    playback.start(instruction.speed)
+    return
+  }
   playback[instruction.command]()
   freezeAnimations(host, instruction.command)
 }
@@ -58,7 +62,8 @@ function PlaygroundFrame() {
         script,
         editPage: (edit: PageEdit) => setPage((current) => ({...current, ...edit})),
         onProgress: (progress: PlaygroundProgress) =>
-          window.parent.postMessage(playgroundReport(progress), location.origin),
+          window.parent.postMessage(playgroundReport({progress}), location.origin),
+        onReady: () => window.parent.postMessage(playgroundReport({ready: true}), location.origin),
         onFailure: (error) => setFailure(describeFailure(error)),
       })
       window.addEventListener(

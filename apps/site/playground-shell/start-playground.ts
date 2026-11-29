@@ -84,6 +84,18 @@ function placeHost(host: HTMLElement): ShadowRoot {
   return host.shadowRoot ?? host.attachShadow({mode: 'open'})
 }
 
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()))
+}
+
+async function settled(root: ShadowRoot): Promise<void> {
+  await nextFrame()
+  const finite = root
+    .getAnimations()
+    .filter((animation) => animation.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+  await Promise.allSettled(finite.map((animation) => animation.finished))
+}
+
 export const startPlayground: StartPlayground = (options) => {
   const script = playgroundScripts[options.script]
   const driveStarted = Promise.withResolvers<void>()
@@ -115,7 +127,10 @@ export const startPlayground: StartPlayground = (options) => {
     plugins: localPlugins(script),
     builtins,
     onInteractive: () => {
-      engine.play().catch((error: unknown) => console.error('[playground] the script stopped', error))
+      engine.ready
+        .then(() => settled(root))
+        .then(() => options.onReady?.())
+        .catch((error: unknown) => console.error('[playground] the widget did not get ready', error))
     },
   }
   const hostRouter = window.__TSR_ROUTER__
@@ -131,5 +146,9 @@ export const startPlayground: StartPlayground = (options) => {
     hold: engine.hold,
     resume: engine.resume,
     setSpeed: engine.setSpeed,
+    start: (speed) => {
+      engine.setSpeed(speed)
+      engine.play().catch((error: unknown) => console.error('[playground] the script stopped', error))
+    },
   }
 }

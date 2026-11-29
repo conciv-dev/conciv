@@ -1,11 +1,16 @@
 'use client'
 
-import {Check, ChevronDown, Copy, SquareTerminal} from 'lucide-react'
-import {useRef, useState} from 'react'
+import {ChevronDown, SquareTerminal} from 'lucide-react'
+import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
+import ClickSpark from '@/components/ClickSpark'
+import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
+import CopyIcon from '@/components/ui/copy-icon'
+import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
+import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {cn} from '@/lib/utils'
 import {useSound} from '@/lib/sounds'
-import {writeAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
+import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
   DropdownMenu,
@@ -70,20 +75,65 @@ function useCopied() {
   return {copied, copy}
 }
 
-export function CopyPromptButton({text, variant = 'outline'}: {text: string; variant?: 'outline' | 'default'}) {
+const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
+
+function drawStroke(path: SVGPathElement | null): void {
+  if (path === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  path.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {
+    duration: 300,
+    delay: 60,
+    easing: 'ease-out',
+    fill: 'both',
+  })
+}
+
+const LABEL_LAYER = '[grid-area:1/1] transition-[opacity,translate] duration-200 ease-out'
+
+function DrawnCheck() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path ref={drawStroke} d="M4 12l5 5L20 6" pathLength={1} strokeDasharray={1} />
+    </svg>
+  )
+}
+
+function CopyPromptButton({text}: {text: string}) {
   const {copied, copy} = useCopied()
   const sound = useSound('hi75-soft')
+  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
     <Button
       type="button"
-      variant={variant}
+      variant="default"
       size="sm"
+      {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
-      aria-live="polite"
     >
-      {copied ? <Check /> : <Copy />}
-      {copied ? 'Copied' : 'Copy Prompt'}
+      <span aria-hidden="true" className="inline-grid place-items-center">
+        <span className={cn(ICON_LAYER, copied && 'scale-50 opacity-0')}>
+          <CopyIcon ref={iconRef} />
+        </span>
+        <span className={cn(ICON_LAYER, !copied && 'scale-50 opacity-0')}>{copied && <DrawnCheck />}</span>
+      </span>
+      <span className="inline-grid items-center justify-items-start overflow-hidden">
+        <span aria-hidden={copied} className={cn(LABEL_LAYER, copied && '-translate-y-2 opacity-0')}>
+          Copy prompt
+        </span>
+        <span aria-hidden={!copied} className={cn(LABEL_LAYER, !copied && 'translate-y-2 opacity-0')}>
+          Copied
+        </span>
+      </span>
+      <span role="status" className="sr-only">
+        {copied ? 'Copied' : ''}
+      </span>
     </Button>
   )
 }
@@ -144,82 +194,146 @@ function PluginsMenu({
   )
 }
 
-export function SetupPrompt() {
-  const {choice, prompt, setFramework, setHarness, setPlugin} = useSetupChoice()
+const OPEN_IN = [
+  {name: 'Cursor', url: 'cursor://anysphere.cursor-deeplink/prompt?text=', Icon: CursorLogoIcon},
+  {name: 'Claude', url: 'claude://code/new?q=', Icon: ClaudeLogoIcon},
+] as const
+
+function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: string}) {
+  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
-    <div className="not-prose my-6 overflow-hidden rounded-xl border bg-fd-card">
-      <div className="grid grid-cols-2 items-center gap-2 border-b px-3 py-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-        <Select value={choice.framework} onValueChange={setFramework}>
-          <SelectTrigger aria-label="Framework" size="sm" className="w-full gap-2">
-            <SelectValue>
-              <FrameworkIcon id={choice.framework} />
-              {findFramework(choice.framework).label}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent position="popper">
-            <SelectGroup>
-              {FRAMEWORKS.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  <FrameworkIcon id={entry.id} />
-                  {entry.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select value={choice.harness} onValueChange={setHarness}>
-          <SelectTrigger aria-label="Agent" size="sm" className="w-full gap-2">
-            <SelectValue>
-              <HarnessIcon id={choice.harness} />
-              {findHarness(choice.harness).label}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent position="popper">
-            <SelectGroup>
-              {HARNESSES.map((entry) => (
-                <SelectItem key={entry.id} value={entry.id}>
-                  <HarnessIcon id={entry.id} />
-                  {entry.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <PluginsMenu plugins={choice.plugins} onChange={setPlugin} />
-        <div className="flex justify-end">
-          <CopyPromptButton text={prompt} />
-        </div>
-      </div>
-      <PromptText text={prompt} className="h-72" />
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      {...triggerProps}
+      onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
+    >
+      <target.Icon ref={iconRef} />
+      <span>
+        <span className="max-sm:sr-only">Open in </span>
+        {target.name}
+      </span>
+    </Button>
+  )
+}
+
+export function PromptActions({text}: {text: string}) {
+  return (
+    <div className="ms-auto flex flex-wrap items-center gap-1.5 sm:shrink-0">
+      <CopyPromptButton text={text} />
+      {OPEN_IN.map((target) => (
+        <OpenInButton key={target.name} target={target} text={text} />
+      ))}
     </div>
   )
 }
 
-export function CopyPrompt({text}: {text: string}) {
+function PromptCard({
+  description,
+  text,
+  controls,
+  textClassName,
+}: {
+  description: string
+  text: string
+  controls?: ReactNode
+  textClassName?: string
+}) {
   return (
     <div className="not-prose my-6 overflow-hidden rounded-xl border bg-fd-card">
-      <div className="flex items-center justify-between gap-2 border-b py-2 ps-4 pe-3">
-        <span className="text-sm text-fd-muted-foreground">Prompt</span>
-        <CopyPromptButton text={text} />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b py-2 ps-4 pe-3">
+        <span className="text-sm text-fd-muted-foreground">{description}</span>
+        <PromptActions text={text} />
       </div>
-      <PromptText text={text} />
+      {controls}
+      <PromptText text={text} className={textClassName} />
+    </div>
+  )
+}
+
+export function SetupPrompt() {
+  const {choice, prompt, setFramework, setHarness, setPlugin} = useSetupChoice()
+  return (
+    <PromptCard
+      description="Pick your framework, then copy this prompt into your agent."
+      text={prompt}
+      textClassName="h-72"
+      controls={
+        <div className="grid grid-cols-2 items-center gap-2 border-b px-3 py-2 sm:grid-cols-3">
+          <Select value={choice.framework} onValueChange={setFramework}>
+            <SelectTrigger aria-label="Framework" size="sm" className="w-full gap-2">
+              <SelectValue>
+                <FrameworkIcon id={choice.framework} />
+                {findFramework(choice.framework).label}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                {FRAMEWORKS.map((entry) => (
+                  <SelectItem key={entry.id} value={entry.id}>
+                    <FrameworkIcon id={entry.id} />
+                    {entry.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select value={choice.harness} onValueChange={setHarness}>
+            <SelectTrigger aria-label="Agent" size="sm" className="w-full gap-2">
+              <SelectValue>
+                <HarnessIcon id={choice.harness} />
+                {findHarness(choice.harness).label}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                {HARNESSES.map((entry) => (
+                  <SelectItem key={entry.id} value={entry.id}>
+                    <HarnessIcon id={entry.id} />
+                    {entry.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <PluginsMenu plugins={choice.plugins} onChange={setPlugin} />
+        </div>
+      }
+    />
+  )
+}
+
+export function Prompt({
+  description,
+  icon = <SquareTerminal />,
+  children,
+}: {
+  description: string
+  icon?: ReactNode
+  children: string
+}) {
+  return (
+    <div role="group" aria-label={description} className="not-prose my-5 rounded-xl border bg-fd-card">
+      <ClickSpark sparkColor="var(--od-accent)" sparkRadius={18} sparkCount={6} duration={420}>
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
+          <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
+            {icon}
+          </span>
+          <p className="m-0 min-w-0 truncate text-sm/6 font-medium text-fd-foreground">{description}</p>
+          <PromptActions text={children.trim()} />
+        </div>
+      </ClickSpark>
     </div>
   )
 }
 
 export function AgentPrompt({prompt}: {prompt: 'setup' | AgentPromptId}) {
-  if (prompt === 'setup') {
-    return (
-      <>
-        <p>Pick your framework, then copy this prompt into your agent.</p>
-        <SetupPrompt />
-      </>
-    )
-  }
+  if (prompt === 'setup') return <SetupPrompt />
+  const {title, icon: Icon, text} = readAgentPrompt(prompt)
   return (
-    <>
-      <p>Copy this prompt into your agent. It builds this in your project from this page.</p>
-      <CopyPrompt text={writeAgentPrompt(prompt)} />
-    </>
+    <Prompt description={title} icon={<Icon />}>
+      {text}
+    </Prompt>
   )
 }

@@ -195,6 +195,8 @@ from `list_tabs`.
 The outside agent and the chat in the panel drive the same page with the same tools. They differ in where you talk and
 who runs the agent.
 
+<ComparisonTable>
+
 |                    | Outside agent                                          | Panel chat                                  |
 | ------------------ | ------------------------------------------------------ | ------------------------------------------- |
 | Where you type     | Your terminal                                          | The panel in the tab                        |
@@ -203,6 +205,8 @@ who runs the agent.
 | Edits files with   | Its own tools and permission rules                     | The harness, with conciv's permission cards |
 | Page tools         | Only while a tab with the panel open exists            | Always, on its own tab                      |
 | Permission cards   | It never answers one. You do, in the tab.              | You answer them in the panel                |
+
+</ComparisonTable>
 
 By default an outside agent can use any open tab with no card. To make it ask first, see
 [Approvals](/docs/usage/approvals#let-outside-agents-in).

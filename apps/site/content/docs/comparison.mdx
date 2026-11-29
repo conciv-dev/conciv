@@ -23,6 +23,8 @@ Facts about other tools are general. Check each tool's own docs for its current 
 
 ### Seeing the app
 
+<ComparisonTable>
+
 | Feature                                                                  | conciv  | Terminal agent | MCP browser tools | Browser extension |
 | ------------------------------------------------------------------------ | :-----: | :------------: | :---------------: | :---------------: |
 | Reads the rendered page                                                  | <Yes /> |     <No />     |      <Yes />      |      <Yes />      |
@@ -34,6 +36,8 @@ Facts about other tools are general. Check each tool's own docs for its current 
 | Works on any site, production included                                   | <No />  |     <No />     |      <Yes />      |      <Yes />      |
 | [Works in Firefox as well as Chrome](/docs/requirements)                 | <Yes /> |     <No />     |      <Yes />      |      <No />       |
 
+</ComparisonTable>
+
 MCP browser tools reach your open tab only if you start them attached to your own browser. conciv names an element's
 source file when it can find it. It reads the dev server's module graph on Vite only. The widget is tested in Chromium
 and Firefox. Playwright MCP also drives Firefox and WebKit. Claude in Chrome runs in Google Chrome only.
@@ -41,12 +45,16 @@ Playwright MCP can save a trace of the steps the agent takes, not of yours. Clau
 
 ### Changing the code
 
+<ComparisonTable>
+
 | Feature                                                   | conciv  | Terminal agent | MCP browser tools | Browser extension |
 | --------------------------------------------------------- | :-----: | :------------: | :---------------: | :---------------: |
 | Edits your source                                         | <Yes /> |    <Yes />     |      <No />       |      <No />       |
 | [Checks its change in the page](/docs/usage/page-control) | <Yes /> |     <No />     |    <Partly />     |    <Partly />     |
 | [Runs your tests](/docs/usage/live-tests)                 | <Yes /> |    <Yes />     |      <No />       |      <No />       |
 | [Asks before risky actions](/docs/usage/approvals)        | <Yes /> |    <Yes />     |    <Partly />     |      <Yes />      |
+
+</ComparisonTable>
 
 conciv edits your source through your own agent CLI. MCP browser tools edit nothing themselves: the agent that calls
 them does, and that agent can check its change in a page when it pairs them. A browser-extension agent works on the
@@ -56,6 +64,8 @@ before each action, per site, or checks each action itself, by the mode you pick
 
 ### Set-up and reach
 
+<ComparisonTable>
+
 | Feature                                                  |   conciv   | Terminal agent | MCP browser tools | Browser extension |
 | -------------------------------------------------------- | :--------: | :------------: | :---------------: | :---------------: |
 | Needs no browser extension installed                     |  <Yes />   |    <Yes />     |      <Yes />      |      <No />       |
@@ -63,6 +73,8 @@ before each action, per site, or checks each action itself, by the mode you pick
 | [Works with any framework](/docs/bundlers)               | <Partly /> |    <Yes />     |      <Yes />      |      <Yes />      |
 | [Extended by your own tools](/docs/plugins)              |  <Yes />   |    <Yes />     |      <No />       |    <Partly />     |
 | [Gives your terminal agent your open tabs](/docs/agents) |  <Yes />   |     <No />     |    <Partly />     |    <Partly />     |
+
+</ComparisonTable>
 
 MCP browser tools are not an agent, so they have no CLI or login of their own. A browser-extension agent brings its
 own model and account: Claude in Chrome needs a paid Claude plan. conciv works with Vite, Next.js, webpack and Rspack.

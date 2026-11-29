@@ -112,7 +112,13 @@ async function runEnded(run: Run): Promise<void> {
 
 async function* noEvents(): AsyncGenerator<ChatEvent> {}
 
-function textChunks(text: string, tokensPerSecond: number | undefined): string[] {
+function readRate(
+  tokensPerSecond: FakeEngineOptions['tokensPerSecond'],
+): Promise<number | undefined> | number | undefined {
+  return typeof tokensPerSecond === 'function' ? tokensPerSecond() : tokensPerSecond
+}
+
+function textChunks(text: string, tokensPerSecond: FakeEngineOptions['tokensPerSecond']): string[] {
   if (tokensPerSecond === undefined) return [text]
   return Array.from({length: Math.ceil(text.length / CHARS_PER_TOKEN)}, (_, index) =>
     text.slice(index * CHARS_PER_TOKEN, (index + 1) * CHARS_PER_TOKEN),
@@ -314,7 +320,8 @@ export function createChat(
     const metadata = run.kind === 'compact' ? {metadata: COMPACTION} : {}
     record(run, {type: ChatEventType.TEXT_MESSAGE_START, messageId, role: 'assistant', ...metadata})
     for (const delta of textChunks(text, options.tokensPerSecond)) {
-      if (options.tokensPerSecond !== undefined) await pause(1000 / options.tokensPerSecond, run.stopped.signal)
+      const rate = await readRate(options.tokensPerSecond)
+      if (rate !== undefined) await pause(1000 / rate, run.stopped.signal)
       if (run.stopped.signal.aborted) return
       record(run, {type: ChatEventType.TEXT_MESSAGE_CONTENT, messageId, delta})
     }

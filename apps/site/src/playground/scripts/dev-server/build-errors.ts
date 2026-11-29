@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Ask the dev server about a build error',
+  caption: 'The agent reads the console and asks the dev server why an import fails',
   screen: 'panel',
   plugins: [],
   turns: [
@@ -11,6 +12,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_console',
+          step: 'Reads the console',
           input: {},
           result: {
             entries: [
@@ -21,12 +23,14 @@ export default {
         {
           kind: 'tool',
           name: 'server_resolve',
+          step: 'Resolves hero.webp',
           input: {spec: './assets/hero.webp', importer: 'src/App.tsx'},
           result: {id: null},
         },
         {
           kind: 'tool',
           name: 'server_resolve',
+          step: 'Resolves hero.png',
           input: {spec: './assets/hero.png', importer: 'src/App.tsx'},
           result: {id: '/workspace/src/assets/hero.png'},
         },

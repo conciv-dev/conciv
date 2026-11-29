@@ -2,6 +2,7 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Point at an element and change it',
+  caption: 'You point at an element, and the agent changes it',
   screen: 'panel',
   plugins: [],
   turns: [
@@ -16,12 +17,14 @@ export default {
         {
           kind: 'tool',
           name: 'page_locate',
+          step: 'Finds the heading in code',
           input: {selector: 'h1'},
           result: {name: 'App', file: 'src/App.tsx', line: 19},
         },
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the heading',
           input: {selector: 'h1', text: 'Welcome'},
           result: {ok: true},
           page: {heading: 'Welcome'},

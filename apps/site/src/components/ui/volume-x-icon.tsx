@@ -5,9 +5,9 @@ export default function VolumeXIcon(props: IconProps) {
   return (
     <AnimatedSvg
       {...props}
-      start={(animate) => {
-        animate('.speaker', {x: [-1, 1, -1, 0]}, {duration: 0.3, ease: 'easeInOut'})
-        animate('.x-mark', {scale: [1, 1.15, 1]}, {duration: 0.4, ease: 'easeOut', delay: 0.3})
+      start={async (animate) => {
+        await animate('.speaker', {x: [-1, 1, -1, 0]}, {duration: 0.3, ease: 'easeInOut'})
+        animate('.x-mark', {scale: [1, 1.15, 1]}, {duration: 0.4, ease: 'easeOut'})
       }}
       stop={(animate) => {
         animate('.speaker', {x: 0}, {duration: 0.2, ease: 'easeOut'})

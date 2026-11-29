@@ -6,6 +6,8 @@ description: Make the user approve a tool call before it does something they wou
 Ask first when a tool changes something the user cares about: it deploys, deletes, pays or sends. The user gets a
 card in the chat. Your tool waits for the answer.
 
+<AgentPrompt prompt="permission" />
+
 ## Ask before the tool acts
 
 Call `ctx.permission.assert` at the start of the tool, before it acts:
@@ -93,7 +95,7 @@ The chat shows a card titled with the action and its resources, here "release_sh
 - **Allow always.** This call runs, and the project remembers the `save` values for this action.
 - **Deny.** The call fails, and conciv tells the agent.
 
-<Playground page="vite-react" script="plugins/permission-card" caption="A permission card, answered Allow once" />
+<Playground page="vite-react" script="plugins/permission-card" />
 
 When the user picks Deny, the call fails. In the Promise tab `assert` rejects. In the Effect tab a plain Deny
 interrupts your effect as a defect, so a typed handler never sees it. A deny rule, or a Deny with feedback, fails

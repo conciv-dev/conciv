@@ -1,6 +1,6 @@
 'use client'
 
-import {createContext, use, type ComponentProps, type ReactNode} from 'react'
+import {createContext, use, type ComponentProps} from 'react'
 import {
   CodeBlock,
   CodeBlockTab as FumadocsCodeBlockTab,
@@ -11,25 +11,34 @@ import {
 import {TabsTrigger} from 'fumadocs-ui/components/ui/tabs'
 import {PopupContent as TwoslashPopupContent, PopupTrigger as TwoslashPopupTrigger} from 'fumadocs-twoslash/ui'
 import {cn} from '@/lib/utils'
+import {ClipboardCopyButton} from './clipboard-copy-button'
 import {SlidingTabs} from './docs-tabs'
 
 const boxedCopy = '[&_button]:rounded-md [&_button]:border [&_button]:bg-fd-background [&_button]:shadow-xs'
 
-function CopyActions({className, children}: {className?: string; children?: ReactNode}) {
-  return <div className={cn('empty:hidden', boxedCopy, className)}>{children}</div>
+function readCode(button: HTMLButtonElement): string {
+  const pre = button.closest('figure')?.querySelector('pre')
+  if (!pre) return ''
+  const clone = pre.cloneNode(true)
+  if (!(clone instanceof HTMLElement)) return ''
+  for (const node of clone.querySelectorAll('.nd-copy-ignore')) node.replaceWith('\n')
+  return clone.textContent ?? ''
 }
 
-function TabBarCopyActions({className, children}: {className?: string; children?: ReactNode}) {
+function CopyActions({className}: {className?: string}) {
+  return (
+    <div className={cn(boxedCopy, className)}>
+      <ClipboardCopyButton readText={readCode} />
+    </div>
+  )
+}
+
+function TabBarCopyActions({className}: {className?: string}) {
   return (
     <div
-      className={cn(
-        'empty:hidden',
-        boxedCopy,
-        className,
-        'static flex h-9.5 items-center justify-end rounded-none pe-2 backdrop-blur-none',
-      )}
+      className={cn(boxedCopy, className, 'static flex items-center justify-end rounded-none pe-2 backdrop-blur-none')}
     >
-      {children}
+      <ClipboardCopyButton readText={readCode} />
     </div>
   )
 }
@@ -44,8 +53,8 @@ type CodeChrome = {
 const pageChrome: CodeChrome = {plain: false, UntitledActions: CopyActions}
 const tabChrome: CodeChrome = {
   plain: false,
-  figureClass: 'contents [&_figcaption]:w-0 [&>div:first-child]:border-b-0',
-  viewportClass: 'col-span-full border-t contain-inline-size',
+  figureClass: 'contents [&>div:first-child]:border-b-0',
+  viewportClass: 'col-span-full row-start-2 border-t contain-inline-size',
   UntitledActions: TabBarCopyActions,
 }
 const popupChrome: CodeChrome = {plain: true, UntitledActions: CopyActions}
@@ -58,6 +67,7 @@ export function CodeBlockPre(props: ComponentProps<'pre'>) {
   return (
     <CodeBlock
       {...props}
+      allowCopy={false}
       className={cn(chrome.figureClass, props.className)}
       viewportProps={{className: chrome.viewportClass}}
       Actions={props.title ? CopyActions : chrome.UntitledActions}
@@ -74,7 +84,7 @@ export function CodeBlockTabs(props: ComponentProps<typeof FumadocsCodeBlockTabs
         <FumadocsCodeBlockTabs
           {...props}
           className={cn(
-            'relative grid grid-cols-[minmax(0,auto)_minmax(min-content,1fr)] overflow-hidden contain-inline-size',
+            'relative grid grid-cols-[auto_minmax(0,1fr)] overflow-hidden contain-inline-size',
             props.className,
           )}
         />
@@ -113,7 +123,7 @@ export function CodeBlockTab(props: ComponentProps<typeof FumadocsCodeBlockTab>)
       forceMount
       {...props}
       className={cn(
-        'col-span-full row-start-2 min-w-0 data-[state=inactive]:invisible [&>figure:first-of-type>div:first-child]:absolute [&>figure:first-of-type>div:first-child]:end-0 [&>figure:first-of-type>div:first-child]:top-0',
+        'pointer-events-none col-span-full row-span-2 row-start-1 grid min-w-0 grid-cols-subgrid grid-rows-subgrid data-[state=inactive]:invisible [&>figure>*]:pointer-events-auto [&>figure:first-of-type>div:first-child]:col-start-2 [&>figure:first-of-type>div:first-child]:row-start-1 [&>figure:first-of-type>div:first-child]:h-auto [&>figure:first-of-type>div:first-child]:justify-end [&>figure:first-of-type>div:first-child]:min-w-0 [&_figcaption]:min-w-0 [&_figcaption]:flex-initial',
         props.className,
       )}
     />

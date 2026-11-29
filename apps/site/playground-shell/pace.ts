@@ -44,13 +44,14 @@ export function createHold(): Hold {
 
 export type Pace = {
   readonly beat: (signal: AbortSignal) => Promise<void>
+  readonly speed: () => number
   readonly setSpeed: (speed: number) => void
 }
 
-const BEAT_MS = 450
+const BEAT_MS = 1100
 
 export function createPace(reducedMotion: boolean, hold: Hold): Pace {
-  if (reducedMotion) return {beat: hold.wait, setSpeed: () => undefined}
+  if (reducedMotion) return {beat: hold.wait, speed: () => 1, setSpeed: () => undefined}
   const state = {speed: 1}
   return {
     beat: async (signal) => {
@@ -58,6 +59,7 @@ export function createPace(reducedMotion: boolean, hold: Hold): Pace {
       await pause(BEAT_MS / state.speed, signal)
       await hold.wait(signal)
     },
+    speed: () => state.speed,
     setSpeed: (speed) => {
       state.speed = speed
     },

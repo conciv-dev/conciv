@@ -1,12 +1,12 @@
-import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {build} from 'vite'
+import {join} from 'node:path'
+import {defineConfig} from 'vite'
 import solid from 'vite-plugin-solid'
 import UnoCSS from 'unocss/vite'
 import {presetConciv} from '@internal/uno-preset'
 
-const siteDir = fileURLToPath(new URL('..', import.meta.url))
-const packagesDir = fileURLToPath(new URL('../../../packages', import.meta.url))
+const siteDir = fileURLToPath(new URL('.', import.meta.url))
+const packagesDir = fileURLToPath(new URL('../../packages', import.meta.url))
 
 const SCANNED = [
   'frontend-defaults/src',
@@ -23,8 +23,7 @@ const SCANNED = [
   .concat(join(siteDir, 'playground-shell'))
   .flatMap((source) => [`${source}/**/*.{ts,tsx}`, `!${source}/**/*.{test,spec,stories}.*`])
 
-await build({
-  configFile: false,
+export default defineConfig({
   root: siteDir,
   publicDir: false,
   logLevel: 'warn',

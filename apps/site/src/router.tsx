@@ -7,11 +7,17 @@ import {sentryOptions} from '@/lib/sentry-options'
 
 export function getRouter() {
   const queryClient = new QueryClient()
+  let firstRender = true
+  const restoreScroll = (): boolean => {
+    const keepReaderScroll = firstRender && scrollY > 0
+    firstRender = false
+    return !keepReaderScroll
+  }
 
   const router = createTanStackRouter({
     routeTree,
     defaultPreload: 'intent',
-    scrollRestoration: true,
+    scrollRestoration: restoreScroll,
     defaultNotFoundComponent: NotFound,
     Wrap: ({children}) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
   })
