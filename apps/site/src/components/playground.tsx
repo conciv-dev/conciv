@@ -57,22 +57,24 @@ function Stat({label, className, children}: {label: string; className?: string; 
 
 function PlaygroundStats({stats}: {stats: ReturnType<typeof readStats>}) {
   return (
-    <footer className="grid grid-cols-2 gap-3 border-t px-4 py-3 font-mono sm:grid-cols-4">
-      <Stat label="Step">
-        <span className={cn(STAT_VALUE, 'truncate text-primary')}>{stats.step}</span>
-      </Stat>
-      <Stat label="Tools called">
-        <span className={STAT_VALUE}>
-          <span className="text-(--od-run)">{stats.toolsCalled}</span>{' '}
-          <span className="text-muted-foreground">/ {stats.tools}</span>
-        </span>
-      </Stat>
-      <Stat label="Page changes">
-        <span className={cn(STAT_VALUE, 'text-(--od-pass)')}>{stats.pageChanges}</span>
-      </Stat>
-      <Stat label="Time" className="text-right">
-        <span className={STAT_VALUE}>{stats.time}</span>
-      </Stat>
+    <footer className="@container border-t px-4 py-3 font-mono">
+      <div className="grid grid-cols-2 gap-3 @sm:grid-cols-4">
+        <Stat label="Step">
+          <span className={cn(STAT_VALUE, 'truncate text-primary')}>{stats.step}</span>
+        </Stat>
+        <Stat label="Tools called">
+          <span className={STAT_VALUE}>
+            <span className="text-(--od-run)">{stats.toolsCalled}</span>{' '}
+            <span className="text-muted-foreground">/ {stats.tools}</span>
+          </span>
+        </Stat>
+        <Stat label="Page changes">
+          <span className={cn(STAT_VALUE, 'text-(--od-pass)')}>{stats.pageChanges}</span>
+        </Stat>
+        <Stat label="Time" className="text-right @sm:text-left">
+          <span className={STAT_VALUE}>{stats.time}</span>
+        </Stat>
+      </div>
     </footer>
   )
 }
