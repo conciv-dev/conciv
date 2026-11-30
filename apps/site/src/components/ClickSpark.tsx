@@ -16,9 +16,19 @@ function readColor(canvas: HTMLCanvasElement, color: string): string {
 }
 
 function fitCanvas(canvas: HTMLCanvasElement) {
+  const ratio = window.devicePixelRatio
   const {width, height} = canvas.getBoundingClientRect()
-  if (canvas.width !== Math.floor(width)) canvas.width = width
-  if (canvas.height !== Math.floor(height)) canvas.height = height
+  const backingWidth = Math.round(width * ratio)
+  const backingHeight = Math.round(height * ratio)
+  if (canvas.width !== backingWidth) canvas.width = backingWidth
+  if (canvas.height !== backingHeight) canvas.height = backingHeight
+}
+
+function watchCanvasSize(canvas: HTMLCanvasElement) {
+  fitCanvas(canvas)
+  const observer = new ResizeObserver(() => fitCanvas(canvas))
+  observer.observe(canvas)
+  return () => observer.disconnect()
 }
 
 type Look = {
@@ -30,9 +40,16 @@ type Look = {
 
 type Burst = {x: number; y: number; start: number; look: Look}
 
-function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
-  const now = performance.now()
+function drawBursts(
+  bursts: RefObject<Burst[]>,
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  now: number,
+) {
+  const ratio = window.devicePixelRatio
+  context.setTransform(1, 0, 0, 1, 0, 0)
   context.clearRect(0, 0, canvas.width, canvas.height)
+  context.setTransform(ratio, 0, 0, ratio, 0, 0)
   bursts.current = bursts.current.filter((burst) => now - burst.start < burst.look.duration)
   context.lineWidth = 2
   for (const burst of bursts.current) {
@@ -50,7 +67,7 @@ function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, conte
       context.stroke()
     }
   }
-  if (bursts.current.length > 0) requestAnimationFrame(() => drawBursts(bursts, canvas, context))
+  if (bursts.current.length > 0) requestAnimationFrame((next) => drawBursts(bursts, canvas, context, next))
 }
 
 export default function ClickSpark({sparkColor, sparkRadius, sparkCount, duration, children}: ClickSparkProps) {
@@ -66,12 +83,12 @@ export default function ClickSpark({sparkColor, sparkRadius, sparkCount, duratio
     const idle = bursts.current.length === 0
     const look = {color: readColor(canvas, sparkColor), sparkRadius, sparkCount, duration}
     bursts.current.push({x: event.clientX - left, y: event.clientY - top, start: performance.now(), look})
-    if (idle) requestAnimationFrame(() => drawBursts(bursts, canvas, context))
+    if (idle) requestAnimationFrame((now) => drawBursts(bursts, canvas, context, now))
   }
 
   return (
     <div className="relative size-full" onClick={spark}>
-      <canvas className="pointer-events-none absolute inset-0 z-60 size-full" />
+      <canvas ref={watchCanvasSize} className="pointer-events-none absolute inset-0 z-60 size-full" />
       {children}
     </div>
   )
