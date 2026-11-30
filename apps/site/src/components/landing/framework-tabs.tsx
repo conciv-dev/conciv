@@ -298,7 +298,7 @@ function Code() {
 
   const settle = () => {
     const container = containerRef.current
-    if (!container) return
+    if (container?.dataset.snippet !== active.id) return
     setAnchors(active.twoslash === true ? measureAnchors(container, active.id) : [])
     refresh()
   }
@@ -315,6 +315,7 @@ function Code() {
     <div className="relative">
       <div
         ref={attach}
+        data-snippet={active.id}
         onScroll={refresh}
         tabIndex={0}
         role="region"
