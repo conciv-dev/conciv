@@ -18,6 +18,7 @@ TipTap editors for SolidJS: `RichTextField`, a plain-text composer with slash an
 - `trigger-suggestions.ts:ChipForwardDelete` - Delete with an empty selection removes the mention chip right after the cursor.
 - `lowering.ts:projectDocument` - paragraphs join with `\n` and chips count as their `leafText`.
 - `trigger-suggestions.ts:commitItem` - picking an item with `run` deletes the typed trigger text and calls `run` instead of inserting a chip.
+- `focus-editor.ts:focusEditor` - every focus move into an editor (the field handles, the trigger menu's `onRefocus`, a picked chip) sets the selection and focuses the view now, and schedules nothing: TipTap's `focus` command also calls `view.focus()` on the next animation frame, which took focus back from whatever the user focused in that frame.
 - `trigger-suggestions.ts:triggerSuggestion` - a source whose `items` throws yields no items and the `error` menu status for that query, unless the fetch was aborted.
 
 ## Side Effects
