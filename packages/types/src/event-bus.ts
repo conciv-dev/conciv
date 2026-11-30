@@ -256,6 +256,12 @@ export const DOCK_REVEAL_EVENT = 'conciv:dock-reveal'
 
 export type WidgetConnectionChangedDetail = {connected: boolean}
 
+declare global {
+  interface WindowEventMap {
+    [CONNECTION_CHANGED_EVENT]: CustomEvent<WidgetConnectionChangedDetail>
+  }
+}
+
 export type WidgetPanelToggledDetail = {
   open: boolean
   connected: boolean

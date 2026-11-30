@@ -1,6 +1,6 @@
 import {useRef, type ReactNode} from 'react'
 import {useQuery} from '@tanstack/react-query'
-import {AnimatePresence, m, useReducedMotion, useSpring, useTransform} from 'motion/react'
+import {AnimatePresence, m, useMotionValue, useReducedMotion, useTransform, type Transition} from 'motion/react'
 import {z} from 'zod'
 import {cn} from 'cn'
 import {repoUrl} from '@/lib/shared'
@@ -25,11 +25,21 @@ async function fetchStars(): Promise<number | null> {
   return starsResponseSchema.parse(await response.json()).stars
 }
 
+const COUNT_UP: Transition = {type: 'spring', bounce: 0, visualDuration: 1.2}
+
 function CountUp({to}: {to: number}) {
   const reduced = useReducedMotion()
-  const count = useSpring(reduced ? to : 0, {bounce: 0, visualDuration: 1.2})
+  const count = useMotionValue(0)
   const text = useTransform(count, (value) => formatStarCount(Math.round(value)))
-  return <m.span ref={() => count.set(to)}>{text}</m.span>
+  return (
+    <m.span
+      style={{'--stars': count}}
+      animate={{'--stars': to}}
+      transition={reduced === true ? {duration: 0} : COUNT_UP}
+    >
+      {text}
+    </m.span>
+  )
 }
 
 function StarCount({children, className}: {children?: ReactNode; className?: string}) {

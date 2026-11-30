@@ -1,39 +1,23 @@
-import {useCallback, useSyncExternalStore} from 'react'
-import {type QueryClient, useQueryClient} from '@tanstack/react-query'
+import {useCallback, useRef, useSyncExternalStore} from 'react'
 import {Link, useSearch} from '@tanstack/react-router'
 import {Button} from '@/components/ui/button'
-import {
-  CONNECTION_CHANGED_EVENT,
-  type EventBusClientState,
-  type WidgetConnectionChangedDetail,
-} from '@conciv/types/event-bus'
+import {CONNECTION_CHANGED_EVENT, type EventBusClientState} from '@conciv/types/event-bus'
 import {panelCommands} from '@/lib/panel-commands'
 import {tryButtonLabel} from '@/lib/try-state'
 
-declare global {
-  interface WindowEventMap {
-    [CONNECTION_CHANGED_EVENT]: CustomEvent<WidgetConnectionChangedDetail>
-  }
-}
-
-const CONNECTED_KEY = ['conciv-connected']
-
-function subscribeConnection(queryClient: QueryClient, onChange: () => void): () => void {
-  queryClient.setQueryDefaults(CONNECTED_KEY, {gcTime: Infinity})
-  const handler = (event: WindowEventMap[typeof CONNECTION_CHANGED_EVENT]) => {
-    queryClient.setQueryData(CONNECTED_KEY, event.detail.connected)
-    onChange()
-  }
-  window.addEventListener(CONNECTION_CHANGED_EVENT, handler)
-  return () => window.removeEventListener(CONNECTION_CHANGED_EVENT, handler)
-}
-
 function useConcivConnected(): boolean {
-  const queryClient = useQueryClient()
-  const subscribe = useCallback((onChange: () => void) => subscribeConnection(queryClient, onChange), [queryClient])
+  const connected = useRef(false)
+  const subscribe = useCallback((onChange: () => void) => {
+    const follow = (event: WindowEventMap[typeof CONNECTION_CHANGED_EVENT]) => {
+      connected.current = event.detail.connected
+      onChange()
+    }
+    window.addEventListener(CONNECTION_CHANGED_EVENT, follow)
+    return () => window.removeEventListener(CONNECTION_CHANGED_EVENT, follow)
+  }, [])
   return useSyncExternalStore(
     subscribe,
-    () => queryClient.getQueryData<boolean>(CONNECTED_KEY) ?? false,
+    () => connected.current,
     () => false,
   )
 }
