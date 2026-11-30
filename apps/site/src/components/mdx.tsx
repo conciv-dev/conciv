@@ -11,6 +11,7 @@ import {CodeBlockTab, CodeBlockTabs, CodeBlockTabsList, CodeBlockTabsTrigger} fr
 import {CodeBlockPre, PopupContent, PopupTrigger} from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
+import {SimulatedDemo} from './simulated-demo'
 import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
 import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
@@ -60,6 +61,7 @@ function getMDXComponents(components?: MDXComponents) {
     ImageZoom,
     Mermaid,
     Playground,
+    SimulatedDemo,
     ConfigOptions,
     TestRunnerOptions,
     CliCommands,

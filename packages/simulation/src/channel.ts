@@ -53,7 +53,9 @@ export async function openChannel(
 ): Promise<Channel> {
   if (typeof endpoint !== 'string') {
     signal?.throwIfAborted()
-    return {link: new PortLink({port: endpoint}), close: async () => endpoint.close()}
+    const link = new PortLink({port: endpoint})
+    endpoint.start()
+    return {link, close: async () => endpoint.close()}
   }
   const socket = await opened(endpoint, unreachable, signal)
   return {link: new SocketLink({connect: () => socket}), close: () => closed(socket)}

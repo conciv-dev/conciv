@@ -262,6 +262,7 @@ describe('the driver on the engine ui endpoint', () => {
 
     const {port1, port2} = new MessageChannel()
     new MessagePortHandler(fakeUiRouter(UI_CAPABILITIES)).upgrade(port1)
+    port1.start()
     const inPage = await connectUi(port2)
     expect(await typeInto(inPage.client, 'textbox', 'Message the conciv agent', 'Hello')).toMatchObject({
       focused: {renderable: 3, editor: true},

@@ -1080,6 +1080,9 @@ importers:
       '@conciv/react':
         specifier: workspace:*
         version: link:../../packages/react
+      '@conciv/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
       '@internal/frontend-defaults':
         specifier: workspace:*
         version: link:../../packages/frontend-defaults

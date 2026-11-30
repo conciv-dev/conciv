@@ -5,6 +5,7 @@ icon: Rocket
 ---
 
 import {BookOpen, Cable, FileText, Package, Puzzle, Settings} from 'lucide-react'
+import askAboutPage from '../../src/demos/getting-started/ask-about-page'
 
 conciv puts your coding agent inside the app you are running, where it reads the page you are on and edits the source
 that renders it.
@@ -173,7 +174,7 @@ that renders it.
 What is on this page, and which file renders it?
 ```
 
-<Playground page="vite-react" script="getting-started/ask-about-page" />
+<SimulatedDemo script={askAboutPage} />
 
 A few things to notice:
 

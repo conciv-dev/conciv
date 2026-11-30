@@ -109,6 +109,7 @@ function keepSelectionInsideTheWidget(host: HTMLElement, root: ShadowRoot): Arra
 function placeHost(host: HTMLElement, surface: ConcivSurface): void {
   host.style.pointerEvents = 'none'
   if (surface === 'dock') {
+    host.style.display = 'block'
     host.style.position = 'relative'
     host.style.width = '100%'
     host.style.height = '100%'

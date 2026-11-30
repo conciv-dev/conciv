@@ -86,6 +86,7 @@ function handshake(role: 'backend' | 'ui', version: string, capabilities: readon
 function serve(router: AnyRouter): MessagePort {
   const {port1, port2} = new MessageChannel()
   new RPCHandler(router, {errorStatusMap: SIMULATION_ERROR_STATUS}).upgrade(port1)
+  port1.start()
   return port2
 }
 
