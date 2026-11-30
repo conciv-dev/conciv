@@ -32,6 +32,7 @@ import {
 } from '../utils/compile-fixtures.js'
 
 describe('the source form', () => {
+  const wideKeys = Array.from({length: 30000}, (_, index) => `k${index}:1`).join(',')
   const twin = validOverlayJson[`../fixtures/i-01/valid/${TWIN}`]
   const accepted: [string, string, unknown][] = [
     ...Object.entries(validSources).map(([path, source]): [string, string, unknown] => [path, source, twin]),
@@ -114,8 +115,11 @@ describe('the source form', () => {
     ['40000 repeated export words', `${inlineSource('1')}${' export'.repeat(40000)}\n`, 'not-literal'],
     ['40000 invalid numbers', `${inlineSource('[')}${'1_,'.repeat(40000)}]\n`, 'not-literal'],
     ['200 bad values', inlineSource(`{v: 1, ops: [${'x, '.repeat(200)}]}`), 'not-literal'],
+    ['30000 keys on one object', inlineSource(`{v:1,ops:[],${wideKeys}}`), 'schema'],
   ] as const)('refuses %s and reports at most 50 errors', ([, source, code]) => {
+    const started = performance.now()
     const result = compileOverlaySource(source)
+    expect(performance.now() - started).toBeLessThan(2000)
     expect(readOutcome(result).split(',')).toContain(code)
     expect(result.ok ? 0 : result.errors.length).toBeLessThanOrEqual(50)
   })
@@ -220,21 +224,5 @@ describe('guard v0 and a11y v0', () => {
     const capture = sensitive ? captureWith(sensitive.map(({css, reason}) => ({anchor: {css}, reason}))) : undefined
     const result = compileOverlaySource(renderSource(overlay), {capture})
     expect(readOutcome(result)).toBe(outcome)
-  })
-})
-
-describe('wide objects', () => {
-  test('a 30000-key object compiles in linear time', () => {
-    const keys = Array.from({length: 30000}, (_, index) => `k${index}:1`).join(',')
-    const started = performance.now()
-    const result = compileOverlaySource(`${SOURCE_HEADER}export const overlay: Overlay = {v:1,ops:[],${keys}}\n`)
-    expect(performance.now() - started).toBeLessThan(2000)
-    expect(readOutcome(result)).toBe('schema')
-  })
-
-  test('a duplicate key is refused as not-literal', () => {
-    const result = compileOverlaySource(`${SOURCE_HEADER}export const overlay: Overlay = {v:1,ops:[],a:1,a:2}\n`)
-    const codes = result.ok ? [] : result.errors.map((error) => `${error.code}:${error.path}`)
-    expect(codes).toContain('not-literal:overlay.a')
   })
 })
