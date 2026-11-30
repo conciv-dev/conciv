@@ -20,11 +20,11 @@ const INSTALL = [
   {label: 'Example app', href: `${repoUrl}/tree/main/apps/examples/tanstack-start`},
 ]
 
-const LINK_CLASS = 'mb-2.5 block text-[13.5px] text-[oklch(0.85_0.008_75)] transition-colors hover:text-white'
+const LINK_CLASS = 'mb-2.5 block text-[13.5px] text-foreground/85 transition-colors hover:text-foreground'
 
 function ColumnHeading({title}: {title: string}) {
   return (
-    <p className="mb-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[oklch(0.68_0.012_70)]">
+    <p className="mb-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
       {title}
     </p>
   )
@@ -75,7 +75,7 @@ function CommunityColumn() {
 
 export function SiteFooter() {
   return (
-    <footer className="od-footer relative overflow-hidden">
+    <footer className="od-footer dark relative overflow-hidden text-foreground">
       <iframe
         src="/radiant/ink-dissolve.html"
         title=""
@@ -86,8 +86,8 @@ export function SiteFooter() {
       />
       <div className="relative mx-auto grid max-w-[1180px] gap-10 px-8 pb-10 pt-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <ConcivLockup className="h-7 w-auto text-[oklch(0.94_0.006_75)]" />
-          <p className="mt-2.5 max-w-[30ch] text-[13px] text-[oklch(0.68_0.012_70)]">
+          <ConcivLockup className="h-7 w-auto" />
+          <p className="mt-2.5 max-w-[30ch] text-[13px] text-muted-foreground">
             An AI dev agent that lives inside your running app. Dev-only, open source, harness-agnostic.
           </p>
         </div>
@@ -95,10 +95,10 @@ export function SiteFooter() {
         <CommunityColumn />
         <Column title="Install" links={INSTALL} />
       </div>
-      <div className="relative border-t border-[oklch(0.31_0.01_65)]">
-        <div className="mx-auto flex max-w-[1180px] justify-between px-8 py-[18px] font-mono text-[11.5px] font-medium text-[oklch(0.68_0.012_70)]">
+      <div className="relative border-t">
+        <div className="mx-auto flex max-w-[1180px] justify-between px-8 py-[18px] font-mono text-[11.5px] font-medium text-muted-foreground">
           <span>MIT © conciv</span>
-          <span className="text-[oklch(0.7_0.19_32)]">beta</span>
+          <span className="text-primary">beta</span>
         </div>
       </div>
     </footer>

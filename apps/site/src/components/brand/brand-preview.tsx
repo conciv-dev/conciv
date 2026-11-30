@@ -1,16 +1,15 @@
 import type {ReactNode} from 'react'
 import {cn} from 'cn'
-import {brandAssetUrl, isDarkBackdrop} from '@/lib/brand-assets'
+import {BRAND_COLOURS, brandAssetUrl, isDarkBackdrop, type BrandTone} from '@/lib/brand-assets'
 
-const LIGHT_BACKDROP = 'bg-[#F3EEE4] ring-foreground/10'
-const DARK_BACKDROP = 'bg-[#15161A] ring-white/10'
-
-export function BrandBackdrop({tone, className, children}: {tone: string; className?: string; children: ReactNode}) {
+export function BrandBackdrop({tone, className, children}: {tone: BrandTone; className?: string; children: ReactNode}) {
+  const dark = isDarkBackdrop(tone)
   return (
     <div
+      style={{backgroundColor: dark ? BRAND_COLOURS.charcoal : BRAND_COLOURS.cream}}
       className={cn(
         'grid place-items-center rounded-xl p-8 ring-1',
-        isDarkBackdrop(tone) ? DARK_BACKDROP : LIGHT_BACKDROP,
+        dark ? 'ring-white/10' : 'ring-foreground/10',
         className,
       )}
     >

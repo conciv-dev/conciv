@@ -1,5 +1,5 @@
-import {useState} from 'react'
-import {Button} from '@/components/ui/button'
+import {useId, useState} from 'react'
+import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group'
 import {
   downloadFiles,
   humanLabel,
@@ -8,6 +8,7 @@ import {
   logoTones,
   previewFile,
   resolveTone,
+  type BrandTone,
   type LogoFormat,
   type LogoLayout,
 } from '@/lib/brand-assets'
@@ -32,31 +33,45 @@ function OptionGroup<Value extends string>({
   selected: Value
   onSelect: (value: Value) => void
 }) {
+  const legendId = useId()
   return (
-    <fieldset className="flex flex-wrap items-center gap-2">
-      <legend className="pb-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+    <div className="flex flex-col gap-1.5">
+      <span
+        id={legendId}
+        className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+      >
         {legend}
-      </legend>
-      {options.map((option) => (
-        <Button
-          key={option}
-          type="button"
-          size="sm"
-          variant={option === selected ? 'default' : 'outline'}
-          aria-pressed={option === selected}
-          onClick={() => onSelect(option)}
-        >
-          {humanLabel(option)}
-        </Button>
-      ))}
-    </fieldset>
+      </span>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        aria-labelledby={legendId}
+        value={selected}
+        onValueChange={(value) => {
+          const option = options.find((entry) => entry === value)
+          if (option !== undefined) onSelect(option)
+        }}
+        className="flex-wrap"
+      >
+        {options.map((option) => (
+          <ToggleGroupItem
+            key={option}
+            value={option}
+            className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          >
+            {humanLabel(option)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   )
 }
 
 export function LogoPicker() {
   const [layout, setLayout] = useState<LogoLayout>('landscape')
   const [format, setFormat] = useState<LogoFormat>('svg')
-  const [requestedTone, setRequestedTone] = useState('crimson-on-light')
+  const [requestedTone, setRequestedTone] = useState<BrandTone>('crimson-on-light')
 
   const tone = resolveTone(layout, format, requestedTone)
   const tones = logoTones(layout, format)

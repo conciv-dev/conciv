@@ -1,5 +1,52 @@
-import logos from '@internal/brand/logos.json'
+import manifest from '@internal/brand/logos.json'
+import {z} from 'zod'
 import {siteErrors} from '@conciv/errors'
+
+const BRAND_TONES = [
+  'crimson',
+  'mono',
+  'charcoal',
+  'cream',
+  'white',
+  'crimson-on-light',
+  'crimson-on-dark',
+  'mono-dark',
+  'mono-light',
+  'cream-on-crimson',
+  'crimson-on-charcoal',
+] as const
+
+export type BrandTone = (typeof BRAND_TONES)[number]
+
+const DARK_BACKDROP_TONES: ReadonlyArray<BrandTone> = [
+  'cream',
+  'white',
+  'crimson-on-dark',
+  'mono-light',
+  'crimson-on-charcoal',
+]
+
+const brandManifestSchema = z.object({
+  colours: z.object({
+    crimson: z.string(),
+    deep: z.string(),
+    charcoal: z.string(),
+    cream: z.string(),
+    white: z.string(),
+  }),
+  files: z.array(
+    z.object({
+      path: z.string(),
+      kind: z.string(),
+      tone: z.enum(BRAND_TONES),
+      layout: z.string(),
+      size: z.string(),
+      format: z.string(),
+    }),
+  ),
+})
+
+const logos = brandManifestSchema.parse(manifest)
 
 export type BrandFile = (typeof logos.files)[number]
 
@@ -46,31 +93,26 @@ function logoFiles(layout: LogoLayout, format: LogoFormat): BrandFile[] {
   )
 }
 
-export function logoTones(layout: LogoLayout, format: LogoFormat): string[] {
+export function logoTones(layout: LogoLayout, format: LogoFormat): BrandTone[] {
   return [...new Set(logoFiles(layout, format).map((file) => file.tone))]
 }
 
-export function resolveTone(layout: LogoLayout, format: LogoFormat, requested: string): string {
+export function resolveTone(layout: LogoLayout, format: LogoFormat, requested: BrandTone): BrandTone {
   const tones = logoTones(layout, format)
   if (tones.includes(requested)) return requested
   return tones[0] ?? requested
 }
 
-export function previewFile(layout: LogoLayout, tone: string): BrandFile | undefined {
+export function previewFile(layout: LogoLayout, tone: BrandTone): BrandFile | undefined {
   return logoFiles(layout, 'svg').find((file) => file.tone === tone)
 }
 
-export function downloadFiles(layout: LogoLayout, format: LogoFormat, tone: string): BrandFile[] {
+export function downloadFiles(layout: LogoLayout, format: LogoFormat, tone: BrandTone): BrandFile[] {
   return logoFiles(layout, format).filter((file) => file.tone === tone)
 }
 
-const DARK_BACKDROP_NAMES: ReadonlyArray<string> = ['dark', 'charcoal']
-const LIGHT_INK_TONES: ReadonlyArray<string> = ['white', 'cream', 'mono-light']
-
-export function isDarkBackdrop(tone: string) {
-  const [, backdrop] = tone.split('-on-')
-  if (backdrop) return DARK_BACKDROP_NAMES.includes(backdrop)
-  return LIGHT_INK_TONES.includes(tone)
+export function isDarkBackdrop(tone: BrandTone) {
+  return DARK_BACKDROP_TONES.includes(tone)
 }
 
 export function faviconIcons(): BrandFile[] {

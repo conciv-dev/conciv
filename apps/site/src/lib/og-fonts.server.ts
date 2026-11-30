@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers'
 import {siteErrors} from '@conciv/errors'
+import {OG_FONT_FAMILY} from './og-template'
 
 type FontWeight = 400 | 700
 
@@ -13,8 +14,6 @@ type OgFont = {
   data: Uint8Array
   weight: FontWeight
 }
-
-const FONT_FAMILY = 'Bricolage Grotesque'
 
 const FONT_FILES: FontFile[] = [
   {assetPath: '/fonts/BricolageGrotesque-Regular.ttf', weight: 400},
@@ -32,7 +31,7 @@ async function fetchFontFile(assetPath: string, requestUrl: string): Promise<Uin
 export async function loadOgFonts(requestUrl: string): Promise<OgFont[]> {
   return Promise.all(
     FONT_FILES.map(async (file) => ({
-      name: FONT_FAMILY,
+      name: OG_FONT_FAMILY,
       data: await fetchFontFile(file.assetPath, requestUrl),
       weight: file.weight,
     })),

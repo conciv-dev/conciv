@@ -2,10 +2,12 @@ import type {ReactElement} from 'react'
 
 const WIDTH = 1200
 const HEIGHT = 630
-const PAPER = '#faf8f1'
-const INK = '#2b2420'
-const MUTED = '#7a6f65'
-const ACCENT = '#e0432a'
+const PAPER = 'oklch(0.985 0.006 75)'
+const INK = 'oklch(0.23 0.012 65)'
+const MUTED = 'oklch(0.52 0.014 65)'
+const ACCENT = 'oklch(0.6 0.207 27)'
+
+export const OG_FONT_FAMILY = 'Bricolage Grotesque'
 
 type OgTreeProps = {
   title: string
@@ -21,7 +23,7 @@ export function buildOgTree(props: OgTreeProps): ReactElement {
         display: 'flex',
         position: 'relative',
         color: INK,
-        fontFamily: 'Bricolage Grotesque',
+        fontFamily: OG_FONT_FAMILY,
         backgroundColor: PAPER,
       }}
     >
