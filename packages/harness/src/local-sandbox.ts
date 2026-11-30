@@ -16,7 +16,7 @@ export function localSandbox({
   dir: string
   groupExitTimeoutMs?: number
 }): SandboxProvider {
-  const provider = localProcessSandbox({dir})
+  const provider = localProcessSandbox({dir, passEnv: ['USER', 'LOGNAME']})
   const groups = new Set<number>()
   const killGroups = () =>
     groups.forEach((pid) => {
