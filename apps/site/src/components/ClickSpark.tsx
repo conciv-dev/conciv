@@ -8,8 +8,6 @@ type ClickSparkProps = {
   children: ReactNode
 }
 
-type Burst = {x: number; y: number; start: number}
-
 const SPARK_SIZE = 10
 
 function readColor(canvas: HTMLCanvasElement, color: string): string {
@@ -24,21 +22,22 @@ function fitCanvas(canvas: HTMLCanvasElement) {
 }
 
 type Look = {
-  context: CanvasRenderingContext2D
   color: string
   sparkRadius: number
   sparkCount: number
   duration: number
 }
 
-function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, look: Look) {
-  const {context, color, sparkRadius, sparkCount, duration} = look
+type Burst = {x: number; y: number; start: number; look: Look}
+
+function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
   const now = performance.now()
   context.clearRect(0, 0, canvas.width, canvas.height)
-  bursts.current = bursts.current.filter((burst) => now - burst.start < duration)
-  context.strokeStyle = color
+  bursts.current = bursts.current.filter((burst) => now - burst.start < burst.look.duration)
   context.lineWidth = 2
   for (const burst of bursts.current) {
+    const {color, sparkRadius, sparkCount, duration} = burst.look
+    context.strokeStyle = color
     const progress = (now - burst.start) / duration
     const eased = progress * (2 - progress)
     const distance = eased * sparkRadius
@@ -51,7 +50,7 @@ function drawBursts(bursts: RefObject<Burst[]>, canvas: HTMLCanvasElement, look:
       context.stroke()
     }
   }
-  if (bursts.current.length > 0) requestAnimationFrame(() => drawBursts(bursts, canvas, look))
+  if (bursts.current.length > 0) requestAnimationFrame(() => drawBursts(bursts, canvas, context))
 }
 
 export default function ClickSpark({sparkColor, sparkRadius, sparkCount, duration, children}: ClickSparkProps) {
@@ -65,14 +64,14 @@ export default function ClickSpark({sparkColor, sparkRadius, sparkCount, duratio
     fitCanvas(canvas)
     const {left, top} = canvas.getBoundingClientRect()
     const idle = bursts.current.length === 0
-    bursts.current.push({x: event.clientX - left, y: event.clientY - top, start: performance.now()})
-    const look = {context, color: readColor(canvas, sparkColor), sparkRadius, sparkCount, duration}
-    if (idle) requestAnimationFrame(() => drawBursts(bursts, canvas, look))
+    const look = {color: readColor(canvas, sparkColor), sparkRadius, sparkCount, duration}
+    bursts.current.push({x: event.clientX - left, y: event.clientY - top, start: performance.now(), look})
+    if (idle) requestAnimationFrame(() => drawBursts(bursts, canvas, context))
   }
 
   return (
     <div className="relative size-full" onClick={spark}>
-      <canvas className="pointer-events-none absolute inset-0 z-60" />
+      <canvas className="pointer-events-none absolute inset-0 z-60 size-full" />
       {children}
     </div>
   )
