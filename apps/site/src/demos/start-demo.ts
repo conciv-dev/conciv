@@ -4,9 +4,9 @@ import type {EngineClient} from '@conciv/client'
 import {Command, Definition as Page, Operations, Outcome, PAGE_TOOL_PREFIX} from '@conciv/plugin-page/rpc'
 import {connectDriver, type Answer, type Driver} from '@conciv/simulation/driver'
 import {connectUi} from '@conciv/simulation/frontend'
-import {createFakeEngine, type FakeEngine, type FakeTool} from '@internal/test-utils'
+import {createFakeEngine, type FakeEngine, type FakeHarness, type FakeTool} from '@internal/test-utils'
 import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
-import {PLAYGROUND_LABELS} from '@/playground/script'
+import {PLAYGROUND_LABELS, type PlaygroundLabels} from '@/playground/script'
 import {createHold, createPace} from '@/playground/engine/pace'
 import type {DemoProgress, DemoScript} from './demo-script'
 
@@ -32,7 +32,7 @@ const ResultInput = Page.methods.result.input
 
 type Waiting = {readonly command: Command; readonly settle: (outcome: Outcome) => void}
 
-type ToolRun = {readonly name: string; readonly mutating: boolean}
+type ToolRun = {readonly mutating: boolean}
 
 function pageTools(
   client: () => EngineClient,
@@ -56,7 +56,7 @@ function pageTools(
     Operations.map((operation): [string, FakeTool] => {
       const name = `${PAGE_TOOL_PREFIX}${operation.name}`
       const run = (input: unknown) => {
-        onRun({name, mutating: operation.mutating})
+        onRun({mutating: operation.mutating})
         return ask({
           action: operation.action.parse({...Object(input), type: operation.name}),
           agentId: AGENT,
@@ -82,6 +82,16 @@ function pageTools(
   return {tools, handlers}
 }
 
+function demoHarness(labels: PlaygroundLabels): FakeHarness {
+  return {
+    models: [{id: 'playground', name: labels.model}],
+    defaultModel: 'playground',
+    modelsFailed: false,
+    harness: {id: 'playground', name: labels.session, imageInput: false, persistentPty: false},
+    login: {loggedIn: true},
+  }
+}
+
 export type DemoOptions = {
   readonly script: DemoScript
   readonly host: HTMLElement
@@ -99,18 +109,28 @@ export type StartedDemo = {
   readonly stop: () => void
 }
 
-function isText(answer: Answer): boolean {
-  return answer.kind === 'answer' && answer.reason === 'stop'
+type Followed = {
+  readonly onTurn: () => void
+  readonly onTool: (name: string) => void
+  readonly onText: () => void
 }
 
-function servePaced(driver: Driver, step: (label: string) => void, onTurn: () => void): Driver {
+function followAnswer(answer: Answer, followed: Followed): void {
+  if (answer.kind !== 'answer') return
+  answer.items.forEach((item) => {
+    if (item.type === 'toolCall') followed.onTool(item.name)
+  })
+  if (answer.reason === 'stop') followed.onText()
+}
+
+function followDriver(driver: Driver, followed: Followed): Driver {
   return {
     ...driver,
     serve: (handler) =>
       driver.serve(async (request) => {
-        if (request.messages.at(-1)?.role === 'user') onTurn()
+        if (request.messages.at(-1)?.role === 'user') followed.onTurn()
         const answer = await handler(request)
-        if (isText(answer)) step('Replies')
+        followAnswer(answer, followed)
         return answer
       }),
   }
@@ -118,6 +138,7 @@ function servePaced(driver: Driver, step: (label: string) => void, onTurn: () =>
 
 export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
   const {script} = options
+  const labels = script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
   const pace = createPace(options.reducedMotion, hold)
   pace.setSpeed(options.speed)
@@ -148,13 +169,11 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
     client,
     () => engine().emit,
     script.asks,
-    ({name, mutating}) =>
-      report({
-        step: script.steps[name] ?? name,
-        tools: progress.current.tools + 1,
-        pageChanges: progress.current.pageChanges + (mutating ? 1 : 0),
-      }),
+    ({mutating}) => {
+      if (mutating) report({pageChanges: progress.current.pageChanges + 1})
+    },
   )
+
   const paced = async (value: number): Promise<number> => {
     await hold.wait(stopping.signal)
     return value
@@ -167,7 +186,8 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
           tokensPerSecond: () => paced(TOKENS_PER_SECOND * pace.speed()),
           toolLatencyMs: () => paced(TOOL_LATENCY_MS / pace.speed()),
         }),
-    sessions: [{id: SESSION, title: (script.labels ?? PLAYGROUND_LABELS).session}],
+    sessions: [{id: SESSION, title: labels.session}],
+    harnesses: [demoHarness(labels)],
     tools: page.tools,
     plugins: {[Page.id]: page.handlers},
     bundles: [
@@ -207,7 +227,11 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
   }
   const finished = script
     .play({
-      driver: servePaced(driver, (label) => report({step: label}), onTurn),
+      driver: followDriver(driver, {
+        onTurn,
+        onTool: (name) => report({step: script.steps[name] ?? name, tools: progress.current.tools + 1}),
+        onText: () => report({step: 'Replies'}),
+      }),
       ui: ui.client,
       signal: stopping.signal,
       step,
