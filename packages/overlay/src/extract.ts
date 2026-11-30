@@ -131,6 +131,7 @@ function readEntries(
   errors: CompileError[],
 ): [string, unknown][] {
   const entries: [string, unknown][] = []
+  const seen = new Set<string>()
   for (const property of node.properties) {
     if (property.type !== 'Property') {
       addError(errors, path, 'not-literal', 'a spread is not a literal')
@@ -142,7 +143,8 @@ function readEntries(
       continue
     }
     const child = keyPath(path, key)
-    if (entries.some(([existing]) => existing === key)) addError(errors, child, 'not-literal', `duplicate key ${key}`)
+    if (seen.has(key)) addError(errors, child, 'not-literal', `duplicate key ${key}`)
+    seen.add(key)
     entries.push([key, readLiteral(property.value, child, errors)])
   }
   return entries

@@ -222,3 +222,19 @@ describe('guard v0 and a11y v0', () => {
     expect(readOutcome(result)).toBe(outcome)
   })
 })
+
+describe('wide objects', () => {
+  test('a 30000-key object compiles in linear time', () => {
+    const keys = Array.from({length: 30000}, (_, index) => `k${index}:1`).join(',')
+    const started = performance.now()
+    const result = compileOverlaySource(`${SOURCE_HEADER}export const overlay: Overlay = {v:1,ops:[],${keys}}\n`)
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect(readOutcome(result)).toBe('schema')
+  })
+
+  test('a duplicate key is refused as not-literal', () => {
+    const result = compileOverlaySource(`${SOURCE_HEADER}export const overlay: Overlay = {v:1,ops:[],a:1,a:2}\n`)
+    const codes = result.ok ? [] : result.errors.map((error) => `${error.code}:${error.path}`)
+    expect(codes).toContain('not-literal:overlay.a')
+  })
+})
