@@ -14,13 +14,13 @@ import { Route as BrandRouteImport } from './routes/brand'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as OgDotpngRouteImport } from './routes/og[.]png'
+import { Route as PairRouteImport } from './routes/pair'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStarsRouteImport } from './routes/api/stars'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as DocsChar123Char125DotmdRouteImport } from './routes/docs/{$}[.]md'
 import { Route as OgChar123Char125DotpngRouteImport } from './routes/og/{$}[.]png'
-import { Route as PairTokenRouteImport } from './routes/pair.$token'
 import { Route as PlaygroundPageSplatRouteImport } from './routes/playground.$page.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -46,6 +46,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const OgDotpngRoute = OgDotpngRouteImport.update({
   id: '/og.png',
   path: '/og.png',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PairRoute = PairRouteImport.update({
+  id: '/pair',
+  path: '/pair',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -78,11 +83,6 @@ const OgChar123Char125DotpngRoute = OgChar123Char125DotpngRouteImport.update({
   path: '/og/{$}.png',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PairTokenRoute = PairTokenRouteImport.update({
-  id: '/pair/$token',
-  path: '/pair/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PlaygroundPageSplatRoute = PlaygroundPageSplatRouteImport.update({
   id: '/playground/$page/$',
   path: '/playground/$page/$',
@@ -95,13 +95,13 @@ export interface FileRoutesByFullPath {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/og.png': typeof OgDotpngRoute
+  '/pair': typeof PairRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/search': typeof ApiSearchRoute
   '/api/stars': typeof ApiStarsRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
   '/og/{$}.png': typeof OgChar123Char125DotpngRoute
-  '/pair/$token': typeof PairTokenRoute
   '/playground/$page/$': typeof PlaygroundPageSplatRoute
 }
 export interface FileRoutesByTo {
@@ -110,13 +110,13 @@ export interface FileRoutesByTo {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/og.png': typeof OgDotpngRoute
+  '/pair': typeof PairRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/search': typeof ApiSearchRoute
   '/api/stars': typeof ApiStarsRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
   '/og/{$}.png': typeof OgChar123Char125DotpngRoute
-  '/pair/$token': typeof PairTokenRoute
   '/playground/$page/$': typeof PlaygroundPageSplatRoute
 }
 export interface FileRoutesById {
@@ -126,13 +126,13 @@ export interface FileRoutesById {
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/og.png': typeof OgDotpngRoute
+  '/pair': typeof PairRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/search': typeof ApiSearchRoute
   '/api/stars': typeof ApiStarsRoute
   '/docs/$': typeof DocsSplatRoute
   '/docs/{$}.md': typeof DocsChar123Char125DotmdRoute
   '/og/{$}.png': typeof OgChar123Char125DotpngRoute
-  '/pair/$token': typeof PairTokenRoute
   '/playground/$page/$': typeof PlaygroundPageSplatRoute
 }
 export interface FileRouteTypes {
@@ -143,13 +143,13 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/og.png'
+    | '/pair'
     | '/sitemap.xml'
     | '/api/search'
     | '/api/stars'
     | '/docs/$'
     | '/docs/{$}.md'
     | '/og/{$}.png'
-    | '/pair/$token'
     | '/playground/$page/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -158,13 +158,13 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/og.png'
+    | '/pair'
     | '/sitemap.xml'
     | '/api/search'
     | '/api/stars'
     | '/docs/$'
     | '/docs/{$}.md'
     | '/og/{$}.png'
-    | '/pair/$token'
     | '/playground/$page/$'
   id:
     | '__root__'
@@ -173,13 +173,13 @@ export interface FileRouteTypes {
     | '/llms-full.txt'
     | '/llms.txt'
     | '/og.png'
+    | '/pair'
     | '/sitemap.xml'
     | '/api/search'
     | '/api/stars'
     | '/docs/$'
     | '/docs/{$}.md'
     | '/og/{$}.png'
-    | '/pair/$token'
     | '/playground/$page/$'
   fileRoutesById: FileRoutesById
 }
@@ -189,13 +189,13 @@ export interface RootRouteChildren {
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   OgDotpngRoute: typeof OgDotpngRoute
+  PairRoute: typeof PairRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiSearchRoute: typeof ApiSearchRoute
   ApiStarsRoute: typeof ApiStarsRoute
   DocsSplatRoute: typeof DocsSplatRoute
   DocsChar123Char125DotmdRoute: typeof DocsChar123Char125DotmdRoute
   OgChar123Char125DotpngRoute: typeof OgChar123Char125DotpngRoute
-  PairTokenRoute: typeof PairTokenRoute
   PlaygroundPageSplatRoute: typeof PlaygroundPageSplatRoute
 }
 
@@ -234,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/og.png'
       fullPath: '/og.png'
       preLoaderRoute: typeof OgDotpngRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pair': {
+      id: '/pair'
+      path: '/pair'
+      fullPath: '/pair'
+      preLoaderRoute: typeof PairRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -278,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OgChar123Char125DotpngRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pair/$token': {
-      id: '/pair/$token'
-      path: '/pair/$token'
-      fullPath: '/pair/$token'
-      preLoaderRoute: typeof PairTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/playground/$page/$': {
       id: '/playground/$page/$'
       path: '/playground/$page/$'
@@ -301,13 +301,13 @@ const rootRouteChildren: RootRouteChildren = {
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   OgDotpngRoute: OgDotpngRoute,
+  PairRoute: PairRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiSearchRoute: ApiSearchRoute,
   ApiStarsRoute: ApiStarsRoute,
   DocsSplatRoute: DocsSplatRoute,
   DocsChar123Char125DotmdRoute: DocsChar123Char125DotmdRoute,
   OgChar123Char125DotpngRoute: OgChar123Char125DotpngRoute,
-  PairTokenRoute: PairTokenRoute,
   PlaygroundPageSplatRoute: PlaygroundPageSplatRoute,
 }
 export const routeTree = rootRouteImport

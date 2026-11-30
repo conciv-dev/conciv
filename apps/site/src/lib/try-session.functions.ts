@@ -11,10 +11,15 @@ function writeTryCookie(name: string, value: string): void {
   setCookie(name, value, {httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24})
 }
 
-export const getTrySession = createServerFn({method: 'GET'}).handler(() => {
+export function readTryToken(): string | undefined {
   const stored = TokenCookieSchema.safeParse(getCookie(TOKEN_COOKIE))
-  const token = stored.success ? stored.data : crypto.randomUUID()
-  if (!stored.success) writeTryCookie(TOKEN_COOKIE, token)
+  return stored.success ? stored.data : undefined
+}
+
+export const getTrySession = createServerFn({method: 'GET'}).handler(() => {
+  const stored = readTryToken()
+  const token = stored ?? crypto.randomUUID()
+  if (stored === undefined) writeTryCookie(TOKEN_COOKIE, token)
   return {token, dismissed: getCookie(DISMISSED_COOKIE) === 'true'}
 })
 

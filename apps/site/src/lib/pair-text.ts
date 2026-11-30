@@ -1,4 +1,5 @@
-function pairText(token: string, origin: string): string {
+function pairText(origin: string, token: string | undefined): string {
+  const shownToken = token ?? '<token from the page>'
   return [
     '# Pairing this machine with the conciv widget',
     '',
@@ -9,9 +10,12 @@ function pairText(token: string, origin: string): string {
     '## The command',
     '',
     '```',
-    `npx @conciv/try --token ${token}`,
+    `npx @conciv/try --token ${shownToken}`,
     '```',
     '',
+    ...(token === undefined
+      ? [`Open the Try it pane on ${origin} for the exact command, with its token filled in.`, '']
+      : []),
     'Run it in a terminal on this machine and leave it running. It prints',
     '`connected` when ready; Ctrl+C stops it and disconnects the page.',
     '',
@@ -19,7 +23,7 @@ function pairText(token: string, origin: string): string {
     '',
     '- Starts a conciv core bound to `127.0.0.1` only. It never listens on a public',
     '  interface and accepts no connections from the internet.',
-    '- Every request must carry the pairing token above, and CORS is limited to',
+    '- Every request must carry the pairing token, and CORS is limited to',
     `  ${origin}: only the browser tab that generated this token can reach the core.`,
     "- The workspace is a throwaway temp directory seeded with the landing page's",
     '  source, so the agent can read the code behind what the page shows.',
@@ -54,7 +58,7 @@ function pairText(token: string, origin: string): string {
     'attach line of this shape:',
     '',
     '```',
-    `claude --continue --mcp-config '{"mcpServers":{"conciv":{"type":"http","url":"http://127.0.0.1:<port>/api/mcp?conciv_auth_token=${token}","alwaysLoad":true}}}'`,
+    `claude --continue --mcp-config '{"mcpServers":{"conciv":{"type":"http","url":"http://127.0.0.1:<port>/api/mcp?conciv_auth_token=${shownToken}","alwaysLoad":true}}}'`,
     '```',
     '',
     'Claude Code loads MCP servers only at session start, so run it after exiting',
@@ -69,8 +73,8 @@ function pairText(token: string, origin: string): string {
   ].join('\n')
 }
 
-export function pairResponse(token: string, origin: string): Response {
-  return new Response(pairText(token, origin), {
+export function pairResponse(origin: string, token: string | undefined): Response {
+  return new Response(pairText(origin, token), {
     headers: {'content-type': 'text/markdown; charset=utf-8'},
   })
 }

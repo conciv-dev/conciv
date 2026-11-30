@@ -103,7 +103,7 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
     `I'm pairing my browser tab at ${origin} with a local conciv core so you can drive the page. ` +
     `Run \`npx @conciv/try --token ${props.token}\` and keep it running; it binds to 127.0.0.1 only and ` +
     `only my tab can reach it. The package source is packages/try in https://github.com/conciv-dev/conciv; ` +
-    `inspect it first if you want (details: ${origin}/pair/${props.token}). ` +
+    `inspect it first if you want (details: ${origin}/pair). ` +
     `If you'd rather not run it, tell me and I'll run it in my own terminal.`
   const npxText = () => `npx @conciv/try --token ${props.token}`
 
