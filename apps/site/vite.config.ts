@@ -43,6 +43,8 @@ export default defineConfig(({mode}) => ({
         autoSubfolderIndex: false,
         filter: ({path}) => !path.startsWith('/assets/'),
       },
+      spa: {enabled: true},
+      pages: [{path: '/api/search'}],
     }),
     react(),
     conciv({widget: false}),
