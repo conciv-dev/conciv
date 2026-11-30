@@ -1,22 +1,20 @@
-import {type RefObject} from 'react'
-import {ScrollArea} from '@/components/ui/scroll-area'
+import {m} from 'motion/react'
 import {MessageRow} from './message-row'
 import type {Message} from './demo-data'
 
-export function Transcript({
-  messages,
-  hint,
-  viewportRef,
-}: {
-  messages: Message[]
-  hint: boolean
-  viewportRef: RefObject<HTMLDivElement | null>
-}) {
+export function Transcript({messages, hint}: {messages: Message[]; hint: boolean}) {
   return (
-    <ScrollArea className="min-h-0 flex-1" data-lenis-prevent>
-      <div ref={viewportRef} className="flex flex-col gap-2.5 p-4">
-        {messages.map((message, i) => (
-          <MessageRow key={i} message={message} />
+    <div data-lenis-prevent className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto [scrollbar-width:thin]">
+      <div className="mb-auto flex flex-col gap-2.5 p-4">
+        {messages.map((message, index) => (
+          <m.div
+            key={index}
+            initial={{opacity: 0, y: 8}}
+            animate={{opacity: 1, y: 0}}
+            transition={{duration: 0.35, ease: 'easeOut'}}
+          >
+            <MessageRow message={message} />
+          </m.div>
         ))}
         {hint && (
           <div className="font-mono text-[12px] text-muted-foreground/60">
@@ -24,6 +22,6 @@ export function Transcript({
           </div>
         )}
       </div>
-    </ScrollArea>
+    </div>
   )
 }

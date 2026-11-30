@@ -7,6 +7,7 @@ type DemoState = {
   patched: boolean
   done: boolean
   messages: Message[]
+  round: number
 }
 
 type Action =
@@ -18,7 +19,7 @@ type Action =
   | {type: 'patch'}
   | {type: 'reset'}
 
-const initial: DemoState = {picking: false, grabbed: null, patched: false, done: false, messages: [GREETING]}
+const initial: DemoState = {picking: false, grabbed: null, patched: false, done: false, messages: [GREETING], round: 0}
 
 function reducer(state: DemoState, action: Action): DemoState {
   switch (action.type) {
@@ -46,7 +47,7 @@ function reducer(state: DemoState, action: Action): DemoState {
     case 'patch':
       return {...state, patched: true}
     case 'reset':
-      return initial
+      return {...initial, round: state.round + 1}
   }
 }
 

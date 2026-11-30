@@ -1,5 +1,6 @@
+import {m} from 'motion/react'
 import type {ReactNode} from 'react'
-import AnimatedContent from '@/components/AnimatedContent'
+import {easeOut} from '@/lib/motion-tokens'
 import {FRAMEWORK_SNIPPETS} from 'site-snippets'
 import {CopyButton} from './copy-button'
 import {FrameworkTabs} from './framework-tabs'
@@ -18,11 +19,11 @@ export function InstallStep({
   children?: ReactNode
 }) {
   return (
-    <AnimatedContent
-      distance={36}
-      duration={0.65}
-      ease="power3.out"
-      threshold={0.2}
+    <m.div
+      initial={{opacity: 0, y: 36}}
+      whileInView={{opacity: 1, y: 0}}
+      viewport={{once: true, amount: 0.2}}
+      transition={{duration: 0.65, ease: easeOut}}
       className="not-prose grid grid-cols-1 gap-2 border-t text-base leading-normal py-[30px] last:border-b sm:grid-cols-[88px_1fr] sm:gap-6"
     >
       <div
@@ -36,7 +37,7 @@ export function InstallStep({
         <p className="mb-3 max-w-[46ch] text-[13.5px] text-muted-foreground">{body}</p>
         {children}
       </div>
-    </AnimatedContent>
+    </m.div>
   )
 }
 

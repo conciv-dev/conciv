@@ -1,4 +1,4 @@
-import ClickSpark from '@/components/ClickSpark'
+import {ClickSpark} from '@/components/click-spark'
 import {SiteNav} from './site-nav'
 import {Hero} from './hero'
 import {BundlerBand} from './bundler-band'
@@ -13,7 +13,7 @@ export function LandingPage() {
       <div className="od-page min-h-screen">
         <SiteNav />
         <main>
-          <ClickSpark sparkColor="var(--od-accent)" sparkRadius={18} sparkCount={6} duration={420}>
+          <ClickSpark>
             <Hero />
           </ClickSpark>
           <BundlerBand />

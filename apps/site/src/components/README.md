@@ -2,7 +2,7 @@
 
 ## Overview
 
-Shared React components for the site: MDX component map, client-only Mermaid, the live widget mount, the 404 page, and GSAP/pointer animation components.
+Shared React components for the site: MDX component map, client-only Mermaid, the live widget mount, the 404 page, the click spark and the pointer-proximity text.
 
 ## Subdirectories & Boundaries
 
@@ -11,12 +11,12 @@ Shared React components for the site: MDX component map, client-only Mermaid, th
 ## Invariants
 
 - `live-widget-mount.tsx:LiveWidgetMount`: renders nothing on mobile (`useIsMobile`), and nothing on docs pages below `md` so the launcher never covers docs content
-- `AnimatedContent.tsx`, `SplitText.tsx`: GSAP plugins are registered only outside SSR (`!import.meta.env.SSR`)
+- `click-spark.tsx:ClickSpark`: draws no sparks under reduced motion
 
 ## Side Effects
 
 - `live-widget-mount.tsx:LiveWidgetMount`: loads and mounts the conciv widget in the browser
-- `Magnet.tsx`: `window` `mousemove` listener; `LogoLoop.tsx`: `window` `resize` listener and `IntersectionObserver`; `ClickSpark.tsx`: resize `setTimeout`; `VariableProximity.tsx`: `pointermove` listener
+- `VariableProximity.tsx`: `pointermove` listener
 
 ## Verification
 

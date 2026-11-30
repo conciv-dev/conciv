@@ -1,7 +1,7 @@
 import {ChevronDown, SquareTerminal} from 'lucide-react'
 import {useRef, useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
-import ClickSpark from '@/components/ClickSpark'
+import {ClickSpark} from '@/components/click-spark'
 import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
 import CopyIcon from '@/components/ui/copy-icon'
 import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
@@ -313,7 +313,7 @@ export function Prompt({
 }) {
   return (
     <div role="group" aria-label={description} className="not-prose my-5 rounded-xl border bg-fd-card">
-      <ClickSpark sparkColor="var(--od-accent)" sparkRadius={18} sparkCount={6} duration={420}>
+      <ClickSpark>
         <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
           <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
             {icon}

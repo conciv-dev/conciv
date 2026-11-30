@@ -1,5 +1,4 @@
 import {Link} from '@tanstack/react-router'
-import Magnet from '@/components/Magnet'
 import {CopyButton} from './copy-button'
 import {INIT_COMMAND as COMMAND} from './install-steps'
 
@@ -16,15 +15,13 @@ export function InstallChip() {
           </CopyButton.Root>
         </span>
       </div>
-      <Magnet padding={44} magnetStrength={3}>
-        <Link
-          to="/docs/$"
-          params={{_splat: 'getting-started'}}
-          className="text-[13.5px] font-semibold text-primary hover:underline"
-        >
-          Getting started →
-        </Link>
-      </Magnet>
+      <Link
+        to="/docs/$"
+        params={{_splat: 'getting-started'}}
+        className="text-[13.5px] font-semibold text-primary hover:underline"
+      >
+        Getting started →
+      </Link>
     </div>
   )
 }

@@ -1,8 +1,8 @@
-import {type RefObject} from 'react'
 import {ArrowUp, Crosshair} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
 import {cn} from 'cn'
+import {GhostCursor} from './ghost-cursor'
 import {GrabReference} from './grab-reference'
 import type {Pickable} from './demo-data'
 
@@ -21,7 +21,6 @@ export function Composer({
   onArm,
   onSend,
   onUngrab,
-  grabRef,
 }: {
   grabbed: Pickable | null
   picking: boolean
@@ -30,7 +29,6 @@ export function Composer({
   onArm: () => void
   onSend: () => void
   onUngrab: () => void
-  grabRef: RefObject<HTMLButtonElement | null>
 }) {
   return (
     <div className="border-t p-3">
@@ -46,16 +44,13 @@ export function Composer({
           className="h-7 border-0 bg-transparent px-0 text-[14.5px] caret-primary shadow-none focus-visible:ring-0 dark:bg-transparent"
         />
         <div className="flex items-center gap-2">
-          <Button
-            ref={grabRef}
-            type="button"
-            onClick={onArm}
-            size="sm"
-            className={pillClass(picking, grabbed !== null)}
-          >
-            <Crosshair className="size-4" />
-            Grab element
-          </Button>
+          <span className="relative">
+            <Button type="button" onClick={onArm} size="sm" className={pillClass(picking, grabbed !== null)}>
+              <Crosshair className="size-4" />
+              Grab element
+            </Button>
+            <GhostCursor />
+          </span>
           <Button
             type="button"
             onClick={onSend}

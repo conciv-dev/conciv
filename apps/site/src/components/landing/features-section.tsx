@@ -1,8 +1,6 @@
-import {m, useMotionValue, useReducedMotion, useSpring, useTransform} from 'motion/react'
-import {useRef, useState, type ForwardRefExoticComponent, type RefAttributes} from 'react'
-import AnimatedContent from '@/components/AnimatedContent'
-import SplitText from '@/components/SplitText'
-import {easeOut, gsapEaseOut} from '@/lib/motion-tokens'
+import {m, stagger, useMotionValue, useReducedMotion, useSpring, useTransform} from 'motion/react'
+import {Fragment, useRef, type ForwardRefExoticComponent, type RefAttributes} from 'react'
+import {easeOut} from '@/lib/motion-tokens'
 import type {AnimatedIconHandle, AnimatedIconProps} from '@/components/ui/types'
 import MessageCircleIcon from '@/components/ui/message-circle-icon'
 import MousePointer2Icon from '@/components/ui/mouse-pointer-2-icon'
@@ -51,17 +49,7 @@ const CAPABILITIES: Capability[] = [
 const TILT_MAX = 7
 const TILT_SPRING = {stiffness: 300, damping: 28}
 
-function CapabilityCard({
-  capability,
-  dimmed,
-  onHoverStart,
-  onHoverEnd,
-}: {
-  capability: Capability
-  dimmed: boolean
-  onHoverStart: () => void
-  onHoverEnd: () => void
-}) {
+function CapabilityCard({capability}: {capability: Capability}) {
   const Icon = capability.icon
   const cardRef = useRef<HTMLDivElement>(null)
   const iconRef = useRef<AnimatedIconHandle>(null)
@@ -82,14 +70,12 @@ function CapabilityCard({
 
   const enter = () => {
     iconRef.current?.startAnimation()
-    onHoverStart()
   }
 
   const leave = () => {
     normX.set(0.5)
     normY.set(0.5)
     iconRef.current?.stopAnimation()
-    onHoverEnd()
   }
 
   return (
@@ -98,10 +84,8 @@ function CapabilityCard({
       onMouseMove={track}
       onMouseEnter={enter}
       onMouseLeave={leave}
-      animate={{opacity: dimmed ? 0.55 : 1}}
-      transition={{duration: 0.18, ease: easeOut}}
       style={{rotateX: reduced ? 0 : rotateX, rotateY: reduced ? 0 : rotateY, transformPerspective: 900}}
-      className="group relative flex flex-col gap-4 overflow-hidden rounded-[14px] border bg-card p-6 transition-[border-color] duration-300 hover:border-primary/35"
+      className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-[14px] border bg-card p-6 transition-[border-color,opacity] duration-200 ease-out group-has-[:hover]/capabilities:not-hover:opacity-55 hover:border-primary/35"
     >
       <div
         aria-hidden
@@ -122,49 +106,50 @@ function CapabilityCard({
   )
 }
 
-export function FeaturesSection() {
-  const [hovered, setHovered] = useState<string | null>(null)
+const HEADING = 'The whole dev loop, in the page'.split(' ')
 
+const HEADING_WORD = {hidden: {opacity: 0, y: 22}, shown: {opacity: 1, y: 0}}
+
+export function FeaturesSection() {
   return (
     <section className="od-dots relative">
       <div className="mx-auto max-w-[1180px] px-8 pb-[72px] pt-[52px]">
         <p className="mb-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
           Capabilities
         </p>
-        <SplitText
-          text="The whole dev loop, in the page"
-          tag="h2"
-          splitType="words"
-          duration={0.7}
-          delay={40}
-          textAlign="left"
-          from={{opacity: 0, y: 22}}
-          to={{opacity: 1, y: 0}}
+        <m.h2
+          initial="hidden"
+          whileInView="shown"
+          viewport={{once: true, margin: '-100px'}}
+          transition={{delayChildren: stagger(0.04)}}
           className="od-display mb-2 text-[clamp(28px,3.4vw,40px)] font-bold tracking-[-0.025em]"
-        />
+        >
+          {HEADING.map((word, index) => (
+            <Fragment key={index}>
+              {index > 0 && ' '}
+              <m.span variants={HEADING_WORD} transition={{duration: 0.7, ease: easeOut}} className="inline-block">
+                {word}
+              </m.span>
+            </Fragment>
+          ))}
+        </m.h2>
         <p className="mb-10 max-w-[52ch] text-muted-foreground">
           Everything the agent does happens on the page you are looking at. It reads the page's DOM, and its work
           streams into the thread.
         </p>
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="group/capabilities grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {CAPABILITIES.map((capability, index) => (
-            <AnimatedContent
+            <m.li
               key={capability.title}
-              distance={44}
-              duration={0.7}
-              ease={gsapEaseOut}
-              threshold={0.15}
-              delay={index * 0.06}
+              initial={{opacity: 0, y: 44}}
+              whileInView={{opacity: 1, y: 0}}
+              viewport={{once: true, amount: 0.15}}
+              transition={{duration: 0.7, ease: easeOut, delay: index * 0.06}}
             >
-              <CapabilityCard
-                capability={capability}
-                dimmed={hovered !== null && hovered !== capability.title}
-                onHoverStart={() => setHovered(capability.title)}
-                onHoverEnd={() => setHovered(null)}
-              />
-            </AnimatedContent>
+              <CapabilityCard capability={capability} />
+            </m.li>
           ))}
-        </div>
+        </ul>
       </div>
     </section>
   )

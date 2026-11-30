@@ -1,33 +1,14 @@
-import {gsap} from 'gsap'
-import {ScrollTrigger} from 'gsap/ScrollTrigger'
-import {ReactLenis, useLenis, type LenisRef} from 'lenis/react'
+import {ReactLenis, useLenis} from 'lenis/react'
+import {useReducedMotion} from 'motion/react'
 import {useState, type ReactNode} from 'react'
-
-if (!import.meta.env.SSR) gsap.registerPlugin(ScrollTrigger)
-
-const prefersReducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const isFirefox = () => typeof navigator === 'object' && navigator.userAgent.includes('Firefox')
 
 export function SmoothScroll({children}: {children: ReactNode}) {
-  const [reduced] = useState(prefersReducedMotion)
+  const reduced = useReducedMotion()
   const [nativeWheel] = useState(isFirefox)
-
-  const attach = (ref: LenisRef | null) => {
-    const lenis = ref?.lenis
-    if (!lenis || reduced) return
-    lenis.on('scroll', ScrollTrigger.update)
-    const drive = (time: number) => lenis.raf(time * 1000)
-    gsap.ticker.add(drive)
-    gsap.ticker.lagSmoothing(0)
-    return () => {
-      gsap.ticker.remove(drive)
-    }
-  }
-
   return (
-    <ReactLenis root options={{autoRaf: false, smoothWheel: !reduced && !nativeWheel}} ref={attach}>
+    <ReactLenis root options={{autoRaf: true, smoothWheel: reduced !== true && !nativeWheel}}>
       {children}
     </ReactLenis>
   )

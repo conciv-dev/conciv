@@ -1,6 +1,5 @@
 import {useRef, useState} from 'react'
-import {useGSAP} from '@gsap/react'
-import gsap from 'gsap'
+import {animate, useReducedMotion} from 'motion/react'
 import {Check, RotateCcw} from 'lucide-react'
 import {
   AlertDialog,
@@ -19,7 +18,6 @@ import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVal
 import {Transcript} from './transcript'
 import {Composer} from './composer'
 import {AppPreview} from './app-preview'
-import {GhostCursor} from './ghost-cursor'
 import {ConcivLockup} from '@internal/brand-react'
 import {useDemo} from './use-demo'
 import {useLocalModel} from './use-local-model'
@@ -56,49 +54,12 @@ export function Demo() {
   const metered = useMeteredConnection()
 
   const scope = useRef<HTMLDivElement>(null)
-  const viewportRef = useRef<HTMLDivElement>(null)
-  const grabRef = useRef<HTMLButtonElement>(null)
-  const ghostRef = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
 
   const active = useRef<{id: string; scenario: Scenario} | null>(null)
 
   const grabbedEl = (id: string) =>
     scope.current?.querySelector(`[data-pickable="${id}"]`)?.firstElementChild as HTMLElement | null
-
-  const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-  useGSAP(
-    () => {
-      if (reduced() || !ghostRef.current || !grabRef.current) return
-      const root = scope.current!.getBoundingClientRect()
-      const pill = grabRef.current.getBoundingClientRect()
-      const x = pill.left - root.left + pill.width / 2
-      const y = pill.top - root.top + pill.height / 2
-      gsap
-        .timeline({delay: 0.8})
-        .set(ghostRef.current, {x: x - 60, y: y - 50})
-        .to(ghostRef.current, {autoAlpha: 1, duration: 0.3})
-        .to(ghostRef.current, {x, y, duration: 1, ease: 'power3.inOut'})
-        .to(ghostRef.current, {scale: 0.82, duration: 0.16, yoyo: true, repeat: 1})
-        .to(ghostRef.current, {autoAlpha: 0, duration: 0.3}, '+=0.2')
-    },
-    {scope},
-  )
-
-  useGSAP(
-    () => {
-      if (!viewportRef.current) return
-      const viewport = viewportRef.current.closest('[data-slot="scroll-area-viewport"]') as HTMLElement | null
-      if (!reduced()) {
-        const rows = viewportRef.current.querySelectorAll('.od-msg')
-        const last = rows[rows.length - 1]
-        if (last) gsap.from(last, {autoAlpha: 0, y: 8, duration: 0.35, ease: 'power2.out'})
-      }
-
-      if (viewport) viewport.scrollTop = viewport.scrollHeight
-    },
-    {scope, dependencies: [state.messages.length]},
-  )
 
   const onPick = (id: string) => {
     const pickable = PICKABLES[id]
@@ -109,15 +70,11 @@ export function Demo() {
     setInput(scenario.prompt)
   }
 
-  const {contextSafe} = useGSAP({scope})
-
-  const onRestart = () =>
-    contextSafe(() => {
-      scope.current?.querySelectorAll('[data-pickable] > *').forEach((el) => gsap.set(el, {clearProps: 'all'}))
-      active.current = null
-      setInput('')
-      dispatch({type: 'reset'})
-    })()
+  const onRestart = () => {
+    active.current = null
+    setInput('')
+    dispatch({type: 'reset'})
+  }
 
   const onUngrab = () => {
     active.current = null
@@ -125,11 +82,10 @@ export function Demo() {
     dispatch({type: 'ungrab'})
   }
 
-  const applyPatch = contextSafe((el: HTMLElement | null, patch: CssPatch) => {
+  const applyPatch = (el: HTMLElement | null, patch: CssPatch) => {
     if (!el) return
-    if (reduced()) gsap.set(el, patch)
-    else gsap.to(el, {...patch, duration: 0.5, ease: 'power2.out'})
-  })
+    void animate(el, patch, {duration: reduced === true ? 0 : 0.5, ease: 'easeOut'})
+  }
 
   const runCannedTail = (scenario: Scenario, el: HTMLElement | null) => {
     dispatch({type: 'push', message: {kind: 'tool', label: 'patch', detail: scenario.patchDetail}})
@@ -261,7 +217,6 @@ export function Demo() {
             <Transcript
               messages={state.messages}
               hint={state.messages.length === 1 && !state.grabbed && !state.picking}
-              viewportRef={viewportRef}
             />
             <Composer
               grabbed={state.grabbed}
@@ -271,14 +226,11 @@ export function Demo() {
               onArm={() => dispatch({type: 'arm', on: !state.picking})}
               onSend={onSend}
               onUngrab={onUngrab}
-              grabRef={grabRef}
             />
           </div>
-          <AppPreview picking={state.picking} onPick={onPick} />
+          <AppPreview key={state.round} picking={state.picking} onPick={onPick} />
         </div>
       </Card>
-
-      <GhostCursor cursorRef={ghostRef} />
 
       <AlertDialog open={pendingText !== null} onOpenChange={(open) => setPendingText(open ? pendingText : null)}>
         <AlertDialogContent>

@@ -365,6 +365,15 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   width: calc(min(100vw, var(--fd-layout-width, 97rem)) - var(--fd-sidebar-col) - var(--fd-toc-col) - 4rem);
 }
 
+@theme {
+  --animate-marquee: marquee 18s linear infinite;
+  @keyframes marquee {
+    to {
+      translate: -50% 0;
+    }
+  }
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: 'Geist Variable', sans-serif;
