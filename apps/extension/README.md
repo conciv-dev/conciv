@@ -38,7 +38,7 @@ S-02 prototype and the T0 permission shape. The Hub, the side-panel chat (S-06) 
 ## Verification
 
 - Typecheck and lint: `pnpm turbo run typecheck --filter=@internal/extension` at the repo root, then `pnpm lint`.
-- Tests: `pnpm turbo run test --filter=@internal/extension`; the browser journeys alone: `pnpm --filter @internal/extension test:e2e`.
+- Tests: `pnpm turbo run test --filter=@internal/extension`; the browser journeys alone: `pnpm --filter @internal/extension test:e2e`, which rebuilds `dist` first so a stale build is never tested.
 - Known limits of the prototype: the permission prompt and the side-panel button are not exercised by a test; a
   single-page app reports health after load and on later changes only; two registered patterns that overlap would inject
   twice; icons, the Site-category denylist and preview/capture messages are not built.

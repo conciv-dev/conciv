@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "node scripts/build.ts",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "vitest run --project it"
+    "test:e2e": "node scripts/build.ts && vitest run --project it"
   },
   "dependencies": {
     "@internal/overlay": "workspace:*",
