@@ -13,7 +13,7 @@ import {DOCTRINE} from './doctrine.js'
 import {isVariantWorkspace} from './mode.js'
 import {previewOverlay} from './overlay-preview.js'
 import {declineCapture, queryPage, type CaptureProvider} from './page-query.js'
-import {isPageTool, PAGE_SKILL_ID} from './page-tools.js'
+import {isAllowedInVariantMode, PAGE_SKILL_ID} from './tool-allowlist.js'
 import {VariantRpc} from './rpc.js'
 
 export {DOCTRINE, DOCTRINE_VERSION} from './doctrine.js'
@@ -36,16 +36,27 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
     effect: (ctx) =>
       Effect.gen(function* () {
         const directory = ctx.location.directory
-        if (!(yield* Effect.promise(() => isVariantWorkspace(directory)))) return
-        const latest = yield* Ref.make<Capture | undefined>(undefined)
+        const active = yield* Ref.make(false)
+        const captures = yield* Ref.make<ReadonlyMap<string, Capture>>(new Map())
         const rpc = yield* ctx.rpc
           .register(VariantRpc, {keep: () => Effect.succeed(KEEP_NOT_HANDLED)})
           .pipe(Effect.orDie)
 
+        const refresh = Effect.gen(function* () {
+          const now = yield* Effect.promise(() => isVariantWorkspace(directory))
+          const before = yield* Ref.getAndSet(active, now)
+          if (before !== now) {
+            yield* ctx.tool.reload()
+            yield* ctx.skill.reload()
+          }
+          return now
+        })
+
         yield* ctx.tool.transform((editor) => {
+          if (!Ref.getUnsafe(active)) return
           editor
             .list()
-            .filter(isPageTool)
+            .filter((tool) => !isAllowedInVariantMode(tool.id))
             .forEach((tool) => editor.remove(tool.id))
           editor.add({
             name: 'overlay_preview',
@@ -54,14 +65,16 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
             input: OverlayPreviewInputSchema,
             output: OverlayPreviewOutputSchema,
             options: DIRECT,
-            execute: () =>
+            execute: (_input, tool) =>
               Effect.gen(function* () {
-                const capture = yield* Ref.get(latest)
+                const capture = (yield* Ref.get(captures)).get(tool.sessionId)
                 const preview = yield* Effect.tryPromise({
                   try: () => previewOverlay(directory, capture),
                   catch: toolFailure,
                 })
-                if (preview.event !== undefined) yield* rpc.events.emit('preview', preview.event).pipe(Effect.orDie)
+                if (preview.event !== undefined) {
+                  yield* rpc.events.emit('preview', {...preview.event, sessionId: tool.sessionId}).pipe(Effect.orDie)
+                }
                 return {output: preview.output}
               }),
           })
@@ -83,25 +96,33 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
                     }),
                   catch: toolFailure,
                 })
-                if (answer.capture !== undefined) yield* Ref.set(latest, answer.capture)
+                const captured = answer.capture
+                if (captured !== undefined) {
+                  yield* Ref.update(captures, (current) => new Map(current).set(tool.sessionId, captured))
+                }
                 return {output: answer.output}
               }),
           })
         })
-        yield* ctx.skill.transform((editor) => editor.remove(PAGE_SKILL_ID))
+        yield* ctx.skill.transform((editor) => {
+          if (Ref.getUnsafe(active)) editor.remove(PAGE_SKILL_ID)
+        })
+        yield* ctx.session.hook('prompt', () => refresh.pipe(Effect.asVoid))
         yield* ctx.session.hook('context', (event) =>
           Effect.gen(function* () {
-            const leaked = (yield* ctx.tool.list()).filter(isPageTool)
+            if (!(yield* refresh)) return
+            const leaked = (yield* ctx.tool.list()).filter((tool) => !isAllowedInVariantMode(tool.id))
             if (leaked.length > 0) {
               return yield* Effect.die(
                 new Error(
-                  `variant: ${leaked.length} page tools are still registered (${leaked[0]?.id}); list the variant plugin after the page plugin`,
+                  `variant: ${leaked.length} tools outside the Variant allowlist are still registered (${leaked[0]?.id}); list the variant plugin after the plugins that add tools`,
                 ),
               )
             }
             event.system.push({type: 'text', text: DOCTRINE})
           }),
         )
+        yield* refresh
       }),
   })
 }

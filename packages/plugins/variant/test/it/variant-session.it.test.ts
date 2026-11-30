@@ -1,7 +1,7 @@
 import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
 import {firstRequest, NAPL, openSession, PAGE_SKILL_ID, PAGE_TOOL_IDS, pageStandIn} from '../utils/engine.js'
-import {FOUR_TOOLS} from '../utils/inputs.js'
+import {FOUR_TOOLS, KEEP_INPUT} from '../utils/inputs.js'
 import {makePlainDirectory, makeWorkspace} from '../utils/workspace.js'
 import variant, {DOCTRINE, DOCTRINE_VERSION} from '../../src/variant.js'
 
@@ -41,7 +41,10 @@ describe('a session in a Variant workspace', () => {
     expect(system).toContain('external_page_click')
     expect(system).toContain(`<id>${PAGE_SKILL_ID}</id>`)
     expect(system).not.toContain('Variant doctrine')
-    expect(await engine.rpc.failure('variant', 'keep', {})).toMatchObject({type: 'rpc.unavailable'})
+    expect(await engine.rpc.call('variant', 'keep', KEEP_INPUT)).toEqual({
+      outcome: 'refused',
+      refusal: 'receipt-missing',
+    })
   })
 
   test('fails the first turn when the page plugin is listed after it, and the model sees nothing', async ({
@@ -50,7 +53,7 @@ describe('a session in a Variant workspace', () => {
     const engine = await createEngine({}, {plugins: [variant, pageStandIn], directory: await makeWorkspace()})
 
     await expect(engine.session.send('hello')).rejects.toThrow(
-      /variant: \d+ page tools are still registered \(page_\w+\); list the variant plugin after the page plugin/,
+      /variant: \d+ tools outside the Variant allowlist are still registered \(page_\w+\); list the variant plugin after the plugins that add tools/,
     )
     expect(await engine.requests()).toEqual([])
   })

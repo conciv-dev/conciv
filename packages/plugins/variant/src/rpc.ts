@@ -4,6 +4,7 @@ import {z} from 'zod'
 import {VariantKeepInputSchema, VariantKeepOutputSchema} from './contracts/tools.js'
 
 const PreviewEventSchema = z.strictObject({
+  sessionId: z.string().min(1),
   overlay: OverlaySchema,
   warnings: z.strictObject({a11y: z.array(z.string()), sensitive: z.array(z.string())}),
 })
