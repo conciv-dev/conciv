@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Spa store</title>
+    <!--witness-->
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a href="/" data-link>Home</a> <a href="/shop" data-link>Shop</a> <a href="/cart" data-link>Cart</a>
+    </nav>
+    <div id="root"></div>
+    <script>
+      var TITLES = {'/': 'Home', '/shop': 'Shop', '/cart': 'Cart'}
+      function render(path) {
+        var heading = document.createElement('h1')
+        heading.setAttribute('data-probe', '')
+        heading.textContent = TITLES[path] || 'Home'
+        var buy = document.createElement('button')
+        buy.type = 'button'
+        buy.className = 'buy'
+        buy.textContent = 'Buy now'
+        document.getElementById('root').replaceChildren(heading, buy)
+      }
+      setTimeout(function () {
+        render(location.pathname)
+      }, 50)
+      document.addEventListener('click', function (event) {
+        var link = event.target.closest('[data-link]')
+        if (!link) return
+        event.preventDefault()
+        history.pushState(null, '', link.pathname)
+        render(link.pathname)
+      })
+    </script>
+  </body>
+</html>

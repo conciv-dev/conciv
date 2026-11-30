@@ -908,6 +908,9 @@
     "packages/brand/src/brand-guidelines.mdx",
     "packages/app/src/global-entry.ts",
     "packages/app/src/native-entry.ts",
+    "apps/extension/src/service-worker.ts",
+    "apps/extension/src/content/content.ts",
+    "apps/extension/src/sidepanel.ts",
     "packages/it/src/plugin/*.ts",
     "e2e/e2e-utils/src/state-cleanup-reporter.ts",
     "packages/home/drizzle.config.ts",
@@ -942,11 +945,11 @@
       "packages/overlay-runtime": {
         "ignoreDependencies": ["@internal/overlay"]
       },
+      "packages/overlay": {
+        "ignoreDependencies": ["oxc-parser", "parse5"]
+      },
       "packages/plugins/variant": {
         "ignoreDependencies": ["@internal/overlay"]
-      },
-      "apps/extension": {
-        "ignoreDependencies": ["@internal/overlay", "@internal/overlay-runtime"]
       },
       "apps/spike-rig": {
         "ignoreDependencies": [

@@ -16,7 +16,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "build": "node scripts/build.ts",
+    "test": "vitest run --passWithNoTests",
+    "test:e2e": "node scripts/build.ts && vitest run --project it"
   },
   "dependencies": {
     "@internal/overlay": "workspace:*",
@@ -29,5 +31,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 5
   }
 }
