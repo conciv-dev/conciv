@@ -116,6 +116,16 @@ function usePlayback<Progress extends Ended>() {
   }
 }
 
+function useFrameInView() {
+  const frame = useRef<HTMLElement | null>(null)
+  const inView = useInView(frame, {amount: 0.25})
+  const observe = useCallback((element: HTMLElement | null): undefined => {
+    frame.current = element
+    return undefined
+  }, [])
+  return {inView, observe}
+}
+
 type FrameProps = {
   readonly title: string
   readonly status: string
@@ -126,7 +136,8 @@ type FrameProps = {
   readonly stats: readonly DemoStat[]
   readonly playback: Pick<ReturnType<typeof usePlayback>, 'paused' | 'toggle' | 'restart' | 'speed' | 'changeSpeed'>
   readonly className?: string
-  readonly children: (inView: boolean) => ReactNode
+  readonly observe: (element: HTMLElement | null) => undefined
+  readonly children: ReactNode
 }
 
 function PlaygroundFrame({
@@ -139,14 +150,9 @@ function PlaygroundFrame({
   stats,
   playback,
   className,
+  observe,
   children,
 }: FrameProps) {
-  const frame = useRef<HTMLElement | null>(null)
-  const inView = useInView(frame, {amount: 0.25})
-  const observe = useCallback((element: HTMLElement | null) => {
-    frame.current = element
-    return undefined
-  }, [])
   return (
     <div className={cn('not-prose my-8', className)}>
       <DemoFrame
@@ -166,9 +172,7 @@ function PlaygroundFrame({
         actions={<PlaygroundSpeedButton speed={playback.speed} onSpeed={playback.changeSpeed} />}
         className="my-0"
       >
-        <PlaygroundStage>
-          <ClientOnly>{children(inView)}</ClientOnly>
-        </PlaygroundStage>
+        <PlaygroundStage>{children}</PlaygroundStage>
         <DemoStats stats={stats} />
       </DemoFrame>
     </div>
@@ -178,6 +182,7 @@ function PlaygroundFrame({
 function ScriptedPlayground(props: {page: string; script: string; className?: string}) {
   const {page, script} = readPlayground(props.page, props.script)
   const playback = usePlayback<PlaygroundProgress>()
+  const seen = useFrameInView()
   const view = readView(script, playback.paused, playback.progress, playback.seconds)
   return (
     <PlaygroundFrame
@@ -189,10 +194,11 @@ function ScriptedPlayground(props: {page: string; script: string; className?: st
       turn={{current: view.shown.turn, total: view.shown.turns}}
       stats={view.stats}
       playback={playback}
+      observe={seen.observe}
       className={props.className}
     >
-      {(inView) =>
-        inView && (
+      <ClientOnly>
+        {seen.inView && (
           <Suspense>
             <PlaygroundRunView
               key={playback.generation}
@@ -204,8 +210,8 @@ function ScriptedPlayground(props: {page: string; script: string; className?: st
               onSecond={playback.tick}
             />
           </Suspense>
-        )
-      }
+        )}
+      </ClientOnly>
     </PlaygroundFrame>
   )
 }
@@ -226,6 +232,7 @@ function SimulatedPlayground(props: {page: string; script: DemoScript; className
   if (!isPlaygroundPage(props.page)) throw new Error(`no playground page ${props.page}`)
   const page = props.page
   const playback = usePlayback<DemoProgress>()
+  const seen = useFrameInView()
   const started = playback.progress !== undefined
   const shown = playback.progress ?? startFacts(props.script)
   return (
@@ -238,10 +245,11 @@ function SimulatedPlayground(props: {page: string; script: DemoScript; className
       turn={{current: shown.turn, total: shown.turns}}
       stats={readRunStats(props.script.stats, shown, playback.seconds)}
       playback={playback}
+      observe={seen.observe}
       className={props.className}
     >
-      {(inView) =>
-        inView && (
+      <ClientOnly>
+        {seen.inView && (
           <Suspense>
             <SimulatedRunView
               key={playback.generation}
@@ -253,8 +261,8 @@ function SimulatedPlayground(props: {page: string; script: DemoScript; className
               onSecond={playback.tick}
             />
           </Suspense>
-        )
-      }
+        )}
+      </ClientOnly>
     </PlaygroundFrame>
   )
 }
