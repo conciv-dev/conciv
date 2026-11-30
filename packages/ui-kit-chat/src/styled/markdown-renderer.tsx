@@ -2,6 +2,7 @@ import {
   createContext,
   createMemo,
   createResource,
+  createUniqueId,
   Index,
   onCleanup,
   onMount,
@@ -186,65 +187,90 @@ const DIAGRAM_THEME: JSX.CSSProperties = {
   '--pele-error': 'var(--chat-status-failed)',
 }
 
-type Diagrams = Awaited<ReturnType<typeof loadDiagrams>>
+const NARROW_DIAGRAM_WIDTH = 400
 
-type DiagramState = {status: 'drawing'} | {status: 'ready'; diagrams: Diagrams} | {status: 'source'}
+type DrawnDiagram = {wide: string; narrow?: string}
 
-async function readDiagram(code: string): Promise<DiagramState> {
+type DiagramState = {status: 'drawing'} | {status: 'drawn'; svg: DrawnDiagram} | {status: 'source'}
+
+function diagramFonts(source: HTMLElement | undefined): {fontFamily?: string; fontFamilyMono?: string} {
+  if (!source?.isConnected) return {}
+  const style = getComputedStyle(source)
+  return {
+    fontFamily: style.getPropertyValue('--chat-font').trim() || undefined,
+    fontFamilyMono: style.getPropertyValue('--chat-mono').trim() || undefined,
+  }
+}
+
+async function drawDiagram(code: string, id: string, source: () => HTMLElement | undefined): Promise<DiagramState> {
   try {
     const diagrams = await loadDiagrams()
     const type = diagrams.detectType(code)
     if (type === null || !(await diagrams.load(type))) return {status: 'source'}
-    diagrams.parse(code)
-    return {status: 'ready', diagrams}
+    await document.fonts.ready
+    const fonts = diagramFonts(source())
+    const wide = diagrams.render(code, {...fonts, idPrefix: id})
+    const narrow = diagrams.render(code, {...fonts, idPrefix: `${id}narrow`, maxWidth: NARROW_DIAGRAM_WIDTH})
+    return {status: 'drawn', svg: narrow.width >= wide.width ? {wide: wide.svg} : {wide: wide.svg, narrow: narrow.svg}}
   } catch {
     return {status: 'source'}
   }
 }
 
-function parseDiagram(svg: string): Node {
+function parseDiagram(svg: string): Node[] {
   const parsed = new DOMParser().parseFromString(svg, 'text/html').body
-  const fragment = document.createDocumentFragment()
-  fragment.append(...Array.from(parsed.childNodes, (node) => document.importNode(node, true)))
-  return fragment
+  return Array.from(parsed.childNodes, (node) => document.importNode(node, true))
 }
 
-function DrawnDiagram(props: {diagrams: Diagrams; code: string}): JSX.Element {
-  let frame: HTMLDivElement | undefined
-  onMount(() => {
-    if (!frame) return
-    const mounted = props.diagrams.mount(frame, props.code, {zoom: false, sanitize: parseDiagram})
-    onCleanup(() => mounted.destroy())
-  })
+function DiagramSvg(props: {svg: string; class?: string}): JSX.Element {
   return (
     <div
-      class="chat-diagram"
-      style={DIAGRAM_THEME}
+      class={props.class}
       ref={(element) => {
-        frame = element
+        element.replaceChildren(...parseDiagram(props.svg))
       }}
     />
   )
 }
 
 function MermaidDiagram(props: {code: string}): JSX.Element {
-  const [diagram] = createResource<DiagramState, string>(() => props.code, readDiagram, {
-    initialValue: {status: 'drawing'},
-  })
-  const ready = createMemo(() => {
+  const id = `chat-diagram-${createUniqueId()}`
+  let source: HTMLPreElement | undefined
+  const [diagram] = createResource<DiagramState, string>(
+    () => props.code,
+    (code) => drawDiagram(code, id, () => source),
+    {initialValue: {status: 'drawing'}},
+  )
+  const drawn = createMemo(() => {
     const current = diagram.latest
-    return current.status === 'ready' ? current.diagrams : undefined
+    return current.status === 'drawn' ? current.svg : undefined
   })
   return (
     <Show
-      when={ready()}
+      when={drawn()}
       fallback={
-        <pre aria-busy={diagram.latest.status === 'drawing' ? 'true' : undefined}>
+        <pre
+          ref={(element) => {
+            source = element
+          }}
+          aria-busy={diagram.latest.status === 'drawing' ? 'true' : undefined}
+        >
           <code>{props.code}</code>
         </pre>
       }
     >
-      {(diagrams) => <DrawnDiagram diagrams={diagrams()} code={props.code} />}
+      {(svg) => (
+        <div class="chat-diagram" style={DIAGRAM_THEME}>
+          <Show when={svg().narrow} fallback={<DiagramSvg svg={svg().wide} />}>
+            {(narrow) => (
+              <>
+                <DiagramSvg class="@2xl:hidden" svg={narrow()} />
+                <DiagramSvg class="hidden @2xl:block" svg={svg().wide} />
+              </>
+            )}
+          </Show>
+        </div>
+      )}
     </Show>
   )
 }
