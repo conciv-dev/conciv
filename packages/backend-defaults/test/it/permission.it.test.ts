@@ -22,7 +22,7 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result in the same run through wait_jobs", async ({
     createEngine,
     connect,
     expect,
@@ -60,7 +60,11 @@ describe.concurrent('asks', () => {
     const woken = await engine.gate()
     const laterAsked = await engine.event('permission.asked')
     const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
-    expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
+    expect(slow).toEqual({
+      job: expect.stringMatching(/^cm_/),
+      status: 'running',
+      wait: {tool: 'wait_jobs', input: {jobs: [expect.stringMatching(/^cm_/)]}},
+    })
     const later = z.object({id: z.string()}).parse((await laterAsked.arrived).data)
     await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: later.id, decision: 'once'})
     await woken.started
@@ -73,6 +77,27 @@ describe.concurrent('asks', () => {
         content: expect.stringContaining(JSON.stringify({result: {read: 'later.txt'}, logs: []})),
       }),
     )
+
+    await engine.reply(
+      TestLLM.toolCall('c2', 'execute_typescript', {
+        typescriptCode: "return await external_guarded_read({file: 'third.txt'})",
+      }),
+      TestLLM.toolCall('c3', 'wait_jobs', {}),
+      TestLLM.text('Read it'),
+    )
+    const thirdAsked = await engine.event('permission.asked')
+    const reading = engine.session.send('Read my third note')
+    const third = z.object({id: z.string()}).parse((await thirdAsked.arrived).data)
+    const waiting = await engine.gate()
+    await engine.clock.advance(waiting.started)
+    await waiting.release()
+    await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: third.id, decision: 'once'})
+    await reading
+
+    const [handedOff, waited] = (await engine.requests()).slice(-2)
+    expect(JSON.stringify(handedOff?.messages.at(-1))).toContain(String.raw`\"status\":\"running\"`)
+    expect(JSON.stringify(waited?.messages.at(-1))).toContain(String.raw`\"status\":\"completed\"`)
+    expect(JSON.stringify(waited?.messages.at(-1))).toContain('third.txt')
   })
 
   test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file so the next call does not ask, and reject fails the call", async ({
