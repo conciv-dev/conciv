@@ -1,5 +1,5 @@
 import {createMemo, createResource, lazy, Suspense, useContext, type JSX} from 'solid-js'
-import {loadMermaid, PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
+import {loadDiagrams, PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
 
 export {
   HighlightedText,
@@ -28,8 +28,8 @@ export function warmHighlighter(): void {
 
 const MERMAID_FENCE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*mermaid(?:\s|$)/im
 
-function preloadMermaid(): Promise<boolean> {
-  return loadMermaid().then(
+function preloadDiagrams(): Promise<boolean> {
+  return loadDiagrams().then(
     () => true,
     () => false,
   )
@@ -41,7 +41,7 @@ export function Markdown(props: MarkdownProps): JSX.Element {
     (found: boolean) => found || (props.compact !== true && MERMAID_FENCE.test(props.content)),
     false,
   )
-  createResource(() => opensDiagram() || undefined, preloadMermaid)
+  createResource(() => opensDiagram() || undefined, preloadDiagrams)
   return (
     <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
       <MarkdownRenderer {...props} />

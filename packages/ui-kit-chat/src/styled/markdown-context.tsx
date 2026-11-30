@@ -9,8 +9,8 @@ export type MarkdownProps = {
   highlight?: readonly string[]
 }
 
-export function loadMermaid() {
-  return import('mermaid')
+export function loadDiagrams() {
+  return import('pele/lazy')
 }
 
 export const PlainTextFallbackContext = createContext(true)

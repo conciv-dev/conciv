@@ -1,54 +1,58 @@
-import {Suspense, lazy, useCallback, useState} from 'react'
+import {useId} from 'react'
 import {ClientOnly} from '@tanstack/react-router'
+import {CodeBlock, Pre} from 'fumadocs-ui/components/codeblock'
+import {render} from 'pele'
 
-const MermaidContent = lazy(() => import('./mermaid-content').then((module) => ({default: module.MermaidContent})))
+type Chart = {wide: string; narrow?: string}
 
-function DiagramSkeleton({height}: {height: number}) {
+function drawChart(chart: string, id: string): Chart | undefined {
+  try {
+    const wide = render(chart, {idPrefix: id})
+    const narrow = render(chart, {idPrefix: `${id}narrow`, maxWidth: 320})
+    return narrow.width >= wide.width ? {wide: wide.svg} : {wide: wide.svg, narrow: narrow.svg}
+  } catch {
+    return undefined
+  }
+}
+
+function Svg({svg, className}: {svg: string; className?: string}) {
   return (
     <div
-      aria-hidden="true"
-      className="not-prose my-6 flex flex-col items-center justify-center gap-6 rounded-xl border border-dashed bg-fd-muted/30 motion-safe:animate-pulse"
-      style={{height}}
-    >
-      <div className="h-10 w-48 rounded-lg bg-fd-muted" />
-      <div className="h-12 w-px bg-fd-border" />
-      <div className="flex gap-6">
-        <div className="h-10 w-36 rounded-lg bg-fd-muted" />
-        <div className="h-10 w-36 rounded-lg bg-fd-muted" />
-      </div>
+      className={className}
+      ref={(element) => {
+        const parsed = new DOMParser().parseFromString(svg, 'text/html').body
+        element?.replaceChildren(...Array.from(parsed.childNodes, (node) => document.importNode(node, true)))
+      }}
+    />
+  )
+}
+
+function Diagram({chart}: {chart: string}) {
+  const id = useId()
+  const drawn = drawChart(chart, id)
+
+  if (drawn === undefined) {
+    return (
+      <CodeBlock title="Mermaid">
+        <Pre>{chart}</Pre>
+      </CodeBlock>
+    )
+  }
+
+  if (drawn.narrow === undefined) return <Svg svg={drawn.wide} />
+
+  return (
+    <div className="@container">
+      <Svg className="@max-[600px]:hidden" svg={drawn.wide} />
+      <Svg className="@min-[600px]:hidden" svg={drawn.narrow} />
     </div>
   )
 }
 
-export function Mermaid({chart, height = 320}: {chart: string; height?: number}) {
-  const [near, setNear] = useState(false)
-  const watch = useCallback(
-    (element: HTMLDivElement | null) => {
-      if (element === null || near) return
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) setNear(true)
-        },
-        {rootMargin: '600px 0px'},
-      )
-      observer.observe(element)
-      return () => observer.disconnect()
-    },
-    [near],
-  )
-  const skeleton = <DiagramSkeleton height={height} />
-
+export function Mermaid({chart}: {chart: string}) {
   return (
-    <div ref={watch} role="figure" aria-label="Diagram" style={{minHeight: height}}>
-      {near ? (
-        <ClientOnly fallback={skeleton}>
-          <Suspense fallback={skeleton}>
-            <MermaidContent chart={chart} />
-          </Suspense>
-        </ClientOnly>
-      ) : (
-        skeleton
-      )}
-    </div>
+    <ClientOnly>
+      <Diagram chart={chart} />
+    </ClientOnly>
   )
 }

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Shared React components for the site: MDX component map, client-only Mermaid, the live widget mount, the 404 page, and GSAP/pointer animation components.
+Shared React components for the site: MDX component map, Mermaid diagrams drawn with pele, the live widget mount, the 404 page, and GSAP/pointer animation components.
 
 ## Subdirectories & Boundaries
 

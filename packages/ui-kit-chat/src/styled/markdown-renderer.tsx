@@ -2,8 +2,6 @@ import {
   createContext,
   createMemo,
   createResource,
-  createSignal,
-  createUniqueId,
   Index,
   onCleanup,
   onMount,
@@ -11,7 +9,7 @@ import {
   useContext,
   type JSX,
 } from 'solid-js'
-import {mapValues, memoize, once} from 'es-toolkit'
+import {memoize, once} from 'es-toolkit'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
 import {EXTENSION_TO_FILE_FORMAT, getFiletypeFromFileName, getResolvedOrResolveLanguage} from '@conciv/solid-diffs'
@@ -23,7 +21,7 @@ import {
   type HighlightCode,
 } from '@conciv/solid-streamdown'
 import {HIGHLIGHT_LANGUAGES, type HighlightLanguage, type WorkerToMainMessage} from './highlight-shared.js'
-import {loadMermaid, MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
+import {loadDiagrams, MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -49,7 +47,6 @@ function createBoundedCache<Value>() {
 }
 
 const highlights = createBoundedCache<HastElement>()
-const diagrams = createBoundedCache<string>()
 const latestStreamedCode = createBoundedCache<string>()
 
 function cacheKey(language: string, code: string): string {
@@ -174,111 +171,71 @@ export function warmHighlighter(): void {
   ensureBackend()
 }
 
-const DIAGRAM_TOKENS = {
-  background: '--chat-bg',
-  primaryColor: '--chat-fill-strong',
-  secondaryColor: '--chat-fill',
-  tertiaryColor: '--chat-fill-soft',
-  primaryBorderColor: '--chat-line-2',
-  secondaryBorderColor: '--chat-line-2',
-  tertiaryBorderColor: '--chat-line',
-  primaryTextColor: '--chat-text',
-  secondaryTextColor: '--chat-text',
-  tertiaryTextColor: '--chat-text-2',
-  textColor: '--chat-text',
-  lineColor: '--chat-text-3',
-  edgeLabelBackground: '--chat-bg',
-  clusterBkg: '--chat-fill-soft',
-  clusterBorder: '--chat-line',
-  noteBkgColor: '--chat-perm-chip-bg',
-  noteBorderColor: '--chat-perm-line',
-  noteTextColor: '--chat-text',
-} as const
-
-type DiagramStyle = {
-  darkMode: boolean
-  fontFamily: string
-  themeVariables: Record<keyof typeof DIAGRAM_TOKENS, string>
+const DIAGRAM_THEME: JSX.CSSProperties = {
+  '--pele-font': 'var(--chat-font)',
+  '--pele-font-mono': 'var(--chat-mono)',
+  '--pele-bg': 'var(--chat-bg)',
+  '--pele-fg': 'var(--chat-text)',
+  '--pele-muted': 'var(--chat-text-2)',
+  '--pele-line': 'var(--chat-text-2)',
+  '--pele-surface': 'var(--chat-fill)',
+  '--pele-surface-alt': 'var(--chat-fill-soft)',
+  '--pele-border': 'var(--chat-line-2)',
+  '--pele-accent': 'var(--chat-accent)',
+  '--pele-critical': 'var(--chat-status-failed)',
+  '--pele-error': 'var(--chat-status-failed)',
 }
 
-function resolvedColor(element: HTMLElement, token: string): string {
-  const probe = document.createElement('span')
-  probe.style.color = `var(${token})`
-  element.append(probe)
-  const color = getComputedStyle(probe).color
-  probe.remove()
-  return color
+type Diagrams = Awaited<ReturnType<typeof loadDiagrams>>
+
+type DiagramState = {status: 'drawing'} | {status: 'ready'; diagrams: Diagrams} | {status: 'source'}
+
+async function readDiagram(code: string): Promise<DiagramState> {
+  try {
+    const diagrams = await loadDiagrams()
+    const type = diagrams.detectType(code)
+    if (type === null || !(await diagrams.load(type))) return {status: 'source'}
+    diagrams.parse(code)
+    return {status: 'ready', diagrams}
+  } catch {
+    return {status: 'source'}
+  }
 }
 
-function diagramStyle(element: HTMLElement): DiagramStyle {
-  const computed = getComputedStyle(element)
-  const themeVariables = mapValues(DIAGRAM_TOKENS, (token) => resolvedColor(element, token))
-  return {darkMode: computed.colorScheme.trim() === 'dark', fontFamily: computed.fontFamily, themeVariables}
-}
-
-function parseDiagram(svg: string): Node[] {
+function parseDiagram(svg: string): Node {
   const parsed = new DOMParser().parseFromString(svg, 'text/html').body
-  return Array.from(parsed.childNodes, (node) => document.importNode(node, true))
+  const fragment = document.createDocumentFragment()
+  fragment.append(...Array.from(parsed.childNodes, (node) => document.importNode(node, true)))
+  return fragment
 }
 
-async function renderDiagram(id: string, source: string, style: DiagramStyle): Promise<string> {
-  const {default: mermaid} = await loadMermaid()
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'strict',
-    suppressErrorRendering: true,
-    fontFamily: style.fontFamily,
-    theme: 'base',
-    layout: 'dagre',
-    themeVariables: {...style.themeVariables, darkMode: style.darkMode, fontFamily: style.fontFamily},
-  })
-  const {svg} = await mermaid.render(id, source)
-  return svg
+function mountDiagram(diagrams: Diagrams, element: HTMLElement, code: string): void {
+  const mounted = diagrams.mount(element, code, {zoom: false, sanitize: parseDiagram})
+  onCleanup(() => mounted.destroy())
 }
-
-type DiagramState = {status: 'drawing'} | {status: 'drawn'; svg: string} | {status: 'source'}
 
 function MermaidDiagram(props: {code: string}): JSX.Element {
-  const id = `conciv-diagram-${createUniqueId()}`
-  const [diagram, setDiagram] = createSignal<DiagramState>({status: 'drawing'})
-  const drawn = createMemo(() => {
-    const current = diagram()
-    return current.status === 'drawn' ? current.svg : undefined
+  const [diagram] = createResource<DiagramState, string>(() => props.code, readDiagram, {
+    initialValue: {status: 'drawing'},
   })
-  let source: HTMLPreElement | undefined
-  onMount(() => {
-    if (!source) return setDiagram({status: 'source'})
-    const style = diagramStyle(source)
-    const key = cacheKey(`mermaid:${JSON.stringify(style)}`, props.code)
-    const cached = diagrams.entries.get(key)
-    if (cached !== undefined) return setDiagram({status: 'drawn', svg: cached})
-    void renderDiagram(id, props.code, style)
-      .then((markup) => {
-        diagrams.remember(key, markup)
-        setDiagram({status: 'drawn', svg: markup})
-      })
-      .catch(() => setDiagram({status: 'source'}))
+  const ready = createMemo(() => {
+    const current = diagram.latest
+    return current.status === 'ready' ? current.diagrams : undefined
   })
   return (
     <Show
-      when={drawn()}
+      when={ready()}
       fallback={
-        <pre
-          ref={(element) => {
-            source = element
-          }}
-          aria-busy={diagram().status === 'drawing' ? 'true' : undefined}
-        >
+        <pre aria-busy={diagram.latest.status === 'drawing' ? 'true' : undefined}>
           <code>{props.code}</code>
         </pre>
       }
     >
-      {(markup) => (
+      {(diagrams) => (
         <div
           class="chat-diagram"
-          ref={(element) => {
-            element.replaceChildren(...parseDiagram(markup()))
-          }}
+          style={DIAGRAM_THEME}
+          ref={(element) => mountDiagram(diagrams(), element, props.code)}
         />
       )}
     </Show>
