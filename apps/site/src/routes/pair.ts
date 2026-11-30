@@ -5,8 +5,8 @@ import {readTryToken} from '@/lib/try-session.functions'
 export const Route = createFileRoute('/pair')({
   server: {
     handlers: {
-      GET() {
-        return pairResponse('https://conciv.dev', readTryToken())
+      GET({request}) {
+        return pairResponse(new URL(request.url).origin, readTryToken())
       },
     },
   },
