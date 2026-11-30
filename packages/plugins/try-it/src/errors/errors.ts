@@ -9,6 +9,10 @@ export const tryItErrors = /* @__PURE__ */ defineErrorCatalog('tryIt', {
     why: 'No engine is running on this machine, or it is still starting.',
     fix: 'Start the engine with the npx command shown in the panel, then wait for it to answer.',
   },
+  SESSION_NOT_STARTED: {
+    message: 'A try session could not be started.',
+    fix: 'Try again.',
+  },
   PERMISSION_UNSUPPORTED: {
     message: 'This browser cannot report the local network access permission',
   },

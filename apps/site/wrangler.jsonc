@@ -20,12 +20,18 @@
   "assets": {
     "binding": "ASSETS",
   },
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAGaBm5D18Lk9Owlf",
+  },
   "env": {
     "preview": {
       "name": "conciv-site-preview",
       "workers_dev": true,
       "preview_urls": true,
       "routes": [],
+      "vars": {
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGaBm5D18Lk9Owlf",
+      },
     },
   },
 }

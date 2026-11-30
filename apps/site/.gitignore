@@ -30,3 +30,4 @@ dist
 # Sentry build plugin and CLI credentials, never committed
 .env.sentry-build-plugin
 .sentryclirc
+.dev.vars

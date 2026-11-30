@@ -4,18 +4,42 @@ import {page} from 'vitest/browser'
 import {screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import tryIt from '../../src/plugin-experimental.js'
+import {Plugin} from '@conciv/frontend-plugin-api'
+import {siteErrors} from '@conciv/errors'
+import tryIt, {TrySession} from '../../src/plugin-experimental.js'
 
 describe('connecting the widget to a local engine', () => {
-  test('with no engine starting, the cover shows the three steps, copies the connect command and the agent prompt, and points to the quickstart once the slow wait has passed', async () => {
+  test('the visitor starts a try session through the host, is refused once and retries, then the cover shows the three steps with the session token, copies the connect command and the agent prompt, and points to the quickstart once the slow wait has passed', async () => {
     const user = userEvent.setup({delay: null})
     const token = crypto.randomUUID()
+    const answers = [() => Promise.reject(siteErrors.TRY_SESSION_REFUSED()), () => Promise.resolve({token})]
+    const trySession = Plugin.define({
+      setup(ctx) {
+        ctx.provide(TrySession, {
+          start: () => {
+            const next = answers.shift()
+            if (next === undefined) throw siteErrors.TRY_SESSION_UNAVAILABLE()
+            return next()
+          },
+        })
+      },
+    })
     await renderTestApp({
       engine: 'none',
-      plugins: [{id: '@conciv/plugin-try-it', plugin: tryIt, options: {token, probeMs: 50, slowMs: 200}}],
+      plugins: [
+        {id: 'try-session', plugin: trySession},
+        {id: '@conciv/plugin-try-it', plugin: tryIt, options: {probeMs: 50, slowMs: 200}},
+      ],
     })
 
     expect(await screen.findByRole('heading', {name: 'Drive this page with your agent.'})).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Start a session'}))
+    expect(await screen.findByText('The check that you are a person could not be verified.')).toBeVisible()
+    expect(screen.queryByText('Copy the connect command')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Try again'}))
+
+    expect(await screen.findByText('Copy the connect command')).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Try again'})).not.toBeInTheDocument()
     expect(screen.queryByRole('link', {name: 'quickstart'})).not.toBeInTheDocument()
     expect(screen.getByText('Copy the connect command')).toBeVisible()
     expect(screen.getByText('Run it in your terminal')).toBeVisible()
@@ -40,6 +64,15 @@ describe('connecting the widget to a local engine', () => {
     expect(await screen.findByRole('link', {name: 'quickstart'})).toBeVisible()
     expect(screen.getByText('Waiting for your agent…')).toBeVisible()
     expect(screen.queryByText('Agent connected')).not.toBeInTheDocument()
+  })
+
+  test('on a host with no try session to start, the cover says so and offers no start', async () => {
+    await renderTestApp({engine: 'none', plugins: [{id: '@conciv/plugin-try-it', plugin: tryIt}]})
+
+    expect(await screen.findByRole('heading', {name: 'Drive this page with your agent.'})).toBeVisible()
+    expect(await screen.findByText('A try session cannot start here.')).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Start a session'})).not.toBeInTheDocument()
+    expect(screen.queryByText('Copy the connect command')).not.toBeInTheDocument()
   })
 
   test('a visitor starts the engine beside one paired to another visitor, sees Agent connected, and the widget binds, trusted, to a session that greets them as connected', async ({

@@ -27,6 +27,10 @@ pnpm dev
   `wrangler secret put GITHUB_TOKEN` (and `--env preview`); locally in `.dev.vars`. `/api/stars` sends it as
   `authorization: Bearer` to GitHub, whose anonymous limit (60 an hour per IP) Workers share across their egress IPs.
   The build reads no env for it, so turbo passes nothing through.
+- `TURNSTILE_SECRET_KEY` is a Worker secret set the same way (`wrangler secret put TURNSTILE_SECRET_KEY`, and
+  `--env preview`); `TURNSTILE_SITE_KEY` is a public `vars` entry. Locally both come from `.dev.vars` (gitignored) with
+  Cloudflare's test keys: site key `1x00000000000000000000AA` (always passes) or `2x00000000000000000000AB` (always
+  fails), secret `1x0000000000000000000000000000000AA`.
 
 ## Side effects
 

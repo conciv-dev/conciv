@@ -19,6 +19,29 @@ export const siteErrors = /* @__PURE__ */ defineErrorCatalog('site', {
   COPY_BUTTON_OUTSIDE_ROOT: {message: 'CopyButton.* must be used inside CopyButton.Root'},
   FRAMEWORK_TABS_OUTSIDE_ROOT: {message: 'FrameworkTabs.* must be used inside FrameworkTabs.Root'},
   TRY_IT_NO_SETUP: {message: 'conciv try-it plugin has no setup'},
+  TRY_CHALLENGE_FAILED: {
+    message: 'The check that you are a person did not finish.',
+    fix: 'Try again.',
+  },
+  TRY_CHALLENGE_EXPIRED: {
+    message: 'The check that you are a person expired before it was used.',
+    fix: 'Try again.',
+  },
+  TRY_SESSION_REFUSED: {
+    status: 403,
+    message: 'The check that you are a person could not be verified.',
+    fix: 'Try again.',
+  },
+  TRY_SESSION_EXPIRED: {
+    status: 403,
+    message: 'The check that you are a person expired or was already used.',
+    fix: 'Try again.',
+  },
+  TRY_SESSION_UNAVAILABLE: {
+    status: 503,
+    message: 'Verification is unavailable right now.',
+    fix: 'Try again in a moment.',
+  },
   LOCAL_MODEL_RUN_FAILED: {
     message: ({reason}: {reason: string}) => reason,
   },

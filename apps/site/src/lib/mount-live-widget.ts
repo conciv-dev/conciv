@@ -70,21 +70,27 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
   if (insideCaptureFrame()) return undefined
   const tryParam = tryRequested(options.router.state.location)
   const widgetOpen = widgetRequested(options.router)
-  const {token, dismissed} = await getTrySession()
+  const {token, dismissed, siteKey} = await getTrySession()
   const defaultOpen = shouldAutoOpen({widgetOpen, tryParam, dismissed, widgetPresent: false}) || tryParam
-  const [embed, tryIt, host] = await Promise.all([
+  const [embed, tryIt, trySession, host] = await Promise.all([
     import('@conciv/app'),
     import('@conciv/plugin-try-it'),
+    import('./try-session-plugin'),
     import('@conciv/frontend-plugin-api/host'),
   ])
   if (signal.aborted) return undefined
   const setup = tryIt.default.setup
-  if (setup === undefined) throw siteErrors.TRY_IT_NO_SETUP()
-  const plugins = host
-    .compose({
-      'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
-    })
-    .map((entry): PluginEntry => [entry, {token}])
+  const sessionSetup = trySession.trySessionPlugin.setup
+  if (setup === undefined || sessionSetup === undefined) throw siteErrors.TRY_IT_NO_SETUP()
+  const [sessionEntry, tryItEntry] = host.compose({
+    'try-session': {...trySession.trySessionPlugin, windowEntry: async () => ({default: sessionSetup})},
+    'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
+  })
+  if (sessionEntry === undefined || tryItEntry === undefined) throw siteErrors.TRY_IT_NO_SETUP()
+  const plugins: PluginEntry[] = [
+    [sessionEntry, {siteKey}],
+    [tryItEntry, token === undefined ? {} : {token}],
+  ]
   const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
   dismissWhenClosedUnconnected(options.router, signal)
   await conciv.mount(options.host)
