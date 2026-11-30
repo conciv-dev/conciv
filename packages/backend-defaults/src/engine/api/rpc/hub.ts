@@ -7,7 +7,6 @@ import type {HubAgents} from '@conciv/types/chat-types'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import type {EngineRuntime} from '../../lib/logging.js'
 import {homeDbReads} from '../../lib/home-db-watch.js'
-import corePackage from '../../../../package.json' with {type: 'json'}
 
 const DetectionEnvConfig = Config.all({
   PATH: Config.String('PATH').pipe(Config.withDefault('')),
@@ -55,12 +54,8 @@ export function createHubInstaller(
   return {
     agents: (signal: AbortSignal | undefined): AsyncGenerator<HubAgents, void, void> =>
       homeDbReads(home, signal, agents),
-    connect: (harness: InitHarnessId) => connections().connect(harness, hubCommand(harness)),
+    connect: (harness: InitHarnessId) => connections().connect(harness),
     disconnect: (harness: InitHarnessId) => connections().disconnect(harness),
     refusal: (client: string | null): Promise<string | null> => connections().refusal(client),
   }
-}
-
-function hubCommand(harness: InitHarnessId): string[] {
-  return ['npx', '-y', `@conciv/cli@${corePackage.version}`, 'mcp', 'serve', '--agent', harness]
 }

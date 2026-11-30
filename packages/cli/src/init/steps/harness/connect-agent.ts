@@ -2,7 +2,6 @@ import {createHubConnections} from '@conciv/harness/init/hub'
 import {initContributions} from '@conciv/harness/init/registry'
 import {CONCIV_BIN} from '@conciv/harness/init/agent-guide'
 import type {InitHarnessId} from '@conciv/types/harness-types'
-import {serveArgv} from '../../../serve-argv.js'
 import type {StepOutcome} from '../../ledger.js'
 import type {InitContext, InitStep, SpawnBin} from '../../pipeline.js'
 
@@ -36,7 +35,7 @@ async function applyConnect(
   card: {title: string; body: string; snippet: string},
 ): Promise<StepOutcome> {
   if (!consented().includes(agent)) return {status: 'skipped', detail: 'not selected'}
-  const outcome = await connections(io, ctx).connect(agent, serveArgv(agent))
+  const outcome = await connections(io, ctx).connect(agent)
   if (outcome.ok) return {status: 'done'}
   return {status: 'manual', cards: [card], detail: outcome.message}
 }
