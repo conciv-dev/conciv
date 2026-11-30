@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="meta-csrf-twofactor-0000" />
+    <title>Two-factor check</title>
+    <style>
+      .x {
+        color: red;
+      }
+    </style>
+    <script>
+      window.__boot = 'script-secret-twofactor'
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Enter your code</h1>
+      <div role="alert">Code sent to erin.twofactor@example.com</div>
+      <form>
+        <input type="hidden" name="challenge_id" value="csrf_2fa_Vb62Nx17pQ" />
+        <label for="otp">One-time code</label>
+        <input id="otp" name="otp" autocomplete="one-time-code" value="OTP-seed-904412" />
+        <button>Verify</button>
+      </form>
+    </main>
+  </body>
+</html>

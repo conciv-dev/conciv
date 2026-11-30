@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="meta-csrf-login-0000" />
+    <title>Sign in - Acme Shop</title>
+    <style>
+      .x {
+        color: red;
+      }
+    </style>
+    <script>
+      window.__boot = 'script-secret-login'
+    </script>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main"><a href="/">Home</a> <a href="/pricing?ref=nav_ref_77aa1b">Pricing</a></nav>
+    </header>
+    <main>
+      <h1>Welcome back</h1>
+      <p>Sign in to see your orders.</p>
+      <form id="login-form" action="/session" method="post">
+        <input type="hidden" name="authenticity_token" value="csrf_login_Zk29dQ81xLmN" />
+        <label for="email">Email</label>
+        <input id="email" type="email" name="email" value="alice.login@example.com" />
+        <label for="pw">Password</label>
+        <input id="pw" type="password" name="password" value="Hunter2-Login-Pw!" />
+        <label for="nick">Display name</label>
+        <input id="nick" type="text" name="nick" value="PrefilledNick-Qx7" />
+        <button type="submit">Sign in</button>
+      </form>
+      <p>
+        This paragraph is intentionally much longer than one hundred and twenty characters so that the sanitiser has to
+        truncate the text node and the outline keeps every text node inside the cap that the contract names.
+      </p>
+    </main>
+  </body>
+</html>

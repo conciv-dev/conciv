@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="meta-csrf-profile-0000" />
+    <title>Your profile</title>
+    <style>
+      .x {
+        color: red;
+      }
+    </style>
+    <script>
+      window.__boot = 'script-secret-profile'
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Profile</h1>
+      <p>Signed in as <strong>bob.profile@example.com</strong></p>
+      <form id="profile">
+        <input type="hidden" name="authenticity_token" value="csrf_profile_Tt55Rw90bnYh" />
+        <label for="first">First name</label><input id="first" name="first" value="Roberta-Prefill-Zz" />
+        <label for="country">Country</label>
+        <select id="country" name="country">
+          <option value="">Choose</option>
+          <option value="ca-secret-country-Hh3" selected>Canada</option>
+          <option value="us">United States</option>
+        </select>
+        <label for="bio">Bio</label>
+        <textarea id="bio" name="bio">Bio-draft-secret-Mm8 with private notes</textarea>
+        <button>Save</button>
+      </form>
+    </main>
+  </body>
+</html>

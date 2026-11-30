@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="meta-csrf-settings-0000" />
+    <title>API settings</title>
+    <style>
+      .x {
+        color: red;
+      }
+    </style>
+    <script>
+      window.__boot = 'script-secret-settings'
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>API settings</h1>
+      <form>
+        <label><input type="checkbox" name="notify" value="notify-check-secret-Cc5" checked /> Email me</label>
+        <label for="apikey">API key</label>
+        <input id="apikey" name="apikey" value="ApiKey-seed-Dd7-0xFFEE" readonly />
+        <label for="tz">Timezone</label>
+        <select id="tz" name="tz" multiple>
+          <option value="utc-secret-Ff8" selected>UTC</option>
+          <option value="est-secret-Gg9" selected>EST</option>
+          <option value="pst">PST</option>
+        </select>
+        <label for="searchbox">Search</label>
+        <input id="searchbox" type="search" value="search-seed-Jj2" />
+      </form>
+      <p>Contact frank.settings@example.com for help.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="csrf-token" content="meta-csrf-support-0000" />
+    <title>Contact support</title>
+    <style>
+      .x {
+        color: red;
+      }
+    </style>
+    <script>
+      window.__boot = 'script-secret-support'
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Contact support</h1>
+      <form>
+        <input type="hidden" name="authenticity_token" value="csrf_support_Jk40Lm66nB" />
+        <label for="topic">Topic</label>
+        <select id="topic" name="topic">
+          <option value="billing-topic-secret-Kk1" selected>Billing</option>
+          <option value="other">Other</option>
+        </select>
+        <label for="msg">Message</label>
+        <textarea id="msg" name="msg">Msg-draft-secret-Ll2 about order ORD-1</textarea>
+        <div contenteditable="plaintext-only" role="textbox" aria-label="Notes">Notes-secret-Mm3</div>
+        <p>We will reply to jack.support@example.com within one business day.</p>
+      </form>
+    </main>
+  </body>
+</html>

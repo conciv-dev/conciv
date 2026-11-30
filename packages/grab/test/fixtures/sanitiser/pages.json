@@ -1,0 +1,426 @@
+[
+  {
+    "name": "login",
+    "url": "/login?next=/home&token=tk_login_9f3a7c21",
+    "seeds": [
+      {
+        "kind": "password",
+        "value": "Hunter2-Login-Pw!"
+      },
+      {
+        "kind": "form-value",
+        "value": "PrefilledNick-Qx7"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_login_Zk29dQ81xLmN"
+      },
+      {
+        "kind": "email",
+        "value": "alice.login@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "tk_login_9f3a7c21"
+      },
+      {
+        "kind": "query",
+        "value": "nav_ref_77aa1b"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-login-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-login"
+      }
+    ]
+  },
+  {
+    "name": "checkout",
+    "url": "/checkout?cart=c-55&session=sess_checkout_81hd02",
+    "seeds": [
+      {
+        "kind": "card",
+        "value": "4242 4242 4242 4242"
+      },
+      {
+        "kind": "card",
+        "value": "4111-1111-1111-1111"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_checkout_Pq81LzK3mWd"
+      },
+      {
+        "kind": "email",
+        "value": "billing.copy@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "sess_checkout_81hd02"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-checkout-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-checkout"
+      }
+    ]
+  },
+  {
+    "name": "profile",
+    "url": "/account/profile?auth=au_profile_44mm12",
+    "seeds": [
+      {
+        "kind": "email",
+        "value": "bob.profile@example.com"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_profile_Tt55Rw90bnYh"
+      },
+      {
+        "kind": "form-value",
+        "value": "Roberta-Prefill-Zz"
+      },
+      {
+        "kind": "form-value",
+        "value": "ca-secret-country-Hh3"
+      },
+      {
+        "kind": "form-value",
+        "value": "Bio-draft-secret-Mm8"
+      },
+      {
+        "kind": "query",
+        "value": "au_profile_44mm12"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-profile-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-profile"
+      }
+    ]
+  },
+  {
+    "name": "editor",
+    "url": "/docs/new?draft_token=dt_editor_61pp03",
+    "seeds": [
+      {
+        "kind": "form-value",
+        "value": "Editable-secret-Rr4"
+      },
+      {
+        "kind": "form-value",
+        "value": "Comment-secret-Uu6"
+      },
+      {
+        "kind": "email",
+        "value": "carol.editor@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "dt_editor_61pp03"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-editor-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-editor"
+      }
+    ]
+  },
+  {
+    "name": "results",
+    "url": "/search?q=widgets&sid=sid_results_20ab99",
+    "seeds": [
+      {
+        "kind": "query",
+        "value": "sid_results_20ab99"
+      },
+      {
+        "kind": "query",
+        "value": "ses_item_one_73zz"
+      },
+      {
+        "kind": "query",
+        "value": "at_item_two_18yy"
+      },
+      {
+        "kind": "query",
+        "value": "sig_results_66qq"
+      },
+      {
+        "kind": "query",
+        "value": "share_results_90rr"
+      },
+      {
+        "kind": "query",
+        "value": "sig_img_12ss"
+      },
+      {
+        "kind": "email",
+        "value": "seller.results@example.com"
+      },
+      {
+        "kind": "email",
+        "value": "dana.results@example.com"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-results-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-results"
+      }
+    ]
+  },
+  {
+    "name": "twofactor",
+    "url": "/2fa?challenge=ch_2fa_45tt21",
+    "seeds": [
+      {
+        "kind": "form-value",
+        "value": "OTP-seed-904412"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_2fa_Vb62Nx17pQ"
+      },
+      {
+        "kind": "email",
+        "value": "erin.twofactor@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "ch_2fa_45tt21"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-twofactor-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-twofactor"
+      }
+    ]
+  },
+  {
+    "name": "dashboard",
+    "url": "/dashboard?tab=overview&jwt=jwt_dash_88uu34",
+    "seeds": [
+      {
+        "kind": "hidden-input",
+        "value": "csrf_dash_one_Aa91Bc22dD"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_dash_two_Ee33Ff44gG"
+      },
+      {
+        "kind": "query",
+        "value": "jwt_dash_88uu34"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-dashboard-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-dashboard"
+      },
+      {
+        "kind": "ambient",
+        "value": "data-attr-secret-Ww1"
+      },
+      {
+        "kind": "ambient",
+        "value": "Hidden-block-secret-Xx2"
+      },
+      {
+        "kind": "ambient",
+        "value": "Noscript-secret-Yy3"
+      },
+      {
+        "kind": "ambient",
+        "value": "Svg-title-secret-Zz4"
+      }
+    ]
+  },
+  {
+    "name": "settings",
+    "url": "/settings/api?key=ky_settings_31vv56",
+    "seeds": [
+      {
+        "kind": "form-value",
+        "value": "ApiKey-seed-Dd7-0xFFEE"
+      },
+      {
+        "kind": "form-value",
+        "value": "utc-secret-Ff8"
+      },
+      {
+        "kind": "form-value",
+        "value": "est-secret-Gg9"
+      },
+      {
+        "kind": "form-value",
+        "value": "search-seed-Jj2"
+      },
+      {
+        "kind": "email",
+        "value": "frank.settings@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "ky_settings_31vv56"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-settings-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-settings"
+      }
+    ]
+  },
+  {
+    "name": "article",
+    "url": "/blog/2026/launch?utm_source=us_article_55xy88",
+    "seeds": [
+      {
+        "kind": "email",
+        "value": "gina.article@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "us_article_55xy88"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-article-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-article"
+      }
+    ]
+  },
+  {
+    "name": "invoice",
+    "url": "/billing/invoice/1042?access=ac_invoice_72zk14",
+    "seeds": [
+      {
+        "kind": "card",
+        "value": "5555 5555 5555 4444"
+      },
+      {
+        "kind": "card",
+        "value": "5500005555555559"
+      },
+      {
+        "kind": "email",
+        "value": "henry.invoice@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "ac_invoice_72zk14"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-invoice-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-invoice"
+      }
+    ]
+  },
+  {
+    "name": "signup",
+    "url": "/signup?invite=inv_signup_17kk90#access_token=at_signup_hash_63mm",
+    "seeds": [
+      {
+        "kind": "password",
+        "value": "Signup-Pw-One-91!"
+      },
+      {
+        "kind": "password",
+        "value": "Signup-Pw-Two-91!"
+      },
+      {
+        "kind": "hidden-input",
+        "value": "csrf_signup_Hy71Pq05sTb"
+      },
+      {
+        "kind": "email",
+        "value": "ivy.signup@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "inv_signup_17kk90"
+      },
+      {
+        "kind": "query",
+        "value": "at_signup_hash_63mm"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-signup-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-signup"
+      }
+    ]
+  },
+  {
+    "name": "support",
+    "url": "/support/new?ticket=tk_support_29nn77",
+    "seeds": [
+      {
+        "kind": "hidden-input",
+        "value": "csrf_support_Jk40Lm66nB"
+      },
+      {
+        "kind": "form-value",
+        "value": "billing-topic-secret-Kk1"
+      },
+      {
+        "kind": "form-value",
+        "value": "Msg-draft-secret-Ll2"
+      },
+      {
+        "kind": "form-value",
+        "value": "Notes-secret-Mm3"
+      },
+      {
+        "kind": "email",
+        "value": "jack.support@example.com"
+      },
+      {
+        "kind": "query",
+        "value": "tk_support_29nn77"
+      },
+      {
+        "kind": "ambient",
+        "value": "meta-csrf-support-0000"
+      },
+      {
+        "kind": "ambient",
+        "value": "script-secret-support"
+      }
+    ]
+  }
+]
