@@ -8,7 +8,7 @@ import {createFakeEngine, type FakeEngine, type FakeTool} from '@internal/test-u
 import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
 import type {DemoScript} from './demo-script'
 
-export const DEMO_APP_ROOT = 'data-demo-app'
+const DEMO_APP_ROOT = 'data-demo-app'
 
 const SESSION = 'ses_demo'
 
