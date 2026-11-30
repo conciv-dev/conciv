@@ -22,6 +22,7 @@
     "@blazediff/core": "catalog:",
     "@conciv/backend": "workspace:^",
     "@conciv/backend-test-utils": "workspace:^",
+    "@conciv/client": "workspace:^",
     "@conciv/grab": "workspace:^",
     "@conciv/harness": "workspace:^",
     "@conciv/simulation": "workspace:^",
@@ -43,6 +44,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 26
+    "testBudget": 33
   }
 }
