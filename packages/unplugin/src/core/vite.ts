@@ -280,8 +280,16 @@ const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
 const WORKER_KITS = ['@conciv/ui-kit-chat', '@conciv/solid-diffs']
 
+function findKitManifest(name: string, embedEntry: string): string[] {
+  try {
+    return [findPackageJSON(name, pathToFileURL(embedEntry))].filter((manifest) => manifest !== undefined)
+  } catch {
+    return []
+  }
+}
+
 async function workerKitDirectories(embedEntry: string): Promise<string[]> {
-  const manifests = WORKER_KITS.flatMap((name) => findPackageJSON(name, pathToFileURL(embedEntry)) ?? [])
+  const manifests = WORKER_KITS.flatMap((name) => findKitManifest(name, embedEntry))
   return Promise.all(manifests.map(async (manifest) => join(await realpath(dirname(manifest)), 'dist')))
 }
 
