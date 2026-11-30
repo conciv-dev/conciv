@@ -1,4 +1,4 @@
-import {describe, expect, test, it, onTestFinished} from 'vitest'
+import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
@@ -6,7 +6,7 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
-import {makeBrowserEngineConnection, makeRpcClient} from '@conciv/client'
+import {makeRpcClient} from '@conciv/client'
 import {test as engineTest} from '@conciv/backend-test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {boardEngine} from '../utils/sample-engines.js'
@@ -606,21 +606,17 @@ describe('the engine goes quiet past the stall watch', () => {
     'the widget drops the quiet socket, the engine closes its tab, and the tab opens again once the socket is back, so the agent still has a page',
     async ({createEngine}) => {
       const engine = await createEngine()
-      const connection = makeBrowserEngineConnection(engine.address.apiBase, {
-        tokenSource: () => Promise.resolve(engine.address.token),
-        timings: {idleTimeoutMs: 4000},
-      })
-      onTestFinished(() => connection.dispose())
       const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-      const listed = async () => (await outside.tabs.list({sessionId: engine.session.id})).tabs.length
       const opened = await engine.event('tab.opened')
-      const closed = await engine.event('tab.closed')
-      await mountShell({engine: {apiBase: engine.address.apiBase, connection}})
+      await mountShell({engine: {address: engine.address, timings: {idleTimeoutMs: 4000}}})
 
       await opened.arrived
+      const closed = await engine.event('tab.closed')
+      const reopened = await engine.event('tab.opened')
       await closed.arrived
+      await reopened.arrived
 
-      await expect.poll(listed).toBe(1)
+      expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
     },
   )
 })
