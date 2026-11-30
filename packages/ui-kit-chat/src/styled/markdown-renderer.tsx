@@ -209,9 +209,22 @@ function parseDiagram(svg: string): Node {
   return fragment
 }
 
-function mountDiagram(diagrams: Diagrams, element: HTMLElement, code: string): void {
-  const mounted = diagrams.mount(element, code, {zoom: false, sanitize: parseDiagram})
-  onCleanup(() => mounted.destroy())
+function DrawnDiagram(props: {diagrams: Diagrams; code: string}): JSX.Element {
+  let frame: HTMLDivElement | undefined
+  onMount(() => {
+    if (!frame) return
+    const mounted = props.diagrams.mount(frame, props.code, {zoom: false, sanitize: parseDiagram})
+    onCleanup(() => mounted.destroy())
+  })
+  return (
+    <div
+      class="chat-diagram"
+      style={DIAGRAM_THEME}
+      ref={(element) => {
+        frame = element
+      }}
+    />
+  )
 }
 
 function MermaidDiagram(props: {code: string}): JSX.Element {
@@ -231,13 +244,7 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
         </pre>
       }
     >
-      {(diagrams) => (
-        <div
-          class="chat-diagram"
-          style={DIAGRAM_THEME}
-          ref={(element) => mountDiagram(diagrams(), element, props.code)}
-        />
-      )}
+      {(diagrams) => <DrawnDiagram diagrams={diagrams()} code={props.code} />}
     </Show>
   )
 }
