@@ -1,7 +1,8 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, ViteDevServer} from 'vite'
+import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import {z} from 'zod'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -23,7 +24,6 @@ const SOLID_SINGLETONS = [
   'solid-js/web',
   'solid-js/store',
   '@tanstack/solid-router',
-  '@ark-ui/solid',
   '@conciv/backend-plugin-api',
 ]
 
@@ -57,6 +57,31 @@ async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly st
     },
     server: {forwardConsole: false, warmup: {clientFiles: [...(opts.warmupFiles ?? [])]}},
   }
+}
+
+const MissingModuleSchema = z.object({code: z.literal('ERR_MODULE_NOT_FOUND')})
+
+async function loadSolidCompiler(): Promise<Rolldown.RolldownPluginOption | undefined> {
+  try {
+    const {default: solid} = await import('unplugin-solid/rolldown')
+    return solid()
+  } catch (error) {
+    if (!MissingModuleSchema.safeParse(error).success) throw error
+    log.info({
+      action: 'unplugin',
+      message: 'install unplugin-solid so vite pre-bundles the Solid packages conciv uses, for a faster dev start',
+    })
+    return undefined
+  }
+}
+
+async function solidDependencyOptions(
+  environmentConfig: {resolve?: {conditions?: string[]}},
+  env: {mode: string},
+): Promise<{extensions: string[]; rolldownOptions: {plugins: Rolldown.RolldownPluginOption[]}} | undefined> {
+  if (env.mode === 'test' || !environmentConfig.resolve?.conditions?.includes('solid')) return undefined
+  const compiler = await loadSolidCompiler()
+  return compiler === undefined ? undefined : {extensions: ['.jsx'], rolldownOptions: {plugins: [compiler]}}
 }
 
 function dropIncludedFromExcludes(
@@ -383,11 +408,18 @@ export function makeViteHook(
         },
       }
     },
-    async configEnvironment(name, environmentConfig) {
-      dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
-      if (name !== 'client') return
-      const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      return entries === undefined ? undefined : {optimizeDeps: {entries}}
+    configEnvironment: {
+      order: 'post',
+      async handler(name, environmentConfig, env) {
+        dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
+        if (name !== 'client') return
+        const [entries, solid] = await Promise.all([
+          addScanEntries(environmentConfig, projectRoot, widgetFiles),
+          solidDependencyOptions(environmentConfig, env),
+        ])
+        if (entries === undefined && solid === undefined) return
+        return {optimizeDeps: {...solid, ...(entries === undefined ? {} : {entries})}}
+      },
     },
     async configResolved(config) {
       testing = config.mode === 'test'

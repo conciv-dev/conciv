@@ -102,19 +102,24 @@
     "@vitejs/devtools": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "unplugin-solid": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
     "webpack": "catalog:"
   },
   "peerDependencies": {
     "next": "^15.3.0 || ^16.0.0",
+    "unplugin-solid": "catalog:",
     "vite": "^6.0.0 || ^7.0.0 || ^8.0.0"
   },
   "peerDependenciesMeta": {
-    "vite": {
+    "next": {
       "optional": true
     },
-    "next": {
+    "unplugin-solid": {
+      "optional": true
+    },
+    "vite": {
       "optional": true
     }
   },

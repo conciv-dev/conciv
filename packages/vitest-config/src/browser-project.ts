@@ -9,6 +9,7 @@ import type {BrowserCommand} from 'vitest/node'
 import {playwright} from '@vitest/browser-playwright'
 import {createGenerator, type UserConfig as UnoConfig} from 'unocss'
 import solidPlugin from 'vite-plugin-solid'
+import solidCompiler from 'unplugin-solid/rolldown'
 import {z} from 'zod'
 
 const POLL_TIMEOUT_MS = 5_000
@@ -21,18 +22,7 @@ const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
 
-const SHELL_DEPENDENCIES = [
-  '@solid-primitives/active-element',
-  '@solid-primitives/date',
-  '@solid-primitives/keyed',
-  '@solid-primitives/mutation-observer',
-  '@solid-primitives/resize-observer',
-  '@tanstack/hotkeys',
-  'semver/functions/lt',
-  'semver/functions/valid',
-  '@conciv/mascot > gsap',
-  '@conciv/mascot > gsap/MotionPathPlugin',
-]
+const SHELL_DEPENDENCIES = ['@conciv/mascot > gsap', '@conciv/mascot > gsap/MotionPathPlugin']
 
 type BrowserName = 'chromium' | 'firefox'
 
@@ -126,6 +116,19 @@ function shellDependencies(): Plugin {
   }
 }
 
+function solidDependencies(): Plugin {
+  return {
+    name: 'conciv:test-solid-dependencies',
+    configEnvironment: {
+      order: 'post',
+      handler(_name, environmentConfig) {
+        if (!environmentConfig.resolve?.conditions?.includes('solid')) return
+        return {optimizeDeps: {extensions: ['.jsx'], rolldownOptions: {plugins: [solidCompiler()]}}}
+      },
+    },
+  }
+}
+
 async function scannedFiles(patterns: readonly string[]): Promise<string[]> {
   const included = patterns.filter((pattern) => !pattern.startsWith('!'))
   const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => pattern.slice(1))
@@ -211,7 +214,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     browsers: BrowserName[],
   ): TestProjectInlineConfiguration => ({
     extends: true,
-    plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
+    plugins: [styles, shellDependencies(), solidDependencies(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}},
     test: {
       name,
