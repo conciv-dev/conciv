@@ -10,10 +10,18 @@ const COMPOSER = 'Message the conciv agent'
 
 const ToolReply = z.object({success: z.literal(true), result: z.record(z.string(), z.unknown())})
 
+function parseJson(content: string): unknown {
+  try {
+    return JSON.parse(content)
+  } catch {
+    return undefined
+  }
+}
+
 function readToolResults(request: ModelRequest): readonly Record<string, unknown>[] {
   return request.messages.flatMap((message) => {
     if (message.role !== 'tool' || typeof message.content !== 'string') return []
-    const parsed = ToolReply.safeParse(JSON.parse(message.content))
+    const parsed = ToolReply.safeParse(parseJson(message.content))
     return parsed.success ? [parsed.data.result] : []
   })
 }
@@ -34,7 +42,14 @@ const SNAPSHOT_WAIT_MS = 1000
 function nextFrame(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const frame = requestAnimationFrame(() => resolve())
-    signal.addEventListener('abort', () => cancelAnimationFrame(frame), {once: true})
+    signal.addEventListener(
+      'abort',
+      () => {
+        cancelAnimationFrame(frame)
+        resolve()
+      },
+      {once: true},
+    )
   })
 }
 
