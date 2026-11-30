@@ -12,7 +12,6 @@ const OP_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const CSS_PROPERTY = /^(?:--[A-Za-z0-9_-]+|-?[a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/
 const CLASS_TOKEN = /^\S+$/
 const CSS_ESCAPE = /\\(?:([0-9a-fA-F]{1,6})\s?|([^\n]))/g
-const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
 const CSS_URL = /url\(\s*(['"]?)([^)]*)/gi
 const CSS_BLOCKED_FUNCTION = /(?:^|[^a-z0-9-])(?:-webkit-)?(?:image-set|image|src|expression)\s*\(/i
 const CSS_IMPORT = /@import/i
@@ -29,12 +28,24 @@ function decodeCssEscapes(value: string): string {
   })
 }
 
+function stripCssComments(css: string): string {
+  let out = ''
+  let position = 0
+  for (;;) {
+    const open = css.indexOf('/*', position)
+    const close = open === -1 ? -1 : css.indexOf('*/', open + 2)
+    if (close === -1) return out + css.slice(position)
+    out += css.slice(position, open)
+    position = close + 2
+  }
+}
+
 function readCssUrls(css: string): string[] {
   return Array.from(css.matchAll(CSS_URL), (match) => (match[2] ?? '').trim())
 }
 
 export function isSafeCss(css: string): boolean {
-  const flat = decodeCssEscapes(css.replace(CSS_COMMENT, ''))
+  const flat = decodeCssEscapes(stripCssComments(css))
   if (CSS_IMPORT.test(flat)) return false
   if (CSS_BLOCKED_FUNCTION.test(flat)) return false
   return readCssUrls(flat).every((url) => /^data:/i.test(url))

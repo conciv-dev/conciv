@@ -46,8 +46,13 @@ describe('the overlay schema', () => {
     ['an image-set', '.a{background:image-set("https://x.test/a.png" 1x)}', false],
     ['a webkit image-set', '.a{background:-webkit-image-set("a.png" 1x)}', false],
     ['an expression', '.a{width:expression(alert(1))}', false],
+    ['an unterminated comment chain', `/*${'a/*'.repeat(50000)}`, true],
+    ['an unterminated comment chain hiding an import', `/*${'a/*'.repeat(50000)} @import "a.css";`, false],
   ] as const)('the css rule: %s', ([, css, accepted]) => {
-    expect(isSafeCss(css)).toBe(accepted)
+    const started = performance.now()
+    const verdict = isSafeCss(css)
+    expect(performance.now() - started).toBeLessThan(200)
+    expect(verdict).toBe(accepted)
   })
 
   test('the json schema export describes an object with the version literal', () => {
