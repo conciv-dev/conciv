@@ -167,6 +167,7 @@ function writeRebase(
         runId: RUN_ID,
         pin,
         variantId,
+        siteKey,
         sourceHead: 'h10',
         capturePath: `captures/${siteKey}/capture.json`,
         regeneratedOverlayPath: `rebase/${siteKey}/overlay.ts`,

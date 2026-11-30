@@ -2,7 +2,7 @@ import {sha256, type Corpus, type Prompt} from './corpus.js'
 import {changedLines, followSpecs, type ChangedLines, type SpecTurn} from './spec.js'
 import type {PinSlots, Slot} from './slots.js'
 
-export type UnknownReason = 'infra' | 'incomplete' | 'snapshot'
+export type UnknownReason = 'infra' | 'incomplete' | 'snapshot' | 'vacuous'
 
 export type CPlan =
   | {kind: 'rated'; slot: Slot; itemId: string; amendment: ChangedLines}
@@ -11,7 +11,6 @@ export type CPlan =
 
 export type EPlan =
   | {kind: 'rated'; variantId: string; itemId: string; spec: string}
-  | {kind: 'none'; variantId: string}
   | {kind: 'unknown'; variantId: string; reason: UnknownReason}
 
 export type PinPlan = {pin: string; c: CPlan[]; e: EPlan[]}
@@ -52,7 +51,7 @@ function planVariant(
   final: string | undefined,
   anyKept: boolean,
 ): EPlan {
-  if (!anyKept) return {kind: 'none', variantId}
+  if (!anyKept) return {kind: 'unknown', variantId, reason: 'vacuous'}
   if (final === undefined) return {kind: 'unknown', variantId, reason: 'snapshot'}
   return {kind: 'rated', variantId, itemId: makeItemId('e', runId, pin, variantId, 0), spec: final}
 }

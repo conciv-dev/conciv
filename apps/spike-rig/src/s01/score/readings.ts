@@ -84,14 +84,18 @@ export function readFidelity(plan: PinPlan, sheets: Sheets, mode: Mode): CReadin
 }
 
 function variantPasses(entry: EPlan, sheets: Sheets, mode: Mode): Bounds {
-  if (entry.kind === 'none') return exact(1)
   const pair = entry.kind === 'rated' ? pairFor(sheets, entry.itemId) : undefined
   if (pair === undefined) return {lower: 0, upper: 1}
   return exact(twice(pair[0], pair[1], mode) <= 2 * E_PAIRS_MAX ? 1 : 0)
 }
 
+export function vacuousVariants(plan: PinPlan): string[] {
+  return plan.e.flatMap((entry) => (entry.kind === 'unknown' && entry.reason === 'vacuous' ? [entry.variantId] : []))
+}
+
 export function readContradictions(plan: PinPlan, sheets: Sheets, mode: Mode): Reading {
   const bounds = sumBounds(plan.e.map((entry) => variantPasses(entry, sheets, mode)))
-  const decision = decide(bounds, (count) => count >= E_VARIANTS_REQUIRED)
+  const decision =
+    vacuousVariants(plan).length > 0 ? 'UNDECIDED' : decide(bounds, (count) => count >= E_VARIANTS_REQUIRED)
   return {decision, bounds, total: plan.e.length, value: decision === 'fail' ? bounds.upper : bounds.lower}
 }

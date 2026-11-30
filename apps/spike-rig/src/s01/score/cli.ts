@@ -18,7 +18,7 @@ export async function runScore(args: readonly string[]): Promise<number> {
   const [runDir] = positionals
   if (runDir === undefined || positionals.length !== 1) {
     process.stderr.write(`${USAGE}\n`)
-    return 3
+    return 4
   }
   const outcome = await scoreRun({
     runDir,
@@ -27,7 +27,7 @@ export async function runScore(args: readonly string[]): Promise<number> {
     sheetsDir: values.sheets,
     variantsPath: values.variants,
   })
-  const stream = outcome.code === 3 ? process.stderr : process.stdout
+  const stream = outcome.code >= 3 ? process.stderr : process.stdout
   stream.write(`${outcome.text}\n`)
   return outcome.code
 }

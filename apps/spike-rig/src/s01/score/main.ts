@@ -24,4 +24,15 @@ async function main(args: readonly string[]): Promise<number> {
   }
 }
 
-process.exitCode = await main(process.argv.slice(2))
+const ERROR_EXIT = 4
+
+async function guarded(args: readonly string[]): Promise<number> {
+  try {
+    return await main(args)
+  } catch (error) {
+    process.stderr.write(`ERROR\n  ${error instanceof Error ? error.message : String(error)}\n`)
+    return ERROR_EXIT
+  }
+}
+
+process.exitCode = await guarded(process.argv.slice(2))

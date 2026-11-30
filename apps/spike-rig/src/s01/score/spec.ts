@@ -34,7 +34,7 @@ export function followSpecs(runDir: string, pin: string, slots: readonly Slot[])
   const first = ordered[0]
   const initial = first === undefined ? undefined : readSnapshot(runDir, pin, first.variantId, 0)
   const turns: SpecTurn[] = []
-  let cursor: Cursor = {text: initial ?? '', anyKept: false}
+  let cursor: Cursor = {text: initial, anyKept: false}
   for (const slot of ordered) {
     const after = slot.state === 'recorded' ? readSnapshot(runDir, pin, slot.variantId, slot.turnIndex) : undefined
     turns.push({slot, before: cursor.text, after})

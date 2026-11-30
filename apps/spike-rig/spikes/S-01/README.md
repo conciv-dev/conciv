@@ -29,7 +29,9 @@ passes those, (d) >= 0.75 of variants and (e) at most 1 contradiction on 5 of 6 
 
 Scorer: `node apps/spike-rig/src/s01/score/main.ts` over a run directory (see `src/s01/score/README.md`). It writes
 `score.json` and, once lock linkage passes, `result.json` validated by `_schema/s-01.result.schema.json` (one result
-per pin). The driver (0.27) is not in the tree yet; runners go under `src/s01/`.
+per pin). It exits 0 on PASS, 1 on FAIL, 2 on UNDECIDED, 3 when it refuses its input and 4 on any usage, I/O or
+internal error; only a completed scoring leaves a verdict file. Every turn record names its `siteKey` and every Variant
+starts from a `turn-00` Spec. The driver (0.27) is not in the tree yet; runners go under `src/s01/`.
 
 Run output: `$RUN/evidence/spikes/S-01/runs/<runId>/` outside the repo, with `runId = <UTC yyyymmddThhmmZ>-<slice id>`. It holds `manifest.json` (see `_schema/run-manifest.schema.json`) and a finished run adds `result.json`.
 

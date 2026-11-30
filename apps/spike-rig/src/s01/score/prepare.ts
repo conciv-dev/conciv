@@ -20,7 +20,13 @@ export type Prepared = {
   checks: LinkageCheck[]
 }
 
-export type PrepareResult = {ok: true; prepared: Prepared} | {ok: false; errors: string[]; checks: LinkageCheck[]}
+export type PrepareResult =
+  | {ok: true; prepared: Prepared}
+  | {ok: false; verdict: 'refused' | 'undecided'; errors: string[]; checks: LinkageCheck[]}
+
+function refuse(errors: string[], checks: LinkageCheck[] = []): PrepareResult {
+  return {ok: false, verdict: 'refused', errors, checks}
+}
 
 function chooseCorpusDir(corpusDir: string | undefined): string | undefined {
   if (corpusDir !== undefined) return corpusDir
@@ -29,24 +35,26 @@ function chooseCorpusDir(corpusDir: string | undefined): string | undefined {
 
 export function prepareRun(args: PrepareArgs): PrepareResult {
   const variants = readVariants(args.variantsPath ?? DEFAULT_VARIANTS_PATH)
-  if (variants === undefined) return {ok: false, errors: ['the variants file does not match its format'], checks: []}
+  if (variants === undefined) return refuse(['the variants file does not match its format'])
+  if (variants.length === 0) {
+    return {ok: false, verdict: 'undecided', errors: ['vacuous (the variants file lists no Variant)'], checks: []}
+  }
   const log = readRunLog(args.runDir)
-  if (!log.ok) return {ok: false, errors: log.errors, checks: []}
+  if (!log.ok) return refuse(log.errors)
   const ledger = readLedger(args.runDir)
-  if (!ledger.ok) return {ok: false, errors: ledger.errors, checks: []}
+  if (!ledger.ok) return refuse(ledger.errors)
   const corpusDir = chooseCorpusDir(args.corpusDir)
   const corpus = corpusDir === undefined ? undefined : readCorpus(corpusDir)
-  if (corpus !== undefined && !corpus.ok) return {ok: false, errors: corpus.errors, checks: []}
+  if (corpus !== undefined && !corpus.ok) return refuse(corpus.errors)
   const loaded = corpus?.ok === true ? corpus.corpus : undefined
   const voided = loaded === undefined ? new Set<string>() : voidedClosure(loaded)
   const pinSlots = log.log.pins.map((pin) => buildPinSlots(pin, ledger.lines, variants, voided))
   const checks = checkLinkage(log.log, pinSlots, loaded)
   if (linkageOutcome(checks) === 'fail') {
-    return {
-      ok: false,
-      errors: checks.filter((entry) => entry.verdict === 'fail').map((entry) => `${entry.id}: ${entry.detail}`),
+    return refuse(
+      checks.filter((entry) => entry.verdict === 'fail').map((entry) => `${entry.id}: ${entry.detail}`),
       checks,
-    }
+    )
   }
   return {ok: true, prepared: {log: log.log, ledger: ledger.lines, corpus: loaded, variants, pinSlots, checks}}
 }

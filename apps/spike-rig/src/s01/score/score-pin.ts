@@ -8,6 +8,7 @@ import {
   readChecked,
   readContradictions,
   readFidelity,
+  vacuousVariants,
   type CReading,
   type Mode,
   type Reading,
@@ -85,7 +86,8 @@ export function measureReliability(pairs: readonly Pair[], ePairs: readonly Pair
 }
 
 function why(input: PinInput, held: boolean, ac: Decision): string[] {
-  const {pinSlots, raters, d} = input
+  const {pinSlots, plan, raters, d} = input
+  const vacuous = vacuousVariants(plan)
   const unknown = pinSlots.slots.filter((slot) => slot.state !== 'recorded').length
   return [
     ...(held ? [`variant held: ${pinSlots.held.join(', ')}`] : []),
@@ -95,6 +97,7 @@ function why(input: PinInput, held: boolean, ac: Decision): string[] {
         ? ['rater-reliability: low']
         : []
       : [`UNDECIDED: raters (${raters.reason})`]),
+    ...(vacuous.length > 0 ? [`(e) UNDECIDED: vacuous (no kept turn: ${vacuous.join(', ')})`] : []),
     ...(ac === 'pass' && !d.ok ? [`(d) UNDECIDED: ${d.reason}`] : []),
   ]
 }

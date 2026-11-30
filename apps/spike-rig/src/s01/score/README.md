@@ -6,7 +6,8 @@ Reads one S-01 run directory and scores exit items (a) to (e) for every pin. It 
 
 `node apps/spike-rig/src/s01/score/main.ts <runDir> [--cheapest-first <pin,pin>] [--corpus <dir>] [--sheets <dir>] [--variants <path>]`
 
-Exit 0 means the S-01 exit passes, 1 that it fails, 2 that it is undecided, 3 that the scorer refused the run.
+Exit codes are a closed set: 0 the S-01 exit passes, 1 it fails (a decided verdict only), 2 it is undecided (the reason
+is named), 3 the scorer refused the input, 4 error (a usage error, a crash or an I/O failure, never a verdict).
 `--cheapest-first` lists the pins from cheapest to dearest, which the log cannot say. `--corpus` defaults to
 `spikes/S-01/protocol/corpus` when that folder exists, `--sheets` to `<runDir>/sheets` and `--variants` to
 `spikes/S-01/protocol/variants-v1.json`.
@@ -15,9 +16,13 @@ Exit 0 means the S-01 exit passes, 1 that it fails, 2 that it is undecided, 3 th
 
 - `<runDir>/<pin>/<variantId>.jsonl`: the turn log (`../turn-log.ts`). The scorer refuses any line that fails the
   schema, any record under the wrong pin, Variant or run, a repeated turn, and any `specRecord` summary that the
-  record's own `spec_record` tool calls do not reproduce.
+  record's own `spec_record` tool calls do not reproduce, a log file that cannot be read, and a repeated turn or a
+  repeated Rebase record (one per pin, Variant and Site). Line order never decides a verdict. A Rebase record carries a
+  required `siteKey` (the scorer's own schema extends `RebaseRecord` until `../turn-log.ts` does) and nothing is
+  inferred from `capturePath`.
 - `<runDir>/<pin>/<variantId>/turn-<nn>/variant.napl`: the Variant Spec at the end of each turn, taken before a Discard
-  restores the head. `turn-00/variant.napl` is the optional starting text and defaults to empty.
+  restores the head. `turn-00/variant.napl` is the required starting text, and a Variant log without it is refused. The overlay paths of a
+  Rebase record (`originalOverlayPath`, `regeneratedOverlayPath`) are read from `<runDir>/<pin>/<variantId>/` only.
 - `<runDir>/exclusions.jsonl` (optional): one line per excluded attempt, `{pin, variantId, turnIndex, reason, error,
   startedAt, endedAt}`. Two lines for one turn mean both attempts failed (`exclusions.md`, section 3).
 - `<runDir>/captures/<siteKey>/snapshot.mhtml`: the stored page. Rebase records name their capture by
@@ -26,7 +31,10 @@ Exit 0 means the S-01 exit passes, 1 that it fails, 2 that it is undecided, 3 th
 
 ## Outputs
 
-Everything is written under `<runDir>/score/`, apart from `result.json`:
+A run first removes any earlier `<runDir>/score/` and `<runDir>/result.json`, writes into a staging directory and
+renames it to `score/` only when the scoring is complete. A refused run leaves `score/refusal.json`, an undecided one
+that stopped early (a variants file with no Variant, reason `vacuous`) `score/undecided.json`, an errored one
+`score/error.json`. Everything is written under `<runDir>/score/`, apart from `result.json`:
 
 - `<pin>/score.json`: one per pin, valid against `s-01.result.schema.json`. An undecided predicate has `pass:
   "UNDECIDED"` and no value.
@@ -50,6 +58,7 @@ Everything is written under `<runDir>/score/`, apart from `result.json`:
   run), and compares with `@blazediff/core` at threshold 0.1. A failed or uncompilable regeneration is rendered as the
   empty overlay. The judgement follows `spikes/S-01/protocol/variants.md`, and a test holds it equal to
   `scripts/rebase-check.ts`.
+- A Variant with no kept turn makes (e) `UNDECIDED: vacuous` on its pin and never passes it.
 - Exit items (d) and (e) are read on a pin only when its (a) to (c) pass, and the S-01 exit is read on the cheapest pin
   that passes (a) to (c). A cheaper pin that is undecided on (a) to (c) leaves the exit undecided.
 - A run is refused, not scored, when the corpus linkage fails: a turn whose `promptSha256` is not its locked prompt, a

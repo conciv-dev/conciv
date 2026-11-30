@@ -51,7 +51,7 @@ describe('the S-01 scorer reads a turn log', () => {
     const run = spawnSync(process.execPath, [MAIN, fixture.runDir, '--cheapest-first', PIN_CHEAP], {encoding: 'utf8'})
     expect(run.status).toBe(3)
     expect(run.stderr).toContain('REFUSED')
-    expect(await runScore([])).toBe(3)
+    expect(await runScore([])).toBe(4)
   })
 
   test('and gives no exit for two pins when it is not told which is cheaper', async () => {

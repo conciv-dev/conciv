@@ -3,54 +3,42 @@ import {dirname, join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import type {Overlay} from '@internal/overlay'
 import {compileOverlaySource} from '@internal/overlay/compile'
-import type {RebaseRecord} from '../turn-log.js'
 import {comparePngs, EMPTY_OVERLAY, type Renderer} from './render.js'
+import type {ScoredRebase} from './records.js'
 import type {Measurement} from './rebase.js'
 import type {Variant} from './variants.js'
 
 export const SNAPSHOT_FILE = 'snapshot.mhtml'
 
 export type MeasureOutcome = {
-  record: RebaseRecord
-  siteKey: string | undefined
+  record: ScoredRebase
+  siteKey: string
   measurement: Measurement | undefined
   regenerated: 'regenerated' | 'empty-fallback' | undefined
   note: string
 }
 
-function resolveFile(runDir: string, record: RebaseRecord, relative: string): string | undefined {
-  const candidates = [join(runDir, record.pin, record.variantId, relative), join(runDir, relative)]
-  return candidates.find((path) => existsSync(path))
-}
-
-function loadOverlay(runDir: string, record: RebaseRecord, relative: string): Overlay | undefined {
-  const path = resolveFile(runDir, record, relative)
-  if (path === undefined) return undefined
+function loadOverlay(runDir: string, record: ScoredRebase, relative: string): Overlay | undefined {
+  const path = join(runDir, record.pin, record.variantId, relative)
+  if (!existsSync(path)) return undefined
   const compiled = compileOverlaySource(readFileSync(path, 'utf8'))
   return compiled.ok ? compiled.overlay : undefined
 }
 
-function findSiteKey(record: RebaseRecord, variant: Variant | undefined): string | undefined {
-  const segments = record.capturePath.split('/')
-  return variant?.sites.find((site) => segments.includes(site))
-}
-
-function skipped(record: RebaseRecord, siteKey: string | undefined, note: string): MeasureOutcome {
+function skipped(record: ScoredRebase, siteKey: string, note: string): MeasureOutcome {
   return {record, siteKey, measurement: undefined, regenerated: undefined, note}
 }
 
 export async function measureRebase(
   renderer: Renderer,
   runDir: string,
-  record: RebaseRecord,
+  record: ScoredRebase,
   variants: readonly Variant[],
 ): Promise<MeasureOutcome> {
-  const siteKey = findSiteKey(
-    record,
-    variants.find((variant) => variant.variantId === record.variantId),
-  )
-  if (siteKey === undefined)
-    return skipped(record, siteKey, `${record.capturePath} names no Site of ${record.variantId}`)
+  const siteKey = record.siteKey
+  const variant = variants.find((entry) => entry.variantId === record.variantId)
+  if (variant?.sites.includes(siteKey) !== true)
+    return skipped(record, siteKey, `${siteKey} is no Site of ${record.variantId}`)
   const snapshot = join(runDir, dirname(record.capturePath), SNAPSHOT_FILE)
   if (!existsSync(snapshot)) return skipped(record, siteKey, `${SNAPSHOT_FILE} is missing for ${siteKey}`)
   const original = loadOverlay(runDir, record, record.originalOverlayPath)
