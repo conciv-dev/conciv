@@ -11,6 +11,7 @@ import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-
 import {
   ChipForwardDelete,
   dismissTrigger,
+  escapeLeavesTheEditor,
   triggerMenuKeyDown,
   triggerSuggestion,
   type RichTextFieldTriggerCategory,
@@ -218,6 +219,9 @@ export function RichTextField(props: {
       element: host,
       content: buildDocument(props.value),
       editorProps: {
+        handleDOMEvents: {
+          keydown: (view, event) => escapeLeavesTheEditor(view, event, suggestions),
+        },
         handleKeyDown: (editorState, event) => {
           const history = chordHistoryCommand(event)
           if (history) return applyHistory(editor, history)

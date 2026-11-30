@@ -9,6 +9,7 @@ import {AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
   dismissTrigger,
+  escapeLeavesTheEditor,
   triggerMenuKeyDown,
   triggerSuggestion,
   type RichTextFieldTriggerSource,
@@ -115,6 +116,9 @@ export function MentionField(props: {
       element: host,
       editorProps: {
         attributes: editableAttributes(),
+        handleDOMEvents: {
+          keydown: (view, event) => escapeLeavesTheEditor(view, event, suggestions),
+        },
         handleKeyDown: (_view, event) => {
           if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: true})) return true
           if (!submitsOnEnter(event)) return false

@@ -272,6 +272,15 @@ export function triggerMenuKeyDown(
   return MENU_KEY_ACTIONS[menuKeyAction(state, event, keyboard.tabCommits)]({access, state, event, keyboard})
 }
 
+export function escapeLeavesTheEditor(
+  view: EditorView,
+  event: KeyboardEvent,
+  suggestions: readonly SuggestionConfig[],
+): boolean {
+  if (event.key !== 'Escape' || event.isComposing || view.composing) return false
+  return !suggestions.some((suggestion) => suggestion.pluginKey?.getState(view.state)?.active === true)
+}
+
 export function dismissTrigger(view: EditorView, suggestions: readonly SuggestionConfig[], char: string): void {
   const active = suggestions.find((suggestion) => suggestion.char === char)
   if (!active?.pluginKey) return

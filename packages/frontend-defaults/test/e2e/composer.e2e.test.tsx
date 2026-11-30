@@ -1,5 +1,5 @@
 import {describe, expect, it, onTestFinished, test} from 'vitest'
-import {page} from 'vitest/browser'
+import {page, userEvent as browserUserEvent} from 'vitest/browser'
 import {fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeBrowserEngineConnection} from '@conciv/client'
@@ -100,10 +100,10 @@ describe('stopping with Escape', () => {
     await gate.started
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
     expect(input).toHaveFocus()
-    await user.keyboard('{Escape}')
+    await browserUserEvent.keyboard('{Escape}')
 
     expect(await screen.findByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    await user.keyboard('{Escape}')
+    await browserUserEvent.keyboard('{Escape}')
     stopHeld.resolve()
 
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
@@ -111,7 +111,7 @@ describe('stopping with Escape', () => {
     expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
-    await user.keyboard('{Escape}')
+    await browserUserEvent.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
