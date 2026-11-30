@@ -3,7 +3,7 @@ import {Fragment, type ReactNode} from 'react'
 import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
 import {Button} from '@/components/ui/button'
 import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
@@ -16,6 +16,7 @@ type DemoFrameProps = {
   readonly icon: LucideIcon
   readonly status: string
   readonly done: boolean
+  readonly playing?: boolean
   readonly sequence: SequenceControls
   readonly observe: (element: HTMLElement | null) => (() => void) | undefined
   readonly counter?: {readonly current: number; readonly total: number; readonly label?: string}
@@ -32,6 +33,11 @@ const STAGE_CLASS = {
   current: 'text-primary',
   future: 'text-muted-foreground',
 } as const
+
+function readStatusTone(done: boolean, playing: boolean): string {
+  if (done) return 'text-primary'
+  return playing ? 'text-(--od-run)' : 'text-muted-foreground'
+}
 
 function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
   if (index === stage - 1) return 'current'
@@ -94,6 +100,7 @@ export function DemoFrame({
   icon: Icon,
   status,
   done,
+  playing = false,
   sequence,
   observe,
   counter,
@@ -112,16 +119,12 @@ export function DemoFrame({
       aria-label={title}
       className={cn('not-prose my-8 gap-0 rounded-xl border bg-fd-card py-0 ring-0', className)}
     >
-      <CardHeader className="flex h-12 items-center gap-2.5 border-b ps-4 pe-3 [.border-b]:pb-0">
+      <CardHeader className="flex min-h-12 items-center gap-2.5 border-b py-2 ps-4 pe-3 [.border-b]:pb-2">
         <Icon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        <CardTitle className="shrink-0 font-sans text-sm leading-none font-medium">{title}</CardTitle>
+        <CardTitle className="min-w-0 font-sans text-sm leading-snug font-medium">{title}</CardTitle>
         <span
           aria-live="polite"
-          className={cn(
-            LABEL,
-            'truncate transition-colors duration-300',
-            done ? 'text-primary' : 'text-muted-foreground',
-          )}
+          className={cn(LABEL, 'shrink-0 transition-colors duration-300', readStatusTone(done, playing))}
         >
           {status}
         </span>

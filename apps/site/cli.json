@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/@fumadocs/cli/dist/schema.json",
+  "aliases": {
+    "uiDir": "./components/fumadocs/ui",
+    "componentsDir": "./components/fumadocs",
+    "layoutDir": "./components/fumadocs/layouts",
+    "cssDir": "./styles",
+    "libDir": "./components/fumadocs/lib",
+    "utils": "./lib/utils"
+  },
+  "baseDir": "src",
+  "uiLibrary": "radix-ui",
+  "framework": "tanstack-start",
+  "commands": {}
+}

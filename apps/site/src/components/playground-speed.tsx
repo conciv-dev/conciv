@@ -1,7 +1,7 @@
 import {PLAYGROUND_SPEEDS, type PlaygroundSpeed} from '@/playground/shell-api'
 import {Button} from './ui/button'
 import {FRAME_BUTTON} from './demo-frame'
-import {cn} from '@/lib/utils'
+import {cn} from 'cn'
 
 function nextSpeed(speed: PlaygroundSpeed): PlaygroundSpeed {
   return PLAYGROUND_SPEEDS[(PLAYGROUND_SPEEDS.indexOf(speed) + 1) % PLAYGROUND_SPEEDS.length] ?? speed

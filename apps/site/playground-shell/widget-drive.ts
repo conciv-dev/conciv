@@ -7,6 +7,8 @@ import {
 } from '@conciv/protocol/simulation'
 import {aborted} from './pace'
 
+export const COMPOSER = 'Message the conciv agent'
+
 const CALL = `rpc.${WidgetDrive.id}.call` as const
 
 const ResultInput = WidgetDrive.methods.result.input
@@ -25,6 +27,7 @@ export type Drive = {
   readonly answer: (input: unknown) => void
   readonly click: (role: string, label: string, signal: AbortSignal) => Promise<void>
   readonly shown: (role: string, label: string, signal: AbortSignal) => Promise<void>
+  readonly present: (role: string, label: string, signal: AbortSignal) => Promise<boolean>
   readonly send: (text: string, signal: AbortSignal) => Promise<void>
   readonly hover: (role: string, label: string) => void
   readonly press: (role: string, label: string) => void
@@ -77,18 +80,18 @@ function matchNode(nodes: readonly SemanticNode[], role: string, label: string):
   return nodes.find((node) => node.role === role && node.label === label && node.disabled !== true)
 }
 
-export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>): Drive {
+export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>, stopping: AbortSignal): Drive {
   const pending = new Map<string, (outcome: WidgetOutcome) => void>()
-  const ask = async (request: WidgetRequest, signal: AbortSignal): Promise<unknown> => {
+  const ask = async (request: WidgetRequest, signal: AbortSignal, answering = signal): Promise<unknown> => {
     await Promise.race([listening, aborted(signal)])
     if (signal.aborted) stopped(signal)
     const requestId = crypto.randomUUID()
     const answered = Promise.withResolvers<WidgetOutcome | undefined>()
     pending.set(requestId, answered.resolve)
     emit(CALL, {requestId, request})
-    const outcome = await Promise.race([answered.promise, aborted(signal).then(() => undefined)])
+    const outcome = await Promise.race([answered.promise, aborted(answering).then(() => undefined)])
     pending.delete(requestId)
-    if (outcome === undefined) return stopped(signal)
+    if (outcome === undefined) return stopped(answering)
     if (outcome.type === 'failure') throw new Error(outcome.message)
     return outcome.value
   }
@@ -113,10 +116,10 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>)
       node.instance === undefined
         ? {id: node.id, element: node.element}
         : {id: node.id, instance: node.instance, element: node.element}
-    await ask({type: 'ui.click', target: node.element, x: 0, y: 0, semantic}, signal)
+    await ask({type: 'ui.click', target: node.element, x: 0, y: 0, semantic}, signal, stopping)
   }
   const send = async (text: string, signal: AbortSignal): Promise<void> => {
-    const node = await find('textbox', 'Message the conciv agent', signal)
+    const node = await find('textbox', COMPOSER, signal)
     await ask({type: 'ui.focus', target: node.element}, signal)
     await ask({type: 'ui.type', text}, signal)
     await ask({type: 'ui.enter'}, signal)
@@ -144,6 +147,10 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>)
     click,
     shown: async (role, label, signal) => {
       await find(role, label, signal)
+    },
+    present: async (role, label, signal) => {
+      const snapshot = SemanticSnapshotSchema.parse(await ask({type: 'ui.snapshot'}, signal))
+      return matchNode(snapshot.nodes, role, label) !== undefined
     },
     send,
     hover,

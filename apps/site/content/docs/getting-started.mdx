@@ -4,6 +4,8 @@ description: Paste one prompt into your agent and you are set up. Then ask about
 icon: Rocket
 ---
 
+import {BookOpen, Cable, FileText, Package, Puzzle, Settings} from 'lucide-react'
+
 conciv puts your coding agent inside the app you are running, where it reads the page you are on and edits the source
 that renders it.
 
@@ -84,14 +86,26 @@ With pnpm, yarn or bun, run it with `pnpm dlx`, `yarn dlx` or `bunx` instead of 
 
 init asks what to set up and shows the plan. It writes nothing until you say yes. What init changes:
 
-- It adds `@conciv/it` to your dev dependencies.
-- It wires conciv into your bundler config.
-- It adds a conciv section to `AGENTS.md`, so your agent knows the conciv commands. With Claude Code, `CLAUDE.md`
-  gets it too.
-- It installs the conciv plugin for Claude Code, when Claude Code is on your machine.
-- It connects Claude Code, Codex, Gemini CLI and opencode, when it finds them, so the agent in your terminal can
-  drive your open tabs.
-- It adds the `@conciv/skills` docs pack, only if you check that box.
+<Cards>
+  <Card icon={<Package />} title="Dev dependency">
+    It adds `@conciv/it` to your dev dependencies.
+  </Card>
+  <Card icon={<Settings />} title="Bundler config">
+    It wires conciv into your bundler config.
+  </Card>
+  <Card icon={<FileText />} title="AGENTS.md">
+    A conciv section, so your agent knows the conciv commands. With Claude Code, `CLAUDE.md` gets it too.
+  </Card>
+  <Card icon={<Puzzle />} title="Claude Code plugin">
+    It installs the conciv plugin for Claude Code, when Claude Code is on your machine.
+  </Card>
+  <Card icon={<Cable />} title="Terminal agents">
+    It connects Claude Code, Codex, Gemini CLI and opencode, when it finds them, so they can drive your open tabs.
+  </Card>
+  <Card icon={<BookOpen />} title="Skills pack">
+    It adds the `@conciv/skills` docs pack, only if you check that box.
+  </Card>
+</Cards>
 
 <Callout type="warn" title="Next.js with a src folder">
   init writes the two instrumentation files to the project root. Next.js reads them from the folder that holds your

@@ -64,6 +64,14 @@ tools. Pick direct when the user should see each call, or when your plugin draws
 A code-mode run shows as one code card in the chat. The card holds the program, its console output, its result and
 any error. Every tool the program called ran inside it, so a plugin's own card never shows for a code-mode call.
 
+## Long scripts become a job
+
+A script still running after 10 s becomes a background job. The tool answers that the script is still running, and the
+chat goes on: you can keep talking to the agent. When the script ends, its result arrives in the same session as a
+notice, and the agent reads it there. A Stop cancels the session's running scripts.
+
+<CodeModeJobDemo />
+
 ## A tool's own card
 
 A direct call gets a card of its own. Without a plugin card, it is a generic card with the input and the output. A
