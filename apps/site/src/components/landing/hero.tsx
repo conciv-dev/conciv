@@ -8,7 +8,7 @@ import {Playground} from '../playground'
 export function Hero() {
   const isMobile = useIsMobile()
   return (
-    <header className="mx-auto grid max-w-[1180px] items-center gap-14 px-8 pb-12 pt-3 md:grid-cols-[1fr_1.02fr] md:pt-10">
+    <header className="mx-auto grid max-w-[1180px] gap-14 px-8 pb-12 pt-3 md:pt-10">
       <div>
         <Badge
           variant="outline"
