@@ -6,6 +6,8 @@ import {PromptEventCaptureSchema} from '@internal/plugin-napl/contracts/prompt-e
 import {FIXTURE_CONSENT, FIXTURE_STORE, SALT} from './store.js'
 
 export const WORKTREE = fileURLToPath(new URL('../../../../../', import.meta.url))
+export const RUN_INSTANT = '2026-11-30T00:00:00.000Z'
+export const REDACTED = 'redacted-model'
 export const COUNTS = {exported: 5, skippedOversize: 0, skippedNoTranscript: 1}
 
 export function exportArgs(out: string, overrides: Record<string, string | undefined> = {}): string[] {

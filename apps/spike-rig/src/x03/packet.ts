@@ -51,8 +51,10 @@ function sortKey(seed: string, rater: string, eventId: string): string {
 }
 
 function specBefore(amendments: readonly RecordedAmendment[], upTo: RecordedAmendment): LiveSentence[] {
-  const sameSession = amendments.filter((entry) => entry.sessionId === upTo.sessionId && entry.order < upTo.order)
-  return foldAmendments(sameSession)
+  const earlier = amendments.filter(
+    (entry) => entry.sessionId === upTo.sessionId && entry.run === upTo.run && entry.order < upTo.order,
+  )
+  return foldAmendments(earlier)
 }
 
 function toPacketItem(

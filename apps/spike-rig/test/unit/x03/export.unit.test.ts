@@ -1,11 +1,12 @@
 import {createHash, createHmac} from 'node:crypto'
-import {existsSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, test} from 'vitest'
+import type {ExportCounts} from '../../../src/x03/export.js'
 import {callCli, spawnCli} from '../../utils/x03/cli.js'
-import {COUNTS, exportArgs, freshOut, readEvents, WORKTREE} from '../../utils/x03/export-args.js'
-import {consentFile, FIXTURE_CONSENT, promptLines, SALT, writeStore} from '../../utils/x03/store.js'
+import {COUNTS, exportArgs, freshOut, readEvents, REDACTED, RUN_INSTANT, WORKTREE} from '../../utils/x03/export-args.js'
+import {consentFile, FIXTURE_CONSENT, promptLines, SALT, symlinkTo, writeStore} from '../../utils/x03/store.js'
 
 describe('the consent-gated exporter, started the way an owner starts it', () => {
   test('a run without --consent exits 3 with consent-missing, reads no store and writes nothing', () => {
@@ -71,6 +72,7 @@ describe('the consent gate and the output rules', () => {
     ['a grant that is not a date', {grantedAt: 'yesterday'}],
     ['a grant dated after the run', {grantedAt: '2099-02-01T00:00:00.000Z', expiresAt: undefined}],
     ['a consent that expired', {expiresAt: '2026-11-15T00:00:00.000Z'}],
+    ['a consent that expires at the very instant of the run', {expiresAt: RUN_INSTANT}],
   ])('%s is refused with exit 3 and no file', async ([, consent]) => {
     const out = freshOut()
     const dir = tempDir('consent-')
@@ -78,10 +80,20 @@ describe('the consent gate and the output rules', () => {
     if (consent === 'not json') writeFileSync(file, '{owner')
     if (typeof consent === 'object')
       writeFileSync(file, JSON.stringify({...JSON.parse(readFileSync(FIXTURE_CONSENT, 'utf8')), ...consent}))
-    const outcome = await callCli(['export', ...exportArgs(out, {consent: file})], new Date('2026-11-30T00:00:00.000Z'))
+    const outcome = await callCli(['export', ...exportArgs(out, {consent: file})], new Date(RUN_INSTANT))
     expect(outcome.code).toBe(3)
     expect(outcome.err).toContain('consent-missing')
     expect(existsSync(out)).toBe(false)
+  })
+
+  test.for<[string, Record<string, unknown>]>([
+    ['a grant dated at the very instant of the run', {grantedAt: RUN_INSTANT, expiresAt: undefined}],
+    ['an expiry one millisecond after the run', {expiresAt: '2026-11-30T00:00:00.001Z'}],
+  ])('%s is accepted', async ([, patch]) => {
+    const out = freshOut()
+    const outcome = await callCli(['export', ...exportArgs(out, {consent: consentFile(patch)})], new Date(RUN_INSTANT))
+    expect(outcome.code).toBe(0)
+    expect(existsSync(out)).toBe(true)
   })
 
   test('a consent without an expiry is accepted, and an output inside a git working tree is refused with exit 4', async () => {
@@ -139,5 +151,111 @@ describe('the consent gate and the output rules', () => {
     })
     const outcome = await callCli(['export', ...exportArgs(freshOut(), {store, consent: consentFile()})])
     expect(JSON.parse(outcome.out)).toEqual({exported: 1, skippedOversize: 1, skippedNoTranscript: 0})
+  })
+})
+
+describe('what an export may never carry or overwrite', () => {
+  test.for<[string, string, string]>([
+    ['a Unix home path', '/home/bob/models/llama.gguf', REDACTED],
+    ['a runner prefix on a macOS path', 'ollama:/Users/bob/m.bin', REDACTED],
+    ['a Windows path', 'C:\\Users\\bob\\m', REDACTED],
+    ['an id with a space', 'my model', REDACTED],
+    ['an id of 65 characters', 'm'.repeat(65), REDACTED],
+    ['an id of 64 characters', 'm'.repeat(64), 'm'.repeat(64)],
+    ['a dated id written with an at sign', 'claude-3@20240229', 'claude-3-20240229'],
+    ['a runner id with a tag', 'ollama:llama3.1-8b', 'ollama:llama3.1-8b'],
+  ])('the model id from %s is written safely', ([, model, written]) => {
+    const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true, model}])})
+    const out = freshOut()
+    expect(spawnCli(['export', ...exportArgs(out, {store, consent: consentFile()})]).code).toBe(0)
+    const [event] = readEvents(out)
+    expect(event).toMatchObject({harness: {id: 'claude', model: written}})
+    const identifiers = JSON.stringify({...event, text: ''})
+    expect(identifiers.match(/@|\/|\\|\/home\/|\/Users\//g)).toBeNull()
+  })
+
+  test.for<[string, string]>([
+    ['whitespace around the text', '  Hide the banner  \n'],
+    ['CRLF line breaks and an emoji', 'Hide it\r\nthen \u{1F600} caf\u00E9\r\n'],
+  ])('the hash covers %s exactly as written', ([, text]) => {
+    const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text, answered: true}])})
+    const out = freshOut()
+    expect(spawnCli(['export', ...exportArgs(out, {store, consent: consentFile()})]).code).toBe(0)
+    const [event] = readEvents(out)
+    expect(event?.text).toBe(text)
+    expect(event?.textSha256).toBe(createHash('sha256').update(text, 'utf8').digest('hex'))
+  })
+
+  test.for<[string, string, string, number, ExportCounts]>([
+    [
+      'the unanswered copy sorts first',
+      'a.jsonl',
+      'b.jsonl',
+      10,
+      {exported: 1, skippedOversize: 0, skippedNoTranscript: 0},
+    ],
+    [
+      'the unanswered copy sorts last',
+      'b.jsonl',
+      'a.jsonl',
+      10,
+      {exported: 1, skippedOversize: 0, skippedNoTranscript: 0},
+    ],
+    [
+      'the unanswered copy of an oversize prompt sorts first',
+      'a.jsonl',
+      'b.jsonl',
+      8193,
+      {exported: 0, skippedOversize: 1, skippedNoTranscript: 0},
+    ],
+  ])(
+    'a resumed copy that was cut short never hides the answered one: %s',
+    async ([, shortName, fullName, bytes, counts]) => {
+      const text = 'x'.repeat(bytes)
+      const store = writeStore({
+        [`p/${shortName}`]: promptLines('s1', [{text, answered: false}]),
+        [`p/${fullName}`]: promptLines('s2', [{text, answered: true}]),
+      })
+      const outcome = await callCli(['export', ...exportArgs(freshOut(), {store, consent: consentFile()})])
+      expect(JSON.parse(outcome.out)).toEqual(counts)
+    },
+  )
+
+  describe('--out aimed at the owner own files', () => {
+    type Own = {store: string; consent: string; transcript: string}
+    test.for<[string, (own: Own) => string]>([
+      ['a transcript in the store', (own) => own.transcript],
+      ['a new file inside the store', (own) => join(own.store, 'p', 'new.jsonl')],
+      ['the store directory itself', (own) => own.store],
+      ['the consent file', (own) => own.consent],
+      ['a symlink to a transcript', (own) => symlinkTo(own.transcript)],
+      ['a symlink to the consent file', (own) => symlinkTo(own.consent)],
+      ['a new file in a symlinked directory of the store', (own) => join(symlinkTo(join(own.store, 'p')), 'new.jsonl')],
+      ['a symlink to the store directory', (own) => symlinkTo(own.store)],
+    ])('%s is refused with exit 5 and nothing is written', async ([, aim]) => {
+      const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true}])})
+      const own = {store, consent: consentFile(), transcript: join(store, 'p', 's1.jsonl')}
+      const out = aim(own)
+      const snapshot = () => [
+        readFileSync(own.transcript, 'utf8'),
+        readFileSync(own.consent, 'utf8'),
+        readdirSync(join(store, 'p')).join(),
+        existsSync(`${out}.partial`),
+      ]
+      const before = snapshot()
+      const outcome = await callCli(['export', ...exportArgs(out, {store, consent: own.consent})])
+      expect(outcome.code).toBe(5)
+      expect(outcome.err).toContain('output-on-owner-file')
+      expect(outcome.out).toBe('')
+      expect(snapshot()).toEqual(before)
+    })
+
+    test('an output beside the store whose name starts with the store name is accepted', async () => {
+      const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true}])})
+      const out = join(`${store}-out`, 'events.jsonl')
+      const outcome = await callCli(['export', ...exportArgs(out, {store, consent: consentFile()})])
+      expect(outcome.code).toBe(0)
+      expect(readEvents(out)).toHaveLength(1)
+    })
   })
 })

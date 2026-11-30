@@ -1,6 +1,6 @@
 import {createHash, createHmac} from 'node:crypto'
 import {existsSync, mkdirSync, realpathSync, renameSync, writeFileSync} from 'node:fs'
-import {dirname, join, parse, resolve} from 'node:path'
+import {dirname, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
 import {
   PROMPT_EVENT_TEXT_MAX_BYTES,
   PromptEventCaptureSchema,
@@ -12,6 +12,8 @@ export type ExportCounts = {exported: number; skippedOversize: number; skippedNo
 
 export const MIN_SALT_LENGTH = 16
 
+const MODEL_ID_SHAPE = /^[A-Za-z0-9._:-]{1,64}$/
+const REDACTED_MODEL = 'redacted-model'
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const ULID_TIME_CHARS = 10
 const ULID_RANDOM_CHARS = 16
@@ -37,6 +39,11 @@ function textSha256(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
+function pseudonymizeModel(model: string | null): string {
+  const flattened = (model ?? 'unknown').replaceAll('@', '-')
+  return MODEL_ID_SHAPE.test(flattened) ? flattened : REDACTED_MODEL
+}
+
 function transcriptRef(prompt: PromptRecord): string {
   return `${prompt.sessionId}#${prompt.uuid}`
 }
@@ -58,7 +65,7 @@ function buildEvent(session: StoredSession, prompt: PromptRecord, owner: string,
     text: prompt.text,
     textSha256: textSha256(prompt.text),
     context: {},
-    harness: {id: 'claude', model: (prompt.model ?? 'unknown').replaceAll('@', '-')},
+    harness: {id: 'claude', model: pseudonymizeModel(prompt.model)},
     source: {transcriptRef: transcriptRef(prompt)},
   })
 }
@@ -72,21 +79,28 @@ function classify(session: StoredSession, prompt: PromptRecord, owner: string, s
   return built.success ? {kind: 'event' as const, event: built.data} : {kind: 'no-transcript' as const}
 }
 
+const OUTCOME_RANK = {event: 2, oversize: 1, 'no-transcript': 0} as const
+
+type Outcome = ReturnType<typeof classify>
+
+function pickBetter(held: Outcome | undefined, candidate: Outcome): Outcome {
+  return held === undefined || OUTCOME_RANK[candidate.kind] > OUTCOME_RANK[held.kind] ? candidate : held
+}
+
 export function exportEvents(store: Store, salt: string): ExportOutcome {
-  const events: PromptEventCapture[] = []
-  const counts: ExportCounts = {exported: 0, skippedOversize: 0, skippedNoTranscript: 0}
-  const seen = new Set<string>()
+  const byUuid = new Map<string, Outcome>()
   for (const session of readSessions(store)) {
     for (const prompt of session.prompts) {
-      if (seen.has(prompt.uuid)) continue
-      seen.add(prompt.uuid)
-      const outcome = classify(session, prompt, store.consent.owner, salt)
-      if (outcome.kind === 'event') events.push(outcome.event)
-      if (outcome.kind === 'oversize') counts.skippedOversize += 1
-      if (outcome.kind === 'no-transcript') counts.skippedNoTranscript += 1
+      byUuid.set(prompt.uuid, pickBetter(byUuid.get(prompt.uuid), classify(session, prompt, store.consent.owner, salt)))
     }
   }
-  counts.exported = events.length
+  const outcomes = [...byUuid.values()]
+  const events = outcomes.flatMap((outcome) => (outcome.kind === 'event' ? [outcome.event] : []))
+  const counts: ExportCounts = {
+    exported: events.length,
+    skippedOversize: outcomes.filter((outcome) => outcome.kind === 'oversize').length,
+    skippedNoTranscript: outcomes.filter((outcome) => outcome.kind === 'no-transcript').length,
+  }
   return {events, counts}
 }
 
@@ -105,6 +119,26 @@ export function isInsideGitWorktree(path: string): boolean {
     current = dirname(current)
   }
   return false
+}
+
+function resolveReal(path: string): string {
+  const absolute = resolve(path)
+  const existing = nearestExisting(absolute)
+  return join(realpathSync(existing), relative(existing, absolute))
+}
+
+function isWithin(path: string, directory: string): boolean {
+  const gap = relative(directory, path)
+  return gap === '' || (gap !== '..' && !gap.startsWith(`..${sep}`) && !isAbsolute(gap))
+}
+
+export function clobbersOwnerFiles(out: string, store: string, consent: string): boolean {
+  const protectedStore = resolveReal(store)
+  const protectedConsent = resolveReal(consent)
+  return [out, `${out}.partial`].some((candidate) => {
+    const target = resolveReal(candidate)
+    return isWithin(target, protectedStore) || target === protectedConsent
+  })
 }
 
 export function writeEvents(out: string, events: readonly PromptEventCapture[]): void {

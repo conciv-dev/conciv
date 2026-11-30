@@ -5,7 +5,14 @@ import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
 import {validateRun} from '../validate-run.js'
 import {checkConsent} from './consent.js'
-import {exportEvents, isInsideGitWorktree, MIN_SALT_LENGTH, writeEvents, type ExportCounts} from './export.js'
+import {
+  clobbersOwnerFiles,
+  exportEvents,
+  isInsideGitWorktree,
+  MIN_SALT_LENGTH,
+  writeEvents,
+  type ExportCounts,
+} from './export.js'
 import {buildPackets, joinRatings, PacketKeySchema, RatingsSchema} from './packet.js'
 import {RecordedAmendmentSchema, type RecordedAmendment} from './reconcile.js'
 import {compareReplays, replayOnFreshWorkspace} from './replay.js'
@@ -13,7 +20,7 @@ import {stamp, writeRunFiles} from './run-files.js'
 import {pickHandChecked, PROMPT_EVENTS_MIN, scoreStageA, type SessionReplay} from './score.js'
 import {openStore} from './transcript.js'
 
-const EXIT = {ok: 0, failed: 1, usage: 2, consentMissing: 3, outputInsideRepo: 4} as const
+const EXIT = {ok: 0, failed: 1, usage: 2, consentMissing: 3, outputInsideRepo: 4, outputOnOwnerFile: 5} as const
 
 export type Io = {out: (text: string) => void; err: (text: string) => void}
 
@@ -48,14 +55,16 @@ function usage(io: Io, command: string, missing: string): number {
   return EXIT.usage
 }
 
-type ExportFlags = {store: string; salt: string; out: string}
+type ExportFlags = {store: string; consent: string; salt: string; out: string}
 
 function readExportFlags(flags: Flags): ExportFlags | string {
-  const {store, salt, out} = flags
-  if (store === undefined || salt === undefined || out === undefined) return 'needs --store, --salt, --out'
+  const {store, consent, salt, out} = flags
+  if (store === undefined || consent === undefined || salt === undefined || out === undefined) {
+    return 'needs --store, --consent, --salt, --out'
+  }
   if (salt.length < MIN_SALT_LENGTH) return `--salt needs at least ${MIN_SALT_LENGTH} characters`
   if (!existsSync(store) || !statSync(store).isDirectory()) return 'the store is not a directory'
-  return {store, salt, out}
+  return {store, consent, salt, out}
 }
 
 function describeExport(counts: ExportCounts): string {
@@ -75,6 +84,10 @@ function runExport(flags: Flags, io: Io, now: Date): number {
   if (isInsideGitWorktree(given.out)) {
     io.err('output-inside-repo: --out must be outside every git working tree\n')
     return EXIT.outputInsideRepo
+  }
+  if (clobbersOwnerFiles(given.out, given.store, given.consent)) {
+    io.err('output-on-owner-file: --out must not be, or sit inside, the store or the consent file\n')
+    return EXIT.outputOnOwnerFile
   }
   const outcome = exportEvents(openStore(resolve(given.store), check.consent), given.salt)
   writeEvents(given.out, outcome.events)

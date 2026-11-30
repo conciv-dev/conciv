@@ -34,3 +34,9 @@ export function replays(total: number, equal: number): SessionReplay[] {
     handChecked: null,
   }))
 }
+
+export function poweredWithUnparseable(count: number, unparseable: number) {
+  return Array.from({length: count}, (_, index) =>
+    amendment({session: `p${index}`, order: 0, sentence: `Sentence ${index}.`, proposal: index >= unparseable}),
+  )
+}

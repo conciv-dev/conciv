@@ -3,7 +3,7 @@ import {cohenKappa} from '../../../src/x03/kappa.js'
 import {buildPackets, joinRatings, type Ratings} from '../../../src/x03/packet.js'
 import {pickHandChecked, scoreStageA} from '../../../src/x03/score.js'
 import {amendment, eventId, session} from '../../utils/x03/amendments.js'
-import {expandMatrix, HAND_COMPUTED, pairs, powered, replays} from '../../utils/x03/ratings.js'
+import {expandMatrix, HAND_COMPUTED, pairs, powered, poweredWithUnparseable, replays} from '../../utils/x03/ratings.js'
 
 describe("Cohen's kappa", () => {
   test('matches the hand-computed 2 raters x 5 point example to 3 decimals', () => {
@@ -61,6 +61,26 @@ describe('the blind rater packets', () => {
     expect(superseding?.superseded).toEqual(['Make the footer links bigger.'])
     expect(superseding?.specBefore).toEqual(['Hide the cookie banner.', 'Make the footer links bigger.'])
     expect(superseding?.diff).toContain('src/a.css')
+  })
+
+  test('the spec before an amendment holds only its own run, however the other run worded the same prompts', () => {
+    const runOne = [
+      amendment({order: 0, sentence: 'Hide the banner.'}),
+      amendment({order: 1, sentence: 'Enlarge footer links.', decision: 'supersede', supersedes: [eventId('s1', 0)]}),
+      amendment({order: 2, sentence: 'Shrink the logo.'}),
+    ]
+    const runTwo = [
+      amendment({run: 2, order: 0, sentence: 'Remove the cookie notice.'}),
+      amendment({run: 2, order: 1, sentence: 'Make footer links bigger.'}),
+      amendment({run: 2, order: 2, sentence: 'Make the logo smaller.'}),
+    ]
+    const {packets} = buildPackets([...runOne, ...runTwo], 'seed')
+    const shown = packets.A.items.map((item) => [item.sentence, item.specBefore, item.superseded]).toSorted()
+    expect(shown).toEqual([
+      ['Enlarge footer links.', ['Hide the banner.'], ['Hide the banner.']],
+      ['Hide the banner.', [], []],
+      ['Shrink the logo.', ['Enlarge footer links.'], []],
+    ])
   })
 
   test('ratings join back to the events through the key, and a missing, repeated or unknown item is refused', () => {
@@ -121,6 +141,18 @@ describe('the stage A predicates', () => {
       value: bothHigh / 200,
       pass: expected === 'pass',
     })
+  })
+
+  test('the rated share is out of every first-run amendment, unparseable ones included, and ignores the second run', () => {
+    const ratings = Array.from({length: 180}, (_, index) => ({
+      eventId: eventId(`p${index + 20}`, 0),
+      first: 5,
+      second: 4,
+    }))
+    const amendments = [...poweredWithUnparseable(200, 20), ...powered(50).map((entry) => ({...entry, run: 2}))]
+    const score = scoreStageA({amendments, ratings, replays: replays(10, 10)})
+    expect(score.predicates[0]).toMatchObject({value: 180 / 200, pass: true})
+    expect(score.notes).toContain('amendments 200 (unparseable proposals 20)')
   })
 
   test.for<[string, number, boolean]>([

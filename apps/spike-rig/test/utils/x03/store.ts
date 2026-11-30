@@ -1,4 +1,4 @@
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, symlinkSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -28,7 +28,10 @@ function line(record: Record<string, unknown>): string {
   return JSON.stringify(record)
 }
 
-export function promptLines(sessionId: string, prompts: readonly {text: string; answered: boolean}[]): string {
+export function promptLines(
+  sessionId: string,
+  prompts: readonly {text: string; answered: boolean; model?: string}[],
+): string {
   return prompts
     .flatMap((prompt, index) => {
       const stamp = `2026-11-03T08:${String(index).padStart(2, '0')}:00.000Z`
@@ -45,7 +48,7 @@ export function promptLines(sessionId: string, prompts: readonly {text: string; 
         uuid: `c${String(index).padStart(7, '0')}-0000-4000-8000-000000000002`,
         sessionId,
         timestamp: stamp,
-        message: {role: 'assistant', model: 'claude-fixture', content: [{type: 'text', text: 'ok'}]},
+        message: {role: 'assistant', model: prompt.model ?? 'claude-fixture', content: [{type: 'text', text: 'ok'}]},
       })
       return prompt.answered ? [user, answer] : [user]
     })
@@ -59,4 +62,10 @@ export function writeStore(files: Record<string, string>): string {
     writeFileSync(join(root, name), `${text}\n`)
   }
   return root
+}
+
+export function symlinkTo(target: string, name = 'link'): string {
+  const path = join(tempDir('link-'), name)
+  symlinkSync(target, path)
+  return path
 }

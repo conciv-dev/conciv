@@ -18,18 +18,22 @@ packets, Cohen's kappa and the stage A scorer that writes a run `validate-run.ts
   future-dated or expired consent file exits 3 with `consent-missing: <reason>` and writes nothing. `Store` needs the
   branded `Consent` that only `checkConsent` returns, so no reader takes a path alone.
 - Output: JSONL, one `PromptEventCapture` per answered prompt, written only to `--out`, which must not sit inside any git
-  working tree (exit 4 `output-inside-repo`). The file is written to `<out>.partial` and renamed, so a failed run leaves
+  working tree (exit 4 `output-inside-repo`) and must not be, or sit inside, the store directory or the consent file, both
+  compared after following symlinks (exit 5 `output-on-owner-file`, nothing written). The file is written to `<out>.partial` and renamed, so a failed run leaves
   nothing. Stdout is the one JSON line `{exported, skippedOversize, skippedNoTranscript}`; stderr says
   `UNDECIDED: needs consented store` while fewer than 200 events are exported.
 - Pseudonymity: `principalId` = HMAC-SHA256(`--salt`, owner), `workspaceId` = `ws-` plus 16 hex of HMAC(`--salt`,
   project directory name), `id` is a ULID built from the prompt time and an HMAC of session and record ids, so a rerun
   writes identical bytes. `--salt` needs at least 16 characters. `transcriptRef` is `<sessionId>#<record uuid>`. The
-  project directory name (it encodes the home path) never reaches an output field.
+  project directory name (it encodes the home path) never reaches an output field. `harness.model` is kept only when it
+  matches `[A-Za-z0-9._:-]{1,64}` after `@` becomes `-`; any other model id (a path, a Windows path, an over-long id)
+  is written as `redacted-model`.
 - A prompt record that appears in two transcript files (a resumed session copies earlier lines) is exported once, by its
-  record uuid.
+  record uuid. Each copy is classified first and the most complete one wins (exported over oversize over
+  no-transcript), so a truncated copy that sorts first never hides an answered prompt.
 - Counts: `skippedOversize` is a text over 8192 UTF-8 bytes (never truncated); `skippedNoTranscript` is a prompt with no
   assistant record after it, or one with no uuid or time. Prompts that are not human prompts are not counted.
-- Exit codes: 0 ok, 1 a written run failed `validate-run`, 2 usage, 3 consent-missing, 4 output-inside-repo.
+- Exit codes: 0 ok, 1 a written run failed `validate-run`, 2 usage, 3 consent-missing, 4 output-inside-repo, 5 output-on-owner-file.
 - The reconcile call is `Ask = (request) => Promise<string>`. Tests build it from `createEngine` and `TestLLM`
   (`test/utils/x03/engine-ask.ts`, a fresh session per call). The model answers with one JSON proposal
   (`decision`, `supersedes`, `sentence`, `attribution`); anything else is recorded as an error, not a proposal.

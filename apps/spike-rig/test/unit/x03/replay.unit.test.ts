@@ -25,10 +25,19 @@ describe('replaying recorded amendments onto a fresh workspace', () => {
     const reeditied = recorded.map((entry) =>
       entry.order === 0 ? amendment({order: 0, sentence: 'Hide the cookie banner.', edit: '.a { gone: 1; }'}) : entry,
     )
+    const reattributed = recorded.map((entry) =>
+      entry.order === 0 && entry.proposal !== null
+        ? {
+            ...entry,
+            proposal: {...entry.proposal, attribution: [{file: 'src/a.css', lines: [2, 3] as [number, number]}]},
+          }
+        : entry,
+    )
     const dropped = recorded.filter((entry) => entry.order !== 2)
     for (const [label, perturbed] of [
       ['reworded', reworded],
       ['re-edited', reeditied],
+      ['re-attributed', reattributed],
       ['dropped', dropped],
     ] as const) {
       const changed = await replayOnFreshWorkspace(env, label, perturbed)
