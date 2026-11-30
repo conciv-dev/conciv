@@ -441,6 +441,9 @@ maintainer's yes.
 ## Security & safety
 
 - The core dev server binds `127.0.0.1` only. Never commit or log credentials/tokens.
+- Workflow actions are pinned by `.github/workflows/actions.lock`: after changing any `uses:`, rerun
+  `gh actions-lock` (extension `github/gh-actions-lock`) and commit both files; never edit `actions.lock` by hand. CI's
+  zizmor job runs `--verify` and fails on a stale lockfile.
 - CLI commands are governed by each CLI's native permission mode (Claude Code runs `permissionMode: 'auto'`
   plus the ask rules `CLAUDE_ASK_RULES` in `packages/harness/src/claude/chat.ts`).
   When a CLI asks, the ask goes to conciv's permission service (`permission.assert`) and waits on the user's card:
