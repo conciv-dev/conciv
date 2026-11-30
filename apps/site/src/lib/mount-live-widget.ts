@@ -85,7 +85,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
       'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
     })
     .map((entry): PluginEntry => [entry, {token}])
-  const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
+  const conciv = embed.createConciv({plugins, settings: {defaultOpen}, apiBase: ''})
   dismissWhenClosedUnconnected(options.router, signal)
   await conciv.mount(options.host)
   return conciv
