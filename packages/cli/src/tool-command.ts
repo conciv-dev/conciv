@@ -3,9 +3,8 @@ import {resolve} from 'node:path'
 import {z} from 'zod'
 import {kebabCase} from 'es-toolkit'
 import {argument, cli, command, description, multiple, name, option, schema, toggle, type Schema} from '@bomb.sh/router'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {handler} from './router/handler.js'
-import type {CliTarget} from './request.js'
+import {envelopeFlag, type CliOutcome} from '@internal/cli-kit/envelope'
+import {handler, type CliTarget} from '@internal/cli-kit/handler'
 import {tabFlag} from './tab-flag.js'
 
 type WireToolSignature = {summary: string; positional?: string; inputSchema: unknown}

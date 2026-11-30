@@ -35,8 +35,11 @@ const TokenSchema = z.string()
 
 const PathKeySchema = z.union([z.string(), z.object({key: z.string()}).transform((segment) => segment.key)])
 
-export async function routeFailure(failure: MethodNotAllowed | UnprocessableContent): Promise<EvlogError> {
-  const label = ['conciv', ...failure.path].join(' ')
+export async function routeFailure(
+  failure: MethodNotAllowed | UnprocessableContent,
+  program: string,
+): Promise<EvlogError> {
+  const label = [program, ...failure.path].join(' ')
   if (failure.code === 'method-not-allowed') return methodFailure(failure, label)
   const [first] = failure.issues
   const token = first === undefined ? null : unexpectedToken(first)

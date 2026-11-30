@@ -2,9 +2,9 @@ import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {runRpc, type CliTarget} from './request.js'
-import {handler} from './router/handler.js'
+import {envelopeFlag, type CliOutcome} from '@internal/cli-kit/envelope'
+import {runRpc} from './request.js'
+import {handler, type CliTarget} from '@internal/cli-kit/handler'
 
 const ScopeSchema = z.enum(['engine', 'widget', 'all'])
 

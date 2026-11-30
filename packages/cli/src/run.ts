@@ -3,13 +3,13 @@ import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
-import {routeFailure} from './arguments.js'
-import {writeFailure, writeOutcome} from './envelope.js'
-import {readFailure} from './failure.js'
-import {startCliLog} from './log.js'
-import {readHandler} from './router/handler.js'
+import {routeFailure} from '@internal/cli-kit/arguments'
+import {writeFailure, writeOutcome} from '@internal/cli-kit/envelope'
+import {readFailure} from '@internal/cli-kit/failure'
+import {startCliLog} from '@internal/cli-kit/log'
+import {readHandler, type CliTarget} from '@internal/cli-kit/handler'
 import type {main} from './main.js'
-import {runRpc, type CliTarget} from './request.js'
+import {runRpc} from './request.js'
 import {cliErrors} from '@conciv/errors'
 
 const ModelSchema = z.record(z.string(), z.unknown())
@@ -35,7 +35,7 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     startCliLog(flaggedLogLevel(argv))
     const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
     const result = await settle(parse(app, {argv}), {tab})
-    if (!result.ok) throw await routeFailure(result)
+    if (!result.ok) throw await routeFailure(result, app.name)
     if (result.method === 'help') {
       console.log(printHelp(result))
       return 0
