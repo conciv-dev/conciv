@@ -12,6 +12,7 @@ export const CSS_ONLY_SHARE = 0.95
 export const SPA_REAPPLY_P95_MS = 16
 export const CONTENTION_LOAD = 2
 export const SETTLE_MS = 500
+export const MAX_FRAME_INTERVAL_MS = 20
 
 const LoadKindSchema = z.enum(['cold', 'warm'])
 const OverlayKindSchema = z.enum(['css-only', 'dom'])
@@ -69,15 +70,20 @@ export type SiteSpec = {
   verifiedAgainstLiveSite: boolean
 }
 
+export function reappliesOnNavigation(site: {kind: SiteKind; overlayKind: OverlayKind}): boolean {
+  return site.kind === 'spa' && site.overlayKind === 'dom'
+}
+
 export type Percentiles = {n: number; p50: number | null; p95: number | null}
 
-export type MainThreadSample = {
+export type ScriptCost = {traceMissing: false; scriptMs: number} | {traceMissing: true; scriptMs: null}
+
+export type MainThreadSample = ScriptCost & {
   load: LoadKind
   index: number
   withMs: number
   withoutMs: number
   addedMs: number
-  scriptMs: number
   storageReadMs: number | null
   appliedAtMs: number | null
   opStatuses: string[]
@@ -93,12 +99,11 @@ export type FrameSample = {
   classes: string
 }
 
-export type NavigationSample = {
+export type NavigationSample = ScriptCost & {
   load: LoadKind
   index: number
   step: number
   addedMs: number
-  scriptMs: number
   withMs: number
   withoutMs: number
 }
@@ -117,5 +122,6 @@ export type SiteMeasurement = {
   mainThread: MainThreadSample[]
   frames: FrameSample[]
   navigation: NavigationSample[]
+  navigationSteps: number
   navigationFailures: string[]
 }

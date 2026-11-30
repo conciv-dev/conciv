@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 import {validateRun} from '../validate-run.js'
 import {launchSession, prepareExtension, type Session} from './browser.js'
-import {decideExit, evaluatePredicates} from './evaluate.js'
+import {decideExit, evaluatePredicates, schemaPredicates} from './evaluate.js'
 import {startFixtureServer, withPort} from './fixture-server.js'
 import {measureSite, type RunConfig} from './measure.js'
 import {
@@ -22,6 +22,7 @@ import {
   type SiteMeasurement,
   type SiteSpec,
 } from './model.js'
+import {labelFor, notesFor} from './label.js'
 import {hostPermissionFor, loadPilotSites, loadRosterSites, matchPatternFor, PILOT_DIR} from './sites.js'
 import {buildSummary} from './summary.js'
 
@@ -36,6 +37,8 @@ const USAGE = [
   '           [--cold <n>] [--warm <n>] [--settle-ms <n>] [--check-only] [--extension-dir <dir>] [--max-load <n>]',
   '           [--quiet-lease] [--h19-approved]',
 ].join('\n')
+
+const MAX_LOAD_USAGE = 'usage error: --max-load must be a finite number greater than 0'
 
 type Options = {
   runsDir: string
@@ -63,7 +66,13 @@ function readCount(args: readonly string[], flag: string, fallback: number): num
   return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback
 }
 
-function readFlags(args: readonly string[]) {
+function readMaxLoad(args: readonly string[]): number | undefined {
+  if (!args.includes('--max-load')) return CONTENTION_LOAD
+  const parsed = Number(flagValue(args, '--max-load'))
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
+function readFlags(args: readonly string[], maxLoad: number) {
   const checkOnly = args.includes('--check-only')
   return {
     sliceId: flagValue(args, '--slice-id') ?? '0.29',
@@ -71,7 +80,7 @@ function readFlags(args: readonly string[]) {
     cold: checkOnly ? 0 : readCount(args, '--cold', COLD_LOADS),
     warm: checkOnly ? 0 : readCount(args, '--warm', WARM_LOADS),
     checkOnly,
-    maxLoad: Number(flagValue(args, '--max-load') ?? CONTENTION_LOAD),
+    maxLoad,
     settleMs: readCount(args, '--settle-ms', SETTLE_MS),
     quietLease: args.includes('--quiet-lease'),
     h19Approved: args.includes('--h19-approved'),
@@ -82,8 +91,10 @@ function parseOptions(args: readonly string[]): Options | string {
   const runsDir = flagValue(args, '--runs-dir')
   const sites = flagValue(args, '--sites') ?? 'pilot'
   if (runsDir === undefined || (sites !== 'pilot' && sites !== 'roster')) return USAGE
+  const maxLoad = readMaxLoad(args)
+  if (maxLoad === undefined) return `${MAX_LOAD_USAGE}\n${USAGE}`
   return {
-    ...readFlags(args),
+    ...readFlags(args, maxLoad),
     runsDir: resolve(runsDir),
     sites,
     extensionDir: resolve(flagValue(args, '--extension-dir') ?? DEFAULT_EXTENSION_DIST),
@@ -107,16 +118,6 @@ function machine(): {cpuModel: string; cores: number; memGb: number} {
   }
 }
 
-function labelFor(options: Options, sites: readonly SiteMeasurement[]): string {
-  if (options.sites === 'pilot') {
-    return `NON-BINDING pilot: ${sites.length} local fixture Sites served from the worktree, never a third-party page. The four S-02 predicates need ${SITE_COUNT} Sites, so each is UNDECIDED here and the numbers below are not evidence for G-02.4.`
-  }
-  if (sites.length !== SITE_COUNT || options.checkOnly) {
-    return `NON-BINDING partial roster run: ${sites.length} of ${SITE_COUNT} Sites${options.checkOnly ? ', applicability check only (no loads)' : ''}.`
-  }
-  return `Roster run of ${SITE_COUNT} Sites. quietLease ${options.quietLease ? 'asserted by the operator flag' : 'not asserted'}.`
-}
-
 async function loadSpecs(options: Options, port: number | undefined): Promise<SiteSpec[]> {
   const all = options.sites === 'pilot' ? await loadPilotSites() : await loadRosterSites()
   const chosen = options.only.length === 0 ? all : all.filter((site) => options.only.includes(site.siteKey))
@@ -131,9 +132,11 @@ async function writeRunFiles(
   window: [Date, Date],
   sites: readonly SiteMeasurement[],
 ): Promise<number> {
-  const predicates = evaluatePredicates(sites)
+  const decisions = evaluatePredicates(sites)
+  const predicates = schemaPredicates(decisions)
   const exit = decideExit(predicates)
   const label = labelFor(options, sites)
+  const notes = notesFor(label, decisions)
   const manifest = {
     v: 1,
     spike: 'S-02',
@@ -150,7 +153,7 @@ async function writeRunFiles(
     v: 1,
     runId,
     exit,
-    notes: label,
+    notes,
     spike: 'S-02',
     limits: {
       sites: SITE_COUNT,
@@ -167,14 +170,14 @@ async function writeRunFiles(
   const files: [string, unknown][] = [
     ['manifest.json', manifest],
     ['result.json', result],
-    ['summary.json', buildSummary(sites, label, predicates)],
+    ['summary.json', buildSummary(sites, label, decisions)],
     ['loadavg.json', {startedAt: window[0].toISOString(), sites: loads}],
     ['samples.json', sites],
   ]
   for (const [name, content] of files) await writeFile(join(runDir, name), `${JSON.stringify(content, null, 2)}\n`)
   const validation = validateRun(runDir)
   process.stdout.write(
-    `${runDir}\n${label}\nexit ${exit}; validate-run ${validation.ok ? 'ok' : validation.errors.join(' | ')}\n`,
+    `${runDir}\n${notes}\nexit ${exit}; validate-run ${validation.ok ? 'ok' : validation.errors.join(' | ')}\n`,
   )
   return validation.ok ? 0 : 1
 }

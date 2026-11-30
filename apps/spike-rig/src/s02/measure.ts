@@ -12,18 +12,21 @@ import {
   type Tab,
 } from './browser.js'
 import {analyseFrames, discriminating, encodeClasses, type Reference} from './frames.js'
-import type {
-  FrameSample,
-  LoadKind,
-  MainThreadSample,
-  NavigationSample,
-  NavigationStep,
-  SiteMeasurement,
-  SiteSpec,
-  SiteStatus,
+import {
+  reappliesOnNavigation,
+  type FrameSample,
+  type LoadKind,
+  type MainThreadSample,
+  type NavigationSample,
+  type NavigationStep,
+  type ScriptCost,
+  type SiteMeasurement,
+  type SiteSpec,
+  type SiteStatus,
 } from './model.js'
 import {buildProbes, witnessScript, type WitnessFrame} from './probes.js'
-import {endTrace, extensionMainThreadMs, startTrace} from './trace.js'
+import {mainThreadSample, pairSteps, type Cost, type Pair, type StepOutcome} from './pairing.js'
+import {endTrace, scriptCostFrom, startTrace} from './trace.js'
 
 export type RunConfig = {
   coldLoads: number
@@ -45,10 +48,6 @@ type LoadRequest = {
   steps?: NavigationStep[]
   trace?: boolean
 }
-
-type Cost = {taskMs: number; scriptMs: number}
-
-type StepOutcome = {costs: (Cost | null)[]; failures: string[]}
 
 type LoadResult = {
   cost: Cost
@@ -76,11 +75,13 @@ async function performStep(page: Page, step: NavigationStep): Promise<void> {
   if (step.press !== undefined) await field.press(step.press, {timeout: STEP_TIMEOUT_MS})
 }
 
-async function traced<T>(tab: Tab, trace: boolean, work: () => Promise<T>): Promise<{value: T; scriptMs: number}> {
+type Traced<T> = {value: T; script: ScriptCost}
+
+async function traced<T>(tab: Tab, trace: boolean, work: () => Promise<T>): Promise<Traced<T>> {
   if (trace) await startTrace(tab)
   const value = await work()
-  const scriptMs = trace ? extensionMainThreadMs(await endTrace(tab)) : 0
-  return {value, scriptMs}
+  if (!trace) return {value, script: {traceMissing: false, scriptMs: 0}}
+  return {value, script: scriptCostFrom(await endTrace(tab))}
 }
 
 async function runStep(
@@ -105,7 +106,7 @@ async function runStep(
   const finished = await readTaskMs(tab)
   const after = await readFingerprint(tab.page)
   if (after === before) return `step ${index} changed neither the URL nor the DOM`
-  return {taskMs: finished - started, scriptMs: outcome.scriptMs}
+  return {taskMs: finished - started, ...outcome.script}
 }
 
 async function runSteps(
@@ -157,7 +158,7 @@ async function loadOnce(session: Session, config: RunConfig, request: LoadReques
         ? null
         : await session.control.awaitReport(request.variantId, request.previousAppliedAtMs ?? null)
     const steps = await runSteps(tab, request.steps ?? [], config, trace)
-    return {cost: {taskMs, scriptMs: loaded.scriptMs}, frames, report, steps}
+    return {cost: {taskMs, ...loaded.script}, frames, report, steps}
   } finally {
     await tab.page.close()
   }
@@ -221,31 +222,6 @@ async function measureFlicker(
 
 type PerfOutcome = {mainThread: MainThreadSample[]; navigation: NavigationSample[]; failures: string[]}
 
-function pairSteps(
-  load: LoadKind,
-  index: number,
-  withSteps: StepOutcome,
-  withoutSteps: StepOutcome,
-): NavigationSample[] {
-  return withSteps.costs.flatMap((withCost, step) => {
-    const withoutCost = withoutSteps.costs[step]
-    if (withCost === null || withoutCost === null || withoutCost === undefined) return []
-    return [
-      {
-        load,
-        index,
-        step,
-        withMs: withCost.taskMs,
-        withoutMs: withoutCost.taskMs,
-        addedMs: withCost.taskMs - withoutCost.taskMs,
-        scriptMs: withCost.scriptMs,
-      },
-    ]
-  })
-}
-
-type Pair = {withResult: LoadResult; withoutResult: LoadResult}
-
 async function loadPair(
   rig: Rig,
   config: RunConfig,
@@ -263,21 +239,6 @@ async function loadPair(
   return {withResult: await loadOnce(rig.withExtension, config, withRequest), withoutResult}
 }
 
-function mainThreadSample(kind: LoadKind, index: number, pair: Pair): MainThreadSample {
-  const report = pair.withResult.report
-  return {
-    load: kind,
-    index,
-    withMs: pair.withResult.cost.taskMs,
-    withoutMs: pair.withoutResult.cost.taskMs,
-    addedMs: pair.withResult.cost.taskMs - pair.withoutResult.cost.taskMs,
-    scriptMs: pair.withResult.cost.scriptMs,
-    storageReadMs: report?.timing.storageReadMs ?? null,
-    appliedAtMs: report?.timing.appliedAtMs ?? null,
-    opStatuses: report?.health.map((entry) => `${entry.opId}:${entry.status}`) ?? [],
-  }
-}
-
 async function measurePerformance(
   rig: Rig,
   config: RunConfig,
@@ -285,7 +246,7 @@ async function measurePerformance(
   variantId: string,
   loadAverages: number[],
 ): Promise<PerfOutcome> {
-  const reapplies = spec.kind === 'spa' && spec.overlayKind === 'dom'
+  const reapplies = reappliesOnNavigation(spec)
   const steps = reapplies ? spec.navigation : []
   const outcome: PerfOutcome = {
     mainThread: [],
@@ -363,6 +324,7 @@ export async function measureSite(
       mainThread: perf.mainThread,
       frames,
       navigation: perf.navigation,
+      navigationSteps: reappliesOnNavigation(spec) ? spec.navigation.length : 0,
       navigationFailures: perf.failures,
     }
   } finally {

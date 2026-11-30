@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {Tab} from './browser.js'
+import type {ScriptCost} from './model.js'
 
 const EXTENSION_URL = 'chrome-extension://'
 const TRACE_CATEGORIES = 'devtools.timeline'
@@ -21,11 +22,29 @@ export async function startTrace(tab: Tab): Promise<void> {
   await tab.cdp.send('Tracing.start', {transferMode: 'ReturnAsStream', categories: TRACE_CATEGORIES})
 }
 
-export async function endTrace(tab: Tab): Promise<TraceEvent[]> {
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
+}
+
+export function parseTrace(text: string): TraceEvent[] | null {
+  const file = TraceFileSchema.safeParse(readJson(text))
+  if (!file.success) return null
+  const events = (Array.isArray(file.data) ? file.data : file.data.traceEvents).flatMap((event) => {
+    const parsed = TraceEventSchema.safeParse(event)
+    return parsed.success ? [parsed.data] : []
+  })
+  return events.length === 0 ? null : events
+}
+
+export async function endTrace(tab: Tab): Promise<TraceEvent[] | null> {
   const complete = new Promise<{stream?: string}>((resolve) => tab.cdp.once('Tracing.tracingComplete', resolve))
   await tab.cdp.send('Tracing.end')
   const {stream} = await complete
-  if (stream === undefined) return []
+  if (stream === undefined) return null
   let text = ''
   for (let reading = true; reading;) {
     const chunk = await tab.cdp.send('IO.read', {handle: stream})
@@ -33,13 +52,7 @@ export async function endTrace(tab: Tab): Promise<TraceEvent[]> {
     reading = !chunk.eof
   }
   await tab.cdp.send('IO.close', {handle: stream})
-  const file = TraceFileSchema.safeParse(JSON.parse(text))
-  if (!file.success) return []
-  const events = Array.isArray(file.data) ? file.data : file.data.traceEvents
-  return events.flatMap((event) => {
-    const parsed = TraceEventSchema.safeParse(event)
-    return parsed.success ? [parsed.data] : []
-  })
+  return parseTrace(text)
 }
 
 type Interval = {start: number; end: number}
@@ -66,4 +79,9 @@ export function extensionMainThreadMs(events: readonly TraceEvent[]): number {
     return [{start: event.ts, end: event.ts + event.dur}]
   })
   return mergedLength(intervals) / 1000
+}
+
+export function scriptCostFrom(events: readonly TraceEvent[] | null): ScriptCost {
+  if (events === null) return {traceMissing: true, scriptMs: null}
+  return {traceMissing: false, scriptMs: extensionMainThreadMs(events)}
 }

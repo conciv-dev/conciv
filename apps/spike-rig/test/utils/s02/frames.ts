@@ -11,6 +11,6 @@ const STATES: Record<string, {blank: boolean; states: (string | null)[]}> = {
   z: {blank: false, states: ['other', 'y']},
 }
 
-export function framesFrom(codes: string): WitnessFrame[] {
-  return Array.from(codes, (code, index) => ({t: index * 16.7, ...(STATES[code] ?? {blank: false, states: []})}))
+export function framesFrom(codes: string, intervalMs = 16.7): WitnessFrame[] {
+  return Array.from(codes, (code, index) => ({t: index * intervalMs, ...(STATES[code] ?? {blank: false, states: []})}))
 }

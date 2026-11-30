@@ -19,8 +19,12 @@ on real pages, including single-page apps?
 ## Pass thresholds
 
 Every number below is checked per run. Extra main-thread time, p95: at most 16 ms, and that must hold on at least 18
-of the 20 sites. CSS-only loads: no replaced frame in at least 0.95 of them. Flicker on DOM-changing overlays: at most 100 ms, on at least 18
-sites. SPA navigation re-apply, p95: at most 16 ms.
+of the 20 sites. CSS-only loads: no replaced frame in at least 0.95 of them. Flicker is measured on all 20 Sites with
+the frame witness, CSS-only Sites included; the p95 flicker must stay within 100 ms on 18 or more of the 20 Sites. SPA navigation re-apply, p95: at
+most 16 ms. A predicate whose decision set holds a missing trace, an overlay that never applied, a short sample or a
+low frame cadence reads UNDECIDED with that reason, never PASS.
+
+The result is validated by `_schema/s-02.result.schema.json`.
 
 ## Runner command
 

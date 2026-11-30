@@ -1,10 +1,12 @@
-import type {
-  FrameSample,
-  LoadKind,
-  MainThreadSample,
-  NavigationSample,
-  SiteMeasurement,
-  SiteStatus,
+import {
+  reappliesOnNavigation,
+  type FrameSample,
+  type LoadKind,
+  type MainThreadSample,
+  type NavigationSample,
+  type ScriptCost,
+  type SiteMeasurement,
+  type SiteStatus,
 } from '../../../src/s02/model.js'
 
 const MEASURED: SiteStatus = {kind: 'measured'}
@@ -13,58 +15,84 @@ export type SiteShape = {
   siteKey: string
   kind: 'static' | 'spa'
   overlayKind: 'css-only' | 'dom'
+  verifiedAgainstLiveSite: boolean
   scriptMs: number
+  slowScriptLoads: number
+  slowScriptMs: number
   addedMs: number
   flickerMs: number
+  slowFlickerLoads: number
+  slowFlickerMs: number
   originalFrames: number
   badFrameLoads: number
   reapplyMs: number
+  slowReapplyLoads: number
+  slowReapplyMs: number
+  loads: number
+  appliedFrameLoads: number
+  navigationLoads: number
+  navigationSteps: number
+  navigationTraceMissingLoads: number
+  traceMissingLoads: number
+  notAppliedLoads: number
+  frameIntervalMs: number | null
+  navigationFailures: string[]
   status: SiteStatus
 }
 
-const LOAD_KINDS: LoadKind[] = ['cold', 'warm']
+function indexed<T>(count: number, build: (load: LoadKind, index: number, position: number) => T): T[] {
+  return Array.from({length: count}, (_value, position) =>
+    build(position < 10 ? 'cold' : 'warm', position % 10, position),
+  )
+}
 
-function indexed<T>(build: (load: LoadKind, index: number) => T): T[] {
-  return LOAD_KINDS.flatMap((load) => Array.from({length: 10}, (_value, index) => build(load, index)))
+function scriptCost(missing: boolean, scriptMs: number): ScriptCost {
+  return missing ? {traceMissing: true, scriptMs: null} : {traceMissing: false, scriptMs}
 }
 
 function mainThread(shape: SiteShape): MainThreadSample[] {
-  return indexed((load, index) => ({
+  return indexed(shape.loads, (load, index, position) => ({
     load,
     index,
     withMs: 100 + shape.addedMs,
     withoutMs: 100,
     addedMs: shape.addedMs,
-    scriptMs: shape.scriptMs,
+    ...scriptCost(
+      position < shape.traceMissingLoads,
+      position < shape.slowScriptLoads ? shape.slowScriptMs : shape.scriptMs,
+    ),
     storageReadMs: 10,
-    appliedAtMs: 20 + index,
+    appliedAtMs: position < shape.notAppliedLoads ? null : 20 + index,
     opStatuses: [],
   }))
 }
 
 function frames(shape: SiteShape): FrameSample[] {
-  return indexed((load, index) => ({
+  return indexed(20, (load, index, position) => ({
     load,
     index,
-    applied: true,
-    originalFrames: (load === 'cold' ? index : index + 10) < shape.badFrameLoads ? 1 : shape.originalFrames,
-    flickerMs: shape.flickerMs,
-    medianFrameMs: 16.7,
+    applied: position < shape.appliedFrameLoads,
+    originalFrames: position < shape.badFrameLoads ? 1 : shape.originalFrames,
+    flickerMs: position < shape.slowFlickerLoads ? shape.slowFlickerMs : shape.flickerMs,
+    medianFrameMs: shape.frameIntervalMs,
     classes: 'rrrr',
   }))
 }
 
 function navigation(shape: SiteShape): NavigationSample[] {
-  if (shape.kind !== 'spa' || shape.overlayKind !== 'dom') return []
-  return indexed((load, index) => ({
-    load,
-    index,
-    step: 0,
-    withMs: 20,
-    withoutMs: 20 - shape.reapplyMs,
-    addedMs: shape.reapplyMs,
-    scriptMs: shape.reapplyMs,
-  }))
+  if (!reappliesOnNavigation(shape)) return []
+  return indexed(shape.navigationLoads, (load, index, position) => {
+    const reapplyMs = position < shape.slowReapplyLoads ? shape.slowReapplyMs : shape.reapplyMs
+    return {
+      load,
+      index,
+      step: 0,
+      withMs: 20,
+      withoutMs: 20 - reapplyMs,
+      addedMs: reapplyMs,
+      ...scriptCost(position < shape.navigationTraceMissingLoads, reapplyMs),
+    }
+  })
 }
 
 function siteShape(index: number, overrides: Partial<SiteShape> = {}): SiteShape {
@@ -72,12 +100,28 @@ function siteShape(index: number, overrides: Partial<SiteShape> = {}): SiteShape
     siteKey: `site-${index}.test`,
     kind: index < 10 ? 'static' : 'spa',
     overlayKind: index % 10 < 5 ? 'css-only' : 'dom',
+    verifiedAgainstLiveSite: true,
     scriptMs: 8,
+    slowScriptLoads: 0,
+    slowScriptMs: 17,
     addedMs: 9,
     flickerMs: 33,
+    slowFlickerLoads: 0,
+    slowFlickerMs: 101,
     originalFrames: 0,
     badFrameLoads: 0,
     reapplyMs: 4,
+    slowReapplyLoads: 0,
+    slowReapplyMs: 17,
+    loads: 20,
+    appliedFrameLoads: 20,
+    navigationLoads: 20,
+    navigationSteps: index < 10 ? 0 : 1,
+    navigationTraceMissingLoads: 0,
+    traceMissingLoads: 0,
+    notAppliedLoads: 0,
+    frameIntervalMs: 16.7,
+    navigationFailures: [],
     status: MEASURED,
     ...overrides,
   }
@@ -88,7 +132,7 @@ function buildSite(shape: SiteShape): SiteMeasurement {
     siteKey: shape.siteKey,
     kind: shape.kind,
     overlayKind: shape.overlayKind,
-    verifiedAgainstLiveSite: true,
+    verifiedAgainstLiveSite: shape.verifiedAgainstLiveSite,
     status: shape.status,
     loadAverage: {start: 0.5, end: 0.5},
     probes: 3,
@@ -96,7 +140,8 @@ function buildSite(shape: SiteShape): SiteMeasurement {
     mainThread: mainThread(shape),
     frames: frames(shape),
     navigation: navigation(shape),
-    navigationFailures: [],
+    navigationSteps: shape.navigationSteps,
+    navigationFailures: shape.navigationFailures,
   }
 }
 

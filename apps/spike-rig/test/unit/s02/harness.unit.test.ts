@@ -22,6 +22,8 @@ describe('the S-02 harness measures a local fixture Site through its CLI', () =>
       ...loads,
       '--settle-ms',
       '200',
+      '--max-load',
+      '1000',
       '--slice-id',
       'accept',
     ])
@@ -31,13 +33,19 @@ describe('the S-02 harness measures a local fixture Site through its CLI', () =>
     expect(code).toBe(0)
     expect(validateRun(runDir).ok).toBe(true)
     expect([result.exit, result.notes.startsWith('NON-BINDING pilot')]).toEqual(['UNDECIDED', true])
+    expect(result.notes).toContain('NOT-LIVE: 1 of 1 overlays are not verified against the live Site')
+    expect(summary.predicates.map((entry) => entry.reasons)).toEqual(Array.from({length: 4}, () => ['incomplete-run']))
     expect(site?.siteKey).toBe(siteKey)
-    expect(site?.status.kind === 'measured' || site?.status.reason.startsWith('contention')).toBe(true)
+    expect(site?.status).toEqual({kind: 'measured'})
+    expect([site?.notApplied, site?.traceMissing]).toEqual([0, 0])
     expect(site?.probes.discriminating).toBeGreaterThan(0)
     expect(site?.extensionScriptMs.n).toBe(samples)
     expect(site?.extensionScriptMs.p50).toBeGreaterThan(0)
     expect(site?.addedMainThreadMs.n).toBe(samples)
-    expect(Number.isFinite(site?.addedMainThreadMs.p50)).toBe(true)
+    expect(site?.addedMainThreadMs.p50).toBeCloseTo(
+      (site?.medianMainThreadMs.withExtension ?? Number.NaN) - (site?.medianMainThreadMs.without ?? Number.NaN),
+      2,
+    )
     expect([site?.frames.loads, site?.frames.applied]).toEqual([samples, samples])
     expect(site?.frames.medianFrameMs).toBeLessThan(20)
     expect(site?.storageReadMs.n).toBe(samples)

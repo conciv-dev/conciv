@@ -22,9 +22,11 @@ node apps/spike-rig/src/s02/main.ts --runs-dir <dir> [--sites pilot|roster] [--s
   `fixtures/s02/overlays`. It refuses to start without `--h19-approved`, because those are third-party pages.
 - `--check-only` runs the applicability check alone: per Site it loads the page without and with the extension and
   reports whether the overlay changed anything the harness can see. Run it before a measured run.
+- `--max-load <n>` is the contention bound, a finite number above 0. Any other value is a usage error (exit 2) and nothing
+  is launched or written.
 - `--quiet-lease` writes `quietLease: true` into `manifest.json`. The harness does not grant a lease; the operator does.
-- Output goes to `<dir>/<yyyymmddThhmmZ>-<slice id>/`: `manifest.json`, `result.json` (checked by
-  `node apps/spike-rig/src/validate-run.ts <runDir>`), `summary.json` (every number per Site), `samples.json` (every
+- Output goes to `<dir>/<yyyymmddThhmmZ>-<slice id>/`: `manifest.json`, `result.json` (the shape of
+  `spikes/_schema/s-02.result.schema.json`, checked by `node apps/spike-rig/src/validate-run.ts <runDir>`), `summary.json` (every number per Site), `samples.json` (every
   load), `loadavg.json` (the 1-minute load average at the start and end of each Site) and `site-<key>.json`.
 
 ## What is measured
@@ -46,15 +48,32 @@ the longest stretch of such frames, measured to the first replaced frame after i
 
 ## Predicates
 
-`evaluate.ts` produces the four predicates of `_schema/s-02.result.schema.json`. A Site passes the main-thread test when
-the p95 of its extension script ms is at most 16 and the median of its added main-thread ms is at most 16. The CSS-only
-share counts loads with zero original frames over all CSS-only loads. Flicker is judged per Site on the p95 of its loads
-and counted over all twenty Sites. SPA re-apply uses the same two-part test over every navigation of the SPA Sites with
-a DOM overlay.
+`evaluate.ts` produces the four predicates of `spikes/_schema/s-02.result.schema.json`. A Site passes the main-thread
+test when the p95 of its extension script ms is at most 16 and the median of its added main-thread ms is at most 16. The
+CSS-only share counts loads with zero original frames over all CSS-only loads. Flicker (the longest stretch of frames
+showing original content before the replaced frame, from the frame witness, not a DOM-only count) is judged per Site on
+the p95 of its applied loads and counted over all twenty Sites, CSS-only Sites included. SPA re-apply uses the same
+two-part test over every navigation of the SPA Sites with a DOM overlay.
 
-Counting predicates are three-valued: a Site that is `UNDECIDED` (contention, no effect, extension silent) counts as
-unknown, and the predicate is `UNDECIDED` while the unknowns could still change the outcome. A run of fewer or more than
-twenty Sites decides nothing: all four predicates are `UNDECIDED` and the summary is labelled non-binding.
+A predicate is `true`, `false` or `UNDECIDED`, and never `true` over missing, failed or short data. Every `UNDECIDED`
+carries named reasons: `summary.json` lists them per predicate and `result.json` repeats them in `notes` (the result
+schema is strict, so they cannot be a field).
+
+| reason                | when                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `trace-missing`       | a measured load or navigation has no readable trace (no stream, not JSON, no events). Recorded as `traceMissing`, never as 0 ms of script.                                                 |
+| `overlay-not-applied` | a with-extension load never reported `appliedAtMs`. It is left out of the cost samples and counted as `notApplied`; main-thread and SPA read UNDECIDED.                                    |
+| `short-sample`        | main-thread: fewer than 20 loads (10 cold + 10 warm, the result schema limits); flicker: fewer than 20 applied loads; SPA: a SPA Site with fewer than 20 loads times its navigation steps. |
+| `low-cadence`         | a flicker load whose median witness interval exceeds 20 ms (`MAX_FRAME_INTERVAL_MS`, a provisional floor) or is unknown. `medianFrameMs` is recorded per load.                             |
+| `navigation-failed`   | a SPA navigation step did not run or changed nothing.                                                                                                                                      |
+| `sites-undecided`     | a Site is itself `UNDECIDED` (contention, no effect, extension silent) and could still change a count.                                                                                     |
+| `incomplete-run`      | the run has other than twenty Sites. Every predicate is `UNDECIDED` and the result is labelled non-binding.                                                                                |
+
+Any Site in a predicate's decision set with a `trace-missing`, `overlay-not-applied`, `short-sample` or `low-cadence`
+fault makes the whole predicate `UNDECIDED`, even if other Sites would fail it: an instrument fault voids the reading.
+
+A result is labelled `NOT-LIVE: <n> of <m> overlays are not verified against the live Site, so this result is not
+binding` when any Site's overlay has `verifiedAgainstLiveSite: false`. The label is in `notes` and `summary.json`.
 
 A Site is `UNDECIDED: contention` when the 1-minute load average at its start or end, or after any load, reaches
 `--max-load` (default 2.0).

@@ -5,7 +5,7 @@
       "siteKey": "static-css.test",
       "kind": "static",
       "overlayKind": "css-only",
-      "verifiedAgainstLiveSite": true,
+      "verifiedAgainstLiveSite": false,
       "url": "http://static-css.test/",
       "overlay": {
         "v": 1,
@@ -18,7 +18,7 @@
       "siteKey": "static-dom.test",
       "kind": "static",
       "overlayKind": "dom",
-      "verifiedAgainstLiveSite": true,
+      "verifiedAgainstLiveSite": false,
       "url": "http://static-dom.test/",
       "overlay": {
         "v": 1,
@@ -86,7 +86,7 @@
       "siteKey": "spa-dom.test",
       "kind": "spa",
       "overlayKind": "dom",
-      "verifiedAgainstLiveSite": true,
+      "verifiedAgainstLiveSite": false,
       "url": "http://spa-dom.test/",
       "overlay": {
         "v": 1,

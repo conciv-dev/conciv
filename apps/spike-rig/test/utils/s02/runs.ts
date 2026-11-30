@@ -11,15 +11,22 @@ const SiteSummarySchema = z.object({
     z.object({kind: z.literal('UNDECIDED'), reason: z.string()}),
   ]),
   probes: z.object({total: z.number(), discriminating: z.number()}),
+  notApplied: z.number(),
+  traceMissing: z.number(),
   extensionScriptMs: Quantiles,
   addedMainThreadMs: Quantiles,
+  medianMainThreadMs: z.object({withExtension: z.number().nullable(), without: z.number().nullable()}),
   frames: z.object({loads: z.number(), applied: z.number(), medianFrameMs: z.number().nullable()}),
   storageReadMs: Quantiles,
   spaReapplyScriptMs: Quantiles,
   navigationFailures: z.array(z.string()),
 })
 
-const SummarySchema = z.object({label: z.string(), sites: z.array(SiteSummarySchema)})
+const SummarySchema = z.object({
+  label: z.string(),
+  sites: z.array(SiteSummarySchema),
+  predicates: z.array(z.object({id: z.string(), reasons: z.array(z.string())})),
+})
 
 const ResultSchema = z.object({exit: z.string(), notes: z.string()})
 

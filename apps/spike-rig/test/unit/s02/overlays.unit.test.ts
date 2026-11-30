@@ -1,3 +1,4 @@
+import {readdirSync} from 'node:fs'
 import {OverlaySchema} from '@internal/overlay'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, test} from 'vitest'
@@ -36,5 +37,20 @@ describe('the hand-written overlays', () => {
 
   test('the roster run is refused until H-19 is approved', async () => {
     expect(await runS02(['--runs-dir', tempDir('s02-refused-'), '--sites', 'roster'])).toBe(2)
+  })
+
+  test.for([
+    {name: 'text', args: ['--max-load', 'abc']},
+    {name: 'zero', args: ['--max-load', '0']},
+    {name: 'negative', args: ['--max-load', '-1']},
+    {name: 'not a number', args: ['--max-load', 'NaN']},
+    {name: 'infinite', args: ['--max-load', 'Infinity']},
+    {name: 'empty', args: ['--max-load', '']},
+    {name: 'missing', args: ['--max-load']},
+  ])('a $name --max-load is a usage error and nothing is measured', async ({args}) => {
+    const runs = tempDir('s02-usage-')
+
+    expect(await runS02(['--runs-dir', runs, ...args])).toBe(2)
+    expect(readdirSync(runs)).toEqual([])
   })
 })

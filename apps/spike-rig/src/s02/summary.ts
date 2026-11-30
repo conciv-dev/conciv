@@ -1,4 +1,4 @@
-import {pooledReapplyP95, type PredicateResult} from './evaluate.js'
+import {costSamples, notAppliedLoads, pooledReapplyP95, type Decision} from './evaluate.js'
 import type {SiteMeasurement} from './model.js'
 import {median, percentile, round, summarise} from './stats.js'
 
@@ -8,10 +8,11 @@ function rounded(value: number | null): number | null {
 
 function summariseSite(site: SiteMeasurement) {
   const applied = site.frames.filter((sample) => sample.applied)
-  const added = summarise(site.mainThread.map((sample) => sample.addedMs))
-  const script = summarise(site.mainThread.map((sample) => sample.scriptMs))
-  const storage = summarise(site.mainThread.flatMap((sample) => sample.storageReadMs ?? []))
-  const reapply = summarise(site.navigation.map((sample) => sample.scriptMs))
+  const costs = costSamples(site)
+  const added = summarise(costs.map((sample) => sample.addedMs))
+  const script = summarise(costs.flatMap((sample) => sample.scriptMs ?? []))
+  const storage = summarise(costs.flatMap((sample) => sample.storageReadMs ?? []))
+  const reapply = summarise(site.navigation.flatMap((sample) => sample.scriptMs ?? []))
   const reapplyDiff = summarise(site.navigation.map((sample) => sample.addedMs))
   return {
     siteKey: site.siteKey,
@@ -21,6 +22,10 @@ function summariseSite(site: SiteMeasurement) {
     status: site.status,
     loadAverage: site.loadAverage,
     probes: {total: site.probes, discriminating: site.discriminatingProbes},
+    notApplied: notAppliedLoads(site),
+    traceMissing:
+      site.mainThread.filter((sample) => sample.traceMissing).length +
+      site.navigation.filter((sample) => sample.traceMissing).length,
     extensionScriptMs: {n: script.n, p50: rounded(script.p50), p95: rounded(script.p95)},
     addedMainThreadMs: {n: added.n, p50: rounded(added.p50), p95: rounded(added.p95)},
     medianMainThreadMs: {
@@ -46,7 +51,7 @@ function summariseSite(site: SiteMeasurement) {
   }
 }
 
-export function buildSummary(sites: readonly SiteMeasurement[], label: string, predicates: readonly PredicateResult[]) {
+export function buildSummary(sites: readonly SiteMeasurement[], label: string, predicates: readonly Decision[]) {
   return {
     label,
     sites: sites.map(summariseSite),
