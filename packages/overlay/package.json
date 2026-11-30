@@ -11,6 +11,7 @@
     "directory": "packages/overlay"
   },
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/overlay.ts"
   },
