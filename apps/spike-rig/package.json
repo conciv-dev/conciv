@@ -21,6 +21,7 @@
   "dependencies": {
     "@blazediff/core": "catalog:",
     "@conciv/backend": "workspace:^",
+    "@conciv/backend-defaults": "workspace:^",
     "@conciv/backend-test-utils": "workspace:^",
     "@conciv/client": "workspace:^",
     "@conciv/grab": "workspace:^",
@@ -44,6 +45,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 33
+    "testBudget": 37
   }
 }

@@ -7,23 +7,41 @@ import {parseArgs} from 'node:util'
 import {z} from 'zod'
 import {checkRunLogs} from './check.js'
 import {liveEngines} from './live-engine.js'
+import {PathSegmentSchema} from './records.js'
 import {runVariant, type VariantPrompt} from './run-variant.js'
+import {DEFAULT_TURN_TIMEOUT_MS} from './session.js'
 
 const SMOKE_HOLD = 'H-01'
 
 export type SmokeIo = {out: (text: string) => void; err: (text: string) => void}
 
-export type SmokeArgs = {runDir: string; pin: string; prompts: string; captures?: string; grants: string[]}
+export type SmokeArgs = {
+  runDir: string
+  pin: string
+  prompts: string
+  captures?: string
+  turnTimeoutMs: number
+  grants: string[]
+}
 
 const PromptLineSchema = z.looseObject({
   promptId: z.string().min(1),
-  variantId: z.string().min(1),
+  variantId: PathSegmentSchema,
   turnIndex: z.number().int().min(1),
-  siteKey: z.string().min(1),
+  siteKey: PathSegmentSchema,
   text: z.string().min(1),
 })
 
 type SmokePrompt = z.infer<typeof PromptLineSchema>
+
+const TurnTimeoutSchema = z.coerce.number().int().min(1)
+
+function parseTurnTimeout(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_TURN_TIMEOUT_MS
+  const parsed = TurnTimeoutSchema.safeParse(value)
+  if (!parsed.success) throw new Error('smoke --turn-timeout-ms must be a whole number of milliseconds, at least 1')
+  return parsed.data
+}
 
 export function parseSmokeArgs(args: readonly string[]): SmokeArgs {
   const {values, positionals} = parseArgs({
@@ -34,25 +52,47 @@ export function parseSmokeArgs(args: readonly string[]): SmokeArgs {
       pin: {type: 'string'},
       prompts: {type: 'string'},
       captures: {type: 'string'},
+      'turn-timeout-ms': {type: 'string'},
       grant: {type: 'string', multiple: true},
     },
   })
   const [runDir, ...extra] = positionals
   if (runDir === undefined || extra.length > 0) throw new Error('smoke takes exactly one <runDir>')
-  if (values.pin === undefined || values.pin === '') throw new Error('smoke needs --pin <model>')
+  const pin = PathSegmentSchema.safeParse(values.pin)
+  if (!pin.success) throw new Error(`smoke needs --pin <model>: ${pin.error.issues[0]?.message ?? 'invalid'}`)
   if (values.prompts === undefined || values.prompts === '') throw new Error('smoke needs --prompts <smoke-v1.jsonl>')
   return {
     runDir: resolve(runDir),
-    pin: values.pin,
+    pin: pin.data,
     prompts: resolve(values.prompts),
     ...(values.captures === undefined ? {} : {captures: resolve(values.captures)}),
+    turnTimeoutMs: parseTurnTimeout(values['turn-timeout-ms']),
     grants: values.grant ?? [],
   }
 }
 
-async function readPrompts(path: string): Promise<SmokePrompt[]> {
-  const rows = (await readFile(path, 'utf8')).split('\n').filter((row) => row.trim() !== '')
-  return rows.map((row) => PromptLineSchema.parse(JSON.parse(row)))
+type PromptRead = {prompts: SmokePrompt[]; errors: string[]}
+
+function parsePromptRow(row: string, line: number): {prompt?: SmokePrompt; errors: string[]} {
+  try {
+    const parsed = PromptLineSchema.safeParse(JSON.parse(row))
+    if (parsed.success) return {prompt: parsed.data, errors: []}
+    return {errors: parsed.error.issues.map((issue) => `prompts:${line}: ${issue.path.join('.')}: ${issue.message}`)}
+  } catch {
+    return {errors: [`prompts:${line}: not JSON`]}
+  }
+}
+
+async function readPrompts(path: string): Promise<PromptRead> {
+  const rows = (await readFile(path, 'utf8'))
+    .split('\n')
+    .map((row, index) => ({row, line: index + 1}))
+    .filter(({row}) => row.trim() !== '')
+    .map(({row, line}) => parsePromptRow(row, line))
+  return {
+    prompts: rows.flatMap((row) => (row.prompt === undefined ? [] : [row.prompt])),
+    errors: rows.flatMap((row) => row.errors),
+  }
 }
 
 function groupByVariant(prompts: readonly SmokePrompt[]): Map<string, VariantPrompt[]> {
@@ -77,8 +117,13 @@ export async function runSmoke(args: SmokeArgs, io: SmokeIo): Promise<number> {
     io.out(`UNDECIDED: ${SMOKE_HOLD}\n`)
     return 2
   }
+  const read = await readPrompts(args.prompts)
+  if (read.errors.length > 0) {
+    for (const error of read.errors) io.err(`${error}\n`)
+    return 3
+  }
   const naplBin = requireNaplBin()
-  const variants = groupByVariant(await readPrompts(args.prompts))
+  const variants = groupByVariant(read.prompts)
   const workRoot = await mkdtemp(join(tmpdir(), 's01-smoke-'))
   for (const [variantId, prompts] of variants) {
     await runVariant({
@@ -91,6 +136,7 @@ export async function runSmoke(args: SmokeArgs, io: SmokeIo): Promise<number> {
       overlayPackageDir: overlayPackageDir(),
       naplBin,
       capturesDir: args.captures,
+      turnTimeoutMs: args.turnTimeoutMs,
       startEngine: liveEngines(),
     })
   }

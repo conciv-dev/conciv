@@ -8,6 +8,7 @@ export type RunDirShape = {
   turn?: (turn: TurnRecord) => unknown
   rebase?: (rebase: RebaseRecord & {siteKey: string}) => unknown
   startingSpec?: boolean
+  extraTurns?: (turn: TurnRecord) => unknown[]
 }
 
 function fixtureTurn(): TurnRecord {
@@ -30,7 +31,7 @@ export function writeRunDir(shape: RunDirShape = {}): string {
     mkdirSync(dirname(join(variantDir, overlay)), {recursive: true})
     writeFileSync(join(variantDir, overlay), 'export const overlay = {v: 1, ops: []}\n')
   }
-  const lines = [shape.turn?.(turn) ?? turn, shape.rebase?.(rebase) ?? rebase]
+  const lines = [shape.turn?.(turn) ?? turn, ...(shape.extraTurns?.(turn) ?? []), shape.rebase?.(rebase) ?? rebase]
   writeFileSync(
     join(runDir, turn.pin, `${turn.variantId}.jsonl`),
     `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`,

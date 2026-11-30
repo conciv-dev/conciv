@@ -8,7 +8,7 @@ const EXIT = {pass: 0, fail: 1, undecided: 2, refused: 3, error: 4} as const
 const USAGE = [
   'usage: node apps/spike-rig/src/s01/driver/main.ts check <runDir>',
   '       node apps/spike-rig/src/s01/driver/main.ts smoke <runDir> --pin <model> --prompts <smoke-v1.jsonl>',
-  '            [--captures <dir>] [--grant H-01]',
+  '            [--captures <dir>] [--turn-timeout-ms <ms>] [--grant H-01]',
   '',
 ].join('\n')
 

@@ -66,6 +66,10 @@ export function summariseTurn(observed: readonly ObservedToolCall[]): TurnSummar
   }
 }
 
-export function passesKeepPolicy(summary: TurnSummary): boolean {
+function passesKeepPolicy(summary: TurnSummary): boolean {
   return summary.overlayPreview.lastOk && summary.specRecord.firstCheckedAt !== null
+}
+
+export function claimsToKeep(summary: TurnSummary): AttributionClaim[] | undefined {
+  return passesKeepPolicy(summary) ? summary.keptClaims : undefined
 }

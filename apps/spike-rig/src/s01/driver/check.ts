@@ -67,6 +67,18 @@ function lineProblems(runDir: string, line: DriverLine, file: LogFile, runId: st
   ]
 }
 
+function duplicateTurns(parsed: readonly {where: string; line?: DriverLine | undefined}[]): string[] {
+  const seen = new Set<number>()
+  return parsed.flatMap(({where, line}) => {
+    if (line?.kind !== 'turn') return []
+    if (!seen.has(line.turnIndex)) {
+      seen.add(line.turnIndex)
+      return []
+    }
+    return [`${where}: turn ${line.turnIndex} is recorded twice`]
+  })
+}
+
 function checkFile(runDir: string, file: LogFile, runId: string): {lines: number; errors: string[]} {
   const rows = readFileSync(file.path, 'utf8')
     .split('\n')
@@ -78,6 +90,7 @@ function checkFile(runDir: string, file: LogFile, runId: string): {lines: number
     lines: rows.length,
     errors: [
       ...parsed.flatMap((entry) => entry.errors),
+      ...duplicateTurns(parsed),
       ...parsed.flatMap((entry) =>
         entry.line === undefined ? [] : lineProblems(runDir, entry.line, file, runId, entry.where),
       ),

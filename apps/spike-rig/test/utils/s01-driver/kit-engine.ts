@@ -1,7 +1,9 @@
 import {mkdir, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
-import type {Engine, EngineFixtures, TestLLM} from '@conciv/backend-test-utils'
-import type {StartRigEngine} from '../../../src/s01/driver/engine.js'
+import {TestLLM, type Engine, type EngineFixtures} from '@conciv/backend-test-utils'
+import {composeEngine, type StartRigEngine} from '../../../src/s01/driver/engine.js'
+
+type Gate = Awaited<ReturnType<Engine['gate']>>
 
 export type ScriptedTurn = {files?: Record<string, string>; replies: TestLLM.Reply[]}
 
@@ -35,13 +37,28 @@ export function kitEngines(
   conducted: Promise<void>[],
 ): KitEngines {
   const engines: Engine[] = []
-  const start: StartRigEngine = async ({directory, plugins}) => {
+  const start: StartRigEngine = async (rig) => {
     const turns = scripts[engines.length] ?? []
-    const engine = await createEngine({}, {directory, plugins})
+    const composed = composeEngine(rig)
+    const engine = await createEngine(composed.options, {directory: rig.directory, plugins: composed.plugins})
     engines.push(engine)
     await engine.reply(...turns.flatMap((turn) => turn.replies))
-    conducted.push(conduct(engine, directory, turns))
+    conducted.push(conduct(engine, rig.directory, turns))
     return {address: engine.address, stop: async () => undefined}
   }
   return {start, engines}
+}
+
+export type StalledEngines = {start: StartRigEngine; release: () => Promise<void>}
+
+export function stalledEngines(createEngine: EngineFixtures['createEngine']): StalledEngines {
+  const held: Gate[] = []
+  const start: StartRigEngine = async (rig) => {
+    const composed = composeEngine(rig)
+    const engine = await createEngine(composed.options, {directory: rig.directory, plugins: composed.plugins})
+    await engine.reply(TestLLM.text('never reached'))
+    held.push(await engine.gate())
+    return {address: engine.address, stop: async () => undefined}
+  }
+  return {start, release: async () => void (await Promise.all(held.map((gate) => gate.release())))}
 }

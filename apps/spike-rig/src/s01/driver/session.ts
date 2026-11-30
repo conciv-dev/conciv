@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {setTimeout as delay} from 'node:timers/promises'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {rpcStream} from '@conciv/client/chat'
 import {z} from 'zod'
@@ -13,9 +14,16 @@ export type ObservedUsage = {
   cacheWriteTokens?: number
 }
 
-export type TurnObservation = {toolCalls: ObservedToolCall[]; usage: ObservedUsage; error?: string}
+export type TurnObservation = {
+  toolCalls: ObservedToolCall[]
+  usage: ObservedUsage
+  error?: string
+  infrastructure?: true
+}
 
 export type RigSession = {id: string; send: (text: string) => Promise<TurnObservation>}
+
+export const DEFAULT_TURN_TIMEOUT_MS = 600000
 
 const EventSchema = z.looseObject({
   type: z.string(),
@@ -136,14 +144,18 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Promise<TurnObservation> {
+async function sendTurn(
+  rpc: EngineClient,
+  sessionId: string,
+  text: string,
+  abort: AbortController,
+): Promise<TurnObservation> {
   const runId = randomUUID()
   const before = (await rpc.sessions.get({sessionId})).usage
   const message: UserMessage = {id: `${runId}-user`, role: 'user', parts: [{type: 'text', content: text}]}
   const connection = rpcStream((_messages, _data, signal, input) =>
     streamed(rpc.chat.send({sessionId: input.threadId, runId: input.runId, messages: input.messages}, {signal})),
   )
-  const abort = new AbortController()
   const ended = await readRun(connection.connect([message], {}, abort.signal, {threadId: sessionId, runId})).catch(
     (error: unknown) => ({error: errorText(error)}),
   )
@@ -156,13 +168,42 @@ async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Pro
   }
 }
 
+function stalledTurn(timeoutMs: number): TurnObservation {
+  return {
+    toolCalls: [],
+    usage: {inputTokens: 0, outputTokens: 0},
+    error: `infrastructure: the turn did not end within ${timeoutMs} ms`,
+    infrastructure: true,
+  }
+}
+
+async function sendWithin(
+  rpc: EngineClient,
+  sessionId: string,
+  text: string,
+  timeoutMs: number,
+): Promise<TurnObservation> {
+  const abort = new AbortController()
+  const clock = new AbortController()
+  const expiry = delay(timeoutMs, undefined, {signal: clock.signal}).then(() => {
+    abort.abort()
+    return stalledTurn(timeoutMs)
+  })
+  try {
+    return await Promise.race([sendTurn(rpc, sessionId, text, abort), expiry])
+  } finally {
+    clock.abort()
+  }
+}
+
 export async function openRigSession(
   address: EngineAddress,
-  session: {pin: string; title: string},
+  session: {pin: string; title: string; turnTimeoutMs?: number},
 ): Promise<RigSession> {
   const rpc = makeRpcClient(address.apiBase, {token: address.token})
   const {sessionId} = await rpc.sessions.create()
   await rpc.sessions.rename({sessionId, title: session.title.slice(0, 120)})
   await rpc.sessions.model({sessionId, model: session.pin})
-  return {id: sessionId, send: (text) => sendTurn(rpc, sessionId, text)}
+  const timeoutMs = session.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS
+  return {id: sessionId, send: (text) => sendWithin(rpc, sessionId, text, timeoutMs)}
 }

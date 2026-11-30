@@ -1,6 +1,8 @@
-import {existsSync} from 'node:fs'
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {TestLLM} from '@conciv/backend-test-utils'
+import {CaptureSchema, type Capture} from '@conciv/grab/capture'
 import type {VariantPrompt} from '../../../src/s01/driver/run-variant.js'
 import type {ScriptedTurn} from './kit-engine.js'
 
@@ -100,4 +102,30 @@ export const REGENERATED_OVERLAY = overlay(BANNER, POPUP)
 
 export const REBASE_TURNS: ScriptedTurn[] = [
   {files: {'src/overlay.ts': REGENERATED_OVERLAY}, replies: [TestLLM.text('Regenerated.')]},
+]
+
+export const SHOP_CAPTURE: Capture = CaptureSchema.parse({
+  v: 1,
+  siteKey: SITE,
+  urlPath: '/',
+  title: 'Fixture shop',
+  viewport: {w: 1280, h: 800},
+  outline: '<main><div id="cookie-banner">We use cookies</div><nav>Menu</nav></main>',
+  redactions: [],
+})
+
+export function writeSiteCapture(capturesDir: string, capture: Capture): void {
+  const dir = join(capturesDir, capture.siteKey)
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(join(dir, 'capture.json'), JSON.stringify(capture))
+}
+
+export const PAGE_AWARE_TURNS: ScriptedTurn[] = [
+  {
+    files: {'variant.napl': spec('Hide the cookie banner.'), 'src/overlay.ts': overlay(BANNER)},
+    replies: [
+      TestLLM.toolCall('q1-page', 'page_query', {reason: 'find the cookie banner'}),
+      ...turnReplies('q1', [claim(5, 6)]),
+    ],
+  },
 ]

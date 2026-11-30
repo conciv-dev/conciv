@@ -5,7 +5,13 @@ const I10_TOOL_NAMES = ['spec_context', 'spec_record', 'overlay_preview', 'page_
 
 const MCP_PREFIX = /^mcp__[^_]+(?:_[^_]+)*__/u
 
-export const DriverRebaseRecordSchema = RebaseRecordSchema.extend({siteKey: z.string().min(1)})
+const PATH_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/u
+
+export const PathSegmentSchema = z
+  .string()
+  .regex(PATH_SEGMENT, 'must be one path segment of letters, digits and . _ : -')
+
+export const DriverRebaseRecordSchema = RebaseRecordSchema.extend({siteKey: PathSegmentSchema})
 
 export const DriverLineSchema = z.discriminatedUnion('kind', [TurnRecordSchema, DriverRebaseRecordSchema])
 
