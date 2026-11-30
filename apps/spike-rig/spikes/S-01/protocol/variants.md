@@ -81,6 +81,8 @@ The turn-log contract defines (d) per Variant with one Rebase record. A paired V
    It is PASS at 5 or more passes, FAIL when the passes plus the undecided Variants cannot reach 5 (two failing Variants
    are enough), and otherwise `UNDECIDED` with the union of the reasons. A pin with a Variant that did not run has no
    verdict: `UNDECIDED: variant held` (`exclusions.md`, section 6).
+   A Variant with no record for either Site counts as one that did not run, so it is held and reads `UNDECIDED`, never
+   `FAIL`, even when other Variants already fail.
 
 The report lists `n`, `u`, `e` and `r` for every Site and pin, so a reader can see how far each null score was from
 the 0.02 limit. `rebase-check.ts` applies items 3 to 6 to a measurements file
