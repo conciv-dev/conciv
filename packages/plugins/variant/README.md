@@ -1,28 +1,82 @@
-# @conciv/plugin-variant
+# @internal/plugin-variant
 
 ## Overview
 
-Variant mode: overlay preview, page query and the variant doctrine.
+Variant mode: overlay preview, page query and the variant doctrine. The package is private. Its engine part is
+`src/variant.ts`, a `Plugin.define` from `@conciv/backend-plugin-api/effect` exported as `.` and `./server`; its
+browser part is `src/plugin-experimental.tsx` (no UI yet: the panel is M-04 scope).
+
+## Interface
+
+- `defineVariantPlugin({capture?})` makes the engine plugin; the default export is `defineVariantPlugin()`.
+  `capture` is a `CaptureProvider`, `(request: {anchor?, reason, sessionId}) => Promise<Capture | undefined>`,
+  injected here because plugin options are JSON. `undefined` means the page declined. With no provider every
+  `page_query` is declined. The rig passes a provider that answers with a fixture or a corpus capture; the
+  panel-backed provider (with a Send card) is M-04 scope.
+- `DOCTRINE` and `DOCTRINE_VERSION` (`'v0'`) are exported from `.`. The S-01 turn log records the version.
+- Agent tools (direct, `codemode: false`): `overlay_preview` and `page_query`. `spec_context` and `spec_record` are
+  `@internal/plugin-napl`'s.
+- Plugin rpc `variant` (`src/rpc.ts`): method `keep` and event `preview`, which the engine publishes as
+  `rpc.variant.preview`. `keep` is never an agent tool. Its handler is M-04 scope: here it answers
+  `{outcome: 'refused', refusal: 'receipt-missing'}` to every valid input.
+- `./contracts/tools` holds the I-10 schemas (0.16-owned).
 
 ## Invariants
 
-- `src/variant.ts` is the engine part (`Plugin.define` from `@conciv/backend-plugin-api/effect`), exported as `.` and
-  `./server`; `tsdown` (`tsdown.config.ts`) emits its JavaScript and declarations.
-- `src/plugin-experimental.tsx` is the browser part (`Plugin.define` from `@conciv/frontend-plugin-api`), exported as
-  `./plugin-experimental`: `tsdown` emits its declarations and `vite build` (`vite.config.ts`, `experimental()`) the
-  CommonJS bundle the app loads.
-- Its UnoCSS sheet: `build:css` (`scripts/build-css.ts`, run first by `build`) writes `src/.generated/css.ts` from
-  `pluginSheetConfig` over `src`, and the browser part adds it with `ctx.add(Style, css)`.
-- `src/contracts/tools.ts` holds the I-10 `overlay_preview` and `page_query` schemas and the `variant.keep` schemas
-  (a plugin RPC, never an agent tool), exported as `./contracts/tools`; its fixtures are in `test/fixtures/i-10`.
-- The package is private (`@internal/plugin-variant`); the generator's published-package registrations are not used.
+- A workspace is in Variant mode when `variant.napl` exists at the engine's directory (`ctx.location.directory`). It
+  is read once, when the plugin loads. Outside Variant mode the plugin registers nothing and hooks nothing.
+- In Variant mode the plugin:
+  - registers `overlay_preview` and `page_query`, the `variant` rpc, and the `session.context` hook;
+  - removes every page tool from the tool registry (`isPageTool`: `options.permission` is `page`, or
+    `options.namespace` is `page` or starts with `page.`) and the skill `page`, through `tool.transform` and
+    `skill.transform`. Removing them from the registry takes them out of the code-mode catalogue and out of reach of a
+    call, whether or not a tab is open: the page plugin allows its tools per session when a tab opens, and that allow
+    does not bring back a tool that is not registered. A `session.context` hook alone could not do it, because code
+    mode tools are not in the request's tool list;
+  - adds the doctrine to `system` on every model request.
+- The plugin must be listed after the page plugin. Transforms replay in registration order, so a page plugin that
+  loads later registers its tools again. The `session.context` hook looks at the registry first and fails the turn,
+  before any model request, with `variant: <n> page tools are still registered (<id>); list the variant plugin after
+  the page plugin`.
+- The page plugin has a built-in tool `page_query` (the DOM query). In Variant mode that one is removed and this
+  package's `page_query` takes its name, as I-10 names it. Everything else the page plugin registers is gone.
+- The tool list a Variant session offers, with the page plugin and the napl plugin loaded (pinned in
+  `test/it/variant-session.it.test.ts`; the real page plugin with a tab open gives the same list):
+  `discover_tools`, `execute_typescript`, `overlay_preview`, `page_query`, `skill`, `spec_context`, `spec_record`. No
+  tool name contains `keep`.
+- `overlay_preview` reads `src/overlay.ts` and calls `compileOverlaySource` (`@internal/overlay/compile`). It returns
+  `{ok: true, overlayHash, a11yWarnings, sensitiveWarnings}` or `{ok: false, errors: [{path, message}]}` with the
+  compile errors as they are. A missing file is one error with the path `src/overlay.ts`. On success it publishes
+  `rpc.variant.preview` with `{overlay, warnings: {a11y, sensitive}}`; on failure it publishes nothing. `attribution`
+  is validated by the I-10 schema and has no other use in v0.
+- The guard's capture is the last one `page_query` returned in this engine. Without one, guard v0 does nothing, as
+  `compileOverlaySource` documents.
+- `page_query` hands the provider `{anchor?, reason, sessionId}`, validates what comes back with `CaptureSchema` and
+  fails with `page_query: the capture provider returned an invalid capture` when it does not parse. A provider that
+  throws fails the call with its message.
+- Every tool takes its I-10 schema as its input, so the engine refuses a violating input before the handler runs.
+- The doctrine is one string in `src/doctrine.ts` and its first line carries `DOCTRINE_VERSION`. Any change to its
+  text is a new version. `test/unit/doctrine.unit.test.ts` pins that it names every op kind and `setAttr` name of
+  `@internal/overlay`.
+- Load the plugin as an object (`start.plugins`, `createBackend`'s `plugins`) in a Vite-based loader, as the rig does.
+  Loading it by name through plain Node does not work yet: `dist/variant.js` imports `@internal/overlay/compile`,
+  which is TypeScript source with `.js` specifiers, and `@internal/overlay` is a `dependencies` entry of this package
+  rather than an inlined `devDependencies` one.
 
 ## Side Effects
 
-- `build` script (`package.json`): writes dist/ and `src/.generated/css.ts`
+- `build` script (`package.json`): writes dist/ and `src/.generated/css.ts`.
+- `overlay_preview` reads `src/overlay.ts` in the engine's directory. Nothing in this package writes a file.
 
 ## Verification
 
-- Typecheck and lint: `pnpm turbo run typecheck --filter=@conciv/plugin-variant` at the repo root (turbo runs the builds it
-  needs first, `build:css` included, which writes `src/.generated/css.ts`), then `pnpm lint`.
-- Tests: `pnpm turbo run test --filter=@internal/plugin-variant` runs the contract tests in `test/unit`.
+- `turbo run test --filter=@internal/plugin-variant` (builds first), `turbo run typecheck --filter=@internal/plugin-variant`,
+  then `pnpm lint` and `pnpm format` at the repo root. The suite needs no napl binary: the napl plugin is loaded for
+  its two spec tools, and none of them is called.
+- `test/it/variant-session.it.test.ts` drives a real engine with the scripted model: the tool list, the doctrine, the
+  page tools and skill that are gone, a plain workspace that is untouched, and the fail-closed order check.
+  `test/it/variant-tools.it.test.ts` drives `overlay_preview`, `page_query` and `variant.keep` the way the agent and
+  the panel reach them. `test/unit` holds the doctrine and the page-tool predicate. The page plugin is stood in for by
+  `test/utils/page-stand-in.ts`, which registers tools with the same namespace, permission and skill shape; the real
+  one is not a dependency of this package.
+- The contract schemas keep their own fixtures and test (`test/fixtures/i-10`, `test/unit/tools.unit.test.ts`).
