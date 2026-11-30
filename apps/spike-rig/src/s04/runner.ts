@@ -25,7 +25,7 @@ import {
   readHeadState,
   readStatus,
 } from './napl-reads.js'
-import {REFUSAL_OUTCOMES, type DiscardRecord, type StepRecord} from './records.js'
+import type {DiscardRecord, StepRecord} from './records.js'
 import type {StoredEntry} from './stored-attribution.js'
 
 const exec = promisify(execFile)
@@ -120,10 +120,6 @@ function sameList(left: readonly number[], right: readonly number[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
-function isRefusal(outcome: string | null): boolean {
-  return outcome !== null && REFUSAL_OUTCOMES.includes(outcome)
-}
-
 export function applyAmendment(items: readonly Item[], amendment: Amendment): Item[] {
   if (amendment.kind === 'insert' && amendment.item !== null) {
     return [...items.slice(0, amendment.index), amendment.item, ...items.slice(amendment.index)]
@@ -157,7 +153,7 @@ async function probeStep(napl: NaplDriver, expected: readonly number[]): Promise
 }
 
 type Submission = {
-  natural: NaplResult | null
+  droppedClaimProbe: NaplResult | null
   checked: NaplResult
   staged: NaplResult | null
   committed: NaplResult | null
@@ -173,7 +169,7 @@ async function submitStep(
   probeMatches: boolean,
   message: string,
 ): Promise<Submission> {
-  const natural =
+  const droppedClaimProbe =
     amendment.kind === 'delete' ? await napl.add({module: MODULE, attribution: truth.map(toClaim), check: true}) : null
   const affirm = amendment.kind !== 'insert' && probeMatches
   const affirmed = amendment.kind === 'delete' ? anchor : truth[amendment.index]
@@ -181,7 +177,7 @@ async function submitStep(
   const checked = await napl.add({module: MODULE, attribution: claims, check: true})
   const staged = checked.exitCode === 0 ? await napl.add({module: MODULE, attribution: claims, check: false}) : null
   const committed = staged !== null && staged.exitCode === 0 ? await napl.commit({message}) : null
-  return {natural, checked, staged, committed, claims, affirm}
+  return {droppedClaimProbe, checked, staged, committed, claims, affirm}
 }
 
 function describeFailure(submission: Submission): string | null {
@@ -268,11 +264,6 @@ function stepOutcomes(submission: Submission): StepRecord['outcomes'] {
   }
 }
 
-function countRefusals(outcomes: StepRecord['outcomes'], probe: Probe, natural: NaplResult | null): number {
-  const refused = [outcomes.check, outcomes.stage, outcomes.commit].filter(isRefusal).length
-  return refused + (probe.matches ? 0 : 1) + (natural !== null && natural.exitCode !== 0 ? 1 : 0)
-}
-
 function summariseSections(total: number, sections: ReturnType<typeof sectionMatches>): StepRecord['sections'] {
   return {
     total,
@@ -319,9 +310,8 @@ async function amendOnce(
     supplied: submission.affirm ? 'affirmations' : 'complete-map',
     suppliedEntries: submission.claims.length,
     carriedByNapl: truth.length - submission.claims.length,
-    natural: toNatural(submission.natural),
+    droppedClaimProbe: toProbe(submission.droppedClaimProbe),
     outcomes,
-    refusals: countRefusals(outcomes, probe, submission.natural),
     headMoved: done.headAfter !== null && done.headAfter !== live.head,
     tsc: await typecheck(plan),
     sections: summariseSections(truth.length, sections),
@@ -333,8 +323,8 @@ async function amendOnce(
   return {record, live: {items: after, prompt, overlay, head: done.headAfter ?? live.head, origin, order}}
 }
 
-function toNatural(natural: NaplResult | null): StepRecord['natural'] {
-  return natural === null ? null : {outcome: natural.naplOutcome ?? null, exitCode: natural.exitCode}
+function toProbe(result: NaplResult | null): StepRecord['droppedClaimProbe'] {
+  return result === null ? null : {outcome: result.naplOutcome ?? null, exitCode: result.exitCode}
 }
 
 type Mutation = {name: string; prompt: string; overlay: string}

@@ -1,6 +1,10 @@
 import {z} from 'zod'
 
-export const REFUSAL_OUTCOMES = ['mapping-integrity', 'invalid-candidate']
+const REFUSAL_OUTCOMES = ['mapping-integrity', 'invalid-candidate']
+
+export function isRefusal(outcome: string | null): boolean {
+  return outcome !== null && REFUSAL_OUTCOMES.includes(outcome)
+}
 
 export const StepRecordSchema = z.strictObject({
   workspace: z.number().int(),
@@ -19,9 +23,8 @@ export const StepRecordSchema = z.strictObject({
   supplied: z.enum(['complete-map', 'affirmations']),
   suppliedEntries: z.number().int(),
   carriedByNapl: z.number().int(),
-  natural: z.strictObject({outcome: z.string().nullable(), exitCode: z.number().int()}).nullable(),
+  droppedClaimProbe: z.strictObject({outcome: z.string().nullable(), exitCode: z.number().int()}).nullable(),
   outcomes: z.strictObject({check: z.string().nullable(), stage: z.string().nullable(), commit: z.string().nullable()}),
-  refusals: z.number().int(),
   headMoved: z.boolean(),
   tsc: z.strictObject({exitCode: z.number().int(), output: z.string()}),
   sections: z.strictObject({

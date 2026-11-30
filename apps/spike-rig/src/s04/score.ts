@@ -1,5 +1,5 @@
 import {DISCARD_CASES} from './model.js'
-import type {DiscardRecord, StepRecord} from './records.js'
+import {isRefusal, type DiscardRecord, type StepRecord} from './records.js'
 
 export type PredicateResult = {id: string; value: number | null; threshold: number; pass: boolean | 'UNDECIDED'}
 
@@ -17,8 +17,15 @@ function shareAtLeast(id: string, value: number | null, threshold: number): Pred
   return {id, value, threshold, pass: value === null ? 'UNDECIDED' : value >= threshold}
 }
 
+export function acceptedFormRefusals(step: StepRecord): number {
+  const refused = [step.outcomes.check, step.outcomes.stage, step.outcomes.commit].filter(isRefusal).length
+  const mismatch = step.probe.matches ? 0 : 1
+  const failedUnrefused = step.error !== null && refused === 0 ? 1 : 0
+  return refused + mismatch + failedUnrefused
+}
+
 export function scoreRun(steps: readonly StepRecord[], discards: readonly DiscardRecord[]): PredicateResult[] {
-  const refusals = sum(steps.map((step) => step.refusals + (step.error === null ? 0 : 1)))
+  const refusals = sum(steps.map(acceptedFormRefusals))
   const untouchedTotal = sum(steps.map((step) => step.untouched.total))
   const untouchedMapped = sum(steps.map((step) => step.untouched.mapped))
   const sectionTotal = sum(steps.map((step) => step.sections.total + step.sections.stray))
@@ -43,7 +50,9 @@ export function decideExit(predicates: readonly PredicateResult[]): 'pass' | 'fa
 export type RunSummary = {
   steps: number
   discards: number
-  deletionsRefusedAsWholeMaps: number
+  droppedClaimProbeRefused: number
+  droppedClaimProbeRun: number
+  reanchoredDeletions: number
   anchorCopiesMax: number
   affirmationRequests: number
   probeMismatches: number
@@ -62,7 +71,11 @@ export function summarise(steps: readonly StepRecord[], discards: readonly Disca
   return {
     steps: steps.length,
     discards: discards.length,
-    deletionsRefusedAsWholeMaps: steps.filter((step) => step.natural !== null && step.natural.exitCode !== 0).length,
+    droppedClaimProbeRefused: steps.filter(
+      (step) => step.droppedClaimProbe !== null && step.droppedClaimProbe.exitCode !== 0,
+    ).length,
+    droppedClaimProbeRun: steps.filter((step) => step.droppedClaimProbe !== null).length,
+    reanchoredDeletions: steps.filter((step) => step.kind === 'delete' && step.supplied === 'affirmations').length,
     anchorCopiesMax: Math.max(0, ...steps.map((step) => step.sections.anchorCopies)),
     affirmationRequests: steps.filter((step) => step.probe.outcome === 'invalid-candidate' && step.probe.matches)
       .length,

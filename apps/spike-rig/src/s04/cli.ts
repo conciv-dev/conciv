@@ -81,7 +81,7 @@ function notesFor(steps: readonly StepRecord[], discards: readonly DiscardRecord
     `affirmation requests answered as expected: ${s.affirmationRequests}; probe mismatches: ${s.probeMismatches}.`,
     `restore alone left both files byte-equal in ${s.restoreAloneByteEqual} of ${s.discards}; cat-file fallback used in ${s.fallbackUsed}, byte-equal after fallback in ${s.fallbackByteEqual}.`,
     `untouched op lines ${s.untouchedTotal}: blame ok ${s.untouchedBlameOk}, attribution ok ${s.untouchedAttributionOk}.`,
-    `valid deletions refused: ${s.deletionsRefusedAsWholeMaps} (napl accepts a complete map only with as many entries as the recorded map, or one entry per listed claim, so the correct map with the deleted claim dropped is refused with invalid-candidate; each deletion was then completed by re-anchoring the dead claim to the intro sentence, anchor copies at most ${s.anchorCopiesMax}).`,
+    `P1 counts refusals of the accepted input forms only (one entry per listed claim, or a complete map as long as the record). Deletions retired by a one-entry re-anchor: ${s.reanchoredDeletions}, anchor copies at most ${s.anchorCopiesMax}. Probe, not counted in P1: the dropped-claim map (the record shrunk by the deleted claim) was run on ${s.droppedClaimProbeRun} delete steps and refused on ${s.droppedClaimProbeRefused}.`,
     `attribution supplied as complete map in ${s.suppliedCompleteMap} steps and as affirmations only in ${s.suppliedAffirmations}; napl carried ${s.carriedByNaplEntries} entries itself.`,
   ].join(' ')
 }
@@ -164,15 +164,20 @@ function report(runDir: string, collected: Collected, predicates: PredicateResul
   return validation.ok ? 0 : 1
 }
 
+function flagValue(args: readonly string[], flag: string): string | undefined {
+  const index = args.indexOf(flag)
+  return index < 0 ? undefined : args[index + 1]
+}
+
 export async function runS04(args: readonly string[]): Promise<number> {
-  const runsDir = args[args.indexOf('--runs-dir') + 1]
-  if (args.indexOf('--runs-dir') < 0 || runsDir === undefined) {
-    process.stderr.write('usage: s04 --runs-dir <dir>\n')
+  const runsDir = flagValue(args, '--runs-dir')
+  if (runsDir === undefined) {
+    process.stderr.write('usage: s04 --runs-dir <dir> [--run-tag <tag>]\n')
     return 2
   }
   const bin = requireBin(process.env)
   const startedAt = new Date()
-  const runId = `${stamp(startedAt)}-0.25`
+  const runId = `${stamp(startedAt)}-${flagValue(args, '--run-tag') ?? '0.25'}`
   const runDir = join(resolve(runsDir), runId)
   await mkdir(runDir, {recursive: true})
   const collected = await collect(bin, runDir)
