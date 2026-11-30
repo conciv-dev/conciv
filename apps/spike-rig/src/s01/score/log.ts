@@ -1,5 +1,5 @@
 import {existsSync, readdirSync, readFileSync} from 'node:fs'
-import {basename, join} from 'node:path'
+import {basename, join, normalize, sep} from 'node:path'
 import type {TurnRecord} from '../turn-log.js'
 import {ScoredLineSchema, type ScoredLine, type ScoredRebase} from './records.js'
 import {summaryProblems} from './summary-check.js'
@@ -37,6 +37,23 @@ function parseLine(text: string, where: string): {line?: ScoredLine; error?: str
   }
 }
 
+const RESERVED = 'score'
+
+function captureProblems(line: ScoredLine, where: string): string[] {
+  if (line.kind !== 'rebase') return []
+  const prefix = `${join('captures', line.siteKey)}${sep}`
+  const clean = basename(line.siteKey) === line.siteKey && line.siteKey !== '..'
+  return clean && normalize(line.capturePath).startsWith(prefix)
+    ? []
+    : [`${where}: capturePath ${line.capturePath} is not under captures/${line.siteKey}/`]
+}
+
+function reservedErrors(file: LogFile): string[] {
+  return file.pin === RESERVED || file.variantId === RESERVED
+    ? [`${file.pin}/${file.variantId}.jsonl: a pin or Variant named ${RESERVED} is refused`]
+    : []
+}
+
 function recordProblems(line: ScoredLine, file: LogFile, runId: string, where: string): string[] {
   return [
     ...(line.pin === file.pin ? [] : [`${where}: pin ${line.pin} is not the directory ${file.pin}`]),
@@ -44,6 +61,7 @@ function recordProblems(line: ScoredLine, file: LogFile, runId: string, where: s
       ? []
       : [`${where}: variantId ${line.variantId} is not the file ${file.variantId}`]),
     ...(line.runId === runId ? [] : [`${where}: runId ${line.runId} is not the run directory ${runId}`]),
+    ...captureProblems(line, where),
     ...(line.kind === 'turn' ? summaryProblems(line).map((problem) => `${where}: ${problem}`) : []),
   ]
 }
@@ -118,6 +136,7 @@ export function readRunLog(runDir: string): LogRead {
   const read = files.map((file) => readFileLines(file, runId))
   const lines = read.flatMap((entry) => entry.lines)
   const errors = [
+    ...files.flatMap((file) => reservedErrors(file)),
     ...read.flatMap((entry) => entry.errors),
     ...duplicateErrors(lines),
     ...files.flatMap((file) => startingSpecErrors(runDir, file)),

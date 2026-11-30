@@ -2,6 +2,7 @@ import {existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync} f
 import {join, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import type {Decision} from './bounds.js'
+import {clearVerdicts, RESULT_FILE, SCORE_DIR} from './clear.js'
 import {selectExit} from './exit.js'
 import {packetItems, planPin, type PinPlan} from './items.js'
 import {linkageOutcome, type LinkageCheck} from './linkage.js'
@@ -24,8 +25,6 @@ export type ScoreArgs = {
 
 export type ScoreOutcome = {code: 0 | 1 | 2 | 3 | 4; text: string}
 
-const SCORE_DIR = 'score'
-const RESULT_FILE = 'result.json'
 const STAGING_PREFIX = '.score-staging-'
 
 function write(path: string, value: unknown): void {
@@ -163,11 +162,6 @@ function refused(errors: readonly string[], checks: readonly LinkageCheck[]): Sc
 function undecided(errors: readonly string[]): Scored {
   const text = `verdict: UNDECIDED: ${errors.join('; ')}`
   return {kind: 'stopped', file: 'undecided.json', body: {errors}, outcome: {code: 2, text}}
-}
-
-function clearVerdicts(runDir: string): void {
-  rmSync(join(runDir, SCORE_DIR), {recursive: true, force: true})
-  rmSync(join(runDir, RESULT_FILE), {force: true})
 }
 
 function markError(runDir: string, message: string): void {

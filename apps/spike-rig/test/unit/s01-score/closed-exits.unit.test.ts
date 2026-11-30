@@ -1,7 +1,17 @@
-import {appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, test} from 'vitest'
 import {
+  filesReadingPass,
   hasScoreFile,
   listScoreDir,
   listStaging,
@@ -23,7 +33,7 @@ import {
   SLOW,
 } from '../../utils/s01-score/closed-exit-fixtures.js'
 import {rateAll} from '../../utils/s01-score/rate.js'
-import {makeRun, PIN_CHEAP, type RunFixture} from '../../utils/s01-score/run-fixture.js'
+import {makeRun, PIN_CHEAP, PIN_DEAR, type RunFixture} from '../../utils/s01-score/run-fixture.js'
 import {readPass, readScore} from '../../utils/s01-score/score-run.js'
 
 describe('the S-01 scorer command', () => {
@@ -183,7 +193,9 @@ describe('the S-01 scorer command', () => {
       'a siteKey that is no Site of the Variant',
       (fixture) =>
         rewriteRebases(fixture, (row) =>
-          row.replace(`"siteKey":"${readFirstVariant(fixture).sites[0]}"`, '"siteKey":"elsewhere.example"'),
+          row
+            .replace(`"siteKey":"${readFirstVariant(fixture).sites[0]}"`, '"siteKey":"elsewhere.example"')
+            .replace(`captures/${readFirstVariant(fixture).sites[0]}/`, 'captures/elsewhere.example/'),
         ),
       1,
       'is no Site of v1',
@@ -232,4 +244,78 @@ describe('the S-01 scorer command', () => {
       expect(pin?.turns).toEqual({total: 60, recorded, infra, missing})
     },
   )
+  test.skipIf(process.getuid?.() === 0).for<[string, (fixture: RunFixture) => string[], number]>([
+    [
+      'an unwritable score directory',
+      (fixture) => {
+        chmodSync(join(fixture.runDir, 'score'), 0o555)
+        return mainArgs(fixture)
+      },
+      4,
+    ],
+    ['an extra positional', (fixture) => [...mainArgs(fixture), 'extra'], 4],
+  ])('and leaves no PASS-reading file after a PASS run and then %s', SLOW, ([, rerun, code]) => {
+    const fixture = makePassingRun()
+    expect(runMain(mainArgs(fixture)).status).toBe(0)
+    expect(filesReadingPass(fixture)).not.toEqual([])
+    const args = rerun(fixture)
+    try {
+      expect(runMain(args).status).toBe(code)
+      expect(filesReadingPass(fixture)).toEqual([])
+    } finally {
+      if (existsSync(join(fixture.runDir, 'score'))) chmodSync(join(fixture.runDir, 'score'), 0o755)
+    }
+  })
+
+  test('and refuses a pin directory named score and never removes its log', () => {
+    const fixture = makeRun({corpus: false})
+    mkdirSync(join(fixture.runDir, 'score'))
+    const log = join(fixture.runDir, 'score', 'v1.jsonl')
+    writeFileSync(log, readFileSync(join(fixture.runDir, PIN_CHEAP, 'v1.jsonl'), 'utf8'))
+    const run = runMain([fixture.runDir, '--cheapest-first', PIN_CHEAP])
+    expect(run.status).toBe(3)
+    expect(run.stderr).toContain('named score is refused')
+    expect(existsSync(log)).toBe(true)
+  })
+
+  test('and refuses a Variant named score', () => {
+    const fixture = makeRun({corpus: false})
+    writeFileSync(join(fixture.runDir, PIN_CHEAP, 'score.jsonl'), '')
+    const run = runMain([fixture.runDir, '--cheapest-first', PIN_CHEAP])
+    expect(run.status).toBe(3)
+    expect(existsSync(join(fixture.runDir, PIN_CHEAP, 'score.jsonl'))).toBe(true)
+  })
+
+  test('and refuses a Rebase record whose capturePath names another Site', () => {
+    const fixture = makeRun({rebase: planFirstVariant})
+    rewriteRebases(fixture, (row) =>
+      row.replace(`"capturePath":"captures/${readFirstVariant(fixture).sites[0]}/`, '"capturePath":"captures/npr.org/'),
+    )
+    const run = runMain(mainArgs(fixture))
+    expect(run.status).toBe(3)
+    expect(run.stderr).toContain('capturePath')
+    expect(resultExit(fixture)).toBeUndefined()
+  })
+
+  test('and refuses an empty siteKey whose capturePath agrees with it', () => {
+    const fixture = makeRun({rebase: planFirstVariant})
+    rewriteRebases(fixture, (row) =>
+      row.replace(SITE_KEY, '"siteKey":"",').replace(/"capturePath":"captures\/[^/]*\//, '"capturePath":"captures//'),
+    )
+    const run = runMain(mainArgs(fixture))
+    expect(run.status).toBe(3)
+    expect(run.stderr).toContain('siteKey')
+  })
+
+  test.for<[string, string, string]>([
+    ['the first Variant of the first pin', PIN_CHEAP, 'v1'],
+    ['the last Variant of the first pin', PIN_CHEAP, 'v6'],
+    ['a Variant of the second pin', PIN_DEAR, 'v3'],
+  ])('and refuses a missing turn-00 starting Spec on %s', ([, pin, variantId]) => {
+    const fixture = makeRun({pins: [PIN_CHEAP, PIN_DEAR]})
+    rmSync(join(fixture.runDir, pin, variantId, 'turn-00'), {recursive: true})
+    const run = runMain([fixture.runDir, '--cheapest-first', PIN_CHEAP])
+    expect(run.status).toBe(3)
+    expect(run.stderr).toContain(`${pin}/${variantId}/turn-00`)
+  })
 })
