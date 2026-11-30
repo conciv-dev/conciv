@@ -1,5 +1,8 @@
 import {describe, expect, test as baseTest} from 'vitest'
 import {page} from 'vitest/browser'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import {createFakeEngine} from '@internal/test-utils'
+import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
 import {createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -60,6 +63,47 @@ describe('the host page drives the widget through its handle', () => {
     await expect.element(launcher).not.toBeInTheDocument()
     await handle.mount(element)
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+  })
+})
+
+describe('a page conciv builds itself binds the widget to an engine it holds', () => {
+  const test = baseTest.extend<{element: HTMLElement; handles: ConcivHandle[]}>({
+    element: async ({task: _task}, use) => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      await use(element)
+      element.remove()
+    },
+    handles: async ({task: _task}, use) => {
+      const handles: ConcivHandle[] = []
+      await use(handles)
+      for (const handle of handles) handle.unmount()
+    },
+  })
+
+  test('the widget opens on the screen the engine ref names and talks to that engine, and a look-alike value the ref did not make is refused', async ({
+    element,
+    handles,
+  }) => {
+    const engine = createFakeEngine({sessions: [{id: 'ses_held', title: 'Held session'}]})
+    const ref = OpaqueEngineRef.createInstance('v1', {
+      apiBase: engine.apiBase,
+      connection: engine.connection,
+      history: createMemoryHistory({initialEntries: ['/panel/ses_held?open=true']}),
+    })
+    const handle = createConciv({engine: ref})
+    handles.push(handle)
+
+    await handle.mount(element)
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await expect.element(page.getByLabelText('Held session, session options')).toBeVisible()
+
+    const lookAlike = createConciv({engine: {$$type: '@conciv/EngineRef'}})
+    handles.push(lookAlike)
+    await expect(lookAlike.mount(element)).rejects.toMatchObject({
+      message: "Invalid opaque type instance, got version undefined, expected 'v1'",
+    })
+    engine.dispose()
   })
 })
 

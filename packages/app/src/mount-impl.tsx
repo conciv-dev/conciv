@@ -8,11 +8,14 @@ import {
   WIDGET_LAYER,
   createBrowserEngine,
   openBrowserDraftStore,
+  type BrowserEngine,
   type Platform,
+  type PlatformEngine,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
-import {builtins} from './builtins.js'
+import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
+import {builtins, drivenBuiltins} from './builtins.js'
 
 declare global {
   interface Window {
@@ -136,6 +139,28 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
+type BoundRef = (typeof OpaqueEngineRef)['TInternal']
+
+function initialEngine(init: ConcivInit, ref: BoundRef | undefined): BrowserEngine {
+  if (ref === undefined)
+    return createBrowserEngine({
+      apiBase: initialApiBase(init),
+      tokenSource: init.engineToken,
+      timings: init.timings?.engine,
+    })
+  const bound: PlatformEngine = {kind: 'bound', apiBase: ref.apiBase, connection: ref.connection}
+  return {engine: () => bound, connect: () => undefined, dispose: () => undefined}
+}
+
+function initialNavigation(
+  ref: BoundRef | undefined,
+  servers: boolean,
+  settings: ConcivSettingsInit,
+): Platform['navigation'] {
+  if (ref?.history !== undefined) return {history: ref.history}
+  return servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab'
+}
+
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
@@ -146,21 +171,18 @@ export function mountImpl(
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const engine = createBrowserEngine({
-    apiBase: initialApiBase(init),
-    tokenSource: init.engineToken,
-    timings: init.timings?.engine,
-  })
+  const ref = init.engine === undefined ? undefined : OpaqueEngineRef.toInternal(init.engine)
+  const engine = initialEngine(init, ref)
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
+    navigation: initialNavigation(ref, servers, settings),
     root: shadow.root,
     settings,
     plugins: init.plugins,
-    builtins,
+    builtins: ref?.drive === true ? drivenBuiltins : builtins,
     grabProvider: init.grabProvider,
     onInteractive: interactive.resolve,
     timings: init.timings,

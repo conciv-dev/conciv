@@ -2166,6 +2166,9 @@ importers:
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../plugins/terminal
+      '@internal/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

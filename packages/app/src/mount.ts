@@ -21,6 +21,7 @@ export type ConcivInit = {
     queryRetryDelayMs?: number
   }
   logLevel?: LogLevel
+  engine?: {readonly $$type: '@conciv/EngineRef'}
 }
 
 export type ConcivHandle = {

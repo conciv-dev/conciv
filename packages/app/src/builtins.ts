@@ -19,21 +19,24 @@ function staticEntry({id, plugin: {setup, ...declarations}}: Builtin): Entry {
 
 const DRIVE = 'conciv.simulation.ui'
 
-const driveEntries: readonly Entry[] =
-  process.env.NODE_ENV === 'production'
-    ? []
-    : compose({[DRIVE]: {windowEntry: () => import('@internal/frontend-defaults/drive')}})
+const drive: readonly Entry[] = compose({[DRIVE]: {windowEntry: () => import('@internal/frontend-defaults/drive')}})
 
 const plugins: readonly Builtin[] = [...terminalBuiltins, ...pageBuiltins]
 
-export const builtins: BuiltinPlugins = {
-  entries: [...plugins.map(staticEntry), ...driveEntries],
-  serverBuiltins: [
-    ...plugins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
-    ...driveEntries.map((entry) => entry.id),
-  ],
-  toolGroups: plugins.flatMap((plugin) => (plugin.toolGroup ? [{...plugin.toolGroup, plugin: plugin.id}] : [])),
+function withDrive(driveEntries: readonly Entry[]): BuiltinPlugins {
+  return {
+    entries: [...plugins.map(staticEntry), ...driveEntries],
+    serverBuiltins: [
+      ...plugins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
+      ...driveEntries.map((entry) => entry.id),
+    ],
+    toolGroups: plugins.flatMap((plugin) => (plugin.toolGroup ? [{...plugin.toolGroup, plugin: plugin.id}] : [])),
+  }
 }
+
+export const builtins: BuiltinPlugins = withDrive(process.env.NODE_ENV === 'production' ? [] : drive)
+
+export const drivenBuiltins: BuiltinPlugins = withDrive(drive)
 
 if (import.meta.hot)
   import.meta.hot.accept('@internal/plugin-terminal/builtins', (module) => {
