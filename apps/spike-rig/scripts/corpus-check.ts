@@ -5,10 +5,10 @@ import {parseArgs} from 'node:util'
 import {fileURLToPath} from 'node:url'
 import {z} from 'zod'
 
-const HERE = fileURLToPath(new URL('.', import.meta.url))
-const DEFAULT_CORPUS = join(HERE, 'corpus', 'prompts-v1.jsonl')
-const DEFAULT_VARIANTS = join(HERE, 'variants-v1.json')
-const ROSTER = join(HERE, '..', '..', '_roster', 'sites-v1.json')
+const PROTOCOL = fileURLToPath(new URL('../spikes/S-01/protocol/', import.meta.url))
+const DEFAULT_CORPUS = join(PROTOCOL, 'corpus', 'prompts-v1.jsonl')
+const DEFAULT_VARIANTS = join(PROTOCOL, 'variants-v1.json')
+const ROSTER = fileURLToPath(new URL('../spikes/_roster/sites-v1.json', import.meta.url))
 
 const CORPUS_SIZE = 60
 const BLOCK_SIZE = 5
