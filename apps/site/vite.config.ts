@@ -45,7 +45,7 @@ export default defineConfig(({mode}) => ({
       },
     }),
     react(),
-    conciv({widget: false}),
+    conciv(),
     concivTest(),
     sentryTanstackStart({org: 'conciv', project: 'site', authToken: process.env.SENTRY_AUTH_TOKEN, telemetry: false}),
   ],
