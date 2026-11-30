@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^\\d{8}T\\d{4}Z-.+$"
+    },
+    "exit": {
+      "type": "string",
+      "enum": ["pass", "fail", "UNDECIDED"]
+    },
+    "notes": {
+      "type": "string"
+    },
+    "spike": {
+      "type": "string",
+      "const": "S-01"
+    },
+    "pin": {
+      "type": "string",
+      "minLength": 1
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "turnsPerVariant": {
+          "type": "number",
+          "const": 10
+        },
+        "variantsPerPin": {
+          "type": "number",
+          "const": 6
+        },
+        "sites": {
+          "type": "number",
+          "const": 12
+        },
+        "firstCheckedAtMax": {
+          "type": "number",
+          "const": 2
+        },
+        "diffRatioMax": {
+          "type": "number",
+          "const": 0.02
+        },
+        "diffViewportWidth": {
+          "type": "number",
+          "const": 1280
+        },
+        "diffViewportHeight": {
+          "type": "number",
+          "const": 800
+        },
+        "eVariantsRequired": {
+          "type": "number",
+          "const": 5
+        }
+      },
+      "required": [
+        "turnsPerVariant",
+        "variantsPerPin",
+        "sites",
+        "firstCheckedAtMax",
+        "diffRatioMax",
+        "diffViewportWidth",
+        "diffViewportHeight",
+        "eVariantsRequired"
+      ],
+      "additionalProperties": false
+    },
+    "predicates": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "a_attribution_share"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 0.9
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "b_checked_within_2_share"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 0.9
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "c_fidelity_mean"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 4
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "c_share_at_least_4"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 0.8
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "d_variants_within_diff_share"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 0.75
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "e_variants_with_at_most_1_contradiction"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 5
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        }
+      ],
+      "items": false,
+      "minItems": 6,
+      "maxItems": 6
+    }
+  },
+  "required": ["v", "runId", "exit", "spike", "pin", "limits", "predicates"],
+  "additionalProperties": false
+}
