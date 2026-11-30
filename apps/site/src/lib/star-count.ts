@@ -4,10 +4,8 @@ const repoStatsSchema = z.object({
   stargazers_count: z.number().int().nonnegative(),
 })
 
-export function parseStarCount(payload: unknown): number | null {
-  const result = repoStatsSchema.safeParse(payload)
-  if (!result.success) return null
-  return result.data.stargazers_count
+export function parseStarCount(payload: unknown): number {
+  return repoStatsSchema.parse(payload).stargazers_count
 }
 
 export function formatStarCount(count: number): string {

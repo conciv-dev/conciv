@@ -1,10 +1,10 @@
-export type FrameworkId = 'vite' | 'nextjs' | 'tanstack-start' | 'webpack' | 'rspack' | 'ios'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 
-export type HarnessId = 'claude' | 'codex' | 'gemini-cli' | 'opencode'
+export type FrameworkId = 'vite' | 'nextjs' | 'tanstack-start' | 'webpack' | 'rspack' | 'ios'
 
 export type PluginId = 'test-runner' | 'recorder' | 'tanstack' | 'whiteboard' | 'ios'
 
-export type SetupChoice = {framework: FrameworkId; harness: HarnessId; plugins: readonly PluginId[]}
+export type SetupChoice = {framework: FrameworkId; harness: InitHarnessId; plugins: readonly PluginId[]}
 
 type Framework = {
   id: FrameworkId
@@ -15,7 +15,7 @@ type Framework = {
   call: (options: string) => string
 }
 
-type Harness = {id: HarnessId; label: string; icon?: string; cli: string}
+type Harness = {id: InitHarnessId; label: string; icon?: string; cli: string}
 
 type Plugin = {id: PluginId; label: string; entry: string; note?: string}
 
@@ -92,14 +92,19 @@ export const FRAMEWORKS: readonly Framework[] = [
   },
 ]
 
-const CLAUDE: Harness = {id: 'claude', label: 'Claude Code', icon: '/icons/claude-ai.svg', cli: 'claude'}
+const HARNESS_DETAILS = {
+  claude: {label: 'Claude Code', icon: '/icons/claude-ai.svg', cli: 'claude'},
+  codex: {label: 'Codex', cli: 'codex'},
+  'gemini-cli': {label: 'Gemini CLI', cli: 'gemini'},
+  opencode: {label: 'opencode', cli: 'opencode'},
+  pi: {label: 'Pi', cli: 'pi'},
+} satisfies Record<InitHarnessId, Omit<Harness, 'id'>>
 
-export const HARNESSES: readonly Harness[] = [
-  CLAUDE,
-  {id: 'codex', label: 'Codex', cli: 'codex'},
-  {id: 'gemini-cli', label: 'Gemini CLI', cli: 'gemini'},
-  {id: 'opencode', label: 'opencode', cli: 'opencode'},
-]
+export function findHarness(id: InitHarnessId): Harness {
+  return {id, ...HARNESS_DETAILS[id]}
+}
+
+export const HARNESSES: readonly Harness[] = INIT_HARNESS_IDS.map((id) => findHarness(id))
 
 export const PLUGINS: readonly Plugin[] = [
   {
@@ -132,11 +137,7 @@ export function findFramework(id: FrameworkId): Framework {
   return FRAMEWORKS.find((entry) => entry.id === id) ?? VITE
 }
 
-export function findHarness(id: HarnessId): Harness {
-  return HARNESSES.find((entry) => entry.id === id) ?? CLAUDE
-}
-
-function writeOptions(harness: HarnessId, plugins: readonly Plugin[]): string | undefined {
+function writeOptions(harness: InitHarnessId, plugins: readonly Plugin[]): string | undefined {
   const fields = [
     ...(harness === 'claude' ? [] : [`harness: '${harness}'`]),
     ...(plugins.length === 0 ? [] : [`plugins: [${plugins.map((plugin) => plugin.entry).join(', ')}]`]),
@@ -144,7 +145,7 @@ function writeOptions(harness: HarnessId, plugins: readonly Plugin[]): string | 
   return fields.length === 0 ? undefined : `{${fields.join(', ')}}`
 }
 
-function writeConfigStep(framework: Framework, harness: HarnessId, plugins: readonly Plugin[]): string[] {
+function writeConfigStep(framework: Framework, harness: InitHarnessId, plugins: readonly Plugin[]): string[] {
   const options = writeOptions(harness, plugins)
   if (options === undefined) return []
   const notes =

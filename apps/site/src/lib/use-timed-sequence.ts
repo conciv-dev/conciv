@@ -1,8 +1,11 @@
+import {useReducedMotion} from 'motion/react'
 import {useState, useSyncExternalStore} from 'react'
 
 type SequenceState = {readonly fired: number; readonly paused: boolean; readonly started: boolean}
 
 type SequenceOptions = {readonly at: readonly number[]; readonly total: number; readonly loop?: boolean}
+
+type SequenceSetup = SequenceOptions & {readonly reduced: boolean}
 
 export function startInView(element: HTMLElement, onVisible: () => void): () => void {
   const observer = new IntersectionObserver(
@@ -19,7 +22,7 @@ export function startInView(element: HTMLElement, onVisible: () => void): () => 
 
 const INITIAL: SequenceState = {fired: 0, paused: false, started: false}
 
-function createSequence({at, total, loop = true}: SequenceOptions) {
+function createSequence({at, total, loop = true, reduced}: SequenceSetup) {
   let state = INITIAL
   let elapsed = 0
   let last = 0
@@ -66,7 +69,7 @@ function createSequence({at, total, loop = true}: SequenceOptions) {
 
   const start = () => {
     if (state.started) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reduced) {
       set({started: true, fired: at.length})
       return
     }
@@ -114,7 +117,8 @@ export type TimedSequence = ReturnType<typeof useTimedSequence>['sequence']
 export type SequenceControls = Pick<TimedSequence, 'paused' | 'started' | 'toggle' | 'restart'>
 
 export function useTimedSequence(options: SequenceOptions) {
-  const [sequence] = useState(() => createSequence(options))
+  const reduced = useReducedMotion() === true
+  const [sequence] = useState(() => createSequence({...options, reduced}))
   const state = useSyncExternalStore(sequence.subscribe, sequence.read, () => INITIAL)
   return {observe: sequence.observe, sequence: {...state, toggle: sequence.toggle, restart: sequence.restart}}
 }

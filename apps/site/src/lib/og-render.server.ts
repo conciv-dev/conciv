@@ -14,7 +14,11 @@ type OgInput = {
   description?: string
 }
 
-async function buildOgImageResponse(input: OgInput, requestUrl: string, init?: ResponseInit) {
+export async function renderOgImageResponse(
+  input: OgInput,
+  requestUrl: string,
+  init?: ResponseInit,
+): Promise<Response> {
   const fonts = await loadOgFonts(requestUrl)
 
   const tree = buildOgTree({
@@ -30,20 +34,7 @@ async function buildOgImageResponse(input: OgInput, requestUrl: string, init?: R
     ...init,
   }
 
-  return new ImageResponse(tree, options)
-}
-
-export async function renderOgImageResponse(
-  input: OgInput,
-  requestUrl: string,
-  init?: ResponseInit,
-): Promise<Response> {
-  try {
-    const response = await buildOgImageResponse(input, requestUrl, init)
-    await response.ready
-    return response
-  } catch (error) {
-    console.error('Failed to generate OG image', error)
-    return new Response('Failed to generate OG image', {status: 500})
-  }
+  const response = new ImageResponse(tree, options)
+  await response.ready
+  return response
 }

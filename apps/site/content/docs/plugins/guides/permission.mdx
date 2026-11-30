@@ -3,10 +3,12 @@ title: Ask for permission
 description: Make the user approve a tool call before it does something they would want to check.
 ---
 
+import {permissionPrompt} from '../../../../src/lib/agent-prompts'
+
 Ask first when a tool changes something the user cares about: it deploys, deletes, pays or sends. The user gets a
 card in the chat. Your tool waits for the answer.
 
-<AgentPrompt prompt="permission" />
+<AgentPrompt prompt={permissionPrompt} />
 
 ## Ask before the tool acts
 

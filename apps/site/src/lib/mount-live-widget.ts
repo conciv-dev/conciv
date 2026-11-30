@@ -1,7 +1,6 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
 import type {ConcivHandle, PluginEntry} from '@conciv/app'
 import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
-import {panelCommands} from './panel-commands'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
 import {readPanelToggle, shouldAutoOpen} from './try-state'
@@ -30,7 +29,7 @@ function followTryParam(router: RegisteredRouter): () => void {
   return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    panelCommands.emit(isRequested ? 'open' : 'close', undefined)
+    router.options.context.panelCommands.emit(isRequested ? 'open' : 'close', undefined)
   })
 }
 
@@ -71,7 +70,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
   const tryParam = tryRequested(options.router.state.location)
   const widgetOpen = widgetRequested(options.router)
   const {token, dismissed} = await getTrySession()
-  const defaultOpen = shouldAutoOpen({widgetOpen, tryParam, dismissed, widgetPresent: false}) || tryParam
+  const defaultOpen = shouldAutoOpen({widgetOpen, tryParam, dismissed}) || tryParam
   const [embed, tryIt, host] = await Promise.all([
     import('@conciv/app'),
     import('@conciv/plugin-try-it'),

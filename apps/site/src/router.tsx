@@ -4,6 +4,7 @@ import {createRouter as createTanStackRouter} from '@tanstack/react-router'
 import {routeTree} from './routeTree.gen'
 import {NotFound} from '@/components/not-found'
 import {sentryOptions} from '@/lib/sentry-options'
+import {createPanelCommands} from '@/lib/panel-commands'
 
 export function getRouter() {
   const queryClient = new QueryClient()
@@ -16,6 +17,7 @@ export function getRouter() {
 
   const router = createTanStackRouter({
     routeTree,
+    context: {panelCommands: createPanelCommands()},
     defaultPreload: 'intent',
     scrollRestoration: restoreScroll,
     defaultNotFoundComponent: NotFound,

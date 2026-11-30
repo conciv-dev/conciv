@@ -17,9 +17,9 @@ function GithubMark({className}: {className?: string}) {
   )
 }
 
-const starsResponseSchema = z.object({stars: z.number().int().nonnegative().nullable()})
+const starsResponseSchema = z.object({stars: z.number().int().nonnegative()})
 
-async function fetchStars(): Promise<number | null> {
+async function fetchStars(): Promise<number> {
   const response = await fetch('/api/stars')
   if (!response.ok) throw new Error(`/api/stars answered ${response.status}`)
   return starsResponseSchema.parse(await response.json()).stars

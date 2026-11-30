@@ -3,10 +3,12 @@ title: Add a tool
 description: Give the agent a tool that runs your code, choose how the agent calls it, and draw its calls as your own card.
 ---
 
+import {toolPrompt} from '../../../../src/lib/agent-prompts'
+
 A tool is a function in your plugin's engine part that the agent can call. This guide builds `ticket_read`, which
 reads a ticket from your tracker by its id.
 
-<AgentPrompt prompt="tool" />
+<AgentPrompt prompt={toolPrompt} />
 
 ## Write the tool
 

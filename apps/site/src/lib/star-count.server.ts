@@ -1,4 +1,5 @@
 import {env, waitUntil} from 'cloudflare:workers'
+import {captureException} from '@sentry/cloudflare'
 import {createBlobStorage, defineCachedFunction} from 'ocache'
 import {gitConfig} from '@/lib/shared'
 import {parseStarCount} from '@/lib/star-count'
@@ -9,17 +10,13 @@ function githubHeaders(): Record<string, string> {
   return headers
 }
 
-async function fetchStarCount(): Promise<number | null> {
-  try {
-    const response = await fetch(`https://api.github.com/repos/${gitConfig.user}/${gitConfig.repo}`, {
-      headers: githubHeaders(),
-    })
-    if (!response.ok) return null
-    const payload: unknown = await response.json()
-    return parseStarCount(payload)
-  } catch {
-    return null
-  }
+async function fetchStarCount(): Promise<number> {
+  const response = await fetch(`https://api.github.com/repos/${gitConfig.user}/${gitConfig.repo}`, {
+    headers: githubHeaders(),
+  })
+  if (!response.ok) throw new Error(`GitHub repo API answered ${response.status}`)
+  const payload: unknown = await response.json()
+  return parseStarCount(payload)
 }
 
 function cacheUrl(key: string): string {
@@ -45,7 +42,7 @@ function workersCacheStorage() {
   })
 }
 
-export function readStarCount(): Promise<number | null> {
+export function readStarCount(): Promise<number> {
   const cachedStarCount = defineCachedFunction(fetchStarCount, {
     name: 'github-stars',
     maxAge: 600,
@@ -53,7 +50,7 @@ export function readStarCount(): Promise<number | null> {
     staleMaxAge: 86_400,
     storage: workersCacheStorage,
     waitUntil,
-    validate: (entry) => entry.value !== null,
+    onError: captureException,
   })
   return cachedStarCount()
 }

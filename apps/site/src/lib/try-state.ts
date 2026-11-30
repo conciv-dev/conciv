@@ -1,10 +1,5 @@
-export function shouldAutoOpen(opts: {
-  widgetOpen: boolean
-  tryParam: boolean
-  dismissed: boolean
-  widgetPresent: boolean
-}): boolean {
-  return !opts.widgetPresent && !opts.tryParam && !opts.dismissed && opts.widgetOpen
+export function shouldAutoOpen(opts: {widgetOpen: boolean; tryParam: boolean; dismissed: boolean}): boolean {
+  return !opts.tryParam && !opts.dismissed && opts.widgetOpen
 }
 
 export function readPanelToggle(opts: {

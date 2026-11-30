@@ -1,3 +1,4 @@
+import {useReducedMotion} from 'motion/react'
 import {useEffect, useMemo, useRef, type CSSProperties, type HTMLAttributes, type RefObject} from 'react'
 
 type Falloff = 'linear' | 'exponential' | 'gaussian'
@@ -43,6 +44,7 @@ export default function VariableProximity({
   ...rest
 }: VariableProximityProps) {
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const reduced = useReducedMotion()
 
   const axes = useMemo(() => {
     const from = parseSettings(fromFontVariationSettings)
@@ -51,7 +53,7 @@ export default function VariableProximity({
   }, [fromFontVariationSettings, toFontVariationSettings])
 
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (reduced) return
     let frame = 0
     const update = (clientX: number, clientY: number) => {
       frame = 0
@@ -79,7 +81,7 @@ export default function VariableProximity({
       target.removeEventListener('pointermove', onPointerMove as EventListener)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [axes, containerRef, falloff, fromFontVariationSettings, radius])
+  }, [axes, containerRef, falloff, fromFontVariationSettings, radius, reduced])
 
   const words = label.split(' ')
   let letterIndex = -1

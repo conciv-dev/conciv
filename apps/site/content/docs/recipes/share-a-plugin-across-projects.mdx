@@ -4,7 +4,9 @@ label: Share a plugin
 description: Use one plugin in several projects, from a shared folder or from npm, instead of a copy in each.
 ---
 
-<AgentPrompt prompt="share-a-plugin" />
+import {sharePluginPrompt} from '../../../src/lib/agent-prompts'
+
+<AgentPrompt prompt={sharePluginPrompt} />
 
 ## Problem
 

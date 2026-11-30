@@ -8,7 +8,7 @@ import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
 import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {cn} from 'cn'
 import {useSound} from '@/lib/sounds'
-import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
+import {writeAgentPrompt, type AgentPromptSpec} from '@/lib/agent-prompts'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
   DropdownMenu,
@@ -24,10 +24,10 @@ import {
   findHarness,
   writeSetupPrompt,
   type FrameworkId,
-  type HarnessId,
   type PluginId,
   type SetupChoice,
 } from '@/lib/setup-prompt'
+import type {InitHarnessId} from '@conciv/types/harness-types'
 
 export function useSetupChoice(framework: FrameworkId = 'vite') {
   const [choice, setChoice] = useState<SetupChoice>({framework, harness: 'claude', plugins: []})
@@ -47,7 +47,7 @@ export function useSetupChoice(framework: FrameworkId = 'vite') {
   return {choice, prompt: writeSetupPrompt(choice), setFramework, setHarness, setPlugin}
 }
 
-export function HarnessIcon({id, className}: {id: HarnessId; className?: string}) {
+export function HarnessIcon({id, className}: {id: InitHarnessId; className?: string}) {
   const icon = findHarness(id).icon
   return icon === undefined ? (
     <SquareTerminal aria-hidden="true" className={cn('size-4 text-fd-muted-foreground', className)} />
@@ -326,12 +326,10 @@ export function Prompt({
   )
 }
 
-export function AgentPrompt({prompt}: {prompt: 'setup' | AgentPromptId}) {
-  if (prompt === 'setup') return <SetupPrompt />
-  const {title, icon: Icon, text} = readAgentPrompt(prompt)
+export function AgentPrompt({prompt}: {prompt: AgentPromptSpec}) {
   return (
-    <Prompt description={title} icon={<Icon />}>
-      {text}
+    <Prompt description={prompt.title} icon={<prompt.icon />}>
+      {writeAgentPrompt(prompt)}
     </Prompt>
   )
 }

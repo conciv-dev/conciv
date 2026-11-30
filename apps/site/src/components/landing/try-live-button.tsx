@@ -1,13 +1,13 @@
 import {useCallback, useSyncExternalStore} from 'react'
 import {type QueryClient, useQueryClient} from '@tanstack/react-query'
-import {Link, useSearch} from '@tanstack/react-router'
+import {Link, rootRouteId, useRouteContext, useSearch} from '@tanstack/react-router'
 import {Button} from '@/components/ui/button'
 import {
   CONNECTION_CHANGED_EVENT,
   type EventBusClientState,
   type WidgetConnectionChangedDetail,
 } from '@conciv/types/event-bus'
-import {panelCommands} from '@/lib/panel-commands'
+import type {PanelCommands} from '@/lib/panel-commands'
 import {tryButtonLabel} from '@/lib/try-state'
 
 declare global {
@@ -38,13 +38,14 @@ function useConcivConnected(): boolean {
   )
 }
 
-function useBusState(): EventBusClientState {
+function useBusState(panelCommands: PanelCommands): EventBusClientState {
   return useSyncExternalStore(panelCommands.subscribe, panelCommands.getState, () => 'idle')
 }
 
 export function TryLiveButton() {
   const isConnected = useConcivConnected()
-  const busState = useBusState()
+  const panelCommands = useRouteContext({from: rootRouteId, select: (context) => context.panelCommands})
+  const busState = useBusState(panelCommands)
   const tryRequested = useSearch({strict: false, select: (search) => search.try === 1})
   return (
     <div className="mt-6">

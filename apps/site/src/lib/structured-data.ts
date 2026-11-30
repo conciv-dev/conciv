@@ -1,5 +1,5 @@
 import {docsPageUrl, SITE} from './site-urls'
-import {gitConfig} from './shared'
+import {repoUrl} from './shared'
 import {FAVICON_SVG_URL} from './brand-assets'
 
 const ORGANIZATION_ID = `${SITE}/#organization`
@@ -12,7 +12,7 @@ function buildOrganizationJsonLd() {
     name: 'conciv',
     url: SITE,
     logo: `${SITE}${FAVICON_SVG_URL}`,
-    sameAs: [`https://github.com/${gitConfig.user}/${gitConfig.repo}`],
+    sameAs: [repoUrl],
   }
 }
 

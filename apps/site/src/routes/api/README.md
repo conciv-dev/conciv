@@ -11,8 +11,8 @@ JSON server routes: docs search and the GitHub star count.
 
 ## Invariants
 
-- `star-count.server.ts:readStarCount` (called only by this route): any fetch, status or parse failure returns `null`, never an error response, and a `null` is never cached (`validate`)
-- `stars.ts`: success is cached `public, max-age=1800, stale-while-revalidate=86400` (no `s-maxage`: the Workers edge cache is not on, and it would turn off stale-while-revalidate); failure `public, max-age=60`
+- `star-count.server.ts:readStarCount` (called only by this route): a fetch, status or parse failure throws, so the request fails and Sentry's `withSentry` sees it; a failed background refresh goes to Sentry through ocache's `onError`. A failure is never cached
+- `stars.ts`: success is cached `public, max-age=1800, stale-while-revalidate=86400` (no `s-maxage`: the Workers edge cache is not on, and it would turn off stale-while-revalidate)
 
 ## Side Effects
 

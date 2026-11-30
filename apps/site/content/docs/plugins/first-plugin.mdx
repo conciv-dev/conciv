@@ -3,6 +3,8 @@ title: Build your first plugin
 description: Build a plugin from an empty folder to a tool the agent calls and a card you see in the chat.
 ---
 
+import {firstPluginPrompt} from '../../../src/lib/agent-prompts'
+
 The agent cannot run your code or read what only your project knows. A plugin gives it a tool that can. This guide
 builds `project_version`, a tool that reads your project's `package.json`, and a card that shows each call in the
 chat.
@@ -20,7 +22,7 @@ This guide takes the shortest path:
   user stops the turn. Every engine example has a tab for each. The site remembers your choice.
 </Callout>
 
-<AgentPrompt prompt="first-plugin" />
+<AgentPrompt prompt={firstPluginPrompt} />
 
 ## Installation
 

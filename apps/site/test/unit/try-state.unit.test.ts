@@ -12,17 +12,13 @@ describe('the try panel state', () => {
   })
 
   test.each([
-    {widgetOpen: true, tryParam: false, dismissed: false, widgetPresent: false, opens: true},
-    {widgetOpen: false, tryParam: false, dismissed: false, widgetPresent: false, opens: false},
-    {widgetOpen: true, tryParam: true, dismissed: false, widgetPresent: false, opens: false},
-    {widgetOpen: true, tryParam: false, dismissed: true, widgetPresent: false, opens: false},
-    {widgetOpen: true, tryParam: false, dismissed: false, widgetPresent: true, opens: false},
-  ])(
-    'widget open $widgetOpen, ?try $tryParam, dismissed $dismissed and widget present $widgetPresent auto-opens: $opens',
-    ({opens, ...state}) => {
-      expect(shouldAutoOpen(state)).toBe(opens)
-    },
-  )
+    {widgetOpen: true, tryParam: false, dismissed: false, opens: true},
+    {widgetOpen: false, tryParam: false, dismissed: false, opens: false},
+    {widgetOpen: true, tryParam: true, dismissed: false, opens: false},
+    {widgetOpen: true, tryParam: false, dismissed: true, opens: false},
+  ])('widget open $widgetOpen, ?try $tryParam and dismissed $dismissed auto-opens: $opens', ({opens, ...state}) => {
+    expect(shouldAutoOpen(state)).toBe(opens)
+  })
 
   test.each([
     {wasOpen: true, open: false, connected: false, action: 'dismiss'},

@@ -3,10 +3,12 @@ title: Add settings
 description: Read options from the project's conciv config, and add a setting the user changes in the widget.
 ---
 
+import {settingsPrompt} from '../../../../src/lib/agent-prompts'
+
 A plugin has two kinds of settings. **Options** live in the project's conciv config. The team shares them
 through the repo. **A setting in the widget** is one the user changes. It stays on their machine.
 
-<AgentPrompt prompt="settings" />
+<AgentPrompt prompt={settingsPrompt} />
 
 ## Pass options from the config
 

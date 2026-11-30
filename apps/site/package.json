@@ -41,7 +41,6 @@
     "@shikijs/magic-move": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
-    "@tanstack/react-router-devtools": "catalog:",
     "@tanstack/react-start": "catalog:",
     "@videojs/react": "catalog:",
     "button-sounds": "catalog:",

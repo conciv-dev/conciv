@@ -4,13 +4,15 @@ label: Slot or pill
 description: Put a small piece of your plugin at a fixed place in the widget, or a pill above the composer.
 ---
 
+import {slotPillPrompt} from '../../../../src/lib/agent-prompts'
+
 A slot puts your content at a fixed place in the widget, such as a session's status area. A pill sits above the
 composer. It runs an action when the user clicks it. You write the browser part in Solid, React, Preact or plain DOM.
 
 In React and Preact the code lives in your app. Give it to `<ConcivWidget>` as in
 [Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part).
 
-<AgentPrompt prompt="slot-pill" />
+<AgentPrompt prompt={slotPillPrompt} />
 
 ## Add a slot
 

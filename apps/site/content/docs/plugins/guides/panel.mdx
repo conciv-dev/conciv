@@ -3,6 +3,8 @@ title: Add a panel
 description: Add a tab to the session's pane, next to the chat, and draw your plugin's own screen in it.
 ---
 
+import {panelPrompt} from '../../../../src/lib/agent-prompts'
+
 A panel adds a tab next to the chat, for something your plugin shows all the time: a list, a log, a live run. You
 write the browser part in Solid, React, Preact or plain DOM. Pick a tab: the site keeps your pick on every page.
 
@@ -10,7 +12,7 @@ In React and Preact the panel lives in your app. Give it to `<ConcivWidget>` as 
 [Build your first plugin](/docs/plugins/first-plugin#build-or-wire-the-browser-part). The widget's `ctx.ui` parts,
 such as `Icon`, are Solid components. The other tabs draw plain elements instead.
 
-<AgentPrompt prompt="panel" />
+<AgentPrompt prompt={panelPrompt} />
 
 ## Add a tab
 

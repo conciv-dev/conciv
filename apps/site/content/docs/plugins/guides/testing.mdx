@@ -3,6 +3,8 @@ title: Test your plugin
 description: Start a real conciv engine with your plugin in a test, script the agent's replies, and drive the widget in a browser test.
 ---
 
+import {testingPrompt} from '../../../../src/lib/agent-prompts'
+
 This guide installs the test utilities, which the tutorial did not:
 
 ```package-install
@@ -14,7 +16,7 @@ your test checks what comes back. Nothing is mocked. This guide tests `project_v
 [Build your first plugin](/docs/plugins/first-plugin) and `release_ship` from
 [Ask for permission](/docs/plugins/guides/permission). Both are direct tools, with `codemode: false`.
 
-<AgentPrompt prompt="testing" />
+<AgentPrompt prompt={testingPrompt} />
 
 ## Call your tool in a test
 

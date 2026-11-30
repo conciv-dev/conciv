@@ -3,10 +3,11 @@ import {createServerFn} from '@tanstack/react-start'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
 import {useFumadocsLoader} from 'fumadocs-core/source/client'
 import {Suspense} from 'react'
+import {z} from 'zod'
 import browserCollections from 'collections/browser'
 import {source} from '@/lib/source'
 import {slugsToMarkdownPath} from '@/lib/docs-paths'
-import {gitConfig} from '@/lib/shared'
+import {gitConfig, repoUrl} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
@@ -37,7 +38,7 @@ export const Route = createFileRoute('/docs/$')({
 const serverLoader = createServerFn({
   method: 'GET',
 })
-  .validator((slugs: string[]) => slugs)
+  .validator(z.array(z.string()))
   .handler(async ({data: slugs}) => {
     const page = source.getPage(slugs)
     if (!page) throw notFound()
@@ -62,7 +63,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
       path: string
     },
   ) {
-    const githubUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}/blob/${gitConfig.branch}/apps/site/content/docs/${path}`
+    const githubUrl = `${repoUrl}/blob/${gitConfig.branch}/apps/site/content/docs/${path}`
 
     return (
       <DocsPage
