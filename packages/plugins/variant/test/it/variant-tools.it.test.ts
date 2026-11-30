@@ -61,6 +61,15 @@ describe('overlay_preview', () => {
     })
   })
 
+  test.for([
+    ['a missing field', {...KEEP_INPUT, keepReceipt: undefined}],
+    ['a bad overlay sha', {...KEEP_INPUT, overlayHash: 'not-a-sha'}],
+    ['a bad spec sha', {...KEEP_INPUT, specSha256: 'not-a-sha'}],
+  ] as const)('rejects variant.keep with %s', async ([, input], {createEngine}) => {
+    const engine = await openSession(createEngine, await makeWorkspace(), [NAPL, defineVariantPlugin()])
+    expect(await engine.rpc.failure('variant', 'keep', input)).toMatchObject({type: 'rpc.invalid_input'})
+  })
+
   test.for(INVALID_SOURCES)(
     'reports %s as errors with a path and a message',
     async ([, source, path], {createEngine}) => {

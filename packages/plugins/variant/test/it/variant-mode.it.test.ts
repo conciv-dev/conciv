@@ -1,4 +1,4 @@
-import {rm, writeFile} from 'node:fs/promises'
+import {chmod, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {describe, expect} from 'vitest'
 import {test, TestLLM} from '@conciv/backend-test-utils'
@@ -119,6 +119,26 @@ describe('Variant mode is decided on every turn', () => {
   })
 })
 
+describe('a workspace that cannot be read', () => {
+  test.skipIf(process.getuid?.() === 0)(
+    'fails the turn closed and offers no page tool when the workspace check raises EACCES',
+    async ({createEngine}) => {
+      const dir = await makeWorkspace()
+      const engine = await createEngine({}, {plugins: [pageStandIn, NAPL, variant], directory: dir})
+      await chmod(dir, 0o000)
+      try {
+        await expect(engine.session.send('hello')).rejects.toThrow(
+          /variant: cannot tell whether this is a Variant workspace/,
+        )
+        expect(await engine.requests()).toEqual([])
+        expect(await engine.session.tool('page_click').failure({})).toMatchObject({tool: 'page_click'})
+      } finally {
+        await chmod(dir, 0o755)
+      }
+    },
+  )
+})
+
 describe('the guard feed belongs to the session that captured', () => {
   test('a capture in one session does not reach overlay_preview in another', async ({createEngine}) => {
     const provided = recordingProvider([SHOP_CAPTURE])
@@ -145,5 +165,21 @@ describe('the guard feed belongs to the session that captured', () => {
     await other.tool('overlay_preview').call({attribution: []})
 
     expect((await previewed.arrived).data).toMatchObject({sessionId: other.id})
+  })
+})
+
+describe('a later capture keeps the earlier session capture', () => {
+  test('a second session capturing does not drop the first session capture', async ({createEngine}) => {
+    const provided = recordingProvider([SHOP_CAPTURE, SHOP_CAPTURE])
+    const engine = await openSession(createEngine, await makeWorkspace(HIDE_PRICE), [
+      NAPL,
+      defineVariantPlugin({capture: provided.provider}),
+    ])
+    const other = await engine.newSession()
+    await engine.session.tool('page_query').call({reason: 'a'})
+    await other.tool('page_query').call({reason: 'b'})
+    expect(await engine.session.tool('overlay_preview').call({attribution: []})).toMatchObject({
+      sensitiveWarnings: [expect.stringContaining('.price')],
+    })
   })
 })

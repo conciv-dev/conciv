@@ -42,15 +42,31 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
           .register(VariantRpc, {keep: () => Effect.succeed(KEEP_NOT_HANDLED)})
           .pipe(Effect.orDie)
 
-        const refresh = Effect.gen(function* () {
-          const now = yield* Effect.promise(() => isVariantWorkspace(directory))
-          const before = yield* Ref.getAndSet(active, now)
-          if (before !== now) {
-            yield* ctx.tool.reload()
-            yield* ctx.skill.reload()
-          }
-          return now
-        })
+        const settle = (now: boolean) =>
+          Effect.gen(function* () {
+            const before = yield* Ref.getAndSet(active, now)
+            if (before !== now) {
+              yield* ctx.tool.reload()
+              yield* ctx.skill.reload()
+            }
+            return now
+          })
+
+        const refresh = Effect.tryPromise({try: () => isVariantWorkspace(directory), catch: toolFailure}).pipe(
+          Effect.matchEffect({
+            onSuccess: settle,
+            onFailure: (failure) =>
+              settle(true).pipe(
+                Effect.andThen(
+                  Effect.die(
+                    new Error(
+                      `variant: cannot tell whether this is a Variant workspace, failing closed (${failure.message})`,
+                    ),
+                  ),
+                ),
+              ),
+          }),
+        )
 
         yield* ctx.tool.transform((editor) => {
           if (!Ref.getUnsafe(active)) return
@@ -107,7 +123,7 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
         yield* ctx.skill.transform((editor) => {
           if (Ref.getUnsafe(active)) editor.remove(PAGE_SKILL_ID)
         })
-        yield* ctx.session.hook('prompt', () => refresh.pipe(Effect.asVoid))
+        yield* ctx.session.hook('prompt', () => Effect.exit(refresh).pipe(Effect.asVoid))
         yield* ctx.session.hook('context', (event) =>
           Effect.gen(function* () {
             if (!(yield* refresh)) return
@@ -122,7 +138,7 @@ export function defineVariantPlugin(options: VariantPluginOptions = {}) {
             event.system.push({type: 'text', text: DOCTRINE})
           }),
         )
-        yield* refresh
+        yield* Effect.exit(refresh)
       }),
   })
 }
