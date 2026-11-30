@@ -858,10 +858,14 @@ describe('drive mode', () => {
     'a driver outside the browser finds the composer in the snapshot, types into it by its label, sends with the send button by its role, and the answer shows',
     async ({createEngine}) => {
       const engine = await createEngine({}, {simulation: true})
+      const opened = await engine.event('tab.opened')
       await mountShell({
         engine: {address: engine.address, timings: {idleTimeoutMs: 4000}},
         plugins: [{id: 'conciv.simulation.ui', plugin: {setup: drive}, builtin: true, server: true}],
       })
+      await opened.arrived
+      const closed = await engine.event('tab.closed')
+      const reopened = await engine.event('tab.opened')
       const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
       const driver = await engine.drive()
 
@@ -881,8 +885,6 @@ describe('drive mode', () => {
       const reply = await screen.findByRole('article', {name: 'Reply to: Hello from the driver'})
       expect(await within(reply).findByText('Driven answer')).toBeVisible()
 
-      const closed = await engine.event('tab.closed')
-      const reopened = await engine.event('tab.opened')
       await closed.arrived
       await reopened.arrived
       expect((await driver.snapshot()).nodes).toContainEqual(
