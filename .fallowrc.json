@@ -502,7 +502,8 @@
     "@conciv/backend-test-utils",
     "@conciv/protocol",
     "@conciv/frontend-plugin-api",
-    "@conciv/errors"
+    "@conciv/errors",
+    "@conciv/init"
   ],
   "ignoreExports": [
     {

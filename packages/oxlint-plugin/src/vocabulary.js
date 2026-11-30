@@ -235,7 +235,7 @@ const PREEXISTING_TERM_SITES = [
   },
   {
     term: 'manager',
-    paths: ['packages/plugins/test-runner/src/', 'packages/cli/src/init/'],
+    paths: ['packages/plugins/test-runner/src/', 'packages/init/src/init/'],
   },
   {
     term: 'pipeline',

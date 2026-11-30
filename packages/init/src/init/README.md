@@ -1,4 +1,4 @@
-# cli/src/init
+# init/src/init
 
 ## Overview
 
@@ -29,5 +29,5 @@ Runs the `conciv init` pipeline. It checks the project, detects framework, packa
 
 ## Verification
 
-- Run: `pnpm exec turbo run test --filter=@conciv/cli` from the repo root (turbo builds the package and its dependencies first)
-- Typecheck and lint: `cd packages/cli && pnpm typecheck`, then `pnpm lint` at the repo root
+- Run: `pnpm exec turbo run test --filter=@conciv/init` from the repo root (turbo builds the package and its dependencies first)
+- Typecheck and lint: `cd packages/init && pnpm typecheck`, then `pnpm lint` at the repo root

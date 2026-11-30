@@ -32,7 +32,7 @@ skills:
       - 'conciv-dev/conciv:packages/it/src/plugin/vite.ts'
       - 'conciv-dev/conciv:packages/types/src/config-types.ts'
       - 'conciv-dev/conciv:packages/react/src/react.ts'
-      - 'conciv-dev/conciv:packages/cli/src/init/steps/framework/webpack-family.ts'
+      - 'conciv-dev/conciv:packages/init/src/init/steps/framework/webpack-family.ts'
       - 'conciv-dev/conciv:apps/site/content/docs/getting-started.mdx'
       - 'conciv-dev/conciv:apps/site/content/docs/bundlers/vite.mdx'
       - 'conciv-dev/conciv:apps/site/content/docs/bundlers/nextjs.mdx'

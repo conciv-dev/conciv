@@ -13,6 +13,7 @@
   "type": "module",
   "exports": {
     "./arguments": "./src/arguments.ts",
+    "./argv": "./src/argv.ts",
     "./envelope": "./src/envelope.ts",
     "./failure": "./src/failure.ts",
     "./handler": "./src/handler.ts",

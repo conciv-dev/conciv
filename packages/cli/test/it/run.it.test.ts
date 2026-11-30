@@ -9,7 +9,6 @@ describe('help', () => {
     expect(run.exitCode).toBe(0)
     expect(run.stdout).toContain('Usage:\n  conciv [OPTIONS] <COMMAND>')
     expect(run.stdout).toMatch(/^ {2}tools {3}inspect & drive the live dev server/m)
-    expect(run.stdout).toMatch(/^ {2}init {4}Set this project up for conciv/m)
     expect(run.stdout).toMatch(/^ {2}auth {4}Manage the browsers trusted by the conciv engine\./m)
     expect(run.stdout).toMatch(/^ {2}plugin {2}Call the RPC methods a plugin registered/m)
   })

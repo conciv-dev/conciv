@@ -13,7 +13,7 @@ export function agentsSection(consented: HarnessId[]): string {
   const setUpFor =
     consented.length > 0
       ? ['', `Set up for: ${consented.join(', ')}.`]
-      : ['', 'No harness was connected; install one and re-run `npx @conciv/cli@latest init` to finish setup.']
+      : ['', 'No harness was connected; install one and re-run `npx @conciv/init@latest` to finish setup.']
   const notes = consented.flatMap((id) => {
     const note = harnessAgentsMdNote(id)
     return note === undefined ? [] : ['', note]
