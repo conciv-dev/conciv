@@ -1,11 +1,22 @@
-const COMMENT = /\/\*[\s\S]*?\*\//g
 const ESCAPE = /\\(?:([0-9a-fA-F]{1,6})\s?|([^\n]))/g
 const URL_CALL = /url\(\s*(['"]?)([^)]*)/gi
 const BLOCKED_FUNCTION = /(?:^|[^a-z0-9-])(?:-webkit-)?(?:image-set|image|src|expression)\s*\(/i
 const IMPORT = /@import/i
 
+function stripComments(css: string): string {
+  let out = ''
+  let position = 0
+  for (;;) {
+    const open = css.indexOf('/*', position)
+    const close = open === -1 ? -1 : css.indexOf('*/', open + 2)
+    if (close === -1) return out + css.slice(position)
+    out += css.slice(position, open)
+    position = close + 2
+  }
+}
+
 function decode(css: string): string {
-  return css.replace(COMMENT, '').replace(ESCAPE, (_match, hex: string | undefined, literal: string | undefined) => {
+  return stripComments(css).replace(ESCAPE, (_match, hex: string | undefined, literal: string | undefined) => {
     if (hex === undefined) return literal ?? ''
     const codePoint = Number.parseInt(hex, 16)
     return codePoint === 0 || codePoint > 0x10ffff ? '�' : String.fromCodePoint(codePoint)

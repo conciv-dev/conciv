@@ -147,5 +147,12 @@ describe('an overlay refuses unsafe input', () => {
       {opId: 'script', status: 'error', strategy: 'css', detail: 'unsafe-html'},
     ])
     preview.dispose()
+    const unterminated = applyOverlay(
+      document,
+      {v: 1, css: `/*${'a/*'.repeat(50000)} body { background: url(https://tracker.example.test/x) }`, ops: []},
+      {mode: 'preview'},
+    )
+    expect(unterminated.health()).toEqual([{opId: ':css', status: 'blocked', detail: 'unsafe-css'}])
+    unterminated.dispose()
   })
 })

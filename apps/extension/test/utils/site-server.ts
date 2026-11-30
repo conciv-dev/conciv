@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import type {AddressInfo} from 'node:net'
-import {join} from 'node:path'
+import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const SITES = fileURLToPath(new URL('../fixtures/sites/', import.meta.url))
@@ -12,11 +12,10 @@ export type SiteServer = {port: number; close(): Promise<void>}
 
 async function readPage(host: string): Promise<string | undefined> {
   if (!HOSTNAME.test(host)) return undefined
+  const file = resolve(SITES, host, 'index.html')
+  if (!file.startsWith(SITES)) return undefined
   try {
-    const [page, witness] = await Promise.all([
-      readFile(join(SITES, host, 'index.html'), 'utf8'),
-      readFile(WITNESS, 'utf8'),
-    ])
+    const [page, witness] = await Promise.all([readFile(file, 'utf8'), readFile(WITNESS, 'utf8')])
     return page.replace('<!--witness-->', witness)
   } catch {
     return undefined
