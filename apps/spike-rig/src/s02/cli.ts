@@ -11,13 +11,11 @@ import {decideExit, evaluatePredicates, schemaPredicates} from './evaluate.js'
 import {startFixtureServer, withPort} from './fixture-server.js'
 import {measureSite, type RunConfig} from './measure.js'
 import {
-  COLD_LOADS,
   CPU_THROTTLE,
   DOM_FLICKER_MS,
   MAIN_THREAD_P95_MS,
   SITES_REQUIRED,
   SITE_COUNT,
-  WARM_LOADS,
   type SiteMeasurement,
   type SiteSpec,
 } from './model.js'
@@ -90,8 +88,8 @@ async function writeRunFiles(
       mainThreadP95Ms: MAIN_THREAD_P95_MS,
       domFlickerMs: DOM_FLICKER_MS,
       cpuThrottle: CPU_THROTTLE,
-      coldLoads: COLD_LOADS,
-      warmLoads: WARM_LOADS,
+      coldLoads: options.cold,
+      warmLoads: options.warm,
     },
     predicates,
   }

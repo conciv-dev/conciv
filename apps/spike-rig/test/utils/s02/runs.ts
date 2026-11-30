@@ -32,7 +32,11 @@ const SummarySchema = z.object({
   predicates: z.array(z.object({id: z.string(), reasons: z.array(z.string())})),
 })
 
-const ResultSchema = z.object({exit: z.string(), notes: z.string()})
+const ResultSchema = z.object({
+  exit: z.string(),
+  notes: z.string(),
+  limits: z.object({coldLoads: z.number(), warmLoads: z.number()}),
+})
 
 export function readRun(runsDir: string) {
   const [runId] = readdirSync(runsDir)

@@ -27,12 +27,13 @@ describe('the hand-written overlays', () => {
     ).toEqual([true, true, true, true, true])
   })
 
-  test('the pilot is three local fixture Sites on .test hosts: static css-only, static dom and spa dom', async () => {
+  test('the pilot is four local fixture Sites on .test hosts: static css-only, static dom, spa dom and a spa whose overlay goes stale', async () => {
     const pilot = await loadPilotSites()
     expect(pilot.map((site) => [site.siteKey, site.kind, site.overlayKind, new URL(site.url).hostname])).toEqual([
       ['static-css.test', 'static', 'css-only', 'static-css.test'],
       ['static-dom.test', 'static', 'dom', 'static-dom.test'],
       ['spa-dom.test', 'spa', 'dom', 'spa-dom.test'],
+      ['spa-stale.test', 'spa', 'dom', 'spa-stale.test'],
     ])
   })
 

@@ -128,6 +128,53 @@
           "click": "a[href='/']"
         }
       ]
+    },
+    {
+      "siteKey": "spa-stale.test",
+      "kind": "spa",
+      "overlayKind": "dom",
+      "verifiedAgainstLiveSite": false,
+      "url": "http://spa-stale.test/",
+      "overlay": {
+        "v": 1,
+        "ops": [
+          {
+            "id": "rename-buy",
+            "kind": "setText",
+            "target": {
+              "css": "button.buy"
+            },
+            "text": "Add to cart"
+          },
+          {
+            "id": "hide-promo",
+            "kind": "hide",
+            "target": {
+              "css": ".promo"
+            }
+          },
+          {
+            "id": "title-hint",
+            "kind": "setAttr",
+            "target": {
+              "css": "h1.title"
+            },
+            "name": "title",
+            "value": "Section title"
+          }
+        ]
+      },
+      "navigation": [
+        {
+          "click": "a[href='/shop']"
+        },
+        {
+          "click": "a[href='/cart']"
+        },
+        {
+          "click": "a[href='/']"
+        }
+      ]
     }
   ]
 }
