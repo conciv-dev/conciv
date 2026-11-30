@@ -29,8 +29,10 @@ rig or a plugin imports directly.
 - `add` writes the claims as napl's YAML map to `<cwd>/.napl-tmp/attribution-<uuid>.yaml`, passes it with
   `--attribution`, and removes the file in a `finally`. No claims means no file and no flag. A claim file that is
   absolute, climbs with `..` or holds whitespace or a backslash is refused before napl runs (`TypeError`), and the
-  `spec_record` input schema refuses it too. The map must be complete: when napl cannot carry an earlier claim across
-  the edit it asks for one entry per claim, so `spec_record.attribution` is the whole map for the module, not a delta.
+  `spec_record` input schema refuses it too. napl accepts two forms: nothing (a probe), one entry per
+  claim it lists as not carried across the edit, or a complete map as long as the record. A map that is neither (the
+  surviving claims with the dead one dropped) is refused as `invalid-candidate`. On a deletion, re-anchor the deleted
+  sentence's claim with a one-entry map; do not drop it. The driver cannot express `law` or `whole` claims.
 - `add({check: true})` runs `napl add --module <m> --target typescript --check`. It reports `would-stage` and writes
   nothing: the head, `.napl` and the working files are byte-equal afterwards (tested).
 - `head()` is `napl status typescript`'s `head`, `null` before the first commit. `commit({message})` installs every

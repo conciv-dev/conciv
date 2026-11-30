@@ -51,7 +51,7 @@ export default Plugin.define({
         editor.add({
           name: 'record',
           description:
-            "Check that an edit of the prompt and its generated file are recorded consistently. attribution is the whole claim map for the module. It runs napl add --check, never commits, and reports checked or refused with napl's outcome.",
+            "Check that an edit of the prompt and its generated file are recorded consistently. attribution is one entry per claim napl lists as not carried across the edit, or a complete map as long as the record; never the surviving claims with one dropped, which napl refuses. On a deletion, re-anchor the deleted sentence's claim with a one-entry map instead of dropping it. It runs napl add --check, never commits, and reports checked or refused with napl's outcome.",
           input: SpecRecordToolInputSchema,
           output: SpecRecordOutputSchema,
           options: DIRECT,
