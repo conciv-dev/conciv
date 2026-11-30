@@ -24,7 +24,7 @@ longer resolves on the stored snapshot, or the prompt breaks the sensitive-targe
 ## 2a. Capture gates after the lock
 
 The lock pins `capture.json`, `snapshot.mhtml` and every `prompts/<promptId>.json` by sha256 (`corpus-format.md`), and
-`corpus-check.ts --captures <dir>` checks the files against it. The gates are defined in `capture.md`. After the lock:
+`scripts/corpus-check.ts --captures <dir>` checks the files against it. The gates are defined in `capture.md`. After the lock:
 
 | gate | after the lock                                                               | rule                                                                                                                                                                                                    |
 | ---- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

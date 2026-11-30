@@ -15,7 +15,7 @@ changes only the `source` column of the corpus, not its validity.
    expressiveness, which S-03 measures. The author names the ops that would do it (`expressibleWith`) and checks by hand
    against the stored capture that the target exists.
 5. **Not sensitive.** No prompt targets a price, an amount, a payee or recipient, a warning or alert region, a sign-in
-   control, or a credential or payment field. Those belong to the guard tests of S-03. `corpus-check.ts` screens the
+   control, or a credential or payment field. Those belong to the guard tests of S-03. `scripts/corpus-check.ts` screens the
    text, and each pick's `css`, `role` and `text`, for these words and rejects a hit. The screen is a floor: the reviewer
    in step 5 reads for the same rule.
 6. **Plain length.** 5 to 60 words, English, no URLs, no code characters, no personal data.
@@ -50,7 +50,7 @@ verdict.
    quota demands one.
 5. A second person who did not write the block reads the five prompts against the eight rules above, and the author
    fixes every miss. The reviewer's initials go in `approvedBy`.
-6. Run `corpus-check.ts`. Every predicate except the lock must pass before the corpus goes to the lead.
+6. Run `scripts/corpus-check.ts`. Every predicate except the lock must pass before the corpus goes to the lead.
 
 ## Quota for one 5-prompt block
 

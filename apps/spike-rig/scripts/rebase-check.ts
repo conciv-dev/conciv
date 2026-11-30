@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {z} from 'zod'
 
-const DEFAULT_VARIANTS = fileURLToPath(new URL('./variants-v1.json', import.meta.url))
+const DEFAULT_VARIANTS = fileURLToPath(new URL('../spikes/S-01/protocol/variants-v1.json', import.meta.url))
 const DIFF_LIMIT = 0.02
 const NOISE_LIMIT = 0.002
 

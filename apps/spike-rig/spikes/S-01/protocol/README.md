@@ -11,17 +11,17 @@ edit the Variant Spec and the Overlay together, with attribution napl accepts, a
 enough to Rebase from. The score is only as good as the corpus and the raters. This folder fixes both, before any model
 sees a prompt.
 
-| file                    | fixes                                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `prompt-sourcing.md`    | who writes prompts, per-Site quotas, the writing procedure, provenance, and the smoke set that keeps the doctrine from being tuned on scored prompts                       |
-| `variants.md`           | how 12 Sites and 60 prompts become 6 Variants of 10 sequential turns, and what that means for Rebase scoring                                                               |
-| `variants-v1.json`      | the machine-readable pairing of Sites into Variants, enforced by `corpus-check.ts`                                                                                         |
-| `capture.md`            | how each Site is captured, stored and sanity-gated, for the capture runner                                                                                                 |
-| `exclusions.md`         | what may be removed from the corpus, a run, or the ratings, and what may never be                                                                                          |
-| `rater-instructions.md` | rater qualifications, blinding, the 1 to 5 fidelity rubric with anchored examples, the contradiction count, the CSV format, and the aggregation rules                      |
-| `corpus-format.md`      | the line format of `corpus/prompts-v1.jsonl` and the lock file                                                                                                             |
-| `corpus-check.ts`       | `node apps/spike-rig/spikes/S-01/protocol/corpus-check.ts [--json] [--captures <dir>] [corpus-path or -]`, which checks a corpus against this protocol mechanically        |
-| `rebase-check.ts`       | `node apps/spike-rig/spikes/S-01/protocol/rebase-check.ts [--variants <path>] <measurements.json>`, which reads exit item d from the Rebase ratios, with the vacuity guard |
+| file                               | fixes                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt-sourcing.md`               | who writes prompts, per-Site quotas, the writing procedure, provenance, and the smoke set that keeps the doctrine from being tuned on scored prompts          |
+| `variants.md`                      | how 12 Sites and 60 prompts become 6 Variants of 10 sequential turns, and what that means for Rebase scoring                                                  |
+| `variants-v1.json`                 | the machine-readable pairing of Sites into Variants, enforced by `scripts/corpus-check.ts`                                                                    |
+| `capture.md`                       | how each Site is captured, stored and sanity-gated, for the capture runner                                                                                    |
+| `exclusions.md`                    | what may be removed from the corpus, a run, or the ratings, and what may never be                                                                             |
+| `rater-instructions.md`            | rater qualifications, blinding, the 1 to 5 fidelity rubric with anchored examples, the contradiction count, the CSV format, and the aggregation rules         |
+| `corpus-format.md`                 | the line format of `corpus/prompts-v1.jsonl` and the lock file                                                                                                |
+| `../../../scripts/corpus-check.ts` | `node apps/spike-rig/scripts/corpus-check.ts [--json] [--captures <dir>] [corpus-path or -]`, which checks a corpus against this protocol mechanically        |
+| `../../../scripts/rebase-check.ts` | `node apps/spike-rig/scripts/rebase-check.ts [--variants <path>] <measurements.json>`, which reads exit item d from the Rebase ratios, with the vacuity guard |
 
 ## Fixed numbers
 
@@ -57,7 +57,7 @@ Variants run means no verdict (section 6).
 ## Locking
 
 1. A human authors or approves all 60 prompts under `prompt-sourcing.md`, and the corpus passes
-   `node apps/spike-rig/spikes/S-01/protocol/corpus-check.ts` with every predicate PASS except the lock.
+   `node apps/spike-rig/scripts/corpus-check.ts` with every predicate PASS except the lock.
 2. The product lead reads this folder and either signs it as is or edits it. Edits made after the first model call on
    a corpus prompt are forbidden.
 3. The lock is `corpus/LOCK.json` (format in `corpus-format.md`). It pins the stored captures, so they are made first

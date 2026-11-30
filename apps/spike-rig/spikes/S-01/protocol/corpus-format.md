@@ -74,9 +74,9 @@ file matches its hash (predicate C8, with `--captures`).
 }
 ```
 
-## What `corpus-check.ts` decides
+## What `scripts/corpus-check.ts` decides
 
-`node apps/spike-rig/spikes/S-01/protocol/corpus-check.ts [--json] [--lock <path>] [--captures <dir>] [--variants <path>] [<corpus path> | -]`
+`node apps/spike-rig/scripts/corpus-check.ts [--json] [--lock <path>] [--captures <dir>] [--variants <path>] [<corpus path> | -]`
 
 `--captures` is the `captures/` directory of `capture.md`, holding `<siteKey>/capture.json`, `<siteKey>/snapshot.mhtml`
 and `<siteKey>/prompts/<promptId>.json`.
@@ -97,5 +97,5 @@ Exit status: 0 all PASS, 1 any FAIL, 2 no FAIL but something UNDECIDED. With no 
 `UNDECIDED: H-04` and exit 2.
 
 It checks form only. It cannot judge whether a prompt is expressible, realistic or well written, and it cannot see
-whether a pick resolves on the stored page. Those are the human review and gate G6. `rebase-check.ts` is the separate reference for reading exit
+whether a pick resolves on the stored page. Those are the human review and gate G6. `scripts/rebase-check.ts` is the separate reference for reading exit
 item d from the Rebase ratios (`variants.md`).
