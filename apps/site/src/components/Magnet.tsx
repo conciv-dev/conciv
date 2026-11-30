@@ -1,5 +1,5 @@
 import {animate, m, useMotionValue} from 'motion/react'
-import type {ReactNode} from 'react'
+import {useRef, type ReactNode} from 'react'
 
 type MagnetProps = {
   children: ReactNode
@@ -10,9 +10,9 @@ type MagnetProps = {
 export default function Magnet({children, padding, magnetStrength}: MagnetProps) {
   const x = useMotionValue(0)
   const y = useMotionValue(0)
+  const active = useRef(false)
 
   const followPointer = (wrapper: HTMLDivElement) => {
-    let active = false
     const onMouseMove = (event: MouseEvent) => {
       const {left, top, width, height} = wrapper.getBoundingClientRect()
       const centerX = left + width / 2
@@ -21,11 +21,11 @@ export default function Magnet({children, padding, magnetStrength}: MagnetProps)
         Math.abs(centerX - event.clientX) < width / 2 + padding &&
         Math.abs(centerY - event.clientY) < height / 2 + padding
       if (near) {
-        active = true
+        active.current = true
         animate(x, (event.clientX - centerX) / magnetStrength, {duration: 0.3, ease: 'easeOut'})
         animate(y, (event.clientY - centerY) / magnetStrength, {duration: 0.3, ease: 'easeOut'})
-      } else if (active) {
-        active = false
+      } else if (active.current) {
+        active.current = false
         animate(x, 0, {duration: 0.5, ease: 'easeInOut'})
         animate(y, 0, {duration: 0.5, ease: 'easeInOut'})
       }
