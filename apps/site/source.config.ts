@@ -31,7 +31,6 @@ export default defineConfig({
         ...(rehypeCodeDefaultOptions.transformers ?? []),
         transformerTwoslash({
           typesCache: createFileSystemTypesCache({dir: '.cache/twoslash'}),
-          twoslashOptions: {compilerOptions: {types: ['node']}},
           rendererRich: {processHoverDocs: (text) => text.split(/\n\s*\n/, 1)[0] ?? text},
         }),
       ],
