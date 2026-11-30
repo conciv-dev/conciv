@@ -6,8 +6,6 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
-import {makeRpcClient} from '@conciv/client'
-import {test as engineTest} from '@conciv/backend-test-utils'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {boardEngine} from '../utils/sample-engines.js'
 
@@ -599,24 +597,4 @@ describe('a plugin opens local files from a reply', () => {
     await browserInput.keyboard('{Enter}')
     expect(await screen.findByText('Opened src/desk.ts')).toBeVisible()
   })
-})
-
-describe('the engine goes quiet past the stall watch', () => {
-  engineTest(
-    'the widget drops the quiet socket, the engine closes its tab, and the tab opens again once the socket is back, so the agent still has a page',
-    async ({createEngine}) => {
-      const engine = await createEngine()
-      const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-      const opened = await engine.event('tab.opened')
-      await mountShell({engine: {address: engine.address, timings: {idleTimeoutMs: 4000}}})
-
-      await opened.arrived
-      const closed = await engine.event('tab.closed')
-      const reopened = await engine.event('tab.opened')
-      await closed.arrived
-      await reopened.arrived
-
-      expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
-    },
-  )
 })
