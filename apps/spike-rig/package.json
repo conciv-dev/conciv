@@ -1,0 +1,48 @@
+{
+  "name": "@internal/spike-rig",
+  "version": "0.0.25",
+  "private": true,
+  "description": "Spike rig: runners, scorers and evidence tooling for the wave-1 spikes.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "apps/spike-rig"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/spike-rig.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@blazediff/core": "catalog:",
+    "@conciv/backend": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:^",
+    "@conciv/grab": "workspace:^",
+    "@conciv/harness": "workspace:^",
+    "@conciv/simulation": "workspace:^",
+    "@internal/overlay": "workspace:*",
+    "@internal/overlay-runtime": "workspace:*",
+    "@internal/plugin-napl": "workspace:*",
+    "@internal/plugin-variant": "workspace:*",
+    "playwright": "catalog:",
+    "pngjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pngjs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "name": "@internal/plugin-napl",
+  "version": "0.0.25",
+  "private": true,
+  "description": "NAPL bridge: spec tools and the napl driver for a variant workspace.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/plugins/napl"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/napl.d.ts",
+      "import": "./dist/napl.js"
+    },
+    "./server": {
+      "types": "./dist/napl.d.ts",
+      "import": "./dist/napl.js"
+    },
+    "./package.json": "./package.json",
+    "./contracts/tools": {
+      "types": "./dist/contracts/tools.d.ts",
+      "import": "./dist/contracts/tools.js"
+    },
+    "./contracts/prompt-event": {
+      "types": "./dist/contracts/prompt-event.d.ts",
+      "import": "./dist/contracts/prompt-event.js"
+    },
+    "./driver": {
+      "types": "./dist/driver.d.ts",
+      "import": "./dist/driver.js"
+    },
+    "./workspace": {
+      "types": "./dist/workspace.d.ts",
+      "import": "./dist/workspace.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "effect": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:^",
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "conciv": {
+    "testBudget": 4
+  }
+}
