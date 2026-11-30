@@ -35,6 +35,7 @@ const more: MenuItemType = {
   type: 'menu',
   text: 'More',
   items: [
+    {text: 'Brand', url: '/brand'},
     {text: 'llms.txt', url: '/llms.txt', external: true},
     {text: 'llms-full.txt', url: '/llms-full.txt', external: true},
   ],
@@ -60,7 +61,7 @@ function DrawerMore() {
           item.type === 'custom' ? null : (
             <LinkItem key={item.url} item={item} className={drawerMoreItemClass}>
               {item.text}
-              <ArrowUpRight />
+              {item.external === true && <ArrowUpRight />}
             </LinkItem>
           ),
         )}
