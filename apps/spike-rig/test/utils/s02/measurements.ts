@@ -11,6 +11,8 @@ import {
 
 const MEASURED: SiteStatus = {kind: 'measured'}
 
+const LOADS = 20
+
 export type SiteShape = {
   siteKey: string
   kind: 'static' | 'spa'
@@ -33,9 +35,14 @@ export type SiteShape = {
   navigationLoads: number
   navigationSteps: number
   navigationTraceMissingLoads: number
+  navigationNotAppliedLoads: number
   traceMissingLoads: number
   notAppliedLoads: number
+  frameLoads: number
+  configuredLoads: number
   frameIntervalMs: number | null
+  lowCadenceLoads: number
+  lowCadenceMs: number
   navigationFailures: string[]
   status: SiteStatus
 }
@@ -58,7 +65,7 @@ function mainThread(shape: SiteShape): MainThreadSample[] {
     withoutMs: 100,
     addedMs: shape.addedMs,
     ...scriptCost(
-      position < shape.traceMissingLoads,
+      position >= shape.loads - shape.traceMissingLoads,
       position < shape.slowScriptLoads ? shape.slowScriptMs : shape.scriptMs,
     ),
     storageReadMs: 10,
@@ -68,13 +75,13 @@ function mainThread(shape: SiteShape): MainThreadSample[] {
 }
 
 function frames(shape: SiteShape): FrameSample[] {
-  return indexed(20, (load, index, position) => ({
+  return indexed(shape.frameLoads, (load, index, position) => ({
     load,
     index,
     applied: position < shape.appliedFrameLoads,
     originalFrames: position < shape.badFrameLoads ? 1 : shape.originalFrames,
     flickerMs: position < shape.slowFlickerLoads ? shape.slowFlickerMs : shape.flickerMs,
-    medianFrameMs: shape.frameIntervalMs,
+    medianFrameMs: position >= shape.frameLoads - shape.lowCadenceLoads ? shape.lowCadenceMs : shape.frameIntervalMs,
     classes: 'rrrr',
   }))
 }
@@ -87,10 +94,11 @@ function navigation(shape: SiteShape): NavigationSample[] {
       load,
       index,
       step: 0,
+      applied: position < shape.navigationLoads - shape.navigationNotAppliedLoads,
       withMs: 20,
       withoutMs: 20 - reapplyMs,
       addedMs: reapplyMs,
-      ...scriptCost(position < shape.navigationTraceMissingLoads, reapplyMs),
+      ...scriptCost(position >= shape.navigationLoads - shape.navigationTraceMissingLoads, reapplyMs),
     }
   })
 }
@@ -113,14 +121,19 @@ function siteShape(index: number, overrides: Partial<SiteShape> = {}): SiteShape
     reapplyMs: 4,
     slowReapplyLoads: 0,
     slowReapplyMs: 17,
-    loads: 20,
-    appliedFrameLoads: 20,
-    navigationLoads: 20,
+    loads: LOADS,
+    appliedFrameLoads: LOADS,
+    navigationLoads: LOADS,
     navigationSteps: index < 10 ? 0 : 1,
     navigationTraceMissingLoads: 0,
+    navigationNotAppliedLoads: 0,
     traceMissingLoads: 0,
     notAppliedLoads: 0,
+    frameLoads: LOADS,
+    configuredLoads: LOADS,
     frameIntervalMs: 16.7,
+    lowCadenceLoads: 0,
+    lowCadenceMs: 100,
     navigationFailures: [],
     status: MEASURED,
     ...overrides,
@@ -142,6 +155,7 @@ function buildSite(shape: SiteShape): SiteMeasurement {
     navigation: navigation(shape),
     navigationSteps: shape.navigationSteps,
     navigationFailures: shape.navigationFailures,
+    configuredLoads: shape.configuredLoads,
   }
 }
 

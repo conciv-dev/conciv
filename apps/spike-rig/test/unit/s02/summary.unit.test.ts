@@ -5,22 +5,64 @@ import {buildSummary} from '../../../src/s02/summary.js'
 import {twentySites} from '../../utils/s02/measurements.js'
 
 describe('a result says what it cannot support', () => {
-  const roster: LabelInput = {sites: 'roster', checkOnly: false, quietLease: true}
-  const pilot: LabelInput = {sites: 'pilot', checkOnly: false, quietLease: false}
+  const roster: LabelInput = {sites: 'roster', checkOnly: false, quietLease: true, cold: 10, warm: 10}
+  const pilot: LabelInput = {sites: 'pilot', checkOnly: false, quietLease: false, cold: 10, warm: 10}
 
   test.for([
-    {name: 'a roster run of verified overlays', input: roster, unverified: 0, notLive: null},
-    {name: 'a roster run of unverified overlays', input: roster, unverified: 20, notLive: 'NOT-LIVE: 20 of 20'},
-    {name: 'a roster run with one unverified overlay', input: roster, unverified: 1, notLive: 'NOT-LIVE: 1 of 20'},
-    {name: 'a pilot of unverified overlays', input: pilot, unverified: 20, notLive: 'NOT-LIVE: 20 of 20'},
-  ])('$name', ({input, unverified, notLive}) => {
+    {name: 'a roster run of verified overlays', input: roster, unverified: 0, notLive: null, loadsNote: false},
+    {
+      name: 'a roster run of unverified overlays',
+      input: roster,
+      unverified: 20,
+      notLive: 'NOT-LIVE: 20 of 20',
+      loadsNote: false,
+    },
+    {
+      name: 'a roster run with one unverified overlay',
+      input: roster,
+      unverified: 1,
+      notLive: 'NOT-LIVE: 1 of 20',
+      loadsNote: false,
+    },
+    {
+      name: 'a pilot of unverified overlays',
+      input: pilot,
+      unverified: 20,
+      notLive: 'NOT-LIVE: 20 of 20',
+      loadsNote: false,
+    },
+    {
+      name: 'three cold and two warm loads',
+      input: {...roster, cold: 3, warm: 2},
+      unverified: 0,
+      notLive: null,
+      loadsNote: true,
+    },
+    {name: 'ten cold and nine warm loads', input: {...roster, warm: 9}, unverified: 0, notLive: null, loadsNote: true},
+    {name: 'nine cold and ten warm loads', input: {...roster, cold: 9}, unverified: 0, notLive: null, loadsNote: true},
+    {
+      name: 'a check-only run that loads nothing',
+      input: {...roster, checkOnly: true, cold: 0, warm: 0},
+      unverified: 0,
+      notLive: null,
+      loadsNote: false,
+    },
+  ])('$name', ({input, unverified, notLive, loadsNote}) => {
     const sites = twentySites((index) => ({verifiedAgainstLiveSite: index >= unverified}))
     const label = labelFor(input, sites)
+    const start =
+      input.sites === 'pilot'
+        ? 'NON-BINDING pilot'
+        : input.checkOnly
+          ? 'NON-BINDING partial roster run'
+          : 'Roster run of 20 Sites'
+    const loadsText = `--cold ${input.cold} --warm ${input.warm} differ from the result schema limits 10 and 10`
 
     expect(label.includes('NOT-LIVE')).toBe(notLive !== null)
     expect(notLive === null || label.includes(notLive)).toBe(true)
-    expect(label.includes('is not binding')).toBe(notLive !== null)
-    expect(label.startsWith(input.sites === 'pilot' ? 'NON-BINDING pilot' : 'Roster run of 20 Sites')).toBe(true)
+    expect(label.includes('is not binding')).toBe(notLive !== null || loadsNote)
+    expect([label.includes('NON-DEFAULT LOADS'), label.includes(loadsText)]).toEqual([loadsNote, loadsNote])
+    expect(label.startsWith(start)).toBe(true)
   })
 
   test('the notes and the summary name every undecided predicate, its reason and the loads that were set aside', () => {
@@ -32,7 +74,7 @@ describe('a result says what it cannot support', () => {
           : {},
     )
     const decisions = evaluatePredicates(sites)
-    const summary = buildSummary(sites, 'label', decisions)
+    const summary = buildSummary(sites, 'label', decisions, {coldLoads: 10, warmLoads: 10})
     const first = summary.sites[15]
 
     expect(notesFor('label', decisions)).toBe(
@@ -48,7 +90,7 @@ describe('a result says what it cannot support', () => {
     expect(summary.pooledSpaReapplyP95Ms).toBe(4)
     expect(evaluatePredicates(twentySites((index) => (index > 14 ? {slowReapplyLoads: 10} : {})))[3]?.value).toBe(17)
     expect([first?.notApplied, first?.traceMissing, first?.addedMainThreadMs.n, first?.extensionScriptMs.n]).toEqual([
-      2, 3, 18, 17,
+      2, 3, 18, 15,
     ])
   })
 })

@@ -3,7 +3,7 @@ import {join} from 'node:path'
 import {chromium, type BrowserContext, type CDPSession, type Page} from 'playwright'
 import {z} from 'zod'
 import type {Overlay} from '@internal/overlay'
-import type {WitnessFrame} from './probes.js'
+import {probeStatesScript, type Probe, type WitnessFrame} from './probes.js'
 
 const OFFLINE_RULES = 'EXCLUDE 127.0.0.1, MAP *.test 127.0.0.1, MAP * ~NOTFOUND'
 const ONLINE_RULES = 'MAP *.test 127.0.0.1'
@@ -151,6 +151,13 @@ export async function readWitness(page: Page): Promise<WitnessFrame[]> {
   })
   const frames = WitnessFramesSchema.safeParse(raw)
   return frames.success ? frames.data : []
+}
+
+const ProbeStatesSchema = z.array(z.string().nullable())
+
+export async function readProbeStates(page: Page, probes: Probe[]): Promise<(string | null)[]> {
+  const states = ProbeStatesSchema.safeParse(await page.evaluate(probeStatesScript(probes)))
+  return states.success ? states.data : []
 }
 
 export async function readFingerprint(page: Page): Promise<string> {

@@ -4,6 +4,7 @@ import {
   clearCache,
   openTab,
   readFingerprint,
+  readProbeStates,
   readTaskMs,
   readWitness,
   settle,
@@ -11,7 +12,7 @@ import {
   type Session,
   type Tab,
 } from './browser.js'
-import {analyseFrames, discriminating, encodeClasses, type Reference} from './frames.js'
+import {analyseFrames, discriminating, encodeClasses, showsReplaced, type Reference} from './frames.js'
 import {
   reappliesOnNavigation,
   type FrameSample,
@@ -24,8 +25,8 @@ import {
   type SiteSpec,
   type SiteStatus,
 } from './model.js'
-import {buildProbes, witnessScript, type WitnessFrame} from './probes.js'
-import {mainThreadSample, pairSteps, type Cost, type Pair, type StepOutcome} from './pairing.js'
+import {buildProbes, witnessScript, type Probe, type WitnessFrame} from './probes.js'
+import {mainThreadSample, pairSteps, type Cost, type Pair, type StepCost, type StepOutcome} from './pairing.js'
 import {endTrace, scriptCostFrom, startTrace} from './trace.js'
 
 export type RunConfig = {
@@ -39,6 +40,8 @@ export type RunConfig = {
 
 export type Rig = {withExtension: Session; without: Session}
 
+type StepMarker = {probes: Probe[]; reference: Reference}
+
 type LoadRequest = {
   url: string
   kind: LoadKind
@@ -46,6 +49,7 @@ type LoadRequest = {
   variantId?: string
   previousAppliedAtMs?: number | null
   steps?: NavigationStep[]
+  marker?: StepMarker
   trace?: boolean
 }
 
@@ -90,7 +94,8 @@ async function runStep(
   index: number,
   config: RunConfig,
   trace: boolean,
-): Promise<Cost | string> {
+  marker: StepMarker | undefined,
+): Promise<StepCost | string> {
   const before = await readFingerprint(tab.page)
   const started = await readTaskMs(tab)
   const outcome = await traced(tab, trace, async () => {
@@ -106,7 +111,9 @@ async function runStep(
   const finished = await readTaskMs(tab)
   const after = await readFingerprint(tab.page)
   if (after === before) return `step ${index} changed neither the URL nor the DOM`
-  return {taskMs: finished - started, ...outcome.script}
+  const applied =
+    marker !== undefined && showsReplaced(await readProbeStates(tab.page, marker.probes), marker.reference)
+  return {taskMs: finished - started, applied, ...outcome.script}
 }
 
 async function runSteps(
@@ -114,10 +121,11 @@ async function runSteps(
   steps: readonly NavigationStep[],
   config: RunConfig,
   trace: boolean,
+  marker: StepMarker | undefined,
 ): Promise<StepOutcome> {
   const outcome: StepOutcome = {costs: [], failures: []}
   for (const [index, step] of steps.entries()) {
-    const result = await runStep(tab, step, index, config, trace)
+    const result = await runStep(tab, step, index, config, trace, marker)
     if (typeof result === 'string') {
       outcome.costs.push(null)
       outcome.failures.push(result)
@@ -157,7 +165,7 @@ async function loadOnce(session: Session, config: RunConfig, request: LoadReques
       request.variantId === undefined || session.control === undefined
         ? null
         : await session.control.awaitReport(request.variantId, request.previousAppliedAtMs ?? null)
-    const steps = await runSteps(tab, request.steps ?? [], config, trace)
+    const steps = await runSteps(tab, request.steps ?? [], config, trace, request.marker)
     return {cost: {taskMs, ...loaded.script}, frames, report, steps}
   } finally {
     await tab.page.close()
@@ -243,6 +251,7 @@ async function measurePerformance(
   rig: Rig,
   config: RunConfig,
   spec: SiteSpec,
+  calibration: Calibration,
   variantId: string,
   loadAverages: number[],
 ): Promise<PerfOutcome> {
@@ -253,10 +262,11 @@ async function measurePerformance(
     navigation: [],
     failures: reapplies && steps.length === 0 ? ['no-navigation-steps'] : [],
   }
+  const marker = {probes: buildProbes(spec.overlay), reference: calibration.reference}
   const baseline = await rig.withExtension.control?.awaitReport(variantId, -1)
   let previousAppliedAtMs: number | null = baseline?.timing.appliedAtMs ?? null
   for (const [position, {kind, index}] of loadKinds(config).entries()) {
-    const request = {url: spec.url, kind, steps, variantId, trace: true}
+    const request = {url: spec.url, kind, steps, variantId, marker, trace: true}
     const pair = await loadPair(rig, config, request, position % 2 === 0, previousAppliedAtMs)
     previousAppliedAtMs = pair.withResult.report?.timing.appliedAtMs ?? previousAppliedAtMs
     outcome.mainThread.push(mainThreadSample(kind, index, pair))
@@ -307,7 +317,7 @@ export async function measureSite(
     const frames = decided ? await measureFlicker(rig, config, spec, calibration) : []
     loadAverages.push(loadavg()[0] ?? 0)
     const perf = decided
-      ? await measurePerformance(rig, config, spec, variant.variantId, loadAverages)
+      ? await measurePerformance(rig, config, spec, calibration, variant.variantId, loadAverages)
       : {mainThread: [], navigation: [], failures: []}
     const start = loadAverages[0] ?? 0
     const end = loadavg()[0] ?? 0
@@ -326,6 +336,7 @@ export async function measureSite(
       navigation: perf.navigation,
       navigationSteps: reappliesOnNavigation(spec) ? spec.navigation.length : 0,
       navigationFailures: perf.failures,
+      configuredLoads: config.coldLoads + config.warmLoads,
     }
   } finally {
     await control.removeVariant(variant.variantId)

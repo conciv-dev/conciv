@@ -103,6 +103,7 @@ export type NavigationSample = ScriptCost & {
   load: LoadKind
   index: number
   step: number
+  applied: boolean
   addedMs: number
   withMs: number
   withoutMs: number
@@ -124,4 +125,5 @@ export type SiteMeasurement = {
   navigation: NavigationSample[]
   navigationSteps: number
   navigationFailures: string[]
+  configuredLoads: number
 }

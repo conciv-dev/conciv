@@ -22,7 +22,9 @@ function summariseSite(site: SiteMeasurement) {
     status: site.status,
     loadAverage: site.loadAverage,
     probes: {total: site.probes, discriminating: site.discriminatingProbes},
+    configuredLoads: site.configuredLoads,
     notApplied: notAppliedLoads(site),
+    reapplyNotApplied: site.navigation.filter((sample) => !sample.applied).length,
     traceMissing:
       site.mainThread.filter((sample) => sample.traceMissing).length +
       site.navigation.filter((sample) => sample.traceMissing).length,
@@ -51,9 +53,17 @@ function summariseSite(site: SiteMeasurement) {
   }
 }
 
-export function buildSummary(sites: readonly SiteMeasurement[], label: string, predicates: readonly Decision[]) {
+export type LoadCounts = {coldLoads: number; warmLoads: number}
+
+export function buildSummary(
+  sites: readonly SiteMeasurement[],
+  label: string,
+  predicates: readonly Decision[],
+  limits: LoadCounts,
+) {
   return {
     label,
+    limits,
     sites: sites.map(summariseSite),
     pooledSpaReapplyP95Ms: rounded(pooledReapplyP95(sites)),
     predicates,

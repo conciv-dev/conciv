@@ -3,7 +3,9 @@ import type {LoadKind, MainThreadSample, NavigationSample, ScriptCost} from './m
 
 export type Cost = ScriptCost & {taskMs: number}
 
-export type StepOutcome = {costs: (Cost | null)[]; failures: string[]}
+export type StepCost = Cost & {applied: boolean}
+
+export type StepOutcome = {costs: (StepCost | null)[]; failures: string[]}
 
 export type PairSide = {cost: Cost; report: HealthRecord | null; steps: StepOutcome}
 
@@ -42,6 +44,7 @@ export function pairSteps(
         load,
         index,
         step,
+        applied: withCost.applied,
         withMs: withCost.taskMs,
         withoutMs: withoutCost.taskMs,
         addedMs: withCost.taskMs - withoutCost.taskMs,

@@ -1,6 +1,6 @@
 import {describe, expect, test} from 'vitest'
 import {decideExit, evaluatePredicates} from '../../../src/s02/evaluate.js'
-import {analyseFrames} from '../../../src/s02/frames.js'
+import {analyseFrames, showsReplaced} from '../../../src/s02/frames.js'
 import {buildProbes} from '../../../src/s02/probes.js'
 import {median, percentile} from '../../../src/s02/stats.js'
 import {extensionMainThreadMs, parseTrace, scriptCostFrom} from '../../../src/s02/trace.js'
@@ -27,6 +27,21 @@ describe('the frame recording is read as original-then-replaced frames', () => {
   })
 })
 
+describe('a navigation step counts as re-applied only when its probes show the replaced state', () => {
+  test.for([
+    {name: 'every probe replaced', states: ['b', 'y'], replaced: true},
+    {name: 'every probe original', states: ['a', 'x'], replaced: false},
+    {name: 'one probe still original', states: ['a', 'y'], replaced: false},
+    {name: 'the other probe still original', states: ['b', 'x'], replaced: false},
+    {name: 'targets missing from the page', states: [null, null], replaced: false},
+    {name: 'no states read', states: [], replaced: false},
+    {name: 'a probe at a third value beside a replaced probe', states: ['other', 'y'], replaced: true},
+    {name: 'probes at third values only', states: ['other', 'else'], replaced: false},
+  ])('$name', ({states, replaced}) => {
+    expect(showsReplaced(states, REFERENCE)).toBe(replaced)
+  })
+})
+
 describe('the instrument reads its inputs as defined', () => {
   test('percentiles are nearest rank and the median averages the middle pair', () => {
     const values = Array.from({length: 20}, (_value, index) => index + 1)
@@ -49,8 +64,13 @@ describe('the instrument reads its inputs as defined', () => {
     {name: 'an object without trace events', text: '{"unrelated":1}', events: null, scriptMs: null},
     {name: 'an empty event list', text: '{"traceEvents":[]}', events: null, scriptMs: null},
     {name: 'an empty bare array', text: '[]', events: null, scriptMs: null},
+    {name: 'an array of one empty event', text: '[{}]', events: null, scriptMs: null},
+    {name: 'metadata events only', text: '{"traceEvents":[{"ph":"M"}]}', events: null, scriptMs: null},
+    {name: 'a complete event without a duration', text: '[{"ph":"X","ts":1}]', events: null, scriptMs: null},
+    {name: 'a complete event without a start', text: '[{"ph":"X","dur":2}]', events: null, scriptMs: null},
+    {name: 'a duration on a begin event', text: '[{"ph":"B","ts":1,"dur":2}]', events: null, scriptMs: null},
     {name: 'a bare array of events', text: '[{"ph":"X","ts":1,"dur":2}]', events: 1, scriptMs: 0},
-    {name: 'a trace object', text: '{"traceEvents":[{"ph":"X"},{"ph":"M"},7]}', events: 2, scriptMs: 0},
+    {name: 'a trace object', text: '{"traceEvents":[{"ph":"X","ts":1,"dur":2},{"ph":"M"},7]}', events: 2, scriptMs: 0},
     {
       name: 'a trace with an extension script',
       text: '[{"ph":"X","ts":1000,"dur":5000,"args":{"data":{"url":"chrome-extension://a/c.js"}}}]',
@@ -166,6 +186,9 @@ describe('a measurement that cannot support a predicate leaves it undecided with
   const sitesFrom = (first: number, last: number, shape: Partial<SiteShape>) => (index: number) =>
     index >= first && index <= last ? shape : {}
   const cadence = analyseFrames(framesFrom('oorrrr', 40), REFERENCE).medianFrameMs
+  const five = {configuredLoads: 5, loads: 5, frameLoads: 5, appliedFrameLoads: 5, navigationLoads: 5}
+  const fiveWith = (site: number, shape: Partial<SiteShape>) => (index: number) =>
+    index === site ? {...five, ...shape} : five
   const none: string[] = []
   const U = 'UNDECIDED'
   const cases: {
@@ -256,8 +279,14 @@ describe('a measurement that cannot support a predicate leaves it undecided with
     {
       name: 'a witness sampling every 40 ms',
       change: () => ({frameIntervalMs: cadence}),
-      pass: [true, true, U, true],
-      reasons: [none, none, ['low-cadence'], none],
+      pass: [true, U, U, true],
+      reasons: [none, ['low-cadence'], ['low-cadence'], none],
+    },
+    {
+      name: 'a witness sampling every 100 ms on every css-only Site',
+      change: (index) => (index % 10 < 5 ? {frameIntervalMs: 100} : {}),
+      pass: [true, U, U, true],
+      reasons: [none, ['low-cadence'], ['low-cadence'], none],
     },
     {
       name: 'a witness sampling every 20 ms',
@@ -266,16 +295,122 @@ describe('a measurement that cannot support a predicate leaves it undecided with
       reasons: [none, none, none, none],
     },
     {
-      name: 'a witness sampling every 20.1 ms on one Site',
+      name: 'a witness sampling every 20.1 ms on one css-only Site',
       change: sitesFrom(2, 2, {frameIntervalMs: 20.1}),
+      pass: [true, U, U, true],
+      reasons: [none, ['low-cadence'], ['low-cadence'], none],
+    },
+    {
+      name: 'no sampling interval on one css-only Site',
+      change: sitesFrom(2, 2, {frameIntervalMs: null}),
+      pass: [true, U, U, true],
+      reasons: [none, ['low-cadence'], ['low-cadence'], none],
+    },
+    {
+      name: 'only the last applied load of one css-only Site sampled at 100 ms',
+      change: sitesFrom(3, 3, {lowCadenceLoads: 1}),
+      pass: [true, U, U, true],
+      reasons: [none, ['low-cadence'], ['low-cadence'], none],
+    },
+    {
+      name: 'only the last applied load of one dom Site sampled at 100 ms',
+      change: sitesFrom(7, 7, {lowCadenceLoads: 1}),
       pass: [true, true, U, true],
       reasons: [none, none, ['low-cadence'], none],
     },
     {
-      name: 'no sampling interval on one Site',
-      change: sitesFrom(2, 2, {frameIntervalMs: null}),
+      name: 'a slow-sampled load that never applied does not void the css-only share',
+      change: sitesFrom(3, 3, {frameLoads: 21, appliedFrameLoads: 20, lowCadenceLoads: 1}),
+      pass: [true, true, true, true],
+      reasons: [none, none, none, none],
+    },
+    {
+      name: 'the overlay never re-applied on any navigation step',
+      change: () => ({navigationNotAppliedLoads: 20, reapplyMs: 0}),
+      pass: [true, true, true, U],
+      reasons: [none, none, none, ['overlay-not-applied']],
+    },
+    {
+      name: 'the overlay missed the last navigation step of one SPA Site',
+      change: sitesFrom(18, 18, {navigationNotAppliedLoads: 1}),
+      pass: [true, true, true, U],
+      reasons: [none, none, none, ['overlay-not-applied']],
+    },
+    {
+      name: 'one voided Site and one failing Site',
+      change: (index) =>
+        index === 0 ? {slowScriptLoads: 20, slowScriptMs: 50} : index === 9 ? {traceMissingLoads: 1} : {},
+      pass: [U, true, true, true],
+      reasons: [['trace-missing', 'site-failed:site-0.test'], none, none, none],
+    },
+    {
+      name: 'two failing flicker Sites beside a Site with too few applied loads',
+      change: (index) =>
+        index < 2 ? {slowFlickerLoads: 20, slowFlickerMs: 500} : index === 12 ? {appliedFrameLoads: 19} : {},
       pass: [true, true, U, true],
-      reasons: [none, none, ['low-cadence'], none],
+      reasons: [none, none, ['short-sample', 'site-failed:site-0.test', 'site-failed:site-1.test'], none],
+    },
+    {
+      name: '19 Sites that would all pass',
+      change: () => ({}),
+      sites: 19,
+      pass: [U, U, U, U],
+      reasons: [['incomplete-run'], ['incomplete-run'], ['incomplete-run'], ['incomplete-run']],
+    },
+    {
+      name: '21 Sites that would all pass',
+      change: () => ({}),
+      sites: 21,
+      pass: [U, U, U, U],
+      reasons: [['incomplete-run'], ['incomplete-run'], ['incomplete-run'], ['incomplete-run']],
+    },
+    {
+      name: 'a --cold 3 --warm 2 run with every load applied',
+      change: () => five,
+      pass: [true, true, true, true],
+      reasons: [none, none, none, none],
+    },
+    {
+      name: 'a --cold 3 --warm 2 run with one unapplied load on a SPA Site',
+      change: fiveWith(17, {notAppliedLoads: 1}),
+      pass: [U, true, true, U],
+      reasons: [['overlay-not-applied'], none, none, ['overlay-not-applied']],
+    },
+    {
+      name: 'a --cold 3 --warm 2 run with one unapplied flicker load',
+      change: fiveWith(2, {appliedFrameLoads: 4}),
+      pass: [true, true, U, true],
+      reasons: [none, none, ['short-sample'], none],
+    },
+    {
+      name: 'a --cold 3 --warm 2 run with a Site of four performance loads',
+      change: fiveWith(4, {loads: 4}),
+      pass: [U, true, true, true],
+      reasons: [['short-sample'], none, none, none],
+    },
+    {
+      name: 'a --cold 3 --warm 2 run with a SPA Site of four navigation samples',
+      change: fiveWith(16, {navigationLoads: 4}),
+      pass: [true, true, true, U],
+      reasons: [none, none, none, ['short-sample']],
+    },
+    {
+      name: 'a --cold 15 --warm 15 run that measured twenty loads per Site',
+      change: () => ({configuredLoads: 30}),
+      pass: [U, U, U, U],
+      reasons: [['short-sample'], ['sites-undecided'], ['short-sample'], ['short-sample']],
+    },
+    {
+      name: 'a --cold 15 --warm 15 run with ten flicker loads that never applied',
+      change: () => ({configuredLoads: 30, loads: 30, frameLoads: 30, appliedFrameLoads: 20, navigationLoads: 30}),
+      pass: [true, U, U, true],
+      reasons: [none, ['sites-undecided'], ['short-sample'], none],
+    },
+    {
+      name: 'a run that measured no loads',
+      change: () => ({configuredLoads: 0, loads: 0, frameLoads: 0, appliedFrameLoads: 0, navigationLoads: 0}),
+      pass: [U, U, U, U],
+      reasons: [['sites-undecided'], ['no-sites'], ['no-samples'], ['no-samples']],
     },
     {
       name: 'a navigation step failed on a SPA Site',
@@ -335,7 +470,8 @@ describe('a measurement that cannot support a predicate leaves it undecided with
   ]
 
   test.for(cases)('$name', ({change, sites, pass, reasons}) => {
-    const predicates = evaluatePredicates(twentySites(change).slice(0, sites ?? 20))
+    const all = twentySites(change)
+    const predicates = evaluatePredicates(sites === 21 ? [...all, ...all.slice(0, 1)] : all.slice(0, sites ?? 20))
     expect([predicates.map((entry) => entry.pass), predicates.map((entry) => entry.reasons)]).toEqual([pass, reasons])
   })
 })

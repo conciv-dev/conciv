@@ -103,6 +103,10 @@ function readProbeStates(probes: Probe[]): (string | null)[] {
   })
 }
 
+export function probeStatesScript(probes: Probe[]): string {
+  return `(${readProbeStates.toString()})(${JSON.stringify(probes)})`
+}
+
 export type WitnessFrame = {t: number; blank: boolean; states: (string | null)[]}
 
 function startWitness(read: (probes: Probe[]) => (string | null)[], probes: Probe[]): void {

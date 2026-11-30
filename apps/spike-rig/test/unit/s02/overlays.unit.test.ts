@@ -2,6 +2,7 @@ import {readdirSync} from 'node:fs'
 import {OverlaySchema} from '@internal/overlay'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, test} from 'vitest'
+import {parseOptions} from '../../../src/s02/args.js'
 import {runS02} from '../../../src/s02/cli.js'
 import {loadPilotSites, loadRosterSites, readOverlayFiles} from '../../../src/s02/sites.js'
 
@@ -40,17 +41,92 @@ describe('the hand-written overlays', () => {
   })
 
   test.for([
-    {name: 'text', args: ['--max-load', 'abc']},
-    {name: 'zero', args: ['--max-load', '0']},
-    {name: 'negative', args: ['--max-load', '-1']},
-    {name: 'not a number', args: ['--max-load', 'NaN']},
-    {name: 'infinite', args: ['--max-load', 'Infinity']},
-    {name: 'empty', args: ['--max-load', '']},
-    {name: 'missing', args: ['--max-load']},
-  ])('a $name --max-load is a usage error and nothing is measured', async ({args}) => {
+    {name: 'a --max-load of text', args: ['--max-load', 'abc']},
+    {name: 'a zero --max-load', args: ['--max-load', '0']},
+    {name: 'a negative --max-load', args: ['--max-load', '-1']},
+    {name: 'a --max-load of NaN', args: ['--max-load', 'NaN']},
+    {name: 'an infinite --max-load', args: ['--max-load', 'Infinity']},
+    {name: 'an exponent --max-load', args: ['--max-load', '1e3']},
+    {name: 'an empty --max-load', args: ['--max-load', '']},
+    {name: 'an overflowing --max-load', args: ['--max-load', '9'.repeat(400)]},
+    {name: 'an unsafe --cold', args: ['--cold', '9'.repeat(30)]},
+    {name: 'a --max-load without a value', args: ['--max-load']},
+    {name: 'a --max-load= of text', args: ['--max-load=abc']},
+    {name: 'an empty --max-load=', args: ['--max-load=']},
+    {name: 'a --cold of text', args: ['--cold', 'abc']},
+    {name: 'a negative --cold', args: ['--cold', '-1']},
+    {name: 'a fractional --cold', args: ['--cold', '1.5']},
+    {name: 'an empty --cold', args: ['--cold', '']},
+    {name: 'a --cold followed by another flag', args: ['--cold', '--warm', '1']},
+    {name: 'a --cold= of text', args: ['--cold=x']},
+    {name: 'a --warm of text', args: ['--warm', 'abc']},
+    {name: 'a --warm= of text', args: ['--warm=1.5']},
+    {name: 'a --settle-ms of text', args: ['--settle-ms', 'abc']},
+    {name: 'a negative --settle-ms', args: ['--settle-ms', '-5']},
+    {name: 'a --settle-ms= of text', args: ['--settle-ms=fast']},
+    {name: 'an unknown flag', args: ['--bogus']},
+    {name: 'a misspelled flag', args: ['--maxload', 'abc']},
+    {name: 'an unknown flag with a value', args: ['--bogus=1']},
+    {name: 'a stray positional argument', args: ['pilot']},
+    {name: 'a switch given a value', args: ['--check-only=1']},
+    {name: 'a repeated flag', args: ['--cold', '1', '--cold', '2']},
+    {name: 'an unknown --sites value', args: ['--sites', 'everything']},
+    {name: 'an empty --only', args: ['--only', '']},
+    {name: 'an --only with an empty key', args: ['--only', 'a.test,,b.test']},
+    {name: 'an empty --slice-id', args: ['--slice-id', '']},
+    {name: 'a --slice-id followed by a switch', args: ['--slice-id', '--check-only']},
+    {name: 'an --only followed by a switch', args: ['--only', '--check-only']},
+    {name: 'an empty --extension-dir', args: ['--extension-dir=']},
+    {name: 'no arguments', args: [], bare: true},
+    {name: 'a --runs-dir without a value', args: ['--runs-dir'], bare: true},
+    {name: 'an empty --runs-dir=', args: ['--runs-dir='], bare: true},
+  ])('$name is a usage error and nothing is measured', async ({args, bare}) => {
     const runs = tempDir('s02-usage-')
 
-    expect(await runS02(['--runs-dir', runs, ...args])).toBe(2)
+    expect(await runS02(bare === true ? args : ['--runs-dir', runs, ...args])).toBe(2)
     expect(readdirSync(runs)).toEqual([])
+  })
+
+  test.for([
+    {
+      name: 'the spaced forms',
+      args: [
+        '--sites',
+        'roster',
+        '--max-load',
+        '5',
+        '--cold',
+        '1',
+        '--warm',
+        '0',
+        '--settle-ms',
+        '0',
+        '--only',
+        'a.test,b.test',
+      ],
+      parsed: {sites: 'roster', maxLoad: 5, cold: 1, warm: 0, settleMs: 0, only: ['a.test', 'b.test']},
+    },
+    {
+      name: 'the = forms',
+      args: ['--sites=roster', '--max-load=5', '--cold=1', '--warm=0', '--settle-ms=0', '--only=a.test,b.test'],
+      parsed: {sites: 'roster', maxLoad: 5, cold: 1, warm: 0, settleMs: 0, only: ['a.test', 'b.test']},
+    },
+    {
+      name: 'a value with an = in it',
+      args: ['--slice-id=a=b', '--only', 'a.test'],
+      parsed: {sliceId: 'a=b', only: ['a.test']},
+    },
+    {
+      name: 'no flags beyond --runs-dir',
+      args: [],
+      parsed: {sites: 'pilot', sliceId: '0.29', cold: 10, warm: 10, settleMs: 500, maxLoad: 2, only: []},
+    },
+    {
+      name: 'the switches with a check-only run',
+      args: ['--check-only', '--quiet-lease', '--h19-approved', '--cold', '3'],
+      parsed: {checkOnly: true, quietLease: true, h19Approved: true, cold: 0, warm: 0},
+    },
+  ])('$name parse to the documented options', ({args, parsed}) => {
+    expect(parseOptions(['--runs-dir', 'out', ...args])).toMatchObject(parsed)
   })
 })

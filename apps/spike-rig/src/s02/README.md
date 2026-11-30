@@ -22,8 +22,10 @@ node apps/spike-rig/src/s02/main.ts --runs-dir <dir> [--sites pilot|roster] [--s
   `fixtures/s02/overlays`. It refuses to start without `--h19-approved`, because those are third-party pages.
 - `--check-only` runs the applicability check alone: per Site it loads the page without and with the extension and
   reports whether the overlay changed anything the harness can see. Run it before a measured run.
-- `--max-load <n>` is the contention bound, a finite number above 0. Any other value is a usage error (exit 2) and nothing
-  is launched or written.
+- `--max-load <n>` is the contention bound, a finite number above 0.
+- Flags take a space or an `=` form (`--cold 3`, `--cold=3`). `--cold`, `--warm` and `--settle-ms` are whole numbers, 0 or
+  more. An unknown flag, a flag given twice, a switch given a value, a missing or empty value and any malformed number is a
+  usage error (exit 2): nothing is launched or written.
 - `--quiet-lease` writes `quietLease: true` into `manifest.json`. The harness does not grant a lease; the operator does.
 - Output goes to `<dir>/<yyyymmddThhmmZ>-<slice id>/`: `manifest.json`, `result.json` (the shape of
   `spikes/_schema/s-02.result.schema.json`, checked by `node apps/spike-rig/src/validate-run.ts <runDir>`), `summary.json` (every number per Site), `samples.json` (every
@@ -43,6 +45,9 @@ Probes come from the overlay itself (`probes.ts`): each declared CSS property an
 target. A calibration load without and one with the extension fixes the original and replaced value of each probe; a
 probe that does not differ is dropped, and a Site with no differing probe is `UNDECIDED: overlay-no-effect`.
 
+After each SPA navigation step the same probes are read once more. A step whose probes do not all show the replaced
+state is not re-applied (`reapplyNotApplied`), and a Site with one reads `UNDECIDED: overlay-not-applied`.
+
 `original frames` of a load are the frames that show original content before the last replaced frame. `flicker ms` is
 the longest stretch of such frames, measured to the first replaced frame after it.
 
@@ -59,18 +64,22 @@ A predicate is `true`, `false` or `UNDECIDED`, and never `true` over missing, fa
 carries named reasons: `summary.json` lists them per predicate and `result.json` repeats them in `notes` (the result
 schema is strict, so they cannot be a field).
 
-| reason                | when                                                                                                                                                                                       |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `trace-missing`       | a measured load or navigation has no readable trace (no stream, not JSON, no events). Recorded as `traceMissing`, never as 0 ms of script.                                                 |
-| `overlay-not-applied` | a with-extension load never reported `appliedAtMs`. It is left out of the cost samples and counted as `notApplied`; main-thread and SPA read UNDECIDED.                                    |
-| `short-sample`        | main-thread: fewer than 20 loads (10 cold + 10 warm, the result schema limits); flicker: fewer than 20 applied loads; SPA: a SPA Site with fewer than 20 loads times its navigation steps. |
-| `low-cadence`         | a flicker load whose median witness interval exceeds 20 ms (`MAX_FRAME_INTERVAL_MS`, a provisional floor) or is unknown. `medianFrameMs` is recorded per load.                             |
-| `navigation-failed`   | a SPA navigation step did not run or changed nothing.                                                                                                                                      |
-| `sites-undecided`     | a Site is itself `UNDECIDED` (contention, no effect, extension silent) and could still change a count.                                                                                     |
-| `incomplete-run`      | the run has other than twenty Sites. Every predicate is `UNDECIDED` and the result is labelled non-binding.                                                                                |
+| reason                | when                                                                                                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trace-missing`       | a measured load or navigation has no readable trace (no stream, not JSON, no timeline event: a `ph: "X"` event with `ts` and `dur`). Recorded as `traceMissing`, never as 0 ms of script.                                                                   |
+| `overlay-not-applied` | a with-extension load never reported `appliedAtMs`, or a SPA navigation step ended with its probes not in the replaced state (`reapplyNotApplied`). A load is left out of the cost samples and counted as `notApplied`; main-thread and SPA read UNDECIDED. |
+| `short-sample`        | fewer loads than the run configured (`--cold` + `--warm`; 20 by default, the result schema limits): main-thread: fewer loads; flicker: fewer applied loads; SPA: a SPA Site with fewer loads times its navigation steps.                                    |
+| `low-cadence`         | an applied load of the flicker or CSS-only predicate whose median witness interval exceeds 20 ms (`MAX_FRAME_INTERVAL_MS`, a provisional floor) or is unknown. `medianFrameMs` is recorded per load.                                                        |
+| `navigation-failed`   | a SPA navigation step did not run or changed nothing.                                                                                                                                                                                                       |
+| `sites-undecided`     | a Site is itself `UNDECIDED` (contention, no effect, extension silent) and could still change a count.                                                                                                                                                      |
+| `incomplete-run`      | the run has other than twenty Sites. Every predicate is `UNDECIDED` and the result is labelled non-binding.                                                                                                                                                 |
 
 Any Site in a predicate's decision set with a `trace-missing`, `overlay-not-applied`, `short-sample` or `low-cadence`
-fault makes the whole predicate `UNDECIDED`, even if other Sites would fail it: an instrument fault voids the reading.
+fault makes the whole predicate `UNDECIDED`, even if other Sites would fail it: an instrument fault voids the reading. The reasons then also list `site-failed:<siteKey>` for each Site that failed on its own data, so the failure is not lost.
+
+A run whose `--cold` and `--warm` differ from the result schema limits (10 and 10) derives its floors from what it was told
+to measure, writes both counts to `summary.json` as `limits`, and is labelled `NON-DEFAULT LOADS ... not binding`: the
+strict result schema cannot carry other counts.
 
 A result is labelled `NOT-LIVE: <n> of <m> overlays are not verified against the live Site, so this result is not
 binding` when any Site's overlay has `verifiedAgainstLiveSite: false`. The label is in `notes` and `summary.json`.

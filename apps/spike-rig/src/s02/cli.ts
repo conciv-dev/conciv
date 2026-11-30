@@ -1,21 +1,20 @@
 import {execFile} from 'node:child_process'
 import {mkdir, rm, writeFile} from 'node:fs/promises'
 import {cpus, totalmem} from 'node:os'
-import {join, resolve} from 'node:path'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 import {validateRun} from '../validate-run.js'
+import {parseOptions, type Options} from './args.js'
 import {launchSession, prepareExtension, type Session} from './browser.js'
 import {decideExit, evaluatePredicates, schemaPredicates} from './evaluate.js'
 import {startFixtureServer, withPort} from './fixture-server.js'
 import {measureSite, type RunConfig} from './measure.js'
 import {
   COLD_LOADS,
-  CONTENTION_LOAD,
   CPU_THROTTLE,
   DOM_FLICKER_MS,
   MAIN_THREAD_P95_MS,
-  SETTLE_MS,
   SITES_REQUIRED,
   SITE_COUNT,
   WARM_LOADS,
@@ -29,77 +28,7 @@ import {buildSummary} from './summary.js'
 const exec = promisify(execFile)
 
 const WORKTREE = fileURLToPath(new URL('../../../../', import.meta.url))
-const DEFAULT_EXTENSION_DIST = fileURLToPath(new URL('../../../extension/dist/', import.meta.url))
 const NAVIGATION_SETTLE_MS = 400
-
-const USAGE = [
-  'usage: s02 --runs-dir <dir> [--sites pilot|roster] [--slice-id <id>] [--only <siteKey,...>]',
-  '           [--cold <n>] [--warm <n>] [--settle-ms <n>] [--check-only] [--extension-dir <dir>] [--max-load <n>]',
-  '           [--quiet-lease] [--h19-approved]',
-].join('\n')
-
-const MAX_LOAD_USAGE = 'usage error: --max-load must be a finite number greater than 0'
-
-type Options = {
-  runsDir: string
-  sites: 'pilot' | 'roster'
-  sliceId: string
-  only: string[]
-  cold: number
-  warm: number
-  checkOnly: boolean
-  extensionDir: string
-  maxLoad: number
-  settleMs: number
-  quietLease: boolean
-  h19Approved: boolean
-}
-
-function flagValue(args: readonly string[], flag: string): string | undefined {
-  const index = args.indexOf(flag)
-  return index < 0 ? undefined : args[index + 1]
-}
-
-function readCount(args: readonly string[], flag: string, fallback: number): number {
-  const raw = flagValue(args, flag)
-  const parsed = raw === undefined ? fallback : Number(raw)
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback
-}
-
-function readMaxLoad(args: readonly string[]): number | undefined {
-  if (!args.includes('--max-load')) return CONTENTION_LOAD
-  const parsed = Number(flagValue(args, '--max-load'))
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
-}
-
-function readFlags(args: readonly string[], maxLoad: number) {
-  const checkOnly = args.includes('--check-only')
-  return {
-    sliceId: flagValue(args, '--slice-id') ?? '0.29',
-    only: (flagValue(args, '--only') ?? '').split(',').filter((key) => key !== ''),
-    cold: checkOnly ? 0 : readCount(args, '--cold', COLD_LOADS),
-    warm: checkOnly ? 0 : readCount(args, '--warm', WARM_LOADS),
-    checkOnly,
-    maxLoad,
-    settleMs: readCount(args, '--settle-ms', SETTLE_MS),
-    quietLease: args.includes('--quiet-lease'),
-    h19Approved: args.includes('--h19-approved'),
-  }
-}
-
-function parseOptions(args: readonly string[]): Options | string {
-  const runsDir = flagValue(args, '--runs-dir')
-  const sites = flagValue(args, '--sites') ?? 'pilot'
-  if (runsDir === undefined || (sites !== 'pilot' && sites !== 'roster')) return USAGE
-  const maxLoad = readMaxLoad(args)
-  if (maxLoad === undefined) return `${MAX_LOAD_USAGE}\n${USAGE}`
-  return {
-    ...readFlags(args, maxLoad),
-    runsDir: resolve(runsDir),
-    sites,
-    extensionDir: resolve(flagValue(args, '--extension-dir') ?? DEFAULT_EXTENSION_DIST),
-  }
-}
 
 function stamp(now: Date): string {
   const iso = now.toISOString()
@@ -170,7 +99,7 @@ async function writeRunFiles(
   const files: [string, unknown][] = [
     ['manifest.json', manifest],
     ['result.json', result],
-    ['summary.json', buildSummary(sites, label, decisions)],
+    ['summary.json', buildSummary(sites, label, decisions, {coldLoads: options.cold, warmLoads: options.warm})],
     ['loadavg.json', {startedAt: window[0].toISOString(), sites: loads}],
     ['samples.json', sites],
   ]

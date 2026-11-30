@@ -1,5 +1,4 @@
 import {
-  COLD_LOADS,
   CSS_ONLY_SHARE,
   DOM_FLICKER_MS,
   MAIN_THREAD_P95_MS,
@@ -7,7 +6,6 @@ import {
   SITES_REQUIRED,
   SITE_COUNT,
   SPA_REAPPLY_P95_MS,
-  WARM_LOADS,
   reappliesOnNavigation,
   type FrameSample,
   type MainThreadSample,
@@ -26,12 +24,11 @@ const REASONS = {
   lowCadence: 'low-cadence',
   sitesUndecided: 'sites-undecided',
   navigationFailed: 'navigation-failed',
+  siteFailed: 'site-failed',
   incompleteRun: 'incomplete-run',
   noSites: 'no-sites',
   noSamples: 'no-samples',
 }
-
-const LOADS_PER_SITE = COLD_LOADS + WARM_LOADS
 
 type Verdict = 'pass' | 'fail' | 'unknown'
 
@@ -85,7 +82,7 @@ function judgeMainThread(site: SiteMeasurement): Judged {
       REASONS.traceMissing,
     ),
     ...issueIf(notAppliedLoads(site) > 0, REASONS.overlayNotApplied),
-    ...issueIf(site.mainThread.length < LOADS_PER_SITE, REASONS.shortSample),
+    ...issueIf(site.mainThread.length < site.configuredLoads, REASONS.shortSample),
   ]
   if (issues.length > 0) return {verdict: 'unknown', issues}
   return {verdict: toVerdict(withinBudget(costSamples(site), MAIN_THREAD_P95_MS)), issues}
@@ -98,7 +95,7 @@ function isLowCadence(sample: FrameSample): boolean {
 function judgeFlicker(site: SiteMeasurement): Judged {
   const applied = site.frames.filter((sample) => sample.applied)
   const issues = [
-    ...issueIf(applied.length < LOADS_PER_SITE, REASONS.shortSample),
+    ...issueIf(applied.length < site.configuredLoads, REASONS.shortSample),
     ...issueIf(applied.some(isLowCadence), REASONS.lowCadence),
   ]
   if (issues.length > 0) return {verdict: 'unknown', issues}
@@ -119,9 +116,14 @@ function countPredicate(
   sites: readonly SiteMeasurement[],
   judge: (site: SiteMeasurement) => Judged,
 ): Decision {
-  const judged = sites.map((site) => judgeDecided(site, judge))
+  const judged = sites.map((site) => ({siteKey: site.siteKey, ...judgeDecided(site, judge)}))
   const issues = unique(judged.flatMap((entry) => entry.issues))
-  if (issues.length > 0) return undecided(id, SITES_REQUIRED, issues)
+  if (issues.length > 0) {
+    const failed = judged
+      .filter((entry) => entry.verdict === 'fail')
+      .map((entry) => `${REASONS.siteFailed}:${entry.siteKey}`)
+    return undecided(id, SITES_REQUIRED, [...issues, ...failed])
+  }
   const passing = judged.filter((entry) => entry.verdict === 'pass').length
   const unknown = judged.filter((entry) => entry.verdict === 'unknown').length
   if (passing >= SITES_REQUIRED) return {id, value: passing, threshold: SITES_REQUIRED, pass: true, reasons: []}
@@ -134,9 +136,10 @@ function countPredicate(
 function cssOnlyPredicate(sites: readonly SiteMeasurement[]): Decision {
   const id = 'css_only_zero_replaced_frames_share'
   const cssOnly = sites.filter((site) => site.overlayKind === 'css-only')
-  const expected = cssOnly.length * LOADS_PER_SITE
+  const expected = cssOnly.reduce((total, site) => total + site.configuredLoads, 0)
   if (expected === 0) return undecided(id, CSS_ONLY_SHARE, [REASONS.noSites])
   const decided = cssOnly.filter(isDecided).flatMap((site) => site.frames.filter((sample) => sample.applied))
+  if (decided.some(isLowCadence)) return undecided(id, CSS_ONLY_SHARE, [REASONS.lowCadence])
   const good = decided.filter((sample) => sample.originalFrames === 0).length
   const unknown = expected - decided.length
   const need = CSS_ONLY_SHARE * expected
@@ -159,8 +162,11 @@ function navigationIssues(site: SiteMeasurement): string[] {
       site.navigation.some((sample) => sample.traceMissing),
       REASONS.traceMissing,
     ),
-    ...issueIf(notAppliedLoads(site) > 0, REASONS.overlayNotApplied),
-    ...issueIf(site.navigation.length < LOADS_PER_SITE * site.navigationSteps, REASONS.shortSample),
+    ...issueIf(
+      notAppliedLoads(site) > 0 || site.navigation.some((sample) => !sample.applied),
+      REASONS.overlayNotApplied,
+    ),
+    ...issueIf(site.navigation.length < site.configuredLoads * site.navigationSteps, REASONS.shortSample),
   ]
 }
 

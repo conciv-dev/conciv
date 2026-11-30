@@ -1,12 +1,23 @@
 import type {Decision} from './evaluate.js'
-import {SITE_COUNT, type SiteMeasurement} from './model.js'
+import {COLD_LOADS, SITE_COUNT, WARM_LOADS, type SiteMeasurement} from './model.js'
 
-export type LabelInput = {sites: 'pilot' | 'roster'; checkOnly: boolean; quietLease: boolean}
+export type LabelInput = {
+  sites: 'pilot' | 'roster'
+  checkOnly: boolean
+  quietLease: boolean
+  cold: number
+  warm: number
+}
 
 function notLiveNote(sites: readonly SiteMeasurement[]): string {
   const unverified = sites.filter((site) => !site.verifiedAgainstLiveSite).length
   if (unverified === 0) return ''
   return ` NOT-LIVE: ${unverified} of ${sites.length} overlays are not verified against the live Site, so this result is not binding.`
+}
+
+function loadsNote(input: LabelInput): string {
+  if (input.checkOnly || (input.cold === COLD_LOADS && input.warm === WARM_LOADS)) return ''
+  return ` NON-DEFAULT LOADS: --cold ${input.cold} --warm ${input.warm} differ from the result schema limits ${COLD_LOADS} and ${WARM_LOADS}, so this result is not binding.`
 }
 
 function baseLabel(input: LabelInput, sites: readonly SiteMeasurement[]): string {
@@ -20,7 +31,7 @@ function baseLabel(input: LabelInput, sites: readonly SiteMeasurement[]): string
 }
 
 export function labelFor(input: LabelInput, sites: readonly SiteMeasurement[]): string {
-  return `${baseLabel(input, sites)}${notLiveNote(sites)}`
+  return `${baseLabel(input, sites)}${notLiveNote(sites)}${loadsNote(input)}`
 }
 
 export function notesFor(label: string, decisions: readonly Decision[]): string {

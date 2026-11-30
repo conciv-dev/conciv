@@ -30,6 +30,10 @@ function readJson(text: string): unknown {
   }
 }
 
+function isTimelineEvent(event: TraceEvent): boolean {
+  return event.ph === 'X' && event.ts !== undefined && event.dur !== undefined
+}
+
 export function parseTrace(text: string): TraceEvent[] | null {
   const file = TraceFileSchema.safeParse(readJson(text))
   if (!file.success) return null
@@ -37,7 +41,7 @@ export function parseTrace(text: string): TraceEvent[] | null {
     const parsed = TraceEventSchema.safeParse(event)
     return parsed.success ? [parsed.data] : []
   })
-  return events.length === 0 ? null : events
+  return events.some(isTimelineEvent) ? events : null
 }
 
 export async function endTrace(tab: Tab): Promise<TraceEvent[] | null> {

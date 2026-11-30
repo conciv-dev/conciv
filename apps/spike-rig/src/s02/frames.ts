@@ -36,6 +36,10 @@ function classifyFrame(frame: WitnessFrame, reference: Reference): FrameClass {
   return replaced === 0 ? 'original' : 'mixed'
 }
 
+export function showsReplaced(states: readonly (string | null)[], reference: Reference): boolean {
+  return classifyFrame({t: 0, blank: false, states: [...states]}, reference) === 'replaced'
+}
+
 function showsOriginal(frameClass: FrameClass): boolean {
   return frameClass === 'original' || frameClass === 'mixed'
 }
