@@ -22,7 +22,7 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, and a call still waiting after 10 s answers a running script whose result reaches the session once allowed", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, and a call still waiting after 10 s keeps waiting and answers its result once allowed", async ({
     createEngine,
     connect,
     expect,
@@ -56,23 +56,13 @@ describe.concurrent('asks', () => {
       }),
     )
 
-    await engine.reply(TestLLM.text('Noted'))
-    const woken = await engine.gate()
     const laterAsked = await engine.event('permission.asked')
-    const slow = await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'}))
-    expect(slow).toEqual(expect.stringContaining('its result will arrive in this session'))
+    const slow = engine.session.tool('guarded_read').call({file: 'later.txt'})
     const later = z.object({id: z.string()}).parse((await laterAsked.arrived).data)
+    for (let drained = 0; drained < 6; drained += 1) await engine.clock.drain()
     await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: later.id, decision: 'once'})
-    await woken.started
-    await woken.release()
 
-    const wake = (await engine.requests()).at(-1)
-    expect(wake?.messages.at(-1)).toEqual(
-      expect.objectContaining({
-        role: 'user',
-        content: expect.stringContaining(JSON.stringify({result: {read: 'later.txt'}, logs: []})),
-      }),
-    )
+    expect(await slow).toEqual({read: 'later.txt'})
   })
 
   test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file so the next call does not ask, and reject fails the call", async ({

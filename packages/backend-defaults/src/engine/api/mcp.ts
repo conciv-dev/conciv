@@ -317,12 +317,16 @@ export async function openCodeSession(
           const reply = codeExecuteReply(done)
           return {text: hub ? safeStringify(reply) : replyText(reply), failed: !done.ok}
         },
-        handedOff: (id, origin) => ({
-          ok: true,
-          result: handedOffText(id, origin),
-          logs: [],
-          calls: [caller.trace.callId],
-        }),
+        ...(hub
+          ? {
+              handedOff: (id: string) => ({
+                ok: true,
+                result: handedOffText(id),
+                logs: [],
+                calls: [caller.trace.callId],
+              }),
+            }
+          : {}),
         stopped: () => ({
           ok: false,
           error: {message: aiErrors.TOOL_STOPPED({name: EXECUTE_TOOL_NAME}).message},

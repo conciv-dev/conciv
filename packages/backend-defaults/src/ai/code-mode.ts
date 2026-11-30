@@ -31,7 +31,7 @@ import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {SessionId} from '@conciv/types/chat-types'
-import {handedOffText, type CodeModeJob, type CodeModeOutcome} from '../code-mode-job.js'
+import type {CodeModeJob, CodeModeOutcome} from '../code-mode-job.js'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 
@@ -173,7 +173,6 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
         signal: context?.abortSignal,
         run: (signal) => execute(args, {...context, abortSignal: signal}),
         outcome: executeOutcome,
-        handedOff: (id, origin) => ({success: true, result: handedOffText(id, origin), logs: []}),
         stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
       }),
   }
