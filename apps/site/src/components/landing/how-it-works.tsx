@@ -23,7 +23,7 @@ export function HowItWorks() {
               radius={72}
               falloff="exponential"
             />{' '}
-            <ConcivMark className="inline-block size-[0.95em] translate-y-[0.12em]" />{' '}
+            <ConcivMark className="inline-block size-[1em] align-text-top" />{' '}
             <VariableProximity
               label="in three steps"
               containerRef={railRef}
