@@ -692,6 +692,41 @@ describe('the page plugin in the widget', () => {
     })
   })
 
+  describe('the page tools act only on the element the root option names', () => {
+    test('a host config gives the built-in page plugin a root: a root that matches nothing fails the read, then the read finds the demo app and never the page around it, and a frame root reads the frame', async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '[data-demo-app]'}]]}})
+      const docs = render(() => <h1>Docs page</h1>)
+
+      expect(await engine.session.tool('page_text').failure({selector: 'h1'})).toMatchObject({
+        message: expect.stringContaining('The page root [data-demo-app] matches no element'),
+      })
+      const demo = render(() => (
+        <div data-demo-app>
+          <h1>Demo app</h1>
+        </div>
+      ))
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Demo app'})
+      expect(await engine.session.tool('page_exists').call({selector: 'h1'})).toEqual({exists: true, count: 1})
+      demo.unmount()
+      const framed = Promise.withResolvers<void>()
+      render(() => (
+        <iframe
+          data-demo-app
+          sandbox="allow-same-origin"
+          title="Demo app frame"
+          srcdoc="<h1>Framed app</h1>"
+          onLoad={() => framed.resolve()}
+        />
+      ))
+      await framed.promise
+
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Framed app'})
+      expect(within(docs.container).getByRole('heading', {name: 'Docs page'})).toBeVisible()
+    })
+  })
+
   describe('the agent runs code on the page', () => {
     test('the eval does not run when the user denies it', async ({createEngine}) => {
       const user = userEvent.setup()

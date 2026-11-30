@@ -195,8 +195,8 @@ function deepActive(element: Element): Element {
   return inner ? deepActive(inner) : element
 }
 
-export function focusedElement(): Element {
-  return deepActive(document.activeElement ?? document.body)
+export function focusedElement(page: Document): Element {
+  return deepActive(page.activeElement ?? page.body)
 }
 
 export function press(options: {element: Element; key: string}): void {

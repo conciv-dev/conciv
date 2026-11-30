@@ -18,6 +18,7 @@ export type AskedCall = {
 
 export type ExecuteDeps = {
   readonly tools: Readonly<Record<string, FakeTool>> | undefined
+  readonly latency: (signal: AbortSignal) => Promise<void>
   readonly ask: (call: AskedCall, request: FakeAsk, signal: AbortSignal) => Promise<PermissionReply>
   readonly answer: (toolCallId: string, signal: AbortSignal) => Promise<UiAnswerValue>
 }
@@ -127,9 +128,13 @@ async function runTool(
     return {kind: 'done', value: {answered: true, value}}
   }
   if (tool === undefined) return {kind: 'failed', message: `Unknown tool: ${name}`}
-  if (tool.ask === undefined) return invoke(tool, input)
-  const call = {toolCallId: childId, toolName: askTitle(name, input, tool.ask), input, runId: sink.runId}
-  return (await allowed(deps, sink, call, tool.ask)) ?? invoke(tool, input)
+  if (tool.ask !== undefined) {
+    const call = {toolCallId: childId, toolName: askTitle(name, input, tool.ask), input, runId: sink.runId}
+    const refused = await allowed(deps, sink, call, tool.ask)
+    if (refused !== undefined) return refused
+  }
+  await deps.latency(sink.signal)
+  return sink.signal.aborted ? {kind: 'stopped'} : invoke(tool, input)
 }
 
 export async function executeTool(

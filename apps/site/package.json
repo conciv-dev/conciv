@@ -78,6 +78,7 @@
     "@conciv/preact": "workspace:*",
     "@conciv/protocol": "workspace:*",
     "@conciv/react": "workspace:*",
+    "@conciv/simulation": "workspace:*",
     "@internal/frontend-defaults": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/reference": "workspace:*",

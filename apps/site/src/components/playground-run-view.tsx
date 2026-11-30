@@ -1,6 +1,6 @@
 import {useCallback, useState} from 'react'
 import {ConcivWidget} from '@conciv/react'
-import type {PlaygroundPage, PlaygroundScriptId} from '@/playground/playground-scripts'
+import {playgroundScripts, type PlaygroundPage, type PlaygroundScriptId} from '@/playground/playground-scripts'
 import {createPlaygroundRun, type PlaygroundRun} from '@/playground/engine/playground-run'
 import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {INITIAL_PAGE, type PageState, type PlaygroundProgress} from '@/playground/script'
@@ -50,12 +50,13 @@ export default function PlaygroundRunView({page, script, speed, onRun, onProgres
     <div ref={start} className="absolute inset-0">
       <PlaygroundPanes
         page={page}
-        script={script}
+        notes={playgroundScripts[script].notes}
+        labels={playgroundScripts[script].labels}
         app={<App page={shown} onCount={count} />}
         panel={
           run !== undefined && (
             <div className="absolute inset-0 grid">
-              <ConcivWidget engine={run.engine} history={run.history} plugins={run.plugins} settings={run.settings} />
+              <ConcivWidget engine={run.engine} plugins={run.plugins} settings={run.settings} />
             </div>
           )
         }

@@ -138,6 +138,11 @@ export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
     message: 'the fake engine has no reply left',
     fix: 'Script one with engine.reply(...).',
   },
+  FAKE_NOT_SIMULATED: {
+    status: 400,
+    message: 'the fake engine was not started in simulation',
+    fix: 'Create it with createFakeEngine({simulation: true}) to drive it.',
+  },
 })
 
 export function relayRunError({code, message}: {code: string | undefined; message: string}): EvlogError {

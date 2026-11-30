@@ -4,7 +4,6 @@ import approvalsPermissionCheck from './scripts/approvals/permission-check'
 import chatSendAndQueue from './scripts/chat/send-and-queue'
 import devServerBuildErrors from './scripts/dev-server/build-errors'
 import docsAsk from './scripts/docs/ask'
-import gettingStartedAskAboutPage from './scripts/getting-started/ask-about-page'
 import introFirstSession from './scripts/intro/first-session'
 import outsideAgentReadTab from './scripts/outside-agent/read-tab'
 import liveTestsRun from './scripts/live-tests/run'
@@ -18,7 +17,6 @@ import toolsCodeModeJob from './scripts/tools/code-mode-job'
 
 const scripts = {
   'intro/first-session': introFirstSession,
-  'getting-started/ask-about-page': gettingStartedAskAboutPage,
   'chat/send-and-queue': chatSendAndQueue,
   'page-control/point-and-change': pageControlPointAndChange,
   'approvals/allow-once': approvalsAllowOnce,

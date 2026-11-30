@@ -24,9 +24,7 @@ function DocsDemo() {
   }, [])
   return (
     <div ref={start} className={DOCS_DEMO_HOST}>
-      {run !== undefined && (
-        <ConcivWidget engine={run.engine} history={run.history} plugins={run.plugins} settings={run.settings} />
-      )}
+      {run !== undefined && <ConcivWidget engine={run.engine} plugins={run.plugins} settings={run.settings} />}
     </div>
   )
 }

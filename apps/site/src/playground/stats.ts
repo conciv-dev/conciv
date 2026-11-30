@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {DemoProgress} from '@/demos/demo-script'
 import {
   playgroundSteps,
   type PlaygroundProgress,
@@ -78,6 +79,13 @@ function readPointedAt(run: StatRun): string {
   return reachedUiSteps(run).findLast((step) => step.kind === 'point')?.role ?? '—'
 }
 
+function readTime(seconds: number): StatValue {
+  return {
+    text: `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`,
+    tone: 'plain',
+  }
+}
+
 const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
   turn: {
     label: 'Turn',
@@ -97,13 +105,7 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
   },
   tools: {label: 'Tools called', read: (run) => countToolsWithTotal(run, () => true)},
   pageChanges: {label: 'Page changes', read: ({progress}) => count(progress.pageChanges, 'pass')},
-  time: {
-    label: 'Time',
-    read: ({seconds}) => ({
-      text: `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`,
-      tone: 'plain',
-    }),
-  },
+  time: {label: 'Time', read: ({seconds}) => readTime(seconds)},
   pointedAt: {label: 'Pointed at', read: (run) => ({text: readPointedAt(run), tone: 'step'})},
   queued: {label: 'Queued', read: ({progress}) => count(progress.queued)},
   asked: {label: 'Asked', read: (run) => count(countTools(run, (tool) => tool.ask !== undefined))},
@@ -164,4 +166,23 @@ const STAT_KINDS: Record<PlaygroundStatId, StatKind> = {
 
 export function readPlaygroundStats(run: StatRun): readonly {readonly label: string; readonly value: StatValue}[] {
   return (run.script.stats ?? []).map((id) => ({label: STAT_KINDS[id].label, value: STAT_KINDS[id].read(run)}))
+}
+
+const RUN_STATS: Partial<Record<PlaygroundStatId, (run: DemoProgress, seconds: number) => StatValue>> = {
+  turn: (run) => ({text: String(run.turn), tone: 'count', total: run.turns}),
+  step: (run) => ({text: run.step ?? '—', tone: 'step'}),
+  tools: (run) => ({text: String(run.tools), tone: 'count', total: run.toolsTotal}),
+  pageChanges: (run) => count(run.pageChanges, 'pass'),
+  time: (_, seconds) => readTime(seconds),
+}
+
+export function readRunStats(
+  ids: readonly PlaygroundStatId[],
+  run: DemoProgress,
+  seconds: number,
+): readonly {readonly label: string; readonly value: StatValue}[] {
+  return ids.flatMap((id) => {
+    const read = RUN_STATS[id]
+    return read === undefined ? [] : [{label: STAT_KINDS[id].label, value: read(run, seconds)}]
+  })
 }

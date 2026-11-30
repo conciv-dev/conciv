@@ -1,7 +1,5 @@
 import {createORPCClient} from '@orpc/client'
-import {RPCLink} from '@orpc/client/websocket'
 import type {RouterContractClient} from '@orpc/contract'
-import {WebSocket} from 'ws'
 import {
   PROTOCOL_VERSION,
   uiContract,
@@ -10,6 +8,7 @@ import {
   type UiState,
 } from '@conciv/protocol/simulation'
 import {simulationErrors} from '@conciv/errors'
+import {openChannel} from './channel.js'
 
 export type UiClient = RouterContractClient<typeof uiContract>
 
@@ -20,38 +19,15 @@ export type UiDriver = {
 
 const REQUIRED_CAPABILITIES = ['ui.snapshot', 'ui.state', 'ui.click.semantic', 'ui.focus', 'ui.type', 'ui.press']
 
-function opened(endpoint: string, signal: AbortSignal | undefined): Promise<WebSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = new WebSocket(endpoint)
-    const settle = (): void => {
-      socket.off('open', open)
-      socket.off('error', failed)
-      signal?.removeEventListener('abort', aborted)
-    }
-    const open = (): void => {
-      settle()
-      resolve(socket)
-    }
-    const failed = (error: Error): void => {
-      settle()
-      reject(simulationErrors.UI_ENDPOINT_UNREACHABLE({endpoint, cause: error}))
-    }
-    const aborted = (): void => {
-      settle()
-      socket.terminate()
-      reject(signal?.reason)
-    }
-    socket.once('open', open)
-    socket.once('error', failed)
-    signal?.addEventListener('abort', aborted, {once: true})
-  })
-}
-
-export async function connectUi(endpoint: string, signal?: AbortSignal): Promise<UiDriver> {
-  const socket = await opened(endpoint, signal)
-  const close = (): void => socket.close()
+export async function connectUi(endpoint: string | MessagePort, signal?: AbortSignal): Promise<UiDriver> {
+  const channel = await openChannel(
+    endpoint,
+    (url) => simulationErrors.UI_ENDPOINT_UNREACHABLE({endpoint: url}),
+    signal,
+  )
+  const close = (): void => void channel.close()
   try {
-    const client: UiClient = createORPCClient(new RPCLink({connect: () => socket}))
+    const client: UiClient = createORPCClient(channel.link)
     await client.handshake(
       {
         client: {name: 'conciv-simulation-driver', version: String(PROTOCOL_VERSION)},

@@ -1,5 +1,4 @@
 import {createORPCClient, ORPCError} from '@orpc/client'
-import {RPCLink} from '@orpc/client/websocket'
 import type {RouterContractClient} from '@orpc/contract'
 import {contractCode} from '@conciv/protocol'
 import {
@@ -13,6 +12,7 @@ import {
   type ProviderInvocation,
 } from '@conciv/protocol/simulation'
 import {simulationErrors} from '@conciv/errors'
+import {openChannel} from './channel.js'
 
 export type Answer =
   | {readonly kind: 'answer'; readonly items: readonly Item[]; readonly reason: FinishReason}
@@ -73,15 +73,6 @@ function ended(error: unknown): boolean {
   return error instanceof ORPCError && error.code === contractCode(simulationErrors.INVOCATION_NOT_FOUND)
 }
 
-function opened(websocket: WebSocket): Promise<void> {
-  return new Promise((resolve, reject) => {
-    websocket.addEventListener('open', () => resolve(), {once: true})
-    websocket.addEventListener('error', () => reject(simulationErrors.DRIVER_UNREACHABLE({url: websocket.url})), {
-      once: true,
-    })
-  })
-}
-
 async function answerInvocation(client: DriveClient, handler: Handler, invocation: ProviderInvocation): Promise<void> {
   const given = await handler(invocation.request)
   if (given.kind === 'hang') return
@@ -113,10 +104,9 @@ async function listen(turns: AsyncIterable<LlmNotification>, client: DriveClient
   }
 }
 
-export async function connectDriver(url: string): Promise<Driver> {
-  const websocket = new WebSocket(url)
-  await opened(websocket)
-  const client: DriveClient = createORPCClient(new RPCLink({connect: () => websocket}))
+export async function connectDriver(endpoint: string | MessagePort): Promise<Driver> {
+  const channel = await openChannel(endpoint, (url) => simulationErrors.DRIVER_UNREACHABLE({url}))
+  const client: DriveClient = createORPCClient(channel.link)
   const closing = new AbortController()
   const state: DriverState = {handler: undefined, waiting: [], answering: new Set(), failures: []}
   const turns = await client
@@ -128,8 +118,8 @@ export async function connectDriver(url: string): Promise<Driver> {
       optionalCapabilities: [],
     })
     .then(() => client.llm.subscribe(undefined, {signal: closing.signal}))
-    .catch((error: unknown) => {
-      websocket.close()
+    .catch(async (error: unknown) => {
+      await channel.close()
       throw error
     })
   const listening = listen(turns, client, state).catch((error: unknown) => {
@@ -145,9 +135,7 @@ export async function connectDriver(url: string): Promise<Driver> {
       closing.abort()
       await listening
       await Promise.all(state.answering)
-      const closed = new Promise((resolve) => websocket.addEventListener('close', resolve, {once: true}))
-      websocket.close()
-      await closed
+      await channel.close()
       if (state.failures.length > 0) throw new AggregateError(state.failures, 'the simulation driver failed')
     },
   }

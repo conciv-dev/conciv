@@ -1,10 +1,10 @@
-import {createMemoryHistory, type RouterHistory} from '@tanstack/react-router'
+import {createMemoryHistory} from '@tanstack/react-router'
 import type {ConcivSettingsInit, PluginEntry} from '@conciv/app'
-import type {EngineBinding} from '@conciv/client'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {builtins as pageBuiltins} from '@conciv/plugin-page/builtins'
 import {GRAB_NOTE_ORIGIN, grabHref, type StoredGrab} from '@conciv/plugin-page/rpc'
 import type {NoteComment} from '@conciv/types/chat-message-types'
+import {OpaqueEngineRef, type EngineRef} from '@internal/frontend-defaults/engine-ref'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}
 import type {FakeBundle} from '@internal/test-utils'
 import {playgroundScripts, type PlaygroundScriptId} from '../playground-scripts'
@@ -22,8 +22,7 @@ export type PlaygroundRunOptions = {
 }
 
 export type PlaygroundRun = {
-  readonly engine: EngineBinding
-  readonly history: RouterHistory
+  readonly engine: EngineRef
   readonly plugins: readonly PluginEntry[]
   readonly settings: ConcivSettingsInit | undefined
   readonly ready: Promise<void>
@@ -123,8 +122,7 @@ export function createPlaygroundRun(options: PlaygroundRunOptions): PlaygroundRu
     grab,
   })
   return {
-    engine: {apiBase: engine.apiBase, connection: engine.connection},
-    history,
+    engine: OpaqueEngineRef.createInstance('v1', {apiBase: engine.apiBase, connection: engine.connection, history}),
     plugins: localPlugins(script),
     settings: script.screen === 'launcher' ? undefined : DOCKED,
     ready: engine.ready,

@@ -90,8 +90,6 @@ export type EngineConnection = {
   readonly version: () => Promise<string | null>
 }
 
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
-
 const MIN_UPTIME = Duration.seconds(1)
 const NORMAL_CLOSE_CODE = 1000
 const ABNORMAL_CLOSE_CODE = 1006

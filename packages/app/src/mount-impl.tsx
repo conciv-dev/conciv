@@ -8,12 +8,14 @@ import {
   WIDGET_LAYER,
   createBrowserEngine,
   openBrowserDraftStore,
+  type BrowserEngine,
   type Platform,
   type PlatformEngine,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
-import {builtins} from './builtins.js'
+import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
+import {builtins, drivenBuiltins} from './builtins.js'
 
 declare global {
   interface Window {
@@ -107,6 +109,7 @@ function keepSelectionInsideTheWidget(host: HTMLElement, root: ShadowRoot): Arra
 function placeHost(host: HTMLElement, surface: ConcivSurface): void {
   host.style.pointerEvents = 'none'
   if (surface === 'dock') {
+    host.style.display = 'block'
     host.style.position = 'relative'
     host.style.width = '100%'
     host.style.height = '100%'
@@ -137,22 +140,25 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-type WidgetEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
+type BoundRef = (typeof OpaqueEngineRef)['TInternal']
 
-function startEngine(init: ConcivInit): WidgetEngine {
-  if (init.engine === undefined) {
+function initialEngine(init: ConcivInit, ref: BoundRef | undefined): BrowserEngine {
+  if (ref === undefined)
     return createBrowserEngine({
       apiBase: initialApiBase(init),
       tokenSource: init.engineToken,
       timings: init.timings?.engine,
     })
-  }
-  const bound: PlatformEngine = {kind: 'bound', ...init.engine}
-  return {engine: () => bound, dispose: () => {}}
+  const bound: PlatformEngine = {kind: 'bound', apiBase: ref.apiBase, connection: ref.connection}
+  return {engine: () => bound, connect: () => undefined, dispose: () => undefined}
 }
 
-function widgetNavigation(init: ConcivInit, servers: boolean, settings: ConcivSettingsInit): Platform['navigation'] {
-  if (init.history !== undefined) return {history: init.history}
+function initialNavigation(
+  ref: BoundRef | undefined,
+  servers: boolean,
+  settings: ConcivSettingsInit,
+): Platform['navigation'] {
+  if (ref?.history !== undefined) return {history: ref.history}
   return servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab'
 }
 
@@ -166,17 +172,18 @@ export function mountImpl(
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const engine = startEngine(init)
+  const ref = init.engine === undefined ? undefined : OpaqueEngineRef.toInternal(init.engine)
+  const engine = initialEngine(init, ref)
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: widgetNavigation(init, servers, settings),
+    navigation: initialNavigation(ref, servers, settings),
     root: shadow.root,
     settings,
     plugins: init.plugins,
-    builtins,
+    builtins: ref?.drive === true ? drivenBuiltins : builtins,
     grabProvider: init.grabProvider,
     onInteractive: interactive.resolve,
     timings: init.timings,

@@ -74,6 +74,16 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: 'The react devtools hook is unavailable',
     why: 'Another devtools hook took the slot first, or the page runs no React.',
   },
+  ROOT_NOT_FOUND: {
+    message: ({selector}: {selector: string}) => `The page root ${selector} matches no element`,
+    why: "The page plugin's root option names the element the page tools act on, and the page has none.",
+    fix: 'Check the root option in the conciv config against the page, or remove it to act on the whole page.',
+  },
+  ROOT_FRAME_UNREADABLE: {
+    message: ({selector}: {selector: string}) => `The page root ${selector} is a frame whose document cannot be read`,
+    why: 'The frame is cross-origin or has not loaded a document yet.',
+    fix: 'Point the root option at a same-origin frame, or wait for the frame to load.',
+  },
   SESSION_NOT_ROUTED: {
     message: 'Page.symbolicate needs a routed session',
     fix: 'Open a chat session first, then try again.',
