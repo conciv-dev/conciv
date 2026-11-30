@@ -44,7 +44,16 @@ const ListTabsInputSchema = z.object({})
 
 const WaitJobsInputSchema = z.object({
   tab: SessionId.describe('The tab the execute_typescript call that answered with a running script was made on.'),
+  waitMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(WAIT_JOBS_MS)
+    .optional()
+    .describe('How long to wait for a script to finish, in milliseconds; 20000 when left out.'),
 })
+
+const JOBS_META = 'conciv/jobs'
 
 const HAND_OFF_ADVICE =
   ' A call into a tab that is still running after about 10 seconds (most often because it waits for the user to approve it in the tab) answers "Script <id> is still running" instead of its result; the script keeps running. Call wait_jobs with the same tab, again while it says the script is still running, to get its result; do not run the code again.'
@@ -71,6 +80,8 @@ const JobReplySchema = z.object({
 })
 
 type Waited = {id: string; status: string; output?: string; error?: string}
+
+type JobsReply = CodeReply & {_meta?: {[JOBS_META]: {running: string[]; parts: number}}}
 
 export type HubEngine = {
   describe: (signal: AbortSignal) => Promise<CodeDescriptions>
@@ -135,7 +146,7 @@ export function createHubTools(): HubTools {
     engine: HubEngine,
     input: z.infer<typeof ExecuteInputSchema>,
     signal: AbortSignal,
-  ): Promise<CodeReply> {
+  ): Promise<JobsReply> {
     const tab = input.tab
     const executed = await engine.execute({...sessionInput(tab), typescriptCode: input.typescriptCode}, signal).then(
       (value) => ({reply: codeExecuteReply(value), calls: value.calls}),
@@ -144,7 +155,7 @@ export function createHubTools(): HubTools {
     if (tab === undefined) return executed.reply
     const started = await startedJobs(engine, tab, executed.calls, signal)
     const finished = await reportedJobs(engine, tab, [...owedOn(tab), ...started], signal)
-    return withFinished(executed.reply, finished)
+    return withJobs(withFinished(executed.reply, finished), owedOn(tab), finished)
   }
 
   async function discoverCall(
@@ -164,13 +175,14 @@ export function createHubTools(): HubTools {
     engine: HubEngine,
     input: z.infer<typeof WaitJobsInputSchema>,
     signal: AbortSignal,
-  ): Promise<CodeReply> {
+  ): Promise<JobsReply> {
     const tab = input.tab
-    if (owedOn(tab).length === 0) return {content: [{type: 'text', text: `No script is running on tab ${tab}.`}]}
-    const finished = await reportedJobs(engine, tab, owedOn(tab), signal, WAIT_JOBS_MS)
+    if (owedOn(tab).length === 0)
+      return withJobs({content: [{type: 'text', text: `No script is running on tab ${tab}.`}]}, [], [])
+    const finished = await reportedJobs(engine, tab, owedOn(tab), signal, input.waitMs ?? WAIT_JOBS_MS)
     const left = owedOn(tab)
     const running = left.length === 0 ? [] : [{type: 'text' as const, text: stillRunningText(left)}]
-    return {content: [...finished.flatMap(jobParts), ...running], ...failedMark(finished)}
+    return withJobs({content: [...finished.flatMap(jobParts), ...running], ...failedMark(finished)}, left, finished)
   }
 
   function setup(server: McpServer, engine: HubEngine, descriptions: HubDescriptions, refusal: string | null): void {
@@ -270,6 +282,10 @@ function failedMark(finished: readonly Waited[]): {isError?: true} {
 
 function stillRunningText(jobs: readonly string[]): string {
   return `Still running: ${jobs.join(', ')}. Call wait_jobs with the same tab again for the result.`
+}
+
+function withJobs(reply: CodeReply, running: string[], finished: readonly Waited[]): JobsReply {
+  return {...reply, _meta: {[JOBS_META]: {running, parts: finished.flatMap(jobParts).length}}}
 }
 
 function withFinished(reply: CodeReply, finished: readonly Waited[]): CodeReply {

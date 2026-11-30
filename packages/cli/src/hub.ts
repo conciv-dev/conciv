@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {z} from 'zod'
 import {log} from 'evlog'
@@ -21,6 +22,16 @@ const LIST_TABS_TOOL_NAME = 'list_tabs'
 const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
 
 const LOOPBACK_HOSTS = ['127.0.0.1', '[::1]', 'localhost']
+
+const TASKS_EXTENSION = 'io.modelcontextprotocol/tasks'
+
+const CLIENT_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities'
+
+const TASK_POLL_MS = 1000
+
+const TASK_TTL_MS = 60 * 60_000
+
+const UNKNOWN_TASK = -32602
 
 const TabInputSchema = SessionId.optional().describe(
   "The conciv tab this call acts on. List the open tabs with list_tabs, match the user's words against project, branch, root, href, pageTitle and sessionTitle, then pass that tab's id as tab on every execute_typescript and discover_tools call.",
@@ -70,6 +81,18 @@ const RefusedSchema = z.union([
 
 const UnauthorizedSchema = z.object({status: z.literal(401)})
 
+const TasksCapableSchema = z.object({
+  [CLIENT_CAPABILITIES]: z.object({extensions: z.object({[TASKS_EXTENSION]: z.unknown()})}),
+})
+
+const JobsMetaSchema = z.object({
+  _meta: z.object({'conciv/jobs': z.object({running: z.array(z.string()), parts: z.number().int().min(0)})}),
+})
+
+const TaskIdParamsSchema = z.object({taskId: z.string().min(1)})
+
+const TaskRequestSchema = z.object({params: TaskIdParamsSchema})
+
 const TextContentSchema = z.object({content: z.array(z.object({type: z.literal('text'), text: z.string()}))})
 
 type ToolName = keyof typeof FALLBACK_DESCRIPTIONS
@@ -87,7 +110,14 @@ type Call = {
   progress: ((progress: Record<string, unknown>) => void) | undefined
 }
 
+type TaskAnswer = Record<string, unknown>
+
+type JobTask =
+  | {status: 'working'; tab: SessionId; parts: Reply['content']; createdAt: string; lastUpdatedAt: string; reply: Reply}
+  | {status: 'settled'; createdAt: string; answer: TaskAnswer}
+
 type Ctx = {
+  envelope: unknown
   signal: AbortSignal
   progressToken: string | number | undefined
   notify: (params: Record<string, unknown>) => Promise<void>
@@ -98,6 +128,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent}
   const clients = new Map<string, Promise<MCPClient>>()
   const owners = new Map<SessionId, Usable>()
+  const jobTasks = new Map<string, JobTask>()
 
   function clientFor(engine: Usable): Promise<MCPClient> {
     const held = clients.get(engine.row.id)
@@ -225,6 +256,80 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     return forward(call, tab).catch((error: unknown) => failed(errorText(error)))
   }
 
+  async function executeCall(input: Record<string, unknown>, tab: SessionId | undefined, ctx: Ctx) {
+    const reply = await toolCall(EXECUTE_TOOL_NAME, input, tab, ctx)
+    const running = JobsMetaSchema.safeParse(reply).data?.['_meta']['conciv/jobs'].running ?? []
+    if (tab === undefined || running.length === 0 || !TasksCapableSchema.safeParse(ctx.envelope).success) return reply
+    const taskId = `tsk_${randomUUID()}`
+    const now = new Date().toISOString()
+    jobTasks.set(taskId, {status: 'working', tab, parts: [], createdAt: now, lastUpdatedAt: now, reply})
+    return {
+      content: [],
+      resultType: 'task',
+      taskId,
+      status: 'working',
+      createdAt: now,
+      lastUpdatedAt: now,
+      ttlMs: TASK_TTL_MS,
+      pollIntervalMs: TASK_POLL_MS,
+    }
+  }
+
+  function knownTask(taskId: string): JobTask {
+    const expired = Date.now() - TASK_TTL_MS
+    for (const [id, task] of jobTasks) {
+      if (Date.parse(task.createdAt) < expired) jobTasks.delete(id)
+    }
+    const task = jobTasks.get(taskId)
+    if (task === undefined) throw Object.assign(new Error(`no job task ${taskId}`), {code: UNKNOWN_TASK})
+    return task
+  }
+
+  async function jobTask(params: unknown): Promise<TaskAnswer> {
+    const {taskId} = TaskIdParamsSchema.parse(params)
+    const task = knownTask(taskId)
+    if (task.status === 'settled') return task.answer
+    const signal = AbortSignal.timeout(TASK_POLL_MS + 5_000)
+    const call = {name: WAIT_JOBS_TOOL_NAME, args: {tab: task.tab, waitMs: TASK_POLL_MS}, signal, progress: undefined}
+    const polled = await forward(call, task.tab).catch((error: unknown) => {
+      log.error({action: 'conciv mcp', message: `polling task ${taskId} failed; the next poll asks again`, error})
+      return null
+    })
+    const current = knownTask(taskId)
+    if (current.status === 'settled') return current.answer
+    const jobs = JobsMetaSchema.safeParse(polled).data?.['_meta']['conciv/jobs']
+    const parts = [
+      ...current.parts,
+      ...(polled === null || jobs === undefined ? [] : polled.content.slice(0, jobs.parts)),
+    ]
+    const stamped = {taskId, createdAt: current.createdAt, ttlMs: TASK_TTL_MS}
+    if (jobs === undefined || jobs.running.length > 0) {
+      jobTasks.set(taskId, {...current, parts})
+      return {
+        resultType: 'complete',
+        ...stamped,
+        status: 'working',
+        lastUpdatedAt: current.lastUpdatedAt,
+        pollIntervalMs: TASK_POLL_MS,
+      }
+    }
+    const failedJob = polled?.isError === true || current.reply.isError === true
+    const result = {
+      ...current.reply,
+      content: [...current.reply.content, ...parts],
+      ...(failedJob ? {isError: true} : {}),
+    }
+    const answer = {
+      resultType: 'complete',
+      ...stamped,
+      status: 'completed',
+      lastUpdatedAt: new Date().toISOString(),
+      result,
+    }
+    jobTasks.set(taskId, {status: 'settled', createdAt: current.createdAt, answer})
+    return answer
+  }
+
   async function describedTools(): Promise<Record<ToolName, string>> {
     const engine = await runner().catch(() => null)
     if (engine === null) return FALLBACK_DESCRIPTIONS
@@ -245,7 +350,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     server.registerTool(
       EXECUTE_TOOL_NAME,
       {description: descriptions[EXECUTE_TOOL_NAME], inputSchema: ExecuteInputSchema},
-      async (input, ctx) => toolCall(EXECUTE_TOOL_NAME, input, input.tab, readCtx(ctx)),
+      async (input, ctx) => executeCall(input, input.tab, readCtx(ctx)),
     )
     server.registerTool(
       DISCOVER_TOOL_NAME,
@@ -262,6 +367,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       {description: LIST_TABS_DESCRIPTION, inputSchema: ListTabsInputSchema},
       async () => listTabsCall(),
     )
+    server.server.setRequestHandler('tasks/get', {params: TaskIdParamsSchema}, jobTask)
   }
 
   const server = createMCPServer({
@@ -270,7 +376,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     sessions: 'memory',
     setup: serveTools,
   })
-  const served = serveMCPStdio(server)
+  const served = serveMCPStdio({...server, fetch: async (request) => server.fetch(await withTaskName(request))})
   await once(process.stdin, 'end')
   await served.close()
   await Promise.all([...clients.values()].map((client) => client.then((open) => open.close()).catch(() => undefined)))
@@ -294,11 +400,13 @@ function usable(
 
 function readCtx(ctx: {
   mcpReq: {
+    envelope?: unknown
     signal: AbortSignal
     notify: (notification: {method: 'notifications/progress'; params: Record<string, unknown>}) => Promise<void>
   }
 }): Ctx {
   return {
+    envelope: ctx.mcpReq.envelope,
     signal: ctx.mcpReq.signal,
     progressToken: ProgressMetaSchema.safeParse(ctx.mcpReq).data?.['_meta'].progressToken,
     notify: (params) => ctx.mcpReq.notify({method: 'notifications/progress', params}),
@@ -319,6 +427,15 @@ function unrun(error: unknown): boolean {
     RefusedSchema.safeParse(error).success ||
     UnauthorizedSchema.safeParse(error).success
   )
+}
+
+async function withTaskName(request: Request): Promise<Request> {
+  if (!request.headers.get('mcp-method')?.startsWith('tasks/') || request.headers.has('mcp-name')) return request
+  const body = await request.text()
+  const taskId = TaskRequestSchema.safeParse(readJson(body)).data?.params.taskId
+  const headers = new Headers(request.headers)
+  if (taskId !== undefined) headers.set('mcp-name', taskId)
+  return new Request(request.url, {method: request.method, headers, body, signal: request.signal})
 }
 
 function readJson(text: string): unknown {

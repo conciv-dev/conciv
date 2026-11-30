@@ -1,12 +1,15 @@
 import {describe, expect} from 'vitest'
+import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 
 describe('the hub', () => {
-  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, the last published hub does the same on this engine, and an engine on a newer hub protocol or a non-loopback MCP address is listed as unreachable, never called', async ({
+  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, a task-capable agent gets a working task that completes once the work is done, a call whose connection drops after it reached the engine runs once and is not sent again, the last published hub does the same on this engine, and an engine on a newer hub protocol or a non-loopback MCP address is listed as unreachable, never called', async ({
     createEngine,
     hub,
+    taskHub,
+    dropCalls,
   }) => {
     const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
     const SHELF_URL = 'http://localhost:5173/shelf'
@@ -79,6 +82,41 @@ describe('the hub', () => {
     const nothingRunning = await agent.callTool('wait_jobs', {tab: sessionId})
     expect(nothingRunning.content).toEqual([{type: 'text', text: `No script is running on tab ${sessionId}.`}])
 
+    const taskAgent = taskHub(engine.home)
+    const started = await taskAgent.request('tools/call', {
+      name: 'execute_typescript',
+      arguments: {typescriptCode: "return await external_shelf_water({plant: 'ivy'})", tab: sessionId},
+    })
+    expect(started).toMatchObject({resultType: 'task', status: 'working', content: []})
+    const {taskId} = z.object({taskId: z.string().startsWith('tsk_')}).parse(started)
+    await expect(taskAgent.request('tasks/get', {taskId})).resolves.toMatchObject({taskId, status: 'working'})
+    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'ivy'})).resolves.toEqual({plant: 'ivy', told: 1})
+    await expect(taskAgent.request('tasks/get', {taskId})).resolves.toMatchObject({
+      taskId,
+      status: 'completed',
+      result: {
+        content: [
+          {type: 'text', text: JSON.stringify({result: {plant: 'ivy', watering: true}, logs: []})},
+          {type: 'text', text: 'ivy is watered'},
+        ],
+      },
+    })
+
+    const prepared = await prepareHome(engine.home)
+    const [row] = withHomeDb(prepared, listEngines)
+    if (row === undefined || row.mcpUrl === null)
+      throw new Error('the engine wrote no registry row with an MCP address')
+    const cutUrl = await dropCalls(row.mcpUrl)
+    withHomeDb(prepared, (db) => registerEngine(db, {...row, mcpUrl: cutUrl}))
+    const cut = await hub(engine.home)
+    const dropped = await cut.callTool('execute_typescript', {
+      typescriptCode: "return await external_shelf_water({plant: 'moss'})",
+      tab: sessionId,
+    })
+    expect(dropped.isError).toBe(true)
+    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'moss'})).resolves.toEqual({plant: 'moss', told: 1})
+    withHomeDb(prepared, (db) => registerEngine(db, row))
+
     const published = await hub(engine.home, 'published')
     const publishedTabs = await published.callTool('list_tabs', {})
     expect(publishedTabs.content).toEqual([{type: 'text', text: expect.stringContaining(sessionId)}])
@@ -94,9 +132,6 @@ describe('the hub', () => {
     const toldRose = await published.callTool('discover_tools', {toolNames: ['shelf_label'], tab: sessionId})
     expect(toldRose.content).toContainEqual({type: 'text', text: 'rose is watered'})
 
-    const prepared = await prepareHome(engine.home)
-    const [row] = withHomeDb(prepared, listEngines)
-    if (row === undefined) throw new Error('the engine wrote no registry row')
     const unreachable = async () => {
       const listing = await agent.callTool('list_tabs', {})
       const [text] = listing.content
