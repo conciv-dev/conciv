@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers'
 import * as Sentry from '@sentry/cloudflare'
+import {getCookie, setCookie} from '@tanstack/react-start/server'
 import {siteErrors} from '@conciv/errors'
 import {z} from 'zod'
 
@@ -65,6 +66,36 @@ async function askSiteverify(secret: string, response: string): Promise<Asked> {
   } catch (cause) {
     return {reached: false, cause}
   }
+}
+
+const TOKEN_COOKIE = 'conciv-try-token'
+const DISMISSED_COOKIE = 'conciv-try-dismissed'
+
+const TokenCookieSchema = z.uuid()
+
+function writeTryCookie(name: string, value: string): void {
+  setCookie(name, value, {httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24})
+}
+
+export function readTryToken(): string | undefined {
+  const stored = TokenCookieSchema.safeParse(getCookie(TOKEN_COOKIE))
+  return stored.success ? stored.data : undefined
+}
+
+export function mintTryToken(): string {
+  const stored = readTryToken()
+  if (stored !== undefined) return stored
+  const token = crypto.randomUUID()
+  writeTryCookie(TOKEN_COOKIE, token)
+  return token
+}
+
+export function readTryDismissed(): boolean {
+  return getCookie(DISMISSED_COOKIE) === 'true'
+}
+
+export function writeTryDismissed(): void {
+  writeTryCookie(DISMISSED_COOKIE, 'true')
 }
 
 export function readTurnstileSiteKey(): string {

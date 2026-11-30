@@ -9,9 +9,9 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 - `mount-live-widget.ts`: the widget off the docs is `@conciv/app` with `@conciv/plugin-try-it` and the site's own `try-session` plugin (`try-session-plugin.ts`) composed in, all loaded by dynamic import.
 - `try-session-plugin.ts`: provides try-it's `TrySession` contract; `start()` runs Cloudflare Turnstile (explicit render, action `turnstile-spin-v1`) and then `startTrySession`, and throws a `siteErrors` catalog error on every failure
 - `mount-docs-demo.ts:mountDocsDemo`: the docs widget is the playground shell bound to the in-browser demo engine (script `docs/ask`); it never discovers or opens a socket to a localhost engine.
-- `try-session.functions.ts:getTrySession`: only reads the token cookie, which must parse as a UUID; it never mints one
+- `try-session.server.ts:readTryToken` (used by `getTrySession` and `/pair`): only reads the token cookie, which must parse as a UUID; it never mints one
 - `try-session.functions.ts:startTrySession`: mints the token and sets its cookie only after `try-session.server.ts:verifyTurnstile` passes: siteverify `success`, action `turnstile-spin-v1`, and an allowed hostname; every refusal is reported to Sentry and no cookie is set
-- `try-session.functions.ts:writeTryCookie`: cookies are `httpOnly`, `secure`, `sameSite: 'lax'`, 24 h
+- `try-session.server.ts:writeTryCookie`: cookies are `httpOnly`, `secure`, `sameSite: 'lax'`, 24 h
 - `try-state.ts:shouldAutoOpen`: auto-opens only when not dismissed, no `?try`, no widget present and `widgetOpen`
 - `try-state.ts:readPanelToggle`: only a panel that was open and is now closed counts as a close (it clears `?try`, and dismisses the try session when not connected). The widget also reports `open: false` while it stays closed (the mascot moving, the engine login box open on the closed route); those change nothing
 - `mount-live-widget.ts:mountLiveWidget` and `mount-docs-demo.ts:mountDocsDemo` return a teardown; `live-widget.tsx` runs it from its ref cleanup, so moving between the docs and the rest of the site swaps one widget for the other
@@ -22,7 +22,7 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 
 ## Side Effects
 
-- `try-session.functions.ts`: sets the `conciv-try-token` and `conciv-try-dismissed` cookies
+- `try-session.server.ts`: sets the `conciv-try-token` and `conciv-try-dismissed` cookies
 - `mount-live-widget.ts:mountLiveWidget`: mounts the widget, subscribes to the router's `onResolved`, listens to `PANEL_TOGGLED_EVENT` on `window`, calls `dismissTry` and navigates to drop `?try`
 - `star-count.server.ts:readStarCount`: the cached GitHub read behind `/api/stars`, with `authorization: Bearer` when the Worker secret `GITHUB_TOKEN` is set; the build and the page render never call it, the header asks `/api/stars` from the browser
 - `og-fonts.server.ts:loadOgFonts`: `env.ASSETS.fetch` from `cloudflare:workers`
