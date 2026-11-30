@@ -1,7 +1,7 @@
 import {m, stagger, useMotionValue, useReducedMotion, useSpring, useTransform} from 'motion/react'
-import {Fragment, useRef, type ForwardRefExoticComponent, type RefAttributes} from 'react'
+import {Fragment, useRef, type ComponentType} from 'react'
 import {easeOut} from '@/lib/motion-tokens'
-import type {AnimatedIconHandle, AnimatedIconProps} from '@/components/ui/types'
+import {iconTrigger, type IconProps} from '@/components/ui/animated-svg'
 import MessageCircleIcon from '@/components/ui/message-circle-icon'
 import MousePointer2Icon from '@/components/ui/mouse-pointer-2-icon'
 import TerminalIcon from '@/components/ui/terminal-icon'
@@ -9,9 +9,7 @@ import PlugConnectedIcon from '@/components/ui/plug-connected-icon'
 import PenIcon from '@/components/ui/pen-icon'
 import ShieldCheck from '@/components/ui/shield-check'
 
-type AnimatedIcon = ForwardRefExoticComponent<AnimatedIconProps & RefAttributes<AnimatedIconHandle>>
-
-type Capability = {icon: AnimatedIcon; title: string; body: string}
+type Capability = {icon: ComponentType<IconProps>; title: string; body: string}
 
 const CAPABILITIES: Capability[] = [
   {
@@ -52,7 +50,6 @@ const TILT_SPRING = {stiffness: 300, damping: 28}
 function CapabilityCard({capability}: {capability: Capability}) {
   const Icon = capability.icon
   const cardRef = useRef<HTMLDivElement>(null)
-  const iconRef = useRef<AnimatedIconHandle>(null)
   const reduced = useReducedMotion()
 
   const normX = useMotionValue(0.5)
@@ -68,21 +65,16 @@ function CapabilityCard({capability}: {capability: Capability}) {
     normY.set((event.clientY - rect.top) / rect.height)
   }
 
-  const enter = () => {
-    iconRef.current?.startAnimation()
-  }
-
   const leave = () => {
     normX.set(0.5)
     normY.set(0.5)
-    iconRef.current?.stopAnimation()
   }
 
   return (
     <m.div
       ref={cardRef}
+      {...iconTrigger}
       onMouseMove={track}
-      onMouseEnter={enter}
       onMouseLeave={leave}
       style={{rotateX: reduced ? 0 : rotateX, rotateY: reduced ? 0 : rotateY, transformPerspective: 900}}
       className="group relative flex h-full flex-col gap-4 overflow-hidden rounded-[14px] border bg-card p-6 transition-[border-color,opacity] duration-200 ease-out group-has-[:hover]/capabilities:not-hover:opacity-55 hover:border-primary/35"
@@ -92,7 +84,7 @@ function CapabilityCard({capability}: {capability: Capability}) {
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 [background:radial-gradient(ellipse_at_18%_12%,var(--od-accent-soft),transparent_60%)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
       />
       <div className="relative z-10 grid size-10 place-items-center rounded-[10px] bg-accent text-accent-foreground">
-        <Icon size={19} />
+        <Icon className="size-4.75" />
       </div>
       <div className="relative z-10">
         <h3 className="text-[15px] font-semibold tracking-[-0.01em]">{capability.title}</h3>
@@ -120,7 +112,7 @@ export function FeaturesSection() {
         <m.h2
           initial="hidden"
           whileInView="shown"
-          viewport={{once: true, margin: '-100px'}}
+          viewport={{once: true, margin: '0px 0px -100px 0px'}}
           transition={{delayChildren: stagger(0.04)}}
           className="od-display mb-2 text-[clamp(28px,3.4vw,40px)] font-bold tracking-[-0.025em]"
         >

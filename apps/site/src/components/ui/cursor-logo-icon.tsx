@@ -1,19 +1,16 @@
 import {m} from 'motion/react'
-import {AnimatedSvg, type IconProps} from './animated-svg'
+import {AnimatedSvg, type IconProps, type IconVariants} from './animated-svg'
+
+const TILT: IconVariants = {
+  rest: {rotate: 0, scale: 1, transition: {duration: 0.2, ease: 'easeOut'}},
+  active: {rotate: [0, -12, 8, 0], scale: [1, 1.08, 1], transition: {duration: 0.6, ease: 'easeInOut'}},
+}
 
 export default function CursorLogoIcon(props: IconProps) {
   return (
-    <AnimatedSvg
-      {...props}
-      fill="currentColor"
-      stroke="none"
-      start={(animate) =>
-        animate('.cursor-logo', {rotate: [0, -12, 8, 0], scale: [1, 1.08, 1]}, {duration: 0.6, ease: 'easeInOut'})
-      }
-      stop={(animate) => animate('.cursor-logo', {rotate: 0, scale: 1}, {duration: 0.2, ease: 'easeOut'})}
-    >
+    <AnimatedSvg {...props} fill="currentColor" stroke="none">
       <m.path
-        className="cursor-logo"
+        variants={TILT}
         style={{transformOrigin: '12px 12px', transformBox: 'view-box'}}
         d="M11.503.131L1.891 5.678a.84.84 0 0 0-.42.726v11.188c0 .3.162.575.42.724l9.609 5.55a1 1 0 0 0 .998 0l9.61-5.55a.84.84 0 0 0 .42-.724V6.404a.84.84 0 0 0-.42-.726L12.497.131a1.01 1.01 0 0 0-.996 0M2.657 6.338h18.55c.263 0 .43.287.297.515L12.23 22.918c-.062.107-.229.064-.229-.06V12.335a.59.59 0 0 0-.295-.51l-9.11-5.257c-.109-.063-.064-.23.061-.23"
       />

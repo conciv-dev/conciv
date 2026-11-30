@@ -1,97 +1,33 @@
-import {forwardRef, useImperativeHandle, useCallback} from 'react'
-import type {AnimatedIconHandle, AnimatedIconProps} from './types'
-import {m, useAnimate} from 'motion/react'
+import {m, type Transition} from 'motion/react'
+import {AnimatedSvg, type IconProps, type IconVariants} from './animated-svg'
 
-const PlugConnectedIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
-  ({size = 24, color = 'currentColor', strokeWidth = 2, className = ''}, ref) => {
-    const [scope, animate] = useAnimate()
+const SETTLE: Transition = {duration: 0.3, ease: 'easeInOut'}
+const CONNECT: Transition = {duration: 0.35, ease: 'easeOut'}
 
-    const start = useCallback(async () => {
-      animate(
-        '.plug-upper-part',
-        {
-          y: 2,
-          x: -2,
-        },
-        {
-          duration: 0.35,
-          ease: 'easeOut',
-        },
-      )
+const UPPER: IconVariants = {
+  rest: {x: 0, y: 0, transition: SETTLE},
+  active: {x: -2, y: 2, transition: CONNECT},
+}
 
-      animate(
-        '.plug-lower-leg',
-        {
-          opacity: 0,
-        },
-        {
-          duration: 0.35,
-          ease: 'easeOut',
-        },
-      )
+const LOWER: IconVariants = {
+  rest: {x: 0, y: 0, transition: SETTLE},
+  active: {x: 2, y: -2, transition: CONNECT},
+}
 
-      animate(
-        '.plug-lower-part',
-        {
-          y: -2,
-          x: 2,
-        },
-        {
-          duration: 0.35,
-          ease: 'easeOut',
-        },
-      )
-    }, [animate])
+const LEG: IconVariants = {
+  rest: {x: 0, y: 0, opacity: 1, transition: SETTLE},
+  active: {x: 2, y: -2, opacity: 0, transition: CONNECT},
+}
 
-    const stop = useCallback(async () => {
-      animate(
-        '.plug-upper-part, .plug-lower-leg, .plug-lower-part',
-        {
-          y: 0,
-          x: 0,
-          opacity: 1,
-        },
-        {
-          duration: 0.3,
-          ease: 'easeInOut',
-        },
-      )
-    }, [animate])
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }))
-
-    return (
-      <m.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`cursor-pointer ${className}`}
-        onHoverStart={start}
-        onHoverEnd={stop}
-      >
-        <m.path stroke="none" d="M0 0h24v24H0z" fill="none" />
-        {}
-        <m.path d="M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5z" className="plug-lower-part" />
-        <m.path d="M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5z" className="plug-upper-part" />
-        <m.path d="M3 21l2.5 -2.5" className="plug-lower-part" />
-        <m.path d="M18.5 5.5l2.5 -2.5" className="plug-upper-part" />
-        <m.path d="M10 11l-2 2" className="plug-lower-part plug-lower-leg" />
-        <m.path d="M13 14l-2 2" className="plug-lower-part plug-lower-leg" />
-        {}
-      </m.svg>
-    )
-  },
-)
-
-PlugConnectedIcon.displayName = 'PlugConnectedIcon'
-export default PlugConnectedIcon
+export default function PlugConnectedIcon(props: IconProps) {
+  return (
+    <AnimatedSvg {...props}>
+      <m.path variants={LOWER} d="M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5z" />
+      <m.path variants={UPPER} d="M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5z" />
+      <m.path variants={LOWER} d="M3 21l2.5 -2.5" />
+      <m.path variants={UPPER} d="M18.5 5.5l2.5 -2.5" />
+      <m.path variants={LEG} d="M10 11l-2 2" />
+      <m.path variants={LEG} d="M13 14l-2 2" />
+    </AnimatedSvg>
+  )
+}

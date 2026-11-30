@@ -1,5 +1,5 @@
 import {m} from 'motion/react'
-import {AnimatedSvg, type IconProps} from './animated-svg'
+import {AnimatedSvg, type IconProps, type IconVariants} from './animated-svg'
 
 const RAYS = [
   'M12 2v2',
@@ -12,21 +12,21 @@ const RAYS = [
   'm19.07 4.93-1.41 1.41',
 ]
 
+const CORE: IconVariants = {
+  rest: {scale: 1, transition: {duration: 0.2, ease: 'easeOut'}},
+  active: {scale: [1, 0.85, 1], transition: {duration: 0.5, ease: 'easeInOut'}},
+}
+
+const SPIN: IconVariants = {
+  rest: {rotate: 0, transition: {duration: 0.2, ease: 'easeOut'}},
+  active: {rotate: [0, 90], transition: {duration: 0.6, ease: 'easeInOut'}},
+}
+
 export default function SunIcon(props: IconProps) {
   return (
-    <AnimatedSvg
-      {...props}
-      start={(animate) => {
-        animate('.sun-core', {scale: [1, 0.85, 1]}, {duration: 0.5, ease: 'easeInOut'})
-        animate('.sun-rays', {rotate: [0, 90]}, {duration: 0.6, ease: 'easeInOut'})
-      }}
-      stop={(animate) => {
-        animate('.sun-core', {scale: 1}, {duration: 0.2, ease: 'easeOut'})
-        animate('.sun-rays', {rotate: 0}, {duration: 0.2, ease: 'easeOut'})
-      }}
-    >
-      <m.circle className="sun-core" cx="12" cy="12" r="4" style={{transformOrigin: 'center'}} />
-      <m.g className="sun-rays" style={{transformOrigin: 'center'}}>
+    <AnimatedSvg {...props}>
+      <m.circle variants={CORE} cx="12" cy="12" r="4" style={{transformOrigin: 'center'}} />
+      <m.g variants={SPIN} style={{transformOrigin: 'center'}}>
         {RAYS.map((d) => (
           <path key={d} d={d} />
         ))}

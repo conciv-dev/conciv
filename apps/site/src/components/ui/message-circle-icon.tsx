@@ -1,64 +1,28 @@
-import {forwardRef, useImperativeHandle} from 'react'
-import type {AnimatedIconHandle, AnimatedIconProps} from './types'
-import {m, useAnimate} from 'motion/react'
+import {m} from 'motion/react'
+import {AnimatedSvg, type IconProps, type IconVariants} from './animated-svg'
 
-const MessageCircleIcon = forwardRef<AnimatedIconHandle, AnimatedIconProps>(
-  ({size = 24, color = 'currentColor', strokeWidth = 2, className = ''}, ref) => {
-    const [scope, animate] = useAnimate()
-
-    const start = async () => {
-      animate('.message-path', {pathLength: 0, opacity: 0}, {duration: 0})
-
-      await animate('.message-path', {pathLength: [0, 1], opacity: [0, 1]}, {duration: 0.6, ease: 'easeInOut'})
-
-      animate('.message-path', {scale: [1, 1.05, 1]}, {duration: 0.3, ease: 'easeOut'})
-    }
-
-    const stop = () => {
-      animate('.message-path', {pathLength: 1, opacity: 1, scale: 1}, {duration: 0.2})
-    }
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }))
-
-    const handleHoverStart = () => {
-      start()
-    }
-
-    const handleHoverEnd = () => {
-      stop()
-    }
-
-    return (
-      <m.svg
-        ref={scope}
-        onHoverStart={handleHoverStart}
-        onHoverEnd={handleHoverEnd}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`cursor-pointer ${className}`}
-        style={{overflow: 'visible'}}
-      >
-        <m.path
-          className="message-path"
-          d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
-          initial={{pathLength: 1, opacity: 1}}
-          style={{transformOrigin: 'center'}}
-        />
-      </m.svg>
-    )
+const BUBBLE: IconVariants = {
+  rest: {pathLength: 1, opacity: 1, scale: 1, transition: {duration: 0.2}},
+  active: {
+    pathLength: [0, 1],
+    opacity: [0, 1],
+    scale: [1, 1, 1.05, 1],
+    transition: {
+      pathLength: {duration: 0.6, ease: 'easeInOut'},
+      opacity: {duration: 0.6, ease: 'easeInOut'},
+      scale: {duration: 0.9, times: [0, 0.67, 0.83, 1], ease: 'easeOut'},
+    },
   },
-)
+}
 
-MessageCircleIcon.displayName = 'MessageCircleIcon'
-
-export default MessageCircleIcon
+export default function MessageCircleIcon(props: IconProps) {
+  return (
+    <AnimatedSvg {...props}>
+      <m.path
+        variants={BUBBLE}
+        d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"
+        style={{transformOrigin: 'center'}}
+      />
+    </AnimatedSvg>
+  )
+}

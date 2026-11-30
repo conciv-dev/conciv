@@ -1,24 +1,22 @@
-import {useId, useImperativeHandle, type ComponentProps, type ReactNode, type Ref} from 'react'
-import {m, useAnimate, useReducedMotion} from 'motion/react'
-import type {AnimatedIconHandle} from './types'
+import {useId, type ComponentProps, type ReactNode} from 'react'
+import {m, type MotionProps, type TargetAndTransition} from 'motion/react'
 
-type Animate = ReturnType<typeof useAnimate>[1]
+export const iconTrigger: Pick<MotionProps, 'initial' | 'whileHover' | 'whileFocus'> = {
+  initial: 'rest',
+  whileHover: 'active',
+  whileFocus: 'active',
+}
 
-export type IconProps = {ref?: Ref<AnimatedIconHandle>; className?: string}
+export type IconVariants = {rest: TargetAndTransition; active: TargetAndTransition}
 
-type AnimatedSvgProps = IconProps &
-  Omit<ComponentProps<typeof m.svg>, 'ref' | 'children'> & {
-    start: (animate: Animate) => void
-    stop: (animate: Animate) => void
-    children: ReactNode
-  }
+export type IconProps = {className?: string}
 
-export function AnimatedSvg({ref, start, stop, children, ...svgProps}: AnimatedSvgProps) {
-  const [scope, animate] = useAnimate()
-  useImperativeHandle(ref, () => ({startAnimation: () => start(animate), stopAnimation: () => stop(animate)}))
+export function AnimatedSvg({
+  children,
+  ...svgProps
+}: Omit<ComponentProps<typeof m.svg>, 'children'> & {children: ReactNode}) {
   return (
     <m.svg
-      ref={scope}
       xmlns="http://www.w3.org/2000/svg"
       width={24}
       height={24}
@@ -40,49 +38,27 @@ export type FillDelay = {readonly fill: number; readonly drain: number}
 
 export type FillIconProps = IconProps & {delay?: FillDelay}
 
-type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth?: number; wiggle?: boolean}
+type FillPathProps = FillIconProps & {d: string; fillClassName: string; strokeWidth: number}
 
-export function FillIcon({
-  d,
-  fillClassName,
-  strokeWidth = 2,
-  delay = {fill: 0, drain: 0},
-  wiggle = false,
-  ...props
-}: FillPathProps) {
+const WIGGLE: IconVariants = {
+  rest: {scale: 1, rotate: 0, transition: {duration: 0.2, ease: 'easeOut'}},
+  active: {scale: [1, 1.1, 1], rotate: [0, -5, 5, 0], transition: {duration: 0.5, ease: 'easeInOut'}},
+}
+
+export function FillIcon({d, fillClassName, strokeWidth, delay = {fill: 0, drain: 0}, ...props}: FillPathProps) {
   const clipId = useId()
-  const reduced = useReducedMotion()
+  const fill: IconVariants = {
+    rest: {attrY: 24, transition: {duration: 0.3, ease: 'easeIn', delay: delay.drain}},
+    active: {attrY: 0, transition: {duration: 0.45, ease: 'easeOut', delay: delay.fill}},
+  }
   return (
-    <AnimatedSvg
-      {...props}
-      strokeWidth={strokeWidth}
-      start={(animate) => {
-        if (wiggle && !reduced) {
-          animate('.icon-wiggle', {scale: [1, 1.1, 1], rotate: [0, -5, 5, 0]}, {duration: 0.5, ease: 'easeInOut'})
-        }
-        animate(
-          '.icon-fill-clip',
-          {attrY: 0},
-          reduced ? {duration: 0} : {duration: 0.45, ease: 'easeOut', delay: delay.fill},
-        )
-      }}
-      stop={(animate) => {
-        if (wiggle && !reduced) {
-          animate('.icon-wiggle', {scale: 1, rotate: 0}, {duration: 0.2, ease: 'easeOut'})
-        }
-        animate(
-          '.icon-fill-clip',
-          {attrY: 24},
-          reduced ? {duration: 0} : {duration: 0.3, ease: 'easeIn', delay: delay.drain},
-        )
-      }}
-    >
+    <AnimatedSvg {...props} strokeWidth={strokeWidth}>
       <defs>
         <clipPath id={clipId}>
-          <rect className="icon-fill-clip" x={-2} y={24} width={28} height={28} />
+          <m.rect variants={fill} x={-2} width={28} height={28} />
         </clipPath>
       </defs>
-      <m.g className="icon-wiggle" style={{transformOrigin: 'center'}}>
+      <m.g variants={WIGGLE} style={{transformOrigin: 'center'}}>
         <path d={d} className={fillClassName} stroke="none" clipPath={`url(#${clipId})`} />
         <path d={d} />
       </m.g>

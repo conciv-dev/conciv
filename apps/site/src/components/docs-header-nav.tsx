@@ -1,3 +1,4 @@
+import {m} from 'motion/react'
 import {ArrowUpRight, ChevronDown, Menu} from 'lucide-react'
 import {usePathname} from 'fumadocs-core/framework'
 import Link from 'fumadocs-core/link'
@@ -20,7 +21,7 @@ import {useSearchContext} from 'fumadocs-ui/contexts/search'
 import {ThemeToggle} from './landing/theme-toggle'
 import {SoundToggle} from './landing/sound-toggle'
 import MagnifierIcon from './ui/magnifier-icon'
-import {useAnimatedIcon} from './ui/use-animated-icon'
+import {iconTrigger} from './ui/animated-svg'
 import {GitHubStarLink} from './landing/github-star-link'
 
 type SectionLink = MainItemType & {sections?: readonly string[]}
@@ -85,20 +86,19 @@ type SearchTriggerProps = {hideIfDisabled?: boolean; className?: string}
 
 function FullSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
   const {enabled, hotKey, setOpenSearch} = useSearchContext()
-  const {iconRef, triggerProps} = useAnimatedIcon()
   if (hideIfDisabled === true && !enabled) return null
   return (
-    <button
+    <m.button
+      {...iconTrigger}
       type="button"
       data-search-full=""
-      {...triggerProps}
       onClick={() => setOpenSearch(true)}
       className={cn(
         'inline-flex items-center gap-2 rounded-lg border bg-fd-secondary/50 p-1.5 ps-2 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground',
         className,
       )}
     >
-      <MagnifierIcon ref={iconRef} className="size-4" />
+      <MagnifierIcon className="size-4" />
       Search
       <div className="ms-auto inline-flex gap-0.5">
         {hotKey.map((key, index) => (
@@ -107,20 +107,19 @@ function FullSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
           </kbd>
         ))}
       </div>
-    </button>
+    </m.button>
   )
 }
 
 function SmallSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
   const {enabled, setOpenSearch} = useSearchContext()
-  const {iconRef, triggerProps} = useAnimatedIcon()
   if (hideIfDisabled === true && !enabled) return null
   return (
-    <button
+    <m.button
+      {...iconTrigger}
       type="button"
       aria-label="Open Search"
       data-search=""
-      {...triggerProps}
       onClick={() => setOpenSearch(true)}
       className={cn(
         'inline-flex items-center justify-center rounded-md text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground',
@@ -128,8 +127,8 @@ function SmallSearchTrigger({hideIfDisabled, className}: SearchTriggerProps) {
         'p-2',
       )}
     >
-      <MagnifierIcon ref={iconRef} className="size-4" />
-    </button>
+      <MagnifierIcon className="size-4" />
+    </m.button>
   )
 }
 

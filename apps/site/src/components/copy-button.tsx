@@ -1,6 +1,8 @@
+import {m} from 'motion/react'
 import {useRef, useState} from 'react'
 import type {MutationStatus} from '@tanstack/react-query'
 import {Check, TriangleAlert} from 'lucide-react'
+import {iconTrigger} from '@/components/ui/animated-svg'
 import CopyIcon from '@/components/ui/copy-icon'
 import {Button} from '@/components/ui/button'
 import {SwapIndicator, SwapRoot} from '@/components/ui/swap'
@@ -45,33 +47,39 @@ export function CopyButton({
         <Tooltip open={open} onOpenChange={setOpen}>
           <TooltipTrigger asChild>
             <Button
-              ref={button}
+              asChild
               variant="ghost"
               size="icon-xs"
-              aria-label={settled ? TOOLTIPS[status] : label}
               className={cn('text-fd-muted-foreground hover:text-fd-accent-foreground', className)}
-              onPointerDown={(event) => {
-                sound()
-                event.preventDefault()
-              }}
-              onClick={(event) => {
-                event.preventDefault()
-                setOpen(true)
-                copy(readText(event.currentTarget))
-              }}
             >
-              <SwapRoot>
-                <SwapIndicator hidden={!settled}>
-                  {status === 'error' ? (
-                    <TriangleAlert className={cn(ICON, 'text-destructive')} aria-hidden="true" />
-                  ) : (
-                    <Check className={cn(ICON, 'text-fd-primary')} aria-hidden="true" />
-                  )}
-                </SwapIndicator>
-                <SwapIndicator hidden={settled}>
-                  <CopyIcon className={ICON} />
-                </SwapIndicator>
-              </SwapRoot>
+              <m.button
+                {...iconTrigger}
+                ref={button}
+                type="button"
+                aria-label={settled ? TOOLTIPS[status] : label}
+                onPointerDown={(event) => {
+                  sound()
+                  event.preventDefault()
+                }}
+                onClick={(event) => {
+                  event.preventDefault()
+                  setOpen(true)
+                  copy(readText(event.currentTarget))
+                }}
+              >
+                <SwapRoot>
+                  <SwapIndicator hidden={!settled}>
+                    {status === 'error' ? (
+                      <TriangleAlert className={cn(ICON, 'text-destructive')} aria-hidden="true" />
+                    ) : (
+                      <Check className={cn(ICON, 'text-fd-primary')} aria-hidden="true" />
+                    )}
+                  </SwapIndicator>
+                  <SwapIndicator hidden={settled}>
+                    <CopyIcon className={ICON} />
+                  </SwapIndicator>
+                </SwapRoot>
+              </m.button>
             </Button>
           </TooltipTrigger>
           <TooltipContent

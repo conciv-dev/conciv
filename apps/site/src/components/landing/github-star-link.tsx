@@ -1,4 +1,4 @@
-import {useRef, type ReactNode} from 'react'
+import type {ReactNode} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {AnimatePresence, m, useMotionValue, useReducedMotion, useTransform, type Transition} from 'motion/react'
 import {z} from 'zod'
@@ -7,7 +7,7 @@ import {repoUrl} from '@/lib/shared'
 import {formatStarCount} from '@/lib/star-count'
 import GithubIcon from '@/components/ui/github-icon'
 import StarIcon from '@/components/ui/star-icon'
-import type {AnimatedIconHandle} from '@/components/ui/types'
+import {iconTrigger} from '@/components/ui/animated-svg'
 
 function GithubMark({className}: {className?: string}) {
   return (
@@ -66,34 +66,21 @@ function StarCount({children, className}: {children?: ReactNode; className?: str
 }
 
 function CompactGitHubLink({className}: {className?: string}) {
-  const githubRef = useRef<AnimatedIconHandle>(null)
-  const starRef = useRef<AnimatedIconHandle>(null)
-  const start = () => {
-    githubRef.current?.startAnimation()
-    starRef.current?.startAnimation()
-  }
-  const stop = () => {
-    githubRef.current?.stopAnimation()
-    starRef.current?.stopAnimation()
-  }
   return (
-    <a
+    <m.a
+      {...iconTrigger}
       href={repoUrl}
       aria-label="conciv on GitHub"
-      onPointerEnter={start}
-      onPointerLeave={stop}
-      onFocus={start}
-      onBlur={stop}
       className={cn(
         'inline-flex items-center rounded-md p-2 text-xs leading-4 font-medium text-muted-foreground hover:text-foreground',
         className,
       )}
     >
-      <GithubIcon ref={githubRef} delay={{fill: 0.3, drain: 0}} className="size-4" />
+      <GithubIcon delay={{fill: 0.3, drain: 0}} className="size-4" />
       <StarCount className="pl-1">
-        <StarIcon ref={starRef} delay={{fill: 0, drain: 0.2}} className="size-3" />
+        <StarIcon delay={{fill: 0, drain: 0.2}} className="size-3" />
       </StarCount>
-    </a>
+    </m.a>
   )
 }
 

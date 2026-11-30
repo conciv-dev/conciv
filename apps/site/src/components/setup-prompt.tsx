@@ -7,7 +7,7 @@ import {ClickSpark} from '@/components/click-spark'
 import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
 import CopyIcon from '@/components/ui/copy-icon'
 import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
-import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
+import {iconTrigger} from '@/components/ui/animated-svg'
 import {cn} from 'cn'
 import {useSound} from '@/lib/sounds'
 import {useCopy} from '@/lib/use-copy'
@@ -98,33 +98,27 @@ function CopyPromptButton({text}: {text: string}) {
   const {copy, status} = useCopy()
   const copied = status === 'success'
   const sound = useSound('hi75-soft')
-  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
-    <Button
-      type="button"
-      variant="default"
-      size="sm"
-      {...triggerProps}
-      onPointerDown={sound}
-      onClick={() => copy(text)}
-    >
-      <span aria-hidden="true" className="inline-grid place-items-center">
-        <span className={cn(ICON_LAYER, copied && 'scale-50 opacity-0')}>
-          <CopyIcon ref={iconRef} />
+    <Button asChild variant="default" size="sm">
+      <m.button {...iconTrigger} type="button" onPointerDown={sound} onClick={() => copy(text)}>
+        <span aria-hidden="true" className="inline-grid place-items-center">
+          <span className={cn(ICON_LAYER, copied && 'scale-50 opacity-0')}>
+            <CopyIcon />
+          </span>
+          <span className={cn(ICON_LAYER, !copied && 'scale-50 opacity-0')}>{copied && <DrawnCheck />}</span>
         </span>
-        <span className={cn(ICON_LAYER, !copied && 'scale-50 opacity-0')}>{copied && <DrawnCheck />}</span>
-      </span>
-      <span className="inline-grid items-center justify-items-start overflow-hidden">
-        <span aria-hidden={copied} className={cn(LABEL_LAYER, copied && '-translate-y-2 opacity-0')}>
-          {status === 'error' ? 'Copy failed' : 'Copy prompt'}
+        <span className="inline-grid items-center justify-items-start overflow-hidden">
+          <span aria-hidden={copied} className={cn(LABEL_LAYER, copied && '-translate-y-2 opacity-0')}>
+            {status === 'error' ? 'Copy failed' : 'Copy prompt'}
+          </span>
+          <span aria-hidden={!copied} className={cn(LABEL_LAYER, !copied && 'translate-y-2 opacity-0')}>
+            Copied
+          </span>
         </span>
-        <span aria-hidden={!copied} className={cn(LABEL_LAYER, !copied && 'translate-y-2 opacity-0')}>
-          Copied
+        <span role="status" className="sr-only">
+          {COPY_ANNOUNCEMENTS[status]}
         </span>
-      </span>
-      <span role="status" className="sr-only">
-        {COPY_ANNOUNCEMENTS[status]}
-      </span>
+      </m.button>
     </Button>
   )
 }
@@ -191,20 +185,19 @@ const OPEN_IN = [
 ] as const
 
 function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: string}) {
-  const {iconRef, triggerProps} = useAnimatedIcon()
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      {...triggerProps}
-      onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
-    >
-      <target.Icon ref={iconRef} />
-      <span>
-        <span className="max-sm:sr-only">Open in </span>
-        {target.name}
-      </span>
+    <Button asChild variant="outline" size="sm">
+      <m.button
+        {...iconTrigger}
+        type="button"
+        onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
+      >
+        <target.Icon />
+        <span>
+          <span className="max-sm:sr-only">Open in </span>
+          {target.name}
+        </span>
+      </m.button>
     </Button>
   )
 }
