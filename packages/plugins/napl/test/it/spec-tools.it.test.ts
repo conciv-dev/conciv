@@ -11,6 +11,9 @@ describe('the spec tools in a Variant workspace', () => {
     const engine = await openSession(createEngine, await makeVariantWorkspace())
     const [request] = await engine.requests()
     expect(request?.tools.map((tool) => tool.name)).toEqual(expect.arrayContaining(['spec_context', 'spec_record']))
+    expect(request?.tools.find((tool) => tool.name === 'spec_record')?.description).toMatch(
+      /one entry per claim napl lists.*as long as the record.*re-anchor/s,
+    )
   })
 
   test('spec_context reads the prompt, cuts sections at headings, and narrows to one section', async ({

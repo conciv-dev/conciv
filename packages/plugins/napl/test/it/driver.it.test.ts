@@ -1,4 +1,4 @@
-import {readFile, readdir} from 'node:fs/promises'
+import {readFile, readdir, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {describe, expect, test} from 'vitest'
 import {z} from 'zod'
@@ -113,6 +113,31 @@ describe('the driver against the real napl binary', () => {
     expect(await napl.show(transition)).toMatchObject({json: {notes: [{note: 'hide the cookie banner'}]}})
     expect(await napl.blame('src/overlay.ts')).toMatchObject({json: {tracked: true, drift: false}})
     expect((await napl.status()).json).toMatchObject({head: next, pending: []})
+  })
+
+  test('a deletion is recorded by a one-entry re-anchor, and the dropped-claim map is refused', async () => {
+    const {dir, napl} = await makeVariantWorkspace()
+    const originals = await readOriginals(dir)
+    const survivors = [claim([1, 3], 'src/overlay.ts', [1, 2]), claim([1, 1], 'src/overlay.ts', [1, 1])]
+    const sentence = claim([5, 5], 'src/overlay.ts', [3, 3])
+    await amend(dir, originals)
+    await napl.add({module: 'variant', attribution: [...survivors, sentence], check: false})
+    await napl.commit({message: 'hide the cookie banner'})
+    await writeFile(join(dir, 'variant.napl'), originals.prompt)
+    await writeFile(join(dir, 'src/overlay.ts'), originals.overlay)
+
+    const dropped = await napl.add({module: 'variant', attribution: survivors, check: true})
+    expect(dropped).toMatchObject({naplOutcome: 'invalid-candidate'})
+    expect(dropped.exitCode).not.toBe(0)
+
+    const reanchored = await napl.add({
+      module: 'variant',
+      attribution: [claim([3, 3], 'src/overlay.ts', [3, 3])],
+      check: false,
+    })
+    expect(reanchored).toMatchObject({exitCode: 0, naplOutcome: 'staged'})
+    expect((await napl.commit({message: 'delete the sentence'})).exitCode).toBe(0)
+    expect((await napl.status()).json).toMatchObject({pending: [], modules: [{attribution: {status: 'fresh'}}]})
   })
 
   test('a note with a JSON body is attached to a transition', async () => {
