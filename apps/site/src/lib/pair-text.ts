@@ -1,3 +1,5 @@
+import {PairTokenSchema} from '@conciv/types/pair-token'
+
 function pairText(token: string, origin: string): string {
   return [
     '# Pairing this machine with the conciv widget',
@@ -70,7 +72,9 @@ function pairText(token: string, origin: string): string {
 }
 
 export function pairResponse(token: string, origin: string): Response {
-  return new Response(pairText(token, origin), {
+  const pairToken = PairTokenSchema.safeParse(token)
+  if (!pairToken.success) return new Response('Not found', {status: 404})
+  return new Response(pairText(pairToken.data, origin), {
     headers: {'content-type': 'text/markdown; charset=utf-8'},
   })
 }

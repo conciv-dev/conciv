@@ -2,6 +2,7 @@ import {Effect, Fiber, Layer, type ManagedRuntime, Scope, Stream, SubscriptionRe
 import {from, type Accessor} from 'solid-js'
 import {createScopedRuntime, Plugin, Server, Style, type ServerEntry} from '@conciv/frontend-plugin-api'
 import {connectPorts} from '@conciv/types/connect-ports'
+import {PairTokenSchema} from '@conciv/types/pair-token'
 import {connect} from './connect.js'
 import {TryItConnectMachine} from './connect-machine.js'
 import {ConnectPane} from './connect-pane.js'
@@ -13,7 +14,7 @@ import pluginCss from './.generated/css.js'
 const Milliseconds = z.number().int().positive()
 
 const TryItOptions = z.object({
-  token: z.uuid(),
+  token: PairTokenSchema,
   probeMs: Milliseconds.default(2_000),
   holdMs: Milliseconds.default(600),
   slowMs: Milliseconds.default(60_000),

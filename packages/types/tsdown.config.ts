@@ -17,6 +17,7 @@ export default defineConfig({
     'src/config-types.ts',
     'src/tool-view-types.ts',
     'src/connect-ports.ts',
+    'src/pair-token.ts',
     'src/state-types.ts',
     'src/migration-lock.ts',
     'src/engine-trust.ts',
