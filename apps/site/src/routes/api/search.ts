@@ -4,6 +4,13 @@ import {source} from '@/lib/source'
 
 const server = createFromSource(source, {
   language: 'english',
+  buildIndex: async (page) => ({
+    title: page.data.title,
+    description: page.data.description,
+    url: page.url,
+    id: page.url,
+    structuredData: (await page.data.load()).structuredData,
+  }),
 })
 
 export const Route = createFileRoute('/api/search')({

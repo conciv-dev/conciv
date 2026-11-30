@@ -9,6 +9,7 @@ import {createFileSystemGeneratorCache, createGenerator, remarkAutoTypeTable} fr
 export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
+    async: true,
     schema: pageSchema.extend({label: z.string().optional()}),
     postprocess: {
       includeProcessedMarkdown: {output: 'string'},
