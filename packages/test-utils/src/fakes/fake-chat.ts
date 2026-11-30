@@ -14,6 +14,8 @@ import {outsideCallMessageId, type ChatMessage, type ChatPart} from '@conciv/typ
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
+import {toModelMessages} from '@conciv/types/chat-message-types'
+import type {ModelRequest} from '@conciv/protocol/simulation'
 import {aborted, channel, type Channel} from './fake-channel.js'
 import {executeTool, NOT_APPROVED, type AskedCall, type ExecuteDeps, type ExecuteSink} from './fake-execute.js'
 import type {
@@ -187,10 +189,25 @@ function historyWindow(
   return {messages, page: {truncated: true, cursor: first.id}}
 }
 
+export type AskModel = (request: ModelRequest, signal: AbortSignal) => Promise<readonly FakeReply[]>
+
+function modelRequest(history: readonly ChatMessage[], turn: Turn, tools: FakeEngineOptions['tools']): ModelRequest {
+  const answering: ChatMessage = {id: turn.messageId, role: 'assistant', parts: [...turn.parts]}
+  return {
+    system: [],
+    messages: toModelMessages(turn.parts.length === 0 ? history : [...history, answering]),
+    tools: Object.keys(tools ?? {}).map((name) => ({name, description: '', inputSchema: {}})),
+    model: null,
+    effort: null,
+    options: {},
+  }
+}
+
 export function createChat(
   store: ChatStore,
   options: Pick<FakeEngineOptions, 'tools' | 'tokensPerSecond'>,
   readTurn: (messages: readonly unknown[]) => ChatMessage[],
+  askModel?: AskModel,
 ) {
   const script: Held[] = []
   const runs = new Map<string, Run>()
@@ -271,13 +288,18 @@ export function createChat(
     ask: (call, request, signal) => ask(sessionId, call, request, signal),
     answer,
   })
-  const next = async (): Promise<FakeReply> => {
+  const next = async (turn: Turn): Promise<FakeReply> => {
+    if (script.length === 0 && askModel !== undefined) {
+      const history = store.history.get(turn.run.sessionId) ?? []
+      const replies = await askModel(modelRequest(history, turn, options.tools), turn.run.stopped.signal)
+      replies.forEach((reply) => script.push({reply}))
+    }
     const held = script.shift()
     if (held === undefined) throw testKitErrors.FAKE_NO_REPLY_LEFT()
     if ('reply' in held) return held.reply
     held.started()
     await held.gate.promise
-    return next()
+    return next(turn)
   }
   const finish = (turn: Turn, phase: Phase, last: ChatEvent | undefined, error: string | null): true => {
     const {run, messageId} = turn
@@ -430,7 +452,7 @@ export function createChat(
     record(run, lifecycle(run, 'running', null))
     setRunning(run.sessionId, true)
     for (;;) {
-      const reply = await Promise.race([next(), aborted(run.stopped.signal).then(() => undefined)])
+      const reply = await Promise.race([next(turn), aborted(run.stopped.signal).then(() => undefined)])
       if (reply === undefined || run.stopped.signal.aborted) {
         await stopTurn(turn)
         return

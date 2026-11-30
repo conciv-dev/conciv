@@ -16,7 +16,8 @@
     ".": "./src/test-utils.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@conciv/client": "workspace:^",
@@ -31,7 +32,13 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@conciv/simulation": "workspace:^",
     "@internal/tsconfig": "workspace:*",
-    "typescript": "catalog:"
+    "@internal/vitest-config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }

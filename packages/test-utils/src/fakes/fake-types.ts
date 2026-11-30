@@ -112,6 +112,7 @@ export type FakeEngineOptions = {
   readonly tools?: Readonly<Record<string, FakeTool>>
   readonly tokensPerSecond?: number | (() => number | Promise<number>)
   readonly handlers?: FakeEngineHandlers
+  readonly simulation?: boolean
 }
 
 export type FakeSynthetic = {
@@ -125,12 +126,15 @@ export type FakeSend = {readonly sessionId: string; readonly messages: readonly 
 
 export type FakeConnectOptions = {readonly token?: string; readonly tokenSource?: EngineTokenSource}
 
+export type FakeDrive = {readonly backend: MessagePort; readonly ui: MessagePort}
+
 export type FakeEngine = {
   readonly apiBase: string
   readonly directory: string
   readonly connection: EngineConnection
   connect(options?: FakeConnectOptions): EngineConnection
   reply(...replies: FakeReply[]): void
+  drive(): FakeDrive
   gate(): FakeGate
   outside(agent?: FakeOutsideAgent): FakeOutside
   synthetic(sessionId: string, notice: FakeSynthetic): Promise<void>

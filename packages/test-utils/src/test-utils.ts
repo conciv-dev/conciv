@@ -12,6 +12,7 @@ export type {
   FakeBundleBuild,
   FakeBundleChunks,
   FakeConnectOptions,
+  FakeDrive,
   FakeEngine,
   FakeEngineHandlers,
   FakeEngineOptions,

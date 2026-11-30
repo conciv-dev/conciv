@@ -11,6 +11,7 @@ import {
   type UiState,
 } from '@conciv/protocol/simulation'
 import {implement, ORPCError} from '@orpc/server'
+import {RPCHandler as MessagePortHandler} from '@orpc/server/message-port'
 import {contractCode} from '@conciv/protocol'
 import {byRole, clickByRole, connectUi, typeInto} from '../../src/frontend.js'
 import * as SimulationControlServer from '../../src/control-server.js'
@@ -182,7 +183,7 @@ describe('the driver on the engine ui endpoint', () => {
   const button: SemanticNode = {id: 'node-7', role: 'button', label: 'Send message', element: 7}
   const textbox: SemanticNode = {id: 'node-3', role: 'textbox', label: 'Message the conciv agent', element: 3}
 
-  function fakeUiEndpoint(endpoint: string, capabilities: readonly string[]) {
+  function fakeUiRouter(capabilities: readonly string[]) {
     const typed: string[] = []
     const focus = {target: 0}
     const shown = (): UiState => ({focused: {renderable: focus.target, editor: focus.target === 3}, elements: []})
@@ -224,10 +225,14 @@ describe('the driver on the engine ui endpoint', () => {
         resize: os.ui.resize.handler(refuse),
       },
     })
+    return router
+  }
+
+  function fakeUiEndpoint(endpoint: string, capabilities: readonly string[]) {
     return SimulationControlServer.start({
       endpoint: new URL(endpoint),
       label: 'fake ui endpoint',
-      router,
+      router: fakeUiRouter(capabilities),
       close: () => Effect.void,
     })
   }
@@ -238,7 +243,7 @@ describe('the driver on the engine ui endpoint', () => {
     )
   }
 
-  it('dials the ui endpoint, types into the composer by its label and clicks send by its role, then refuses an endpoint without the ui actions', async () => {
+  it('dials the ui endpoint, types into the composer by its label and clicks send by its role, does the same over a message port in the page, then refuses an endpoint without the ui actions', async () => {
     const endpoint = await availableEndpoint()
     await whileServed(endpoint, UI_CAPABILITIES, async () => {
       const driver = await connectUi(endpoint)
@@ -254,6 +259,14 @@ describe('the driver on the engine ui endpoint', () => {
       expect(await clickByRole(driver.client, 'button', 'Send message')).toMatchObject({focused: {renderable: 7}})
       driver.close()
     })
+
+    const {port1, port2} = new MessageChannel()
+    new MessagePortHandler(fakeUiRouter(UI_CAPABILITIES)).upgrade(port1)
+    const inPage = await connectUi(port2)
+    expect(await typeInto(inPage.client, 'textbox', 'Message the conciv agent', 'Hello')).toMatchObject({
+      focused: {renderable: 3, editor: true},
+    })
+    inPage.close()
 
     await whileServed(endpoint, ['ui.state', 'ui.snapshot'], async () => {
       await expect(connectUi(endpoint)).rejects.toMatchObject({

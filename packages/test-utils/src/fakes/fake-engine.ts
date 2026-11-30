@@ -11,8 +11,12 @@ import {buildRouter, withSendRecorded} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
 import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
+import {createSimulation} from './fake-simulation.js'
+import {WidgetDrive} from '@conciv/protocol/simulation'
+import {testKitErrors} from '@conciv/errors'
 import {createTabs} from './fake-tabs.js'
 import type {
+  FakeBundle,
   FakeConnectOptions,
   FakeEngine,
   FakeEngineHandlers,
@@ -43,6 +47,14 @@ function wireRow(value: unknown): ModelMessage[] {
   return [{...value, content: isModelContent(content) ? content : null}]
 }
 
+const DRIVE_BUNDLE: FakeBundle = {
+  info: {id: WidgetDrive.id, source: {type: 'builtin'}, features: {server: true, rpc: true}, state: {status: 'active'}},
+}
+
+function noSimulation(): never {
+  throw testKitErrors.FAKE_NOT_SIMULATED()
+}
+
 export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const directory = options.directory ?? '/workspace'
   const location = {directory}
@@ -58,6 +70,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
     events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
   }
+  const simulation = options.simulation === true ? createSimulation(manifest.version, publish) : undefined
   const store = createSessions(
     options.sessions ?? [],
     options.pastSessions ?? [],
@@ -76,9 +89,20 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
+    simulation?.ask,
   )
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
-  const plugins = createPlugins(options, location, unanswered, publish)
+  const plugins = createPlugins(
+    simulation === undefined
+      ? options
+      : {
+          plugins: {...options.plugins, [WidgetDrive.id]: {result: simulation.plugin.result}},
+          bundles: [...(options.bundles ?? []), DRIVE_BUNDLE],
+        },
+    location,
+    unanswered,
+    publish,
+  )
   const settings = createSettings(options.settings)
   const logs = createLogs()
   const drafts = new Map<string, DraftRow>()
@@ -157,6 +181,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     connection,
     connect,
     reply: (...replies) => chat.reply(replies),
+    drive: () => (simulation ?? noSimulation()).drive(),
     gate: () => chat.gate(),
     outside: (agent = {}) => chat.outside(agent),
     synthetic: (sessionId, notice) => chat.synthetic(sessionId, notice),
@@ -184,6 +209,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],
     dispose: () => {
+      simulation?.end()
       events.end()
       endLinks(access)
       access.connections.clear()
