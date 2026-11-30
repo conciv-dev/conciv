@@ -1,20 +1,10 @@
 import {Link} from '@tanstack/react-router'
-import {CopyButton} from './copy-button'
-import {INIT_COMMAND as COMMAND} from './install-steps'
+import {InitCommand} from './init-command'
 
 export function InstallChip() {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <div className="inline-flex items-center gap-2.5 rounded-lg border bg-secondary py-2 pl-3.5 pr-2 font-mono text-[13px]">
-        <span className="text-primary">$</span>
-        <span>{COMMAND}</span>
-        <span className="ml-1">
-          <CopyButton.Root text={COMMAND}>
-            <CopyButton.Trigger label="Copy install command" />
-            <CopyButton.Feedback />
-          </CopyButton.Root>
-        </span>
-      </div>
+      <InitCommand className="bg-secondary pl-3.5 text-[13px]" />
       <Link
         to="/docs/$"
         params={{_splat: 'getting-started'}}

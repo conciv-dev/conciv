@@ -6,12 +6,11 @@ The `/brand` page: logo picker by layout, format and tone, previews, and copy an
 
 ## Invariants
 
-- `brand-actions.tsx:CopySvgButton`: the copied state resets after `RESET_DELAY`
+- `brand-actions.tsx:CopySvgButton`: the copied or failed label returns to "Copy SVG" 1.6 s after the copy settles (`use-copy.ts`)
 
 ## Side Effects
 
 - `brand-actions.tsx`: `fetch(brandAssetUrl(path))` and `navigator.clipboard.writeText` to copy an SVG
-- `brand-actions.tsx:CopySvgButton`: `setTimeout` to revert the button label
 
 ## Verification
 

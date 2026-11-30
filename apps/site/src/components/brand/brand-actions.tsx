@@ -1,11 +1,9 @@
-import {useEffect} from 'react'
-import {useMutation, type MutationStatus} from '@tanstack/react-query'
+import type {MutationStatus} from '@tanstack/react-query'
 import {Check, Copy, Download, TriangleAlert} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {brandAssetUrl} from '@/lib/brand-assets'
+import {useCopy} from '@/lib/use-copy'
 import {siteErrors} from '@conciv/errors'
-
-const RESET_DELAY = 1400
 
 const COPY_ICON: Record<MutationStatus, typeof Copy> = {
   idle: Copy,
@@ -21,25 +19,23 @@ const COPY_LABEL: Record<MutationStatus, string> = {
   error: 'Copy failed',
 }
 
-async function copySvgSource(path: string) {
+async function readSvgSource(path: string): Promise<string> {
   const response = await fetch(brandAssetUrl(path))
   if (!response.ok) throw siteErrors.SVG_NOT_LOADED({httpStatus: response.status})
-  await navigator.clipboard.writeText(await response.text())
+  return response.text()
 }
 
 export function CopySvgButton({path}: {path: string}) {
-  const {mutate, reset, status} = useMutation({mutationFn: copySvgSource})
-
-  useEffect(() => {
-    if (status === 'idle' || status === 'pending') return
-    const revertTimer = setTimeout(reset, RESET_DELAY)
-    return () => clearTimeout(revertTimer)
-  }, [status, reset])
-
+  const {copy, status} = useCopy()
   const Icon = COPY_ICON[status]
-
   return (
-    <Button type="button" variant="secondary" size="sm" disabled={status === 'pending'} onClick={() => mutate(path)}>
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      disabled={status === 'pending'}
+      onClick={() => copy(readSvgSource(path))}
+    >
       <Icon data-icon="inline-start" />
       {COPY_LABEL[status]}
     </Button>

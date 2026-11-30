@@ -16,7 +16,6 @@ export const siteErrors = /* @__PURE__ */ defineErrorCatalog('site', {
   SVG_NOT_LOADED: {
     message: ({httpStatus}: {httpStatus: number}) => `The SVG could not be loaded: ${httpStatus}`,
   },
-  COPY_BUTTON_OUTSIDE_ROOT: {message: 'CopyButton.* must be used inside CopyButton.Root'},
   FRAMEWORK_TABS_OUTSIDE_ROOT: {message: 'FrameworkTabs.* must be used inside FrameworkTabs.Root'},
   TRY_IT_NO_SETUP: {message: 'conciv try-it plugin has no setup'},
   LOCAL_MODEL_RUN_FAILED: {

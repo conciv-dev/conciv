@@ -24,6 +24,7 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 - `mount-live-widget.ts:mountLiveWidget`: mounts the widget, subscribes to the router's `onResolved`, listens to `PANEL_TOGGLED_EVENT` on `window`, calls `dismissTry` and navigates to drop `?try`
 - `star-count.server.ts:readStarCount`: the cached GitHub read behind `/api/stars`, with `authorization: Bearer` when the Worker secret `GITHUB_TOKEN` is set; the build and the page render never call it, the header asks `/api/stars` from the browser
 - `og-fonts.server.ts:loadOgFonts`: `env.ASSETS.fetch` from `cloudflare:workers`
+- `use-copy.ts:useCopy`: `navigator.clipboard.writeText`, and a `setTimeout` that resets the copy state 1.6 s after it settles
 - `use-media-query.ts`: `matchMedia` change listener
 
 ## Verification

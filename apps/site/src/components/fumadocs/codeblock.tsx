@@ -1,7 +1,7 @@
 import {type ComponentProps, createContext, type ReactNode, use} from 'react'
 import {cn} from 'cn'
 import {TabsContent} from '@/components/ui/tabs'
-import {ClipboardCopyButton} from '@/components/clipboard-copy-button'
+import {CopyButton} from '@/components/copy-button'
 import {SlidingTabs} from '@/components/docs-tabs'
 import {useInTabPanel} from './tabs'
 import {GroupTabs, TabsList, TabsTrigger} from './tabs/ui'
@@ -17,8 +17,8 @@ function readCode(button: HTMLButtonElement): string {
   return clone.textContent ?? ''
 }
 
-function CopyButton() {
-  return <ClipboardCopyButton readText={readCode} className="rounded-md border bg-fd-background shadow-xs" />
+function CodeCopyButton() {
+  return <CopyButton readText={readCode} className="rounded-md border bg-fd-background shadow-xs" />
 }
 
 export function Pre(props: ComponentProps<'pre'>) {
@@ -56,7 +56,7 @@ function CodeTitle({title, icon, inTabs}: {title: ReactNode; icon: ReactNode; in
       <CodeIcon icon={icon} />
       <figcaption className={cn('truncate', inTabs ? 'min-w-0 flex-initial' : 'flex-1')}>{title}</figcaption>
       <div className="-me-2">
-        <CopyButton />
+        <CodeCopyButton />
       </div>
     </div>
   )
@@ -72,7 +72,7 @@ function CornerCopy({inTabs}: {inTabs: boolean}) {
           : 'absolute top-3 right-2 z-2 rounded-lg backdrop-blur-lg',
       )}
     >
-      <CopyButton />
+      <CodeCopyButton />
     </div>
   )
 }

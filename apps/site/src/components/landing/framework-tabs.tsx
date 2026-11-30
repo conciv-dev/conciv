@@ -5,7 +5,7 @@ import {createContext, useCallback, useContext, useLayoutEffect, useRef, useStat
 import '@shikijs/magic-move/style.css'
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger} from '@/components/ui/select'
-import {CopyButton} from './copy-button'
+import {CopyButton} from '@/components/copy-button'
 import {cleanSnippet, type FrameworkSnippet} from 'site-snippets'
 import {MAGIC_MOVE_STEP_IDS, MAGIC_MOVE_STEPS, SNIPPET_TWOSLASH, type SnippetHover} from 'site-snippets/generated'
 import {siteErrors} from '@conciv/errors'
@@ -228,10 +228,11 @@ function FileBar() {
 function Copy() {
   const {active} = useFrameworkTabs()
   return (
-    <CopyButton.Root text={cleanSnippet(active.code ?? '')}>
-      <CopyButton.Trigger label="Copy config" />
-      <CopyButton.Feedback />
-    </CopyButton.Root>
+    <CopyButton
+      readText={() => cleanSnippet(active.code ?? '')}
+      label="Copy config"
+      className="size-7 rounded-md border bg-background"
+    />
   )
 }
 

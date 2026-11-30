@@ -2,10 +2,8 @@ import {m} from 'motion/react'
 import type {ReactNode} from 'react'
 import {easeOut} from '@/lib/motion-tokens'
 import {FRAMEWORK_SNIPPETS} from 'site-snippets'
-import {CopyButton} from './copy-button'
 import {FrameworkTabs} from './framework-tabs'
-
-export const INIT_COMMAND = 'npx @conciv/cli@latest init'
+import {InitCommand} from './init-command'
 
 export function InstallStep({
   number,
@@ -41,19 +39,6 @@ export function InstallStep({
   )
 }
 
-function InitCommand() {
-  return (
-    <div className="flex items-center gap-2.5 rounded-[10px] border bg-card py-2 pr-2 pl-4 font-mono text-[12.5px] leading-[1.7]">
-      <span className="text-primary">$</span>
-      <span className="min-w-0 flex-1 wrap-anywhere">{INIT_COMMAND}</span>
-      <CopyButton.Root text={INIT_COMMAND}>
-        <CopyButton.Trigger label="Copy install command" />
-        <CopyButton.Feedback />
-      </CopyButton.Root>
-    </div>
-  )
-}
-
 export function InstallSteps() {
   return (
     <>
@@ -62,7 +47,7 @@ export function InstallSteps() {
         title="Install"
         body="Run init in your app folder. It adds one dev dependency and wires conciv into your build config. Nothing ships to production."
       >
-        <InitCommand />
+        <InitCommand className="rounded-[10px] bg-card pl-4 text-[12.5px] leading-[1.7]" />
       </InstallStep>
       <InstallStep
         number="2"

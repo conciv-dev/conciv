@@ -1,5 +1,7 @@
 import {ChevronDown, SquareTerminal} from 'lucide-react'
-import {useRef, useState, type ReactNode} from 'react'
+import {m} from 'motion/react'
+import type {MutationStatus} from '@tanstack/react-query'
+import {useState, type ReactNode} from 'react'
 import {Button} from '@/components/ui/button'
 import {ClickSpark} from '@/components/click-spark'
 import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
@@ -8,6 +10,7 @@ import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
 import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {cn} from 'cn'
 import {useSound} from '@/lib/sounds'
+import {useCopy} from '@/lib/use-copy'
 import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
@@ -60,29 +63,13 @@ export function FrameworkIcon({id, className}: {id: FrameworkId; className?: str
   return <img src={findFramework(id).icon} alt="" className={cn('size-4', className)} />
 }
 
-function useCopied() {
-  const [copied, setCopied] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const copy = (text: string) => {
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true)
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => setCopied(false), 1600)
-    })
-  }
-  return {copied, copy}
-}
-
 const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
 
-function drawStroke(path: SVGPathElement | null): void {
-  if (path === null || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  path.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {
-    duration: 300,
-    delay: 60,
-    easing: 'ease-out',
-    fill: 'both',
-  })
+const COPY_ANNOUNCEMENTS: Record<MutationStatus, string> = {
+  idle: '',
+  pending: '',
+  success: 'Copied',
+  error: 'Could not copy the prompt',
 }
 
 const LABEL_LAYER = '[grid-area:1/1] transition-[opacity,translate] duration-200 ease-out'
@@ -97,13 +84,19 @@ function DrawnCheck() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path ref={drawStroke} d="M4 12l5 5L20 6" pathLength={1} strokeDasharray={1} />
+      <m.path
+        d="M4 12l5 5L20 6"
+        initial={{pathLength: 0}}
+        animate={{pathLength: 1}}
+        transition={{duration: 0.3, delay: 0.06, ease: 'easeOut'}}
+      />
     </svg>
   )
 }
 
 function CopyPromptButton({text}: {text: string}) {
-  const {copied, copy} = useCopied()
+  const {copy, status} = useCopy()
+  const copied = status === 'success'
   const sound = useSound('hi75-soft')
   const {iconRef, triggerProps} = useAnimatedIcon()
   return (
@@ -123,14 +116,14 @@ function CopyPromptButton({text}: {text: string}) {
       </span>
       <span className="inline-grid items-center justify-items-start overflow-hidden">
         <span aria-hidden={copied} className={cn(LABEL_LAYER, copied && '-translate-y-2 opacity-0')}>
-          Copy prompt
+          {status === 'error' ? 'Copy failed' : 'Copy prompt'}
         </span>
         <span aria-hidden={!copied} className={cn(LABEL_LAYER, !copied && 'translate-y-2 opacity-0')}>
           Copied
         </span>
       </span>
       <span role="status" className="sr-only">
-        {copied ? 'Copied' : ''}
+        {COPY_ANNOUNCEMENTS[status]}
       </span>
     </Button>
   )
