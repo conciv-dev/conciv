@@ -1,0 +1,13 @@
+{
+  "extends": "@internal/tsconfig/tsconfig.web.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "${configDir}/src/**/*",
+    "${configDir}/test/**/*",
+    "${configDir}/spikes/**/*",
+    "${configDir}/scripts/**/*",
+    "${configDir}/*.ts"
+  ]
+}

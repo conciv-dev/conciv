@@ -142,6 +142,7 @@ catalog:
   '@tiptap/extension-text': '^3.32.1'
   '@tiptap/pm': '^3.32.1'
   '@turbo/gen': 2.11.10
+  '@types/chrome': ^0.3.0
   '@types/culori': ^4.0.1
   '@types/node': '^26.6.6'
   '@types/pngjs': ^6.0.5

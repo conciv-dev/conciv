@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "siteKey": "bank.example.org",
+  "urlPath": "/account/transfer",
+  "title": "Transfer",
+  "viewport": {"w": 390, "h": 844},
+  "outline": "<main><form><input type=\"password\"><iframe></iframe><p>Balance</p></form></main>",
+  "screenshotRef": "shots/transfer-0001.png",
+  "sensitive": [
+    {"anchor": {"css": "input[type=password]"}, "reason": "password"},
+    {"anchor": {"css": "iframe.pay", "alt": ["iframe[title=payment]"]}, "reason": "payment-frame"},
+    {"anchor": {"css": ".balance", "text": "Balance"}, "reason": "amount"}
+  ],
+  "redactions": [
+    {"kind": "password", "count": 1},
+    {"kind": "form-value", "count": 3},
+    {"kind": "hidden-input", "count": 1},
+    {"kind": "card", "count": 0},
+    {"kind": "query", "count": 2},
+    {"kind": "screenshot-region", "count": 0}
+  ]
+}

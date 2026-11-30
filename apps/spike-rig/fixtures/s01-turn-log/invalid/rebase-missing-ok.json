@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "kind": "rebase",
+  "runId": "r",
+  "pin": "p",
+  "variantId": "v",
+  "sourceHead": "h",
+  "capturePath": "c",
+  "regeneratedOverlayPath": "g",
+  "originalOverlayPath": "o"
+}

@@ -342,6 +342,9 @@ catalogs:
     '@turbo/gen':
       specifier: 2.11.10
       version: 2.11.10
+    '@types/chrome':
+      specifier: ^0.3.0
+      version: 0.3.9
     '@types/culori':
       specifier: ^4.0.1
       version: 4.0.1
@@ -909,6 +912,34 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
 
+  apps/extension:
+    dependencies:
+      '@internal/overlay':
+        specifier: workspace:*
+        version: link:../../packages/overlay
+      '@internal/overlay-runtime':
+        specifier: workspace:*
+        version: link:../../packages/overlay-runtime
+    devDependencies:
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../../packages/vitest-config
+      '@types/chrome':
+        specifier: 'catalog:'
+        version: 0.3.9
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
+
   apps/site:
     dependencies:
       '@conciv/app':
@@ -1204,6 +1235,70 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
+  apps/spike-rig:
+    dependencies:
+      '@blazediff/core':
+        specifier: 'catalog:'
+        version: 1.10.0
+      '@conciv/backend':
+        specifier: workspace:^
+        version: link:../../packages/backend
+      '@conciv/backend-test-utils':
+        specifier: workspace:^
+        version: link:../../packages/backend-test-utils
+      '@conciv/grab':
+        specifier: workspace:^
+        version: link:../../packages/grab
+      '@conciv/harness':
+        specifier: workspace:^
+        version: link:../../packages/harness
+      '@conciv/simulation':
+        specifier: workspace:^
+        version: link:../../packages/simulation
+      '@internal/overlay':
+        specifier: workspace:*
+        version: link:../../packages/overlay
+      '@internal/overlay-runtime':
+        specifier: workspace:*
+        version: link:../../packages/overlay-runtime
+      '@internal/plugin-napl':
+        specifier: workspace:*
+        version: link:../../packages/plugins/napl
+      '@internal/plugin-variant':
+        specifier: workspace:*
+        version: link:../../packages/plugins/variant
+      playwright:
+        specifier: 'catalog:'
+        version: 1.64.1
+      pngjs:
+        specifier: 'catalog:'
+        version: 7.0.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../../packages/vitest-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      '@types/pngjs':
+        specifier: 'catalog:'
+        version: 6.0.5
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
 
   apps/storybook:
     dependencies:
@@ -3400,6 +3495,9 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../frontend-plugin-api
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@internal/tsconfig':
         specifier: workspace:*
@@ -3653,6 +3751,64 @@ importers:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
+  packages/overlay:
+    dependencies:
+      '@conciv/grab':
+        specifier: workspace:^
+        version: link:../grab
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.156.0
+      parse5:
+        specifier: 'catalog:'
+        version: 8.0.1
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
+
+  packages/overlay-runtime:
+    devDependencies:
+      '@internal/overlay':
+        specifier: workspace:*
+        version: link:../overlay
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
+
   packages/oxlint-plugin:
     dependencies:
       '@conciv/client':
@@ -3898,6 +4054,43 @@ importers:
       vite-plugin-solid:
         specifier: 'catalog:'
         version: 2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
+
+  packages/plugins/napl:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@conciv/backend-plugin-api':
+        specifier: workspace:^
+        version: link:../../backend-plugin-api
+      '@conciv/backend-test-utils':
+        specifier: workspace:^
+        version: link:../../backend-test-utils
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../tsconfig
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../../vitest-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
@@ -4561,6 +4754,67 @@ importers:
       vite-plugin-solid:
         specifier: 'catalog:'
         version: 2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
+
+  packages/plugins/variant:
+    dependencies:
+      '@conciv/grab':
+        specifier: workspace:^
+        version: link:../../grab
+      '@internal/overlay':
+        specifier: workspace:*
+        version: link:../../overlay
+      '@internal/plugin-napl':
+        specifier: workspace:*
+        version: link:../napl
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@conciv/backend-plugin-api':
+        specifier: workspace:^
+        version: link:../../backend-plugin-api
+      '@conciv/backend-test-utils':
+        specifier: workspace:^
+        version: link:../../backend-test-utils
+      '@conciv/frontend-plugin-api':
+        specifier: workspace:^
+        version: link:../../frontend-plugin-api
+      '@internal/tsconfig':
+        specifier: workspace:*
+        version: link:../../tsconfig
+      '@internal/uno-preset':
+        specifier: workspace:*
+        version: link:../../uno-preset
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../../vitest-config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      solid-js:
+        specifier: 'catalog:'
+        version: 1.9.17
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      unocss:
+        specifier: 'catalog:'
+        version: 66.13.0(@devframes/agentic@1.2.6(crossws@0.4.17(srvx@1.0.8))(devframe@1.2.6)(ocache@0.3.2))(@oxc-project/types@0.159.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(cac@7.1.0)(ocache@0.3.2)(rolldown@1.3.3)(rollup@4.62.2)(srvx@1.0.8)(vite@8.3.5)
+      unplugin-solid:
+        specifier: 'catalog:'
+        version: 2.0.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@testing-library/jest-dom@6.9.1)(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(solid-js@1.9.17)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.32))
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
@@ -13014,6 +13268,9 @@ packages:
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
 
+  '@types/chrome@0.3.9':
+    resolution: {integrity: sha512-zZP3RKBKKMOid/kHMdZ2y86bufkh4MGGXa9PE/prbqZGWW4jp+2dFVf8ztUVO9QhwCz6Dy2VYQst3pgFjy2HzQ==}
+
   '@types/css-font-loading-module@0.0.7':
     resolution: {integrity: sha512-nl09VhutdjINdWyXxHWN/w9zlNCfr60JUqJbd24YXUuCwgeL0TpFSdElCwb6cxfB6ybE19Gjj4g0jsgkXxKv1Q==}
 
@@ -13130,6 +13387,9 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/har-format@1.2.16':
+    resolution: {integrity: sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A==}
 
   '@types/hast@3.0.5':
     resolution: {integrity: sha512-rp/ezSWaD1m44dPKICGhiskI13nVr7qTloFwDa/IYkhhf5nzwP+zIQcIJh3WIFSBOy/H1PzB40jPjMDksN4F+g==}
@@ -27977,6 +28237,10 @@ snapshots:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
 
+  '@types/chrome@0.3.9':
+    dependencies:
+      '@types/har-format': 1.2.16
+
   '@types/css-font-loading-module@0.0.7': {}
 
   '@types/culori@4.0.1': {}
@@ -28113,6 +28377,8 @@ snapshots:
   '@types/estree@1.0.9': {}
 
   '@types/geojson@7946.0.16': {}
+
+  '@types/har-format@1.2.16': {}
 
   '@types/hast@3.0.5':
     dependencies:

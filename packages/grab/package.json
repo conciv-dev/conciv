@@ -23,6 +23,10 @@
     ".": {
       "types": "./dist/grab.d.ts",
       "import": "./dist/grab.js"
+    },
+    "./capture": {
+      "types": "./dist/capture/capture.d.ts",
+      "import": "./dist/capture/capture.js"
     }
   },
   "publishConfig": {
@@ -36,7 +40,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@conciv/frontend-plugin-api": "workspace:^"
+    "@conciv/frontend-plugin-api": "workspace:^",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
