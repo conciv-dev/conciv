@@ -1,8 +1,7 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, Rolldown, ViteDevServer} from 'vite'
-import {z} from 'zod'
+import type {Plugin, PluginOption, ViteDevServer} from 'vite'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -59,29 +58,13 @@ async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly st
   }
 }
 
-const MissingModuleSchema = z.object({code: z.literal('ERR_MODULE_NOT_FOUND')})
-
-async function loadSolidCompiler(): Promise<Rolldown.RolldownPluginOption | undefined> {
-  try {
-    const {default: solid} = await import('unplugin-solid/rolldown')
-    return solid()
-  } catch (error) {
-    if (!MissingModuleSchema.safeParse(error).success) throw error
-    log.info({
-      action: 'unplugin',
-      message: 'install unplugin-solid so vite pre-bundles the Solid packages conciv uses, for a faster dev start',
-    })
-    return undefined
+async function findPlugin(options: readonly PluginOption[] | undefined, name: string): Promise<Plugin | undefined> {
+  const plugins = await Promise.all(options ?? [])
+  for (const plugin of plugins) {
+    const found = Array.isArray(plugin) ? await findPlugin(plugin, name) : plugin || undefined
+    if (found?.name === name) return found
   }
-}
-
-async function solidDependencyOptions(
-  environmentConfig: {resolve?: {conditions?: string[]}},
-  env: {mode: string},
-): Promise<{extensions: string[]; rolldownOptions: {plugins: Rolldown.RolldownPluginOption[]}} | undefined> {
-  if (env.mode === 'test' || !environmentConfig.resolve?.conditions?.includes('solid')) return undefined
-  const compiler = await loadSolidCompiler()
-  return compiler === undefined ? undefined : {extensions: ['.jsx'], rolldownOptions: {plugins: [compiler]}}
+  return undefined
 }
 
 function dropIncludedFromExcludes(
@@ -350,6 +333,7 @@ export function makeViteHook(
   let managedExcludes: string[] = []
   let widgetFiles: string[] = []
   let projectRoot = process.cwd()
+  let solidCompiler: Plugin | undefined
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
@@ -388,6 +372,7 @@ export function makeViteHook(
         builtins.embedEntry === undefined ? [] : [builtins.embedEntry, ...(await readMountChunk(builtins.embedEntry))]
       projectRoot = resolve(userConfig.root ?? process.cwd())
       widgetFiles = env.command === 'serve' ? embedFiles : []
+      solidCompiler = await findPlugin(userConfig.plugins, 'solid')
       const base = await concivSolidConfig({
         root: projectRoot,
         warmupFiles: embedFiles,
@@ -408,18 +393,14 @@ export function makeViteHook(
         },
       }
     },
-    configEnvironment: {
-      order: 'post',
-      async handler(name, environmentConfig, env) {
-        dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
-        if (name !== 'client') return
-        const [entries, solid] = await Promise.all([
-          addScanEntries(environmentConfig, projectRoot, widgetFiles),
-          solidDependencyOptions(environmentConfig, env),
-        ])
-        if (entries === undefined && solid === undefined) return
-        return {optimizeDeps: {...solid, ...(entries === undefined ? {} : {entries})}}
-      },
+    async configEnvironment(name, environmentConfig) {
+      dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
+      if (name !== 'client') return
+      const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
+      const solid =
+        solidCompiler === undefined ? {} : {extensions: ['.jsx'], rolldownOptions: {plugins: [solidCompiler]}}
+      if (entries === undefined && solidCompiler === undefined) return
+      return {optimizeDeps: {...solid, ...(entries === undefined ? {} : {entries})}}
     },
     async configResolved(config) {
       testing = config.mode === 'test'
