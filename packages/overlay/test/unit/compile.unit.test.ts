@@ -9,11 +9,14 @@ import {
   inlineSource,
   insertOp,
   LANDMARKS,
+  MAX_BRACKETS,
+  moveOp,
   PERMUTED_OVERLAY,
   SENSITIVE_REASONS,
   TWIN,
 } from '../utils/compile-cases.js'
 import {
+  annotationSource,
   hideOverlay,
   invalidSources,
   readExpectedCode,
@@ -61,12 +64,9 @@ describe('the source form', () => {
     expect(readHash(result)).toBe(readHash(compileOverlaySource(renderSource(expected))))
   })
 
-  test.for(Object.entries(invalidSources))('refuses %s with the code in its name', ([path, source]) => {
-    const codes = readOutcome(compileOverlaySource(source)).split(',')
-    expect([readFixtureName(path), codes]).toEqual([
-      readFixtureName(path),
-      expect.arrayContaining([readExpectedCode(path)]),
-    ])
+  test.for(Object.entries(invalidSources))('refuses %s with exactly the code in its name', ([path, source]) => {
+    const name = readFixtureName(path)
+    expect([name, readOutcome(compileOverlaySource(source))]).toEqual([name, readExpectedCode(path)])
   })
 
   test.for([
@@ -93,6 +93,21 @@ describe('the source form', () => {
     ['100000 tagged templates', repeatSource('type', '`a`', 100000), 'not-literal'],
     ['100000 labels', `${SOURCE_HEADER}export const overlay: Overlay = 1\n${'a:'.repeat(100000)} 1`, 'not-literal'],
     ['100000 non-null marks', repeatSource('a', '!', 100000), 'not-literal'],
+    ['100000 array types', annotationSource('[]', 100000), 'size'],
+    ['100000 indexed access types', annotationSource('[0]', 100000), 'size'],
+    ['300000 array types', annotationSource('[]', 300000), 'size'],
+    ['100000 indexed access types naming a type', annotationSource('[Overlay]', 100000), 'size'],
+    ['100000 member accesses', repeatSource('true', '[0]', 100000), 'size'],
+    ['100000 calls', repeatSource('true', '()', 100000), 'size'],
+    ['100000 member access and call pairs', repeatSource('true', '[0]()', 100000), 'size'],
+    ['100000 member accesses on an object', repeatSource('{v: 1, ops: []}', '[0]', 100000), 'size'],
+    [`${MAX_BRACKETS} brackets, the cap`, annotationSource('[]', MAX_BRACKETS - 2), 'bad-export'],
+    [`${MAX_BRACKETS + 1} brackets, one over the cap`, annotationSource('[]', MAX_BRACKETS - 1), 'size'],
+    [
+      'a stray const before a specifier export',
+      `${SOURCE_HEADER}const overlay: Overlay = {v: 1, ops: []}\n\nexport {overlay}\n`,
+      'bad-export',
+    ],
     ['100000 syntax errors', repeatSource('', ',[]', 100000), 'not-literal'],
     ['40000 declarators after the value', `${inlineSource('1')}${',let'.repeat(40000)}\n`, 'not-literal'],
     ['40000 empty declarators after the value', `${inlineSource('1')}${',[]'.repeat(40000)}\n`, 'not-literal'],
@@ -127,6 +142,12 @@ describe('the caps and the schema', () => {
     ['exactly 200 ops', {v: 1, ops: Array.from({length: 200}, (_, index) => hideOp(index))}, 'ok', ''],
     ['css of exactly 65536 bytes', {v: 1, css: `.a{}${' '.repeat(65532)}`, ops: []}, 'ok', ''],
     ['html of exactly 51200 bytes', {v: 1, ops: [insertOp('x'.repeat(51200))]}, 'ok', ''],
+    [
+      '200 moves with three fallback selectors on each side',
+      {v: 1, routes: [], essential: [], ops: Array.from({length: 200}, (_, index) => moveOp(index))},
+      'ok',
+      '',
+    ],
     ['201 ops', {v: 1, ops: Array.from({length: 201}, (_, index) => hideOp(index))}, 'size', 'overlay.ops'],
     ['css over 65536 bytes', {v: 1, css: `.a{}${' '.repeat(65533)}`, ops: []}, 'size', 'overlay.css'],
     ['html over 51200 bytes', {v: 1, ops: [insertOp('x'.repeat(51201))]}, 'size', 'overlay.ops[0].html'],

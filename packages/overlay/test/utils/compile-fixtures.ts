@@ -64,3 +64,7 @@ export function hideOverlay(target: Record<string, unknown>, extra: Record<strin
 export function repeatSource(prefix: string, unit: string, count: number, suffix = ''): string {
   return `${SOURCE_HEADER}export const overlay: Overlay = ${prefix}${unit.repeat(count)}${suffix}\n`
 }
+
+export function annotationSource(unit: string, count: number): string {
+  return `${SOURCE_HEADER}export const overlay: Overlay${unit.repeat(count)} = {v: 1, ops: []}\n`
+}

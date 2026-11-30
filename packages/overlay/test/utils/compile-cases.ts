@@ -31,6 +31,18 @@ export function insertOp(html: string, id = 'add') {
   return {id, kind: 'insert', target: {css: 'main'}, position: 'append', html}
 }
 
+export const MAX_BRACKETS = 2048
+
+export function moveOp(index: number) {
+  return {
+    id: `move-${index}`,
+    kind: 'move',
+    target: {css: `.from-${index}`, alt: ['.first', '.second', '.third']},
+    to: {css: `.into-${index}`, alt: ['.first', '.second', '.third']},
+    position: 'append',
+  }
+}
+
 export function hideOp(index: number) {
   return {id: `op-${index}`, kind: 'hide', target: {css: `.item-${index}`}}
 }

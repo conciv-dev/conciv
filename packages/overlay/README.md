@@ -25,14 +25,18 @@ overlay source file into a checked overlay with a hash.
   (including syntax errors, a duplicate key and `null`), a wrong import is `bad-import`, a wrong export is `bad-export`.
 - `src/source-guard.ts` runs before the parser. oxc-parser 0.156 crashes the whole process (SIGSEGV, not an exception)
   on deeply nested input: 6000 nested brackets on the main thread, 3000 in a worker thread, and 100000 chained `!`,
-  `void`, `+1`, `a?b:`, `a=`, `a=>`, ` as T`, `- `, tagged templates, `a:` labels or `a!`. The guard is a token
-  whitelist (strings, templates, comments, numbers, `{}[]():,;=`, a fixed set of words and keys) with a bracket depth
-  of 32, one `=` per declaration and a 1 MiB source cap, so a stream it passes has no operator or keyword that can chain
-  deeply. It is a guard, not a proof: it only ever rejects, and a random-token fuzz (20000 runs, log in the slice
-  evidence) found two holes that are now closed: a signed number after a number (a `1-1-1-...` chain) and a flood of
-  recoverable syntax errors, which oxc-parser materialises with the whole source line each (heap exhaustion). The worst
-  case that remains is about one second for a source near the cap. Rejections are `size` (depth, bytes) or
-  `not-literal`, with a line and column.
+  `void`, `+1`, `a?b:`, `a=`, `a=>`, ` as T`, `- `, tagged templates, `a:` labels or `a!`. It also crashes on a chain of
+  bracket pairs that never nest, because the parser still builds one nested node per pair: `Overlay[]`, `Overlay[0]`,
+  `true[0]`, `true()` and `true[0]()` repeated 100000 times. Measured with the guard off, a chain of that kind survives
+  40000 brackets and crashes at 50000 in a worker thread, and survives 80000 and crashes at 100000 on the main thread.
+  The guard is a token whitelist (strings, templates, comments, numbers, `{}[]():,;=`, a fixed set of words and keys)
+  with a bracket depth of 32, at most 2048 brackets in all (a valid overlay at the schema caps spells 1004), one `=` per
+  declaration and a 1 MiB source cap, so a stream it passes has no operator or keyword that can chain deeply and no more
+  than 2048 nodes to chain, about 20 times below the lowest crash. It is a guard, not a proof: it only ever rejects, and
+  a random-token fuzz (20000 runs, log in the slice evidence) found two holes that are now closed: a signed number after
+  a number (a `1-1-1-...` chain) and a flood of recoverable syntax errors, which oxc-parser materialises with the whole
+  source line each (heap exhaustion). The worst case that remains is about one second for a source near the cap.
+  Rejections are `size` (depth, bracket count, bytes) or `not-literal`, with a line and column.
 - `canonicalOverlayJson` is compact UTF-8 JSON with object keys sorted by code point and array order kept.
   `overlayHash` is the lowercase hex SHA-256 of it (`node:crypto`; the Workers pass is deferred to M-03). The Keep
   receipt binds to it, so the form is frozen with I-01.
@@ -64,4 +68,6 @@ overlay source file into a checked overlay with a hash.
 - Tests: `pnpm turbo run test --filter=@internal/overlay` runs `test/unit/schema.unit.test.ts` (the schema contract),
   `test/unit/compile.unit.test.ts` (source form, hash, caps, guard v0, a11y v0, hostile sources) and
   `test/unit/safe-html.unit.test.ts` (denied markup, 400 generated fragments, 10000-deep nesting). Source fixtures are
-  `test/fixtures/c-03/source/{valid,invalid}/*.txt`; an invalid fixture's name starts with the code it must return.
+  `test/fixtures/c-03/source/{valid,invalid}/*.txt`; an invalid fixture's name starts with the one code it must
+  return, and the test asserts that code set exactly, so a fixture that also trips another code fails. A source that
+  trips two codes goes in the hostile-source table, which only asserts that its code is present.

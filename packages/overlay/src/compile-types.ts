@@ -23,3 +23,4 @@ export type CompileOptions = {capture?: Capture}
 export const COMPILE_MAX_ERRORS = 50
 export const OVERLAY_SOURCE_MAX_BYTES = 1048576
 export const OVERLAY_SOURCE_MAX_DEPTH = 32
+export const OVERLAY_SOURCE_MAX_BRACKETS = 2048

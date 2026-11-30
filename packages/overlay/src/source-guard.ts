@@ -1,4 +1,4 @@
-import {OVERLAY_SOURCE_MAX_DEPTH, type CompileError} from './compile-types.js'
+import {OVERLAY_SOURCE_MAX_BRACKETS, OVERLAY_SOURCE_MAX_DEPTH, type CompileError} from './compile-types.js'
 
 type Previous =
   | 'none'
@@ -13,7 +13,14 @@ type Previous =
   | 'equals'
   | 'semicolon'
 
-type GuardState = {stack: string[]; equals: number; previous: Previous; colons: number; counts: Record<string, number>}
+type GuardState = {
+  stack: string[]
+  brackets: number
+  equals: number
+  previous: Previous
+  colons: number
+  counts: Record<string, number>
+}
 
 const KNOWN_WORDS = [
   'import',
@@ -129,15 +136,21 @@ function readHash(source: string, index: number): number | CompileError {
   return fault(source, index, 'unexpected #')
 }
 
-function readBracket(source: string, index: number, char: string, state: GuardState): number | CompileError {
-  if (char in CLOSERS) {
-    if (state.stack.length >= OVERLAY_SOURCE_MAX_DEPTH) {
-      return fault(source, index, `brackets nest deeper than ${OVERLAY_SOURCE_MAX_DEPTH} levels`, 'size')
-    }
-    state.stack.push(CLOSERS[char] ?? '')
-    state.previous = 'open'
-    return index + 1
+function openBracket(source: string, index: number, char: string, state: GuardState): number | CompileError {
+  if (state.stack.length >= OVERLAY_SOURCE_MAX_DEPTH) {
+    return fault(source, index, `brackets nest deeper than ${OVERLAY_SOURCE_MAX_DEPTH} levels`, 'size')
   }
+  state.brackets += 1
+  if (state.brackets > OVERLAY_SOURCE_MAX_BRACKETS) {
+    return fault(source, index, `the source has more than ${OVERLAY_SOURCE_MAX_BRACKETS} brackets`, 'size')
+  }
+  state.stack.push(CLOSERS[char] ?? '')
+  state.previous = 'open'
+  return index + 1
+}
+
+function readBracket(source: string, index: number, char: string, state: GuardState): number | CompileError {
+  if (char in CLOSERS) return openBracket(source, index, char, state)
   if (state.stack.pop() !== char) return fault(source, index, `unbalanced ${char}`)
   state.previous = 'close'
   return index + 1
@@ -258,7 +271,7 @@ function readToken(source: string, index: number, state: GuardState): number | C
 }
 
 export function guardSource(source: string): CompileError | undefined {
-  const state: GuardState = {stack: [], equals: 0, previous: 'none', colons: 0, counts: {}}
+  const state: GuardState = {stack: [], brackets: 0, equals: 0, previous: 'none', colons: 0, counts: {}}
   let index = 0
   while (index < source.length) {
     const next = readToken(source, index, state)
