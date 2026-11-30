@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {Cause, Duration, Effect, Option, Schedule, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
-import type {ConcivClient} from '@conciv/client'
+import {isEngineUnreachable, type ConcivClient} from '@conciv/client'
 import {createEffectClient} from '@orpc/effect'
 import {BrowserTab, type BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {SECRET_KEY} from '@conciv/types/secret-key'
@@ -23,6 +23,8 @@ const TITLE_MAX = BrowserTab.shape.title.maxLength ?? Number.POSITIVE_INFINITY
 const REFUSED = 'This page couldn’t open in this session. Reload the page or start a new session.'
 
 const STATE_RETRY = Schedule.max([Schedule.exponential(Duration.millis(250)), Schedule.recurs(6)])
+
+const REOPEN = Schedule.spaced(Duration.millis(250))
 
 const RpcCode = z.object({code: z.string()})
 
@@ -100,15 +102,18 @@ function sessionCreated(input: OpenBrowserTab, signal: AbortSignal) {
 }
 
 function held(input: OpenBrowserTab, signal: AbortSignal): Effect.Effect<void, unknown> {
-  const opened = createEffectClient(input.client.tabs).open(
-    {
-      sessionId: input.sessionId,
-      connectionId: input.browserTab.connectionId,
-      tab: readBrowserTab(input.browserTab.id, input.redact),
-    },
-    {signal},
+  const opened = Effect.suspend(() =>
+    createEffectClient(input.client.tabs).open(
+      {
+        sessionId: input.sessionId,
+        connectionId: input.browserTab.connectionId,
+        tab: readBrowserTab(input.browserTab.id, input.redact),
+      },
+      {signal},
+    ),
   )
   return opened.pipe(
+    Effect.retry({schedule: REOPEN, while: isEngineUnreachable}),
     Effect.asVoid,
     Effect.catchIf(
       (cause) => readCode(cause) === 'NOT_FOUND',
