@@ -27,8 +27,9 @@ passes those, (d) >= 0.75 of variants and (e) at most 1 contradiction on 5 of 6 
 
 ## Runner command
 
-Not in the tree yet. Runners go under `src/s01/`; the scorer writes `score.json` for the run, validated as
-`result.json` by `_schema/s-01.result.schema.json` (one result per pin).
+Scorer: `node apps/spike-rig/src/s01/score/main.ts` over a run directory (see `src/s01/score/README.md`). It writes
+`score.json` and, once lock linkage passes, `result.json` validated by `_schema/s-01.result.schema.json` (one result
+per pin). The driver (0.27) is not in the tree yet; runners go under `src/s01/`.
 
 Run output: `$RUN/evidence/spikes/S-01/runs/<runId>/` outside the repo, with `runId = <UTC yyyymmddThhmmZ>-<slice id>`. It holds `manifest.json` (see `_schema/run-manifest.schema.json`) and a finished run adds `result.json`.
 
