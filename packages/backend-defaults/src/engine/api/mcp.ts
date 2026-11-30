@@ -44,6 +44,8 @@ import {
   type ExecuteResult,
 } from '@conciv/protocol/execute-schemas'
 import {aiErrors, engineErrors} from '@conciv/errors'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {describeHubTools, type HubEngine, type HubTools} from './hub-tools.js'
 
 export function sessionIdFromHeaders(headers: Headers): SessionId | null {
   const raw = headers.get(CONCIV_SESSION_HEADER)?.trim()
@@ -222,7 +224,9 @@ type McpDeps = {
   codeModeJob: CodeModeJob
 }
 
-export type McpVars = {mcp: McpDeps}
+type HubVars = {tools: HubTools; engine: (headers: Record<string, string>, origin: string) => HubEngine}
+
+export type McpVars = {mcp: McpDeps; hub: HubVars}
 
 function gated<Args>(admit: () => Promise<string | null>, run: (args: Args) => Promise<CodeReply>) {
   return async (args: Args): Promise<CodeReply> => {
@@ -421,12 +425,10 @@ const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
   const header = sessionIdFromHeaders(c.req.raw.headers)
   const nativeId = nativeIdFromHeaders(c.req.raw.headers)
   const trace = callTrace((name) => c.req.raw.headers.get(name), c.var.mcp.ids)
+  if (trace.hub !== null && header === null && nativeId === null)
+    return hubServer(c.var.hub, trace.hub.client, c.req.raw)
   const scope = await c.var.mcp.resolveSession(header, nativeId)
-  const caller = {
-    trace,
-    outside: trace.hub !== null && header === null && nativeId === null,
-    signal: c.req.raw.signal,
-  }
+  const caller = {trace, outside: false, signal: c.req.raw.signal}
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,
@@ -435,5 +437,17 @@ const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
   })
   return server.handle(c.req.raw)
 })
+
+async function hubServer(hub: HubVars, client: string | null, request: Request): Promise<Response> {
+  const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', ...(client === null ? {} : {[CONCIV_CLIENT_HEADER]: client})}
+  const engine = hub.engine(headers, new URL(request.url).origin)
+  const [descriptions, refusal] = await Promise.all([describeHubTools(engine), engine.refusal(client)])
+  const server = createMCPServer({
+    name: 'conciv',
+    version: corePackage.version,
+    setup: (mcpServer) => hub.tools.setup(mcpServer, engine, descriptions, refusal),
+  })
+  return server.handle(request)
+}
 
 export default app

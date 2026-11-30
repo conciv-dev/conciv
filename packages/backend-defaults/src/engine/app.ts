@@ -70,6 +70,8 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
+import {createHubTools} from './api/hub-tools.js'
+import {makeHubEngine} from './api/rpc/hub-engine.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -375,6 +377,7 @@ function composeRoutes(
     .use(async (c, next) => {
       c.set('cors', vars.cors)
       c.set('mcp', vars.mcp)
+      c.set('hub', vars.hub)
       await next()
     })
     .use(corsMiddleware(deps.version))
@@ -1002,11 +1005,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     }),
   }
   const rpc = makeRpcRouter(rpcDeps)
+  const callContext = makeCallContext(pluginHost)
+  const hubCalls: McpVars['hub'] = {
+    tools: createHubTools(),
+    engine: (headers, origin) => makeHubEngine(rpcDeps, headers, origin),
+  }
   const app = composeRoutes(
     {
       cors: {allowedOrigins: opts.allowedOrigins ?? []},
       harnessId: harness.id,
       mcp,
+      hub: hubCalls,
     },
     rpc,
     {
@@ -1017,7 +1026,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       trust,
       runtime: pluginHost,
       tracer,
-      callContext: makeCallContext(pluginHost),
+      callContext,
     },
   )
   const uninstrumentRpc = instrumentRpc(tracer)

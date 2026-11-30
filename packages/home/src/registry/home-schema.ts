@@ -7,6 +7,8 @@ export const engines = sqliteTable('engines', {
   apiBase: text('api_base').notNull(),
   token: text('token').notNull().default(''),
   deletedAt: integer('deleted_at'),
+  mcpUrl: text('mcp_url'),
+  hubProtocol: integer('hub_protocol'),
 })
 
 export const hubRevocations = sqliteTable('hub_revocations', {

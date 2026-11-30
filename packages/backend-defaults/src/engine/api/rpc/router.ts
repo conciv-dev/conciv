@@ -284,6 +284,39 @@ function hubTraced<Value, Failure, Services>(
 
 type CodeCall = {context: RpcContext; signal: AbortSignal; admit?: (signal: AbortSignal) => Promise<void>}
 
+export async function describeCode(deps: RpcDeps, context: RpcContext, signal: AbortSignal) {
+  return (await resolveCodeSession(deps, undefined, {context, signal})).describe()
+}
+
+export async function executeCode(
+  deps: RpcDeps,
+  context: RpcContext,
+  input: {sessionId?: SessionId | undefined; typescriptCode: string; procedure: string},
+  signal: AbortSignal,
+) {
+  const sessionId = input.sessionId
+  const admit =
+    sessionId === undefined
+      ? undefined
+      : (aborted: AbortSignal) =>
+          Effect.runPromise(admitOutsideCall(deps, context, deps.runtime.forSession(sessionId), input.procedure), {
+            signal: aborted,
+          })
+  const code = await resolveCodeSession(deps, sessionId, {context, signal, admit})
+  return (await code.execute(input.typescriptCode)).result
+}
+
+export async function discoverCode(
+  deps: RpcDeps,
+  context: RpcContext,
+  input: {sessionId?: SessionId | undefined; toolNames: string[]},
+  signal: AbortSignal,
+) {
+  const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
+  if (code.sandbox.discover === null) throw engineErrors.NO_CODE_MODE({message: 'no tools to discover'})
+  return code.discover(input.toolNames)
+}
+
 async function resolveCodeSession(
   deps: RpcDeps,
   sessionId: SessionId | undefined,
@@ -591,35 +624,19 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     code: {
       describe: os.code.describe.handler(
         handlerGen(function* ({context}) {
-          return yield* Effect.promise(async (signal) =>
-            (await resolveCodeSession(deps, undefined, {context, signal})).describe(),
-          )
+          return yield* Effect.promise((signal) => describeCode(deps, context, signal))
         }),
       ),
       execute: os.code.execute.handler(
         handlerGen(function* ({input, context, path}) {
-          const sessionId = input.sessionId
-          const admit =
-            sessionId === undefined
-              ? undefined
-              : (signal: AbortSignal) =>
-                  Effect.runPromise(
-                    admitOutsideCall(deps, context, deps.runtime.forSession(sessionId), path.join('.')),
-                    {signal},
-                  )
-          return yield* Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal, admit})
-            return (await code.execute(input.typescriptCode)).result
-          })
+          return yield* Effect.promise((signal) =>
+            executeCode(deps, context, {...input, procedure: path.join('.')}, signal),
+          )
         }),
       ),
       discover: os.code.discover.handler(
         handlerGen(function* ({input, context}) {
-          return yield* Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
-            if (code.sandbox.discover === null) throw engineErrors.NO_CODE_MODE({message: 'no tools to discover'})
-            return code.discover(input.toolNames)
-          })
+          return yield* Effect.promise((signal) => discoverCode(deps, context, input, signal))
         }),
       ),
     },

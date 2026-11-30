@@ -1,14 +1,12 @@
 import {describe, expect} from 'vitest'
-import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
-import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
+import {listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 
 describe('the hub', () => {
-  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, and a task-capable agent gets a working task that completes once the work is done', async ({
+  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, and an engine on a newer hub protocol or a non-loopback MCP address is listed as unreachable, never called', async ({
     createEngine,
     hub,
-    taskHub,
   }) => {
     const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
     const SHELF_URL = 'http://localhost:5173/shelf'
@@ -78,24 +76,33 @@ describe('the hub', () => {
       {type: 'text', text: expect.stringContaining('Print a label for a plant on the shelf')},
     ])
 
-    const taskAgent = taskHub(engine.home)
-    const started = await taskAgent.request('tools/call', {
-      name: 'execute_typescript',
-      arguments: {typescriptCode: "return await external_shelf_water({plant: 'ivy'})", tab: sessionId},
+    const nothingRunning = await agent.callTool('wait_jobs', {tab: sessionId})
+    expect(nothingRunning.content).toEqual([{type: 'text', text: `No script is running on tab ${sessionId}.`}])
+
+    const prepared = await prepareHome(engine.home)
+    const [row] = withHomeDb(prepared, listEngines)
+    if (row === undefined) throw new Error('the engine wrote no registry row')
+    const unreachable = async () => {
+      const listing = await agent.callTool('list_tabs', {})
+      const [text] = listing.content
+      return JSON.parse(text?.type === 'text' ? text.text : '')
+    }
+    withHomeDb(prepared, (db) => registerEngine(db, {...row, hubProtocol: 2}))
+    await expect(unreachable()).resolves.toEqual({
+      tabs: [],
+      unreachable: [
+        {
+          root: row.root,
+          error: expect.stringContaining(`speaks hub protocol 2, and this hub speaks 1`),
+        },
+      ],
     })
-    expect(started).toMatchObject({resultType: 'task', status: 'working', content: []})
-    const {taskId} = z.object({taskId: z.string().startsWith('tsk_')}).parse(started)
-    await expect(taskAgent.request('tasks/get', {taskId})).resolves.toMatchObject({taskId, status: 'working'})
-    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'ivy'})).resolves.toEqual({plant: 'ivy', told: 1})
-    await expect(taskAgent.request('tasks/get', {taskId})).resolves.toMatchObject({
-      taskId,
-      status: 'completed',
-      result: {
-        content: expect.arrayContaining([
-          {type: 'text', text: JSON.stringify({result: {plant: 'ivy', watering: true}, logs: []})},
-          {type: 'text', text: 'ivy is watered'},
-        ]),
-      },
+    withHomeDb(prepared, (db) => registerEngine(db, {...row, mcpUrl: 'http://192.0.2.1:9/api/mcp'}))
+    await expect(unreachable()).resolves.toEqual({
+      tabs: [],
+      unreachable: [
+        {root: row.root, error: expect.stringContaining('its MCP address 192.0.2.1 is not on this machine')},
+      ],
     })
 
     widgetGone.abort()

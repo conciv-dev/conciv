@@ -163,6 +163,22 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,
   },
   PROBE_FAILED: {status: 503, message: ({text}: {text: string}) => text},
+  HUB_TOO_OLD: {
+    status: 426,
+    message: ({root, engine, hub}: {root: string; engine: number; hub: number}) =>
+      `the conciv engine at ${root} speaks hub protocol ${engine}, and this hub speaks ${hub}`,
+    fix: 'restart your agent so it starts the latest hub (npx -y @conciv/cli@latest mcp serve), or run: npx @conciv/init@latest',
+  },
+  ENGINE_WITHOUT_MCP: {
+    status: 426,
+    message: ({root}: {root: string}) => `the conciv engine at ${root} did not record its MCP address`,
+    fix: 'upgrade the @conciv packages of that project and restart its dev server',
+  },
+  MCP_NOT_LOOPBACK: {
+    status: 403,
+    message: ({root, host}: {root: string; host: string}) =>
+      `refused the conciv engine at ${root}: its MCP address ${host} is not on this machine (127.0.0.1, ::1 or localhost)`,
+  },
   TAB_PROBES_FAILED: {
     status: 503,
     message: ({tab, failures}: {tab: string; failures: string}) =>
