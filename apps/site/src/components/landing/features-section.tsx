@@ -1,4 +1,5 @@
-import {m, useMotionValue, useReducedMotion, useSpring, useTransform} from 'motion/react'
+import {m, useMotionValue, useSpring, useTransform} from 'motion/react'
+import {useReducedMotion} from '@/lib/use-reduced-motion'
 import {useRef, useState, type ForwardRefExoticComponent, type RefAttributes} from 'react'
 import AnimatedContent from '@/components/AnimatedContent'
 import SplitText from '@/components/SplitText'

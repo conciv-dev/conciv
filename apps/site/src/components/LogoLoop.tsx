@@ -1,4 +1,5 @@
-import {m, useAnimationFrame, useInView, useMotionValue, useReducedMotion, wrap} from 'motion/react'
+import {m, useAnimationFrame, useInView, useMotionValue, wrap} from 'motion/react'
+import {useReducedMotion} from '@/lib/use-reduced-motion'
 import {useRef, useState, type CSSProperties, type ReactNode} from 'react'
 
 export type LogoItem = {

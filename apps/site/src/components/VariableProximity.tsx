@@ -1,5 +1,5 @@
-import {useReducedMotion} from 'motion/react'
-import type {CSSProperties, HTMLAttributes, RefObject} from 'react'
+import {useCallback, useRef, type CSSProperties, type HTMLAttributes, type RefObject} from 'react'
+import {useReducedMotion} from '@/lib/use-reduced-motion'
 
 type Falloff = 'linear' | 'exponential' | 'gaussian'
 
@@ -48,39 +48,51 @@ export default function VariableProximity({
   ...rest
 }: VariableProximityProps) {
   const reduced = useReducedMotion()
-  const from = parseSettings(fromFontVariationSettings)
-  const to = parseSettings(toFontVariationSettings)
-  const axes = [...from.entries()].map(([axis, fromValue]) => ({axis, fromValue, toValue: to.get(axis) ?? fromValue}))
+  const pointer = useRef<{clientX: number; clientY: number} | null>(null)
 
-  const followPointer = (root: HTMLSpanElement) => {
-    if (reduced) return
-    const letters = root.querySelectorAll<HTMLSpanElement>('[data-letter]')
-    let frame = 0
-    const update = (clientX: number, clientY: number) => {
-      frame = 0
-      for (const letter of letters) {
-        const rect = letter.getBoundingClientRect()
-        const distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2))
-        if (distance >= radius) {
-          letter.style.fontVariationSettings = fromFontVariationSettings
-          continue
+  const followPointer = useCallback(
+    (root: HTMLSpanElement) => {
+      if (reduced) return
+      const from = parseSettings(fromFontVariationSettings)
+      const to = parseSettings(toFontVariationSettings)
+      const axes = [...from.entries()].map(([axis, fromValue]) => ({
+        axis,
+        fromValue,
+        toValue: to.get(axis) ?? fromValue,
+      }))
+      const letters = root.querySelectorAll<HTMLSpanElement>('[data-letter]')
+      let frame = 0
+      const update = () => {
+        frame = 0
+        if (!pointer.current) return
+        const {clientX, clientY} = pointer.current
+        for (const letter of letters) {
+          const rect = letter.getBoundingClientRect()
+          const distance = Math.hypot(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2))
+          if (distance >= radius) {
+            letter.style.fontVariationSettings = fromFontVariationSettings
+            continue
+          }
+          const strength = falloffValue(falloff, distance, radius)
+          letter.style.fontVariationSettings = axes
+            .map(({axis, fromValue, toValue}) => `'${axis}' ${fromValue + (toValue - fromValue) * strength}`)
+            .join(', ')
         }
-        const strength = falloffValue(falloff, distance, radius)
-        letter.style.fontVariationSettings = axes
-          .map(({axis, fromValue, toValue}) => `'${axis}' ${fromValue + (toValue - fromValue) * strength}`)
-          .join(', ')
       }
-    }
-    const onPointerMove = (event: PointerEvent) => {
-      if (frame || !isInside(containerRef.current, event.target)) return
-      frame = requestAnimationFrame(() => update(event.clientX, event.clientY))
-    }
-    document.addEventListener('pointermove', onPointerMove)
-    return () => {
-      document.removeEventListener('pointermove', onPointerMove)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }
+      const onPointerMove = (event: PointerEvent) => {
+        if (!isInside(containerRef.current, event.target)) return
+        pointer.current = {clientX: event.clientX, clientY: event.clientY}
+        if (!frame) frame = requestAnimationFrame(update)
+      }
+      document.addEventListener('pointermove', onPointerMove)
+      if (pointer.current) frame = requestAnimationFrame(update)
+      return () => {
+        document.removeEventListener('pointermove', onPointerMove)
+        if (frame) cancelAnimationFrame(frame)
+      }
+    },
+    [reduced, fromFontVariationSettings, toFontVariationSettings, containerRef, radius, falloff],
+  )
 
   const words = label.split(' ')
   let letterIndex = -1

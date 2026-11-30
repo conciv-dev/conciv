@@ -1,5 +1,5 @@
 import {useRef} from 'react'
-import {useReducedMotion} from 'motion/react'
+import {useReducedMotion} from '@/lib/use-reduced-motion'
 import type {AnimatedIconHandle} from './types'
 
 export function useAnimatedIcon() {
