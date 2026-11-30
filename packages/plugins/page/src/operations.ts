@@ -42,6 +42,7 @@ import {Operations, SHORT_MAX, type Action, type File, type Outcome, type PageCo
 import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import {isHtml, type Beat, type Simulator} from './simulator.js'
+import {resolvePageRoot, type PageRoot} from './page-root.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
@@ -55,7 +56,7 @@ type Call = {
   snapdom: () => Promise<typeof import('@zumer/snapdom')>
   queued?: Queued
   signal?: AbortSignal
-  document: Document
+  root: PageRoot
   target: (locator: Locator) => Element
   resolve: (locator: Locator) => Element | null
   addRef: (el: Element) => string
@@ -87,6 +88,7 @@ function serialize(value: unknown): unknown {
 }
 
 function waitFor(
+  scope: PageRoot['scope'],
   selector: string,
   state: 'visible' | 'hidden',
   timeout: number,
@@ -95,7 +97,7 @@ function waitFor(
   const reached = Effect.try({
     try: () => {
       signal?.throwIfAborted()
-      const el = selectDeep(selector)[0]
+      const el = selectDeep(scope, selector)[0]
       const visible = el instanceof HTMLElement && el.offsetParent !== null
       return state === 'visible' ? visible : !visible
     },
@@ -189,8 +191,8 @@ function stillQueued(call: Call): void {
 }
 
 function paceTarget(input: Locator, call: Call): Element | null {
-  const element = hasLocator(input) ? call.resolve(input) : focusedElement()
-  if (element === null || element === call.document.body) return null
+  const element = hasLocator(input) ? call.resolve(input) : focusedElement(call.root.document)
+  if (element === null || element === call.root.document.body) return null
   return typeof actionable(element) === 'string' ? null : element
 }
 
@@ -269,7 +271,7 @@ const INSERT_POS: Record<NonNullable<Extract<Action, {type: 'insert'}>['position
 }
 
 function resolveRoot(call: Call, selector: string | undefined): Element | null {
-  return selector ? (selectDeep(selector)[0] ?? null) : call.document.body
+  return selector ? (selectDeep(call.root.scope, selector)[0] ?? null) : call.root.body
 }
 
 function hasLocator(input: Locator): boolean {
@@ -328,30 +330,30 @@ function perform(
   switch (action.type) {
     case 'route':
       return touching(call, () => {
-        const url = new URL(redactedUrl(location.href))
+        const url = new URL(redactedUrl(call.root.window.location.href))
         return {
           pathname: url.pathname,
           search: url.search,
           href: url.href,
-          title: document.title,
-          state: document.visibilityState === 'visible' ? 'visible' : 'hidden',
+          title: call.root.document.title,
+          state: call.root.document.visibilityState === 'visible' ? 'visible' : 'hidden',
         }
       })
     case 'console':
       return touching(call, () => ({entries: call.consoleEntries(action.since)}))
     case 'dom':
       return touching(call, () => {
-        const root = hasLocator(action) ? call.target(action) : call.document.body
+        const root = hasLocator(action) ? call.target(action) : call.root.body
         return {html: maskedOuterHtml(root).slice(0, DOM_CAP)}
       })
     case 'query':
       return touching(call, () => {
-        const matches = action.selector ? selectDeep(action.selector) : []
+        const matches = action.selector ? selectDeep(call.root.scope, action.selector) : []
         return {count: matches.length, elements: matches.slice(0, 20).map(describeElement)}
       })
     case 'exists':
       return touching(call, () => {
-        const matches = action.selector ? selectDeep(action.selector) : []
+        const matches = action.selector ? selectDeep(call.root.scope, action.selector) : []
         return {exists: matches.length > 0, count: matches.length}
       })
     case 'snapshot':
@@ -431,12 +433,12 @@ function perform(
     case 'wait':
       return touchingAsync(call, () =>
         action.selector
-          ? waitFor(action.selector, action.state ?? 'visible', action.timeout ?? 5000, signal)
+          ? waitFor(call.root.scope, action.selector, action.state ?? 'visible', action.timeout ?? 5000, signal)
           : badArgs('wait requires a selector'),
       )
     case 'reload':
       return touching(call, () => {
-        afterResultFlush(() => call.document.location.reload())
+        afterResultFlush(() => call.root.window.location.reload())
         return ok({initiated: true})
       })
     case 'text':
@@ -500,7 +502,7 @@ function perform(
         action,
         () => {
           if (!hasLocator(action)) {
-            press({element: focusedElement(), key: action.key})
+            press({element: focusedElement(call.root.document), key: action.key})
             return ok()
           }
           const element = actionableTarget(call, action)
@@ -563,10 +565,10 @@ function perform(
       })
     case 'css':
       return touching(call, () => {
-        const style = call.document.createElement('style')
+        const style = call.root.document.createElement('style')
         style.setAttribute('data-vibe-css', '')
         style.textContent = action.text
-        call.document.head.appendChild(style)
+        call.root.document.head.appendChild(style)
         return ok()
       })
     case 'eval':
@@ -585,13 +587,13 @@ function notOurs(el: Element | null | undefined): Element | null {
   return el && !isOurs(el) ? el : null
 }
 
-function locatorTarget(locator: Locator, refs: Refs): Element | null {
+function locatorTarget(locator: Locator, refs: Refs, root: PageRoot): Element | null {
   if (locator.ref !== undefined) {
     const el = refs.map.get(locator.ref)?.deref()
     return el?.isConnected ? notOurs(el) : null
   }
   if (locator.selector !== undefined) {
-    return selectDeep(locator.selector).find((el) => !isOurs(el)) ?? null
+    return selectDeep(root.scope, locator.selector).find((el) => !isOurs(el)) ?? null
   }
   if (locator.name !== undefined) return notOurs(reactBridge.elementByName(locator.name))
   return null
@@ -620,6 +622,7 @@ function callCtx(
   tracker: Tracker,
   agentId: string,
   refs: Refs,
+  root: PageRoot,
   consoleBuf: ConsoleEntry[],
   slot: TargetSlot,
   queued: Queued | undefined,
@@ -630,7 +633,7 @@ function callCtx(
     if (el !== null) slot.el = el
     return el
   }
-  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs))
+  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, root))
   return {
     simulator,
     tracker,
@@ -638,7 +641,7 @@ function callCtx(
     snapdom,
     ...(queued === undefined ? {} : {queued}),
     ...(signal === undefined ? {} : {signal}),
-    document,
+    root,
     resolve,
     target: (locator) => {
       const el = resolve(locator)
@@ -676,7 +679,7 @@ function makeCaptureCollector(
     take: (kind, el) => {
       if (el === null || seen.has(kind)) return
       try {
-        const taken = takeElementCapture(el, kind, {document, snapshot: snapshot()})
+        const taken = takeElementCapture(el, kind, {document: el.ownerDocument, snapshot: snapshot()})
         if (taken === null) return
         seen.add(kind)
         entries.push({kind, capture: taken.capture, pendingCss: taken.pendingCss})
@@ -752,10 +755,19 @@ export function makePageOperations(
   tracker: Tracker,
   notify: (message: string) => void,
   log: BaseContext['log'],
+  rootSelector: () => string | undefined,
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
-  const consoleBuf = Effect.runSync(consoleBuffer.pipe(Scope.provide(scope)))
+  const consoles = new WeakMap<Window & typeof globalThis, ConsoleEntry[]>()
+  const readConsole = (view: Window & typeof globalThis): ConsoleEntry[] => {
+    const known = consoles.get(view)
+    if (known !== undefined) return known
+    const made = Effect.runSync(consoleBuffer(view).pipe(Scope.provide(scope)))
+    consoles.set(view, made)
+    return made
+  }
+  readConsole(window)
   const snapshots = makeSnapshotLoader(notify)
   const snapdom = cacheImport(() => import('@zumer/snapdom'))
   void snapshots.warm()
@@ -767,8 +779,18 @@ export function makePageOperations(
     const mode = captureMode(action)
     const slot: TargetSlot = {el: null}
     const captures = makeCaptureCollector(action.type, snapshots.loaded, log)
-    const call = callCtx(simulator, tracker, command.agentId, refs, consoleBuf, slot, command.queued, signal, () =>
-      Effect.runPromise(snapdom),
+    const root = yield* Effect.try({try: () => resolvePageRoot(rootSelector()), catch: toPageFailure})
+    const call = callCtx(
+      simulator,
+      tracker,
+      command.agentId,
+      refs,
+      root,
+      readConsole(root.window),
+      slot,
+      command.queued,
+      signal,
+      () => Effect.runPromise(snapdom),
     )
     const answer = yield* Effect.tryPromise({
       try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),
@@ -866,35 +888,40 @@ const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error'] as const
 
 const FORWARD_MARKER = /\[vite\] \(client\)|\[Server\]/
 
-function patchConsole(level: (typeof CONSOLE_LEVELS)[number], push: Push): Effect.Effect<void, never, Scope.Scope> {
+function patchConsole(
+  target: Console,
+  level: (typeof CONSOLE_LEVELS)[number],
+  push: Push,
+): Effect.Effect<void, never, Scope.Scope> {
   return Effect.acquireRelease(
     Effect.sync(() => {
-      const original = console[level].bind(console)
+      const original = target[level].bind(target)
       const wrapper = (...args: unknown[]) => {
         const text = push(level, args)
         if (!FORWARD_MARKER.test(text)) original(...args)
       }
-      console[level] = wrapper
+      target[level] = wrapper
       return {original, wrapper}
     }),
     ({original, wrapper}) =>
       Effect.sync(() => {
-        if (console[level] === wrapper) console[level] = original
+        if (target[level] === wrapper) target[level] = original
       }),
   )
 }
 
 function listenWindow<Type extends keyof WindowEventMap>(
+  view: Window,
   type: Type,
   listener: (event: WindowEventMap[Type]) => void,
 ): Effect.Effect<void, never, Scope.Scope> {
   return Effect.acquireRelease(
-    Effect.sync(() => window.addEventListener(type, listener)),
-    () => Effect.sync(() => window.removeEventListener(type, listener)),
+    Effect.sync(() => view.addEventListener(type, listener)),
+    () => Effect.sync(() => view.removeEventListener(type, listener)),
   )
 }
 
-export const consoleBuffer: Effect.Effect<ConsoleEntry[], never, Scope.Scope> = Effect.gen(function* () {
+export const consoleBuffer = Effect.fnUntraced(function* (view: Window & typeof globalThis) {
   const buf: ConsoleEntry[] = []
   const push: Push = (level, args) => {
     const text = args.map((a) => String(a)).join(' ')
@@ -902,9 +929,9 @@ export const consoleBuffer: Effect.Effect<ConsoleEntry[], never, Scope.Scope> = 
     if (buf.length > CONSOLE_CAP) buf.shift()
     return text
   }
-  yield* Effect.forEach(CONSOLE_LEVELS, (level) => patchConsole(level, push), {discard: true})
-  yield* listenWindow('error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
-  yield* listenWindow('unhandledrejection', (event) =>
+  yield* Effect.forEach(CONSOLE_LEVELS, (level) => patchConsole(view.console, level, push), {discard: true})
+  yield* listenWindow(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
+  yield* listenWindow(view, 'unhandledrejection', (event) =>
     push('unhandled', [thrownText(event.reason, String(event.reason))]),
   )
   return buf

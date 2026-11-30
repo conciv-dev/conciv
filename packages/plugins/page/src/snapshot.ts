@@ -142,8 +142,8 @@ export function addRef(el: Element, refs: Refs): string {
 
 export {DOM_CAP}
 
-export function selectDeep(selector: string): Element[] {
-  return [document, ...openShadowRoots(document)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
+export function selectDeep(scope: Document | Element, selector: string): Element[] {
+  return [scope, ...openShadowRoots(scope)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
 }
 
 export function pageShadowRoot(element: Element): ShadowRoot | null {
@@ -157,8 +157,9 @@ export function isOurs(element: Element): boolean {
   return root instanceof ShadowRoot && isOurs(root.host)
 }
 
-function openShadowRoots(root: Document | ShadowRoot): ShadowRoot[] {
-  return Array.from(root.querySelectorAll('*')).flatMap((element) => {
+function openShadowRoots(root: Document | Element | ShadowRoot): ShadowRoot[] {
+  const own = root instanceof Element ? [root] : []
+  return [...own, ...Array.from(root.querySelectorAll('*'))].flatMap((element) => {
     const shadow = pageShadowRoot(element)
     return shadow === null ? [] : [shadow, ...openShadowRoots(shadow)]
   })
