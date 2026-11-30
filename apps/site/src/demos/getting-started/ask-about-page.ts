@@ -66,10 +66,6 @@ async function whenShown(ui: UiClient, role: string, label: string, signal: Abor
   while (!(await snapshotShows(ui, role, label, signal))) await nextFrame(signal)
 }
 
-async function whenGone(ui: UiClient, role: string, label: string, signal: AbortSignal): Promise<void> {
-  while (!signal.aborted && (await snapshotShows(ui, role, label, signal))) await nextFrame(signal)
-}
-
 export default {
   title: 'Ask about the page',
   notes: {
@@ -91,6 +87,5 @@ export default {
     await whenShown(ui, 'button', 'Allow once', signal)
     await step('You allow the read')
     await clickByRole(ui, 'button', 'Allow once')
-    await whenGone(ui, 'button', 'Stop generating', signal)
   },
 } satisfies DemoScript

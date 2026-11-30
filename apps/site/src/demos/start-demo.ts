@@ -82,6 +82,14 @@ function pageTools(
   return {tools, handlers}
 }
 
+async function runSettled(client: EngineClient, signal: AbortSignal): Promise<void> {
+  const changes = (await client.sessions.changes(undefined, {signal}))[Symbol.asyncIterator]()
+  while (!(await changes.next()).done) {
+    const session = await client.sessions.get({sessionId: SESSION}, {signal})
+    if (!session.running) return
+  }
+}
+
 function demoHarness(labels: PlaygroundLabels): FakeHarness {
   return {
     models: [{id: 'playground', name: labels.model}],
@@ -225,8 +233,8 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
     turns.count += 1
     report({turn: Math.max(turns.count, 1)})
   }
-  const finished = script
-    .play({
+  const playThrough = async (): Promise<void> => {
+    await script.play({
       driver: followDriver(driver, {
         onTurn,
         onTool: (name) => report({step: script.steps[name] ?? name, tools: progress.current.tools + 1}),
@@ -236,9 +244,10 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
       signal: stopping.signal,
       step,
     })
-    .then(() => {
-      if (!stopping.signal.aborted) report({ended: true})
-    })
+    await runSettled(client(), stopping.signal)
+    if (!stopping.signal.aborted) report({ended: true})
+  }
+  const finished = playThrough()
   return {
     finished,
     hold: hold.hold,
