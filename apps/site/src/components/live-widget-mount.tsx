@@ -9,8 +9,8 @@ const rootRoute = getRouteApi('__root__')
 export function LiveWidgetMount() {
   const isMobile = useIsMobile()
   const narrow = useMediaQuery('(width < 48rem)')
-  const {playgroundFrame, docsPage} = rootRoute.useRouteContext()
-  if (isMobile || playgroundFrame || (docsPage && narrow)) return null
+  const {docsPage} = rootRoute.useRouteContext()
+  if (isMobile || (docsPage && narrow)) return null
   return (
     <ClientOnly>
       <Suspense fallback={null}>

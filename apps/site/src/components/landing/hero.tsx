@@ -1,11 +1,9 @@
-import {Suspense, lazy} from 'react'
-import {ClientOnly, Link} from '@tanstack/react-router'
+import {Link} from '@tanstack/react-router'
 import {Badge} from '@/components/ui/badge'
 import {useIsMobile} from '@/lib/use-is-mobile'
 import {TryLiveButton} from './try-live-button'
 import {InstallChip} from './install-chip'
-
-const Demo = lazy(() => import('./demo/demo').then((module) => ({default: module.Demo})))
+import {Playground} from '../playground'
 
 export function Hero() {
   const isMobile = useIsMobile()
@@ -46,11 +44,7 @@ export function Hero() {
           </>
         )}
       </div>
-      <ClientOnly>
-        <Suspense>
-          <Demo />
-        </Suspense>
-      </ClientOnly>
+      <Playground page="vite-react" script="page-control/point-and-change" className="my-0 min-w-0" />
     </header>
   )
 }

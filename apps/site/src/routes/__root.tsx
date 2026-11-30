@@ -17,7 +17,6 @@ export const Route = createRootRoute({
   validateSearch: rootSearchSchema,
   search: {middlewares: [retainSearchParams(['widget', 'try'])]},
   beforeLoad: ({matches}) => ({
-    playgroundFrame: matches.some((match) => match.routeId === '/playground/$page/$'),
     docsPage: matches.some((match) => match.routeId === '/docs/$'),
   }),
   head: ({matches}) => {

@@ -11,7 +11,6 @@ import {CodeBlockTab, CodeBlockTabs, CodeBlockTabsList, CodeBlockTabsTrigger} fr
 import {CodeBlockPre, PopupContent, PopupTrigger} from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
-import {InlinePlayground} from './inline-playground'
 import {ConfigOptions, TestRunnerOptions} from './config-options'
 import {CliCommands, HarnessTable} from './reference-tables'
 import {AgentPrompt, Prompt, SetupPrompt} from './setup-prompt'
@@ -27,9 +26,6 @@ import {
 } from './comparison-table'
 import {InstallSteps} from './landing/install-steps'
 import {OutsideAgentVideo} from './outside-agent-video'
-import {PermissionCheckDemo} from './permission-check-demo'
-import {CodeModeJobDemo} from './code-mode-job-demo'
-import {OutsideAgentDemo} from './outside-agent-demo'
 import type {MDXComponents} from 'mdx/types'
 
 function getMDXComponents(components?: MDXComponents) {
@@ -61,16 +57,12 @@ function getMDXComponents(components?: MDXComponents) {
     ImageZoom,
     Mermaid,
     Playground,
-    InlinePlayground,
     ConfigOptions,
     TestRunnerOptions,
     CliCommands,
     HarnessTable,
     SetupPrompt,
     Prompt,
-    PermissionCheckDemo,
-    CodeModeJobDemo,
-    OutsideAgentDemo,
     AgentPrompt,
     InstallSteps,
     OutsideAgentVideo,

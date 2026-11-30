@@ -282,13 +282,6 @@ packageExtensions:
   nitro-nightly:
     peerDependencies:
       nitro: '*'
-  # @huggingface/transformers' web build imports `onnxruntime-common` without declaring it (still
-  # undeclared in 4.4.0-next.1), so it resolved only while the hidden hoist happened to hold a copy.
-  # Declare it at the version its onnxruntime-web pins, so both share one copy. Drop when
-  # transformers declares onnxruntime-common itself.
-  '@huggingface/transformers':
-    dependencies:
-      onnxruntime-common: 1.24.0-dev.20251116-b39e144322
 
 # Supply-chain hardening (pnpm 11). Only these deps may run install/build scripts;
 # everything else is blocked by strictDepBuilds (default on in pnpm 11).
@@ -304,9 +297,6 @@ allowBuilds:
   unrs-resolver: false
   protobufjs: false
   '@swc/core': false
-  # Node-side ONNX runtime pulled in by @huggingface/transformers; the site demo runs
-  # inference in the browser (onnxruntime-web), so the native binary is never used.
-  onnxruntime-node: false
   # Replaced by @lydell/node-pty (prebuilds, no install script); upstream must stay blocked.
   node-pty: false
 

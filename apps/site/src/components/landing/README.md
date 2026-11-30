@@ -2,11 +2,7 @@
 
 ## Overview
 
-Landing page sections: nav, hero with the demo, framework install tabs with pre-highlighted snippets, features, how it works, bundler band, footer, and widget controls.
-
-## Subdirectories & Boundaries
-
-- [demo](./demo/README.md)
+Landing page sections: nav, hero with a playground demo, framework install tabs with pre-highlighted snippets, features, how it works, bundler band, footer, and widget controls.
 
 ## Invariants
 

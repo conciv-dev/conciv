@@ -1,6 +1,7 @@
-import {useState, useSyncExternalStore} from 'react'
+import {Suspense, lazy, useCallback, useRef, useState} from 'react'
 import {SquareTerminal} from 'lucide-react'
 import {ClientOnly} from '@tanstack/react-router'
+import {useInView} from 'motion/react'
 import {cn} from 'cn'
 import {
   isPlaygroundPage,
@@ -9,15 +10,15 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
+import type {PlaygroundRun} from '@/playground/engine/playground-run'
+import {startProgress, type PlaygroundProgress} from '@/playground/script'
 import {readPlaygroundStats} from '@/playground/stats'
-import {DemoStats} from './demo-stats'
-import {INITIAL_PAGE} from '@/playground/script'
-import {App} from '@/playground/pages/vite-react/vite-react-page'
-import {PlaygroundPanes} from './playground-panes'
 import {DemoFrame} from './demo-frame'
-import {PlaygroundSpeedButton} from './playground-speed'
-import {createPlaygroundRuns, type RunsState} from './playground-runs'
+import {DemoStats} from './demo-stats'
+import {PlaygroundSpeedButton, type PlaygroundSpeed} from './playground-speed'
 import {PlaygroundStage} from './playground-stage'
+
+const PlaygroundRunView = lazy(() => import('./playground-run-view'))
 
 function readPlayground(page: string, script: string): {page: PlaygroundPage; script: PlaygroundScriptId} {
   if (!isPlaygroundPage(page)) throw new Error(`no playground page ${page}`)
@@ -25,70 +26,129 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({paused, progress, started}: RunsState): string {
+function describeProgress(paused: boolean, started: boolean, progress: PlaygroundProgress): string {
   if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
 }
 
-function readFrame(script: PlaygroundScriptId, state: RunsState) {
-  const {progress} = state
+function readView(
+  script: PlaygroundScriptId,
+  paused: boolean,
+  progress: PlaygroundProgress | undefined,
+  seconds: number,
+) {
+  const shown = progress ?? startProgress(playgroundScripts[script])
+  const started = progress !== undefined
   return {
-    status: describeProgress(state),
-    done: progress.ended,
-    playing: state.started && !progress.ended && !state.paused,
-    started: state.started,
-    counter: {label: 'Turn', current: progress.turn, total: progress.turns},
-    stats: readPlaygroundStats({script: playgroundScripts[script], progress, seconds: state.seconds}),
+    shown,
+    started,
+    status: describeProgress(paused, started, shown),
+    playing: started && !shown.ended && !paused,
+    stats: readPlaygroundStats({script: playgroundScripts[script], progress: shown, seconds}),
   }
 }
 
-const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground'
+function usePlayback() {
+  const latestSpeed = useRef<PlaygroundSpeed>(1)
+  const counting = useRef(true)
+  const [speed, setSpeed] = useState<PlaygroundSpeed>(1)
+  const [paused, setPaused] = useState(false)
+  const [progress, setProgress] = useState<PlaygroundProgress | undefined>(undefined)
+  const [seconds, setSeconds] = useState(0)
+  const [run, setRun] = useState<PlaygroundRun | undefined>(undefined)
+  const [generation, setGeneration] = useState(0)
+  const readSpeed = useCallback(() => latestSpeed.current, [])
+  const follow = useCallback(
+    (next: PlaygroundRun | undefined) => {
+      setRun(next)
+      counting.current = true
+      setPaused(false)
+      setProgress(undefined)
+      setSeconds(0)
+    },
+    [setRun, setPaused, setProgress, setSeconds],
+  )
+  const tick = useCallback(() => {
+    if (counting.current) setSeconds((current) => current + 1)
+  }, [setSeconds])
+  const report = useCallback(
+    (next: PlaygroundProgress) => {
+      counting.current = !next.ended
+      setProgress(next)
+    },
+    [setProgress],
+  )
+  const toggle = () => {
+    if (paused) run?.resume()
+    else run?.hold()
+    counting.current = paused
+    setPaused(!paused)
+  }
+  const changeSpeed = (next: PlaygroundSpeed) => {
+    latestSpeed.current = next
+    setSpeed(next)
+    run?.setSpeed(next)
+  }
+  return {
+    speed,
+    paused,
+    progress,
+    seconds,
+    generation,
+    readSpeed,
+    follow,
+    tick,
+    report,
+    toggle,
+    changeSpeed,
+    restart: () => setGeneration((current) => current + 1),
+  }
+}
 
-function ignoreCount(): void {}
-
-export function Playground(props: {page: string; script: string}) {
+export function Playground(props: {page: string; script: string; className?: string}) {
   const {page, script} = readPlayground(props.page, props.script)
-  const [runs] = useState(() => createPlaygroundRuns(playgroundScripts[script]))
-  const state = useSyncExternalStore(runs.subscribe, runs.read, runs.read)
-  const view = readFrame(script, state)
-  const title = playgroundScripts[script].title
+  const frame = useRef<HTMLElement | null>(null)
+  const inView = useInView(frame, {amount: 0.25})
+  const playback = usePlayback()
+  const observe = useCallback((element: HTMLElement | null) => {
+    frame.current = element
+    return undefined
+  }, [])
+  const view = readView(script, playback.paused, playback.progress, playback.seconds)
   return (
-    <div className="not-prose my-8">
+    <div className={cn('not-prose my-8', props.className)}>
       <DemoFrame
-        title={title}
+        title={playgroundScripts[script].title}
         icon={SquareTerminal}
         status={view.status}
-        done={view.done}
+        done={view.shown.ended}
         playing={view.playing}
-        observe={runs.observe}
-        sequence={{paused: state.paused, started: view.started, toggle: runs.toggle, restart: runs.restart}}
-        counter={view.counter}
-        actions={<PlaygroundSpeedButton speed={state.speed} onSpeed={runs.setSpeed} />}
+        observe={observe}
+        sequence={{
+          paused: playback.paused,
+          started: view.started,
+          toggle: playback.toggle,
+          restart: playback.restart,
+        }}
+        counter={{label: 'Turn', current: view.shown.turn, total: view.shown.turns}}
+        actions={<PlaygroundSpeedButton speed={playback.speed} onSpeed={playback.changeSpeed} />}
         className="my-0"
       >
         <PlaygroundStage>
-          <div aria-hidden="true" inert className="absolute inset-0">
-            <PlaygroundPanes
-              page={page}
-              script={script}
-              app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
-              panel={<p className={PANEL_WAIT}>Starting the panel…</p>}
-            />
-          </div>
           <ClientOnly>
-            {state.frame !== undefined && (
-              // oxlint-disable-next-line react/iframe-missing-sandbox
-              <iframe
-                key={state.frame.id}
-                ref={runs.frameRef(state.frame.id)}
-                title={title}
-                src={`/playground/${page}/${script}`}
-                className={cn(
-                  'absolute inset-0 block size-full border-0 transition-opacity duration-300',
-                  state.frame.ready ? 'opacity-100' : 'opacity-0',
-                )}
-              />
+            {inView && (
+              <Suspense>
+                <PlaygroundRunView
+                  key={playback.generation}
+                  page={page}
+                  script={script}
+                  speed={playback.readSpeed}
+                  onRun={playback.follow}
+                  onProgress={playback.report}
+                  onSecond={playback.tick}
+                />
+              </Suspense>
             )}
           </ClientOnly>
         </PlaygroundStage>
