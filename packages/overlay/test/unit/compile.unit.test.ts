@@ -1,5 +1,6 @@
 import {describe, expect, test} from 'vitest'
-import {canonicalOverlayJson, compileOverlaySource, OverlaySchema} from '../../src/overlay.js'
+import {canonicalOverlayJson, compileOverlaySource} from '../../src/compile-entry.js'
+import {OverlaySchema} from '../../src/overlay.js'
 import {
   captureWith,
   FIXED_HASH,

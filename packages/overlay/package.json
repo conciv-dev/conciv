@@ -13,7 +13,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/overlay.ts"
+    ".": "./src/overlay.ts",
+    "./compile": "./src/compile-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -34,6 +35,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 5
+    "testBudget": 13
   }
 }

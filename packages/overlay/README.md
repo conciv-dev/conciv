@@ -8,11 +8,12 @@ overlay source file into a checked overlay with a hash.
 ## Invariants
 
 - Private to conciv and never published: its exports point at `src`, nothing builds it, and the packages that use it
-  inline it into their own builds. `sideEffects` is `false` so a browser bundle that imports only the schema from the
-  root drops the compile step, whose `oxc-parser` (native), `parse5` and `node:crypto` are node-side.
+  inline it into their own builds. The package root is the schema only and is browser-safe; the compile step, whose
+  `oxc-parser` (native), `parse5` and `node:crypto` are node-side, is the `@internal/overlay/compile` subpath, so a browser
+  bundle that imports the root never pulls them in. `sideEffects` is `false`.
 - `src/schema.ts` is the I-01 overlay schema (`OverlaySchema`, `OpSchema`, `overlayJsonSchema`) and re-exports `AnchorSchema`
   from `@conciv/grab/capture`. It is syntactic: whether an op may touch its target is decided at compile and apply time.
-- `src/overlay.ts` is the package root: the schema, `compileOverlaySource`, `canonicalOverlayJson` and the compile types.
+- `src/overlay.ts` is the package root: the schema only. `src/compile-entry.ts` is the `./compile` subpath: `compileOverlaySource`, `canonicalOverlayJson` and the compile types.
 - Its schema fixtures are `test/fixtures/i-01/{valid,invalid}`; the contract test parses every one and requires every
   op kind to appear among the valid ones.
 - `compileOverlaySource(source, {capture?})` is the C-03 compile step and the only way an overlay gets its `overlayHash`. It

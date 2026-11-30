@@ -1,4 +1,4 @@
-import {compileOverlaySource, type CompileResult} from '../../src/overlay.js'
+import {compileOverlaySource, type CompileResult} from '../../src/compile-entry.js'
 
 export const validSources = import.meta.glob<string>('../fixtures/c-03/source/valid/*.txt', {
   eager: true,
