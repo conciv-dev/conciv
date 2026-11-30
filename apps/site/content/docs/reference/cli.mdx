@@ -29,10 +29,11 @@ Pipe it to `jq` in a script.
 
 ## init
 
-Sets a project up: installs `@conciv/it`, wires your bundler config, and connects your agents.
+Sets a project up: installs `@conciv/it`, wires your bundler config, and connects your agents. It is its own package,
+`@conciv/init`, so the CLI your agents start stays small.
 
 ```bash title="Terminal"
-npx @conciv/cli@latest init
+npx @conciv/init@latest
 ```
 
 - `--yes` accepts every detected default, with no prompts.
@@ -41,7 +42,7 @@ npx @conciv/cli@latest init
 - `--json` prints one JSON result and never prompts. Pair it with `--yes`:
 
 ```bash title="Terminal"
-npx @conciv/cli@latest init --yes --json
+npx @conciv/init@latest --yes --json
 ```
 
 Learn more in [Getting started](/docs/getting-started).
@@ -140,8 +141,13 @@ Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` wri
 You rarely run it yourself.
 
 ```bash title="Terminal"
-npx @conciv/cli mcp serve --agent claude
+npx -y @conciv/cli@latest mcp serve --agent claude
 ```
+
+It finds the running dev servers on this machine in the conciv home folder and forwards each call to that dev server's
+own MCP endpoint, so one hub works with every project, whatever conciv version each one runs. It only forwards to an
+address on this machine (127.0.0.1, ::1 or localhost). A dev server that needs a newer hub is listed under
+`unreachable` by `list_tabs`, with the command that updates the hub.
 
 ## --version
 

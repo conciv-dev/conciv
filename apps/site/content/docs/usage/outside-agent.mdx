@@ -55,7 +55,9 @@ npx @conciv/cli mcp connect gemini-cli
 npx @conciv/cli mcp connect opencode
 ```
 
-It adds `conciv-hub` to that agent's own MCP config. On success it prints:
+It adds `conciv-hub` to that agent's own MCP config, as `npx -y @conciv/cli@latest mcp serve --agent <agent>`. The
+agent starts the latest hub each time, and that hub works with every conciv dev server on the machine, whatever version
+each project runs. On success it prints:
 
 {/* prettier-ignore */}
 ```json title="Output"

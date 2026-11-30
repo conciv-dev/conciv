@@ -4,7 +4,7 @@ import {FRAMEWORK_SNIPPETS} from 'site-snippets'
 import {CopyButton} from './copy-button'
 import {FrameworkTabs} from './framework-tabs'
 
-export const INIT_COMMAND = 'npx @conciv/cli@latest init'
+export const INIT_COMMAND = 'npx @conciv/init@latest'
 
 export function InstallStep({
   number,
