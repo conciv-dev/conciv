@@ -1,14 +1,12 @@
 import {Suspense, lazy} from 'react'
 import {ClientOnly, Link} from '@tanstack/react-router'
 import {Badge} from '@/components/ui/badge'
-import {useIsMobile} from '@/lib/use-is-mobile'
 import {TryLiveButton} from './try-live-button'
 import {InstallChip} from './install-chip'
 
 const Demo = lazy(() => import('./demo/demo').then((module) => ({default: module.Demo})))
 
 export function Hero() {
-  const isMobile = useIsMobile()
   return (
     <header className="mx-auto grid max-w-[1180px] items-center gap-14 px-8 pb-12 pt-3 md:grid-cols-[1fr_1.02fr] md:pt-10">
       <div>
@@ -28,23 +26,20 @@ export function Hero() {
           <b className="font-semibold text-foreground">run your tests</b>, without ever leaving the thing you're
           building.
         </p>
-        {isMobile ? (
-          <p className="text-[13.5px] text-muted-foreground">
-            The live try-it flow needs a terminal, so it's desktop-only.{' '}
-            <Link
-              to="/docs/$"
-              params={{_splat: 'getting-started'}}
-              className="font-semibold text-primary hover:underline"
-            >
-              Read Getting started →
-            </Link>
-          </p>
-        ) : (
-          <>
-            <InstallChip />
-            <TryLiveButton />
-          </>
-        )}
+        <p className="hidden text-[13.5px] text-muted-foreground pointer-coarse:block">
+          The live try-it flow needs a terminal, so it's desktop-only.{' '}
+          <Link
+            to="/docs/$"
+            params={{_splat: 'getting-started'}}
+            className="font-semibold text-primary hover:underline"
+          >
+            Read Getting started →
+          </Link>
+        </p>
+        <div className="pointer-coarse:hidden">
+          <InstallChip />
+          <TryLiveButton />
+        </div>
       </div>
       <ClientOnly>
         <Suspense>

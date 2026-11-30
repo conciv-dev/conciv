@@ -1,9 +1,11 @@
 import {m} from 'motion/react'
-import {Tabs as TabsPrimitive} from 'radix-ui'
 import {ShikiMagicMovePrecompiled} from '@shikijs/magic-move/react'
-import {createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
+import {createContext, useContext, useRef, useState, type ReactNode} from 'react'
 import '@shikijs/magic-move/style.css'
+import {cn} from 'cn'
+import {Badge} from '@/components/ui/badge'
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card'
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger} from '@/components/ui/select'
 import {CopyButton} from '@/components/copy-button'
 import {cleanSnippet, type FrameworkSnippet} from 'site-snippets'
@@ -78,9 +80,9 @@ function Root({snippets, children}: {snippets: FrameworkSnippet[]; children: Rea
 
   return (
     <FrameworkTabsContext.Provider value={{snippets, active, select: setActiveId}}>
-      <TabsPrimitive.Root value={activeId} onValueChange={setActiveId} className="min-w-0">
+      <Tabs value={activeId} onValueChange={setActiveId} className="min-w-0 gap-0">
         {children}
-      </TabsPrimitive.Root>
+      </Tabs>
     </FrameworkTabsContext.Provider>
   )
 }
@@ -90,14 +92,14 @@ function List() {
   return (
     <>
       <FrameworkSelect />
-      <TabsPrimitive.List
+      <TabsList
         aria-label="Frameworks"
-        className="mb-2.5 hidden w-fit max-w-full flex-wrap gap-0.5 rounded-[10px] border bg-card p-[3px] sm:flex"
+        className="mb-2.5 hidden max-w-full flex-wrap justify-start gap-0.5 rounded-[10px] border bg-card group-data-horizontal/tabs:h-auto sm:flex"
       >
         {snippets.map((snippet) => (
           <Trigger key={snippet.id} snippet={snippet} />
         ))}
-      </TabsPrimitive.List>
+      </TabsList>
     </>
   )
 }
@@ -127,16 +129,7 @@ function FrameworkSelect() {
               <span className="flex items-center gap-2">
                 <img src={snippet.icon} alt="" className="size-[15px]" />
                 {snippet.label}
-                {snippet.soon && (
-                  <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-accent-foreground">
-                    soon
-                  </span>
-                )}
-                {snippet.alpha && (
-                  <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-primary">
-                    alpha
-                  </span>
-                )}
+                <SnippetBadges snippet={snippet} />
               </span>
             </SelectItem>
           ))}
@@ -146,16 +139,28 @@ function FrameworkSelect() {
   )
 }
 
+const SNIPPET_BADGE =
+  'h-auto rounded-full px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em]'
+
+function SnippetBadges({snippet}: {snippet: FrameworkSnippet}) {
+  return (
+    <>
+      {snippet.soon && <Badge className={cn(SNIPPET_BADGE, 'bg-accent text-accent-foreground')}>soon</Badge>}
+      {snippet.alpha && <Badge className={cn(SNIPPET_BADGE, 'bg-primary/10 text-primary')}>alpha</Badge>}
+    </>
+  )
+}
+
 function Trigger({snippet}: {snippet: FrameworkSnippet}) {
   const {active} = useFrameworkTabs()
   const sound = useSound('kvm-switch')
 
   return (
-    <TabsPrimitive.Trigger
+    <TabsTrigger
       value={snippet.id}
       disabled={snippet.soon}
       onPointerDown={active.id === snippet.id ? undefined : sound}
-      className="group relative inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 font-mono text-[12.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-muted-foreground data-[state=active]:text-foreground"
+      className="group h-auto flex-none gap-2 rounded-lg border-0 px-3 py-2 font-mono text-[12.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-auto disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:text-muted-foreground data-active:bg-transparent data-active:text-foreground data-active:shadow-none dark:data-active:bg-transparent"
     >
       {active.id === snippet.id && (
         <m.span
@@ -167,20 +172,13 @@ function Trigger({snippet}: {snippet: FrameworkSnippet}) {
       <img
         src={snippet.icon}
         alt=""
-        className="relative z-10 size-[15px] opacity-65 grayscale transition-[filter,opacity] duration-200 group-data-[state=active]:opacity-100 group-data-[state=active]:grayscale-0"
+        className="relative z-10 size-[15px] opacity-65 grayscale transition-[filter,opacity] duration-200 group-data-active:opacity-100 group-data-active:grayscale-0"
       />
       <span className="relative z-10">{snippet.label}</span>
-      {snippet.soon && (
-        <span className="relative z-10 rounded-full bg-accent px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-accent-foreground">
-          soon
-        </span>
-      )}
-      {snippet.alpha && (
-        <span className="relative z-10 rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-primary">
-          alpha
-        </span>
-      )}
-    </TabsPrimitive.Trigger>
+      <span className="relative z-10 flex">
+        <SnippetBadges snippet={snippet} />
+      </span>
+    </TabsTrigger>
   )
 }
 
@@ -200,16 +198,16 @@ function Panel({children}: {children: ReactNode}) {
             </FrameworkTabsContext.Provider>
           </div>
         ))}
-      <TabsPrimitive.Content
+      <TabsContent
         value={active.id}
-        className={`${panelCard} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60`}
+        className={`${panelCard} text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60`}
       >
         {children}
-      </TabsPrimitive.Content>
+      </TabsContent>
       {snippets
         .filter((snippet) => snippet.id !== active.id)
         .map((snippet) => (
-          <TabsPrimitive.Content key={snippet.id} value={snippet.id} className="hidden" />
+          <TabsContent key={snippet.id} value={snippet.id} className="hidden" />
         ))}
     </div>
   )
@@ -236,161 +234,84 @@ function Copy() {
   )
 }
 
-type EdgeFade = {start: boolean; end: boolean}
-
-function readEdgeFade(el: HTMLElement): EdgeFade {
-  return {start: el.scrollLeft > 1, end: el.scrollLeft + el.clientWidth < el.scrollWidth - 1}
-}
-
-function useEdgeFade() {
-  const [fade, setFade] = useState<EdgeFade>({start: false, end: false})
-  const elRef = useRef<HTMLElement | null>(null)
-  const observerRef = useRef<ResizeObserver | null>(null)
-
-  const refresh = useCallback(() => {
-    const el = elRef.current
-    if (!el) return
-    const next = readEdgeFade(el)
-    setFade((prev) => (prev.start === next.start && prev.end === next.end ? prev : next))
-  }, [])
-
-  const watch = useCallback(
-    (el: HTMLElement | null) => {
-      observerRef.current?.disconnect()
-      observerRef.current = null
-      elRef.current = el
-      if (!el) return
-      observerRef.current = new ResizeObserver(refresh)
-      observerRef.current.observe(el)
-      requestAnimationFrame(refresh)
-    },
-    [refresh],
-  )
-
-  return {fade, watch, refresh}
-}
-
-function FadeEdges({fade}: {fade: EdgeFade}) {
-  return (
-    <>
-      {fade.start && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-card to-transparent"
-        />
-      )}
-      {fade.end && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent"
-        />
-      )}
-    </>
-  )
-}
-
 function Code() {
   const {active} = useFrameworkTabs()
   const [anchors, setAnchors] = useState<Anchor[]>([])
-  const {fade, watch, refresh} = useEdgeFade()
   const containerRef = useRef<HTMLDivElement>(null)
-  const activeIdRef = useRef(active.id)
   const step = Math.max(0, MAGIC_MOVE_STEP_IDS.indexOf(active.id))
   const completion = SNIPPET_TWOSLASH.find((entry) => entry.id === active.id)?.completion ?? null
-
-  const twoslashRef = useRef(active.twoslash === true)
 
   const settle = () => {
     const container = containerRef.current
     if (!container) return
-    setAnchors(twoslashRef.current ? measureAnchors(container, activeIdRef.current) : [])
-    refresh()
+    setAnchors(active.twoslash === true ? measureAnchors(container, active.id) : [])
   }
-  const settleRef = useRef(settle)
-  useLayoutEffect(() => {
-    activeIdRef.current = active.id
-    twoslashRef.current = active.twoslash === true
-    settleRef.current = settle
-  })
-
-  const attach = useCallback(
-    (el: HTMLDivElement | null) => {
-      containerRef.current = el
-      watch(el)
-      if (el && twoslashRef.current) requestAnimationFrame(() => settleRef.current())
-    },
-    [watch],
-  )
 
   return (
-    <div className="relative">
-      <div
-        ref={attach}
-        onScroll={refresh}
-        tabIndex={0}
-        role="region"
-        aria-label={`${active.file ?? active.label} config`}
-        className="od-snippet relative overflow-x-auto px-4 py-3.5 [&_.shiki-magic-move-container]:whitespace-pre-wrap! [&_.shiki-magic-move-container]:wrap-anywhere [&_.shiki-magic-move-item]:whitespace-pre-wrap! font-mono text-[12.5px] leading-[1.7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-      >
-        <ShikiMagicMovePrecompiled
-          steps={MAGIC_MOVE_STEPS}
-          step={step}
-          options={{duration: 500, stagger: 2, animateContainer: true, containerStyle: false}}
-          onStart={() => setAnchors([])}
-          onEnd={settle}
-        />
-        {anchors.map((anchor, index) => (
-          <HoverCard key={index} openDelay={150} closeDelay={250}>
-            <HoverCardTrigger asChild>
-              <span
-                className="od-hover-anchor"
-                style={{left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height}}
-              >
-                {anchor.caret === true && <span className="od-caret" />}
-              </span>
-            </HoverCardTrigger>
-            <HoverCardContent
-              side="bottom"
-              align="start"
-              sideOffset={6}
-              className="od-popup w-auto max-w-[min(440px,80vw)] px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.6]"
+    <div
+      ref={containerRef}
+      tabIndex={0}
+      role="region"
+      aria-label={`${active.file ?? active.label} config`}
+      className="od-snippet relative overflow-x-auto px-4 py-3.5 [&_.shiki-magic-move-container]:whitespace-pre-wrap! [&_.shiki-magic-move-container]:wrap-anywhere [&_.shiki-magic-move-item]:whitespace-pre-wrap! font-mono text-[12.5px] leading-[1.7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+    >
+      <ShikiMagicMovePrecompiled
+        steps={MAGIC_MOVE_STEPS}
+        step={step}
+        options={{duration: 500, stagger: 2, animateContainer: true, containerStyle: false}}
+        onStart={() => setAnchors([])}
+        onEnd={settle}
+      />
+      {anchors.map((anchor, index) => (
+        <HoverCard key={index} openDelay={150} closeDelay={250}>
+          <HoverCardTrigger asChild>
+            <span
+              className="od-hover-anchor"
+              style={{left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height}}
             >
-              {anchor.hover && (
-                <>
-                  <code className="block overflow-x-auto whitespace-pre">
-                    {anchor.hover.lines.map((line, row) => (
-                      <span key={row} className="line">
-                        {row > 0 && '\n'}
-                        {line.map((token, column) => (
-                          <span key={column} style={token.style}>
-                            {token.content}
-                          </span>
-                        ))}
-                      </span>
-                    ))}
-                  </code>
-                  {anchor.hover.docs && (
-                    <p className="mt-1.5 border-t border-dashed pt-1.5 font-sans text-muted-foreground">
-                      {anchor.hover.docs}
-                    </p>
-                  )}
-                </>
-              )}
-              {anchor.caret === true && completion && (
-                <ul className="flex flex-col gap-0.5">
-                  {completion.items.map((name) => (
-                    <li key={name} className="rounded px-1.5 py-0.5 first:bg-accent">
-                      <span className="font-semibold text-primary">{completion.target}</span>
-                      <span className="text-muted-foreground">{name.slice(completion.target.length)}</span>
-                    </li>
+              {anchor.caret === true && <span className="od-caret" />}
+            </span>
+          </HoverCardTrigger>
+          <HoverCardContent
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            className="od-popup w-auto max-w-[min(440px,80vw)] px-3.5 py-2.5 font-mono text-[11.5px] leading-[1.6]"
+          >
+            {anchor.hover && (
+              <>
+                <code className="block overflow-x-auto whitespace-pre">
+                  {anchor.hover.lines.map((line, row) => (
+                    <span key={row} className="line">
+                      {row > 0 && '\n'}
+                      {line.map((token, column) => (
+                        <span key={column} style={token.style}>
+                          {token.content}
+                        </span>
+                      ))}
+                    </span>
                   ))}
-                </ul>
-              )}
-            </HoverCardContent>
-          </HoverCard>
-        ))}
-      </div>
-      <FadeEdges fade={fade} />
+                </code>
+                {anchor.hover.docs && (
+                  <p className="mt-1.5 border-t border-dashed pt-1.5 font-sans text-muted-foreground">
+                    {anchor.hover.docs}
+                  </p>
+                )}
+              </>
+            )}
+            {anchor.caret === true && completion && (
+              <ul className="flex flex-col gap-0.5">
+                {completion.items.map((name) => (
+                  <li key={name} className="rounded px-1.5 py-0.5 first:bg-accent">
+                    <span className="font-semibold text-primary">{completion.target}</span>
+                    <span className="text-muted-foreground">{name.slice(completion.target.length)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </HoverCardContent>
+        </HoverCard>
+      ))}
     </div>
   )
 }
