@@ -417,7 +417,7 @@ export function codeModeTools({
   const execute = withResult(asJob(endingCalls(program), job), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
-  const wait = job === null ? [] : [waitJobsTool(job)]
+  const wait = job === null ? [] : [withResult(waitJobsTool(job), shapeResult)]
   return {
     tools: [...(discover === null ? [execute] : [execute, discover]), ...wait],
     preface: SANDBOX_PREFACE,

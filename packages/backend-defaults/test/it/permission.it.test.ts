@@ -22,7 +22,7 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result in the same run through wait_jobs", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result, capped like any script result, in the same run through wait_jobs", async ({
     createEngine,
     connect,
     expect,
@@ -80,7 +80,8 @@ describe.concurrent('asks', () => {
 
     await engine.reply(
       TestLLM.toolCall('c2', 'execute_typescript', {
-        typescriptCode: "return await external_guarded_read({file: 'third.txt'})",
+        typescriptCode:
+          "const read = await external_guarded_read({file: 'third.txt'}); return {...read, pad: 'x'.repeat(60000)}",
       }),
       TestLLM.toolCall('c3', 'wait_jobs', {}),
       TestLLM.text('Read it'),
@@ -96,8 +97,10 @@ describe.concurrent('asks', () => {
 
     const [handedOff, waited] = (await engine.requests()).slice(-2)
     expect(JSON.stringify(handedOff?.messages.at(-1))).toContain(String.raw`\"status\":\"running\"`)
-    expect(JSON.stringify(waited?.messages.at(-1))).toContain(String.raw`\"status\":\"completed\"`)
+    expect(JSON.stringify(waited?.messages.at(-1))).toContain('completed')
     expect(JSON.stringify(waited?.messages.at(-1))).toContain('third.txt')
+    expect(JSON.stringify(waited?.messages.at(-1))).toContain('conciv:truncated')
+    expect(JSON.stringify(waited?.messages.at(-1)).length).toBeLessThan(20_000)
   })
 
   test("a plugin lists, reads and answers the session's pending ask, another session can neither read nor answer it: once lets the call finish, always is saved for that file so the next call does not ask, and reject fails the call", async ({

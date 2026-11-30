@@ -433,7 +433,7 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
             inputSchema: WaitJobsInputSchema,
           }).server(
             gated(admit, async (args) => {
-              const waited = waitedReply(await deps.codeModeWait(scope.id, args.jobs))
+              const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, args.jobs)))
               return {content: [{type: 'text', text: safeStringify(waited)}]}
             }),
           ),
