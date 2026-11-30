@@ -1,0 +1,53 @@
+{
+  "siteKey": "devdocs.io",
+  "overlayKind": "dom",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "ops": [
+      {
+        "id": "label-search",
+        "kind": "setAttr",
+        "target": {
+          "css": "input._search-input"
+        },
+        "name": "title",
+        "value": "Search the docs"
+      },
+      {
+        "id": "hide-footer",
+        "kind": "hide",
+        "target": {
+          "css": "footer"
+        }
+      },
+      {
+        "id": "tint-first-link",
+        "kind": "setStyle",
+        "target": {
+          "css": "a"
+        },
+        "props": {
+          "color": "rgb(160, 0, 0)"
+        }
+      },
+      {
+        "id": "mark-first-button",
+        "kind": "addClass",
+        "target": {
+          "css": "button",
+          "nth": 0
+        },
+        "class": "s02-first"
+      }
+    ]
+  },
+  "navigation": [
+    {
+      "click": "a._list-link"
+    },
+    {
+      "click": "a._list-sub-link"
+    }
+  ]
+}

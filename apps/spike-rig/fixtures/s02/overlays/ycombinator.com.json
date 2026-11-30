@@ -1,0 +1,55 @@
+{
+  "siteKey": "ycombinator.com",
+  "overlayKind": "dom",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "ops": [
+      {
+        "id": "rename-more",
+        "kind": "setText",
+        "target": {
+          "css": "a.morelink"
+        },
+        "text": "Next stories"
+      },
+      {
+        "id": "hide-first-subtext",
+        "kind": "hide",
+        "target": {
+          "css": "td.subtext",
+          "nth": 0
+        }
+      },
+      {
+        "id": "tint-first-title",
+        "kind": "setStyle",
+        "target": {
+          "css": "span.titleline > a"
+        },
+        "props": {
+          "color": "rgb(160, 0, 0)"
+        }
+      },
+      {
+        "id": "label-logo",
+        "kind": "setAttr",
+        "target": {
+          "css": ".hnname a"
+        },
+        "name": "title",
+        "value": "Home"
+      },
+      {
+        "id": "mark-first-row",
+        "kind": "addClass",
+        "target": {
+          "css": "tr.athing",
+          "nth": 0
+        },
+        "class": "s02-first"
+      }
+    ]
+  },
+  "navigation": []
+}

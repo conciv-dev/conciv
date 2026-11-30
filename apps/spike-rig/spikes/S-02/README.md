@@ -24,7 +24,7 @@ sites. SPA navigation re-apply, p95: at most 16 ms.
 
 ## Runner command
 
-Not in the tree yet. Runners go under `src/s02/`. The result is validated by `_schema/s-02.result.schema.json`.
+Build the extension (`pnpm turbo run build --filter=@internal/extension`), then `node apps/spike-rig/src/s02/main.ts --runs-dir <dir>` runs the three-Site local pilot. `--sites roster --h19-approved` runs the twenty Sites; run `--check-only` first. See `src/s02/README.md`.
 
 Run output: `$RUN/evidence/spikes/S-02/runs/<runId>/` outside the repo, with `runId = <UTC yyyymmddThhmmZ>-<slice id>`. It holds `manifest.json` (see `_schema/run-manifest.schema.json`) and a finished run adds `result.json`.
 

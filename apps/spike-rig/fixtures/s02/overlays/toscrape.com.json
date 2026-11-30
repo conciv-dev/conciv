@@ -1,0 +1,11 @@
+{
+  "siteKey": "toscrape.com",
+  "overlayKind": "css-only",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "css": "article.product_pod h3 a { color: rgb(160, 0, 0); }\n.side_categories { display: none; }\n.price_color { font-weight: 700; }\nbody { letter-spacing: 0.01em; }",
+    "ops": []
+  },
+  "navigation": []
+}

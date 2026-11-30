@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SPA DOM fixture</title>
+    <style>
+      body {
+        font-family: sans-serif;
+        margin: 2rem;
+      }
+      .promo {
+        background: rgb(255, 240, 200);
+        padding: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="Main">
+      <a href="/" data-link>Home</a> <a href="/shop" data-link>Shop</a> <a href="/cart" data-link>Cart</a>
+    </nav>
+    <div id="root"></div>
+    <script>
+      var TITLES = {'/': 'Home', '/shop': 'Shop', '/cart': 'Cart'}
+      function render(path) {
+        var root = document.getElementById('root')
+        var heading = document.createElement('h1')
+        heading.className = 'title'
+        heading.textContent = TITLES[path] || 'Home'
+        var promo = document.createElement('p')
+        promo.className = 'promo'
+        promo.textContent = 'Free returns on every order'
+        var buy = document.createElement('button')
+        buy.type = 'button'
+        buy.className = 'buy'
+        buy.textContent = 'Buy now'
+        var list = document.createElement('ul')
+        for (var i = 1; i <= 60; i++) {
+          var item = document.createElement('li')
+          item.textContent = (TITLES[path] || 'Home') + ' item ' + i
+          list.appendChild(item)
+        }
+        root.replaceChildren(heading, promo, buy, list)
+      }
+      setTimeout(function () {
+        render(location.pathname)
+      }, 60)
+      document.addEventListener('click', function (event) {
+        var link = event.target.closest('[data-link]')
+        if (!link) return
+        event.preventDefault()
+        history.pushState(null, '', link.pathname)
+        render(link.pathname)
+      })
+    </script>
+  </body>
+</html>

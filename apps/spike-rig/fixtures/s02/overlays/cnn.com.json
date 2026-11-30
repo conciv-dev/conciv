@@ -1,0 +1,54 @@
+{
+  "siteKey": "cnn.com",
+  "overlayKind": "dom",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "ops": [
+      {
+        "id": "rename-heading",
+        "kind": "setText",
+        "target": {
+          "css": "h2"
+        },
+        "text": "Top stories"
+      },
+      {
+        "id": "hide-footer",
+        "kind": "hide",
+        "target": {
+          "css": "footer"
+        }
+      },
+      {
+        "id": "tint-first-link",
+        "kind": "setStyle",
+        "target": {
+          "css": "li a"
+        },
+        "props": {
+          "color": "rgb(160, 0, 0)"
+        }
+      },
+      {
+        "id": "label-first-link",
+        "kind": "setAttr",
+        "target": {
+          "css": "li a"
+        },
+        "name": "title",
+        "value": "Story"
+      },
+      {
+        "id": "mark-first-item",
+        "kind": "addClass",
+        "target": {
+          "css": "li",
+          "nth": 0
+        },
+        "class": "s02-first"
+      }
+    ]
+  },
+  "navigation": []
+}
