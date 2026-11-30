@@ -1,14 +1,5 @@
 import type {PlaygroundScript} from '../../script'
 
-const program = [
-  'let refunds = 0',
-  'for (let page = 1; page <= 6; page++) {',
-  "  if (page > 1) await external_page_click({selector: '.next'})",
-  "  refunds += (await external_page_query({selector: '.refund'})).count",
-  '}',
-  'return refunds',
-].join('\n')
-
 export default {
   title: 'A code mode script that becomes a background job',
   notes: {
@@ -24,9 +15,9 @@ export default {
       replies: [
         {
           kind: 'tool',
-          name: 'external_page_query',
+          name: 'page_query',
           step: 'Runs a script over six pages',
-          input: {code: program},
+          input: {selector: '.refund', pages: 6},
           result: {job: 'background', refunds: 14},
           mode: 'code',
         },

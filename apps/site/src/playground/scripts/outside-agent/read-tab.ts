@@ -16,7 +16,7 @@ export default {
       replies: [
         {
           kind: 'tool',
-          name: 'external_page_text',
+          name: 'page_text',
           step: 'Reads the heading in your tab',
           input: {selector: 'h1'},
           result: {text: 'Get started'},

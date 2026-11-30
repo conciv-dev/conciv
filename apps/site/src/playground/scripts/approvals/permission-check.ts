@@ -4,7 +4,7 @@ export default {
   title: 'Three calls, three permission answers',
   notes: {
     app: 'the page does not change: the calls only read it',
-    panel: 'the fallback asks, a config rule allows, a config rule denies',
+    panel: 'a fallback asks, a rule allows, a config rule denies',
   },
   screen: 'panel',
   stats: ['step', 'asked', 'allowedOnce', 'tools'],
@@ -25,16 +25,16 @@ export default {
       ],
     },
     {
-      prompt: "Count them again, now that my config says page_eval: 'allow'.",
+      prompt: 'What does the main heading say?',
       replies: [
         {
           kind: 'tool',
-          name: 'page_eval',
-          step: 'Runs: config allows it',
-          input: {expression: "document.querySelectorAll('button').length"},
-          result: 12,
+          name: 'page_text',
+          step: 'Runs: a rule allows it',
+          input: {selector: 'h1'},
+          result: {text: 'Get started'},
         },
-        {kind: 'text', text: 'Still 12. Your config rule allowed it, so no card this time.'},
+        {kind: 'text', text: 'It says **Get started**. A rule allows `page_text`, so it ran with no card.'},
       ],
     },
     {
