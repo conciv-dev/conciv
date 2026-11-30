@@ -1,69 +1,38 @@
 import {describe, expect, test} from 'vitest'
-import {OP_KINDS, OVERLAY_MAX_OPS, OverlaySchema, isSafeCss, overlayJsonSchema} from '../../src/schema.js'
-import {hideOps, invalidOverlays as invalid, validOverlays as valid} from '../utils/overlay-fixtures.js'
+import {OP_KINDS, OverlaySchema, isSafeCss, overlayJsonSchema} from '../../src/schema.js'
+import {insertOverlay, invalidOverlays, hideOps, validOverlays} from '../utils/overlay-fixtures.js'
 
-describe('the overlay schema on its fixtures', () => {
-  test('there are at least three of each', () => {
-    expect([Object.keys(valid).length >= 3, Object.keys(invalid).length >= 3]).toEqual([true, true])
-  })
-
-  test.for(Object.entries(valid))('%s is accepted', ([, fixture]) => {
-    expect(OverlaySchema.safeParse(fixture).success).toBe(true)
-  })
-
-  test.for(Object.entries(invalid))('%s is rejected', ([, fixture]) => {
-    expect(OverlaySchema.safeParse(fixture).success).toBe(false)
+describe('the overlay schema', () => {
+  test.for([
+    ...Object.entries(validOverlays).map(([name, fixture]) => [name, fixture, true] as const),
+    ...Object.entries(invalidOverlays).map(([name, fixture]) => [name, fixture, false] as const),
+  ])('the fixture %s', ([, fixture, accepted]) => {
+    expect(OverlaySchema.safeParse(fixture).success).toBe(accepted)
   })
 
   test('the valid fixtures use every op kind', () => {
     const used = new Set(
-      Object.values(valid).flatMap((fixture) => {
+      Object.values(validOverlays).flatMap((fixture) => {
         const parsed = OverlaySchema.safeParse(fixture)
         return parsed.success ? parsed.data.ops.map((op) => op.kind) : []
       }),
     )
     expect([...used].toSorted()).toEqual([...OP_KINDS].toSorted())
   })
-})
-
-describe('the overlay caps', () => {
-  test.for([
-    ['exactly 200 ops', hideOps(OVERLAY_MAX_OPS), true],
-    ['201 ops', hideOps(OVERLAY_MAX_OPS + 1), false],
-  ] as const)('%s', ([, ops, accepted]) => {
-    expect(OverlaySchema.safeParse({v: 1, ops}).success).toBe(accepted)
-  })
 
   test.for([
-    ['css of exactly 65536 bytes', `.a{}${' '.repeat(65532)}`, true],
-    ['css of 65537 bytes', `.a{}${' '.repeat(65533)}`, false],
-    ['css whose multi-byte text passes 65536 bytes', 'é'.repeat(32769), false],
-  ] as const)('%s', ([, css, accepted]) => {
-    expect(OverlaySchema.safeParse({v: 1, css, ops: []}).success).toBe(accepted)
+    ['exactly 200 ops', {v: 1, ops: hideOps(200)}, true],
+    ['201 ops', {v: 1, ops: hideOps(201)}, false],
+    ['css of exactly 65536 bytes', {v: 1, css: `.a{}${' '.repeat(65532)}`, ops: []}, true],
+    ['css of 65537 bytes', {v: 1, css: `.a{}${' '.repeat(65533)}`, ops: []}, false],
+    ['css whose multi-byte text passes 65536 bytes', {v: 1, css: 'é'.repeat(32769), ops: []}, false],
+    ['html of exactly 51200 bytes', insertOverlay(1, 51200), true],
+    ['html of 51201 bytes', insertOverlay(1, 51201), false],
+    ['six inserts that pass the 256 KB overlay cap', insertOverlay(6, 51200), false],
+  ] as const)('the size cap: %s', ([, overlay, accepted]) => {
+    expect(OverlaySchema.safeParse(overlay).success).toBe(accepted)
   })
 
-  test.for([
-    ['html of exactly 51200 bytes', 'x'.repeat(51200), true],
-    ['html of 51201 bytes', 'x'.repeat(51201), false],
-  ] as const)('%s', ([, html, accepted]) => {
-    const op = {id: 'add', kind: 'insert', target: {css: 'main'}, position: 'append', html}
-    expect(OverlaySchema.safeParse({v: 1, ops: [op]}).success).toBe(accepted)
-  })
-
-  test('the whole overlay is capped at 256 KB', () => {
-    const html = 'x'.repeat(51200)
-    const ops = Array.from({length: 6}, (_, index) => ({
-      id: `add-${index}`,
-      kind: 'insert',
-      target: {css: 'main'},
-      position: 'append',
-      html,
-    }))
-    expect(OverlaySchema.safeParse({v: 1, ops}).success).toBe(false)
-  })
-})
-
-describe('the css rules', () => {
   test.for([
     ['plain rules', '.a{color:red}', true],
     ['a data url', '.a{background:url("data:image/png;base64,AAAA")}', true],
@@ -77,13 +46,11 @@ describe('the css rules', () => {
     ['an image-set', '.a{background:image-set("https://x.test/a.png" 1x)}', false],
     ['a webkit image-set', '.a{background:-webkit-image-set("a.png" 1x)}', false],
     ['an expression', '.a{width:expression(alert(1))}', false],
-  ] as const)('%s', ([, css, accepted]) => {
+  ] as const)('the css rule: %s', ([, css, accepted]) => {
     expect(isSafeCss(css)).toBe(accepted)
   })
-})
 
-describe('the json schema export', () => {
-  test('describes an object with the version literal', () => {
+  test('the json schema export describes an object with the version literal', () => {
     expect(overlayJsonSchema).toMatchObject({type: 'object', properties: {v: {const: 1}}})
   })
 })

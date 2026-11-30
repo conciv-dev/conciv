@@ -16,3 +16,16 @@ export function hideOps(count: number): Overlay['ops'] {
     target: {css: `.item-${index}`},
   }))
 }
+
+export function insertOverlay(count: number, htmlBytes: number): unknown {
+  return {
+    v: 1,
+    ops: Array.from({length: count}, (_, index) => ({
+      id: `add-${index}`,
+      kind: 'insert',
+      target: {css: 'main'},
+      position: 'append',
+      html: 'x'.repeat(htmlBytes),
+    })),
+  }
+}

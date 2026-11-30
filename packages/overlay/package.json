@@ -31,5 +31,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 5
   }
 }

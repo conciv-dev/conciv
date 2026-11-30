@@ -913,7 +913,8 @@
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}"
+    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
+    "apps/spike-rig/spikes/**/*.ts"
   ],
   "framework": [
     {

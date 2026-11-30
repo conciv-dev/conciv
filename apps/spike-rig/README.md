@@ -10,7 +10,7 @@ Spike rig: runners, scorers and evidence tooling for the wave-1 spikes.
   inline it into their own builds.
 - `src/s01/turn-log.ts` is the S-01 turn log schema (`TurnRecordSchema`, `RebaseRecordSchema`, `TurnLogLineSchema`);
   its fixtures are `fixtures/s01-turn-log/{valid,invalid}`. The driver and the scorer import it and do not edit it.
-- `tsconfig.json` covers `src`, `test` and `spikes`.
+- `tsconfig.json` extends the preset and sets no `include`; the preset covers `src`, `test`, `scripts` and the root `*.ts`.
 
 ## Side Effects
 
