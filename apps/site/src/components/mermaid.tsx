@@ -1,6 +1,6 @@
 import {useId} from 'react'
 import {ClientOnly} from '@tanstack/react-router'
-import {CodeBlock, Pre} from 'fumadocs-ui/components/codeblock'
+import {CodeBlock, Pre} from './fumadocs/codeblock'
 import {render} from 'pele'
 
 type Chart = {wide: string; narrow?: string}
