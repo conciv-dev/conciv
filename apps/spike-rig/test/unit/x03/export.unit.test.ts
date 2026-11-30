@@ -1,5 +1,5 @@
 import {createHash, createHmac} from 'node:crypto'
-import {existsSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {existsSync, linkSync, readdirSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {describe, expect, test} from 'vitest'
@@ -138,8 +138,12 @@ describe('the consent gate and the output rules', () => {
   test('a resumed session that repeats a prompt exports it once', async () => {
     const lines = promptLines('s1', [{text: 'Hide the banner', answered: true}])
     const store = writeStore({'p/s1.jsonl': lines, 'p/s2.jsonl': lines.replaceAll('s1', 's2')})
-    const outcome = await callCli(['export', ...exportArgs(freshOut(), {store, consent: consentFile()})])
+    const out = freshOut()
+    const outcome = await callCli(['export', ...exportArgs(out, {store, consent: consentFile()})])
     expect(JSON.parse(outcome.out)).toEqual({exported: 1, skippedOversize: 0, skippedNoTranscript: 0})
+    expect(readEvents(out).map((event) => event.source)).toEqual([
+      {transcriptRef: 's1#c0000000-0000-4000-8000-000000000001'},
+    ])
   })
 
   test('the cap counts UTF-8 bytes, not characters', async () => {
@@ -155,12 +159,14 @@ describe('the consent gate and the output rules', () => {
 })
 
 describe('what an export may never carry or overwrite', () => {
-  test.for<[string, string, string]>([
+  test.for<[string, string | null, string]>([
     ['a Unix home path', '/home/bob/models/llama.gguf', REDACTED],
     ['a runner prefix on a macOS path', 'ollama:/Users/bob/m.bin', REDACTED],
     ['a Windows path', 'C:\\Users\\bob\\m', REDACTED],
     ['an id with a space', 'my model', REDACTED],
     ['an id of 65 characters', 'm'.repeat(65), REDACTED],
+    ['an empty id', '', REDACTED],
+    ['an answer that records no model', null, 'unknown'],
     ['an id of 64 characters', 'm'.repeat(64), 'm'.repeat(64)],
     ['a dated id written with an at sign', 'claude-3@20240229', 'claude-3-20240229'],
     ['a runner id with a tag', 'ollama:llama3.1-8b', 'ollama:llama3.1-8b'],
@@ -223,31 +229,86 @@ describe('what an export may never carry or overwrite', () => {
 
   describe('--out aimed at the owner own files', () => {
     type Own = {store: string; consent: string; transcript: string}
-    test.for<[string, (own: Own) => string]>([
-      ['a transcript in the store', (own) => own.transcript],
-      ['a new file inside the store', (own) => join(own.store, 'p', 'new.jsonl')],
-      ['the store directory itself', (own) => own.store],
-      ['the consent file', (own) => own.consent],
-      ['a symlink to a transcript', (own) => symlinkTo(own.transcript)],
-      ['a symlink to the consent file', (own) => symlinkTo(own.consent)],
-      ['a new file in a symlinked directory of the store', (own) => join(symlinkTo(join(own.store, 'p')), 'new.jsonl')],
-      ['a symlink to the store directory', (own) => symlinkTo(own.store)],
+    type Aim = {out: string; store?: string; consent?: string}
+    test.for<[string, (own: Own) => Aim]>([
+      ['a transcript in the store', (own) => ({out: own.transcript})],
+      ['a new file inside the store', (own) => ({out: join(own.store, 'p', 'new.jsonl')})],
+      [
+        'a new file in a store directory whose name starts with two dots',
+        (own) => ({out: join(own.store, '..x', 'new.jsonl')}),
+      ],
+      ['the store directory itself', (own) => ({out: own.store})],
+      ['the consent file', (own) => ({out: own.consent})],
+      ['a symlink to a transcript', (own) => ({out: symlinkTo(own.transcript)})],
+      ['a symlink to the consent file', (own) => ({out: symlinkTo(own.consent)})],
+      [
+        'a new file in a symlinked directory of the store',
+        (own) => ({out: join(symlinkTo(join(own.store, 'p')), 'new.jsonl')}),
+      ],
+      ['a symlink to the store directory', (own) => ({out: symlinkTo(own.store)})],
+      [
+        'the consent file when --consent is a symlink to it',
+        (own) => ({out: own.consent, consent: symlinkTo(own.consent)}),
+      ],
+      [
+        'a new file in the store when --store is a symlink to it',
+        (own) => ({out: join(own.store, 'p', 'new.jsonl'), store: symlinkTo(own.store)}),
+      ],
+      [
+        'a fresh path whose .partial is a planted symlink to a transcript',
+        (own) => {
+          const out = freshOut()
+          symlinkSync(own.transcript, `${out}.partial`)
+          return {out}
+        },
+      ],
     ])('%s is refused with exit 5 and nothing is written', async ([, aim]) => {
-      const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true}])})
+      const store = writeStore({
+        'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true}]),
+        '..x/s2.jsonl': promptLines('s2', [{text: 'Hide it too', answered: true}]),
+      })
       const own = {store, consent: consentFile(), transcript: join(store, 'p', 's1.jsonl')}
-      const out = aim(own)
+      const aimed = aim(own)
       const snapshot = () => [
         readFileSync(own.transcript, 'utf8'),
         readFileSync(own.consent, 'utf8'),
         readdirSync(join(store, 'p')).join(),
-        existsSync(`${out}.partial`),
+        readdirSync(join(store, '..x')).join(),
+        existsSync(`${aimed.out}.partial`),
       ]
       const before = snapshot()
-      const outcome = await callCli(['export', ...exportArgs(out, {store, consent: own.consent})])
+      const outcome = await callCli([
+        'export',
+        ...exportArgs(aimed.out, {store: aimed.store ?? store, consent: aimed.consent ?? own.consent}),
+      ])
       expect(outcome.code).toBe(5)
       expect(outcome.err).toContain('output-on-owner-file')
       expect(outcome.out).toBe('')
       expect(snapshot()).toEqual(before)
+    })
+
+    test.for<[string, (own: Own, partial: string) => void]>([
+      ['a hardlink to the consent file', (own, partial) => linkSync(own.consent, partial)],
+      ['a dangling symlink into the store', (own, partial) => symlinkSync(join(own.store, 'planted.jsonl'), partial)],
+    ])('a planted .partial that is %s is replaced, never written through', async ([, plant]) => {
+      const store = writeStore({'p/s1.jsonl': promptLines('s1', [{text: 'Hide it', answered: true}])})
+      const own = {store, consent: consentFile(), transcript: join(store, 'p', 's1.jsonl')}
+      const out = freshOut()
+      plant(own, `${out}.partial`)
+      const before = [
+        readFileSync(own.consent, 'utf8'),
+        readFileSync(own.transcript, 'utf8'),
+        readdirSync(store).join(),
+      ]
+      const outcome = await callCli(['export', ...exportArgs(out, {store, consent: own.consent})])
+      expect(outcome.code).toBe(0)
+      expect(readEvents(out)).toHaveLength(1)
+      expect([
+        readFileSync(own.consent, 'utf8'),
+        readFileSync(own.transcript, 'utf8'),
+        readdirSync(store).join(),
+      ]).toEqual(before)
+      expect(existsSync(join(store, 'planted.jsonl'))).toBe(false)
     })
 
     test('an output beside the store whose name starts with the store name is accepted', async () => {

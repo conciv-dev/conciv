@@ -1,5 +1,5 @@
 import {createHash, createHmac} from 'node:crypto'
-import {existsSync, mkdirSync, realpathSync, renameSync, writeFileSync} from 'node:fs'
+import {existsSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {dirname, isAbsolute, join, parse, relative, resolve, sep} from 'node:path'
 import {
   PROMPT_EVENT_TEXT_MAX_BYTES,
@@ -141,10 +141,16 @@ export function clobbersOwnerFiles(out: string, store: string, consent: string):
   })
 }
 
-export function writeEvents(out: string, events: readonly PromptEventCapture[]): void {
+export function writeEvents(out: string, events: readonly PromptEventCapture[]): boolean {
   const target = resolve(out)
   mkdirSync(dirname(target), {recursive: true})
   const temporary = `${target}.partial`
-  writeFileSync(temporary, events.map((event) => `${JSON.stringify(event)}\n`).join(''), {mode: 0o600})
+  rmSync(temporary, {force: true})
+  try {
+    writeFileSync(temporary, events.map((event) => `${JSON.stringify(event)}\n`).join(''), {mode: 0o600, flag: 'wx'})
+  } catch {
+    return false
+  }
   renameSync(temporary, target)
+  return true
 }

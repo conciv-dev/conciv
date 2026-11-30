@@ -90,7 +90,10 @@ function runExport(flags: Flags, io: Io, now: Date): number {
     return EXIT.outputOnOwnerFile
   }
   const outcome = exportEvents(openStore(resolve(given.store), check.consent), given.salt)
-  writeEvents(given.out, outcome.events)
+  if (!writeEvents(given.out, outcome.events)) {
+    io.err('output-on-owner-file: --out.partial could not be created exclusively\n')
+    return EXIT.outputOnOwnerFile
+  }
   io.out(`${JSON.stringify(outcome.counts)}\n`)
   io.err(`${describeExport(outcome.counts)}\n`)
   return EXIT.ok

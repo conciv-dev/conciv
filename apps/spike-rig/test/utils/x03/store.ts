@@ -30,7 +30,7 @@ function line(record: Record<string, unknown>): string {
 
 export function promptLines(
   sessionId: string,
-  prompts: readonly {text: string; answered: boolean; model?: string}[],
+  prompts: readonly {text: string; answered: boolean; model?: string | null}[],
 ): string {
   return prompts
     .flatMap((prompt, index) => {
@@ -48,7 +48,11 @@ export function promptLines(
         uuid: `c${String(index).padStart(7, '0')}-0000-4000-8000-000000000002`,
         sessionId,
         timestamp: stamp,
-        message: {role: 'assistant', model: prompt.model ?? 'claude-fixture', content: [{type: 'text', text: 'ok'}]},
+        message: {
+          role: 'assistant',
+          ...(prompt.model === null ? {} : {model: prompt.model ?? 'claude-fixture'}),
+          content: [{type: 'text', text: 'ok'}],
+        },
       })
       return prompt.answered ? [user, answer] : [user]
     })
