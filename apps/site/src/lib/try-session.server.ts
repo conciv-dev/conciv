@@ -25,9 +25,17 @@ const REFUSAL_ERRORS = {
 
 const CONFIG_CODES = ['missing-input-secret', 'invalid-input-secret']
 
+const TEST_SECRET = /^[123]x0{31}AA$/
+const TEST_HOSTNAME = 'example.com'
+
 function hostnameAllowed(hostname: string | undefined): boolean {
   if (hostname === undefined) return false
   return ALLOWED_HOSTNAMES.includes(hostname) || PREVIEW_HOSTNAME.test(hostname)
+}
+
+function answerMatches(secret: string, action: string | undefined, hostname: string | undefined): boolean {
+  if (TEST_SECRET.test(secret)) return hostname === TEST_HOSTNAME
+  return action === TURNSTILE_ACTION && hostnameAllowed(hostname)
 }
 
 function refusalFromCodes(codes: readonly string[]): TrySessionRefusal {
@@ -74,7 +82,7 @@ export async function verifyTurnstile(response: string): Promise<TrySessionRefus
   const {success, action, hostname} = answer.data
   const codes = answer.data['error-codes']
   if (!success) return report(refusalFromCodes(codes), {reason: 'siteverify refused', codes})
-  if (action !== TURNSTILE_ACTION || !hostnameAllowed(hostname)) {
+  if (!answerMatches(secret, action, hostname)) {
     return report('refused', {reason: 'action or hostname mismatch', action, hostname})
   }
   return undefined
