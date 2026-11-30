@@ -4,7 +4,7 @@ import {listEngines, prepareHome, recordHubConnection, registerEngine, withHomeD
 import {test} from '../utils/hub-test.js'
 
 describe('the hub', () => {
-  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, and an engine on a newer hub protocol or a non-loopback MCP address is listed as unreachable, never called', async ({
+  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, the last published hub does the same on this engine, and an engine on a newer hub protocol or a non-loopback MCP address is listed as unreachable, never called', async ({
     createEngine,
     hub,
   }) => {
@@ -78,6 +78,21 @@ describe('the hub', () => {
 
     const nothingRunning = await agent.callTool('wait_jobs', {tab: sessionId})
     expect(nothingRunning.content).toEqual([{type: 'text', text: `No script is running on tab ${sessionId}.`}])
+
+    const published = await hub(engine.home, 'published')
+    const publishedTabs = await published.callTool('list_tabs', {})
+    expect(publishedTabs.content).toEqual([{type: 'text', text: expect.stringContaining(sessionId)}])
+    const roses = await published.callTool('execute_typescript', {
+      typescriptCode: "return await external_shelf_water({plant: 'rose'})",
+      tab: sessionId,
+    })
+    expect(roses.content).toContainEqual({
+      type: 'text',
+      text: JSON.stringify({result: {plant: 'rose', watering: true}, logs: []}),
+    })
+    await expect(engine.rpc.call('plant-shelf', 'watered', {plant: 'rose'})).resolves.toEqual({plant: 'rose', told: 1})
+    const toldRose = await published.callTool('discover_tools', {toolNames: ['shelf_label'], tab: sessionId})
+    expect(toldRose.content).toContainEqual({type: 'text', text: 'rose is watered'})
 
     const prepared = await prepareHome(engine.home)
     const [row] = withHomeDb(prepared, listEngines)

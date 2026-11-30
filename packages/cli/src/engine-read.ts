@@ -11,7 +11,7 @@ export const ENGINE_READ_MS = 2_000
 
 export const PROBE_MS = 300
 
-export const TOO_OLD = 'engine too old; upgrade its @conciv packages'
+const TOO_OLD = 'engine too old; upgrade its @conciv packages'
 
 export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
@@ -66,7 +66,7 @@ export function liveEngines(home: string): Promise<Checked> {
   return homeRead(home, checkEngines(home, {timeoutMs: PROBE_MS}))
 }
 
-export async function runningEngines(home: string): Promise<Checked> {
+async function runningEngines(home: string): Promise<Checked> {
   const checked = await liveEngines(home)
   if (checked.live.length > 0 || checked.unreachable.length > 0) return checked
   throw cliErrors.NO_ENGINE_RUNNING({home})
@@ -82,7 +82,7 @@ function readState(rpc: EngineClient, sessionId: SessionId, options: Signal): Pr
   return rpc.tabs.list({sessionId}, options)
 }
 
-export function askTab<Row extends {apiBase: string; token: string}>(
+function askTab<Row extends {apiBase: string; token: string}>(
   row: Row,
   tab: SessionId,
   timeoutMs: number,

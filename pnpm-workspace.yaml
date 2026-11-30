@@ -193,6 +193,7 @@ catalog:
   motion: '^14.7.1'
   next: 16.4.3
   nitro: npm:nitro-nightly@3.0.1-20261028-065025-1a9a371c
+  conciv-cli-published: npm:@conciv/cli@0.0.25
   node-plop: 0.32.3
   ocache: 0.3.2
   oxc-parser: '^0.156.0'
@@ -324,6 +325,8 @@ minimumReleaseAgeExclude:
   - 'lucide-solid'
   # remove after 2026-11-16, 2.0.3 aged out on 2026-11-14 18:15Z
   - 'encodeurl@2.0.3'
+  # Our own release: the hub contract test runs the last published @conciv/cli (conciv-cli-published).
+  - '@conciv/cli'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because

@@ -420,6 +420,9 @@ catalogs:
     color-blend:
       specifier: ^4.0.0
       version: 4.0.0
+    conciv-cli-published:
+      specifier: npm:@conciv/cli@0.0.25
+      version: 0.0.25
     culori:
       specifier: ^4.0.2
       version: 4.0.2
@@ -2807,6 +2810,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      conciv-cli-published:
+        specifier: 'catalog:'
+        version: '@conciv/cli@0.0.25'
       es-toolkit:
         specifier: 'catalog:'
         version: 1.53.0
@@ -6901,6 +6907,11 @@ packages:
   '@colors/colors@1.5.0':
     resolution: {integrity: sha512-ooWCrlZP11i8GImSjTHYHLkvFDP48nS4+204nGb1RiX/WXYHmJA2III9/e2DWVabCESdW7hBAEzHRqUn9OUVvQ==}
     engines: {node: '>=0.1.90'}
+
+  '@conciv/cli@0.0.25':
+    resolution: {integrity: sha512-V0ON18JfYFL4gzqSfz+9/bREDoc0i+qRVqDQdkfnIz97EIsDw3oEA/SBQXAlNr6FU/L1N68WC0HTXzDemLStjg==}
+    engines: {node: '>=22.16.0'}
+    hasBin: true
 
   '@conciv/it@file:packages/it':
     resolution: {directory: packages/it, type: directory}
@@ -22234,6 +22245,10 @@ snapshots:
 
   '@colors/colors@1.5.0':
     optional: true
+
+  '@conciv/cli@0.0.25':
+    dependencies:
+      '@ast-grep/napi': 0.51.0
 
   '@conciv/it@file:packages/it(next@16.4.3(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(vite@8.3.5)':
     dependencies:

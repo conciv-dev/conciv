@@ -1,7 +1,7 @@
 import {once} from 'node:events'
 import {z} from 'zod'
 import {log} from 'evlog'
-import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {createMCPClient, MCPConnectionError, type MCPClient} from '@tanstack/ai-mcp'
 import {createMCPServer, type McpServer} from '@tanstack/ai-mcp/server'
 import {serveMCPStdio} from '@tanstack/ai-mcp/server/stdio'
 import {concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
@@ -63,9 +63,12 @@ const TabsAnswerSchema = z.object({tabs: z.array(z.object({tab: SessionId}).loos
 
 const ProgressMetaSchema = z.object({_meta: z.object({progressToken: z.union([z.string(), z.number()]).optional()})})
 
-const RefusedSchema = z.object({cause: z.object({code: z.literal('ECONNREFUSED')})})
+const RefusedSchema = z.union([
+  z.object({cause: z.object({code: z.literal('ECONNREFUSED')})}),
+  z.object({cause: z.object({cause: z.object({code: z.literal('ECONNREFUSED')})})}),
+])
 
-const UnauthorizedSchema = z.object({code: z.literal(401)})
+const UnauthorizedSchema = z.object({status: z.literal(401)})
 
 const TextContentSchema = z.object({content: z.array(z.object({type: z.literal('text'), text: z.string()}))})
 
@@ -311,7 +314,11 @@ function progressRelay(ctx: Ctx): Call['progress'] {
 }
 
 function unrun(error: unknown): boolean {
-  return RefusedSchema.safeParse(error).success || UnauthorizedSchema.safeParse(error).success
+  return (
+    error instanceof MCPConnectionError ||
+    RefusedSchema.safeParse(error).success ||
+    UnauthorizedSchema.safeParse(error).success
+  )
 }
 
 function readJson(text: string): unknown {
