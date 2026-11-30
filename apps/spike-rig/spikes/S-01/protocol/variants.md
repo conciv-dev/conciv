@@ -48,7 +48,7 @@ Each 5-turn block has the same internal shape, so that every Site gets an equal 
 
 Revision and same-element prompts are what make the contradiction count in (e) informative: an agent that appends a
 sentence instead of replacing an outdated one leaves a contradictory pair in the Variant Spec. A corpus with no such
-prompts could pass (e) by accident. Kind quotas are in `prompt-sourcing.md`, and `corpus-check.ts` enforces them.
+prompts could pass (e) by accident. Kind quotas are in `prompt-sourcing.md`, and `scripts/corpus-check.ts` enforces them.
 
 ## Rebase scoring for a paired Variant (exit item d)
 
@@ -85,8 +85,8 @@ The turn-log contract defines (d) per Variant with one Rebase record. A paired V
    `FAIL`, even when other Variants already fail.
 
 The report lists `n`, `u`, `e` and `r` for every Site and pin, so a reader can see how far each null score was from
-the 0.02 limit. `rebase-check.ts` applies items 3 to 6 to a measurements file
-(`node apps/spike-rig/spikes/S-01/protocol/rebase-check.ts [--variants <path>] <measurements.json>`, exit 0 all pins
+the 0.02 limit. `scripts/rebase-check.ts` applies items 3 to 6 to a measurements file
+(`node apps/spike-rig/scripts/rebase-check.ts [--variants <path>] <measurements.json>`, exit 0 all pins
 PASS, 1 any FAIL, 2 otherwise undecided) and is the reference the scorer must agree with.
 
 ## Contradiction counting for a paired Variant (exit item e)

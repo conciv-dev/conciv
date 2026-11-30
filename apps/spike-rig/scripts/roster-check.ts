@@ -4,7 +4,7 @@ import {z} from 'zod'
 
 const SITE_KEY = /^(?=.{3,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
 
-const DEFAULT_ROSTER = fileURLToPath(new URL('./sites-v1.json', import.meta.url))
+const DEFAULT_ROSTER = fileURLToPath(new URL('../spikes/_roster/sites-v1.json', import.meta.url))
 
 const DENIED_DOMAINS = [
   'paypal.com',

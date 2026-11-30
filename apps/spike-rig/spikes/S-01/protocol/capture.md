@@ -80,5 +80,5 @@ every `prompts/<promptId>.json`, and one entry per gate G1 to G7 with `pass`, `f
 
 Snapshots and captures of login Sites hold page content and are never committed or copied out of the run directory. The
 sha256 of every `capture.json`, every `snapshot.mhtml` and every `prompts/<promptId>.json` goes into the lock file
-(`corpus-format.md`), and `corpus-check.ts --captures <dir>` checks the stored files against it, so that nobody can swap
+(`corpus-format.md`), and `scripts/corpus-check.ts --captures <dir>` checks the stored files against it, so that nobody can swap
 a capture, a snapshot or a per-prompt capture after the lock.

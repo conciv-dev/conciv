@@ -3,8 +3,7 @@
 `sites-v1.json` lists the third-party Sites that the S-01, S-02 and S-03 spikes use. Check it with:
 
 ```
-node apps/spike-rig/spikes/_roster/check.ts [--json] [<roster path> | -]
-node --test apps/spike-rig/spikes/_roster/check.test.ts
+node apps/spike-rig/scripts/roster-check.ts [--json] [<roster path> | -]
 ```
 
 The check exits 0 when every predicate passes, 1 when any fails, and 2 when nothing fails but something cannot be
@@ -49,7 +48,7 @@ regions for the requests that must touch sensitive areas.
 | X3  | every url is https and under its `siteKey`                                                    |
 | X4  | `robotsCheckedAt` and `robotsAllowsPath` are both set or both `null`                          |
 
-The denylist is in `check.ts`: a list of domains, the host labels `gov`, `gouv`, `gob`, `mil` and `bank`, and name
+The denylist is in `scripts/roster-check.ts`: a list of domains, the host labels `gov`, `gouv`, `gob`, `mil` and `bank`, and name
 fragments such as `bank`, `health`, `clinic`, `paypal` and `stripe`. A hit is a failure, never a warning.
 
 ## Human asks
