@@ -1,6 +1,6 @@
 # The try session behind Cloudflare Turnstile, through a site plugin
 
-Status: approved by the maintainer, 2026-11-30 ("go"). Replaces the earlier Ipc draft of this file.
+Status: approved by the maintainer, 2026-11-30 ("go").
 
 ## Why
 
