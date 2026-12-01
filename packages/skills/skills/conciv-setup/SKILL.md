@@ -125,7 +125,7 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 ## Manual mount: `@conciv/app`
 
 `createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
-(`packages/app/src/mount.ts:43-47`, `packages/app/src/mount.ts:62-120`). `mount` does nothing when the
+(`packages/app/src/mount.ts:43-47`, `packages/app/src/mount.ts:62-122`). `mount` does nothing when the
 handle is not `unmounted`, and a failed mount resets it and rethrows. `rpc(ref)` returns the widget API
 a ref names, every method returning a `Promise`: `conciv.rpc(Panel).open()` / `close()` / `toggle()`
 and `conciv.rpc(Engine).rebind(apiBase)`, with `Panel` and `Engine` exported from `@conciv/app`
@@ -134,7 +134,7 @@ call before `mount()` or after `unmount()` rejects. `ConcivInit` is `packages/ap
 
 `mountConciv(plugins?)` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a
-capture frame (`packages/app/src/mount.ts:130-143`). It returns no handle. conciv.dev uses `createConciv`
+capture frame (`packages/app/src/mount.ts:132-145`). It returns no handle. conciv.dev uses `createConciv`
 instead, so its `?try` parameter can open the panel (`apps/site/src/lib/mount-live-widget.ts:89-91`).
 
 `@conciv/react`'s `ConcivWidget` is the reference wrapper: it creates the handle in an effect, mounts it

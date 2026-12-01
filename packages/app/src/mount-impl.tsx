@@ -140,7 +140,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-type WidgetApis = {readonly panel: (typeof Panel)['T']; readonly engine: (typeof Engine)['T']}
+type WidgetApis = {readonly panel: NonNullable<(typeof Panel)['T']>; readonly engine: NonNullable<(typeof Engine)['T']>}
 
 type WidgetApiMethods<TApi> = Readonly<Record<keyof TApi & string, (...args: readonly unknown[]) => Promise<unknown>>>
 

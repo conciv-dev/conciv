@@ -1,6 +1,6 @@
 import {log} from 'evlog'
 import {Effect, Exit, Scope} from 'effect'
-import {builtins} from '@conciv/plugin-ios/builtins'
+import {builtins, type NativeWidget} from '@conciv/plugin-ios/builtins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {createConciv, Engine, Panel, type PluginEntry} from './mount.js'
 
@@ -26,9 +26,8 @@ function composeNative(plugins: typeof native.builtins): PluginEntry[] {
 }
 
 const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(
-  builtins(() => ({panel: handle.rpc(Panel), engine: handle.rpc(Engine)})).pipe(Scope.provide(scope)),
-)
+const widget = Promise.withResolvers<NativeWidget>()
+const native = Effect.runSync(builtins(widget.promise).pipe(Scope.provide(scope)))
 
 const handle = createConciv({
   plugins: composeNative(native.builtins),
@@ -36,6 +35,7 @@ const handle = createConciv({
   ...engineAddress(native.apiBase, window.location.search),
   grabProvider: native.grabProvider,
 })
+widget.resolve({panel: handle.rpc(Panel), engine: handle.rpc(Engine)})
 
 window.addEventListener('pagehide', (event) => {
   if (event.persisted) return

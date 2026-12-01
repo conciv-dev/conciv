@@ -28,11 +28,11 @@ export type WidgetApiRef<TApi> = {
   readonly $$type: '@conciv/WidgetApiRef'
   readonly id: string
   readonly methods: ReadonlyArray<keyof TApi & string>
-  readonly T: TApi
+  readonly T?: TApi
 }
 
 function defineWidgetApiRef<TApi>(id: string, methods: ReadonlyArray<keyof TApi & string>): WidgetApiRef<TApi> {
-  return {$$type: '@conciv/WidgetApiRef', id, methods, T: undefined as never}
+  return {$$type: '@conciv/WidgetApiRef', id, methods}
 }
 
 export const Panel: WidgetApiRef<{open(): Promise<void>; close(): Promise<void>; toggle(): Promise<void>}> =

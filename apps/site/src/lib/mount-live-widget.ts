@@ -25,7 +25,7 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter, panel: (typeof Panel)['T'], signal: AbortSignal): void {
+function followTryParam(router: RegisteredRouter, panel: NonNullable<(typeof Panel)['T']>, signal: AbortSignal): void {
   const unsubscribe = router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
@@ -69,16 +69,16 @@ function dismissWhenClosedUnconnected(router: RegisteredRouter, signal: AbortSig
 
 async function startWidget(options: MountOptions, signal: AbortSignal): Promise<ConcivHandle | undefined> {
   if (insideCaptureFrame()) return undefined
-  const tryParam = tryRequested(options.router.state.location)
-  const widgetOpen = widgetRequested(options.router)
   const {token, dismissed} = await getTrySession()
-  const defaultOpen = shouldAutoOpen({widgetOpen, tryParam, dismissed, widgetPresent: false}) || tryParam
   const [embed, tryIt, host] = await Promise.all([
     import('@conciv/app'),
     import('@conciv/plugin-try-it'),
     import('@conciv/frontend-plugin-api/host'),
   ])
   if (signal.aborted) return undefined
+  const tryParam = tryRequested(options.router.state.location)
+  const widgetOpen = widgetRequested(options.router)
+  const defaultOpen = shouldAutoOpen({widgetOpen, tryParam, dismissed, widgetPresent: false}) || tryParam
   const setup = tryIt.default.setup
   if (setup === undefined) throw siteErrors.TRY_IT_NO_SETUP()
   const plugins = host

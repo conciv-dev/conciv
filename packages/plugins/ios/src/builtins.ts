@@ -9,7 +9,9 @@ type IosBuiltins = {
   readonly apiBase: string
 }
 
-export const builtins = (widget: () => NativeWidget) =>
+export type {NativeWidget} from './client.js'
+
+export const builtins = (widget: Promise<NativeWidget>) =>
   makeNativeService(widget).pipe(
     Effect.map((native): IosBuiltins => ({
       builtins: native ? [{id: 'ios', plugin: {setup: native.setup}}] : [],

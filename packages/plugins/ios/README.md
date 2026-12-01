@@ -33,7 +33,7 @@ plugins: [['@conciv/plugin-ios', {projectRoot: 'ios/PayApp', bundleId: 'dev.conc
   `apiBase` is the engine api base derived from the native page's location.
 - Side effect: the service's scope owns `window.__concivNative`, the `conciv:panel-toggled` listener and the fibers
   that follow the bridge; it posts to the app through the handler. Closing the scope removes all of them.
-- `builtins` takes a function that returns the widget's `panel` and `engine` APIs (`handle.rpc(Panel)` and
+- `builtins` takes a promise of the widget's `panel` and `engine` APIs (`handle.rpc(Panel)` and
   `handle.rpc(Engine)` from `@conciv/app`); the app's open, close and new api base are sent to them.
 - `pnpm --filter @conciv/plugin-ios gen:fixtures` writes the bridge fixtures from `test/fixtures/bridge/bridge.fixtures.ts`
   to `test/fixtures/bridge/` and to the Swift test copy in `native/swift/ConcivWidget/Tests/ConcivWidgetTests/Fixtures/bridge`.

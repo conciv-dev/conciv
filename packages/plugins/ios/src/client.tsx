@@ -82,10 +82,10 @@ const listenPanelToggled = (listener: (event: WindowEventMap['conciv:panel-toggl
     () => Effect.sync(() => window.removeEventListener('conciv:panel-toggled', listener)),
   )
 
-function followSignal(widget: () => NativeWidget, signal: IosBridgeMachine.NativeSignal): Effect.Effect<void> {
-  if (signal.type === 'open') return callWidget(() => widget().panel.open())
-  if (signal.type === 'close') return callWidget(() => widget().panel.close())
-  return callWidget(() => widget().engine.rebind(signal.apiBase))
+function followSignal(widget: Promise<NativeWidget>, signal: IosBridgeMachine.NativeSignal): Effect.Effect<void> {
+  if (signal.type === 'open') return callWidget(() => widget.then((ready) => ready.panel.open()))
+  if (signal.type === 'close') return callWidget(() => widget.then((ready) => ready.panel.close()))
+  return callWidget(() => widget.then((ready) => ready.engine.rebind(signal.apiBase)))
 }
 
 function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
@@ -104,7 +104,7 @@ function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
   )
 }
 
-const startNativeService = Effect.fn('ios.native.start')(function* (widget: () => NativeWidget) {
+const startNativeService = Effect.fn('ios.native.start')(function* (widget: Promise<NativeWidget>) {
   const transport = yield* installTransport
   const client = yield* IosBridge.makeNativeClient({
     transport,
@@ -148,12 +148,12 @@ const startNativeService = Effect.fn('ios.native.start')(function* (widget: () =
 
   const reopenUnlessPicking = SubscriptionRef.get(client.state).pipe(
     Effect.flatMap((state) =>
-      state.pick.status === 'picking' ? Effect.void : callWidget(() => widget().panel.open()),
+      state.pick.status === 'picking' ? Effect.void : callWidget(() => widget.then((ready) => ready.panel.open())),
     ),
   )
   const pickWith = (mode: GrabMode) =>
     runPromise(
-      callWidget(() => widget().panel.close()).pipe(
+      callWidget(() => widget.then((ready) => ready.panel.close())).pipe(
         Effect.andThen(client.pick(mode)),
         Effect.ensuring(reopenUnlessPicking),
       ),
@@ -175,7 +175,7 @@ const startNativeService = Effect.fn('ios.native.start')(function* (widget: () =
   return service
 })
 
-export const makeNativeService = (widget: () => NativeWidget) =>
+export const makeNativeService = (widget: Promise<NativeWidget>) =>
   Effect.suspend(() => {
     if (window.webkit?.messageHandlers?.concivBridge === undefined) return Effect.succeed(undefined)
     return startNativeService(widget)

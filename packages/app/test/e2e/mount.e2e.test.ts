@@ -17,7 +17,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('the handle mounts the widget, a panel call made while it starts runs once it is ready, closes and toggles the panel, rebinds it to another engine once it has that engine token, unmounts it, a call after unmount is refused, and a remount in the same tab reopens its last screen', async ({
+  test('the handle mounts the widget, a panel call made while it starts runs once it is ready, closes and toggles the panel, rebinds it to another engine once it has that engine token, unmounts it, a call after unmount is refused and a call still waiting when it unmounts is refused, and a remount in the same tab reopens its last screen', async ({
     element,
     handles,
   }) => {
@@ -59,6 +59,11 @@ describe('the host page drives the widget through its handle', () => {
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
     await expect(handle.rpc(Panel).open()).rejects.toThrow('the widget is not mounted')
+    const abandoned = handle.mount(element)
+    const waiting = handle.rpc(Panel).open()
+    handle.unmount()
+    await expect(waiting).rejects.toThrow('the widget was unmounted')
+    await abandoned
     await handle.mount(element)
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
