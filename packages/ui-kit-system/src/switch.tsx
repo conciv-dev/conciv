@@ -1,6 +1,13 @@
-import {createContext, createSignal, splitProps, useContext, type ComponentProps, type JSX} from 'solid-js'
-import {Switch as Ark, useSwitchContext} from '@ark-ui/solid/switch'
+import {createContext, createSignal, mergeProps, splitProps, useContext, type ComponentProps, type JSX} from 'solid-js'
+import {
+  Switch as Ark,
+  useSwitchContext,
+  type SwitchCheckedChangeDetails,
+  type SwitchRootProps,
+} from '@ark-ui/solid/switch'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import * as zagSwitch from '@zag-js/switch'
+import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
 
@@ -158,17 +165,35 @@ function createSwitchMotion(): SwitchMotion {
   }
 }
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['class', 'onCheckedChange'])
-  const motion = createSwitchMotion()
-  const onCheckedChange: ComponentProps<typeof Ark.Root>['onCheckedChange'] = (details) => {
-    const {min, max} = motion.bounds()
-    motion.kick(details.checked ? min : max)
-    local.onCheckedChange?.(details)
+const agent = defineAgent({
+  name: 'switch',
+  machine: zagSwitch.machine,
+  connect: zagSwitch.connect,
+  actions: ['setChecked'],
+  controlled: ['checked'],
+  props: zagSwitch.props,
+})
+
+type RootProps = Omit<SwitchRootProps, keyof zagSwitch.Props> &
+  Omit<Partial<zagSwitch.Props>, 'onCheckedChange'> & {
+    onCheckedChange?: (details: SwitchCheckedChangeDetails, change?: ChangeDetails) => void
   }
+
+function Root(props: RootProps) {
+  const [local, machine, rest] = splitProps(props, ['class'], zagSwitch.props)
+  const motion = createSwitchMotion()
+  const kick = {
+    onCheckedChange: (details: SwitchCheckedChangeDetails, change?: ChangeDetails) => {
+      const {min, max} = motion.bounds()
+      motion.kick(details.checked ? min : max)
+      machine.onCheckedChange?.(details, change)
+    },
+  }
+  const machineProps = mergeProps(machine, kick)
+  const api = useAgent({agent, props: machineProps})
   return (
     <SwitchMotionContext.Provider value={motion}>
-      <Ark.Root {...rest} onCheckedChange={onCheckedChange} class={`${ROOT}  ${local.class ?? ''}`} />
+      <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
     </SwitchMotionContext.Provider>
   )
 }
@@ -344,4 +369,4 @@ function HiddenInput(props: ComponentProps<typeof Ark.HiddenInput>) {
   return <NativeHiddenInput role="switch" {...props} />
 }
 
-export const Switch = Object.assign({}, Ark, {Root, Control, Thumb, Label, HiddenInput})
+export const Switch = {...Ark, Root, Control, Thumb, Label, HiddenInput}

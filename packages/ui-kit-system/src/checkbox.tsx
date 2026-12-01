@@ -1,6 +1,13 @@
-import {splitProps, type JSX} from 'solid-js'
-import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
+import {mergeProps, splitProps, type JSX} from 'solid-js'
+import {
+  Checkbox as Ark,
+  useCheckboxGroupContext,
+  type CheckboxCheckedChangeDetails,
+  type CheckboxRootProps,
+} from '@ark-ui/solid/checkbox'
+import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
+import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
@@ -12,11 +19,57 @@ const LABEL = 'text-[0.8125rem] text-chat-text'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 
+const agent = defineAgent({
+  name: 'checkbox',
+  machine: checkbox.machine,
+  connect: checkbox.connect,
+  actions: ['setChecked'],
+  controlled: ['checked'],
+  props: checkbox.props,
+})
+
+type RootProps = Omit<CheckboxRootProps, keyof checkbox.Props> &
+  Omit<Partial<checkbox.Props>, 'onCheckedChange'> & {
+    onCheckedChange?: (details: CheckboxCheckedChangeDetails, change?: ChangeDetails) => void
+  }
+
+function Root(props: RootProps) {
+  const group = useCheckboxGroupContext()
+  const [machine, rest] = splitProps(props, checkbox.props)
+  const item = () => group?.().getItemProps({value: machine.value})
+  const fromGroup = {
+    get checked() {
+      return item()?.checked
+    },
+    get name() {
+      return item()?.name
+    },
+    get disabled() {
+      return item()?.disabled
+    },
+    get readOnly() {
+      return item()?.readOnly
+    },
+    get invalid() {
+      return item()?.invalid
+    },
+  }
+  const toggle = {
+    onCheckedChange: (details: CheckboxCheckedChangeDetails, change?: ChangeDetails) => {
+      item()?.onCheckedChange()
+      machine.onCheckedChange?.(details, change)
+    },
+  }
+  const machineProps = mergeProps(fromGroup, machine, toggle)
+  const api = useAgent({agent, props: machineProps})
+  return <Ark.RootProvider value={api} {...rest} />
+}
+
 type CheckboxProps = {
   label: string
   value?: string
   checked?: boolean
-  onCheckedChange?: (checked: boolean) => void
+  onCheckedChange?: (checked: boolean, change?: ChangeDetails) => void
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean
@@ -26,10 +79,10 @@ type CheckboxProps = {
 export function Checkbox(props: CheckboxProps): JSX.Element {
   const [local, rest] = splitProps(props, ['label', 'onCheckedChange', 'class'])
   return (
-    <Ark.Root
+    <Root
       {...rest}
       class={`${ROOT}  ${local.class ?? ''}`}
-      onCheckedChange={(details) => local.onCheckedChange?.(details.checked === true)}
+      onCheckedChange={(details, change) => local.onCheckedChange?.(details.checked === true, change)}
     >
       <Ark.Control class={CONTROL}>
         <Ark.Indicator class={INDICATOR}>
@@ -38,8 +91,8 @@ export function Checkbox(props: CheckboxProps): JSX.Element {
       </Ark.Control>
       <Ark.Label class={LABEL}>{local.label}</Ark.Label>
       <HiddenInput />
-    </Ark.Root>
+    </Root>
   )
 }
 
-export const CheckboxPrimitive = Object.assign({}, Ark, {HiddenInput})
+export const CheckboxPrimitive = {...Ark, Root, HiddenInput}
