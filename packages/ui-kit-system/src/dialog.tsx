@@ -27,23 +27,20 @@ const agent = defineAgent({
   name: 'dialog',
   machine: dialog.machine,
   connect: dialog.connect,
+  anatomy: dialog.anatomy,
   actions: ['setOpen'],
+  defaults: {open: false},
   props: dialog.props,
 })
-
-const machineKeys = dialog.props.filter(
-  (key): key is Exclude<(typeof dialog.props)[number], 'dir' | 'getRootNode' | 'onOpenChange'> =>
-    key !== 'dir' && key !== 'getRootNode' && key !== 'onOpenChange',
-)
 
 type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
   onOpenChange?: (details: DialogOpenChangeDetails, change: ChangeDetails) => void
 }
 
-function Root(props: RootProps): JSX.Element {
-  const [changes, machine, rest] = splitProps(props, ['onOpenChange'], machineKeys)
-  const api = useAgent({agent, changes, props: machine})
-  return <Ark.RootProvider value={api} {...rest} />
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
+  const [machine, rest] = splitProps(props, dialog.props)
+  const dialogAgent = useAgent({agent, props: machine})
+  return <Ark.RootProvider value={dialogAgent.api} {...rest} />
 }
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {

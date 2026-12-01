@@ -19,14 +19,11 @@ const agent = defineAgent({
   name: 'popover',
   machine: popover.machine,
   connect: popover.connect,
+  anatomy: popover.anatomy,
   actions: ['setOpen'],
+  defaults: {open: false},
   props: popover.props,
 })
-
-const machineKeys = popover.props.filter(
-  (key): key is Exclude<(typeof popover.props)[number], 'dir' | 'getRootNode' | 'onOpenChange'> =>
-    key !== 'dir' && key !== 'getRootNode' && key !== 'onOpenChange',
-)
 
 function withPositioning<Props extends {positioning?: popover.PositioningOptions | undefined}>(props: Props) {
   return mergeProps(props, {
@@ -40,16 +37,16 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
   onOpenChange?: (details: PopoverOpenChangeDetails, change: ChangeDetails) => void
 }
 
-function Root(props: RootProps) {
-  const [changes, machine, rest] = splitProps(props, ['onOpenChange'], machineKeys)
-  const api = useAgent({agent, changes, props: withPositioning(machine)})
-  return <Ark.RootProvider value={api} {...rest} />
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, popover.props)
+  const popoverAgent = useAgent({agent, props: withPositioning(machine)})
+  return <Ark.RootProvider value={popoverAgent.api} {...rest} />
 }
 
 export type PopoverMachine = UsePopoverReturn
 
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
-  return useAgent({agent, props: withPositioning(props)})
+  return useAgent({agent, props: withPositioning(props)}).api
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {

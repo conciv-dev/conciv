@@ -13,7 +13,9 @@ const agent = defineAgent({
   name: 'hover-card',
   machine: hoverCard.machine,
   connect: hoverCard.connect,
+  anatomy: hoverCard.anatomy,
   actions: ['setOpen'],
+  defaults: {open: false},
   props: hoverCard.props,
 })
 
@@ -27,7 +29,7 @@ export function HoverCard(props: {
   class?: string
   label?: string
 }): JSX.Element {
-  const api = useAgent({
+  const hoverCardAgent = useAgent({
     agent,
     props: {
       get openDelay() {
@@ -42,7 +44,7 @@ export function HoverCard(props: {
     },
   })
   return (
-    <Ark.RootProvider value={api}>
+    <Ark.RootProvider value={hoverCardAgent.api}>
       <Trigger class={props.triggerClass} aria-label={props.label}>
         {props.trigger}
       </Trigger>
