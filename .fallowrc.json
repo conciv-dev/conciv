@@ -904,8 +904,6 @@
   "entry": [
     "apps/spike-rig/src/s04/main.ts",
     "apps/spike-rig/src/s04/cli.ts",
-    "apps/spike-rig/src/s01/driver/main.ts",
-    "apps/spike-rig/src/s01/driver/cli.ts",
     "apps/site/content/docs/**/*.ts",
     "apps/site/playground-shell/start-playground.ts",
     "packages/backend-app-api/src/core/database/**",

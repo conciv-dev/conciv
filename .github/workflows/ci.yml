@@ -32,7 +32,7 @@ permissions:
 # turbo re-uncaps it here: env beats the config file, keeping shards fully parallel.
 env:
   TURBO_CONCURRENCY: '100%'
-  # The conciv-dev/napl commit the napl-driven suites (@internal/plugin-napl, @internal/spike-rig) run
+  # The conciv-dev/napl commit the napl-driven suites (@internal/plugin-napl) run
   # against. napl has no npm package and no release binaries, so the napl-bin job
   # builds this exact commit from source. Bump it deliberately, in one place.
   NAPL_REV: 4cda05c999ab714758cf7bbafbc64d3fd521c7c0
@@ -123,7 +123,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node packages/publish/src/ci-shards.ts plan --timings main-test-timings.json --timings branch-test-timings.json
 
-  # @internal/plugin-napl and @internal/spike-rig drive a real napl binary and fail with `NAPL_BIN missing`
+  # @internal/plugin-napl drives a real napl binary and fails with `NAPL_BIN missing`
   # without one. The Playwright container the shards run in has no C toolchain (no cc,
   # no root to apt-install one), so cargo cannot build there: the binary is built once on
   # a plain runner, cached by NAPL_REV, and shipped to the shards as an artifact. The
@@ -134,7 +134,7 @@ jobs:
   napl-bin:
     name: napl binary
     needs: plan
-    if: needs.plan.outputs.has-work == 'true' && (contains(needs.plan.outputs.matrix, '@internal/plugin-napl') || contains(needs.plan.outputs.matrix, '@internal/spike-rig'))
+    if: needs.plan.outputs.has-work == 'true' && contains(needs.plan.outputs.matrix, '@internal/plugin-napl')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -216,16 +216,16 @@ jobs:
           mode: firewall-free
           firewall-version: 1.16.0 # pinned: 'latest' does a GitHub Releases lookup that flakes CI
       - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
-      # Only the shards that test @internal/plugin-napl or @internal/spike-rig fetch the binary. The artifact
+      # Only the shard that tests @internal/plugin-napl fetches the binary. The artifact
       # drops the exec bit, so restore it, and keep NAPL_REV in the path: turbo hashes
       # NAPL_BIN (packages/plugins/napl/turbo.json), so a bumped rev never replays a
       # cached test result recorded against the old binary.
-      - if: contains(matrix.packages, '@internal/plugin-napl') || contains(matrix.packages, '@internal/spike-rig')
+      - if: contains(matrix.packages, '@internal/plugin-napl')
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: napl-bin
           path: napl-download
-      - if: contains(matrix.packages, '@internal/plugin-napl') || contains(matrix.packages, '@internal/spike-rig')
+      - if: contains(matrix.packages, '@internal/plugin-napl')
         run: |
           dest="$RUNNER_TEMP/napl-$NAPL_REV"
           mkdir -p "$dest"

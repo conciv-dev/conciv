@@ -1244,15 +1244,9 @@ importers:
       '@conciv/backend':
         specifier: workspace:^
         version: link:../../packages/backend
-      '@conciv/backend-defaults':
-        specifier: workspace:^
-        version: link:../../packages/backend-defaults
       '@conciv/backend-test-utils':
         specifier: workspace:^
         version: link:../../packages/backend-test-utils
-      '@conciv/client':
-        specifier: workspace:^
-        version: link:../../packages/client
       '@conciv/grab':
         specifier: workspace:^
         version: link:../../packages/grab
