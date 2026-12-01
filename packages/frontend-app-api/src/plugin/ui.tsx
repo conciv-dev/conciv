@@ -3,6 +3,7 @@ import {
   type Ui,
   type UiIconProps,
   type UiMenuCheckbox,
+  type UiMenuEntry,
   type UiMenuItem,
   type UiMenuRadioGroup,
   type UiMenuSubProps,
@@ -47,6 +48,7 @@ import {
   type StatusDotTone,
   type ButtonVariant,
   type LoaderSize,
+  type MenuAgentItem,
 } from '@conciv/ui-kit-system'
 import {ActionRow, Group, SettingsHeader} from './settings-layout'
 import {useLayers} from '../lib/layers'
@@ -163,7 +165,10 @@ const publicUi: Ui = {
     </span>
   ),
   Menu: (props) => (
-    <Menu.Root positioning={{placement: props.placement ?? 'bottom-end', gutter: 4}}>
+    <Menu.Root
+      positioning={{placement: props.placement ?? 'bottom-end', gutter: 4}}
+      items={menuAgentItems(props.items)}
+    >
       <Show
         when={props.trigger === 'button'}
         fallback={
@@ -540,6 +545,23 @@ function Keys(props: {keys: readonly string[]; class?: string}): JSX.Element {
       <For each={props.keys}>{(key) => <Kbd>{key}</Kbd>}</For>
     </span>
   )
+}
+
+function menuAgentItems(entries: readonly UiMenuEntry[]): MenuAgentItem[] {
+  return entries.flatMap((entry): MenuAgentItem[] => {
+    if (entry.type === 'separator') return []
+    if (entry.type === 'group')
+      return entry.items.map((item) => ({label: item.label, disabled: item.disabled, onSelect: () => item.onSelect()}))
+    if (entry.type === 'radio-group')
+      return entry.items.map((item) => ({
+        label: item.label,
+        disabled: item.disabled,
+        onSelect: () => entry.onValueChange(item.value),
+      }))
+    if (entry.type === 'checkbox')
+      return [{label: entry.label, disabled: entry.disabled, onSelect: () => entry.onCheckedChange(!entry.checked)}]
+    return [{label: entry.label, disabled: entry.disabled, onSelect: () => entry.onSelect()}]
+  })
 }
 
 function MenuItem(props: UiMenuItem) {

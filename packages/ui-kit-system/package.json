@@ -44,7 +44,8 @@
     "build": "pnpm gen:tokens && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
-    "attw": "attw --pack . --profile esm-only --exclude-entrypoints tokens.css host.css"
+    "attw": "attw --pack . --profile esm-only --exclude-entrypoints tokens.css host.css",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
@@ -57,14 +58,30 @@
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
+    "@zag-js/checkbox": "1.47.0",
+    "@zag-js/combobox": "1.47.0",
+    "@zag-js/core": "1.47.0",
+    "@zag-js/dialog": "1.47.0",
+    "@zag-js/editable": "1.47.0",
     "@zag-js/json-tree-utils": "^1.47.0",
+    "@zag-js/menu": "1.47.0",
+    "@zag-js/popover": "1.47.0",
+    "@zag-js/select": "1.47.0",
+    "@zag-js/solid": "1.47.0",
+    "@zag-js/switch": "1.47.0",
+    "@zag-js/tabs": "1.47.0",
     "class-variance-authority": "catalog:",
-    "lucide-solid": "catalog:"
+    "dom-accessibility-api": "catalog:",
+    "lucide-solid": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@conciv/errors": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@solidjs/testing-library": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
     "postcss": "catalog:",
@@ -75,9 +92,14 @@
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "solid-js": "^1.9.13"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }

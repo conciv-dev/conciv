@@ -1,4 +1,14 @@
 export {Button, type ButtonVariant, type ButtonSize} from './button.js'
+export {
+  AgentProvider,
+  AgentScope,
+  useAgentRegistry,
+  type AgentChange,
+  type AgentComponent,
+  type AgentRegistry,
+  type AgentResult,
+  type AgentStep,
+} from './agent.js'
 export {Collapsible} from './collapsible.js'
 export {Editable} from './editable.js'
 export {HoverCard} from './hover-card.js'
@@ -45,7 +55,7 @@ export {
 export {Highlight} from './highlight.js'
 export {useFormatHotkey, useHotkeys} from './hotkeys.js'
 export {Kbd} from './kbd.js'
-export {Menu} from './menu.js'
+export {Menu, type MenuAgentItem} from './menu.js'
 export {
   LIST_PANEL,
   LIST_PANEL_GROUP_LABEL,

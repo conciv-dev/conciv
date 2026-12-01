@@ -1,4 +1,5 @@
 import {IconRegistryProvider} from '@conciv/ui-kit-chat'
+import {AgentProvider} from '@conciv/ui-kit-system'
 import {
   createMemo,
   createResource,
@@ -222,31 +223,35 @@ export function PluginRoot(
           },
         }}
       >
-        <IconRegistryProvider>
-          <PluginHostProvider
-            definitions={definitions}
-            installed={installed}
-            builtins={builtinIds}
-            servers={props.servers}
-            options={(id) => composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id)}
-            apis={apis.apis}
-            storeLoads={apis.storeLoads}
-            whenMounted={apis.whenMounted}
-            plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
-            unavailableClient={apis.unavailableClient}
-            queryClient={apis.queryClient}
-          >
-            <PluginStyles root={environment.rootNode} />
-            {PluginHotReload && (
-              <Suspense>
-                <PluginHotReload />
-              </Suspense>
-            )}
-            <PluginServersProvider servers={props.servers} apiBase={apiBase}>
-              {props.children}
-            </PluginServersProvider>
-          </PluginHostProvider>
-        </IconRegistryProvider>
+        <AgentProvider>
+          <IconRegistryProvider>
+            <PluginHostProvider
+              definitions={definitions}
+              installed={installed}
+              builtins={builtinIds}
+              servers={props.servers}
+              options={(id) =>
+                composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id)
+              }
+              apis={apis.apis}
+              storeLoads={apis.storeLoads}
+              whenMounted={apis.whenMounted}
+              plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
+              unavailableClient={apis.unavailableClient}
+              queryClient={apis.queryClient}
+            >
+              <PluginStyles root={environment.rootNode} />
+              {PluginHotReload && (
+                <Suspense>
+                  <PluginHotReload />
+                </Suspense>
+              )}
+              <PluginServersProvider servers={props.servers} apiBase={apiBase}>
+                {props.children}
+              </PluginServersProvider>
+            </PluginHostProvider>
+          </IconRegistryProvider>
+        </AgentProvider>
       </PluginsContext.Provider>
     </HostApisProvider>
   )

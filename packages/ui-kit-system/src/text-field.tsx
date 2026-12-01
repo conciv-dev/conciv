@@ -1,6 +1,8 @@
 import {createEffect, mergeProps, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
 import {Field, useFieldContext} from '@ark-ui/solid/field'
+import {z} from 'zod'
 import {applyAutosize, observeAutosize} from './autosize.js'
+import {agentAction, useAgent} from './agent.js'
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
@@ -25,12 +27,33 @@ type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & 
 }
 
 export function TextField(props: TextFieldProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['label', 'class', 'addonStart', 'addonEnd', 'action', 'mono', 'size'])
+  const [local, rest] = splitProps(props, ['label', 'class', 'addonStart', 'addonEnd', 'action', 'mono', 'size', 'ref'])
   const field = useFieldContext()
+  let input: HTMLInputElement | undefined
+  useAgent({
+    kind: 'text-field',
+    element: () => input,
+    state: () => ({value: input?.value ?? '', disabled: input?.disabled === true}),
+    secret: () => input?.type === 'password',
+    actions: {
+      setValue: agentAction(z.tuple([z.string()]), (value) => {
+        if (!input) return
+        input.value = value
+        input.dispatchEvent(new InputEvent('input', {bubbles: true, composed: true}))
+      }),
+    },
+  })
   const frame = (): JSX.Element => (
     <div class={INPUT_FRAME}>
       <Show when={local.addonStart}>{(addon) => <span class={ADDON}>{addon()}</span>}</Show>
-      <Field.Input class={`${INPUT_SIZE[local.size ?? 'md']}  ${local.mono ? MONO : ''}`} {...rest} />
+      <Field.Input
+        ref={(node: HTMLInputElement) => {
+          input = node
+          if (typeof local.ref === 'function') local.ref(node)
+        }}
+        class={`${INPUT_SIZE[local.size ?? 'md']}  ${local.mono ? MONO : ''}`}
+        {...rest}
+      />
       <Show when={local.addonEnd}>{(addon) => <span class={SUFFIX}>{addon()}</span>}</Show>
       <Show when={local.action}>{(action) => <span class={END}>{action()}</span>}</Show>
     </div>

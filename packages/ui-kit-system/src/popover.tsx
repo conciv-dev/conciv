@@ -1,11 +1,10 @@
-import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
-import {
-  Popover as Ark,
-  usePopover as useArkPopover,
-  type UsePopoverProps,
-  type UsePopoverReturn,
-} from '@ark-ui/solid/popover'
+import {createMemo, splitProps, type Accessor, type ComponentProps} from 'solid-js'
+import {Popover as Ark} from '@ark-ui/solid/popover'
+import * as popover from '@zag-js/popover'
+import {normalizeProps, type PropTypes} from '@zag-js/solid'
+import {z} from 'zod'
 import {LIST_PANEL} from './list-panel.js'
+import {agentAction, agentService, rootMachineKeys, machineElement, useKitService, useMachineAgent} from './agent.js'
 
 const CONTENT =
   'hidden data-[state=open]:flex flex-col min-h-0 data-[state=open]:anim-pop z-[2147483647] rounded-chat-surface-lg bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg focus-visible:outline-none'
@@ -13,21 +12,31 @@ const LIST_CONTENT = `hidden data-[state=open]:flex flex-col min-h-0 data-[state
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['positioning'])
-  return <Ark.Root positioning={{...POSITIONING, ...local.positioning}} {...rest} />
+export type PopoverMachine = Accessor<popover.Api<PropTypes>>
+
+export function usePopover(props: Partial<popover.Props> = {}): PopoverMachine {
+  const service = useKitService(popover.machine, () => ({
+    ...props,
+    positioning: {...POSITIONING, ...props.positioning},
+    onOpenChange: (details: popover.OpenChangeDetails) => {
+      changed('open', details.open)
+      props.onOpenChange?.(details)
+    },
+  }))
+  const api = createMemo(() => popover.connect(service, normalizeProps))
+  const agent = createMemo(() => popover.connect(agentService(service), normalizeProps))
+  const changed = useMachineAgent(() => service, {
+    kind: 'popover',
+    element: () => machineElement(service, api().getTriggerProps().id),
+    state: () => ({open: api().open}),
+    actions: {setOpen: agentAction(z.tuple([z.boolean()]), (open) => agent().setOpen(open))},
+  })
+  return api
 }
 
-export type PopoverMachine = UsePopoverReturn
-
-export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
-  return useArkPopover(
-    mergeProps(props, {
-      get positioning() {
-        return {...POSITIONING, ...props.positioning}
-      },
-    }),
-  )
+function Root(props: ComponentProps<typeof Ark.Root>) {
+  const [machine, rest] = splitProps(props, rootMachineKeys(popover.props))
+  return <Ark.RootProvider value={usePopover(machine)} {...rest} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {

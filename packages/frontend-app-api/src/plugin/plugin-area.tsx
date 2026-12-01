@@ -1,5 +1,5 @@
 import {createMemo, type ParentProps} from 'solid-js'
-import {LayerAreaContext} from '@conciv/ui-kit-system'
+import {AgentScope, LayerAreaContext} from '@conciv/ui-kit-system'
 import {PLUGIN_AREA_ATTRIBUTE} from '../lib/plugin-fence'
 
 export function PluginArea(props: ParentProps<{plugin: string}>) {
@@ -7,7 +7,9 @@ export function PluginArea(props: ParentProps<{plugin: string}>) {
 
   return (
     <div {...area()} class="contents">
-      <LayerAreaContext.Provider value={area}>{props.children}</LayerAreaContext.Provider>
+      <LayerAreaContext.Provider value={area}>
+        <AgentScope owner={props.plugin}>{props.children}</AgentScope>
+      </LayerAreaContext.Provider>
     </div>
   )
 }

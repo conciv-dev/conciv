@@ -1,6 +1,11 @@
-import {splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, splitProps, type Accessor, type ComponentProps} from 'solid-js'
 import {Tabs as Ark} from '@ark-ui/solid/tabs'
+import * as tabs from '@zag-js/tabs'
+import {normalizeProps, type PropTypes} from '@zag-js/solid'
+import {computeAccessibleName} from 'dom-accessibility-api'
+import {z} from 'zod'
 import {nativeFocusPart} from './native-focus.js'
+import {agentAction, agentService, rootMachineKeys, machineElement, useKitService, useMachineAgent} from './agent.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
 const TRIGGER =
@@ -10,6 +15,40 @@ const INDICATOR =
   'absolute bottom-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:240ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
+
+function useTabs(props: Partial<tabs.Props>): Accessor<tabs.Api<PropTypes>> {
+  const service = useKitService(tabs.machine, () => ({
+    ...props,
+    onValueChange: (details: tabs.ValueChangeDetails) => {
+      changed('value', details.value)
+      props.onValueChange?.(details)
+    },
+  }))
+  const api = createMemo(() => tabs.connect(service, normalizeProps))
+  const agent = createMemo(() => tabs.connect(agentService(service), normalizeProps))
+  const list = () => machineElement(service, api().getListProps().id)
+  const changed = useMachineAgent(() => service, {
+    kind: 'tabs',
+    element: list,
+    state: () => ({value: api().value}),
+    items: () =>
+      [...(list()?.querySelectorAll('[role=tab]') ?? [])]
+        .filter((tab) => tab.closest('[role=tablist]') === list())
+        .map((tab) => ({value: tab.getAttribute('data-value') ?? '', label: computeAccessibleName(tab)})),
+    closed: true,
+    actions: {
+      setValue: agentAction(z.tuple([z.string()]), (value) => agent().setValue(value)),
+      selectNext: agentAction(z.tuple([]), () => agent().selectNext()),
+      selectPrev: agentAction(z.tuple([]), () => agent().selectPrev()),
+    },
+  })
+  return api
+}
+
+function Root(props: ComponentProps<typeof Ark.Root>) {
+  const [machine, rest] = splitProps(props, rootMachineKeys(tabs.props))
+  return <Ark.RootProvider value={useTabs(machine)} {...rest} />
+}
 
 function List(props: ComponentProps<typeof Ark.List>) {
   const [local, rest] = splitProps(props, ['class'])
@@ -31,6 +70,6 @@ function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
   return <Ark.Indicator {...rest} class={`${INDICATOR}  ${local.class ?? ''}`} />
 }
 
-export const Tabs = Object.assign({}, Ark, {List, Trigger, Content, Indicator})
+export const Tabs = Object.assign({}, Ark, {Root, List, Trigger, Content, Indicator})
 
 export const TabsPrimitive = Object.assign({}, Ark, {Trigger: NativeTrigger})

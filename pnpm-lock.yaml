@@ -6036,15 +6036,54 @@ importers:
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.17)
+      '@zag-js/checkbox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/combobox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/core':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/dialog':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/editable':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/json-tree-utils':
         specifier: ^1.47.0
+        version: 1.47.0
+      '@zag-js/menu':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/popover':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/select':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/solid':
+        specifier: 1.47.0
+        version: 1.47.0(solid-js@1.9.17)
+      '@zag-js/switch':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/tabs':
+        specifier: 1.47.0
         version: 1.47.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
+      dom-accessibility-api:
+        specifier: 'catalog:'
+        version: 0.6.3
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@conciv/errors':
         specifier: workspace:*
@@ -6055,6 +6094,15 @@ importers:
       '@internal/uno-preset':
         specifier: workspace:*
         version: link:../uno-preset
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)
+      '@testing-library/user-event':
+        specifier: 'catalog:'
+        version: 14.6.8(@testing-library/dom@10.4.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -6088,6 +6136,12 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vite-plugin-solid:
+        specifier: 'catalog:'
+        version: 2.11.14(@testing-library/jest-dom@6.9.1)(solid-js@1.9.17)(vite@8.3.5)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
 
   packages/ui-kit-tap:
     dependencies:

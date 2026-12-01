@@ -1,5 +1,27 @@
-import {createContext, createSignal, splitProps, useContext, type ComponentProps, type JSX} from 'solid-js'
+import {
+  createContext,
+  createMemo,
+  createSignal,
+  mergeProps,
+  splitProps,
+  useContext,
+  type Accessor,
+  type ComponentProps,
+  type JSX,
+} from 'solid-js'
 import {Switch as Ark, useSwitchContext} from '@ark-ui/solid/switch'
+import * as zagSwitch from '@zag-js/switch'
+import {normalizeProps, type PropTypes} from '@zag-js/solid'
+import {z} from 'zod'
+import {
+  agentAction,
+  agentService,
+  machineElement,
+  rootMachineKeys,
+  useFieldMachineProps,
+  useKitService,
+  useMachineAgent,
+} from './agent.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
@@ -158,17 +180,46 @@ function createSwitchMotion(): SwitchMotion {
   }
 }
 
+function useSwitch(props: Partial<zagSwitch.Props>): Accessor<zagSwitch.Api<PropTypes>> {
+  const field = useFieldMachineProps('hiddenInput')
+  const service = useKitService(zagSwitch.machine, () => ({
+    ...field(),
+    ...props,
+    onCheckedChange: (details: zagSwitch.CheckedChangeDetails) => {
+      changed('checked', details.checked)
+      props.onCheckedChange?.(details)
+    },
+  }))
+  const api = createMemo(() => zagSwitch.connect(service, normalizeProps))
+  const agent = createMemo(() => zagSwitch.connect(agentService(service), normalizeProps))
+  const changed = useMachineAgent(() => service, {
+    kind: 'switch',
+    element: () => machineElement(service, api().getRootProps().id),
+    named: () => machineElement(service, api().getHiddenInputProps().id),
+    state: () => ({checked: api().checked, disabled: api().disabled === true}),
+    actions: {
+      setChecked: agentAction(z.tuple([z.boolean()]), (checked) => agent().setChecked(checked)),
+      toggleChecked: agentAction(z.tuple([]), () => agent().toggleChecked()),
+    },
+  })
+  return api
+}
+
 function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['class', 'onCheckedChange'])
+  const [local, machine, rest] = splitProps(props, ['class'], rootMachineKeys(zagSwitch.props))
   const motion = createSwitchMotion()
-  const onCheckedChange: ComponentProps<typeof Ark.Root>['onCheckedChange'] = (details) => {
-    const {min, max} = motion.bounds()
-    motion.kick(details.checked ? min : max)
-    local.onCheckedChange?.(details)
-  }
+  const api = useSwitch(
+    mergeProps(machine, {
+      onCheckedChange: (details: zagSwitch.CheckedChangeDetails) => {
+        const {min, max} = motion.bounds()
+        motion.kick(details.checked ? min : max)
+        machine.onCheckedChange?.(details)
+      },
+    }),
+  )
   return (
     <SwitchMotionContext.Provider value={motion}>
-      <Ark.Root {...rest} onCheckedChange={onCheckedChange} class={`${ROOT}  ${local.class ?? ''}`} />
+      <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
     </SwitchMotionContext.Provider>
   )
 }

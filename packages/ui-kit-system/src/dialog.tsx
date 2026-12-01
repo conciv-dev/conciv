@@ -1,5 +1,9 @@
-import {Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, Show, splitProps, type Accessor, type ComponentProps, type JSX} from 'solid-js'
 import {Dialog as Ark} from '@ark-ui/solid/dialog'
+import * as dialog from '@zag-js/dialog'
+import {normalizeProps, type PropTypes} from '@zag-js/solid'
+import {z} from 'zod'
+import {agentAction, agentService, rootMachineKeys, machineElement, useKitService, useMachineAgent} from './agent.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
@@ -21,8 +25,28 @@ const CONTENT_SIZE = {
   xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
 
+function useDialog(props: Partial<dialog.Props>): Accessor<dialog.Api<PropTypes>> {
+  const service = useKitService(dialog.machine, () => ({
+    ...props,
+    onOpenChange: (details: dialog.OpenChangeDetails) => {
+      changed('open', details.open)
+      props.onOpenChange?.(details)
+    },
+  }))
+  const api = createMemo(() => dialog.connect(service, normalizeProps))
+  const agent = createMemo(() => dialog.connect(agentService(service), normalizeProps))
+  const changed = useMachineAgent(() => service, {
+    kind: 'dialog',
+    element: () => machineElement(service, api().getContentProps().id),
+    state: () => ({open: api().open}),
+    actions: {setOpen: agentAction(z.tuple([z.boolean()]), (open) => agent().setOpen(open))},
+  })
+  return api
+}
+
 function Root(props: ComponentProps<typeof Ark.Root>): JSX.Element {
-  return <Ark.Root {...props} />
+  const [machine, rest] = splitProps(props, rootMachineKeys(dialog.props))
+  return <Ark.RootProvider value={useDialog(machine)} {...rest} />
 }
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {

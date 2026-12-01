@@ -1,7 +1,18 @@
-import {splitProps, type JSX} from 'solid-js'
-import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
+import {createMemo, mergeProps, splitProps, type Accessor, type JSX} from 'solid-js'
+import {Checkbox as Ark, useCheckboxGroupContext} from '@ark-ui/solid/checkbox'
+import * as checkbox from '@zag-js/checkbox'
+import {normalizeProps, type PropTypes} from '@zag-js/solid'
 import Check from 'lucide-solid/icons/check'
+import {z} from 'zod'
 import {nativeFocusPart} from './native-focus.js'
+import {
+  agentAction,
+  agentService,
+  machineElement,
+  useFieldMachineProps,
+  useKitService,
+  useMachineAgent,
+} from './agent.js'
 
 const ROOT =
   'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-chat data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[readonly]:cursor-default'
@@ -23,14 +34,46 @@ type CheckboxProps = {
   class?: string
 }
 
+function useCheckbox(props: Partial<checkbox.Props>): Accessor<checkbox.Api<PropTypes>> {
+  const field = useFieldMachineProps('hiddenInput')
+  const group = useCheckboxGroupContext()
+  const service = useKitService(checkbox.machine, () => {
+    const item = group?.().getItemProps({value: props.value})
+    return {
+      ...field(),
+      ...item,
+      ...props,
+      onCheckedChange: (details: checkbox.CheckedChangeDetails) => {
+        changed('checked', details.checked)
+        item?.onCheckedChange()
+        props.onCheckedChange?.(details)
+      },
+    }
+  })
+  const api = createMemo(() => checkbox.connect(service, normalizeProps))
+  const agent = createMemo(() => checkbox.connect(agentService(service), normalizeProps))
+  const changed = useMachineAgent(() => service, {
+    kind: 'checkbox',
+    element: () => machineElement(service, api().getRootProps().id),
+    named: () => machineElement(service, api().getHiddenInputProps().id),
+    state: () => ({checked: api().checked, disabled: api().disabled === true}),
+    actions: {
+      setChecked: agentAction(z.tuple([z.boolean()]), (checked) => agent().setChecked(checked)),
+      toggleChecked: agentAction(z.tuple([]), () => agent().toggleChecked()),
+    },
+  })
+  return api
+}
+
 export function Checkbox(props: CheckboxProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['label', 'onCheckedChange', 'class'])
+  const [local, machine] = splitProps(props, ['label', 'onCheckedChange', 'class'])
+  const api = useCheckbox(
+    mergeProps(machine, {
+      onCheckedChange: (details: checkbox.CheckedChangeDetails) => local.onCheckedChange?.(details.checked === true),
+    }),
+  )
   return (
-    <Ark.Root
-      {...rest}
-      class={`${ROOT}  ${local.class ?? ''}`}
-      onCheckedChange={(details) => local.onCheckedChange?.(details.checked === true)}
-    >
+    <Ark.RootProvider value={api} class={`${ROOT}  ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <Ark.Indicator class={INDICATOR}>
           <Check class="size-3" stroke-width={3} aria-hidden="true" />
@@ -38,7 +81,7 @@ export function Checkbox(props: CheckboxProps): JSX.Element {
       </Ark.Control>
       <Ark.Label class={LABEL}>{local.label}</Ark.Label>
       <HiddenInput />
-    </Ark.Root>
+    </Ark.RootProvider>
   )
 }
 
