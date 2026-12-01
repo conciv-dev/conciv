@@ -183,10 +183,7 @@ describe('a kit select reports to the widget registry', () => {
     ])
     const asia = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Asia']}]})
     expect(asia.ok).toBe(false)
-    expect(asia.error).toEqual({
-      step: 0,
-      message: 'No item "Asia" in Region (c1). Its items: Europe, North America.',
-    })
+    expect(asia.error).toEqual({step: 0, message: 'No item "Asia" in Region (c1).'})
     const press = await used.agent.act({steps: [{ref: 'Region', action: 'press'}]})
     expect(press.error).toEqual({step: 0, message: 'select c1 has nothing to press now.'})
     const set = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})

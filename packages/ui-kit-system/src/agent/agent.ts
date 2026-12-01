@@ -111,12 +111,6 @@ function stateOf(instance: AgentInstance): Record<string, unknown> {
   return {...state, ...instance.get()}
 }
 
-const holdsList = (state: Record<string, unknown>) =>
-  'multiple' in state ? state.multiple === true : Array.isArray(state.value)
-
-const takesList = (state: Record<string, unknown>, given: readonly unknown[]) =>
-  holdsList(state) || (Array.isArray(state.value) && given.length <= 1)
-
 const partValue = (part: Pick<Bound, 'el'>) => part.el.getAttribute('data-value') ?? undefined
 
 function treeItems<Node>(collection: TreeCollection<Node>, node: Node): unknown[] {
@@ -1277,7 +1271,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const disabled = disabledItems(entry, instance)
       return (describe(entry, instance, parts).items ?? [])
         .filter((item) => !held.includes(item.value) && !disabled.has(item.value))
-        .map((item) => place(item.value, item.label, !holdsList(state)))
+        .map((item) => place(item.value, item.label, !Array.isArray(state.value)))
     })
 
   async function enter({ref, item, swaps}: Place) {
@@ -1315,7 +1309,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             () => (isMethod(setOpen) ? setOpen(true) : undefined),
             () => (isMethod(setOpen) ? setOpen(false) : undefined),
           ] as const)
-        : holdsList(stateOf(instance)) && isMethod(open)
+        : Array.isArray(value) && isMethod(open)
           ? (['open', () => open(item.value), () => setValue(value)] as const)
           : (['setValue', () => setValue(item.value), () => setValue(value)] as const)
     const stepAction: AgentAction = {ref, component: entry.component, action, args: [item.value]}
@@ -1675,7 +1669,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (namedItems?.length === 1 && only) {
         args = [only.value]
         if (action === 'press' || !can(entry, instance, action)) {
-          action = holdsList(stateOf(instance)) ? 'open' : 'setValue'
+          action = Array.isArray(stateOf(instance).value) ? 'open' : 'setValue'
         }
       }
     }
@@ -1742,7 +1736,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           `${entry.component} ${entry.ref} takes no ${action} now. It takes: ${actions.join(', ') || 'nothing'}.${actions.includes('press') ? pressable(instance) : ''}`,
         )
       }
-      if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && holdsList(stateOf(instance))) {
+      if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && Array.isArray(stateOf(instance).value)) {
         throw new Error(
           `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes one of its items: ${items?.map((item) => item.label).join(', ') || 'none'}.`,
         )
@@ -1840,10 +1834,15 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           )
         }
       }
-      if (action === 'setValue' && closed && Array.isArray(args[0]) && !takesList(state, args[0])) {
+      if (action === 'setValue' && closed && Array.isArray(args[0]) && !Array.isArray(state.value)) {
         throw wrongGuess(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
       }
-      if (action === 'setValue' && holdsList(state) && typeof args[0] === 'string' && !isMethod(options.value)) {
+      if (
+        action === 'setValue' &&
+        Array.isArray(state.value) &&
+        typeof args[0] === 'string' &&
+        !isMethod(options.value)
+      ) {
         args = [[args[0]], ...args.slice(1)]
       }
       const listKey =
@@ -2056,14 +2055,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             `"${hiddenLabel}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. Set the query or page that shows it, then run it.`,
           )
         }
-      }
-      if (
-        action === 'setValue' &&
-        Array.isArray(stateOf(instance).value) &&
-        args[0] != null &&
-        !Array.isArray(args[0])
-      ) {
-        args = [[args[0]], ...args.slice(1)]
       }
       const runArgs = args
       run = () => {
