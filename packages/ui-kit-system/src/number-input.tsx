@@ -44,6 +44,7 @@ const agent = defineAgent({
   commits: ['value'],
   commit: 'onValueCommit',
   props: numberInput.props,
+  state: (api: numberInput.Api) => ({value: Number.isNaN(api.valueAsNumber) ? null : api.valueAsNumber}),
   fieldIds: (ids) => ({label: ids.label, input: ids.control}),
 })
 

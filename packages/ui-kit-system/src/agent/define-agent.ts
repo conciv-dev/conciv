@@ -78,6 +78,7 @@ type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition<A
   props: readonly PropKey<Schema>[]
   commit?: Extract<PropKey<Schema>, CallbackName>
   defaults?: {readonly [Key in PropKey<Schema>]?: Schema['props'][Key]}
+  state?: (api: Api) => Record<string, unknown>
   fieldIds?: (ids: FieldIds) => Record<string, string | undefined>
 }
 
@@ -366,8 +367,6 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
 
   const api = createMemo(() => agent.connect(windowService, normalizeProps))
 
-  const machineState = ['min', 'max', 'step', 'allowCustomValue'].flatMap((name) => propKey(name) ?? [])
-
   const selector = Object.values(agent.anatomy.build())
     .map((part) => part.selector)
     .join(', ')
@@ -376,19 +375,19 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     id,
     name: agent.name,
     get: () => {
-      const current = new Map(Object.entries(api()))
+      const current = api()
+      const values = new Map(Object.entries(current))
       const state: Record<string, unknown> = {}
+      for (const key of agent.props) {
+        const value: unknown = service.prop(key)
+        if (typeof value !== 'function') {
+          state[key] = value
+        }
+      }
       for (const key of keys) {
-        state[key] = current.get(key)
+        state[key] = values.get(key)
       }
-      for (const key of machineState) {
-        state[key] = service.prop(key)
-      }
-      const asNumber = current.get('valueAsNumber')
-      if ('value' in state && typeof asNumber === 'number') {
-        state.value = Number.isNaN(asNumber) ? null : asNumber
-      }
-      return state
+      return {...state, ...agent.state?.(current)}
     },
     within: ({callId, run: body}) => {
       agentWindow.open = true

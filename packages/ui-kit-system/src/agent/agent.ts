@@ -64,8 +64,6 @@ const openAfter: Partial<Record<string, boolean>> = {
 
 const shown = ['min', 'max', 'step', 'placeholder', 'query', 'multiple', 'required', 'errors']
 
-const apiState = ['disabled', 'readOnly', 'multiple', 'deselectable', 'min', 'max', 'step', 'placeholder', 'required']
-
 const frames = () =>
   new Promise((resolve) => {
     if (document.hidden) {
@@ -87,14 +85,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function readApi(instance: AgentInstance, callId: string | undefined): Record<string, unknown> {
   return Object.fromEntries(Object.entries(instance.api({callId})))
-}
-
-function stateOf(instance: AgentInstance): Record<string, unknown> {
-  const api = readApi(instance, undefined)
-  const state = Object.fromEntries(
-    apiState.flatMap((key) => (key in api && !isMethod(api[key]) ? [[key, api[key]]] : [])),
-  )
-  return {...state, ...instance.get()}
 }
 
 const partValue = (part: Pick<Bound, 'el'>) => part.el.getAttribute('data-value') ?? undefined
@@ -326,7 +316,7 @@ function rootState(parts: Bound[]): Record<string, unknown> {
 }
 
 function staysClosed(instance: AgentInstance, parts: Bound[]) {
-  if (stateOf(instance).open !== false) {
+  if (instance.get().open !== false) {
     return false
   }
   const triggers = parts.filter((part) => /^(context-)?trigger$/.test(part.slot))
@@ -583,7 +573,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     })
 
   function describe(entry: Entry, instance: AgentInstance, parts: Bound[]) {
-    const state = stateOf(instance)
+    const state = instance.get()
     const api = apiOf(instance)
     const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: []}
     const label = componentLabel(parts, entry)
@@ -719,7 +709,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (
         parts.length &&
         !entry.offLimits &&
-        (entry.agent?.shown?.(stateOf(instance)) ?? true) &&
+        (entry.agent?.shown?.(instance.get()) ?? true) &&
         parts.some((part) => isShown(part.el))
       ) {
         view().see({ref: entry.ref, shown: true, seen: instance.get()})
@@ -787,7 +777,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const above = () =>
     live()
-      .filter(({instance, parts}) => stateOf(instance).open === true && !isInert(parts))
+      .filter(({instance, parts}) => instance.get().open === true && !isInert(parts))
       .at(-1)
 
   const find = (ref: string, action?: string, text?: string, where?: (found: Found) => boolean): Found => {
@@ -824,7 +814,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         return only
       }
       const exact = meant.filter(({entry}) => entry.label && fold(entry.label) === needle)
-      const open = meant.filter(({instance}) => stateOf(instance).open === true)
+      const open = meant.filter(({instance}) => instance.get().open === true)
       const [opened] = open
       if (open.length === 1 && opened && (!exact.length || exact.length === meant.length)) {
         return opened
@@ -877,7 +867,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const labels = shownNow.map(({entry}) => entry.label).filter(Boolean)
     const closed = shownNow.flatMap(({entry, instance, parts}) => {
       const {items} = describe(entry, instance, parts)
-      const value = stateOf(instance).value
+      const value = instance.get().value
       const open = Array.isArray(value) ? value : [value]
       const shut = items?.filter((item) => !open.includes(item.value)).map((item) => item.label) ?? []
       return shut.length && entry.agent?.reveals
@@ -1083,7 +1073,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const setOpen = setOpenOf(instance)
     const match = () => {
       const parts = bound(instance)
-      const open = stateOf(instance).open === true
+      const open = instance.get().open === true
       const buttons = [...buttonsOf(parts), ...(open ? [] : triggersOf(parts))]
       if (text === undefined) {
         return {buttons, button: ownButton(parts) ?? (setOpen ? soleTrigger(parts) : undefined)}
@@ -1119,7 +1109,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       !found.button &&
       text !== undefined &&
       setOpen &&
-      !stateOf(instance).open &&
+      !instance.get().open &&
       !staysClosed(instance, bound(instance))
     ) {
       await beforeOpen()
@@ -1197,11 +1187,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const places = (known?: Set<string>): Place[] =>
     live().flatMap(({entry, instance, parts}) => {
-      if (!entry.agent?.reveals || known?.has(entry.ref) || isComponentDisabled(stateOf(instance), parts, instance)) {
+      if (!entry.agent?.reveals || known?.has(entry.ref) || isComponentDisabled(instance.get(), parts, instance)) {
         return []
       }
       const api = apiOf(instance)
-      const state = stateOf(instance)
+      const state = instance.get()
       const paged = isMethod(api.setPage)
       const place = (value: unknown, label: string, swaps: boolean) => ({
         ref: entry.ref,
@@ -1234,7 +1224,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const {entry, instance} = holder
     const marked = () => {
       const parts = bound(instance)
-      const now = stateOf(instance)
+      const now = instance.get()
       const pageCount = typeof now.pageCount === 'number' ? now.pageCount : 0
       const taken = [item.value, ...(swaps ? [now.value, now.page] : [])].map(String)
       const others = new Set(
@@ -1251,7 +1241,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       return undefined
     }
     const api = apiOf(instance)
-    const {value, page} = stateOf(instance)
+    const {value, page} = instance.get()
     const {setPage, setValue, setOpen, open} = api
     const [action, go, back] = isMethod(setPage)
       ? (['setPage', () => setPage(item.value), () => setPage(page)] as const)
@@ -1272,7 +1262,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       return undefined
     }
     const shut = () => {
-      const now = stateOf(instance)
+      const now = instance.get()
       return isMethod(setPage)
         ? now.page === page
         : !isMethod(setValue)
@@ -1504,7 +1494,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   async function settle(owners: {instance: AgentInstance | undefined; key?: string}[]) {
     const work = () =>
       owners.map(({instance, key}) => {
-        const {pending, error} = instance ? stateOf(instance) : {pending: undefined, error: undefined}
+        const {pending, error} = instance ? instance.get() : {pending: undefined, error: undefined}
         if (key === undefined) {
           return {pending: pending === true, error}
         }
@@ -1627,7 +1617,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (namedItems?.length === 1 && only) {
         args = [only.value]
         if (action === 'press' || !can(entry, instance, action)) {
-          action = Array.isArray(stateOf(instance).value) ? 'open' : 'setValue'
+          action = Array.isArray(instance.get().value) ? 'open' : 'setValue'
         }
       }
     }
@@ -1690,7 +1680,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           `${entry.component} ${entry.ref} takes no ${action} now. It takes: ${actions.join(', ') || 'nothing'}.${actions.includes('press') ? pressable(instance) : ''}`,
         )
       }
-      if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && Array.isArray(stateOf(instance).value)) {
+      if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && Array.isArray(instance.get().value)) {
         throw new Error(
           `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes one of its items: ${items?.map((item) => item.label).join(', ') || 'none'}.`,
         )
@@ -1700,7 +1690,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }
       const runsCommand = action === 'run' && entry.component === 'command'
       if (runsCommand && args[0] == null) {
-        const highlighted = stateOf(instance).value
+        const highlighted = instance.get().value
         if (highlighted == null) {
           throw new Error(`Name the command to run in ${entry.label ?? entry.component} (${entry.ref}).`)
         }
@@ -1711,9 +1701,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           `Name one command to run in ${entry.label ?? entry.component} (${entry.ref}), by its value or label.`,
         )
       }
-      const closed = entry.agent?.closed && stateOf(instance).allowCustomValue !== true
+      const closed = entry.agent?.closed && instance.get().allowCustomValue !== true
       const opens = 'setOpen' in apiOf(instance)
-      const state = stateOf(instance)
+      const state = instance.get()
       const holds = (value: unknown) =>
         [state.value].flat().some((held) => held != null && keyOf(held) === keyOf(value))
       const numeric = typeof state.min === 'number' || typeof state.max === 'number' || typeof state.value === 'number'
@@ -1933,7 +1923,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         args[0] !== undefined &&
         (['setValue', 'setChecked', 'select', 'open', 'toggle'].includes(action) || runsCommand)
       ) {
-        const value = stateOf(instance)[action === 'setChecked' ? 'checked' : 'value']
+        const value = instance.get()[action === 'setChecked' ? 'checked' : 'value']
         const held = (Array.isArray(value) ? value : [value]).map(keyOf)
         const chosen = (Array.isArray(args[0]) ? args[0] : [args[0]]).map(keyOf)
         if (!seen.whileOpen && (action === 'setValue' || action === 'select')) {
@@ -1945,7 +1935,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             chosen.filter((item) => !held.includes(item)),
           )
         }
-        const group = stateOf(instance)
+        const group = instance.get()
         const replaces = action === 'setValue' && /^(toggle|checkbox)$/.test(entry.component) && Array.isArray(value)
         if (
           action === 'setValue' &&
@@ -1966,7 +1956,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
               `${entry.label ?? entry.component} (${entry.ref}) has a disabled item, so its value can't be replaced. Change its items one at a time.`,
             )
           }
-          const now = stateOf(instance)[action === 'setChecked' ? 'checked' : 'value']
+          const now = instance.get()[action === 'setChecked' ? 'checked' : 'value']
           const mine = entry.secret ? [] : (Array.isArray(now) ? now : [now]).map(keyOf)
           const released =
             replaces && !(group.multiple === false && chosen.length > 0)
@@ -2003,7 +1993,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (action !== 'setValue' && !action.startsWith('clear')) {
         return args[0]
       }
-      return [args[0], stateOf(instance).value].flat().filter((value) => value !== undefined && value !== null)
+      return [args[0], instance.get().value].flat().filter((value) => value !== undefined && value !== null)
     }
     const targets = () => (press ? [press.button, ...targetsOf()] : targetsOf(changed()))
     const askToRun = () =>
@@ -2021,7 +2011,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (isOffLimits(targets())) {
         throw new Error(`${entry.ref} isn't available to agents now.`)
       }
-      if (!press && isComponentDisabled(stateOf(instance), bound(instance), instance)) {
+      if (!press && isComponentDisabled(instance.get(), bound(instance), instance)) {
         throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
       }
       refuseBlocked?.()
@@ -2038,7 +2028,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const secret = !!entry.secret || (!!press && isSecret([press.button]))
     dispatch({type: 'stepped', step: {entry, secret}})
     const failure = (error: unknown) => (secret ? '[redacted]' : messageOf(error))
-    const before = stateOf(instance)
+    const before = instance.get()
     const goal = press
       ? undefined
       : /^set[A-Z]/.test(action)
@@ -2088,7 +2078,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         return {ref: entry.ref, result: `${action} is still running.`}
       }
       const stays = () => {
-        const state = stateOf(instance)
+        const state = instance.get()
         return (
           sameEntry(entry) &&
           !entry.secret &&
@@ -2108,7 +2098,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (tries && !stays()) {
         await frames()
       }
-      const {step: stepSize, min} = stateOf(instance)
+      const {step: stepSize, min} = instance.get()
       const numbers = (value: unknown) => {
         const list = [value].flat()
         const numeric = list.filter((item): item is number => typeof item === 'number')
@@ -2117,7 +2107,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const askedNumbers = numbers(args[0])
       const steps = typeof stepSize === 'number' && askedNumbers ? `it moves in steps of ${stepSize}` : ''
       if (stays()) {
-        const state = stateOf(instance)
+        const state = instance.get()
         const off =
           !!steps &&
           typeof stepSize === 'number' &&
@@ -2130,7 +2120,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           `${action} on ${entry.label ?? entry.component} (${entry.ref}) didn't take${isPlain(held) ? `: it is still ${JSON.stringify(redact(entry, held) ?? null)}` : ''}${off ? `, and ${steps}` : ''}.`,
         )
       }
-      const now = setKey ? stateOf(instance)[setKey] : undefined
+      const now = setKey ? instance.get()[setKey] : undefined
       const took = numbers(now)
       if (
         !entry.secret &&
@@ -2145,7 +2135,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const turnedDown = goal && sameValue(now, goal.value) ? undefined : refused
       const api = apiOf(instance)
       const has = (panel: unknown) => {
-        const ids = stateOf(instance).ids
+        const ids = instance.get().ids
         const list = Array.isArray(ids) ? ids : []
         return typeof panel === 'number'
           ? Number.isInteger(panel) && panel >= 0 && panel < list.length
@@ -2165,7 +2155,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const stuck = expanded !== undefined && expanded !== (action === 'expand')
       if (!secret && (turnedDown !== undefined || (result === false && moves.test(action)) || stuck)) {
         const still = () => {
-          const state = stateOf(instance)
+          const state = instance.get()
           return sameEntry(entry) && Object.keys(state).every((key) => Object.is(state[key], before[key]))
         }
         for (let wait = 0; wait < patience && still() && !callerSignal()?.aborted; wait++) {
@@ -2200,7 +2190,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       return {ref: entry.ref, result: `${pressed}. Its action is still running.`}
     }
     await frames()
-    const closedNow = stateOf(instance).open === false
+    const closedNow = instance.get().open === false
     return {ref: entry.ref, result: result ?? `${pressed}${closedNow ? `. ${entry.ref} is closed now.` : '.'}`}
   }
 
@@ -2211,7 +2201,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     whileOpen?: (disabled: Set<string>, parts: Bound[]) => void,
     chosen: string[] = [],
   ): Promise<Item[]> {
-    const state = stateOf(instance)
+    const state = instance.get()
     const setOpen = setOpenOf(instance)
     const known = new Set<string>()
     const data = dataOf(entry, instance, undefined, known)
@@ -2231,7 +2221,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       await beforeOpen()
       asAgent(() => setOpenOf(instance)?.(true))
       let shownItems = renderedItems(bound(instance))
-      const open = () => stateOf(instance).open
+      const open = () => instance.get().open
       for (
         let tries = 0;
         tries < (data ? 4 : 60) && (!shownItems.length || unseen()) && (tries < 4 || open());
@@ -2293,7 +2283,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     const {after, appeared} = since(before)
     const open = after
-      .filter(({entry, instance}) => touched.has(entry.ref) && stateOf(instance).open === true)
+      .filter(({entry, instance}) => touched.has(entry.ref) && instance.get().open === true)
       .map((each) => describe(each.entry, each.instance, each.parts))
     return {
       ok: !error,
@@ -2361,7 +2351,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const items = await listItems(entry, instance)
         const component = withItems(describe(entry, instance, parts), matching(items, text), from)
         const api = apiOf(instance)
-        const shut = !items.length && !stateOf(instance).open
+        const shut = !items.length && !instance.get().open
         if (shut && isMethod(api.setOpen) && isMethod(api.setValue)) {
           component.note = `Its items show while it's open. act's setValue takes an item's label and opens ${entry.ref} to find it.`
         }
@@ -2429,7 +2419,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   }
 
   const echoesTrigger = (item: Found, found: Found[]) => {
-    if (item.entry.component !== 'tooltip' || stateOf(item.instance).open) {
+    if (item.entry.component !== 'tooltip' || item.instance.get().open) {
       return false
     }
     const trigger = item.parts.find((part) => part.slot === 'trigger')?.el
