@@ -23,7 +23,7 @@ Mounts the conciv widget into a shadow root on the host page. `createConciv` (`m
 - `mount-impl.tsx:mountImpl` - a handle rebind waits until the widget is interactive, then sends `rebind` on its widget's own namespace of the window bus (`panelPluginId(instance)`), which only that widget handles; nothing after teardown or in servers mode.
 - `mount-impl.tsx:createShadowRoot` - attaches the open shadow root; while a selection starts inside the widget it sets a selection attribute on `document.documentElement` (styled by one `style[data-conciv-selection]` in `document.head`), and it stops editable-key events inside the widget from reaching the host page.
 - `mount-impl.tsx:metaContent` - reads the `conciv-widget` meta tag when no `settings` are passed.
-- `mount.ts:panelCommands` - opens an event-bus client namespaced to the instance id `mount` makes (`panelPluginId(instance)`, reconnect every 500 ms, 60 retries) for `open`/`close`/`toggle`; before a mount there is no instance and a command is dropped.
+- `mount.ts:panelCommands` - each mount opens its own event-bus client namespaced to the instance id it makes (`panelPluginId(instance)`, reconnect every 500 ms, 60 retries) for `open`/`close`/`toggle`, once that widget is interactive (its listeners exist), so a command sent while it starts waits for it; a command with no mount started is dropped, and a failed or ended mount disposes its client.
 
 ## Verification
 
