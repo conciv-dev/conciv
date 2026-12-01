@@ -107,12 +107,19 @@ function Root(props: SelectRootProps) {
   `RootProvider`:
   1. makes the machine's id and props the way Ark's `useX` hook does (`createUniqueId`, `dir` from Ark's locale
      context, `getRootNode` from its environment context, the field's ids and flags from its field context; Ark
-     `dist/chunk/FG6NPOM6.js:59, 199-201`), and starts the wrapped machine with `useMachine`;
-  2. builds the api once with the definition's `connect`, over the service with one change: its `send` adds
-     `source: 'agent'` to the event while the widget's agent is running one of this component's actions. The agent
-     sets that synchronously around the method call, exactly as ui-sdk's `withSource('agent', run)` does
-     (`kernel/details.ts:330-341`); the tag goes on at `send` time, before zag queues the transition in its microtask
-     (`machine.mjs:206-229`), so the later transition still carries it. The flag is per component, owned by
+     `dist/chunk/FG6NPOM6.js:59, 199-201`), splits machine props from the rest with the component's own key list
+     (Ark does this per component with `createSplitProps` and `splitPresenceProps`, `FG6NPOM6.js:223-224`, and does
+     not export the lists, so each `defineAgent` carries its `props` list: zag's own `select.props`), passes each
+     `controlled` key as a controlled prop held by the held machine (section 2), and starts the machine (the
+     definition's machine with its focus actions and effects wrapped, section 2) with `useMachine`;
+  2. builds the api as Ark does, `createMemo(() => connect(service, normalizeProps))` (Ark `FG6NPOM6.js:217-218`;
+     `RootProvider` takes that accessor and reads it on every access), over the service with one change: its `send`
+     stamps `{source: 'agent', callId}` on the event while the widget's agent is running one of this component's
+     actions. The agent sets that synchronously around `api()[action](...args)`, as ui-sdk's
+     `withSource('agent', run)` does (`kernel/details.ts:330-341`); the stamp goes on at `send` time, before zag
+     queues the transition in its microtask (`machine.mjs:206-229`), so the transition still carries it, and the
+     wrapped `send` queues its own microtask after zag's to end the window. `connect` reads `send` from the service it
+     is given (`select.connect.mjs:24`), so the stamp reaches every api method. The window is per component, owned by
      `useAgent`, not module state;
   3. registers the component in the widget's registry (found in context) under the machine's id, with the definition,
      the api and its parts (read under the environment context's root node), and removes it on `onCleanup`; with no
@@ -125,29 +132,33 @@ function Root(props: SelectRootProps) {
   `createMemo(() => x.connect(service, normalizeProps))` (all of `@ark-ui/solid@5.40.0`'s hooks; Menu alone also
   returns the service), and `useXContext()` gives the same api. So the kit starts the machine itself and hands Ark the
   api through `RootProvider`.
-- Each kit component that wraps a zag machine must own that machine (`useMachine` + `connect`) and render Ark's
-  `RootProvider` with the api, the way Ark documents handing it an api built outside it. Today only color-picker,
-  pin-input, tooltip, anchored-listbox and virtual-json-tree do; the rest render Ark's `X.Root`, whose `useX` hook calls
-  `useMachine(x.machine)` itself (Ark `dist/chunk/FG6NPOM6.js:59, 199-201`) and merges field context, locale,
-  environment and `createUniqueId`. So this PR moves about 21 kit components onto their own machine, repeating those
-  merges in one shared hook, and adds `@zag-js/solid` and each `@zag-js/<component>` as direct `ui-kit-system`
-  dependencies (exact, the versions Ark 5.40 pins).
+- No kit component owns its machine today: `ui-kit-system` has no `useMachine` call. Most render Ark's `X.Root`; the
+  few on `RootProvider` (color-picker, pin-input, tooltip, anchored-listbox, virtual-json-tree) still get their api
+  from Ark's `useX` hook (`pin-input.tsx:25`, `anchored-listbox.tsx:45`, `tooltip.tsx:153`), which hides the machine
+  too. So this PR moves about 26 kit components onto `useAgent`, and adds `@zag-js/solid` and each
+  `@zag-js/<component>` as direct `ui-kit-system` dependencies (exact 1.47.0, the version Ark 5.40 pins for all).
+- Plain elements: ui-sdk's Button and Input are primitives of their own (`components/button/button.ts:153`,
+  `components/input/input.ts:183` `agent: {actions: ["setValue", "clear"]}`). The kit's `Button` and `TextField`
+  have no zag machine, so they register through `useElementAgent({kind, element, actions})`, a second adapter that
+  gives the registry what `useAgent` does, from the element: `get()` (`value`, `disabled`), an api (`press` clicks the
+  button; `setValue` / `clear` set the input and send `input`, as ui-sdk's input does), its one part, and a change
+  report from the input's `input` event (source from input tracking).
 
 ### 2. How the machine feeds ui-sdk's four hooks (read in `@zag-js/solid@1.47.0` `machine.mjs`, `bindable.mjs`)
 
-| ui-sdk hook                                 | from zag                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `add` / remove                              | `useAgent({agent, props})` (section 1): added in the component, removed on `onCleanup`.                                                                                                                                                                                                                                                                                                                                                                                  |
-| `change(id, key, value, details, previous)` | zag passes its `bindable` factory into `machine.context({bindable, ...})`. The wrapper wraps it, so every context key's `set` reports key, next and previous. Keys that live in machine state instead of context (`open`) are reported from their `on<Key>Change` prop, wrapped once in the same place.                                                                                                                                                                  |
-| `details.source` / `reason`                 | inside a change, `service.event.current()` is the event that caused it (`send` stores it before the transition, `machine.mjs` `send`). An agent's call goes through the api `useAgent` built, whose `send` tags the event `source: 'agent'` while the agent runs the action (section 1, step 2), so its changes report `agent`. Others map from the event (below).                                                                                                       |
-| `commit`                                    | components whose value changes in steps then settles (slider, number input) report the commit from zag's `on<Key>ChangeEnd` prop. Others commit as they change.                                                                                                                                                                                                                                                                                                          |
-| `cancel`                                    | the wrapped `bindable` owns `set`, so before it calls zag's `set` it hands the component's change callback ui-sdk's details, `{reason, source, cancel}` (ui-sdk `kernel/details.ts`). A callback that calls `cancel()` keeps the value: zag's `set` never runs, the registry hears `cancel(id, key, source)`, and the agent's step fails with ui-sdk's "didn't take: it is still ..." (`agent.ts` L3223). A controlled parent that refuses the value fails the same way. |
+| ui-sdk hook                                 | from zag                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add` / remove                              | `useAgent({agent, props})` (section 1): added in the component, removed on `onCleanup`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `change(id, key, value, details, previous)` | `useAgent` runs every key in `controlled` (default `["open", "value", "checked"]`, the ones the component has) through zag's own controlled path: it passes the machine `value` / `open` / `checked` and its own `on<Key>Change`. In zag's controlled mode a request only calls `on<Key>Change` (`bindable.mjs` `set`; select's `isOpenControlled` guard, `select.machine.mjs:181-183`), and the value moves only when the prop does. `useAgent` holds each key's value in a small per-instance machine (`held-machine.ts`, our machine convention): events `requested {key, value, zagDetails, source}`, `canceled`, `propChanged {key, value}` (the app's own controlled prop moved); effect `report {key, value, previous, details}` only when the value that renders actually changed. So a refused value is never reported, and an app's own change to a controlled component is (source `programmatic`). |
+| `details.source` / `reason`                 | inside `on<Key>Change`, `service.event.current()` is the event that caused it (`send` stores it before the transition, `machine.mjs:212-213`). An agent's call goes through the api `useAgent` built over a service whose `send` stamps `{source: 'agent', callId}` on the event while the agent runs the action, and queues its own microtask after zag's to close that window, so a later change with no event behind it (prop sync, `watch`, `CONTROLLED.*`) is not taken for the agent's. The person's source comes from input tracking (below). `callId` is the `act` call's id, which section 5 uses to keep an agent's own changes out of its session.                                                                                                                                                                                                                                                  |
+| `commit`                                    | the component's own commit callback, per component: `onValueChangeEnd` (slider, angle-slider, color-picker), `onValueCommit` (number-input); other components commit as they change. The builder writes the table from each `*.machine.mjs`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `cancel`                                    | in `requested`, `useAgent` calls the app's change callback with zag's details (zag built them, `items` included) and ui-sdk's second argument `{reason, source, cancel}` (`kernel/details.ts`). `cancel()` sends `canceled`: the held value stays, the registry hears `cancel(id, key, source)`, and an agent's step fails with ui-sdk's "didn't take: it is still ..." (`agent.ts` L3223). A parent that controls the value and does not move its prop fails the same way.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The instance the registry holds is our adapter to ui-sdk's `PrimitiveInstance`: `id` (the machine scope id), `name`
 (the zag anatomy name, `select`), `get()` (its state keys, read from the api), `api` (the zag api `useAgent`
 built), and its parts. Only the state keys reach the registry: `defineAgent` takes ui-sdk's `controlled` list
-(default ui-sdk's `["open", "value", "checked"]`, `registry.ts` `stateKeys`) and `commits`, and the wrapped `bindable`
-reports only those keys, so zag's internal context (`highlightedValue`, `currentPlacement`, `selectedItemMap`) never
+(default ui-sdk's `["open", "value", "checked"]`, `registry.ts` `stateKeys`) and `commits`, and `useAgent`
+reports only those keys (through the held machine), so zag's internal context (`highlightedValue`, `currentPlacement`, `selectedItemMap`) never
 reaches a listener. What ui-sdk reads that zag has no counterpart for is absent, and ui-sdk's own fallback for a
 primitive without it runs: `api.internal` hooks (`agent.ts` L181-195), a `PropSpec` for argument kinds (`valueFor`
 checks nothing without one, as for a custom primitive), `state.pending`/`error`, `part.rank` (document order instead).
@@ -156,10 +167,11 @@ The agent's tag goes on the event when its `send` is called. ui-sdk's ambient `w
 cannot work here: zag runs the transition in a `queueMicrotask` (`machine.mjs:206-229`), after a synchronous scope
 has ended.
 
-Focus: zag popups move focus when they open (`setInitialFocus`). ui-sdk's `withoutFocus` relies on its own popup code.
-A step must not take focus from the chat composer, so the agent's `send` marks the event and the machine wrapper skips
-the machine's focus actions for an agent-caused transition. (My call; the builder confirms the action names per
-machine.)
+Focus: zag popups move focus when they open, in actions (`setInitialFocus`) and in effects (dialog's `trapFocus`,
+`dialog.machine.mjs:60, 163`). ui-sdk's `withoutFocus` relies on its own popup code. A step must not take focus from
+the chat composer, so the machine wrapper wraps both `implementations.actions` and `implementations.effects` and skips
+the focus ones for a transition whose event carries the agent's stamp. A modal dialog an agent opens: decided in
+"Decided" below.
 
 Parts: ui-sdk reads labels, rows and sections from bound parts (`{slot, key, el}`). Ours come from zag's anatomy
 (`select.anatomy`, parts `root, label, trigger, content, item, ...`) and the elements zag marks
@@ -177,21 +189,22 @@ no input behind it is `programmatic`.
 ### 3. The ported files, file by file
 
 All in `packages/ui-kit-system/src/agent/`. "Verbatim" means ui-sdk's functions with their names, order and messages;
-the only edits are the ones listed.
+the only edits are the ones listed, plus two our rules force everywhere: ui-sdk's casts (about 90 in `agent.ts`,
+`as {...}`, `as Record<...>`) are rewritten as narrowing, and module-level collections become owner state or arrays.
 
 | ui-sdk                               | ours                                  | edits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `observe/registry.ts`                | `registry.ts` + `registry-machine.ts` | the module maps (`entries`, `byId`, `retired`, `offPage`, `placeOf`, `leftFrom`, `partsOf`, `optionsOf`, `canceled`, `uncommitted`, `count`, `listeners`) become the registry machine's state, owned by `createRegistry()`; each write site becomes an event (`added`, `retired`, `remembered`, `changed`, `committed`, `stepCommitted`); the readers (`labelOf`, `componentLabel`, `rowOf`, `rowElementOf`, `sectionsOf`, `shownParts`, `ownParts`, `stateKeys`, `setterOf`, `holdsSecret`, `guard`, `refresh`) stay verbatim and take the state. `install()` becomes the widget creating the registry.                                                                                                                                                     |
 | `observe/marks.ts`                   | `marks.ts`                            | verbatim. `#dev` `checkMarks` becomes a dev-only evlog warning.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `observe/observe.ts`                 | `observe.ts`                          | verbatim, over the widget's registry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `agent/agent.ts`                     | `agent.ts` + `agent-machine.ts`       | ui-sdk's `createAgent(options)` calls a module `install()` (L1124-1136); ours is `createAgent(registry, options)`, the rest of its body kept; its per-call state (`queue`, `scanned`, `shownInCall`, the reveal bookkeeping L2054-2068) becomes the agent machine; the module `WeakMap`/`WeakSet`s (`unfound`, `guessed`, `unanswered`, `allowing`) move onto the agent's owner. `agentTools` verbatim (the descriptions are model-facing text). `registerTools` not ported.                                                                                                                                                                                                                                                                                 |
+| `agent/agent.ts`                     | `agent.ts` + `agent-machine.ts`       | ui-sdk's `createAgent(options)` calls a module `install()` (L1124-1136); ours is `createAgent({registry, allow, timeout})`, the rest of its body kept; the module `textFields` `Set` (L394) becomes an array; its per-call state (`queue`, `scanned`, `shownInCall`, the reveal bookkeeping L2054-2068) becomes the agent machine; the module `WeakMap`/`WeakSet`s (`unfound`, `guessed`, `unanswered`, `allowing`) move onto the agent's owner. `agentTools` verbatim (the descriptions are model-facing text). `registerTools` not ported.                                                                                                                                                                                                                 |
 | `agent/guard.ts`                     | field on the agent owner              | the guarded act history uses, held by the widget's agent, not a module map.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `history/history.ts`                 | `history.ts` + `history-machine.ts`   | `createHistory(agent, options)`; it imports the registry's module `entries` (L8), so ours takes the widget's registry through the agent; `entries`, `position`, `count`, `restoring` become the history machine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `history/history.ts`                 | `history.ts` + `history-machine.ts`   | `createHistory({agent, ...options})`; it imports the registry's module `entries` (L8), so ours takes the widget's registry through the agent; `entries`, `position`, `count`, `restoring` become the history machine.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `history/stage.ts`                   | `stage.ts`                            | imports `entries` and `setterOf` from the registry module (L6); ours reads them from the agent's registry; otherwise kept.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `foundation/text/accessible-name.ts` | `accessible-name.ts`                  | verbatim (218 lines).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `foundation/kernel/modality.ts`      | `modality.ts`                         | verbatim (283 lines); its module `installed`, `modality`, `lastPointer`, `keyTarget` state moves to the widget's owner, which adds and removes the listeners. `resolveSource` (`kernel/details.ts:301-316`) comes with it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | foundation helpers the layer imports | `support.ts`                          | ported: `foldText` (`text/match.ts`), `composedClosest`, `composedContains` (`platform/platform.ts`), `documentOrder`, `inDocumentOrder` (`kernel/order.ts`), `sameValue` (`kernel/store.ts`), `isDisabledElement` (`forms/form.ts`). Replaced, because they are ui-sdk kernel rather than helpers: `commitFrom` (`kernel/change.ts`, pulls in keep, option-names, details, watchers) becomes the zag `commit` row of section 2; `withSource`/`cause` becomes the agent's tagged `send`; `withoutFocus` becomes the focus rule of section 2; `partState` (runs ui-sdk slot definitions) becomes zag's part attributes (`data-state`, `data-disabled`); `fieldOf` (module `roots`, `[data-slot="field"]`) becomes Ark's field context (`data-scope="field"`). |
-| —                                    | `define-agent.ts`                     | the only new code: `defineAgent`, `useAgent`, the machine wrapper (bindable, prop callbacks, the agent's `send`), the instance adapter, the parts reader.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| —                                    | `define-agent.ts`                     | the only new code: `defineAgent`, `useAgent`, `useElementAgent`, `held-machine.ts`, the machine wrapper (focus actions and effects, the agent's `send`), the instance adapter, the parts reader.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Shape edits. The ported code reads ui-sdk's own shapes in known places; each is edited to read zag's, and the plan
 lists every site with its file:line:
@@ -223,8 +236,8 @@ design adds `packages/ui-kit-system/src/agent/` to that exemption so the port st
 ### 4. One bridge per widget
 
 The shell (`frontend-defaults`) creates, once per widget mount and before any plugin renders: the registry, the agent
-(`createAgent(registry, {allow})`) and the history (`createHistory(agent)`), and provides the registry through a Solid
-context that `useMachine(agent, ...)` reads in `watch`. A plugin view built from `ctx.ui` uses kit components, so it
+(`createAgent({registry, allow, timeout})`) and the history (`createHistory({agent})`), and provides the registry
+through a Solid context that `useAgent` and `useElementAgent` read. A plugin view built from `ctx.ui` uses kit components, so it
 is in the registry with no code; `PluginArea` (`frontend-app-api/src/plugin/plugin-area.tsx`) records which plugin owns
 it, and the snapshot carries that owner.
 
@@ -243,30 +256,57 @@ widget (frontend-defaults): answers from its bridge
 registry ← every kit machine made by defineAgent
 ```
 
-- The engine side is the pattern drive mode uses (`simulation/src/backend/simulated-ui.ts` with `defineRpc` in
-  `protocol/src/simulation.ts`, answered by `frontend-defaults/src/drive/drive.ts`): an rpc with a `call` event and a
-  `result` method. Ours is `AgentBridge` in `@conciv/protocol`, its inputs zod-parsed at the edge.
-- The four tools are declared once in the engine's tool registry. That is the only place agents look tools up, and a
-  tool there reaches chat, MCP, the hub and the CLI with no more code: `conciv tools agent act --steps '[...]'`
-  (the CLI groups by the prefix before `_`). Their input schemas and descriptions are ui-sdk's `agentTools`
-  (`agent.ts` L3973-4020), verbatim; `agent_history` is ours (entries, seek, undo by source).
+- Targeting, by the widget's browser tab: the shell already registers the browser tab of the session it shows with the
+  engine's `Tab.Service` (`frontend-defaults/src/runtime/plugin/host-apis.tsx:579-592`, `openBrowserTab`,
+  `runtime/browser-tab/open-browser-tab.ts:152`). An rpc event is broadcast to every widget on the engine (`emit`
+  publishes with only a location, `backend-app-api/src/core/rpc.ts:93-104`; `event.subscribe` filters by type only,
+  `router.ts:585-587`), so a call carries the `tabId` it is for, and a widget answers only a call for its own
+  `browserTab.id`. The engine picks the tab with `browserTabs.list(sessionId)`, races the answer against the tab
+  going away and a timeout, and sends `cancel` on either; this is the shape the page plugin's `exchange` already has
+  (`plugins/page/src/connection.ts:262-287`), written here in core for the widget's own components. Drive mode's
+  pattern (`simulated-ui.ts`) is not used: it answers from whichever widget replies first, never times out, and is
+  dev-only.
+- `AgentBridge` in `@conciv/protocol`: event `call {requestId, tabId, request}`; methods `result {requestId, outcome}`,
+  `allow {requestId, action}` (section 6), `changed {tabId, change, callId?}`, and `cancel` from the engine as an event
+  `cancel {requestId, tabId}`. Every input zod-parsed at the edge.
+- Session: a tool call's session is the one the caller sends (`x-conciv-session`, read per call,
+  `engine/api/rpc/mount.ts:172-193`, `router.ts:465`). For Claude in the chat and the CLI that is the widget's
+  session. An outside agent over MCP or the hub that sends no session gets a session of its own
+  (`mcp.ts:446-449`), which no widget shows: decided in "Decided" below.
+- The four tools are declared once in the engine's tool registry, by an internal plugin in `backend-defaults`
+  (`core/tool/plugin/agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
+  is the only place agents look tools up, and a tool there reaches chat, MCP, the hub and the CLI with no more code:
+  `conciv tools agent act --steps '[...]'` (the CLI groups by the prefix before `_`). Their input schemas and
+  descriptions are ui-sdk's `agentTools` (`agent.ts` L3973-4020), verbatim; `agent_history` is ours (entries, seek,
+  undo by source).
 - `act` input is ui-sdk's: `{steps: [{ref, action, args}]}`; the result is ui-sdk's `{ok, error?, steps, open?,
-  appeared, values}`, with its refusal messages.
-- Targeting: the tool's session picks the widget showing that session; a `tabId` like the page tools' picks among
-  several. A call no widget answers fails with a message that says no widget shows that session.
-- `subscribe` runs the other way: the widget sends each settled change to the engine, which puts it into the chat
-  session through the session inbox (`session.synthetic`, #1145), so the agent hears "the user set Region to Europe"
-  on its next turn. A change an `act` call made carries that call's session, and is not put back into that same
-  session: the agent that made it already has it in its `act` result. A person's, the app's (`programmatic`) and
-  another caller's changes are put in.
+  appeared, values}`, with its refusal messages. A session with no widget fails with
+  `No conciv widget shows this session. Open the widget on this session, then call again.`
+- Changes into the chat: the widget sends each settled change with `changed`; the engine puts it into the session the
+  tab belongs to with `Session.Service.synthetic` (`engine/runtime/plugin-sessions.ts:167`) as
+  `{delivery: 'queue', resume: false}`, so it waits for the agent's next turn and never starts one
+  (`core/session/synthetic.ts:26-49` defaults to `steer` and wakes the session). Changes that arrive together are
+  merged into one message. A change stamped with an `act` call's `callId` is not put into that call's own session: the
+  agent that made it has it in its `act` result. A person's, the app's (`programmatic`) and another caller's changes
+  are put in.
 
 ### 6. Permissions (ui-sdk `connect-an-agent/permissions.mdx`, in this PR)
 
 - `allow(step, {signal})` is asked before each resolved action, with ui-sdk's `AgentAction`
   (`{ref, component, label?, action, args, confirm?}`), after an item's label is resolved to its value; a list that
-  must open to resolve a label is asked first with the label (`agent.ts` L2411-2440, verbatim). Ours: the widget's
-  `allow` asks the engine's permission service (`ctx.permission.assert`), which shows the existing permission card;
-  asked per step, ui-sdk's 5-minute `timeout` and abort `signal` hold, and the card goes when the signal aborts.
+  must open to resolve a label is asked first with the label (`agent.ts` L2411-2440, verbatim). The engine's
+  permission service exists only in the engine (`backend-app-api/src/core/permission.ts:114, 264-288`), so the
+  widget's `allow` calls `AgentBridge.allow`, and the engine runs
+  `assert({sessionId: <the pending call's session>, action: 'agent.act', resources: [label ?? ref], metadata: {confirm}, ...})`
+  inside the permission cards' settling scope (`engine/runtime/permission-cards.ts:214`), so the card goes when the
+  ask ends; `Effect.timeout` of ui-sdk's 5 minutes; the widget's abort `signal` sends `cancel`.
+- Default rule: with no rule, the permission service asks (`evaluate` returns `ask`), which would put a card on every
+  step. ui-sdk's default without `allow` is that every action runs except marked ones; ours ships the same as a
+  default `allow` rule for `agent.act`. A step under `data-agent-confirm` always asks: `fallback: 'ask'` and no
+  `save`, so an earlier "always allow" never answers it.
+- The card's title is built from `action + resources` and its body from `metadata`
+  (`engine/runtime/permission-cards.ts:158-177`); a confirm step's title is the confirm sentence, so the person reads
+  "Charges $20 to your card for 1,000 credits" as the question.
 - `data-agent-confirm="<sentence>"` on any element marks everything inside it as needing the person: the snapshot
   carries `confirm`, the card shows the sentence (several marks joined by semicolons), and without an answer the step
   fails with ui-sdk's `Needs a person: "...". Ask them to ... themselves.`; a no fails with
@@ -324,15 +364,17 @@ input) through the registry's plain-element path (decided: in from day one).
   `@zag-js/<component>` as direct `ui-kit-system` dependencies at Ark 5.40's versions.
 - `defineAgent` takes zag's `connect`; `useAgent({agent, props})` starts the machine, builds the api, tags agent calls
   and registers; one object argument everywhere.
-- Every tool call carries a session: `registry.invoke` reads it from the connection (`context.session.id`,
-  `engine/api/rpc/router.ts:465`); the call goes to the widget showing that session. A call that reaches no widget
-  showing it is a bug, reported as an error.
+- Every tool call carries a session: `registry.invoke` reads it per call from the `x-conciv-session` header
+  (`engine/api/rpc/mount.ts:172-193`, `router.ts:465`); the call goes to the widget whose browser tab belongs to that
+  session (section 5). A call that reaches no widget showing it fails with its error.
 - Cancel: kit change callbacks gain ui-sdk's `{reason, source, cancel}` (section 2).
 - `conciv/no-of-suffix` is exempted for `packages/ui-kit-system/src/agent/`.
-- Plain kit `Button`s and inputs are in the registry from day one ("press Save" needs them).
+- Plain kit `Button`s and inputs are in the registry from day one ("press Save" needs them), through
+  `useElementAgent` (section 1).
 - An agent's step never takes focus from the chat composer (section 2).
 - Source: ui-sdk's input tracking, ported (section 2); exact, not guessed.
-- Asking the person: the existing approval card, asked per step through the engine's permission service (section 6).
+- Asking the person: the existing approval card, through the engine's permission service, with a default allow rule
+  for `agent.act` so only `data-agent-confirm` steps (or a rule the person adds) ask (section 6).
 - Changes reach the chat agent's next turn through the session inbox, except changes the agent made itself: a
   person's, the app's and another agent's (an outside agent over MCP, the hub or the CLI) are told; each `act` call
   tags its changes with its caller's session, so its own are not echoed back (section 5).

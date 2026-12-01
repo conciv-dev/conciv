@@ -151,7 +151,8 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 **Files:**
 
-- Create: `packages/ui-kit-system/src/agent/define-agent.ts`, `packages/ui-kit-system/src/agent/agent-context.tsx`
+- Create: `packages/ui-kit-system/src/agent/define-agent.ts`, `packages/ui-kit-system/src/agent/held-machine.ts`,
+  `packages/ui-kit-system/src/agent/agent-context.tsx`
 - Modify: `packages/ui-kit-system/src/select.tsx` (own the machine: `useAgent` + `Ark.RootProvider`),
   `packages/ui-kit-system/package.json` (`@zag-js/select`), `packages/ui-kit-system/src/ui-kit-system.tsx` (exports)
 - Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`
@@ -163,18 +164,24 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Produces:
   - `defineAgent<Schema extends MachineSchema, Api>(definition: AgentDefinition & {machine: Machine<Schema>; connect: (service: Service<Schema>, normalize: NormalizeProps<PropTypes>) => Api; actions: readonly MethodName<Api>[]}) -> Agent<Schema, Api>`,
     `type MethodName<Api> = {[Key in keyof Api]: Api[Key] extends (...args: never[]) => unknown ? Key : never}[keyof Api] & string`.
-    `Agent` holds the wrapped machine: its `context` passes a wrapped `bindable` that, for keys in `controlled`
-    (default `['open', 'value', 'checked']`), calls the component's change callback with
-    `{reason, source, cancel}` before zag's `set`, skips `set` when canceled (registry `cancel`), else reports
-    `change` with next and previous; `open` (machine state) is reported from a wrapped `onOpenChange`; `commits` keys
-    settle from `on<Key>ChangeEnd`.
+    plus `props: readonly string[]` (zag's own `select.props`, for splitting machine props). `Agent` holds the
+    machine with its focus `implementations.actions` and `implementations.effects` wrapped: skipped for a transition
+    whose event carries the agent's stamp (spec section 2, Focus).
+  - `held-machine.ts`: `HeldState`, `createHeldState({keys, initial})`, `transitionHeld(state, event)`; events
+    `requested {key, value, zagDetails, source, callId?}`, `canceled {key}`, `propChanged {key, value}`; effects
+    `callApp {key, zagDetails, details}` and `report {key, value, previous, details: {reason, source, callId?}}`, the
+    latter only when the rendered value changed.
   - `useAgent<Schema, Api>(input: {agent: Agent<Schema, Api>; props: Partial<Schema['props']>}) -> Accessor<Api>`:
     id from `createUniqueId()`, `dir` from Ark's `useLocaleContext`, `getRootNode` from `useEnvironmentContext`,
     field ids/flags from `useFieldContext` (as Ark's `useX`, `@ark-ui/solid` `dist/chunk/FG6NPOM6.js:59, 199-201`);
-    `useMachine`; the api built once with `connect` over the service whose `send` adds `source: 'agent'` while
-    `acting` (a per-instance flag the agent sets synchronously around the method call); registers
-    `{instance, definition}` with the registry from context and unregisters on `onCleanup`; with no registry, only
-    the machine and api. Agent-caused transitions skip the machine's initial-focus actions (spec section 2, Focus).
+    machine props split by `agent.props`; every `controlled` key (default `['open', 'value', 'checked']`, those the
+    machine has) passed as a controlled prop from the held machine with `useAgent`'s own `on<Key>Change` (zag's
+    controlled path: a request only calls the callback); `useMachine`; the api is
+    `createMemo(() => agent.connect(service, normalizeProps))` over the service whose `send` stamps
+    `{source: 'agent', callId}` while the agent runs one of this component's actions and queues a microtask after
+    zag's to end that window; registers `{instance, definition}` with the registry from context and unregisters on
+    `onCleanup`; with no registry, only the machine, held state and api. The app's own controlled prop, when it passes
+    one, feeds `propChanged` (observed without a raw `createEffect`).
   - `AgentRegistryProvider(props: ParentProps<{registry: Registry}>)`, `AgentOwnerScope(props: ParentProps<{owner: string}>)`,
     `useAgentRegistry() -> Registry | undefined`.
   - Kit change callbacks gain ui-sdk's second argument: `onValueChange(details, {reason, source, cancel})` etc.
@@ -188,7 +195,10 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
     (fields matched with `expect.objectContaining`);
   - a `Select` whose `onValueChange` calls `details.cancel()` when `value[0] === 'na'`: the person picks
     "North America" and the trigger still shows "Europe"; no `value` change is observed;
-  - outside a provider the same select renders and changes with no error.
+  - outside a provider the same select renders and changes with no error;
+  - a select controlled by its parent (`value` signal in the test host): the parent sets `['na']` from code and the
+    registry hears `{key: 'value', value: ['na'], previous: ['eu'], source: 'programmatic'}`; a parent that refuses
+    (does not move its prop) on the person's pick produces no `value` change.
 - [ ] **Step 2:** Run `pnpm vitest run test/e2e/agent.e2e.test.tsx`. Expected: FAIL.
 - [ ] **Step 3:** Implement `define-agent.ts`, `agent-context.tsx`, move `select.tsx` to `useAgent` +
       `Ark.RootProvider` (parts unchanged), add `@zag-js/select@1.47.0`.
@@ -247,7 +257,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 **Interfaces:**
 
 - Consumes: Task 4 (`createAgent` result and its guarded act on the owner).
-- Produces: `createHistory(agent, options?: HistoryOptions)` ui-sdk's (`history.ts:127`), returning
+- Produces: `createHistory(input: {agent} & HistoryOptions)` (ui-sdk's, one object) (`history.ts:127`), returning
   `{entries(), position(), subscribe(fn), seek(to), undoSource(source), clear(), destroy()}`; `describeEntry`;
   `HistoryEntry`, `HistoryOptions`; `stageChanges(agent, changes)` and `StagedChange`. State `entries`, `position`,
   `count`, `restoring` in `history-machine.ts`.
@@ -269,13 +279,20 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   `anchored-listbox.tsx`, `tabs.tsx`, `dialog.tsx`, `popover.tsx`, `hover-card.tsx`, `menu.tsx`, `checkbox.tsx`,
   `switch.tsx`, `radio-cards.tsx`, `segment-group.tsx`, `slider.tsx`, `number-input.tsx`, `password-input.tsx`,
   `pin-input.tsx`, `tags-input.tsx`, `editable.tsx`, `color-picker.tsx`, `collapsible.tsx`, `splitter.tsx`;
-  `button.tsx`, `text-field.tsx` (registered as plain elements: ui-sdk's built-in `press` and input `setValue`)
+  `button.tsx`, `text-field.tsx` (through `useElementAgent`, below); also the five already on `RootProvider`
+  (color-picker, pin-input, tooltip, anchored-listbox, virtual-json-tree) leave Ark's `useX` hooks: about 26 in all
 - Modify: `packages/ui-kit-system/package.json` (each `@zag-js/<component>@1.47.0`)
 - Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx` (new `describe`s)
 
 **Interfaces:**
 
 - Consumes: Tasks 3-4.
+- Produces `useElementAgent(input: {kind: 'button' | 'input'; element: () => HTMLElement | undefined; actions: readonly ('press' | 'setValue' | 'clear')[]}) -> void`
+  in `define-agent.ts`: registers a plain element with `get()` (`value`, `disabled`), an api (`press` clicks;
+  `setValue`/`clear` set the input and dispatch `input`, as ui-sdk's `components/input/input.ts`), its one part, and
+  change reports from its `input` event.
+- Commit callbacks per component: `onValueChangeEnd` (slider, color-picker), `onValueCommit` (number-input); the
+  builder confirms each in its `*.machine.mjs` and lists them in the commit message with the action table.
 - Actions per component: the zag api methods that match ui-sdk's agent key for the same component
   (`components/<name>/<name>.ts` in ui-sdk, the `agent:` key), renamed to zag's method names; `reveals: true` for
   tabs and collapsible; `secret: true` for password-input and pin-input; `closed: true` where ui-sdk sets it. The
@@ -311,11 +328,11 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 **Interfaces:**
 
-- Produces `AgentBridge = defineRpc({id: 'conciv.agent', methods: {result: {input: {requestId, outcome}}, ask: {input: {sessionId, requestId, action: AgentActionSchema}, output: z.boolean()}, changed: {input: {sessionId, change: ObservedChangeSchema, caller: z.string().optional()}}, shown: {input: {sessionId: SessionId.nullable()}}}, events: {call: {schema: {requestId, sessionId, request: AgentRequestSchema}}}})`
-  with `AgentRequestSchema = discriminatedUnion('type', [snapshot, act {steps}, query {...}, history {op: 'entries' | 'seek' | 'undoSource' | 'clear', ...}])`,
+- Produces `AgentBridge = defineRpc({id: 'conciv.agent', methods: {result: {input: {requestId, outcome: AgentOutcomeSchema}}, allow: {input: {requestId, action: AgentActionSchema}, output: z.boolean()}, changed: {input: {tabId: BrowserTabId, change: ObservedChangeSchema, callId: z.string().optional()}}}, events: {call: {schema: {requestId, tabId: BrowserTabId, request: AgentRequestSchema}}, cancel: {schema: {requestId, tabId: BrowserTabId}}}})`
+  with `AgentRequestSchema = discriminatedUnion('type', [snapshot, act {steps, callId}, query {...}, history {op: 'entries' | 'seek' | 'undoSource' | 'clear', ...}])`,
   `AgentOutcomeSchema` (`success {value: z.json()}` | `failure {message}`), zod schemas for ui-sdk's `AgentStep`
-  (`{ref: string, action: string, args?: unknown[]}`, strict), `AgentAction`, `ObservedChange`. Pattern:
-  `protocol/src/simulation.ts:508` `WidgetDrive`.
+  (`{ref: string, action: string, args?: unknown[]}`, strict), `AgentAction`, `ObservedChange`. `BrowserTabId` is
+  the tab id the shell registers with the engine's `Tab.Service`.
 
 - [ ] **Step 1: Write the failing test**: `AgentRequestSchema` parses `{type: 'act', steps: [{ref: 'Region', action: 'setValue', args: ['eu']}]}`;
       refuses a step with a `value` key; `ObservedChangeSchema` parses ui-sdk's change shape.
@@ -336,18 +353,19 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Consumes: Tasks 3-5 (`createRegistry`, `createAgent`, `createHistory`, `AgentRegistryProvider`,
   `AgentOwnerScope`), Task 7 (`AgentBridge`).
 - Produces `AgentBridgeHost(props: ParentProps)`: per widget mount, creates registry, agent (with `allow` calling
-  `client.rpc(AgentBridge).ask`), history, and `createModality` on the widget root; subscribes to `call` events for
-  its shown session (pattern `frontend-defaults/src/drive/drive.ts`), answers with `result`; reports `shown` when the
-  pane's session changes; sends each settled change with `changed` (the caller set when the change came from an
-  `act` it is answering); logs with evlog (`action: 'agent'`): each act (steps, refs, ok or failed step + message),
+  `client.rpc(AgentBridge).allow`, and the abort `signal` leaving the call), history, and `createModality` on the
+  widget root; subscribes to `call` and `cancel` events and answers only those whose `tabId` is the widget's own
+  `browserTab.id` (the tab the shell registers through `openBrowserTab`, `runtime/plugin/host-apis.tsx:579-592`),
+  with `result`; a `cancel` aborts that call's signal; sends each settled change with `changed` and the stamped
+  `callId` when an `act` made it; logs with evlog (`action: 'agent'`): each act (steps, refs, ok or failed step + message),
   query (input, match count), change (ref, component, label, key, source, reason, redacted value), history op.
   Mounted always, not as a dev entry.
 
 - [ ] **Step 1: Write the failing test** `describe('the widget answers agent calls for its session')` with
       `renderTestApp({engine})` over the fake engine extended for `AgentBridge` (extend `@internal/test-utils`'s fake
       engine to emit `call` and record `result`/`changed`, matching the real engine): the fake emits
-      `{type: 'snapshot'}` for the shown session and receives a success whose value lists the composer's model select;
-      a `call` for another session gets no answer; a person's change in the settings select reaches `changed` with no
+      `{type: 'snapshot'}` for the widget's tab and receives a success whose value lists the composer's model select;
+      a `call` for another tab gets no answer; a person's change in the settings select reaches `changed` with no
       caller.
 - [ ] **Step 2:** Run `pnpm vitest run test/e2e/agent.e2e.test.tsx` in `packages/frontend-defaults`. Expected: FAIL.
 - [ ] **Step 3:** Implement.
@@ -367,16 +385,21 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Consumes: Task 7 (`AgentBridge`), Task 8 (the widget side).
 - Produces `Plugin = {id: 'conciv.tool.agent', effect(ctx)}` (pattern `core/tool/plugin/server.ts`):
-  - `ctx.rpc.register(AgentBridge, {result, ask, changed, shown})`: keeps which widget connection shows which
-    session (from `shown`); `ask` runs `ctx.permission.assert({action: 'agent_act', resources: [label ?? ref], fallback: 'ask', ...Permission.invocation(...)})`
-    with the step's `confirm` sentence in the card and answers true/false; `changed` puts
-    `the user set <label> to <value>` (ui-sdk's `describeEntry` wording for the source) into the session with
-    `ctx.session.synthetic` unless `caller` is that session.
-  - `ctx.tool.transform`: `editor.namespace({name: 'agent', description})`; `editor.add` `snapshot`, `act`, `query`
-    with ui-sdk's `agentTools` input schemas and descriptions (as Effect `Schema`), and `history`; each `execute`
-    emits `call` for `context.sessionId`, awaits the matching `result` (`Deferred`, released on scope end), and
-    returns the value or a tool error; no widget showing the session fails with
+  - `ctx.rpc.register(AgentBridge, {result, allow, changed})`. Each tool `execute` picks the widget's tab with
+    `ctx.browserTabs.list(context.sessionId)`, emits `call {requestId, tabId, request}`, and races the `result`
+    (`Deferred`) against the tab leaving and a timeout, emitting `cancel` on either (the shape of the page plugin's
+    `exchange`, `plugins/page/src/connection.ts:262-287`); no tab for the session fails with
     `No conciv widget shows this session. Open the widget on this session, then call again.`
+  - `allow` runs `Permission.Service.assert({sessionId: <the pending call's session>, action: 'agent.act', resources: [label ?? ref], metadata: {confirm}, ...})`
+    inside the permission cards' settling scope (`engine/runtime/permission-cards.ts:214`), `Effect.timeout` 5
+    minutes; a `confirm` step uses `fallback: 'ask'` and no `save`, and its card title is the confirm sentence
+    (`permission-cards.ts:158-177`). A default allow rule for `agent.act` ships with the engine's default permissions,
+    so unmarked steps run without a card, as ui-sdk's default.
+  - `changed` puts ui-sdk's `describeEntry` wording into the tab's session with `Session.Service.synthetic`
+    (`engine/runtime/plugin-sessions.ts:167`) as `{delivery: 'queue', resume: false}`, merging changes that arrive in
+    one burst into one message, and skips a change whose `callId` belongs to a call from that same session.
+  - `ctx.tool.transform`: `editor.namespace({name: 'agent', description})`; `editor.add` `snapshot`, `act`, `query`
+    with ui-sdk's `agentTools` input schemas and descriptions (as Effect `Schema`), and `history`.
   - Logs through the Effect logger: tool, session, duration, ok.
 
 - [ ] **Step 1: Write the failing tests**:
@@ -385,8 +408,9 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   - frontend-defaults `describe('an agent acts on the widget through the engine')`: real engine from
     `createEngine` in browser mode, `renderTestApp({engine})`; `concivToolCall('agent_act', {steps: [{ref: '<the model select label>', action: 'setValue', args: ['<a model label>']}]})`
     returns `ok: true` and the composer shows the model; a second widget on another session is untouched
-    (Review Focus 3); a step on a `data-agent-confirm` button shows the approval card and a denial returns
-    `The person said no to "<sentence>".`
+    (Review Focus 3); a step on a `data-agent-confirm` button shows the approval card titled with the sentence and a
+    denial returns `The person said no to "<sentence>".`; an unmarked step shows no card; a person's change reaches
+    the session inbox as one queued message and starts no turn; the agent's own `act` change does not.
 - [ ] **Step 2:** Run both files. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run both files. Expected: PASS. Check `conciv tools agent --help` lists the four commands against a
