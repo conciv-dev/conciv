@@ -35,7 +35,7 @@ export default defineConfig(({mode}) => ({
     sourceAnnotations(import.meta.dirname),
     dropOnnxRuntimeWasmFromServerBundle(),
     mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr'}}),
-    mdx(),
+    mdx(undefined, {updateViteConfig: false}),
     tailwindcss(),
     tanstackStart({
       prerender: {
