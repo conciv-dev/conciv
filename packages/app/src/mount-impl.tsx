@@ -172,11 +172,11 @@ export function mountImpl(
 ): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
+  const ref = init.engine === undefined ? undefined : OpaqueEngineRef.toInternal(init.engine)
   const host = document.createElement('div')
   host.setAttribute('data-conciv-root', '')
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const ref = init.engine === undefined ? undefined : OpaqueEngineRef.toInternal(init.engine)
   const {engine, browser} = mountedEngine(init, ref)
   const servers = untrack(engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
