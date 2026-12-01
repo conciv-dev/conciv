@@ -19,7 +19,7 @@ export function buildDocsHead({splat, page}: DocsHeadInput) {
   const url = docsPageUrl(splat)
   const docsRoot = {name: 'Docs', url: docsPageUrl(undefined)}
   const trail = (page?.breadcrumb ?? []).map((item) => ({name: item.name, url: `${SITE}${item.url}`}))
-  const breadcrumb = trail[0]?.url === docsRoot.url ? trail : [docsRoot, ...trail]
+  const breadcrumb = [docsRoot, ...trail.filter((item) => item.url !== docsRoot.url)]
 
   return {
     meta: seo({title, description, image: ogImage}),
