@@ -71,9 +71,14 @@ export function DocsHeaderNav() {
   const router = useRouter()
   const {pathname} = useLocation()
   const active =
-    [plugins, comparison].find((link) =>
-      isLinkItemActive({text: '', url: router.buildLocation(link).href, active: 'nested-url'}, pathname),
-    ) ?? docs
+    sections
+      .slice(1)
+      .find((section) =>
+        isLinkItemActive(
+          {text: section.text, url: router.buildLocation(section.link).href, active: 'nested-url'},
+          pathname,
+        ),
+      )?.link ?? docs
 
   return (
     <nav aria-label="Docs sections" className="flex items-center gap-6 ps-8 max-lg:hidden">
