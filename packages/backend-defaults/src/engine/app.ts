@@ -121,7 +121,14 @@ import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
 import * as LogLevel from '../util/observability/log-level.js'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
-import {cancelCodeModeJobs, runCodeModeJob, type CodeModeJob} from '../code-mode-job.js'
+import {
+  cancelCodeModeJobs,
+  runCodeModeJob,
+  waitSessionJobs,
+  WAIT_JOBS_MS,
+  type CodeModeJob,
+  type CodeModeWait,
+} from '../code-mode-job.js'
 
 type ServeBindings = Parameters<ServeFetch>[1]
 
@@ -853,6 +860,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
+  const codeModeWait: CodeModeWait = (sessionID, ids) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -887,6 +896,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       tracer,
       ids: opts.ids,
       codeModeJob,
+      codeModeWait,
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(
@@ -963,6 +973,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
     ids: opts.ids,
     codeModeJob,
+    codeModeWait,
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,

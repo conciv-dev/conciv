@@ -4,42 +4,7 @@ import {Effect} from 'effect'
 import type {contract} from '@conciv/protocol'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {os, type EngineRpcContext} from './mount.js'
-
-const RESTARTED = 'Interrupted by server restart.'
-
-type Waited = {id: string; status: Job.Status; output?: string; error?: string}
-
-function readWaited(info: Job.Info): Waited {
-  return {
-    id: info.id,
-    status: info.status,
-    ...(info.output === undefined ? {} : {output: info.output}),
-    ...(info.error === undefined ? {} : {error: info.error}),
-  }
-}
-
-const waitOne = Effect.fn('JobsRpc.wait')(function* (jobs: Job.Interface, id: string, waitMs: number) {
-  const live = yield* jobs.get(id)
-  if (live !== undefined) {
-    const {info} = yield* jobs.wait({id, timeout: waitMs})
-    if (info === undefined) return []
-    if (info.status !== 'running' && info.notificationID !== undefined)
-      yield* jobs.completeBackground(info.notificationID)
-    return [readWaited(info)]
-  }
-  const row = (yield* jobs.pendingBackground).find((background) => background.id === id)
-  if (row === undefined) return []
-  yield* jobs.completeBackground(row.notificationID)
-  if (row.status === 'running') return [{id, status: 'cancelled' as const, error: RESTARTED}]
-  return [
-    {
-      id,
-      status: row.status,
-      ...(row.output === undefined ? {} : {output: row.output}),
-      ...(row.error === undefined ? {} : {error: row.error}),
-    },
-  ]
-})
+import {waitJob} from '../../../code-mode-job.js'
 
 export const listJobs = Effect.fn('JobsRpc.list')(function* (
   sessionId: string,
@@ -60,7 +25,7 @@ export const listJobs = Effect.fn('JobsRpc.list')(function* (
 
 export const waitJobs = Effect.fn('JobsRpc.waitAll')(function* (ids: readonly string[], waitMs: number) {
   const jobs = yield* Job.Service
-  const waited = yield* Effect.forEach(ids, (id) => waitOne(jobs, id, waitMs), {concurrency: 'unbounded'})
+  const waited = yield* Effect.forEach(ids, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
   return waited.flat()
 })
 

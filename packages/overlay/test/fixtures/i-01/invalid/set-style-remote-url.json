@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "id": "sty",
+      "kind": "setStyle",
+      "target": {
+        "css": "a"
+      },
+      "props": {
+        "background": "url(https://evil.example/p.png)"
+      }
+    }
+  ]
+}

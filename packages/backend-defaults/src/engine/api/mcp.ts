@@ -36,7 +36,16 @@ import {createMCPServer} from '../../ai.js'
 import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
-import {handedOffText, type CodeModeJob} from '../../code-mode-job.js'
+import {
+  handedOffReply,
+  handedOffText,
+  waitedReply,
+  WaitJobsInputSchema,
+  WAIT_JOBS_DESCRIPTION,
+  WAIT_JOBS_TOOL_NAME,
+  type CodeModeJob,
+  type CodeModeWait,
+} from '../../code-mode-job.js'
 import {
   EXECUTE_TOOL_NAME,
   ExecuteInputSchema,
@@ -222,6 +231,7 @@ type McpDeps = {
   runtime: EngineRuntime
   ids: Maker
   codeModeJob: CodeModeJob
+  codeModeWait: CodeModeWait
 }
 
 type HubVars = {tools: HubTools; engine: (headers: Record<string, string>, origin: string) => HubEngine}
@@ -321,9 +331,9 @@ export async function openCodeSession(
           const reply = codeExecuteReply(done)
           return {text: hub ? safeStringify(reply) : replyText(reply), failed: !done.ok}
         },
-        handedOff: (id, origin) => ({
+        handedOff: (id) => ({
           ok: true,
-          result: handedOffText(id, origin),
+          result: hub ? handedOffText(id) : handedOffReply(id),
           logs: [],
           calls: [caller.trace.callId],
         }),
@@ -417,7 +427,22 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
             }),
           ),
         ]
-  return [...discoverTools, ...directTools, ...executeTools]
+  const waitTools =
+    sandbox === null
+      ? []
+      : [
+          defineTool({
+            name: WAIT_JOBS_TOOL_NAME,
+            description: WAIT_JOBS_DESCRIPTION,
+            inputSchema: WaitJobsInputSchema,
+          }).server(
+            gated(admit, async (args) => {
+              const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, args.jobs)))
+              return {content: [{type: 'text', text: safeStringify(waited)}]}
+            }),
+          ),
+        ]
+  return [...discoverTools, ...directTools, ...executeTools, ...waitTools]
 }
 
 const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {

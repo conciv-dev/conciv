@@ -1,0 +1,28 @@
+<script>
+  ;(function () {
+    var frames = []
+    var started = performance.now()
+    window.__frames = frames
+    window.__done = false
+    function sample() {
+      var probe = document.querySelector('[data-probe]')
+      if (probe) {
+        var style = getComputedStyle(probe)
+        frames.push({
+          at: Math.round(performance.now() - started),
+          color: style.color,
+          visibility: style.visibility,
+          opacity: getComputedStyle(document.documentElement).opacity,
+          text: probe.textContent,
+        })
+      }
+      if (!window.__done) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+    addEventListener('load', function () {
+      setTimeout(function () {
+        window.__done = true
+      }, 400)
+    })
+  })()
+</script>
