@@ -245,35 +245,6 @@ const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
 
 const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
-const WORKER_URL_CALL = /new\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(/
-const RELATIVE_WORKER_URL =
-  /new\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g
-
-export function serveReferencedWorkers(): Plugin {
-  const state: {allow: string[]} = {allow: []}
-  return {
-    name: 'conciv:referenced-workers',
-    apply: 'serve',
-    enforce: 'pre',
-    configResolved(config) {
-      state.allow = config.server.fs.allow
-    },
-    transform: {
-      filter: {code: WORKER_URL_CALL},
-      handler(code, id) {
-        const file = id.split('?')[0] ?? id
-        if (!isAbsolute(file)) return null
-        for (const [, , specifier] of code.matchAll(RELATIVE_WORKER_URL)) {
-          if (specifier === undefined) continue
-          const worker = resolve(dirname(file), specifier)
-          if (!state.allow.includes(worker)) state.allow.push(worker)
-        }
-        return null
-      },
-    },
-  }
-}
-
 async function readMountChunk(embedEntry: string): Promise<string[]> {
   try {
     const chunk = /import\(\s*["']\.\/(mount-impl-[\w-]+\.js)["']\s*\)/.exec(await readFile(embedEntry, 'utf8'))?.[1]
