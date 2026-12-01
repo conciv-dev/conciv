@@ -402,6 +402,23 @@
         ],
         "maxCognitive": 24,
         "reason": "resolve and the oxc visitors walk the source in one pass each, as the whiteboard anchors were first written"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/registry.ts"],
+        "functions": ["labelOf"],
+        "maxCyclomatic": 26,
+        "maxCognitive": 21,
+        "maxCrap": 172,
+        "maxUnitSize": 66,
+        "reason": "ported from ui-sdk packages/core/src/page/observe/registry.ts: labelOf keeps the source's shape; maintainer ruling 2026-12-01"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/support.ts"],
+        "functions": ["inDocumentOrder"],
+        "maxCyclomatic": 25,
+        "maxCognitive": 43,
+        "maxUnitSize": 59,
+        "reason": "ported from ui-sdk packages/core/src/foundation/kernel/order.ts: inDocumentOrder keeps the source's shape; maintainer ruling 2026-12-01"
       }
     ]
   },
