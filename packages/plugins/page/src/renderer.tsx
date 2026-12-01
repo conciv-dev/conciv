@@ -62,6 +62,7 @@ export default Plugin.define({
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
       toast: (title, variant) => void ctx.toast.show({title, variant}),
+      root: () => PageOptionsSchema.parse(ctx.options).root,
     })
     const {runtime, scope} = createScopedRuntime(Layer.empty)
     const simulator = runtime.runSync(

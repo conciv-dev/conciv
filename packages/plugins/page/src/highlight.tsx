@@ -1,4 +1,4 @@
-import {Effect} from 'effect'
+import {Effect, Exit} from 'effect'
 import {Show, createMemo, onCleanup, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -10,10 +10,13 @@ import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
+import {frameDocument, toTop} from './cursors.js'
+import {isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
   toast: (title: string, variant: 'success' | 'error') => void
+  root: () => string | undefined
 }
 
 type Hovered = {rect: DOMRect; tag: string; file: string | null; host: Element}
@@ -35,17 +38,40 @@ const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (t
   failed: {variant: 'error', label: () => 'Couldn’t open'},
 }
 
-function elementAt(x: number, y: number): Element | null {
-  return document.elementsFromPoint(x, y).find((element) => !element.closest(CONCIV_UI_SELECTOR)) ?? null
+function elementAt(root: PageRoot, x: number, y: number): Element | null {
+  return (
+    root.document
+      .elementsFromPoint(x, y)
+      .find((element) => !element.closest(CONCIV_UI_SELECTOR) && root.scope.contains(element)) ?? null
+  )
+}
+
+function topRect(root: PageRoot, element: Element): DOMRect {
+  const local = element.getBoundingClientRect()
+  const {point} = toTop({doc: root.document, point: {x: local.left, y: local.top}})
+  return new DOMRect(point.x, point.y, local.width, local.height)
+}
+
+function focusedIn(doc: Document): Element | null {
+  const active = doc.activeElement
+  const inner = active === null ? null : frameDocument(active)
+  return inner === null ? active : focusedIn(inner)
 }
 
 const isEditing = (): boolean => {
-  const element = document.activeElement
-  if (!(element instanceof HTMLElement)) return false
+  const element = focusedIn(document)
+  if (element === null || !isHtml(element)) return false
   return element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA'
 }
 
-function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX.Element {
+function readRoot(selector: string | undefined): PageRoot | undefined {
+  const exit = Effect.runSyncExit(Effect.try({try: () => resolvePageRoot(selector), catch: (error) => error}))
+  return Exit.isSuccess(exit) ? exit.value : undefined
+}
+
+type InspectorProps = Omit<HighlightOptions, 'root'> & {root: PageRoot; onExit: () => void}
+
+function HighlightInspector(props: InspectorProps): JSX.Element {
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
@@ -53,11 +79,11 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const resolve = (x: number, y: number) => {
     last.x = x
     last.y = y
-    const element = elementAt(x, y)
+    const element = elementAt(props.root, x, y)
     const target = element?.closest(SRC_SELECTOR) ?? element
     if (!target) return setState('hovered', null)
     const {file} = describe(target)
-    setState('hovered', {rect: target.getBoundingClientRect(), tag: target.tagName.toLowerCase(), file, host: target})
+    setState('hovered', {rect: topRect(props.root, target), tag: target.tagName.toLowerCase(), file, host: target})
   }
 
   const open = async (event: MouseEvent) => {
@@ -77,18 +103,21 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     frame.id = requestAnimationFrame(() => resolve(last.x, last.y))
   }
 
-  makeEventListener(window, 'pointermove', (event) => resolve(event.clientX, event.clientY), true)
-  makeEventListener(window, 'click', (event) => void open(event), true)
-  makeEventListener(
-    window,
-    'keydown',
-    (event) => {
-      if (event.key === 'Escape') props.onExit()
-    },
-    true,
-  )
-  makeEventListener(window, 'scroll', reposition, true)
-  makeEventListener(window, 'resize', reposition)
+  const view = untrack(() => props.root.window)
+  makeEventListener(view, 'pointermove', (event) => resolve(event.clientX, event.clientY), true)
+  makeEventListener(view, 'click', (event) => void open(event), true)
+  for (const focused of new Set([window, view])) {
+    makeEventListener(
+      focused,
+      'keydown',
+      (event) => {
+        if (event.key === 'Escape') props.onExit()
+      },
+      true,
+    )
+  }
+  makeEventListener(view, 'scroll', reposition, true)
+  makeEventListener(view, 'resize', reposition)
   onCleanup(() => cancelAnimationFrame(frame.id))
 
   const glide = prefersReducedMotion() ? '' : GLIDE
@@ -153,7 +182,17 @@ export function makeHighlight(options: HighlightOptions): {
 
     return (
       <Show when={state.driven || inspecting()}>
-        <HighlightInspector opener={options.opener} toast={options.toast} onExit={exit} />
+        <Show
+          when={readRoot(options.root())}
+          keyed
+          fallback={
+            <div role="status" class={HINT}>
+              The page root is not on this page
+            </div>
+          }
+        >
+          {(root) => <HighlightInspector opener={options.opener} toast={options.toast} root={root} onExit={exit} />}
+        </Show>
       </Show>
     )
   }

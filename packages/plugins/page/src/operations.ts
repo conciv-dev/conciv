@@ -41,8 +41,9 @@ import {actionable, fill, focusedElement, hover, isDisabled, press, select, setC
 import {Operations, SHORT_MAX, type Action, type File, type Outcome, type PageCommand, type Operation} from './rpc.js'
 import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
-import {isHtml, type Beat, type Simulator} from './simulator.js'
-import {resolvePageRoot, type PageRoot} from './page-root.js'
+import type {Beat, Simulator} from './simulator.js'
+import {frameDocument} from './cursors.js'
+import {elementWindow, isElement, isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
@@ -83,7 +84,7 @@ export type PageOperations = {
 }
 
 function serialize(value: unknown): unknown {
-  if (value instanceof Element) return describeElement(value)
+  if (isElement(value)) return describeElement(value)
   return dehydrate(value)
 }
 
@@ -98,7 +99,7 @@ function waitFor(
     try: () => {
       signal?.throwIfAborted()
       const el = selectDeep(scope, selector)[0]
-      const visible = el instanceof HTMLElement && el.offsetParent !== null
+      const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
       return state === 'visible' ? visible : !visible
     },
     catch: (error) => error,
@@ -116,7 +117,12 @@ function waitFor(
 }
 
 function isField(el: Element): el is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
-  return el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
+  const view = elementWindow(el)
+  return (
+    el instanceof view.HTMLInputElement ||
+    el instanceof view.HTMLSelectElement ||
+    el instanceof view.HTMLTextAreaElement
+  )
 }
 
 function maskedValueAttribute(el: Element, attribute: string): string | null {
@@ -126,7 +132,7 @@ function maskedValueAttribute(el: Element, attribute: string): string | null {
 
 function maskedOuterHtml(root: Element): string {
   const copy = root.cloneNode(true)
-  if (!(copy instanceof Element)) return fail('dom could not copy the element')
+  if (!isElement(copy)) return fail('dom could not copy the element')
   const sensitive = [copy, ...copy.querySelectorAll('[value]')].filter(
     (el) => el.hasAttribute('value') && isSensitiveField(el),
   )
@@ -316,7 +322,7 @@ function evaluate(code: string): unknown {
 
 async function shot(input: {exclude?: string[]}, call: Call): Promise<Answer> {
   call.simulator.touchTask()
-  const {data, ...value} = await screenshot(input, await call.snapdom())
+  const {data, ...value} = await screenshot(input, await call.snapdom(), call.root)
   const file: File = {id: `file_${crypto.randomUUID()}`, name: 'screenshot.webp', mime: 'image/webp', data}
   return result(value, [file])
 }
@@ -481,7 +487,7 @@ function perform(
     case 'submit':
       return touching(call, () => {
         const el = call.target(action)
-        const form = el instanceof HTMLFormElement ? el : el.closest('form')
+        const form = el instanceof elementWindow(el).HTMLFormElement ? el : el.closest('form')
         if (!form) badArgs('no form to submit')
         form.requestSubmit()
         return ok()
@@ -539,7 +545,7 @@ function perform(
     case 'setstyle':
       return touching(call, () => {
         const el = call.target(action)
-        if (!(el instanceof HTMLElement)) badArgs('setstyle target is not an HTMLElement')
+        if (!isHtml(el)) badArgs('setstyle target is not an HTMLElement')
         el.style.setProperty(action.prop, action.value)
         return ok()
       })
@@ -595,7 +601,7 @@ function locatorTarget(locator: Locator, refs: Refs, root: PageRoot): Element | 
   if (locator.selector !== undefined) {
     return selectDeep(root.scope, locator.selector).find((el) => !isOurs(el)) ?? null
   }
-  if (locator.name !== undefined) return notOurs(reactBridge.elementByName(locator.name))
+  if (locator.name !== undefined) return notOurs(reactBridge.elementByName(locator.name, root))
   return null
 }
 
@@ -759,15 +765,16 @@ export function makePageOperations(
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
-  const consoles = new WeakMap<Window & typeof globalThis, ConsoleEntry[]>()
-  const readConsole = (view: Window & typeof globalThis): ConsoleEntry[] => {
-    const known = consoles.get(view)
+  const consoles = new WeakMap<Document, ConsoleEntry[]>()
+  const readConsole = (page: Pick<PageRoot, 'document' | 'window'>): ConsoleEntry[] => {
+    const known = consoles.get(page.document)
     if (known !== undefined) return known
-    const made = Effect.runSync(consoleBuffer(view).pipe(Scope.provide(scope)))
-    consoles.set(view, made)
+    const made = Effect.runSync(consoleBuffer(page.window).pipe(Scope.provide(scope)))
+    consoles.set(page.document, made)
     return made
   }
-  readConsole(window)
+  readConsole({document, window})
+  Effect.runSync(captureFrameConsole(rootSelector(), readConsole).pipe(Scope.provide(scope)))
   const snapshots = makeSnapshotLoader(notify)
   const snapdom = cacheImport(() => import('@zumer/snapdom'))
   void snapshots.warm()
@@ -786,7 +793,7 @@ export function makePageOperations(
       command.agentId,
       refs,
       root,
-      readConsole(root.window),
+      readConsole(root),
       slot,
       command.queued,
       signal,
@@ -921,6 +928,27 @@ function listenWindow<Type extends keyof WindowEventMap>(
   )
 }
 
+const captureFrameConsole = Effect.fnUntraced(function* (
+  selector: string | undefined,
+  readConsole: (page: Pick<PageRoot, 'document' | 'window'>) => ConsoleEntry[],
+) {
+  if (selector === undefined) return
+  const frame = yield* Effect.try({try: () => document.querySelector(selector), catch: () => null}).pipe(
+    Effect.orElseSucceed(() => null),
+  )
+  if (frame === null || frame.localName !== 'iframe') return
+  const capture = () => {
+    const inner = frameDocument(frame)
+    const view = inner?.defaultView
+    if (inner && view) readConsole({document: inner, window: view})
+  }
+  capture()
+  yield* Effect.acquireRelease(
+    Effect.sync(() => frame.addEventListener('load', capture)),
+    () => Effect.sync(() => frame.removeEventListener('load', capture)),
+  )
+})
+
 export const consoleBuffer = Effect.fnUntraced(function* (view: Window & typeof globalThis) {
   const buf: ConsoleEntry[] = []
   const push: Push = (level, args) => {
@@ -930,15 +958,15 @@ export const consoleBuffer = Effect.fnUntraced(function* (view: Window & typeof 
     return text
   }
   yield* Effect.forEach(CONSOLE_LEVELS, (level) => patchConsole(view.console, level, push), {discard: true})
-  yield* listenWindow(view, 'error', (event) => push('uncaught', [thrownText(event.error, event.message)]))
+  yield* listenWindow(view, 'error', (event) => push('uncaught', [thrownText(view, event.error, event.message)]))
   yield* listenWindow(view, 'unhandledrejection', (event) =>
-    push('unhandled', [thrownText(event.reason, String(event.reason))]),
+    push('unhandled', [thrownText(view, event.reason, String(event.reason))]),
   )
   return buf
 })
 
-function thrownText(thrown: unknown, fallback: string): string {
-  if (!(thrown instanceof Error) || thrown.stack === undefined || thrown.stack === '') return fallback
+function thrownText(view: Window & typeof globalThis, thrown: unknown, fallback: string): string {
+  if (!(thrown instanceof view.Error) || thrown.stack === undefined || thrown.stack === '') return fallback
   const message = String(thrown)
   return thrown.stack.startsWith(message) ? thrown.stack : `${message}\n${thrown.stack}`
 }

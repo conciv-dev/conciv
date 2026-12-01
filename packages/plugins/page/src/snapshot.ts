@@ -1,4 +1,5 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import {elementWindow, isHtml} from './page-root.js'
 
 export type Refs = {map: Map<string, WeakRef<Element>>; n: number}
 export type RefAdder = (el: Element) => string
@@ -16,7 +17,7 @@ const CURATED_STYLE = ['display', 'color', 'backgroundColor', 'fontSize', 'paddi
 
 export function describeElement(el: Element): Record<string, unknown> {
   const rect = el.getBoundingClientRect()
-  const style = getComputedStyle(el)
+  const style = elementWindow(el).getComputedStyle(el)
   return {
     tagName: el.tagName.toLowerCase(),
     ...(el.id === '' ? {} : {id: el.id}),
@@ -45,16 +46,20 @@ const ROLE_BY_TAG: Record<string, string> = {
 
 const INPUT_ROLES: Record<string, string> = {checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button'}
 
+function isInput(el: Element): el is HTMLInputElement {
+  return el instanceof elementWindow(el).HTMLInputElement
+}
+
 export function readRole(el: Element): string {
   const explicit = el.getAttribute('role')
   if (explicit) return explicit
-  if (el instanceof HTMLInputElement) return INPUT_ROLES[el.type] ?? 'textbox'
+  if (isInput(el)) return INPUT_ROLES[el.type] ?? 'textbox'
   const tag = el.tagName.toLowerCase()
   return Object.hasOwn(ROLE_BY_TAG, tag) ? (ROLE_BY_TAG[tag] ?? tag) : tag
 }
 
 function labelName(el: Element): string | undefined {
-  const label = el instanceof HTMLInputElement ? el.labels?.[0] : undefined
+  const label = isInput(el) ? el.labels?.[0] : undefined
   return label === undefined ? undefined : (label.textContent ?? '').trim()
 }
 
@@ -68,15 +73,15 @@ export function readAccessibleName(el: Element): string {
 }
 
 const isCheckedInput = (el: Element): boolean =>
-  el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') && el.checked
+  isInput(el) && (el.type === 'checkbox' || el.type === 'radio') && el.checked
 
 export const readCheckedState = (el: Element): boolean | undefined =>
-  el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') ? el.checked : undefined
+  isInput(el) && (el.type === 'checkbox' || el.type === 'radio') ? el.checked : undefined
 
 const isDisabled = (el: Element): boolean => 'disabled' in el && Boolean(el.disabled)
 
 const isHidden = (el: Element): boolean =>
-  el instanceof HTMLElement && el.offsetParent === null && getComputedStyle(el).position !== 'fixed'
+  isHtml(el) && el.offsetParent === null && elementWindow(el).getComputedStyle(el).position !== 'fixed'
 
 function nodeState(el: Element): string[] {
   const state: string[] = []
@@ -105,7 +110,14 @@ export function isSensitiveField(el: Element): boolean {
 }
 
 export function readValue(el: Element): string | undefined {
-  if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement))
+  const view = elementWindow(el)
+  if (
+    !(
+      el instanceof view.HTMLInputElement ||
+      el instanceof view.HTMLSelectElement ||
+      el instanceof view.HTMLTextAreaElement
+    )
+  )
     return undefined
   return isSensitiveField(el) ? MASKED_VALUE : el.value
 }

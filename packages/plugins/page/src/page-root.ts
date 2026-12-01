@@ -23,3 +23,17 @@ export function resolvePageRoot(selector: string | undefined): PageRoot {
   if (element.localName !== 'iframe') return {document, window, scope: element, body: element}
   return frameRoot(element, selector)
 }
+
+const XHTML = 'http://www.w3.org/1999/xhtml'
+
+export function isHtml(element: Element): element is HTMLElement {
+  return element.namespaceURI === XHTML
+}
+
+export function elementWindow(element: Element): Window & typeof globalThis {
+  return element.ownerDocument.defaultView ?? window
+}
+
+export function isElement(node: unknown): node is Element {
+  return typeof node === 'object' && node !== null && 'nodeType' in node && node.nodeType === Node.ELEMENT_NODE
+}

@@ -20,6 +20,7 @@ import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-pl
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {causeFrom, pageErrors} from './errors/errors.js'
+import {isElement, type PageRoot} from './page-root.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
 type Fiber = any
@@ -96,7 +97,7 @@ export async function framesForElement(el: Element, log: BaseContext['log']): Pr
 
 function findHostElement(composite: Fiber): Element | null {
   const host = getNearestHostFiber(composite)
-  return host?.stateNode instanceof Element ? host.stateNode : null
+  return isElement(host?.stateNode) ? host.stateNode : null
 }
 
 function describeOwner(f: Fiber, addRef: RefAdder): Owner {
@@ -328,8 +329,8 @@ function knownRootFibers(): Fiber[] {
 
 const isReactDomKey = (k: string): boolean => k.startsWith('__reactFiber') || k.startsWith('__reactContainer')
 
-function scannedRootFibers(): Fiber[] {
-  for (const el of Array.from(document.querySelectorAll('*'))) {
+function scannedRootFibers(scope: PageRoot['scope']): Fiber[] {
+  for (const el of Array.from(scope.querySelectorAll('*'))) {
     const key = Object.keys(el).find(isReactDomKey)
     if (!key) continue
     const fiber = (el as unknown as Record<string, Fiber>)[key]
@@ -338,9 +339,9 @@ function scannedRootFibers(): Fiber[] {
   return []
 }
 
-function reactRootFibers(): Fiber[] {
-  const roots = knownRootFibers()
-  return roots.length > 0 ? roots : scannedRootFibers()
+function reactRootFibers(root: Pick<PageRoot, 'document' | 'scope'> = {document, scope: document}): Fiber[] {
+  const roots = root.document === document ? knownRootFibers() : []
+  return roots.length > 0 ? roots : scannedRootFibers(root.scope)
 }
 
 export function rootFibers(): Fiber[] {
@@ -349,12 +350,13 @@ export function rootFibers(): Fiber[] {
 
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name
 
-export function elementByName(name: string): Element | null {
+export function elementByName(name: string, page: Pick<PageRoot, 'document' | 'scope'>): Element | null {
   const found = {el: null as Element | null}
-  for (const root of reactRootFibers()) {
+  for (const root of reactRootFibers(page)) {
     traverseFiber(root, (node: Fiber) => {
       if (found.el || !isNamedComposite(node, name)) return false
-      found.el = findHostElement(node)
+      const host = findHostElement(node)
+      if (host !== null && page.scope.contains(host)) found.el = host
       return false
     })
     if (found.el) break

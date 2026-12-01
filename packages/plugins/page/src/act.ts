@@ -1,8 +1,8 @@
 import {LETTER_KEYS, NUMBER_KEYS, PUNCTUATION_CODE_MAP, parseHotkey} from '@tanstack/hotkeys'
 import {isSensitiveField, MASKED_VALUE} from './snapshot.js'
 import {frameDocument} from './cursors.js'
+import {isHtml} from './page-root.js'
 import {
-  isHtml,
   measureCenter,
   MOUSE_POINTER,
   setNativeValue,
