@@ -13,6 +13,7 @@ import {onPath} from '../_shared/on-path.js'
 import {CLAUDE_BIN, mcpServerConfig} from './args.js'
 import {claudePluginDir} from './plugin-dir.js'
 import {harnessErrors} from '@conciv/errors'
+import {log} from 'evlog'
 
 export function loadClaudeAgentSdk(): Promise<typeof ClaudeAgentSdk> {
   return import('@anthropic-ai/claude-agent-sdk')
@@ -184,7 +185,10 @@ export function makeClaudeProbe(readEnv: () => ClaudeProbeEnv): ClaudeProbe {
   function refreshHeld(init: SDKControlInitializeResponse, signal: AbortSignal): void {
     const refresh = probeListed(signal)
     state.current = {type: 'held', init, refresh}
-    refresh.catch(() => {})
+    refresh.catch((error: unknown) => {
+      if (signal.aborted) return
+      log.error({action: 'claude login', message: 'the background login check failed', error})
+    })
   }
 
   function probed(signal: AbortSignal): Promise<SDKControlInitializeResponse> {
