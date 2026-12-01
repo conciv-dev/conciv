@@ -32,6 +32,10 @@
       "types": "./dist/ui-kit-system.d.ts",
       "import": "./dist/ui-kit-system.js"
     },
+    "./agent": {
+      "types": "./dist/agent.d.ts",
+      "import": "./dist/agent.js"
+    },
     "./tokens.css": "./src/tokens.css",
     "./host.css": "./src/host.css"
   },
