@@ -1,6 +1,6 @@
 import {useId} from 'react'
 import {parse, render} from 'pele'
-import {CodeBlock, Pre} from './fumadocs/codeblock'
+import {CodeBlock, Pre} from 'fumadocs-ui/components/codeblock'
 
 const FRAME = 'not-prose my-6 overflow-x-auto [&_svg]:mx-auto [&_svg]:block xl:docs-breakout'
 
