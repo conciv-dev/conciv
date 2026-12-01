@@ -4,7 +4,6 @@
 /packages/plugins/*/package.json @omridevk
 /packages/publish/       @omridevk
 /.github/workflows/      @omridevk
-/.github/workflows/actions.lock @omridevk
 /.github/CODEOWNERS      @omridevk
 /pnpm-workspace.yaml     @omridevk
 /pnpm-lock.yaml          @omridevk

@@ -141,14 +141,14 @@ jobs:
       contents: read
     steps:
       - id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache@v6.1.0
         with:
           path: ${{ runner.temp }}/napl-root
           key: napl-bin-${{ runner.os }}-24.04-${{ env.NAPL_REV }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: cargo install --git https://github.com/conciv-dev/napl --rev "$NAPL_REV" --locked --root "$RUNNER_TEMP/napl-root" napl
       - run: test -x "$RUNNER_TEMP/napl-root/bin/napl"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: napl-bin
           path: ${{ runner.temp }}/napl-root/bin/napl
@@ -221,7 +221,7 @@ jobs:
       # NAPL_BIN (packages/plugins/napl/turbo.json), so a bumped rev never replays a
       # cached test result recorded against the old binary.
       - if: contains(matrix.packages, '@internal/plugin-napl')
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           name: napl-bin
           path: napl-download
@@ -422,7 +422,7 @@ jobs:
       # costs ~20 s of tsgo per build. The types a block sees come from the lockfile, the site config and the packages'
       # sources, so a change to any of those starts empty, else a stale entry would hide a block that no longer compiles.
       # Only a docs-only change reuses the older entries.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache@v6.1.0
         with:
           path: apps/site/.cache
           key: site-docs-types-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/site/source.config.ts', 'apps/site/tsconfig.json', 'packages/**/src/**') }}-${{ hashFiles('apps/site/content/docs/**') }}
