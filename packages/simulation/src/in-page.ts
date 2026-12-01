@@ -26,6 +26,9 @@ export function simulateInPage(options: InPageOptions): InPage {
   return {
     provider: backend.provider,
     connect: () => ({backend: backendPorts.connect(), ui: uiPorts.connect()}),
-    close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
+    close: async () => {
+      await Promise.all([backendPorts.close(), uiPorts.close()])
+      await Effect.runPromise(Scope.close(scope, Exit.void))
+    },
   }
 }

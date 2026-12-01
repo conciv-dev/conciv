@@ -45,7 +45,7 @@ type Run = {
   done: boolean
 }
 
-type Turn = {readonly run: Run; readonly messageId: string; readonly parts: ChatPart[]}
+type Turn = {readonly run: Run; readonly messageId: string; readonly parts: ChatPart[]; readonly answers: FakeReply[]}
 
 type Held = {readonly reply: FakeReply} | {readonly gate: PromiseWithResolvers<void>; readonly started: () => void}
 
@@ -295,9 +295,13 @@ export function createChat(
   })
   const next = async (turn: Turn): Promise<FakeReply> => {
     if (script.length === 0 && askModel !== undefined) {
-      const history = store.history.get(turn.run.sessionId) ?? []
-      const replies = await askModel(modelRequest(history, turn, options.tools), turn.run.stopped.signal)
-      replies.forEach((reply) => script.push({reply}))
+      if (turn.answers.length === 0) {
+        const history = store.history.get(turn.run.sessionId) ?? []
+        turn.answers.push(...(await askModel(modelRequest(history, turn, options.tools), turn.run.stopped.signal)))
+      }
+      const answer = turn.answers.shift()
+      if (answer === undefined) throw testKitErrors.FAKE_NO_REPLY_LEFT()
+      return answer
     }
     const held = script.shift()
     if (held === undefined) throw testKitErrors.FAKE_NO_REPLY_LEFT()
@@ -454,7 +458,7 @@ export function createChat(
     return callTool(turn, reply)
   }
   const play = async (run: Run): Promise<void> => {
-    const turn: Turn = {run, messageId: `msg_${crypto.randomUUID()}`, parts: []}
+    const turn: Turn = {run, messageId: `msg_${crypto.randomUUID()}`, parts: [], answers: []}
     record(run, {type: ChatEventType.RUN_STARTED, threadId: run.sessionId, runId: run.id})
     record(run, lifecycle(run, 'running', null))
     setRunning(run.sessionId, true)

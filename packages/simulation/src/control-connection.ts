@@ -100,28 +100,35 @@ export function handlerContext(connection: Connection): Context {
   return {connection, 'effect/wrap': wrapSimulationEffect}
 }
 
-export type PortServer = {readonly connect: () => MessagePort}
+export type PortServer = {readonly connect: () => MessagePort; readonly close: () => Promise<void>}
 
 export function servePorts(
   router: Router<Context>,
   close: (connection: Connection) => Effect.Effect<void>,
 ): PortServer {
   const handler = new PortHandler(router, handlerOptions())
+  const open = new Set<() => Promise<void>>()
   return {
     connect: () => {
       const {port1, port2} = new MessageChannel()
       const state: {status: 'open' | 'closed'} = {status: 'open'}
-      const end = (): void => {
+      const end = async (): Promise<void> => {
         if (state.status === 'closed') return
         state.status = 'closed'
+        open.delete(end)
         port1.close()
-        void Effect.runPromise(close(connection))
+        await handler.close(port1)
+        await Effect.runPromise(close(connection))
       }
-      const connection: Connection = {status: () => state.status, bufferedAmount: () => 0, terminate: end}
-      port1.addEventListener('close', end, {once: true})
+      const connection: Connection = {status: () => state.status, bufferedAmount: () => 0, terminate: () => void end()}
+      open.add(end)
+      port1.addEventListener('close', () => void end(), {once: true})
       handler.upgrade(port1, {context: handlerContext(connection)})
       port1.start()
       return port2
+    },
+    close: async () => {
+      await Promise.all(Array.from(open, (end) => end()))
     },
   }
 }
