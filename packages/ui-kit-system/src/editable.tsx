@@ -50,7 +50,8 @@ function useEditable(props: Partial<editable.Props>): Accessor<editable.Api<Prop
 
 function Root(props: ComponentProps<typeof Ark.Root>) {
   const [machine, rest] = splitProps(props, rootMachineKeys(editable.props))
-  return <Ark.RootProvider value={useEditable(machine)} {...rest} />
+  const api = useEditable(machine)
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function Area(props: ComponentProps<typeof Ark.Area>) {

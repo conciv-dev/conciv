@@ -36,7 +36,8 @@ export function usePopover(props: Partial<popover.Props> = {}): PopoverMachine {
 
 function Root(props: ComponentProps<typeof Ark.Root>) {
   const [machine, rest] = splitProps(props, rootMachineKeys(popover.props))
-  return <Ark.RootProvider value={usePopover(machine)} {...rest} />
+  const api = usePopover(machine)
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {

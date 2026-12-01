@@ -300,7 +300,13 @@ export function useKitService<T extends MachineSchema>(
   const id = createUniqueId()
   const locale = useLocaleContext()
   const environment = useEnvironmentContext()
-  return useMachine(machine, () => ({id, dir: locale().dir, getRootNode: environment().getRootNode, ...props()}))
+  const machineProps = createMemo(() => ({
+    id,
+    dir: locale().dir,
+    getRootNode: environment().getRootNode,
+    ...props(),
+  }))
+  return useMachine(machine, machineProps)
 }
 
 export function useFieldMachineProps(control: string) {

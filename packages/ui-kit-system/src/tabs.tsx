@@ -47,7 +47,8 @@ function useTabs(props: Partial<tabs.Props>): Accessor<tabs.Api<PropTypes>> {
 
 function Root(props: ComponentProps<typeof Ark.Root>) {
   const [machine, rest] = splitProps(props, rootMachineKeys(tabs.props))
-  return <Ark.RootProvider value={useTabs(machine)} {...rest} />
+  const api = useTabs(machine)
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function List(props: ComponentProps<typeof Ark.List>) {

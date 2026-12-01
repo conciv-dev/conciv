@@ -55,7 +55,8 @@ function useCombobox(props: Partial<combobox.Props>): Accessor<combobox.Api<Prop
 
 function Root(props: ComponentProps<typeof Ark.Root>) {
   const [machine, rest] = splitProps(props, rootMachineKeys(combobox.props))
-  return <Ark.RootProvider value={useCombobox(machine)} {...rest} />
+  const api = useCombobox(machine)
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 export const Combobox = Object.assign({}, Ark, {

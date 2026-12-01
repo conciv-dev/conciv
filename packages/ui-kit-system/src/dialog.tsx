@@ -46,7 +46,8 @@ function useDialog(props: Partial<dialog.Props>): Accessor<dialog.Api<PropTypes>
 
 function Root(props: ComponentProps<typeof Ark.Root>): JSX.Element {
   const [machine, rest] = splitProps(props, rootMachineKeys(dialog.props))
-  return <Ark.RootProvider value={useDialog(machine)} {...rest} />
+  const api = useDialog(machine)
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {
