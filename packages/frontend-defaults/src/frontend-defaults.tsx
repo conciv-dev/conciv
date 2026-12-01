@@ -15,7 +15,7 @@ import {
   disposeConcivRouter,
   type ConcivRouterConfig,
   type ConcivTimings,
-  type PanelCommands,
+  type RegisterPanelCommands,
 } from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
@@ -40,7 +40,7 @@ export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {reado
 
 export type Platform = {
   instance: string
-  commands?: (commands: Partial<PanelCommands>) => void
+  commands?: RegisterPanelCommands
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
   navigation: 'tab' | 'browser' | {history: RouterHistory}

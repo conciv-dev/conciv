@@ -68,10 +68,12 @@ export type PanelCommands = {
   rebind: (apiBase: string) => Promise<void>
 }
 
+export type RegisterPanelCommands = (commands: Partial<PanelCommands>) => void
+
 export type ConcivRouterContext = {
   rpc: EngineClient
   instance: string
-  commands: (commands: Partial<PanelCommands>) => void
+  commands: RegisterPanelCommands
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
@@ -101,7 +103,7 @@ export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
   instance: string
-  commands?: (commands: Partial<PanelCommands>) => void
+  commands?: RegisterPanelCommands
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
