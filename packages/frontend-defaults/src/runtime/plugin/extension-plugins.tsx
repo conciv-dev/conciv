@@ -71,7 +71,8 @@ function createPluginRows(plugins: () => readonly PluginInfo[]) {
 }
 
 export function ExtensionPlugins(props: {plugins: readonly PluginInfo[]}) {
-  return <OwnServerPlugins rows={createPluginRows(() => props.plugins)} />
+  const rows = createPluginRows(() => props.plugins)
+  return <OwnServerPlugins rows={rows} />
 }
 
 function OwnServerPlugins(props: {rows: PluginRows}) {
