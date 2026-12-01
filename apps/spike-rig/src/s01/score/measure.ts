@@ -3,7 +3,7 @@ import {dirname, join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import type {Overlay} from '@internal/overlay'
 import {compileOverlaySource} from '@internal/overlay/compile'
-import {comparePngs, EMPTY_OVERLAY, type Renderer} from './render.js'
+import {EMPTY_OVERLAY, type Comparer, type Renderer} from './render.js'
 import type {ScoredRebase} from './records.js'
 import type {Measurement} from './rebase.js'
 import type {Variant} from './variants.js'
@@ -31,6 +31,7 @@ function skipped(record: ScoredRebase, siteKey: string, note: string): MeasureOu
 
 export async function measureRebase(
   renderer: Renderer,
+  comparer: Comparer,
   runDir: string,
   record: ScoredRebase,
   variants: readonly Variant[],
@@ -47,7 +48,7 @@ export async function measureRebase(
   const loaded = record.ok ? loadOverlay(runDir, record, record.regeneratedOverlayPath) : undefined
   const url = pathToFileURL(snapshot).href
   const unmodified = await renderer.render(url, undefined)
-  const again = await renderer.render(url, undefined)
+  const again = await renderer.probe(url)
   const shown = await renderer.render(url, original)
   const empty = await renderer.render(url, EMPTY_OVERLAY)
   const regenerated = await renderer.render(url, loaded ?? EMPTY_OVERLAY)
@@ -60,10 +61,10 @@ export async function measureRebase(
       pin: record.pin,
       variantId: record.variantId,
       siteKey,
-      noiseFloor: comparePngs(unmodified, again).ratio,
-      originalVsUnmodified: comparePngs(shown, unmodified).ratio,
-      emptyVsOriginal: comparePngs(empty, shown).ratio,
-      regeneratedVsOriginal: comparePngs(regenerated, shown).ratio,
+      noiseFloor: comparer.compare(unmodified, again).ratio,
+      originalVsUnmodified: comparer.compare(shown, unmodified).ratio,
+      emptyVsOriginal: comparer.compare(empty, shown).ratio,
+      regeneratedVsOriginal: comparer.compare(regenerated, shown).ratio,
     },
   }
 }
