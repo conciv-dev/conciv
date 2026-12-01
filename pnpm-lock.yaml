@@ -5755,6 +5755,9 @@ importers:
       '@ark-ui/solid':
         specifier: 'catalog:'
         version: 5.40.0(solid-js@1.9.17)
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../protocol
       '@solid-primitives/clipboard':
         specifier: ^1.6.6
         version: 1.6.6(solid-js@1.9.17)

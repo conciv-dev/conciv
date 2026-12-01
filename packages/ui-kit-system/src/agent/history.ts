@@ -1,3 +1,4 @@
+import {describeEntry} from '@conciv/protocol/ui-agent'
 import type {Agent} from './agent.js'
 import type {GuardedAct} from './guard.js'
 import {
@@ -18,26 +19,8 @@ type HistoryOptions = {
   coalesce?: boolean
 }
 
-const round = (value: unknown): unknown =>
-  typeof value === 'number'
-    ? Math.round(value * 100) / 100
-    : value && typeof value === 'object' && !Array.isArray(value)
-      ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, round(inner)]))
-      : value
-
 const same = (a: unknown, b: unknown, changedInPlace: WeakSet<readonly unknown[]>) =>
   sameValue(a, b, changedInPlace) || JSON.stringify(a) === JSON.stringify(b)
-
-const show = (value: unknown) =>
-  Array.isArray(value)
-    ? value.join(', ') || 'none'
-    : typeof value === 'object' && value
-      ? JSON.stringify(round(value)).replace(/"/g, '')
-      : String(round(value))
-
-function describeEntry(entry: HistoryEntry) {
-  return `${entry.source === 'agent' ? 'Agent' : 'You'} set ${entry.label} to ${show(entry.value)}`
-}
 
 function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded?: GuardedAct} & HistoryOptions) {
   if (!act) {
