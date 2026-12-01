@@ -10,7 +10,7 @@ export function SiteNav() {
   const smoothAnchor = useSmoothAnchor()
 
   return (
-    <nav className="mx-auto flex max-w-[1180px] items-center gap-4 px-4 py-[22px] sm:gap-7 sm:px-8">
+    <nav className="mx-auto flex max-w-[1180px] items-center gap-3 px-4 py-[22px] sm:gap-7 sm:px-8">
       <Link
         to="/"
         aria-label="conciv home"
@@ -33,7 +33,7 @@ export function SiteNav() {
       >
         Docs
       </Link>
-      <div className="ms-auto flex items-center gap-2 sm:gap-3">
+      <div className="ms-auto flex items-center gap-1 sm:gap-3">
         <GitHubStarLink compact className="max-sm:hidden" />
         <SoundToggle />
         <ThemeToggle />

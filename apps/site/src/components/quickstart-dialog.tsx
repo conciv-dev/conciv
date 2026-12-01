@@ -127,7 +127,10 @@ export function QuickstartDialog({className}: {className?: string}) {
       <DialogTrigger asChild>
         <Button
           onPointerDown={sound}
-          className={cn('h-auto bg-foreground px-3 py-1.5 leading-5 text-background hover:bg-foreground/85', className)}
+          className={cn(
+            'h-auto bg-foreground px-2.5 py-1.5 leading-5 text-background hover:bg-foreground/85 sm:px-3',
+            className,
+          )}
         >
           Quickstart
         </Button>

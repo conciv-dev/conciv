@@ -170,14 +170,14 @@ function PluginsMenu({
   onChange: (id: PluginId, on: boolean) => void
 }) {
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="w-full justify-between">
           {plugins.length === 0 ? 'Plugins' : `Plugins (${plugins.length})`}
           <ChevronDown className="text-fd-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="bottom" avoidCollisions={false}>
+      <DropdownMenuContent align="start">
         {PLUGINS.map((plugin) => (
           <DropdownMenuCheckboxItem
             key={plugin.id}
@@ -267,7 +267,7 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
                 {findFramework(choice.framework).label}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper" side="bottom" avoidCollisions={false}>
+            <SelectContent position="popper">
               <SelectGroup>
                 {FRAMEWORKS.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
@@ -285,7 +285,7 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
                 {findHarness(choice.harness).label}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper" side="bottom" avoidCollisions={false}>
+            <SelectContent position="popper">
               <SelectGroup>
                 {HARNESSES.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
