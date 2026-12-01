@@ -1,9 +1,0 @@
-{
-  "v": 1,
-  "siteKey": "example.com",
-  "urlPath": "/",
-  "title": "Example Domain",
-  "viewport": {"w": 1280, "h": 800},
-  "outline": "<main><h1>Example Domain</h1><p>This domain is for use in examples.</p></main>",
-  "redactions": []
-}
