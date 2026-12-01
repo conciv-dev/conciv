@@ -1,3 +1,0 @@
-import type {Overlay} from '@internal/overlay'
-
-export const overlay: Overlay = {v: 1, ops: [], css: null}
