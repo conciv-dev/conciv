@@ -1,6 +1,6 @@
 import {describe, expect, test as baseTest} from 'vitest'
 import {page} from 'vitest/browser'
-import {createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
+import {createConciv, Engine, mountConciv, Panel, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
   const test = baseTest.extend<{element: HTMLElement; handles: ConcivHandle[]}>({
@@ -17,7 +17,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('the handle mounts the widget, opens, closes and toggles the panel, rebinds it to another engine once it has that engine token, unmounts it, and a remount in the same tab reopens its last screen', async ({
+  test('the handle mounts the widget, a panel call made while it starts runs once it is ready, closes and toggles the panel, rebinds it to another engine once it has that engine token, unmounts it, a call after unmount is refused, and a remount in the same tab reopens its last screen', async ({
     element,
     handles,
   }) => {
@@ -25,20 +25,20 @@ describe('the host page drives the widget through its handle', () => {
     const handle = createConciv({apiBase: 'http://127.0.0.1:9', engineToken: () => bound.token()})
     handles.push(handle)
 
-    await handle.mount(element)
-    const launcher = page.getByRole('button', {name: 'Open conciv chat'})
-    await expect.element(launcher).toBeVisible()
-
-    handle.open()
+    const mounting = handle.mount(element)
+    const openedWhileStarting = handle.rpc(Panel).open()
+    await mounting
+    await openedWhileStarting
     const openPanel = page.getByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(openPanel).toBeVisible()
     const panel = openPanel.element()
-    handle.close()
+    const launcher = page.getByRole('button', {name: 'Open conciv chat'})
+    await handle.rpc(Panel).close()
     await expect.element(panel).not.toBeVisible()
     await expect.element(launcher).toBeVisible()
-    handle.toggle()
+    await handle.rpc(Panel).toggle()
     await expect.element(panel).toBeVisible()
-    handle.toggle()
+    await handle.rpc(Panel).toggle()
     await expect.element(panel).not.toBeVisible()
 
     const asked = Promise.withResolvers<void>()
@@ -47,17 +47,18 @@ describe('the host page drives the widget through its handle', () => {
       asked.resolve()
       return nextToken.promise
     }
-    const rebinding = handle.rebind('http://127.0.0.1:10')
+    const rebinding = handle.rpc(Engine).rebind('http://127.0.0.1:10')
     expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
       'asked for a token',
     )
     nextToken.resolve(crypto.randomUUID())
     await rebinding
-    handle.open()
+    await handle.rpc(Panel).open()
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
     handle.unmount()
     await expect.element(launcher).not.toBeInTheDocument()
+    await expect(handle.rpc(Panel).open()).rejects.toThrow('the widget is not mounted')
     await handle.mount(element)
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })

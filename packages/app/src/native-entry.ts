@@ -2,7 +2,7 @@ import {log} from 'evlog'
 import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {createConciv, type PluginEntry} from './mount.js'
+import {createConciv, Engine, Panel, type PluginEntry} from './mount.js'
 
 type EngineAddress = {apiBase: string; engineToken?: () => Promise<string>}
 
@@ -29,11 +29,18 @@ const scope = Effect.runSync(Scope.make())
 const native = Effect.runSync(
   builtins({
     instance: () => handle.instance(),
-    open: () => handle.open(),
-    close: () => handle.close(),
-    rebind: (apiBase) => handle.rebind(apiBase),
+    open: () => runPanel('open'),
+    close: () => runPanel('close'),
+    rebind: (apiBase) => handle.rpc(Engine).rebind(apiBase),
   }).pipe(Scope.provide(scope)),
 )
+
+function runPanel(command: 'open' | 'close'): void {
+  const panel = handle.rpc(Panel)
+  panel[command]().catch((error: unknown) => {
+    log.error({action: 'widget', message: 'the native bridge could not run a panel command', command, error})
+  })
+}
 
 const handle = createConciv({
   plugins: composeNative(native.builtins),

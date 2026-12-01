@@ -17,6 +17,7 @@ import type {DraftStore} from './runtime/persistence/drafts.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
+import type {WidgetPanel} from './app/widget-app.js'
 import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
 
 const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
@@ -61,19 +62,12 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
-export type PanelCommands = {
-  open: () => void
-  close: () => void
-  toggle: () => void
-  rebind: (apiBase: string) => Promise<void>
-}
-
-export type RegisterPanelCommands = (commands: Partial<PanelCommands>) => void
+type PanelRef = (panel: WidgetPanel) => void
 
 export type ConcivRouterContext = {
   rpc: EngineClient
   instance: string
-  commands: RegisterPanelCommands
+  ref: PanelRef
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
@@ -103,7 +97,7 @@ export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
   instance: string
-  commands?: RegisterPanelCommands
+  ref?: PanelRef
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
@@ -211,7 +205,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     context: {
       rpc: config.rpc,
       instance: config.instance,
-      commands: config.commands ?? (() => {}),
+      ref: config.ref ?? (() => {}),
       environment: config.environment,
       settings: config.settings,
       queryClient,

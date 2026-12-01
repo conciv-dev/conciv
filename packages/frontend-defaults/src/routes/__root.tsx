@@ -248,7 +248,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const {login, instance, commands} = Route.useRouteContext()()
+  const {login, instance, ref} = Route.useRouteContext()()
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -400,15 +400,15 @@ function RootChrome(props: {
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) showPanel()
     makeEventListener(window, 'resize', reportPanelState)
-    commands({
-      open: () => {
+    ref({
+      open: async () => {
         revealDock()
         showPanel()
       },
-      close: () => {
+      close: async () => {
         if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
       },
-      toggle: () => {
+      toggle: async () => {
         if (!revealDock()) return togglePanel()
         showPanel()
       },

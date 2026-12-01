@@ -10,13 +10,8 @@ import {
 } from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {
-  createConcivRouter,
-  disposeConcivRouter,
-  type ConcivRouterConfig,
-  type ConcivTimings,
-  type RegisterPanelCommands,
-} from './router.js'
+import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import {OpaqueWidgetApp, type WidgetApp, type WidgetEngine, type WidgetPanel} from './app/widget-app.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
@@ -28,7 +23,7 @@ import {widgetErrors} from '@conciv/errors'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
-export type {PanelCommands} from './router.js'
+export {OpaqueWidgetApp, type InternalWidgetApp, type WidgetApp} from './app/widget-app.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
@@ -40,7 +35,7 @@ export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {reado
 
 export type Platform = {
   instance: string
-  commands?: RegisterPanelCommands
+  ref?: (app: WidgetApp) => void
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
   navigation: 'tab' | 'browser' | {history: RouterHistory}
@@ -95,7 +90,6 @@ function routerConfig(
     rpc,
     history,
     instance: parts.platform.instance,
-    commands: parts.platform.commands,
     environment: {rootNode: parts.platform.root, document},
     settings: parts.settings,
     plugins: parts.plugins,
@@ -141,6 +135,10 @@ function followWidgetLog(
   onCleanup(() => logs.abort())
 }
 
+function handOver(platform: Platform, panel: WidgetPanel, engine: WidgetEngine): void {
+  platform.ref?.(OpaqueWidgetApp.createInstance('v1', {panel, engine}))
+}
+
 function boundEngine(platform: Platform): Accessor<EngineBinding | undefined> {
   return createMemo(() => {
     const engine = platform.engine()
@@ -177,13 +175,14 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       navigationHistory(platform.navigation),
       session,
     ),
+    ref: (panel) => handOver(platform, panel, {rebind}),
     connected: () => engineConnected(login.status()),
     apiBase,
     connection,
     connectionGeneration,
     login,
   })
-  const rebind = async (asked: string): Promise<void> => {
+  async function rebind(asked: string): Promise<void> {
     if (asked === '') return
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
@@ -213,7 +212,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       })
     await Promise.all([trusted, followed])
   }
-  platform.commands?.({rebind})
   return renderRouter(router, [])
 }
 
@@ -236,6 +234,7 @@ function ServersApp(props: AppParts): JSX.Element {
       navigationHistory(platform.navigation),
       session,
     ),
+    ref: (panel) => handOver(platform, panel, {rebind: async () => {}}),
     servers: true,
     connected: () => binding() !== undefined,
     apiBase: () => binding()?.apiBase ?? '',

@@ -1,4 +1,6 @@
 import {log} from 'evlog'
+import {Cause, Deferred, Effect, Exit, Fiber, Scope} from 'effect'
+import {widgetErrors} from '@conciv/errors'
 import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -7,12 +9,13 @@ import {
   ConcivApp,
   WIDGET_LAYER,
   createBrowserEngine,
+  OpaqueWidgetApp,
   openBrowserDraftStore,
-  type PanelCommands,
+  type InternalWidgetApp,
   type Platform,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
-import type {ConcivInit} from './mount.js'
+import type {ConcivInit, Engine, Panel} from './mount.js'
 import {builtins} from './builtins.js'
 
 declare global {
@@ -137,11 +140,25 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
+function runCall(app: InternalWidgetApp, id: string, method: string, args: readonly unknown[]): Promise<unknown> {
+  const panel: (typeof Panel)['T'] = app.panel
+  const engine: (typeof Engine)['T'] = app.engine
+  if (id === 'panel' && (method === 'open' || method === 'close' || method === 'toggle')) return panel[method]()
+  const [apiBase] = args
+  if (id === 'engine' && method === 'rebind' && typeof apiBase === 'string') return engine.rebind(apiBase)
+  return Promise.reject(widgetErrors.UNKNOWN_API({id, method}))
+}
+
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
   instance: string,
-): PanelCommands & {ready: Promise<void>; root: ShadowRoot; teardown: () => void} {
+): {
+  ready: Promise<void>
+  root: ShadowRoot
+  teardown: () => void
+  call: (id: string, method: string, args: readonly unknown[]) => Promise<unknown>
+} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -155,10 +172,11 @@ export function mountImpl(
   })
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
-  const widget: Partial<PanelCommands> = {}
+  const scope = Scope.makeUnsafe()
+  const app = Deferred.makeUnsafe<InternalWidgetApp>()
   const platform: Platform = {
     instance,
-    commands: (commands) => Object.assign(widget, commands),
+    ref: (handed) => Deferred.doneUnsafe(app, Effect.succeed(OpaqueWidgetApp.toInternal(handed))),
     engine: engine.engine,
     connect: engine.connect,
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
@@ -175,14 +193,24 @@ export function mountImpl(
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
-  const state = {disposed: false}
-  const rebind = async (apiBase: string): Promise<void> => {
-    await interactive.promise
-    if (state.disposed) return
-    await widget.rebind?.(apiBase)
-  }
+  const call = (id: string, method: string, args: readonly unknown[]): Promise<unknown> =>
+    Effect.runPromise(
+      Effect.forkIn(
+        Deferred.await(app).pipe(
+          Effect.flatMap((ready) =>
+            Effect.tryPromise({try: () => runCall(ready, id, method, args), catch: (cause) => cause}),
+          ),
+        ),
+        scope,
+      ).pipe(
+        Effect.flatMap(Fiber.join),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause) ? Effect.fail(widgetErrors.UNMOUNTED()) : Effect.failCause(cause),
+        ),
+      ),
+    )
   const teardown = (): void => {
-    state.disposed = true
+    Effect.runFork(Scope.close(scope, Exit.void))
     shadow.dispose()
     try {
       disposeApp()
@@ -193,13 +221,5 @@ export function mountImpl(
       interactive.resolve()
     }
   }
-  return {
-    ready: interactive.promise,
-    root: shadow.root,
-    teardown,
-    open: () => widget.open?.(),
-    close: () => widget.close?.(),
-    toggle: () => widget.toggle?.(),
-    rebind,
-  }
+  return {ready: interactive.promise, root: shadow.root, teardown, call}
 }

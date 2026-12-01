@@ -1,7 +1,7 @@
 import {createContext, use, useState, type ReactNode} from 'react'
 import type {LiveWidgetState} from '@/lib/mount-live-widget'
 
-const UNMOUNTED: LiveWidgetState = {starting: false, widget: undefined, connected: false}
+const UNMOUNTED: LiveWidgetState = {starting: false, panel: undefined, connected: false}
 
 const LiveWidgetContext = createContext<{
   readonly state: LiveWidgetState

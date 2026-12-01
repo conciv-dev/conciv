@@ -4,7 +4,7 @@ import {useLiveWidget} from '@/lib/live-widget-context'
 import {tryButtonLabel} from '@/lib/try-state'
 
 export function TryLiveButton() {
-  const {starting, widget, connected} = useLiveWidget()
+  const {starting, panel, connected} = useLiveWidget()
   const tryRequested = useSearch({strict: false, select: (search) => search.try === 1})
   const pending = tryRequested && starting
   return (
@@ -15,7 +15,8 @@ export function TryLiveButton() {
           search={(previous) => ({...previous, try: 1})}
           resetScroll={false}
           onClick={() => {
-            if (tryRequested) widget?.open()
+            if (!tryRequested) return
+            panel?.open().catch((error: unknown) => console.error('conciv panel did not open', error))
           }}
         >
           <span className="size-1.5 rounded-full bg-primary-foreground" aria-hidden />

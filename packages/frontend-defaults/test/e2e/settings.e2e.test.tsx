@@ -219,8 +219,8 @@ describe('the general settings change the panel', () => {
     const unsubscribe = history.subscribe(({location}) => {
       if (!location.search.includes('open=true')) closed.resolve(location.pathname)
     })
-    widget.open()
-    widget.close()
+    void widget.panel.open()
+    void widget.panel.close()
     expect(await closed.promise).toMatch(/^\/panel\//)
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()

@@ -333,7 +333,7 @@ describe('where the app opens', () => {
     expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
 
-    const rebinding = widget.rebind(second.apiBase)
+    const rebinding = widget.engine.rebind(second.apiBase)
     expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
       'asked for a token',
     )

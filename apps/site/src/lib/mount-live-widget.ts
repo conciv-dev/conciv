@@ -1,5 +1,5 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PluginEntry} from '@conciv/app'
+import type {ConcivHandle, Panel, PluginEntry} from '@conciv/app'
 import {
   CONNECTION_CHANGED_EVENT,
   PANEL_TOGGLED_EVENT,
@@ -18,9 +18,11 @@ declare global {
   }
 }
 
+type PanelApi = (typeof Panel)['T']
+
 export type LiveWidgetState = {
   readonly starting: boolean
-  readonly widget: ConcivHandle | undefined
+  readonly panel: PanelApi | undefined
   readonly connected: boolean
 }
 
@@ -41,12 +43,12 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter, conciv: ConcivHandle, signal: AbortSignal): void {
+function followTryParam(router: RegisteredRouter, panel: PanelApi, signal: AbortSignal): void {
   const unsubscribe = router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    if (isRequested) conciv.open()
-    else conciv.close()
+    const command = isRequested ? panel.open() : panel.close()
+    command.catch((error: unknown) => console.error('conciv panel did not follow the try param', error))
   })
   signal.addEventListener('abort', unsubscribe, {once: true})
 }
@@ -103,9 +105,14 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
     })
     .map((entry): PluginEntry => [entry, {token}])
   const conciv = embed.createConciv({plugins, settings: {defaultOpen}, apiBase: ''})
+  const panel = conciv.rpc(embed.Panel)
   const state = {ready: false, connected: false}
   const report = (): void =>
-    options.report({starting: !state.ready, widget: state.ready ? conciv : undefined, connected: state.connected})
+    options.report({
+      starting: !state.ready,
+      panel: state.ready ? panel : undefined,
+      connected: state.connected,
+    })
   window.addEventListener(
     CONNECTION_CHANGED_EVENT,
     (event) => {
@@ -116,7 +123,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
     {signal},
   )
   dismissWhenClosedUnconnected(options.router, conciv, signal)
-  followTryParam(options.router, conciv, signal)
+  followTryParam(options.router, panel, signal)
   await conciv.mount(options.host)
   if (signal.aborted) return conciv
   state.ready = true
@@ -124,7 +131,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
   return conciv
 }
 
-const NO_WIDGET: LiveWidgetState = {starting: false, widget: undefined, connected: false}
+const NO_WIDGET: LiveWidgetState = {starting: false, panel: undefined, connected: false}
 
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
