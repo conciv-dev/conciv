@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import type {AddressInfo} from 'node:net'
-import {join} from 'node:path'
+import {resolve, sep} from 'node:path'
 
 const HOSTNAME = /^[a-z0-9-]+\.test$/
 
@@ -9,8 +9,11 @@ export type FixtureServer = {port: number; close(): Promise<void>}
 
 async function readPage(root: string, host: string): Promise<string | undefined> {
   if (!HOSTNAME.test(host)) return undefined
+  const base = resolve(root) + sep
+  const file = resolve(base, host, 'index.html')
+  if (!file.startsWith(base)) return undefined
   try {
-    return await readFile(join(root, host, 'index.html'), 'utf8')
+    return await readFile(file, 'utf8')
   } catch {
     return undefined
   }
