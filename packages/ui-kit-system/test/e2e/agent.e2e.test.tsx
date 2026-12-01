@@ -3,7 +3,7 @@ import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {For, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {AgentRegistryProvider, createRegistry, type ObservedChange} from '../../src/agent.js'
+import {AgentRegistryProvider, createAgent, createRegistry, type ObservedChange} from '../../src/agent.js'
 import {createListCollection, EnvironmentProvider, Select} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
@@ -17,26 +17,30 @@ describe('a kit select reports to the widget registry', () => {
   })
 
   function Region(props: {
+    label?: string
+    items?: typeof regions
+    placeholder?: string
     value?: string[]
     defaultValue?: string[]
     onValueChange?: (value: string[], change: ChangeDetails) => void
   }) {
+    const items = () => props.items ?? regions
     return (
       <Select.Root
-        collection={regions}
+        collection={items()}
         value={props.value}
         defaultValue={props.defaultValue}
         onValueChange={(details, change) => props.onValueChange?.(details.value, change)}
       >
-        <Select.Label>Region</Select.Label>
+        <Select.Label>{props.label ?? 'Region'}</Select.Label>
         <Select.Control>
           <Select.Trigger>
-            <Select.ValueText placeholder="Choose a region" />
+            <Select.ValueText placeholder={props.placeholder ?? 'Choose a region'} />
           </Select.Trigger>
         </Select.Control>
         <Select.Positioner>
           <Select.Content>
-            <For each={regions.items}>
+            <For each={items().items}>
               {(item) => (
                 <Select.Item item={item}>
                   <Select.ItemText>{item.label}</Select.ItemText>
@@ -76,12 +80,31 @@ describe('a kit select reports to the widget registry', () => {
     }
   }
 
-  async function pick(label: string) {
-    await userEvent.click(page.getByRole('combobox', {name: 'Region'}))
+  async function pick(label: string, name = 'Region') {
+    await userEvent.click(page.getByRole('combobox', {name}))
     await userEvent.click(page.getByRole('option', {name: label}))
   }
 
-  test('the person picks, an app cancels, a select outside a provider works, and a parent controls the value', async () => {
+  function mountWithAgent(ui: () => JSX.Element) {
+    const registry = createRegistry()
+    const agent = createAgent({registry})
+    const heard: ObservedChange[] = []
+    const stop = agent.subscribe((change) => heard.push(change))
+    const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
+    return {
+      agent,
+      heard,
+      unmount: () => {
+        stop()
+        agent.destroy()
+        unmount()
+      },
+    }
+  }
+
+  const region = () => page.getByRole('combobox', {name: 'Region'})
+
+  test('the person picks, an app cancels, a parent controls the value, an agent uses the select', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -127,5 +150,54 @@ describe('a kit select reports to the widget registry', () => {
       expect.objectContaining({key: 'value', value: ['eu'], previous: ['na'], source: 'mouse'}),
     ])
     controlled.unmount()
+
+    const used = mountWithAgent(() => <Region />)
+    expect(used.agent.snapshot()).toEqual([
+      {
+        ref: 'c1',
+        component: 'select',
+        label: 'Region',
+        open: false,
+        value: [],
+        actions: ['setOpen', 'setValue', 'clearValue'],
+        items: [
+          {value: 'eu', label: 'Europe'},
+          {value: 'na', label: 'North America'},
+        ],
+      },
+    ])
+    const asia = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Asia']}]})
+    expect(asia.ok).toBe(false)
+    expect(asia.error).toEqual({
+      step: 0,
+      message: 'No item "Asia" in Region (c1). Its items: Europe, North America.',
+    })
+    const press = await used.agent.act({steps: [{ref: 'Region', action: 'press'}]})
+    expect(press.error).toEqual({step: 0, message: 'select c1 has nothing to press now.'})
+    const set = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(set.ok).toBe(true)
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(used.heard).toContainEqual(expect.objectContaining({key: 'value', value: ['na'], source: 'agent'}))
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    expect(used.heard.filter((change) => change.key === 'value').at(-1)).toEqual(
+      expect.objectContaining({value: ['eu'], source: 'mouse'}),
+    )
+    expect(await used.agent.query({within: 'Region', text: 'eur'})).toEqual([
+      expect.objectContaining({ref: 'c1', items: [{value: 'eu', label: 'Europe'}]}),
+    ])
+    used.unmount()
+
+    const ignored = mountWithAgent(() => <Region value={[]} onValueChange={() => undefined} />)
+    const ignoredSet = await ignored.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(ignoredSet.error).toEqual({step: 0, message: "setValue on Region (c1) didn't take: it is still []."})
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    ignored.unmount()
+
+    const refused = mountWithAgent(() => <Region onValueChange={(_value, change) => change.cancel()} />)
+    const refusedSet = await refused.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(refusedSet.error).toEqual({step: 0, message: "setValue on Region (c1) didn't take: it is still []."})
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    refused.unmount()
   })
 })
