@@ -1,0 +1,14 @@
+{
+  "schema": "overlay_preview.input",
+  "value": {
+    "attribution": [
+      {
+        "promptLines": [3, 5],
+        "file": "src/overlay.ts",
+        "lines": [10, 24],
+        "direction": "prompt_to_code",
+        "note": "hides the banner"
+      }
+    ]
+  }
+}

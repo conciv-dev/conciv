@@ -15,6 +15,8 @@ npm install -D @conciv/it
 
 - The grab data types are owned by `@conciv/frontend-plugin-api/grab`, this package's only runtime dependency; it
   re-exports them and adds the picker shape (`GrabActions`, `GrabProvider`) and two label helpers (`src/grab.ts`).
+- `@conciv/grab/capture` (`src/capture/capture.ts`) exports the page-capture schema: `CaptureSchema`, `AnchorSchema`,
+  `CAPTURE_MEDIA_TYPE` and `CAPTURE_MAX_BYTES` (`src/capture/schema.ts`). Its fixtures are `test/fixtures/i-04`.
 - `tsconfig.json` extends `@internal/tsconfig/tsconfig.web.json` (`lib: [ES2025, DOM, DOM.Iterable]`) with
   `types: []`.
 

@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "id": "hide-it",
+      "kind": "hide",
+      "target": {
+        "css": ".x"
+      }
+    },
+    {
+      "id": "hide-it",
+      "kind": "hide",
+      "target": {
+        "css": ".x"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "id": "shorten-title",
+      "kind": "setText",
+      "target": {
+        "css": "h1.title",
+        "alt": ["header h1"],
+        "role": "heading",
+        "text": "Welcome back",
+        "nth": 1
+      },
+      "text": "Hi"
+    },
+    {
+      "id": "insert-link",
+      "kind": "insert",
+      "target": {
+        "css": "footer"
+      },
+      "position": "append",
+      "html": "<a href=\"/help\" rel=\"noopener\">Help</a>"
+    }
+  ]
+}

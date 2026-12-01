@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^\\d{8}T\\d{4}Z-.+$"
+    },
+    "exit": {
+      "type": "string",
+      "enum": ["pass", "fail", "UNDECIDED"]
+    },
+    "notes": {
+      "type": "string"
+    },
+    "spike": {
+      "type": "string",
+      "const": "S-02"
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "sites": {
+          "type": "number",
+          "const": 20
+        },
+        "sitesRequired": {
+          "type": "number",
+          "const": 18
+        },
+        "mainThreadP95Ms": {
+          "type": "number",
+          "const": 16
+        },
+        "domFlickerMs": {
+          "type": "number",
+          "const": 100
+        },
+        "cpuThrottle": {
+          "type": "number",
+          "const": 4
+        },
+        "coldLoads": {
+          "type": "number",
+          "const": 10
+        },
+        "warmLoads": {
+          "type": "number",
+          "const": 10
+        }
+      },
+      "required": [
+        "sites",
+        "sitesRequired",
+        "mainThreadP95Ms",
+        "domFlickerMs",
+        "cpuThrottle",
+        "coldLoads",
+        "warmLoads"
+      ],
+      "additionalProperties": false
+    },
+    "predicates": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "main_thread_p95_sites_within_16ms"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 18
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "css_only_zero_replaced_frames_share"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 0.95
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "dom_flicker_sites_within_100ms"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 18
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "const": "spa_reapply_p95_ms"
+            },
+            "value": {
+              "type": ["number", "null"]
+            },
+            "threshold": {
+              "type": "number",
+              "const": 16
+            },
+            "pass": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "const": "UNDECIDED"
+                }
+              ]
+            }
+          },
+          "required": ["id", "value", "threshold", "pass"],
+          "additionalProperties": false
+        }
+      ],
+      "items": false,
+      "minItems": 4,
+      "maxItems": 4
+    }
+  },
+  "required": ["v", "runId", "exit", "spike", "limits", "predicates"],
+  "additionalProperties": false
+}
