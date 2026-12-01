@@ -1,0 +1,168 @@
+{
+  "siteKey": "shop-a",
+  "ops": [
+    {
+      "opId": "r001.0",
+      "anchor": {
+        "css": ".row-01"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r001.1",
+      "anchor": {
+        "css": ".link-02"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r002.0",
+      "anchor": {
+        "css": ".row-03",
+        "alt": ["[data-sku='sku-03']"]
+      },
+      "note": "alt"
+    },
+    {
+      "opId": "r002.1",
+      "anchor": {
+        "css": ".row-04"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r003.0",
+      "anchor": {
+        "css": ".link-05"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r003.1",
+      "anchor": {
+        "css": ".link-06",
+        "role": "link",
+        "text": "Item 06"
+      },
+      "note": "fingerprint"
+    },
+    {
+      "opId": "r004.0",
+      "anchor": {
+        "css": ".row-07"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r004.1",
+      "anchor": {
+        "css": ".link-08"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r005.0",
+      "anchor": {
+        "css": ".row-09",
+        "alt": ["[data-sku='sku-09']"]
+      },
+      "note": "alt"
+    },
+    {
+      "opId": "r005.1",
+      "anchor": {
+        "css": ".row-10"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r006.0",
+      "anchor": {
+        "css": ".link-11"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r006.1",
+      "anchor": {
+        "css": ".link-12",
+        "role": "link",
+        "text": "Item 12"
+      },
+      "note": "fingerprint"
+    },
+    {
+      "opId": "r007.0",
+      "anchor": {
+        "css": ".row-13"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r007.1",
+      "anchor": {
+        "css": ".link-14"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r008.0",
+      "anchor": {
+        "css": ".row-15",
+        "alt": ["[data-sku='sku-15']"]
+      },
+      "note": "alt"
+    },
+    {
+      "opId": "r008.1",
+      "anchor": {
+        "css": ".row-16"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r009.0",
+      "anchor": {
+        "css": ".link-17"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r009.1",
+      "anchor": {
+        "css": ".buy-18"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r010.0",
+      "anchor": {
+        "css": ".buy-19",
+        "role": "button",
+        "text": "Buy 19"
+      },
+      "note": "removed"
+    },
+    {
+      "opId": "r010.1",
+      "anchor": {
+        "css": ".link-20"
+      },
+      "note": "unchanged"
+    },
+    {
+      "opId": "r011.0",
+      "anchor": {
+        "css": ".promo"
+      },
+      "note": "wrong-element"
+    },
+    {
+      "opId": "r011.1",
+      "anchor": {
+        "css": ".ghost-22"
+      },
+      "note": "day0-missing"
+    }
+  ]
+}
