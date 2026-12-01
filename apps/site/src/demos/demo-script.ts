@@ -12,6 +12,7 @@ export type Demo = {
   readonly step: (label: string) => Promise<void>
   readonly mark: (label: string) => void
   readonly settled: () => Promise<void>
+  readonly act: <T>(run: () => Promise<T>) => Promise<T>
 }
 
 export type DemoEmit = (type: `rpc.${string}`, data: Record<string, unknown>) => void

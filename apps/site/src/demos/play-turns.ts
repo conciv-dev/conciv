@@ -138,19 +138,21 @@ async function whenShown(ui: UiClient, role: string, label: string, signal: Abor
 async function click(demo: Demo, {role, label, step}: DemoUiStep): Promise<void> {
   await whenShown(demo.ui, role, label, demo.signal)
   await demo.step(step)
-  await clickByRole(demo.ui, role, label)
+  await demo.act(() => clickByRole(demo.ui, role, label))
 }
 
 async function playTurn(demo: Demo, turn: DemoTurn): Promise<void> {
   for (const step of turn.before ?? []) await click(demo, step)
   await demo.step('You ask')
-  await typeInto(demo.ui, 'textbox', COMPOSER, turn.prompt)
-  await clickByRole(demo.ui, 'button', SEND)
+  await demo.act(async () => {
+    await typeInto(demo.ui, 'textbox', COMPOSER, turn.prompt)
+    await clickByRole(demo.ui, 'button', SEND)
+  })
   for (const reply of turn.replies) {
     if (reply.kind !== 'tool' || reply.asks !== true) continue
     await whenShown(demo.ui, 'button', ALLOW, demo.signal)
     await demo.step('You allow it')
-    await clickByRole(demo.ui, 'button', ALLOW)
+    await demo.act(() => clickByRole(demo.ui, 'button', ALLOW))
   }
 }
 

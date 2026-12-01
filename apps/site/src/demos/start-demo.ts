@@ -112,6 +112,21 @@ function serviceTools(services: DemoServices): Readonly<Record<string, FakeTool>
   )
 }
 
+function keepReaderFocus(host: HTMLElement) {
+  return async <T>(run: () => Promise<T>): Promise<T> => {
+    const reader = document.activeElement
+    try {
+      return await run()
+    } finally {
+      const now = document.activeElement
+      if (reader !== now && now !== null && host.contains(now) && !(reader !== null && host.contains(reader))) {
+        if (reader instanceof HTMLElement && reader !== document.body) reader.focus({preventScroll: true})
+        else if (now instanceof HTMLElement) now.blur()
+      }
+    }
+  }
+}
+
 function demoHarness(labels: PlaygroundLabels): FakeHarness {
   return {
     models: [{id: 'playground', name: labels.model}],
@@ -272,6 +287,7 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
         step,
         mark: (label) => report({step: label}),
         settled: () => runSettled(client, stopping.signal),
+        act: keepReaderFocus(options.host),
       })
       await runSettled(client, stopping.signal)
       if (!stopping.signal.aborted) report({ended: true})
