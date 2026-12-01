@@ -10,7 +10,7 @@ import {measureRebase, SNAPSHOT_FILE, type MeasureOutcome} from './measure.js'
 import {findLeaks, writePackets, type PacketImages} from './packets.js'
 import {prepareRun, type Prepared} from './prepare.js'
 import {judgePinD, type Measurement} from './rebase.js'
-import {createComparer, openRenderer, type Renderer} from './render.js'
+import {openRenderer, type Renderer} from './render.js'
 import {readSheets} from './sheets.js'
 import {measureReliability, scorePin, type DRead, type PinResult, type PinScore, type Raters} from './score-pin.js'
 import type {Pair} from './agreement.js'
@@ -70,7 +70,6 @@ async function measureAll(
   prepared: Prepared,
 ): Promise<MeasureOutcome[]> {
   if (renderer === undefined) return []
-  const comparer = createComparer()
   const records = prepared.log.pins.flatMap((pin) => pin.rebases)
   const outcomes: (MeasureOutcome | undefined)[] = records.map(() => undefined)
   let next = 0
@@ -79,8 +78,7 @@ async function measureAll(
       const index = next
       next += 1
       const record = records[index]
-      if (record !== undefined)
-        outcomes[index] = await measureRebase(renderer, comparer, runDir, record, prepared.variants)
+      if (record !== undefined) outcomes[index] = await measureRebase(renderer, runDir, record, prepared.variants)
     }
   }
   await Promise.all(Array.from({length: Math.min(MEASURE_LANES, records.length)}, lane))
@@ -116,14 +114,13 @@ async function renderImages(
   runDir: string,
   siteKeys: readonly string[],
 ): Promise<PacketImages> {
-  if (renderer === undefined) return new Map<string, Uint8Array>()
-  const rendered = await Promise.all(
-    siteKeys.map(async (siteKey): Promise<[string, Uint8Array][]> => {
-      const snapshot = join(runDir, 'captures', siteKey, SNAPSHOT_FILE)
-      return existsSync(snapshot) ? [[siteKey, await renderer.render(pathToFileURL(snapshot).href, undefined)]] : []
-    }),
-  )
-  return new Map(rendered.flat())
+  const images = new Map<string, Uint8Array>()
+  if (renderer === undefined) return images
+  for (const siteKey of siteKeys) {
+    const snapshot = join(runDir, 'captures', siteKey, SNAPSHOT_FILE)
+    if (existsSync(snapshot)) images.set(siteKey, await renderer.render(pathToFileURL(snapshot).href, undefined))
+  }
+  return images
 }
 
 function imageSites(prepared: Prepared, plans: readonly PinPlan[]): string[] {
