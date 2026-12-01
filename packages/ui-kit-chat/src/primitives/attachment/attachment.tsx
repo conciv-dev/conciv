@@ -1,4 +1,5 @@
-import {createContext, useContext, type JSX} from 'solid-js'
+import {createContext, mergeProps, splitProps, useContext, type JSX} from 'solid-js'
+import {useButtonAgent} from '@conciv/ui-kit-system/agent'
 import {Primitive} from '../util/primitive.js'
 import {useComposerContext} from '../composer/composer-context.js'
 import type {Attachment as AttachmentState} from './attachment-adapter.js'
@@ -41,14 +42,10 @@ function Thumb(props: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
 function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const attachment = useAttachment()
   const composer = useComposerContext()
-  return (
-    <button
-      type="button"
-      aria-label={`Remove ${attachment.name}`}
-      onClick={() => void composer.removeAttachment(attachment.id)}
-      {...props}
-    />
-  )
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const buttonProps = mergeProps({onClick: () => void composer.removeAttachment(attachment.id)}, machine)
+  const buttonMachine = useButtonAgent({props: buttonProps})
+  return <button {...buttonMachine.api().getRootProps()} aria-label={`Remove ${attachment.name}`} {...rest} />
 }
 
 export const Attachment = Object.assign(Root, {Root, Name, Thumb, Remove})

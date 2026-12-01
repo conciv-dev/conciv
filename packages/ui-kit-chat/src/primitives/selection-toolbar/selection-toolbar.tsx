@@ -1,4 +1,5 @@
-import {createSignal, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {createSignal, mergeProps, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
+import {useButtonAgent} from '@conciv/ui-kit-system/agent'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
@@ -33,16 +34,23 @@ function Root(props: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
 
 function Quote(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
-  return (
-    <button
-      type="button"
-      aria-label="Quote selection"
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={() => {
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const buttonProps = mergeProps(
+    {
+      onClick: () => {
         const text = document.getSelection()?.toString().trim()
         if (text) composer.setText(`> ${text}\n\n`)
-      }}
-      {...props}
+      },
+    },
+    machine,
+  )
+  const buttonMachine = useButtonAgent({props: buttonProps})
+  return (
+    <button
+      {...buttonMachine.api().getRootProps()}
+      aria-label="Quote selection"
+      onMouseDown={(event) => event.preventDefault()}
+      {...rest}
     />
   )
 }

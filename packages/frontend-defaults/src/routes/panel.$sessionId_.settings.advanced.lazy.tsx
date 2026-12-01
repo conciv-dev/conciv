@@ -1,6 +1,7 @@
 import {Link, Outlet, createLazyFileRoute} from '@tanstack/solid-router'
 import {For, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
+import {useButtonAgent} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce, usePreferences} from '../app/context.js'
@@ -29,19 +30,24 @@ function AdvancedSettings(): JSX.Element {
     <div class="flex flex-col gap-3.5">
       <Group title="Reset" description="Put one part back to its defaults">
         <For each={RESETS}>
-          {(entry) => (
-            <ActionRow label={entry.label} hint={entry.hint}>
-              <button
-                type="button"
-                class={BUTTON_WARN}
-                disabled={reset.isPending}
-                onClick={() => reset.mutate(entry.keys)}
-              >
-                <RotateCcw class="size-3.25" aria-hidden="true" />
-                {entry.action}
-              </button>
-            </ActionRow>
-          )}
+          {(entry) => {
+            const buttonMachine = useButtonAgent({
+              props: {
+                get disabled() {
+                  return reset.isPending
+                },
+                onClick: () => reset.mutate(entry.keys),
+              },
+            })
+            return (
+              <ActionRow label={entry.label} hint={entry.hint}>
+                <button {...buttonMachine.api().getRootProps()} class={BUTTON_WARN}>
+                  <RotateCcw class="size-3.25" aria-hidden="true" />
+                  {entry.action}
+                </button>
+              </ActionRow>
+            )
+          }}
         </For>
       </Group>
       <Group

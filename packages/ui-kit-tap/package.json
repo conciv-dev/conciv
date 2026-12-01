@@ -49,7 +49,9 @@
     "@tiptap/extension-text": "catalog:",
     "@tiptap/extensions": "^3.32.0",
     "@tiptap/pm": "catalog:",
-    "@tiptap/suggestion": "^3.32.0"
+    "@tiptap/suggestion": "^3.32.0",
+    "@zag-js/anatomy": "1.47.0",
+    "@zag-js/core": "1.47.0"
   },
   "devDependencies": {
     "@conciv/errors": "workspace:*",

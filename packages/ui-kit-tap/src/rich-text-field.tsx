@@ -6,6 +6,8 @@ import {UndoRedo} from '@tiptap/extensions'
 import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
+import {useEditorAgent} from './machines/editor/editor.agent.js'
+import type {ValueChangeDetails} from './machines/editor/editor.types.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
@@ -196,15 +198,26 @@ export function RichTextField(props: {
   let editorView: EditorView | undefined
   let editorInstance: Editor | undefined
   const menu = createTriggerMenu()
+  const editorMachine = useEditorAgent({
+    props: {
+      get value() {
+        return props.value
+      },
+      onValueChange: (details: ValueChangeDetails) => props.onValueChange(details.value),
+      getEditor: () => editorInstance,
+    },
+  })
   const submitDraft = () => props.onSubmit?.()
-  const editableAttributeSet = () =>
-    editableAttributes({
+  const editableAttributeSet = () => ({
+    ...editorMachine.rootProps(),
+    ...editableAttributes({
       label: props.label,
       disabled: props.disabled,
       editableClass: props.editableClass,
       minRows: props.minRows,
       popup: triggerPopupAttributes(menu),
-    })
+    }),
+  })
   const suggestions = [
     triggerSuggestion({char: '/', source: () => props.slashTrigger, access: menu.access}),
     triggerSuggestion({char: '@', source: () => props.mentionTrigger, access: menu.access}),
@@ -235,7 +248,7 @@ export function RichTextField(props: {
         },
       },
       onUpdate: ({editor: instance}) => {
-        props.onValueChange(projectDocument(instance.state.doc))
+        editorMachine.api().typed(projectDocument(instance.state.doc))
       },
       onSelectionUpdate: ({editor: instance}) => {
         const handler = props.onSelectionChange

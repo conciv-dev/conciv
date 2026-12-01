@@ -1,0 +1,36 @@
+import {parts} from './editor.anatomy.js'
+import type {EditorApi, EditorService} from './editor.types.js'
+
+function connect(service: EditorService): EditorApi {
+  const {context, prop, scope, send} = service
+  const value = context.get('value')
+  const filled = value !== ''
+  const dir = prop('dir')
+
+  return {
+    value,
+    filled,
+    setValue(next) {
+      send({type: 'VALUE.SET', value: next})
+    },
+    clear() {
+      send({type: 'VALUE.SET', value: ''})
+    },
+    typed(next) {
+      if (context.get('writing')) {
+        return
+      }
+      send({type: 'TYPED', value: next})
+    },
+    getRootProps() {
+      return {
+        ...parts.root.attrs,
+        id: scope.ids?.root ?? `editor:${scope.id}`,
+        ...(dir ? {dir} : {}),
+        ...(filled ? {'data-filled': ''} : {}),
+      }
+    },
+  }
+}
+
+export {connect}

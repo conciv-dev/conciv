@@ -6,6 +6,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
+import {useButtonAgent} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
@@ -58,6 +59,24 @@ function readOverrides(field: AnyFieldApi): Preferences['commandShortcuts'] {
   return value
 }
 
+function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
+  const buttonMachine = useButtonAgent({props: {onClick: () => props.onClear()}})
+  return (
+    <button {...buttonMachine.api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
+      <X class="size-3" aria-hidden="true" />
+    </button>
+  )
+}
+
+function SaveButton(props: {onSave: () => void}): JSX.Element {
+  const buttonMachine = useButtonAgent({props: {onClick: () => props.onSave()}})
+  return (
+    <button {...buttonMachine.api().getRootProps()} class={WARN_ACTION}>
+      Save
+    </button>
+  )
+}
+
 function ShortcutRow(props: ShortcutRowProps): JSX.Element {
   const preferences = usePreferences()
   const [state, setState] = createStore<{draft: string | null}>({draft: null})
@@ -96,6 +115,14 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     setState('draft', null)
     name?.focus()
   }
+  const nameButton = useButtonAgent({
+    props: {
+      get disabled() {
+        return Boolean(lock())
+      },
+      onClick: () => (recording() ? cancel() : recorder.startRecording()),
+    },
+  })
   const onKeyDown = (event: KeyboardEvent) => {
     if (!recording() || event.key !== 'Escape') return
     event.stopPropagation()
@@ -105,15 +132,13 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     <>
       <div class={ROW} data-recording={recording() ? '' : undefined} onKeyDown={onKeyDown}>
         <button
+          {...nameButton.api().getRootProps()}
           ref={(element) => {
             name = element
           }}
-          type="button"
           class={NAME}
-          disabled={Boolean(lock())}
           aria-pressed={recording()}
           aria-description={recording() ? 'Press keys, Esc to cancel' : 'Press to record a new shortcut'}
-          onClick={() => (recording() ? cancel() : recorder.startRecording())}
         >
           {props.entry.label}
           <Show when={lock()}>
@@ -145,14 +170,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
               <>
                 <Keys hotkey={value()} />
                 <Show when={!lock()}>
-                  <button
-                    type="button"
-                    class={CLEAR}
-                    aria-label={`Clear ${props.entry.label}`}
-                    onClick={() => save(null)}
-                  >
-                    <X class="size-3" aria-hidden="true" />
-                  </button>
+                  <ClearButton label={props.entry.label} onClear={() => save(null)} />
                 </Show>
               </>
             )}
@@ -169,10 +187,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
                 when={!preferences.shortcutLock(other().command)}
                 fallback=", set by this project, so it cannot move. Pick other keys."
               >
-                . Saving moves it here.{' '}
-                <button type="button" class={WARN_ACTION} onClick={() => save(state.draft, other())}>
-                  Save
-                </button>
+                . Saving moves it here. <SaveButton onSave={() => save(state.draft, other())} />
               </Show>
             </span>
           </div>

@@ -5963,6 +5963,12 @@ importers:
       '@tiptap/suggestion':
         specifier: ^3.32.0
         version: 3.32.1(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.1(@tiptap/pm@3.32.1))(@tiptap/pm@3.32.1)
+      '@zag-js/anatomy':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/core':
+        specifier: 1.47.0
+        version: 1.47.0
     devDependencies:
       '@conciv/errors':
         specifier: workspace:*
@@ -6012,6 +6018,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@conciv/ui-kit-system':
+        specifier: workspace:^
+        version: link:../ui-kit-system
       '@tanstack/pacer':
         specifier: 'catalog:'
         version: 0.23.1

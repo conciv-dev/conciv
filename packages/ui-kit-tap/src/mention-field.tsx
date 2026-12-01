@@ -7,6 +7,8 @@ import {Text} from '@tiptap/extension-text'
 import {HardBreak} from '@tiptap/extension-hard-break'
 import {Mention} from '@tiptap/extension-mention'
 import {AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
+import {useEditorAgent} from './machines/editor/editor.agent.js'
+import {projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
   dismissTrigger,
@@ -84,6 +86,7 @@ export function MentionField(props: {
   let editor: Editor | undefined
   const [empty, setEmpty] = createSignal(true)
   const menu = createTriggerMenu()
+  const editorMachine = useEditorAgent({props: {getEditor: () => editor}})
 
   const placeholderText = () => empty() && props.placeholder
   const rootClass = () => `w-full relative ${props.class ?? ''}`
@@ -96,6 +99,7 @@ export function MentionField(props: {
     if (editor) dismissTrigger(editor.view, suggestions, char)
   }
   const editableAttributes = (): Record<string, string> => ({
+    ...editorMachine.rootProps(),
     role: 'textbox',
     'aria-label': props.ariaLabel ?? 'Message',
     'aria-multiline': 'true',
@@ -125,6 +129,7 @@ export function MentionField(props: {
         },
       },
       onUpdate: ({editor: updated}) => {
+        editorMachine.api().typed(projectDocument(updated.state.doc))
         setEmpty(updated.isEmpty)
         props.onEmptyChange?.(updated.isEmpty)
       },

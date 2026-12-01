@@ -1,0 +1,42 @@
+import type {Editor} from '@tiptap/core'
+import type {Service} from '@zag-js/core'
+
+type ValueChangeDetails = {value: string}
+
+type ElementIds = {root?: string | undefined}
+
+interface EditorProps {
+  id?: string | undefined
+  ids?: ElementIds | undefined
+  dir?: 'ltr' | 'rtl' | undefined
+  getRootNode?: (() => ShadowRoot | Document | Node) | undefined
+  value?: string | undefined
+  defaultValue?: string | undefined
+  onValueChange?: ((details: ValueChangeDetails) => void) | undefined
+  getEditor?: (() => Editor | undefined) | undefined
+}
+
+type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string}
+
+interface EditorSchema {
+  props: EditorProps
+  context: {value: string; writing: boolean}
+  state: 'ready'
+  event: EditorEvent
+  action: string
+  effect: string
+  guard: string
+}
+
+type EditorService = Service<EditorSchema>
+
+interface EditorApi {
+  value: string
+  filled: boolean
+  setValue: (value: string) => void
+  clear: () => void
+  typed: (value: string) => void
+  getRootProps: () => Record<string, string>
+}
+
+export type {EditorApi, EditorEvent, EditorProps, EditorSchema, EditorService, ValueChangeDetails}
