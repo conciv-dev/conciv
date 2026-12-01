@@ -14,14 +14,11 @@ import {
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME} from '@conciv/protocol/execute-schemas'
+import {WAIT_JOBS_MS, WAIT_JOBS_TOOL_NAME, type WaitedJob} from '../../code-mode-job.js'
 
 const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
-
-const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
-
-const WAIT_JOBS_MS = 20_000
 
 const READ_MS = 2_000
 
@@ -79,8 +76,6 @@ const JobReplySchema = z.object({
   ),
 })
 
-type Waited = {id: string; status: string; output?: string; error?: string}
-
 type JobsReply = CodeReply & {_meta?: {[JOBS_META]: {running: string[]; parts: number}}}
 
 export type HubEngine = {
@@ -88,7 +83,7 @@ export type HubEngine = {
   execute: (input: {sessionId?: SessionId; typescriptCode: string}, signal: AbortSignal) => Promise<CodeExecuteResult>
   discover: (input: {sessionId?: SessionId; toolNames: string[]}, signal: AbortSignal) => Promise<CodeDiscoverResult>
   startedJobs: (sessionId: SessionId, toolCallIds: string[]) => Promise<string[]>
-  waitJobs: (ids: string[], waitMs: number) => Promise<Waited[]>
+  waitJobs: (ids: string[], waitMs: number) => Promise<WaitedJob[]>
   project: () => Promise<Project>
   openSessions: () => Promise<SessionId[]>
   sessionMeta: (sessionId: SessionId) => Promise<SessionMeta | null>
@@ -270,13 +265,13 @@ function readJson(text: string): unknown {
   }
 }
 
-function jobParts(job: Waited): CodeReply['content'] {
+function jobParts(job: WaitedJob): CodeReply['content'] {
   const text = job.output ?? job.error ?? job.status
   const reply = JobReplySchema.safeParse(readJson(text))
   return reply.success ? reply.data.content : [{type: 'text', text: cappedText(text)}]
 }
 
-function failedMark(finished: readonly Waited[]): {isError?: true} {
+function failedMark(finished: readonly WaitedJob[]): {isError?: true} {
   return finished.some((job) => job.status !== 'completed') ? {isError: true} : {}
 }
 
@@ -284,11 +279,11 @@ function stillRunningText(jobs: readonly string[]): string {
   return `Still running: ${jobs.join(', ')}. Call wait_jobs with the same tab again for the result.`
 }
 
-function withJobs(reply: CodeReply, running: string[], finished: readonly Waited[]): JobsReply {
+function withJobs(reply: CodeReply, running: string[], finished: readonly WaitedJob[]): JobsReply {
   return {...reply, _meta: {[JOBS_META]: {running, parts: finished.flatMap(jobParts).length}}}
 }
 
-function withFinished(reply: CodeReply, finished: readonly Waited[]): CodeReply {
+function withFinished(reply: CodeReply, finished: readonly WaitedJob[]): CodeReply {
   if (finished.length === 0) return reply
   return {...reply, content: [...finished.flatMap(jobParts), ...reply.content]}
 }
