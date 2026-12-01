@@ -392,10 +392,8 @@ export function makeViteHook(
       dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
       if (name !== 'client') return
       const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      const solid =
-        solidCompiler === undefined ? {} : {extensions: ['.jsx'], rolldownOptions: {plugins: [solidCompiler]}}
-      if (entries === undefined && solidCompiler === undefined) return
-      return {optimizeDeps: {...solid, ...(entries === undefined ? {} : {entries})}}
+      const solid = solidCompiler && {extensions: ['.jsx'], rolldownOptions: {plugins: [solidCompiler]}}
+      return {optimizeDeps: {...solid, entries}}
     },
     async configResolved(config) {
       testing = config.mode === 'test'

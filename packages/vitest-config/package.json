@@ -29,7 +29,6 @@
     "@vitest/browser-playwright": "catalog:",
     "playwright": "catalog:",
     "unocss": "catalog:",
-    "unplugin-solid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
