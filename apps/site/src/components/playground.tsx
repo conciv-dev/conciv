@@ -136,7 +136,6 @@ type FrameProps = {
   readonly stats: readonly DemoStat[]
   readonly stages: readonly string[]
   readonly stage: number
-  readonly caption: string | undefined
   readonly playback: Pick<ReturnType<typeof usePlayback>, 'paused' | 'toggle' | 'restart' | 'speed' | 'changeSpeed'>
   readonly className?: string
   readonly observe: (element: HTMLElement | null) => undefined
@@ -153,7 +152,6 @@ function PlaygroundFrame({
   stats,
   stages,
   stage,
-  caption,
   playback,
   className,
   observe,
@@ -178,7 +176,6 @@ function PlaygroundFrame({
         actions={<PlaygroundSpeedButton speed={playback.speed} onSpeed={playback.changeSpeed} />}
         stages={stages}
         stage={stage}
-        caption={caption}
         className="my-0"
       >
         <PlaygroundStage>{children}</PlaygroundStage>
@@ -204,7 +201,6 @@ function ScriptedPlayground(props: {page: string; script: string; className?: st
       stats={view.stats}
       stages={playgroundSteps(playgroundScripts[script]).map((step) => step.label)}
       stage={view.shown.step + 1}
-      caption={playgroundScripts[script].caption}
       playback={playback}
       observe={seen.observe}
       className={props.className}
@@ -258,7 +254,6 @@ function SimulatedPlayground(props: {page: string; script: DemoScript; className
       stats={readRunStats(props.script.stats, shown, playback.seconds)}
       stages={props.script.stages}
       stage={shown.step === undefined ? 0 : props.script.stages.indexOf(shown.step) + 1}
-      caption={props.script.caption}
       playback={playback}
       observe={seen.observe}
       className={props.className}

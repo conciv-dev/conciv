@@ -106,7 +106,6 @@ export type PlaygroundScript = {
   readonly plugins: readonly PlaygroundPluginId[]
   readonly turns: readonly Turn[]
   readonly stats?: readonly [PlaygroundStatId, PlaygroundStatId, PlaygroundStatId, PlaygroundStatId]
-  readonly caption?: string
 }
 
 export const INITIAL_PAGE: PageState = {heading: 'Get started', button: 'Count is', count: 0}

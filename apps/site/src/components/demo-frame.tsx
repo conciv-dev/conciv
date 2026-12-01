@@ -4,18 +4,12 @@ import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@
 import {Button} from '@/components/ui/button'
 import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 import {cn} from 'cn'
+import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
 
 export const FRAME_BUTTON =
   'text-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground dark:hover:bg-fd-accent dark:hover:text-fd-accent-foreground'
-
-type SequenceControls = {
-  readonly paused: boolean
-  readonly started: boolean
-  readonly toggle: () => void
-  readonly restart: () => void
-}
 
 type DemoFrameProps = {
   readonly title: string
@@ -72,6 +66,32 @@ function DemoStages({stages, stage}: {stages: readonly string[]; stage: number})
         })}
       </BreadcrumbList>
     </Breadcrumb>
+  )
+}
+
+export function DemoPane({
+  label,
+  aside,
+  shown = true,
+  children,
+}: {
+  label: string
+  aside?: ReactNode
+  shown?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 bg-card px-4 py-3">
+      <div className={cn(LABEL, 'flex items-center gap-2 text-muted-foreground')}>
+        <span>{label}</span>
+        {aside !== undefined && (
+          <span className={cn('ms-auto transition-opacity duration-300', shown ? 'opacity-100' : 'opacity-0')}>
+            {aside}
+          </span>
+        )}
+      </div>
+      {children}
+    </div>
   )
 }
 
