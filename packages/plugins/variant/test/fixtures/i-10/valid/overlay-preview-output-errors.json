@@ -1,0 +1,12 @@
+{
+  "schema": "overlay_preview.output",
+  "value": {
+    "ok": false,
+    "errors": [
+      {
+        "path": "ops[0].target",
+        "message": "not-literal"
+      }
+    ]
+  }
+}

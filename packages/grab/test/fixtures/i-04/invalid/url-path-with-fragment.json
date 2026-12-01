@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "siteKey": "example.com",
+  "urlPath": "/page#access_token=abc",
+  "title": "t",
+  "viewport": {"w": 1, "h": 1},
+  "outline": "",
+  "redactions": []
+}

@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "siteKey": "example.com",
+  "urlPath": "/",
+  "title": "t",
+  "viewport": {"w": 1, "h": 1},
+  "outline": "",
+  "sensitive": [{"anchor": {"css": "a", "alt": ["b", "c", "d", "e"]}, "reason": "otp"}],
+  "redactions": []
+}

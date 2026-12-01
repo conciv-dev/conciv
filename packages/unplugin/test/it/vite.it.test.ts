@@ -88,7 +88,7 @@ describe.concurrent('the vite dev server', () => {
     expect(printed.join('\n')).not.toMatch(/watcher started|the engine started/)
   })
 
-  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source", async ({
     project,
     viteDev,
     holdPort,
@@ -110,7 +110,10 @@ describe.concurrent('the vite dev server', () => {
           vite: {oxc: {jsx: {runtime: 'classic'}}, server: {host: '127.0.0.1'}},
         },
       ),
-      viteDev({port: taken}),
+      viteDev(
+        {port: taken, widget: false},
+        {root: realpathSync(project('app')), vite: {oxc: {jsx: {runtime: 'classic'}}, server: {host: '127.0.0.1'}}},
+      ),
     ])
 
     expect(second.port).not.toBe(taken)
@@ -136,6 +139,9 @@ describe.concurrent('the vite dev server', () => {
     const app = await served('/src/app.jsx')
     expect(app).toContain('data-tsd-source')
     expect(app).toContain('export const stamperSawSource = true')
+    const unstamped = await (await fetch(new URL('/src/app.jsx', second.url))).text()
+    expect(unstamped).toContain('createElement("h1"')
+    expect(unstamped).not.toContain('data-tsd-source')
     expect(await served('/src/virtual.js')).toContain('/@id/__x00__virtual:stamper')
     expect(await served('/@id/__x00__virtual:stamper')).toContain("virtualGreeting = 'from the stamper'")
 

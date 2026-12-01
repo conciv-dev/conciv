@@ -1,0 +1,7 @@
+{
+  "schema": "overlay_preview.output",
+  "value": {
+    "ok": true,
+    "overlayHash": "not-a-hash"
+  }
+}

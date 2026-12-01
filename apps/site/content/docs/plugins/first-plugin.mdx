@@ -52,6 +52,7 @@ A plugin is a folder in `conciv/plugins`. Its engine part is `server.ts`. Make t
 </Files>
 
 ```ts twoslash title="conciv/plugins/project-version/server.ts" tab="Promise" tab-group="plugin-api"
+// @types: node
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {z} from 'zod'
@@ -85,6 +86,7 @@ export default Plugin.define({
 ```
 
 ```ts twoslash title="conciv/plugins/project-version/server.ts" tab="Effect" tab-group="plugin-api"
+// @types: node
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {Effect} from 'effect'
@@ -353,6 +355,7 @@ The engine looks for exactly `plugin-experimental.cjs` (or `.js`) in the plugin 
 because the browser API can still change. Add a Vite config that builds it:
 
 ```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
+// @types: node
 import {defineConfig} from 'vite'
 import {experimental} from '@conciv/frontend-plugin-api/vite'
 
@@ -462,6 +465,7 @@ The engine looks for exactly `plugin-experimental.cjs` (or `.js`) in the plugin 
 because the browser API can still change. Add a Vite config that builds it:
 
 ```ts twoslash title="conciv/plugins/project-version/vite.config.ts"
+// @types: node
 import {defineConfig} from 'vite'
 import {experimental} from '@conciv/frontend-plugin-api/vite'
 

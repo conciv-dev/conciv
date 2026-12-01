@@ -1,0 +1,72 @@
+{
+  "name": "@internal/plugin-variant",
+  "version": "0.0.25",
+  "private": true,
+  "description": "Variant mode: overlay preview, page query and the variant doctrine.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/plugins/variant"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/variant.d.ts",
+      "import": "./dist/variant.js"
+    },
+    "./server": {
+      "types": "./dist/variant.d.ts",
+      "import": "./dist/variant.js"
+    },
+    "./plugin-experimental": {
+      "types": "./dist/plugin-experimental.d.cts",
+      "default": "./dist/plugin-experimental.cjs"
+    },
+    "./package.json": "./package.json",
+    "./contracts/tools": {
+      "types": "./dist/contracts/tools.d.ts",
+      "import": "./dist/contracts/tools.js"
+    }
+  },
+  "scripts": {
+    "build:css": "node scripts/build-css.ts",
+    "build": "pnpm run build:css && tsdown && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conciv/grab": "workspace:^",
+    "@internal/overlay": "workspace:*",
+    "@internal/plugin-napl": "workspace:*",
+    "effect": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:^",
+    "@conciv/frontend-plugin-api": "workspace:^",
+    "@internal/tsconfig": "workspace:*",
+    "@internal/uno-preset": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "solid-js": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "unocss": "catalog:",
+    "unplugin-solid": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/frontend-plugin-api": "workspace:^"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "conciv": {
+    "testBudget": 2
+  }
+}

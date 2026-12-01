@@ -1,0 +1,3 @@
+import type {Overlay} from '@internal/other'
+
+export const overlay: Overlay = {v: 1, ops: []}

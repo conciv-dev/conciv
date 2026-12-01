@@ -1,5 +1,6 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
 import {Editor, type CommandProps} from '@tiptap/core'
+import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
 import {UndoRedo} from '@tiptap/extensions'
 import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
@@ -271,18 +272,15 @@ export function RichTextField(props: {
     })
 
     props.onReady?.({
-      focus: (focusOptions) => {
-        if (editor.isDestroyed) return
-        editor.commands.focus(focusOptions?.end ? 'end' : editor.state.selection.from)
-        editor.view.focus()
-      },
+      focus: (focusOptions) => focusEditor(editor, focusOptions?.end ? 'end' : editor.state.selection.from),
       clear: () => {
         if (editor.isDestroyed) return
         editor.commands.clearContent(true)
       },
       insertText: (text) => {
         if (editor.isDestroyed) return
-        editor.chain().focus().command(replaceSelectionCommand(text)).run()
+        editor.chain().command(replaceSelectionCommand(text)).run()
+        focusEditor(editor)
       },
       appendText: (text) => {
         if (editor.isDestroyed) return
@@ -315,7 +313,7 @@ export function RichTextField(props: {
       <TriggerMenu
         menu={menu}
         onDismiss={dismissMenu}
-        onRefocus={() => editorInstance?.commands.focus()}
+        onRefocus={() => editorInstance && focusEditor(editorInstance)}
         boundary={props.menuBoundary}
       />
     </div>

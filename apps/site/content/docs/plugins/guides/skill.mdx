@@ -29,6 +29,7 @@ Never close a ticket whose id starts with SEC-: the security team closes those.
 The engine does not find this file on its own. Your engine part reads it and adds it inside `ctx.skill.transform`:
 
 ```ts twoslash title="conciv/plugins/tickets/server.ts" tab="Promise" tab-group="plugin-api"
+// @types: node
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {Plugin, Skill} from '@conciv/backend-plugin-api'
@@ -54,6 +55,7 @@ export default Plugin.define({
 ```
 
 ```ts twoslash title="conciv/plugins/tickets/server.ts" tab="Effect" tab-group="plugin-api"
+// @types: node
 import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {Effect} from 'effect'
