@@ -45,8 +45,8 @@ async function findPackageJson(id: string, dir: string): Promise<string | undefi
 }
 
 const PackageJsonSchema = z.object({
-  exports: z.unknown(),
-  main: z.unknown(),
+  exports: z.unknown().optional(),
+  main: z.unknown().optional(),
   dependencies: z.record(z.string(), z.string()).optional(),
   devDependencies: z.record(z.string(), z.string()).optional(),
 })
