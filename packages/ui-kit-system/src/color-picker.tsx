@@ -1,6 +1,8 @@
 import {For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
-import {ColorPicker as Ark, parseColor, useColorPicker} from '@ark-ui/solid/color-picker'
+import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
+import * as colorPicker from '@zag-js/color-picker'
+import {defineAgent, useAgent} from './agent/define-agent.js'
 import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
@@ -32,6 +34,18 @@ const SLIDER = 'relative h-3 rounded-chat-pill'
 const SLIDER_TRACK = 'h-3 rounded-chat-pill'
 const SLIDER_THUMB = `${THUMB} top-1/2`
 
+const agent = defineAgent({
+  name: 'color-picker',
+  anatomy: colorPicker.anatomy,
+  machine: colorPicker.machine,
+  connect: colorPicker.connect,
+  actions: ['setValue'],
+  commits: ['value'],
+  commit: 'onValueChangeEnd',
+  props: colorPicker.props,
+  fieldIds: (ids) => ({label: ids.label, input: ids.control}),
+})
+
 const HEX = /^#[0-9a-f]{6}$/i
 
 type ColorPickerProps = {
@@ -60,26 +74,37 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
   ])
   const field = useFieldContext()
   const invalid = () => local.invalid ?? field?.().invalid
-  const picker = useColorPicker(() => ({
-    value: HEX.test(local.value) ? parseColor(local.value) : undefined,
-    format: 'hsba',
-    disabled: local.disabled ?? field?.().disabled,
-    readOnly: local.readOnly ?? field?.().readOnly,
-    invalid: invalid(),
-    positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 6},
-    onValueChange: (details) => {
-      local.onValueChange?.(toHex(details))
-      if (!picker().open) local.onValueCommit?.(toHex(details))
+  const picker = useAgent({
+    agent,
+    props: {
+      get value() {
+        return HEX.test(local.value) ? parseColor(local.value) : undefined
+      },
+      format: 'hsba',
+      get disabled() {
+        return local.disabled ?? field?.().disabled
+      },
+      get readOnly() {
+        return local.readOnly ?? field?.().readOnly
+      },
+      get invalid() {
+        return invalid()
+      },
+      positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 6},
+      onValueChange: (details: colorPicker.ValueChangeDetails) => {
+        local.onValueChange?.(toHex(details))
+        if (!picker.api().open) local.onValueCommit?.(toHex(details))
+      },
+      onValueChangeEnd: (details: colorPicker.ValueChangeDetails) => {
+        if (picker.api().open) local.onValueCommit?.(toHex(details))
+      },
+      onOpenChange: (details: colorPicker.OpenChangeDetails) => {
+        if (!details.open) local.onValueCommit?.(picker.api().value.toString('hex'))
+      },
     },
-    onValueChangeEnd: (details) => {
-      if (picker().open) local.onValueCommit?.(toHex(details))
-    },
-    onOpenChange: (details) => {
-      if (!details.open) local.onValueCommit?.(picker().value.toString('hex'))
-    },
-  }))
+  })
   return (
-    <Ark.RootProvider value={picker} class={`${ROOT}  ${local.class ?? ''}`}>
+    <Ark.RootProvider value={picker.api} class={`${ROOT}  ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <Trigger class={TRIGGER}>
           <Ark.ValueSwatch class={VALUE_SWATCH} />

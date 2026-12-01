@@ -1,8 +1,10 @@
 import {Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
+import * as passwordInput from '@zag-js/password-input'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
+import {defineAgent, useAgent} from './agent/define-agent.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
@@ -12,6 +14,17 @@ const INPUT =
 const ACTIONS = 'flex items-center gap-0.5 shrink-0 px-0.5'
 const ICON = 'size-3.5'
 const BUTTON = 'size-7'
+
+const agent = defineAgent({
+  name: 'password-input',
+  anatomy: passwordInput.anatomy,
+  machine: passwordInput.machine,
+  connect: passwordInput.connect,
+  actions: ['setVisible', 'toggleVisible'],
+  secret: true,
+  props: passwordInput.props,
+  fieldIds: (ids) => ({input: ids.control}),
+})
 
 type PasswordInputProps = {
   value: string
@@ -41,15 +54,25 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   ])
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
+  const passwordInputAgent = useAgent({
+    agent,
+    props: {
+      get disabled() {
+        return disabled()
+      },
+      get readOnly() {
+        return local.readOnly ?? field?.().readOnly
+      },
+      get invalid() {
+        return local.invalid ?? field?.().invalid
+      },
+      autoComplete: 'new-password',
+      // oxlint-disable-next-line conciv/banned-vocabulary
+      ignorePasswordManagers: true,
+    },
+  })
   return (
-    <Ark.Root
-      class={`min-w-0 ${local.class ?? ''}`}
-      disabled={disabled()}
-      readOnly={local.readOnly ?? field?.().readOnly}
-      invalid={local.invalid ?? field?.().invalid}
-      autoComplete="new-password"
-      ignorePasswordManagers
-    >
+    <Ark.RootProvider value={passwordInputAgent.api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
@@ -83,6 +106,6 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
           </Show>
         </span>
       </Ark.Control>
-    </Ark.Root>
+    </Ark.RootProvider>
   )
 }
