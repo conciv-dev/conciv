@@ -142,15 +142,19 @@ function initialApiBase(init: ConcivInit): string | undefined {
 
 type BoundRef = (typeof OpaqueEngineRef)['TInternal']
 
-function initialEngine(init: ConcivInit, ref: BoundRef | undefined): BrowserEngine {
-  if (ref === undefined)
-    return createBrowserEngine({
+type MountedEngine = {readonly engine: Platform['engine']; readonly browser: BrowserEngine | undefined}
+
+function mountedEngine(init: ConcivInit, ref: BoundRef | undefined): MountedEngine {
+  if (ref === undefined) {
+    const browser = createBrowserEngine({
       apiBase: initialApiBase(init),
       tokenSource: init.engineToken,
       timings: init.timings?.engine,
     })
+    return {engine: browser.engine, browser}
+  }
   const bound: PlatformEngine = {kind: 'bound', apiBase: ref.apiBase, connection: ref.connection}
-  return {engine: () => bound, connect: () => undefined, dispose: () => undefined}
+  return {engine: () => bound, browser: undefined}
 }
 
 function initialNavigation(
@@ -173,12 +177,12 @@ export function mountImpl(
   el.appendChild(host)
   const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
   const ref = init.engine === undefined ? undefined : OpaqueEngineRef.toInternal(init.engine)
-  const engine = initialEngine(init, ref)
-  const servers = untrack(engine.engine).kind === 'servers'
+  const {engine, browser} = mountedEngine(init, ref)
+  const servers = untrack(engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
   const platform: Platform = {
-    engine: engine.engine,
-    connect: engine.connect,
+    engine,
+    ...(browser === undefined ? {} : {connect: browser.connect}),
     navigation: initialNavigation(ref, servers, settings),
     root: shadow.root,
     settings,
@@ -211,7 +215,7 @@ export function mountImpl(
     try {
       disposeApp()
     } finally {
-      engine.dispose()
+      browser?.dispose()
       host.remove()
       window.__TSR_ROUTER__ = hostRouter
       interactive.resolve()
