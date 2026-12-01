@@ -1,0 +1,172 @@
+import {execFile} from 'node:child_process'
+import {mkdir, rm, writeFile} from 'node:fs/promises'
+import {cpus, totalmem} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {promisify} from 'node:util'
+import {validateRun} from '../validate-run.js'
+import {parseOptions, type Options} from './args.js'
+import {launchSession, prepareExtension, type Session} from './browser.js'
+import {decideExit, evaluatePredicates, schemaPredicates} from './evaluate.js'
+import {startFixtureServer, withPort} from './fixture-server.js'
+import {measureSite, type RunConfig} from './measure.js'
+import {
+  CPU_THROTTLE,
+  DOM_FLICKER_MS,
+  MAIN_THREAD_P95_MS,
+  SITES_REQUIRED,
+  SITE_COUNT,
+  type SiteMeasurement,
+  type SiteSpec,
+} from './model.js'
+import {labelFor, notesFor} from './label.js'
+import {hostPermissionFor, loadPilotSites, loadRosterSites, matchPatternFor, PILOT_DIR} from './sites.js'
+import {buildSummary} from './summary.js'
+
+const exec = promisify(execFile)
+
+const WORKTREE = fileURLToPath(new URL('../../../../', import.meta.url))
+const NAVIGATION_SETTLE_MS = 400
+
+function stamp(now: Date): string {
+  const iso = now.toISOString()
+  return `${iso.slice(0, 4)}${iso.slice(5, 7)}${iso.slice(8, 10)}T${iso.slice(11, 13)}${iso.slice(14, 16)}Z`
+}
+
+async function repoSha(): Promise<string> {
+  return (await exec('git', ['rev-parse', 'HEAD'], {cwd: WORKTREE})).stdout.trim()
+}
+
+function machine(): {cpuModel: string; cores: number; memGb: number} {
+  return {
+    cpuModel: cpus()[0]?.model ?? 'unknown',
+    cores: cpus().length,
+    memGb: Math.round((totalmem() / 2 ** 30) * 10) / 10,
+  }
+}
+
+async function loadSpecs(options: Options, port: number | undefined): Promise<SiteSpec[]> {
+  const all = options.sites === 'pilot' ? await loadPilotSites() : await loadRosterSites()
+  const chosen = options.only.length === 0 ? all : all.filter((site) => options.only.includes(site.siteKey))
+  return port === undefined ? chosen : chosen.map((site) => ({...site, url: withPort(site.url, port)}))
+}
+
+async function writeRunFiles(
+  runDir: string,
+  runId: string,
+  options: Options,
+  args: readonly string[],
+  window: [Date, Date],
+  sites: readonly SiteMeasurement[],
+): Promise<number> {
+  const decisions = evaluatePredicates(sites)
+  const predicates = schemaPredicates(decisions)
+  const exit = decideExit(predicates)
+  const label = labelFor(options, sites)
+  const notes = notesFor(label, decisions)
+  const manifest = {
+    v: 1,
+    spike: 'S-02',
+    sliceId: options.sliceId,
+    startedAt: window[0].toISOString(),
+    endedAt: window[1].toISOString(),
+    repoSha: await repoSha(),
+    node: process.version,
+    machine: machine(),
+    command: `node apps/spike-rig/src/s02/main.ts ${args.join(' ')}`,
+    ...(options.quietLease ? {quietLease: true} : {}),
+  }
+  const result = {
+    v: 1,
+    runId,
+    exit,
+    notes,
+    spike: 'S-02',
+    limits: {
+      sites: SITE_COUNT,
+      sitesRequired: SITES_REQUIRED,
+      mainThreadP95Ms: MAIN_THREAD_P95_MS,
+      domFlickerMs: DOM_FLICKER_MS,
+      cpuThrottle: CPU_THROTTLE,
+      coldLoads: options.cold,
+      warmLoads: options.warm,
+    },
+    predicates,
+  }
+  const loads = sites.map((site) => ({siteKey: site.siteKey, loadAverage: site.loadAverage}))
+  const files: [string, unknown][] = [
+    ['manifest.json', manifest],
+    ['result.json', result],
+    ['summary.json', buildSummary(sites, label, decisions, {coldLoads: options.cold, warmLoads: options.warm})],
+    ['loadavg.json', {startedAt: window[0].toISOString(), sites: loads}],
+    ['samples.json', sites],
+  ]
+  for (const [name, content] of files) await writeFile(join(runDir, name), `${JSON.stringify(content, null, 2)}\n`)
+  const validation = validateRun(runDir)
+  process.stdout.write(
+    `${runDir}\n${notes}\nexit ${exit}; validate-run ${validation.ok ? 'ok' : validation.errors.join(' | ')}\n`,
+  )
+  return validation.ok ? 0 : 1
+}
+
+function configFor(options: Options): RunConfig {
+  return {
+    coldLoads: options.cold,
+    warmLoads: options.warm,
+    cpuThrottle: CPU_THROTTLE,
+    settleMs: options.settleMs,
+    navigationSettleMs: Math.min(options.settleMs, NAVIGATION_SETTLE_MS),
+    maxLoad: options.maxLoad,
+  }
+}
+
+async function measureAll(
+  options: Options,
+  runDir: string,
+  specs: readonly SiteSpec[],
+  sessions: {withExtension: Session; without: Session},
+): Promise<SiteMeasurement[]> {
+  const measured: SiteMeasurement[] = []
+  for (const spec of specs) {
+    const site = await measureSite(sessions, configFor(options), spec, matchPatternFor(spec.url))
+    await writeFile(join(runDir, `site-${spec.siteKey}.json`), `${JSON.stringify(site, null, 2)}\n`)
+    measured.push(site)
+  }
+  return measured
+}
+
+export async function runS02(args: readonly string[]): Promise<number> {
+  const options = parseOptions(args)
+  if (typeof options === 'string') {
+    process.stderr.write(`${options}\n`)
+    return 2
+  }
+  if (options.sites === 'roster' && !options.h19Approved) {
+    process.stderr.write(
+      'refused: the roster Sites are third-party pages. D19 holds until H-19 is approved; pass --h19-approved only after it is.\n',
+    )
+    return 2
+  }
+  const startedAt = new Date()
+  const runId = `${stamp(startedAt)}-${options.sliceId}`
+  const runDir = join(options.runsDir, runId)
+  const workDir = join(runDir, '.work')
+  await mkdir(workDir, {recursive: true})
+  const server = options.sites === 'pilot' ? await startFixtureServer(PILOT_DIR) : undefined
+  const specs = await loadSpecs(options, server?.port)
+  const offline = options.sites === 'pilot'
+  const extensionDir = await prepareExtension(options.extensionDir, join(workDir, 'extension'), [
+    ...new Set(specs.map((spec) => hostPermissionFor(spec.url))),
+  ])
+  const withExtension = await launchSession({userDataDir: join(workDir, 'profile-with'), offline, extensionDir})
+  const without = await launchSession({userDataDir: join(workDir, 'profile-without'), offline})
+  try {
+    const sites = await measureAll(options, runDir, specs, {withExtension, without})
+    return await writeRunFiles(runDir, runId, options, args, [startedAt, new Date()], sites)
+  } finally {
+    await withExtension.close()
+    await without.close()
+    await server?.close()
+    await rm(workDir, {recursive: true, force: true})
+  }
+}

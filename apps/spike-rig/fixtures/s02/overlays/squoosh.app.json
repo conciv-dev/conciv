@@ -1,0 +1,11 @@
+{
+  "siteKey": "squoosh.app",
+  "overlayKind": "css-only",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "css": "button { border-radius: 8px; }\na { text-decoration: underline; }\nbody { letter-spacing: 0.01em; }\nh1 { color: rgb(160, 0, 0); }",
+    "ops": []
+  },
+  "navigation": []
+}

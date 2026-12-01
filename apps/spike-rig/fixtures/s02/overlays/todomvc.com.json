@@ -1,0 +1,60 @@
+{
+  "siteKey": "todomvc.com",
+  "overlayKind": "dom",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "ops": [
+      {
+        "id": "rename-title",
+        "kind": "setText",
+        "target": {
+          "css": "h1"
+        },
+        "text": "My tasks"
+      },
+      {
+        "id": "label-new",
+        "kind": "setAttr",
+        "target": {
+          "css": "input.new-todo"
+        },
+        "name": "title",
+        "value": "New task"
+      },
+      {
+        "id": "hide-info",
+        "kind": "hide",
+        "target": {
+          "css": "footer.info"
+        }
+      },
+      {
+        "id": "tint-title",
+        "kind": "setStyle",
+        "target": {
+          "css": "h1"
+        },
+        "props": {
+          "color": "rgb(160, 0, 0)"
+        }
+      }
+    ]
+  },
+  "navigation": [
+    {
+      "type": "input.new-todo",
+      "text": "write plan",
+      "press": "Enter"
+    },
+    {
+      "click": "a[href='#/active']"
+    },
+    {
+      "click": "a[href='#/completed']"
+    },
+    {
+      "click": "a[href='#/']"
+    }
+  ]
+}

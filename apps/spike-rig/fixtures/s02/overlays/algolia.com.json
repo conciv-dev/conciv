@@ -1,0 +1,53 @@
+{
+  "siteKey": "algolia.com",
+  "overlayKind": "dom",
+  "verifiedAgainstLiveSite": false,
+  "overlay": {
+    "v": 1,
+    "ops": [
+      {
+        "id": "label-search",
+        "kind": "setAttr",
+        "target": {
+          "css": "input"
+        },
+        "name": "title",
+        "value": "Search stories"
+      },
+      {
+        "id": "hide-footer",
+        "kind": "hide",
+        "target": {
+          "css": "footer"
+        }
+      },
+      {
+        "id": "tint-first-link",
+        "kind": "setStyle",
+        "target": {
+          "css": "a"
+        },
+        "props": {
+          "color": "rgb(160, 0, 0)"
+        }
+      },
+      {
+        "id": "mark-first-button",
+        "kind": "addClass",
+        "target": {
+          "css": "button",
+          "nth": 0
+        },
+        "class": "s02-first"
+      }
+    ]
+  },
+  "navigation": [
+    {
+      "click": "a[href*='sort=byDate']"
+    },
+    {
+      "click": "a[href*='sort=byPopularity']"
+    }
+  ]
+}
