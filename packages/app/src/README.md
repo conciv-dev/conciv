@@ -12,7 +12,7 @@ Mounts the conciv widget into a shadow root on the host page. `createConciv` (`m
 
 - `mount-impl.tsx` teardown - removes the shadow root's listeners, disposes the app render, then disposes the engine connection and removes the host element, even when the render's dispose throws.
 - `mount.ts:createConciv.mount` - does nothing without a `document` or when the state is not `unmounted`; a failed mount resets to `unmounted` and rethrows.
-- `mount.ts:createConciv.rebind` - does nothing unless the state is `mounted`.
+- `mount.ts:createConciv.rpc` - a call with no mount started, or after `unmount()` or a failed mount, rejects with `widgetErrors.NOT_MOUNTED` or `widgetErrors.UNMOUNTED`; it is never queued for a later mount.
 - `mount.ts:mountConciv` - does nothing inside a `data-conciv-capture` frame or when a `[data-conciv-script-root]` already exists; removes its element if the mount fails.
 - `native-entry.ts:readLauncher` - the launcher is `mascot` only when the `launcher` query parameter says so, otherwise `native`.
 - `native-entry.ts` - on a `pagehide` that is not kept in the back-forward cache it unmounts the widget and closes the native service's scope.
@@ -20,10 +20,10 @@ Mounts the conciv widget into a shadow root on the host page. `createConciv` (`m
 ## Side Effects
 
 - `mount-impl.tsx:mountImpl` - restores the host's `window.__TSR_ROUTER__` after the render and on teardown. It installs no plugin bridge: the page plugin installs its React bridge from its own `beforeRegister` (`packages/plugins/page/src/renderer.tsx:33`).
-- `mount-impl.tsx:mountImpl` - a handle rebind waits until the widget is interactive, then dispatches the `conciv:rebind` window event that the app handles; nothing after teardown or in servers mode.
+- `mount-impl.tsx:mountImpl` - each `rpc` call waits on a `Deferred` the app completes when it hands its APIs over through `platform.ref`, then runs `app[ref.id][method]`; the calls run in the mount's `Scope`, which teardown closes, so a call still waiting rejects with `widgetErrors.UNMOUNTED`.
 - `mount-impl.tsx:createShadowRoot` - attaches the open shadow root; while a selection starts inside the widget it sets a selection attribute on `document.documentElement` (styled by one `style[data-conciv-selection]` in `document.head`), and it stops editable-key events inside the widget from reaching the host page.
 - `mount-impl.tsx:metaContent` - reads the `conciv-widget` meta tag when no `settings` are passed.
-- `mount.ts:panelCommands` - opens an event-bus client (`PANEL_PLUGIN_ID`, reconnect every 500 ms, 60 retries) for `open`/`close`/`toggle`.
+- `mount.ts`: `rpc(ref)` builds the API a ref names (`Panel`, `Engine`) from the ref's method names and forwards each call to the lazy `mount-impl.tsx` chunk, waiting for it while it loads.
 
 ## Verification
 

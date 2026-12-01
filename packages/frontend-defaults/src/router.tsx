@@ -17,6 +17,7 @@ import type {DraftStore} from './runtime/persistence/drafts.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
+import type {WidgetPanel} from './app/widget-app.js'
 import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
 
 const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
@@ -80,6 +81,7 @@ export type ConcivRouterContext = {
   timings: ConcivTimings
   dispose: () => void
   notifyInteractive: () => void
+  ref: (panel: WidgetPanel) => void
   login?: EngineLogin
   pluginPanels: {
     bind: (lookup: PanelKeyLookup) => () => void
@@ -104,6 +106,7 @@ export type ConcivRouterConfig = {
   connectionGeneration?: () => number
   bindActiveSession?: (read: () => string | null) => void
   notifyInteractive?: () => void
+  ref?: (panel: WidgetPanel) => void
   login?: EngineLogin
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
@@ -214,6 +217,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       timings,
       dispose,
       notifyInteractive: config.notifyInteractive ?? (() => {}),
+      ref: config.ref ?? (() => {}),
       login: config.login,
       pluginPanels: createPluginPanels(),
       localPersistence: createLocalPersistence(),

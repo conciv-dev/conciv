@@ -16,15 +16,7 @@ import {createClientSettings, type TrustStatus} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {
-  CONNECTION_CHANGED_EVENT,
-  createEventBus,
-  DOCK_REVEAL_EVENT,
-  createEventBusClient,
-  PANEL_PLUGIN_ID,
-  PANEL_TOGGLED_EVENT,
-  type PanelCommandEventMap,
-} from '@conciv/types/event-bus'
+import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
@@ -254,7 +246,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const login = Route.useRouteContext()().login
+  const {login, ref} = Route.useRouteContext()()
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -401,34 +393,25 @@ function RootChrome(props: {
     onCleanup(() => cancelAnimationFrame(frame))
   })
 
-  const eventBus = createEventBus({target: () => window})
-  const panelCommands = createEventBusClient<PanelCommandEventMap>({pluginId: PANEL_PLUGIN_ID, target: () => window})
-
   onMount(() => {
     const opensOnLoad = () =>
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
     if (opensOnLoad()) showPanel()
     makeEventListener(window, 'resize', reportPanelState)
-    const unsubscribes = [
-      panelCommands.on('open', () => {
+    ref({
+      open: async () => {
         revealDock()
         showPanel()
-      }),
-      panelCommands.on('close', () => {
+      },
+      close: async () => {
         if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
-      }),
-      panelCommands.on('toggle', () => {
+      },
+      toggle: async () => {
         if (!revealDock()) return togglePanel()
         showPanel()
-      }),
-    ]
-    eventBus.start()
-    notifyInteractive()
-    onCleanup(() => {
-      for (const unsubscribe of unsubscribes) unsubscribe()
-      eventBus.stop()
-      panelCommands.dispose()
+      },
     })
+    notifyInteractive()
   })
 
   let dismissableLayerOpenAtEscapeCapture = false

@@ -46,7 +46,7 @@ export default defineConfig(({mode}) => ({
       pages: [{path: '/api/search'}],
     }),
     react(),
-    conciv({widget: false}),
+    conciv(),
     concivTest(),
     sentryTanstackStart({org: 'conciv', project: 'site', authToken: process.env.SENTRY_AUTH_TOKEN, telemetry: false}),
   ],

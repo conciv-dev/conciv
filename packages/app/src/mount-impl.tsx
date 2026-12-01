@@ -1,4 +1,6 @@
 import {log} from 'evlog'
+import {Cause, Deferred, Effect, Exit, Fiber, Scope} from 'effect'
+import {widgetErrors} from '@conciv/errors'
 import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -7,11 +9,13 @@ import {
   ConcivApp,
   WIDGET_LAYER,
   createBrowserEngine,
+  OpaqueWidgetApp,
   openBrowserDraftStore,
+  type InternalWidgetApp,
   type Platform,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
-import type {ConcivInit} from './mount.js'
+import type {ConcivInit, Engine, Panel, WidgetApiRef} from './mount.js'
 import {builtins} from './builtins.js'
 
 declare global {
@@ -136,10 +140,28 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
+type WidgetApis = {readonly panel: (typeof Panel)['T']; readonly engine: (typeof Engine)['T']}
+
+type WidgetApiMethods<TApi> = Readonly<Record<keyof TApi & string, (...args: readonly unknown[]) => Promise<unknown>>>
+
+function runCall<TApi>(
+  apis: WidgetApis,
+  ref: WidgetApiRef<TApi>,
+  method: keyof TApi & string,
+  args: readonly unknown[],
+): Promise<unknown> {
+  return (Reflect.get(apis, ref.id) as WidgetApiMethods<TApi>)[method](...args)
+}
+
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
-): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
+): {
+  ready: Promise<void>
+  root: ShadowRoot
+  teardown: () => void
+  call: <TApi>(ref: WidgetApiRef<TApi>, method: keyof TApi & string, args: readonly unknown[]) => Promise<unknown>
+} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -153,7 +175,10 @@ export function mountImpl(
   })
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
+  const scope = Scope.makeUnsafe()
+  const app = Deferred.makeUnsafe<InternalWidgetApp>()
   const platform: Platform = {
+    ref: (handed) => Deferred.doneUnsafe(app, Effect.succeed(OpaqueWidgetApp.toInternal(handed))),
     engine: engine.engine,
     connect: engine.connect,
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
@@ -170,20 +195,24 @@ export function mountImpl(
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
-  const state = {disposed: false}
-  const rebind = async (apiBase: string): Promise<void> => {
-    await interactive.promise
-    if (state.disposed || servers) return
-    const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
+  const call = <TApi,>(ref: WidgetApiRef<TApi>, method: keyof TApi & string, args: readonly unknown[]) =>
+    Effect.runPromise(
+      Effect.forkIn(
+        Deferred.await(app).pipe(
+          Effect.flatMap((apis) =>
+            Effect.tryPromise({try: () => runCall(apis, ref, method, args), catch: (cause) => cause}),
+          ),
+        ),
+        scope,
+      ).pipe(
+        Effect.flatMap(Fiber.join),
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause) ? Effect.fail(widgetErrors.UNMOUNTED()) : Effect.failCause(cause),
+        ),
+      ),
     )
-    await Promise.all(work)
-  }
   const teardown = (): void => {
-    state.disposed = true
+    Effect.runFork(Scope.close(scope, Exit.void))
     shadow.dispose()
     try {
       disposeApp()
@@ -194,5 +223,5 @@ export function mountImpl(
       interactive.resolve()
     }
   }
-  return {ready: interactive.promise, root: shadow.root, teardown, rebind}
+  return {ready: interactive.promise, root: shadow.root, teardown, call}
 }

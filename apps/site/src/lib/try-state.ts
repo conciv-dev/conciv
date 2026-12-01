@@ -16,8 +16,7 @@ export function readPanelToggle(opts: {
   return opts.connected ? 'close' : 'dismiss'
 }
 
-export function tryButtonLabel(opts: {connected: boolean; pending: boolean}): string {
+export function tryButtonLabel(opts: {connected: boolean}): string {
   if (opts.connected) return 'Open agent panel'
-  if (opts.pending) return 'Opening…'
   return 'Try it live'
 }

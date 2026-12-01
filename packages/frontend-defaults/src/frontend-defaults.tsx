@@ -1,6 +1,5 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   makeEngineRpcClient,
@@ -12,6 +11,7 @@ import {
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import {OpaqueWidgetApp, type WidgetApp, type WidgetEngine, type WidgetPanel} from './app/widget-app.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
@@ -27,6 +27,7 @@ export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
+export {OpaqueWidgetApp, type InternalWidgetApp, type WidgetApp} from './app/widget-app.js'
 
 export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
 
@@ -42,14 +43,9 @@ export type Platform = {
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
   onInteractive?: () => void
+  ref?: (app: WidgetApp) => void
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
-}
-
-declare global {
-  interface WindowEventMap {
-    'conciv:rebind': CustomEvent<{apiBase?: string; waitUntil?: (work: Promise<unknown>) => void} | undefined>
-  }
 }
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
@@ -137,6 +133,10 @@ function followWidgetLog(
   onCleanup(() => logs.abort())
 }
 
+function handOver(platform: Platform, panel: WidgetPanel, engine: WidgetEngine): void {
+  platform.ref?.(OpaqueWidgetApp.createInstance('v1', {panel, engine}))
+}
+
 function boundEngine(platform: Platform): Accessor<EngineBinding | undefined> {
   return createMemo(() => {
     const engine = platform.engine()
@@ -174,14 +174,14 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       session,
     ),
     connected: () => engineConnected(login.status()),
+    ref: (panel) => handOver(platform, panel, {rebind}),
     apiBase,
     connection,
     connectionGeneration,
     login,
   })
-  makeEventListener(window, 'conciv:rebind', (event) => {
-    const asked = event.detail?.apiBase
-    if (typeof asked !== 'string' || asked === '') return
+  async function rebind(asked: string): Promise<void> {
+    if (asked === '') return
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
     if (platform.connect === undefined) {
@@ -195,7 +195,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const trusted = login.requestTrust().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
     })
-    event.detail?.waitUntil?.(trusted)
     const followed = router
       .navigate({
         to: '/',
@@ -209,8 +208,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
           error,
         })
       })
-    event.detail?.waitUntil?.(followed)
-  })
+    await Promise.all([trusted, followed])
+  }
   return renderRouter(router, [])
 }
 
@@ -234,6 +233,7 @@ function ServersApp(props: AppParts): JSX.Element {
       session,
     ),
     servers: true,
+    ref: (panel) => handOver(platform, panel, {rebind: async () => {}}),
     connected: () => binding() !== undefined,
     apiBase: () => binding()?.apiBase ?? '',
     connection,

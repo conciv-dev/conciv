@@ -1,7 +1,6 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PluginEntry} from '@conciv/app'
+import type {ConcivHandle, Panel, PluginEntry} from '@conciv/app'
 import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
-import {panelCommands} from './panel-commands'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
 import {readPanelToggle, shouldAutoOpen} from './try-state'
@@ -26,12 +25,14 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter): () => void {
-  return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
+function followTryParam(router: RegisteredRouter, panel: (typeof Panel)['T'], signal: AbortSignal): void {
+  const unsubscribe = router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    panelCommands.emit(isRequested ? 'open' : 'close', undefined)
+    const moved = isRequested ? panel.open() : panel.close()
+    moved.catch((error: unknown) => console.error('conciv panel did not follow the try param', error))
   })
+  signal.addEventListener('abort', unsubscribe, {once: true})
 }
 
 function clearTryParam(router: RegisteredRouter): void {
@@ -85,22 +86,21 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
       'try-it': {...tryIt.default, windowEntry: async () => ({default: setup})},
     })
     .map((entry): PluginEntry => [entry, {token}])
-  const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
+  const conciv = embed.createConciv({plugins, settings: {defaultOpen}, apiBase: ''})
   dismissWhenClosedUnconnected(options.router, signal)
+  followTryParam(options.router, conciv.rpc(embed.Panel), signal)
   await conciv.mount(options.host)
   return conciv
 }
 
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
-  const unsubscribe = followTryParam(options.router)
   const started = startWidget(options, lifetime.signal).catch((error: unknown) => {
     console.error('conciv live widget mount failed', error)
     return undefined
   })
   return () => {
     lifetime.abort()
-    unsubscribe()
     void started.then((conciv) => conciv?.unmount())
   }
 }

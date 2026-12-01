@@ -2,7 +2,7 @@ import {log} from 'evlog'
 import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {createConciv, type PluginEntry} from './mount.js'
+import {createConciv, Engine, Panel, type PluginEntry} from './mount.js'
 
 type EngineAddress = {apiBase: string; engineToken?: () => Promise<string>}
 
@@ -26,7 +26,9 @@ function composeNative(plugins: typeof native.builtins): PluginEntry[] {
 }
 
 const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(builtins.pipe(Scope.provide(scope)))
+const native = Effect.runSync(
+  builtins(() => ({panel: handle.rpc(Panel), engine: handle.rpc(Engine)})).pipe(Scope.provide(scope)),
+)
 
 const handle = createConciv({
   plugins: composeNative(native.builtins),

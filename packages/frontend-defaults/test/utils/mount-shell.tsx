@@ -11,8 +11,10 @@ import {
   ConcivApp,
   createBrowserEngine,
   createDraftStore,
+  OpaqueWidgetApp,
   WIDGET_LAYER,
   type DraftStore,
+  type InternalWidgetApp,
   type Platform,
   type PlatformEngine,
 } from '../../src/frontend-defaults.js'
@@ -121,8 +123,9 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<void> {
+export async function mountShell(options: MountShellOptions): Promise<InternalWidgetApp> {
   const interactive = Promise.withResolvers<void>()
+  const handed = Promise.withResolvers<InternalWidgetApp>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
@@ -146,6 +149,7 @@ export async function mountShell(options: MountShellOptions): Promise<void> {
     timings: TIMINGS,
     draftStore: memoryDrafts,
     onInteractive: interactive.resolve,
+    ref: (app) => handed.resolve(OpaqueWidgetApp.toInternal(app)),
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
@@ -157,6 +161,7 @@ export async function mountShell(options: MountShellOptions): Promise<void> {
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
   await interactive.promise
+  return handed.promise
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

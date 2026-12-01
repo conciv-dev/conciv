@@ -53,6 +53,14 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'The message was not sent',
     why: 'The send was withdrawn, empty, or waited on another step.',
   },
+  NOT_MOUNTED: {
+    message: 'the widget is not mounted',
+    fix: 'Call mount(el) on the handle before calling its rpc.',
+  },
+  UNMOUNTED: {
+    message: 'the widget was unmounted',
+    why: 'The widget was unmounted before the call could run.',
+  },
   PREVIEW_READ_ONLY: {
     status: 403,
     message: 'the session preview is read-only',

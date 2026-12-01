@@ -124,17 +124,18 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 
 ## Manual mount: `@conciv/app`
 
-`createConciv(init)` returns a handle: `mount(el)`, `unmount()`, `open()`, `close()`, `toggle()` and
-`rebind(apiBase)` (`packages/app/src/mount.ts:25-32`, `packages/app/src/mount.ts:38-124`). `mount`
-does nothing when the handle is not `unmounted`, and a failed mount resets it and rethrows. `open`,
-`close` and `toggle` send panel commands over the window event bus, which the widget answers once it
-is mounted. `rebind` does nothing unless the widget is mounted. `ConcivInit` is
-`packages/app/src/mount.ts:12-23`.
+`createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
+(`packages/app/src/mount.ts:43-47`, `packages/app/src/mount.ts:62-120`). `mount` does nothing when the
+handle is not `unmounted`, and a failed mount resets it and rethrows. `rpc(ref)` returns the widget API
+a ref names, every method returning a `Promise`: `conciv.rpc(Panel).open()` / `close()` / `toggle()`
+and `conciv.rpc(Engine).rebind(apiBase)`, with `Panel` and `Engine` exported from `@conciv/app`
+(`packages/app/src/mount.ts:38-41`). A call made while the widget starts waits until it is ready; a
+call before `mount()` or after `unmount()` rejects. `ConcivInit` is `packages/app/src/mount.ts:14-25`.
 
 `mountConciv(plugins?)` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a
-capture frame (`packages/app/src/mount.ts:132-146`). It returns no handle. conciv.dev mounts its own
-widget this way (`apps/site/src/lib/mount-live-widget.ts:66`).
+capture frame (`packages/app/src/mount.ts:130-143`). It returns no handle. conciv.dev uses `createConciv`
+instead, so its `?try` parameter can open the panel (`apps/site/src/lib/mount-live-widget.ts:89-91`).
 
 `@conciv/react`'s `ConcivWidget` is the reference wrapper: it creates the handle in an effect, mounts it
 on its own div, unmounts in the effect's cleanup, and makes a new handle only when its config changes
