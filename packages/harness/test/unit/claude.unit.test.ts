@@ -97,6 +97,7 @@ describe('the claude login check', () => {
     const engineLife = new AbortController()
     expect(await hung.login({signal: engineLife.signal})).toEqual(notLoggedIn)
     const recheck = hung.models({signal})
+    await hangingClaude.hanging()
     engineLife.abort()
     await expect(recheck).rejects.toThrow()
     hangingClaude.release()

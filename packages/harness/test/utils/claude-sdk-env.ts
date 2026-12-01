@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process'
-import {chmodSync, existsSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, watch, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {delimiter, dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -52,19 +52,41 @@ export function recordedClaudeOnPath(): {bin: string; path: string; started: () 
   return {bin, path: `${bin}${delimiter}${process.env.PATH ?? ''}`, started: () => existsSync(startedFile)}
 }
 
-export function hangingClaudeOnPath(): {path: string; hang: () => void; release: () => void} {
+function fileAppears(file: string): Promise<void> {
+  const {promise, resolve, reject} = Promise.withResolvers<void>()
+  const watcher = watch(dirname(file), {persistent: false}, () => {
+    if (!existsSync(file)) return
+    watcher.close()
+    resolve()
+  })
+  watcher.on('error', reject)
+  if (existsSync(file)) {
+    watcher.close()
+    resolve()
+  }
+  return promise
+}
+
+export function hangingClaudeOnPath(): {
+  path: string
+  hang: () => void
+  hanging: () => Promise<void>
+  release: () => void
+} {
   const native = nativeClaude()
   const bin = tempDir('hanging-claude-on-path-')
   const hangFile = join(bin, 'hang')
+  const hangingFile = join(bin, 'hanging')
   const releaseFile = join(bin, 'release')
   writeFileSync(
     join(bin, 'claude'),
-    `#!/bin/sh\nif [ -e '${hangFile}' ]; then\n  while [ ! -e '${releaseFile}' ]; do sleep 0.1; done\n  exit 1\nfi\nexec '${native}' "$@"\n`,
+    `#!/bin/sh\nif [ -e '${hangFile}' ]; then\n  touch '${hangingFile}'\n  while [ ! -e '${releaseFile}' ]; do sleep 0.1; done\n  exit 1\nfi\nexec '${native}' "$@"\n`,
   )
   chmodSync(join(bin, 'claude'), 0o755)
   return {
     path: `${bin}${delimiter}${process.env.PATH ?? ''}`,
     hang: () => writeFileSync(hangFile, ''),
+    hanging: () => fileAppears(hangingFile),
     release: () => writeFileSync(releaseFile, ''),
   }
 }
