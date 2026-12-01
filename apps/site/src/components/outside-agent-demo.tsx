@@ -109,7 +109,7 @@ function PermissionCard({phase}: {phase: number}) {
   return (
     <Shown
       when={phase >= CARD}
-      className="flex flex-col gap-1.5 rounded-lg border border-primary/30 bg-accent/50 px-3 py-2"
+      className="flex flex-col gap-1.5 rounded-lg border border-primary/30 bg-(--od-accent-soft)/50 px-3 py-2"
     >
       <span className="font-mono text-[11px] tracking-[0.06em] text-primary uppercase">⚠ Permission</span>
       <span className={MONO}>outside-agent claude</span>

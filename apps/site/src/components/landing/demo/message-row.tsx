@@ -34,7 +34,7 @@ export function MessageRow({message}: {message: Message}) {
   if (message.kind === 'tool') {
     return (
       <div className="od-msg flex items-start gap-2 font-mono text-[12.5px]">
-        <Badge variant="secondary" className="shrink-0 bg-accent font-semibold text-accent-foreground">
+        <Badge variant="secondary" className="shrink-0 bg-(--od-accent-soft) font-semibold text-primary">
           {message.label}
         </Badge>
         <span className="min-w-0 flex-1 text-muted-foreground">

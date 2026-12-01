@@ -193,7 +193,7 @@ function CodeCard({phase, lines}: {phase: number; lines: number}) {
           className={cn(
             'ms-auto transition-colors duration-300',
             done && 'border-(--od-pass)/40 text-(--od-pass)',
-            background && !done && 'border-transparent bg-accent text-accent-foreground',
+            background && !done && 'border-transparent bg-(--od-accent-soft) text-primary',
             !background && 'text-muted-foreground',
           )}
         >

@@ -206,7 +206,7 @@ export function Demo() {
       <Card className="gap-0 overflow-hidden p-0 shadow-xl">
         <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
           <ConcivLockup className="h-[18px] w-auto" />
-          <Badge className="bg-accent font-mono text-[10px] uppercase tracking-wide text-accent-foreground">
+          <Badge className="bg-(--od-accent-soft) font-mono text-[10px] uppercase tracking-wide text-primary">
             in your app
           </Badge>
           <Select value={model.selected} onValueChange={model.choose}>
