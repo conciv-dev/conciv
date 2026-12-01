@@ -1,10 +1,12 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {createUniqueId, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
 import * as passwordInput from '@zag-js/password-input'
+import {mergeProps as mergeHandlers} from '@zag-js/solid'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
 import {defineAgent, useAgent} from './agent/define-agent.js'
+import {inputAgent} from './machines/input/input.agent.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
@@ -25,6 +27,8 @@ const agent = defineAgent({
   props: passwordInput.props,
   fieldIds: (ids) => ({input: ids.control}),
 })
+
+const secretInputAgent = defineAgent({...inputAgent, secret: true})
 
 type PasswordInputProps = {
   value: string
@@ -54,14 +58,17 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   ])
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
+  const readOnly = () => local.readOnly ?? field?.().readOnly
+  const id = createUniqueId()
   const passwordInputAgent = useAgent({
     agent,
     props: {
+      id,
       get disabled() {
         return disabled()
       },
       get readOnly() {
-        return local.readOnly ?? field?.().readOnly
+        return readOnly()
       },
       get invalid() {
         return local.invalid ?? field?.().invalid
@@ -71,16 +78,37 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
       ignorePasswordManagers: true,
     },
   })
+  const textInput = useAgent({
+    agent: secretInputAgent,
+    props: {
+      get ids() {
+        return {root: field?.().ids.control ?? `password-input:${id}:input`}
+      },
+      get value() {
+        return local.value
+      },
+      onValueChange: (details: {value: string}) => local.onValueChange?.(details.value),
+      get disabled() {
+        return disabled()
+      },
+      get readOnly() {
+        return readOnly()
+      },
+    },
+  })
   return (
     <Ark.RootProvider value={passwordInputAgent.api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
-          value={local.value}
-          placeholder={local.placeholder}
-          aria-label={local['aria-label']}
-          onInput={(event) => local.onValueChange?.(event.currentTarget.value)}
-          onBlur={() => local.onBlur?.()}
+          {...mergeHandlers(
+            () => textInput.api().getInputProps(),
+            () => ({
+              placeholder: local.placeholder,
+              'aria-label': local['aria-label'],
+              onBlur: () => local.onBlur?.(),
+            }),
+          )}
         />
         <span class={ACTIONS}>
           <Ark.Context>
