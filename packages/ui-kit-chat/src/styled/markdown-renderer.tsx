@@ -1,6 +1,7 @@
 import {
   createContext,
   createMemo,
+  createResource,
   createSignal,
   createUniqueId,
   Index,
@@ -10,7 +11,9 @@ import {
   useContext,
   type JSX,
 } from 'solid-js'
-import {mapValues, memoize, once} from 'es-toolkit'
+import {memoize, once} from 'es-toolkit'
+import {createElementSize} from '@solid-primitives/resize-observer'
+import {detectType, load, render, type DiagramType} from 'pele/lazy'
 import {bundledLanguages, bundledLanguagesInfo} from 'shiki/langs'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
@@ -48,7 +51,6 @@ function createBoundedCache<Value>() {
 }
 
 const highlights = createBoundedCache<HastElement>()
-const diagrams = createBoundedCache<string>()
 const latestStreamedCode = createBoundedCache<string>()
 const [backendReadyTick, bumpBackendReadyTick] = createSignal(0, {equals: false})
 
@@ -140,117 +142,67 @@ export function warmHighlighter(): void {
   ensureBackend()
 }
 
-const DIAGRAM_TOKENS = {
-  background: '--chat-bg',
-  primaryColor: '--chat-fill-strong',
-  secondaryColor: '--chat-fill',
-  tertiaryColor: '--chat-fill-soft',
-  primaryBorderColor: '--chat-line-2',
-  secondaryBorderColor: '--chat-line-2',
-  tertiaryBorderColor: '--chat-line',
-  primaryTextColor: '--chat-text',
-  secondaryTextColor: '--chat-text',
-  tertiaryTextColor: '--chat-text-2',
-  textColor: '--chat-text',
-  lineColor: '--chat-text-3',
-  edgeLabelBackground: '--chat-bg',
-  clusterBkg: '--chat-fill-soft',
-  clusterBorder: '--chat-line',
-  noteBkgColor: '--chat-perm-chip-bg',
-  noteBorderColor: '--chat-perm-line',
-  noteTextColor: '--chat-text',
-} as const
-
-type DiagramStyle = {
-  darkMode: boolean
-  fontFamily: string
-  themeVariables: Record<keyof typeof DIAGRAM_TOKENS, string>
+function readDiagramType(code: string): DiagramType | null {
+  try {
+    return detectType(code)
+  } catch {
+    return null
+  }
 }
 
-function resolvedColor(element: HTMLElement, token: string): string {
-  const probe = document.createElement('span')
-  probe.style.color = `var(${token})`
-  element.append(probe)
-  const color = getComputedStyle(probe).color
-  probe.remove()
-  return color
-}
+type Drawing = {svg: string | undefined; failed: boolean}
 
-function diagramStyle(element: HTMLElement): DiagramStyle {
-  const computed = getComputedStyle(element)
-  const themeVariables = mapValues(DIAGRAM_TOKENS, (token) => resolvedColor(element, token))
-  return {darkMode: computed.colorScheme.trim() === 'dark', fontFamily: computed.fontFamily, themeVariables}
+function parseDiagram(svg: string): Element | null {
+  const parsed = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
+  return parsed && document.importNode(parsed, true)
 }
-
-function parseDiagram(svg: string): Node[] {
-  const parsed = new DOMParser().parseFromString(svg, 'text/html').body
-  return Array.from(parsed.childNodes, (node) => document.importNode(node, true))
-}
-
-function loadMermaid() {
-  return import('mermaid')
-}
-
-async function renderDiagram(id: string, source: string, style: DiagramStyle): Promise<string> {
-  const {default: mermaid} = await loadMermaid()
-  mermaid.initialize({
-    startOnLoad: false,
-    securityLevel: 'strict',
-    suppressErrorRendering: true,
-    fontFamily: style.fontFamily,
-    theme: 'base',
-    themeVariables: {...style.themeVariables, darkMode: style.darkMode, fontFamily: style.fontFamily},
-  })
-  const {svg} = await mermaid.render(id, source)
-  return svg
-}
-
-type DiagramState = {status: 'drawing'} | {status: 'drawn'; svg: string} | {status: 'source'}
 
 function MermaidDiagram(props: {code: string}): JSX.Element {
-  const id = `conciv-diagram-${createUniqueId()}`
-  const [diagram, setDiagram] = createSignal<DiagramState>({status: 'drawing'})
-  const drawn = createMemo(() => {
-    const current = diagram()
-    return current.status === 'drawn' ? current.svg : undefined
-  })
-  let source: HTMLPreElement | undefined
-  onMount(() => {
-    if (!source) return setDiagram({status: 'source'})
-    const style = diagramStyle(source)
-    const key = cacheKey(`mermaid:${JSON.stringify(style)}`, props.code)
-    const cached = diagrams.entries.get(key)
-    if (cached !== undefined) return setDiagram({status: 'drawn', svg: cached})
-    void renderDiagram(id, props.code, style)
-      .then((markup) => {
-        diagrams.remember(key, markup)
-        setDiagram({status: 'drawn', svg: markup})
-      })
-      .catch(() => setDiagram({status: 'source'}))
-  })
-  return (
-    <Show
-      when={drawn()}
-      fallback={
-        <pre
-          ref={(element) => {
-            source = element
-          }}
-          aria-busy={diagram().status === 'drawing' ? 'true' : undefined}
-        >
-          <code>{props.code}</code>
-        </pre>
+  const streaming = useContext(MarkdownStreamingContext)
+  const idPrefix = `conciv-diagram-${createUniqueId()}`
+  const [frame, setFrame] = createSignal<HTMLElement>()
+  const size = createElementSize(frame)
+  const [loaded] = createResource(() => readDiagramType(props.code), load)
+  const drawing = createMemo<Drawing>(
+    (previous) => {
+      if (loaded.state !== 'ready') return {svg: previous.svg, failed: true}
+      const element = frame()
+      const fonts = element ? getComputedStyle(element) : undefined
+      try {
+        const {svg} = render(props.code, {
+          idPrefix,
+          maxWidth: size.width || undefined,
+          fontFamily: fonts?.getPropertyValue('--pele-font').trim() || undefined,
+          fontFamilyMono: fonts?.getPropertyValue('--pele-font-mono').trim() || undefined,
+          linkRel: 'noopener nofollow',
+        })
+        return {svg, failed: false}
+      } catch {
+        return {svg: previous.svg, failed: true}
       }
-    >
-      {(markup) => (
-        <div
-          class="chat-diagram"
-          ref={(element) => {
-            element.replaceChildren(...parseDiagram(markup()))
-          }}
-        />
-      )}
-    </Show>
+    },
+    {svg: undefined, failed: false},
+    {equals: (previous, next) => previous.svg === next.svg && previous.failed === next.failed},
+  )
+  const shown = createMemo(() => {
+    const {svg, failed} = drawing()
+    if (svg !== undefined && (streaming() || !failed)) return parseDiagram(svg)
+    return null
+  })
+  const busy = () => streaming() || loaded.loading
+  return (
+    <div ref={setFrame} class="chat-diagram">
+      <Show
+        when={shown()}
+        fallback={
+          <pre aria-busy={busy() ? 'true' : undefined}>
+            <code>{props.code}</code>
+          </pre>
+        }
+      >
+        {(diagram) => <>{diagram()}</>}
+      </Show>
+    </div>
   )
 }
 
@@ -480,9 +432,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   const streaming = () => props.streaming === true
   const fenceFallback = (language: string): FencedView['fallback'] => {
     if (language !== 'mermaid') return sharedFenceView(language)
-    if (!streaming()) return MermaidDiagram
-    void loadMermaid().catch(() => undefined)
-    return undefined
+    return MermaidDiagram
   }
   const highlightCode: HighlightCode = (_code, lang) => {
     const language = fenceLanguage(lang)

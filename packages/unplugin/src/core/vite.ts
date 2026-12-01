@@ -222,14 +222,6 @@ function stopWhenHttpServerCloses(server: ViteDevServer, engine: Engine): Engine
 
 const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
   '@conciv/solid-diffs > @pierre/diffs > lru_map',
-  '@conciv/ui-kit-chat > mermaid > @braintree/sanitize-url',
-  '@conciv/ui-kit-chat > mermaid > cytoscape-cose-bilkent',
-  '@conciv/ui-kit-chat > mermaid > cytoscape-fcose',
-  '@conciv/ui-kit-chat > mermaid > dayjs',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/advancedFormat.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/customParseFormat.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/duration.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/isoWeek.js',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/css',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/diff',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/go',

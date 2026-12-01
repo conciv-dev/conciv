@@ -6,7 +6,7 @@ The themed component set built on the primitives: thread, composer, markdown wit
 
 ## Interface
 
-- `thread.tsx`, `composer.tsx`, `markdown.tsx`: the thread, the composer, and markdown with worker-based highlighting (`highlight-worker.ts`, `highlight-shared.ts`) and mermaid diagrams. `markdown.tsx` is light: it re-exports the context (`markdown-context.tsx`) and its `Markdown` loads `markdown-renderer.tsx` (Streamdown, Shiki, the highlight worker, mermaid) with `lazy()`, showing the plain text until it loads. `Thread` preloads the markdown renderer and the code views when it is created (Solid `lazy().preload()`) and turns the plain-text fallback off inside it, so a reply never shows plain text and then swaps to rendered markdown; the plain fallback stays for places outside a thread (the session selector and preview, a plugin's `Ui.Markdown`).
+- `thread.tsx`, `composer.tsx`, `markdown.tsx`: the thread, the composer, and markdown with worker-based highlighting (`highlight-worker.ts`, `highlight-shared.ts`) and mermaid diagrams. `markdown.tsx` is light: it re-exports the context (`markdown-context.tsx`) and its `Markdown` loads `markdown-renderer.tsx` (Streamdown, Shiki, the highlight worker, pele) with `lazy()`, showing the plain text until it loads. `Thread` preloads the markdown renderer and the code views when it is created (Solid `lazy().preload()`) and turns the plain-text fallback off inside it, so a reply never shows plain text and then swaps to rendered markdown; the plain fallback stays for places outside a thread (the session selector and preview, a plugin's `Ui.Markdown`).
 - `harness-model-selector.tsx`: the one model selector, data in and callbacks out.
 - `action-bar.tsx`, `activity.tsx`, `group.tsx`, `reasoning.tsx`, `branch-picker.tsx`, `follow-up-suggestions.tsx`, `attachment-ui.tsx`, `attachment-dispatch.tsx`: the rest of the themed set.
 - `now-line.tsx`, `morph-label.tsx`, `virtual-lines.tsx`, `shimmer.ts`, `classes.ts`, `turn-classes.ts`, `text-metrics.ts`: small display parts and the turn height estimator.
@@ -29,7 +29,7 @@ The themed component set built on the primitives: thread, composer, markdown wit
 ## Side Effects
 
 - `markdown-renderer.tsx` starts an inline web worker (`highlight-worker.ts?worker&inline`) and posts `highlight` requests; `highlight-worker.ts` runs Shiki and posts results.
-- `markdown-renderer.tsx` lazily imports `mermaid` and renders diagrams to SVG; it creates probe elements in `document` to read colors.
+- `markdown-renderer.tsx` draws mermaid fences with `pele/lazy`: each diagram type loads on first use, every change of the fence redraws at the container width, and colours come from the `--pele-*` variables `tokens.css` maps to `--chat-*` tokens, so no re-render on a theme change.
 - `text-metrics.ts:createTurnEstimator` creates hidden DOM probes to measure text; `now-line.tsx` runs an interval timer for the spinner frames (`FRAME_MS` 90).
 
 ## Verification

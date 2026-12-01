@@ -537,6 +537,9 @@ catalogs:
     parse5:
       specifier: ^8.0.1
       version: 8.0.1
+    pele:
+      specifier: ^1.8.0
+      version: 1.8.0
     picomatch:
       specifier: 4.0.7
       version: 4.0.7
@@ -5615,9 +5618,9 @@ importers:
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
-      mermaid:
+      pele:
         specifier: 'catalog:'
-        version: 12.2.0
+        version: 1.8.0
       shiki:
         specifier: 'catalog:'
         version: 4.6.0
