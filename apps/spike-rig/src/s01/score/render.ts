@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
-import {chromium, type BrowserContext, type Page} from 'playwright'
+import {chromium, type Browser, type BrowserContext, type Page} from 'playwright'
 import {PNG} from 'pngjs'
 import diff from '@blazediff/core'
 import type {Overlay} from '@internal/overlay'
@@ -90,19 +90,32 @@ function renderKey(snapshotUrl: string, overlay: Overlay | undefined): string {
   return `${snapshotUrl}\n${overlay === undefined ? 'none' : JSON.stringify(overlay)}`
 }
 
+function freshContext(browser: Browser): Promise<BrowserContext> {
+  return browser.newContext({
+    viewport: {width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT},
+    deviceScaleFactor: 1,
+    locale: 'en-US',
+    timezoneId: 'UTC',
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    offline: true,
+  })
+}
+
+async function shootInOwnContext(browser: Browser, runtime: string, snapshotUrl: string): Promise<Uint8Array> {
+  const context = await freshContext(browser)
+  try {
+    return await shoot(await context.newPage(), runtime, snapshotUrl, undefined)
+  } finally {
+    await context.close().catch(() => undefined)
+  }
+}
+
 export async function openRenderer(): Promise<Renderer> {
   const browser = await chromium.launch()
   try {
     const runtime = runtimeSource()
-    const context = await browser.newContext({
-      viewport: {width: VIEWPORT_WIDTH, height: VIEWPORT_HEIGHT},
-      deviceScaleFactor: 1,
-      locale: 'en-US',
-      timezoneId: 'UTC',
-      colorScheme: 'light',
-      reducedMotion: 'reduce',
-      offline: true,
-    })
+    const context = await freshContext(browser)
     const withPage = pagePool(context, RENDER_PAGES)
     const capture = (snapshotUrl: string, overlay: Overlay | undefined): Promise<Uint8Array> =>
       withPage((page) => shoot(page, runtime, snapshotUrl, overlay))
@@ -116,7 +129,7 @@ export async function openRenderer(): Promise<Renderer> {
         rendered.set(key, pending)
         return pending
       },
-      probe: (snapshotUrl) => capture(snapshotUrl, undefined),
+      probe: (snapshotUrl) => shootInOwnContext(browser, runtime, snapshotUrl),
       close: () => browser.close(),
     }
   } catch (error) {

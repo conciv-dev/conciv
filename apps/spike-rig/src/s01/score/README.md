@@ -59,11 +59,17 @@ that stopped early (a variants file with no Variant, reason `vacuous`) `score/un
   empty overlay. The judgement follows `spikes/S-01/protocol/variants.md`, and a test holds it equal to
   `scripts/rebase-check.ts`.
 - Item (d) renders each distinct input once. The renderer keeps one offline context and at most six
-  pages, each held by one render at a time and navigated to the snapshot afresh, so no document outlives its render.
-  A render is made once per run for one snapshot URL and one overlay (its JSON), whichever Rebase records ask for it.
-  The noise floor is the exception: its second render (`probe`) is always taken afresh, so a snapshot that does not
-  render the same twice still reads as noise. A comparison is made once per pair of PNG contents, and a pair of
-  identical files reads zero without a decode. A value does not depend on which page rendered it or in what order.
+  pages, each held by one render at a time and navigated to the snapshot afresh. An idle pooled page keeps its last
+  document until it is reused or closed. A render is made once per run for one snapshot URL and one overlay (its JSON),
+  whichever Rebase records ask for it, so identical inputs share one render. That includes the case of an original and
+  a regenerated overlay with identical JSON: the memoised render makes r exactly 0 for them, which is the faithful
+  answer, and a faulty or fallback overlay has other JSON and gets its own render. A value is therefore independent of
+  render order only for a deterministic page.
+- The noise floor n is measured from a fresh, unshared render. Its second render (`probe`) opens a new browser context
+  for every call and closes it after the screenshot. It is never pooled, never memoised and never shared with
+  `render`, so a snapshot that does not render the same twice still reads as noise (two fresh browser contexts,
+  `variants.md`). `test/unit/s01-score/noise-floor.unit.test.ts` holds this: it fails when `probe` reuses `render`.
+- A comparison is made once per pair of PNG contents, and a pair of identical files reads zero without a decode.
 - A Variant with no kept turn makes (e) `UNDECIDED: vacuous` on its pin and never passes it.
 - Exit items (d) and (e) are read on a pin only when its (a) to (c) pass, and the S-01 exit is read on the cheapest pin
   that passes (a) to (c). A cheaper pin that is undecided on (a) to (c) leaves the exit undecided.
