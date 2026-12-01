@@ -121,12 +121,13 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<void> {
+export async function mountShell(options: MountShellOptions): Promise<string> {
   const interactive = Promise.withResolvers<void>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
   const platform: Platform = {
+    instance: crypto.randomUUID(),
     engine: binding.engine,
     connect: binding.connect,
     navigation: {
@@ -157,6 +158,7 @@ export async function mountShell(options: MountShellOptions): Promise<void> {
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
   await interactive.promise
+  return platform.instance
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

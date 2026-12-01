@@ -61,6 +61,7 @@ export function createEventBus(options: EventBusOptions): EventBus {
   function redispatch(event: Event): void {
     const envelope = readEnvelope(event)
     if (!envelope) return
+    event.stopImmediatePropagation()
     target().dispatchEvent(new CustomEvent(envelope.type, {detail: envelope}))
     target().dispatchEvent(new CustomEvent(GLOBAL_EVENT, {detail: envelope}))
   }
@@ -242,7 +243,11 @@ export function createEventBusClient<TEventMap extends Record<string, unknown>>(
   return {emit, on, onAll, getState, subscribe, dispose}
 }
 
-export const PANEL_PLUGIN_ID = 'panel'
+const PANEL_PLUGIN_ID = 'panel'
+
+export function panelPluginId(instance: string): string {
+  return `${PANEL_PLUGIN_ID}:${instance}`
+}
 
 export type PanelCommandEventMap = {
   open: undefined
@@ -254,9 +259,10 @@ export const CONNECTION_CHANGED_EVENT = 'conciv:connection-changed'
 export const PANEL_TOGGLED_EVENT = 'conciv:panel-toggled'
 export const DOCK_REVEAL_EVENT = 'conciv:dock-reveal'
 
-export type WidgetConnectionChangedDetail = {connected: boolean}
+export type WidgetConnectionChangedDetail = {instance: string; connected: boolean}
 
 export type WidgetPanelToggledDetail = {
+  instance: string
   open: boolean
   connected: boolean
   mascotRect: {x: number; y: number; width: number; height: number} | null

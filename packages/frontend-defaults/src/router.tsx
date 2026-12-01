@@ -63,6 +63,7 @@ type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}
 
 export type ConcivRouterContext = {
   rpc: EngineClient
+  instance: string
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
@@ -91,6 +92,7 @@ export type ConcivRouterContext = {
 export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
+  instance: string
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
@@ -197,6 +199,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     Wrap: ConcivRouterWrap,
     context: {
       rpc: config.rpc,
+      instance: config.instance,
       environment: config.environment,
       settings: config.settings,
       queryClient,

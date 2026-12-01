@@ -24,6 +24,7 @@ export type ConcivInit = {
 }
 
 export type ConcivHandle = {
+  instance: () => string | undefined
   mount: (el: HTMLElement) => Promise<void>
   unmount: () => void
   open: () => void
@@ -51,13 +52,14 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
   let rebindImpl: ((apiBase: string) => Promise<void>) | undefined
+  let instance: string | undefined
   let panelCommandsPromise: Promise<EventBusClient<PanelCommandEventMap>> | null = null
 
-  function panelCommands(): Promise<EventBusClient<PanelCommandEventMap>> {
+  function panelCommands(mounted: string): Promise<EventBusClient<PanelCommandEventMap>> {
     if (panelCommandsPromise) return panelCommandsPromise
     panelCommandsPromise = import('@conciv/types/event-bus').then((eventBus) =>
       eventBus.createEventBusClient<PanelCommandEventMap>({
-        pluginId: eventBus.PANEL_PLUGIN_ID,
+        pluginId: eventBus.panelPluginId(mounted),
         target: () => window,
         reconnectEveryMs: 500,
         maxRetries: 60,
@@ -72,10 +74,12 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     state = 'mounting'
     const controller = new AbortController()
     abort = controller
+    const mounted = crypto.randomUUID()
+    instance = mounted
     try {
       const {mountImpl} = await import('./mount-impl.js')
       if (controller.signal.aborted) return
-      const impl = mountImpl(init, el)
+      const impl = mountImpl(init, el, mounted)
       teardown = impl.teardown
       rebindImpl = impl.rebind
       state = 'mounted'
@@ -85,6 +89,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
       teardown?.()
       teardown = undefined
       rebindImpl = undefined
+      instance = undefined
       state = 'unmounted'
       throw error
     }
@@ -96,6 +101,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     teardown?.()
     teardown = undefined
     rebindImpl = undefined
+    instance = undefined
     state = 'unmounted'
     if (panelCommandsPromise) {
       void panelCommandsPromise.then((client) => client.dispose()).catch(() => {})
@@ -104,8 +110,8 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   }
 
   function emitPanelCommand(name: PanelCommandName): void {
-    if (typeof window === 'undefined') return
-    void panelCommands()
+    if (typeof window === 'undefined' || instance === undefined) return
+    void panelCommands(instance)
       .then((client) => client.emit(name, undefined))
       .catch((error: unknown) => {
         panelCommandsPromise = null
@@ -130,7 +136,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     await rebindImpl?.(apiBase)
   }
 
-  return {mount, unmount, open, close, toggle, rebind}
+  return {instance: () => instance, mount, unmount, open, close, toggle, rebind}
 }
 
 function insideCaptureFrame(): boolean {

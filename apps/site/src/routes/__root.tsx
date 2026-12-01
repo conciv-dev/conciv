@@ -2,7 +2,7 @@ import {createRootRoute, HeadContent, Outlet, retainSearchParams, Scripts} from 
 import * as React from 'react'
 import appCss from '@/styles/app.css?url'
 import {RootProvider} from 'fumadocs-ui/provider/tanstack'
-import {LiveWidgetMount} from '@/components/live-widget-mount'
+import {LiveWidgetMount, LiveWidgetProvider} from '@/components/live-widget-mount'
 import {SiteMotion} from '@/components/site-motion'
 import {StaticSearchDialog} from '@/components/search-dialog'
 import {rootSearchSchema} from '@/lib/search-schemas'
@@ -71,12 +71,14 @@ function RootComponent() {
         <HeadContent />
       </head>
       <body className="flex flex-col min-h-screen">
-        <RootProvider theme={{hotKey: isThemeHotKey}} search={{SearchDialog: StaticSearchDialog}}>
-          <SiteMotion>
-            <Outlet />
-          </SiteMotion>
-        </RootProvider>
-        <LiveWidgetMount />
+        <LiveWidgetProvider>
+          <RootProvider theme={{hotKey: isThemeHotKey}} search={{SearchDialog: StaticSearchDialog}}>
+            <SiteMotion>
+              <Outlet />
+            </SiteMotion>
+          </RootProvider>
+          <LiveWidgetMount />
+        </LiveWidgetProvider>
         <Scripts />
       </body>
     </html>

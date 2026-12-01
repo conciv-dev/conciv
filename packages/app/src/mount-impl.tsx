@@ -139,6 +139,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
 export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
+  instance: string,
 ): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
@@ -154,6 +155,7 @@ export function mountImpl(
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
   const platform: Platform = {
+    instance,
     engine: engine.engine,
     connect: engine.connect,
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',

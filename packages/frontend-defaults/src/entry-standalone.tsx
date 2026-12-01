@@ -9,6 +9,7 @@ function start(root: HTMLElement): void {
     () => (
       <ConcivApp
         platform={{
+          instance: crypto.randomUUID(),
           engine: engine.engine,
           connect: engine.connect,
           navigation: 'browser',

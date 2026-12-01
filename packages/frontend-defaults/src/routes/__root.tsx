@@ -21,8 +21,8 @@ import {
   createEventBus,
   DOCK_REVEAL_EVENT,
   createEventBusClient,
-  PANEL_PLUGIN_ID,
   PANEL_TOGGLED_EVENT,
+  panelPluginId,
   type PanelCommandEventMap,
 } from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
@@ -215,7 +215,9 @@ function AppRoot() {
 
   createEffect(() => {
     const isConnected = app.connected()
-    window.dispatchEvent(new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {connected: isConnected}}))
+    window.dispatchEvent(
+      new CustomEvent(CONNECTION_CHANGED_EVENT, {detail: {instance: app.instance, connected: isConnected}}),
+    )
   })
 
   const reachability = makeEngineReachability(app.connection, app.timings.engine)
@@ -254,7 +256,7 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const login = Route.useRouteContext()().login
+  const {login, instance} = Route.useRouteContext()()
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -328,7 +330,7 @@ function RootChrome(props: {
     const open = panelOpen()
     window.dispatchEvent(
       new CustomEvent(PANEL_TOGGLED_EVENT, {
-        detail: {open, connected: connected(), mascotRect: open ? null : mascotRect()},
+        detail: {instance, open, connected: connected(), mascotRect: open ? null : mascotRect()},
       }),
     )
   }
@@ -402,7 +404,10 @@ function RootChrome(props: {
   })
 
   const eventBus = createEventBus({target: () => window})
-  const panelCommands = createEventBusClient<PanelCommandEventMap>({pluginId: PANEL_PLUGIN_ID, target: () => window})
+  const panelCommands = createEventBusClient<PanelCommandEventMap>({
+    pluginId: panelPluginId(instance),
+    target: () => window,
+  })
 
   onMount(() => {
     const opensOnLoad = () =>

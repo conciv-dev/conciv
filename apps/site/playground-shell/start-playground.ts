@@ -124,6 +124,7 @@ export const startPlayground: StartPlayground = (options) => {
     connection: engine.connection,
   }
   const platform: Platform = {
+    instance: crypto.randomUUID(),
     engine: () => binding,
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
     root,

@@ -33,6 +33,7 @@ export type EngineBinding = {readonly apiBase: string; readonly connection: Engi
 export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
 
 export type Platform = {
+  instance: string
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
   navigation: 'tab' | 'browser' | {history: RouterHistory}
@@ -92,6 +93,7 @@ function routerConfig(
   return {
     rpc,
     history,
+    instance: parts.platform.instance,
     environment: {rootNode: parts.platform.root, document},
     settings: parts.settings,
     plugins: parts.plugins,

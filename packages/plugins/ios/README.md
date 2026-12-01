@@ -31,8 +31,8 @@ plugins: [['@conciv/plugin-ios', {projectRoot: 'ios/PayApp', bundleId: 'dev.conc
   other page): the `ios` plugin, a `page.overlay` `Slot` that alerts when the app speaks bridge versions this widget
   does not support. Its `grabProvider` picks native views through the bridge (`undefined` off the bridge), and
   `apiBase` is the engine api base derived from the native page's location.
-- Side effect: the service's scope owns `window.__concivNative`, the `conciv:panel-toggled` listener, the panel
-  event-bus client and the fibers that follow the bridge; it posts to the app through the handler and dispatches
+- Side effect: the service's scope owns `window.__concivNative`, the `conciv:panel-toggled` listener (its own widget's
+  reports only, by the handle's instance id; it opens and closes the panel through that handle) and the fibers that follow the bridge; it posts to the app through the handler and dispatches
   `conciv:rebind` when the app hands over a new api base. Closing the scope removes all of them.
 - `pnpm --filter @conciv/plugin-ios gen:fixtures` writes the bridge fixtures from `test/fixtures/bridge/bridge.fixtures.ts`
   to `test/fixtures/bridge/` and to the Swift test copy in `native/swift/ConcivWidget/Tests/ConcivWidgetTests/Fixtures/bridge`.

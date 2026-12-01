@@ -84,6 +84,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
   const platform: Platform = {
+    instance: crypto.randomUUID(),
     ...shellEngine(engine),
     navigation: {history: createMemoryHistory({initialEntries: [...(options.initialEntries ?? [start])]})},
     root: document,
