@@ -58,6 +58,17 @@ type FieldIds = {label: string | undefined; control: string | undefined}
 
 type FieldFlag = 'disabled' | 'readOnly' | 'invalid' | 'required'
 
+type PartIds = {id?: string | undefined}
+
+type PartProps = (...args: never[]) => PartIds
+
+type AgentApi = {
+  getRootProps?: PartProps
+  getContentProps?: PartProps
+  getInputProps?: PartProps
+  getTextareaProps?: PartProps
+}
+
 type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition<Api, Partial<Schema['props']>> & {
   name: string
   anatomy: {build: () => Record<string, {selector: string}>}
@@ -125,22 +136,20 @@ function defineAgent<Schema extends MachineSchema, Api extends object>(
   return {...definition, machine}
 }
 
+const partId = (read: PartProps | undefined) => (read && read.length === 0 ? read().id : undefined)
+
 function readParts({
-  name,
+  ids,
   scope,
   selector,
 }: {
-  name: string
+  ids: readonly (string | undefined)[]
   scope: Service<MachineSchema>['scope']
   selector: string
 }): Part[] {
-  const ownId = (part: string) => {
-    const renamed: unknown = scope.ids?.[part]
-    return typeof renamed === 'string' ? renamed : `${name}:${scope.id ?? ''}${part === 'root' ? '' : `:${part}`}`
-  }
-  const containers = [scope.getById(ownId('root')), scope.getById(ownId('content'))].filter(
-    (el, index, all): el is HTMLElement => isHTMLElement(el) && all.indexOf(el) === index,
-  )
+  const containers = ids
+    .flatMap((elementId) => (elementId === undefined ? [] : [scope.getById(elementId)]))
+    .filter((el, index, all): el is HTMLElement => isHTMLElement(el) && all.indexOf(el) === index)
   const found = containers.flatMap((container) => [container, ...Array.from(container.querySelectorAll(selector))])
   return found
     .filter((el, index): el is HTMLElement => isHTMLElement(el) && found.indexOf(el) === index)
@@ -152,7 +161,7 @@ function readParts({
     })
 }
 
-function useAgent<Schema extends MachineSchema, Api extends object>({
+function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
   agent,
   props,
 }: {
@@ -194,12 +203,16 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
     return value
   }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
+  const commitName: CallbackName | undefined = agent.commit
   const [, machineView] = splitProps(props, [
     'dir',
     'getRootNode',
     'id',
     ...keys.flatMap((key) => agent.props.filter((name) => name === changeName(key))),
+    ...agent.props.filter((name) => name === commitName),
   ])
+  const lastChange = new Map<string, ZagDetails>()
+  const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
 
   function dispatch(event: HeldEvent, zagDetails: ZagDetails = {}) {
     const {state, effects} = transitionHeld(untrack(held), event)
@@ -242,7 +255,7 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
     }
   }
 
-  function requested(key: PropKey<Schema>, zagDetails: ZagDetails) {
+  function readCause() {
     const event = service.event.current()
     const stamp = readStamp(event)
     const reason = typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative'
@@ -253,6 +266,29 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
       eventSource: sourceOf && input ? () => sourceOf(input) : undefined,
       cause: stamp ? 'agent' : undefined,
     })
+    if (stamp && stamp.callId !== zagCommitted.callId) {
+      zagCommitted.callId = stamp.callId
+      zagCommitted.keys.clear()
+    }
+    return {stamp, reason, source}
+  }
+
+  function committing(zagDetails: ZagDetails) {
+    const {stamp, reason, source} = readCause()
+    if (commitName !== undefined) {
+      props[commitName]?.(zagDetails)
+    }
+    for (const key of agent.commits ?? []) {
+      if (stamp) {
+        zagCommitted.keys.add(key)
+      }
+      context?.registry.settle({id, key, value: zagDetails[key], details: {reason, source}})
+    }
+  }
+
+  function requested(key: PropKey<Schema>, zagDetails: ZagDetails) {
+    const {stamp, reason, source} = readCause()
+    lastChange.set(key, zagDetails)
     const value = zagDetails[key]
     const controlled = props[key] !== undefined
     dispatch(
@@ -294,6 +330,9 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
       values[key] = selectHeldValue(held(), key)
       handlers[changeName(key)] = (details) => requested(key, details)
     }
+    if (commitName !== undefined) {
+      handlers[commitName] = committing
+    }
     return {...values, ...handlers, id, dir: locale().dir, getRootNode: environment().getRootNode}
   })
 
@@ -333,12 +372,25 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
       return state
     },
     api: ({callId}) => agent.connect(agentService(callId), normalizeProps),
-    parts: () => readParts({name: agent.name, scope: service.scope, selector}),
+    parts: () => {
+      const current = api()
+      return readParts({
+        ids: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
+          partId,
+        ),
+        scope: service.scope,
+        selector,
+      })
+    },
   }
 
-  const commitName: CallbackName | undefined = agent.commit
   if (commitName !== undefined) {
-    instance.commit = ({key, value}) => props[commitName]?.({[key]: value})
+    instance.commit = ({key, value}) => {
+      if (zagCommitted.keys.delete(key)) {
+        return
+      }
+      props[commitName]?.(lastChange.get(key) ?? {[key]: value})
+    }
   }
 
   if (context) {
