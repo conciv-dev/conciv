@@ -77,6 +77,7 @@
     "@solid-primitives/map": "catalog:",
     "@solid-primitives/media": "catalog:",
     "@solid-primitives/resize-observer": "catalog:",
+    "@solid-primitives/scheduled": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/pacer": "catalog:",
     "@tanstack/solid-virtual": "catalog:",

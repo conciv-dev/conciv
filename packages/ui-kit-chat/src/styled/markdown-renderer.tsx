@@ -11,6 +11,7 @@ import {
   type JSX,
 } from 'solid-js'
 import {memoize, once} from 'es-toolkit'
+import {createScheduled} from '@solid-primitives/scheduled'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
 import {getFiletypeFromFileName, getResolvedOrResolveLanguage} from '@conciv/solid-diffs'
@@ -193,6 +194,14 @@ type DrawnDiagram = {wide: string; narrow?: string}
 
 type DiagramState = {status: 'drawing'} | {status: 'drawn'; svg: DrawnDiagram} | {status: 'source'}
 
+function nextFrame(invalidate: VoidFunction): VoidFunction {
+  return () => void requestAnimationFrame(invalidate)
+}
+
+function completeLines(code: string): string {
+  return code.slice(0, code.lastIndexOf('\n') + 1)
+}
+
 function diagramFonts(source: HTMLElement | undefined): {fontFamily?: string; fontFamilyMono?: string} {
   if (!source?.isConnected) return {}
   const style = getComputedStyle(source)
@@ -223,22 +232,28 @@ function parseDiagram(svg: string): Node[] {
 }
 
 function DiagramSvg(props: {svg: string; class?: string}): JSX.Element {
-  return (
-    <div
-      class={props.class}
-      ref={(element) => {
-        element.replaceChildren(...parseDiagram(props.svg))
-      }}
-    />
-  )
+  return <div class={props.class}>{parseDiagram(props.svg)}</div>
 }
+
+const MarkdownStreamingContext = createContext<() => boolean>(() => false)
 
 function MermaidDiagram(props: {code: string}): JSX.Element {
   const id = `chat-diagram-${createUniqueId()}`
-  let source: HTMLPreElement | undefined
+  const streaming = useContext(MarkdownStreamingContext)
+  const frame = createScheduled(nextFrame)
+  let host: HTMLElement | undefined
+  const drawnCode = createMemo((previous: string) => {
+    if (!streaming()) return props.code
+    const complete = completeLines(props.code)
+    return frame() ? complete : previous
+  }, '')
   const [diagram] = createResource<DiagramState, string>(
-    () => props.code,
-    (code) => drawDiagram(code, id, () => source),
+    () => drawnCode() || undefined,
+    async (code, {value}) => {
+      const state = await drawDiagram(code, id, () => host)
+      if (state.status !== 'source' || !streaming()) return state
+      return value?.status === 'drawn' ? value : {status: 'drawing'}
+    },
     {initialValue: {status: 'drawing'}},
   )
   const drawn = createMemo(() => {
@@ -251,7 +266,7 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
       fallback={
         <pre
           ref={(element) => {
-            source = element
+            host = element
           }}
           aria-busy={diagram.latest.status === 'drawing' ? 'true' : undefined}
         >
@@ -260,7 +275,13 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
       }
     >
       {(svg) => (
-        <div class="chat-diagram" style={DIAGRAM_THEME}>
+        <div
+          class="chat-diagram"
+          style={DIAGRAM_THEME}
+          ref={(element) => {
+            host = element
+          }}
+        >
           <Show when={svg().narrow} fallback={<DiagramSvg svg={svg().wide} />}>
             {(narrow) => (
               <>
@@ -437,8 +458,6 @@ async function resolveFenceLanguage(language: string): Promise<FenceLanguage> {
   }
 }
 
-const MarkdownStreamingContext = createContext<() => boolean>(() => false)
-
 function knownFenceLanguage(language: string): FenceLanguage | undefined {
   if (!language) return {lang: 'text', name: 'Text'}
   const known = highlightLanguage(language)
@@ -512,7 +531,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   const streaming = () => props.streaming === true
   const fenceFallback = (language: string): FencedView['fallback'] => {
     if (language !== 'mermaid') return sharedFenceView(language)
-    return streaming() ? undefined : MermaidDiagram
+    return MermaidDiagram
   }
   const highlightCode: HighlightCode = (_code, lang) => {
     const language = fenceLanguage(lang)
