@@ -80,6 +80,11 @@ If it fails again the turn is `UNDECIDED: infra`, and this is the whole rule for
 
 At most 3 turns per pin may be re-run. More than that and the pin's run is invalid and starts again from the beginning.
 
+## 3a. Rebase re-runs
+
+The default for a Rebase is no re-run and at most one restart. A Rebase is never re-run to improve its ratio. A restart
+is allowed once, only for an infrastructure fault under section 3, and the ratio from the restart is the one scored.
+
 ## 4. What is never an exclusion
 
 All of these count as ordinary failures, in the pin's own denominators:

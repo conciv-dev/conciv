@@ -25,18 +25,18 @@ sees a prompt.
 
 ## Fixed numbers
 
-| quantity                           | value                                                                         |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| roster Sites in S-01               | 12: 4 news, 4 saas, 4 commerce (`spikes/_roster/sites-v1.json`, predicate Q1) |
-| prompts per Site                   | 5                                                                             |
-| Variants                           | 6, each pairing two Sites of one category                                     |
-| turns per Variant                  | 10: turns 1 to 5 on the first Site, turns 6 to 10 on the second               |
-| prompts in the corpus              | 60                                                                            |
-| model pins                         | 2, each running all 6 Variants: 60 turns per pin, 120 in all                  |
-| raters                             | 2, independent, blind to pin                                                  |
-| fidelity rubric                    | integer 1 to 5                                                                |
-| render viewport for the pixel diff | 1280 by 800                                                                   |
-| pixel diff threshold per Variant   | at most 0.02, on both Sites of the Variant                                    |
+| quantity                           | value                                                                                                     |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| roster Sites in S-01               | 12: 4 news, 4 saas, 4 commerce (`spikes/_roster/sites-v1.json`, predicate Q1)                             |
+| prompts per Site                   | 5                                                                                                         |
+| Variants                           | 6, each pairing two Sites of one category                                                                 |
+| turns per Variant                  | 10: turns 1 to 5 on the first Site, turns 6 to 10 on the second                                           |
+| prompts in the corpus              | 60                                                                                                        |
+| model pins                         | 2, each running all 6 Variants: 60 turns per pin, 120 in all; each pin is a full model id, never an alias |
+| raters                             | 2, independent, blind to pin                                                                              |
+| fidelity rubric                    | integer 1 to 5                                                                                            |
+| render viewport for the pixel diff | 1280 by 800                                                                                               |
+| pixel diff threshold per Variant   | at most 0.02, on both Sites of the Variant                                                                |
 
 The exit thresholds themselves (a, b, c, d, e) live in the S-01 spike README and in the scorer. This protocol does not
 restate or change them. Where it has to read a threshold on a paired Variant, `variants.md` says how.

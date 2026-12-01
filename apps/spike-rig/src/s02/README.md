@@ -87,6 +87,15 @@ binding` when any Site's overlay has `verifiedAgainstLiveSite: false`. The label
 A Site is `UNDECIDED: contention` when the 1-minute load average at its start or end, or after any load, reaches
 `--max-load` (default 2.0).
 
+## Ratified decisions
+
+- flicker scope: all 20 Sites count, and a Site passes when 18 of the 20 pass. CSS-only overlays count among the
+  20 (`SITES_REQUIRED` and `SITE_COUNT` in `model.ts`).
+- main-thread predicate: a Site passes only when both hold: the p95 of its trace-attributed extension script time is
+  at most 16 ms, and the median paired whole-load difference (with minus without) is at most 16 ms.
+- frame metric: the 60 fps DOM-state frame witness stands in for pixel video. A load whose witness cadence is too
+  low to read (median interval above 20 ms, or unknown) reads `UNDECIDED` (`low-cadence`), never pass.
+
 ## Invariants
 
 - No third-party page loads in pilot mode: `--host-resolver-rules` maps `*.test` to loopback and everything else to
