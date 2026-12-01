@@ -23,7 +23,7 @@ wording, onto our kit, whose components are zag machines.
 
 - `defineAgent({machine, actions})` in a kit file is the whole per-component cost. The machine it returns registers
   itself, reports its changes and who caused them, and exposes its listed actions.
-- The four things ui-sdk's bridge does, ported: `snapshot()`, `act({steps})`, `query(...)`, `subscribe(listener)`;
+- The four things ui-sdk's agent layer does, ported: `snapshot()`, `act({steps})`, `query(...)`, `subscribe(listener)`;
   plus `createHistory` (entries, seek, undo by source) and `stageChanges`.
 - Every agent reaches them through engine tools: `agent_snapshot`, `agent_act`, `agent_query`, `agent_history`.
 - Action names are typed against the component's zag api: a name that is not a method of the api does not compile.
@@ -33,7 +33,7 @@ wording, onto our kit, whose components are zag machines.
 
 - ui-sdk's components themselves. We keep our kit, Ark and zag; we port only `page/`.
 - `@ui-sdk/solid` or any `@ui-sdk/*` package as a dependency: the Solid adapter needs `solid-js ^2`
-  (`packages/solid/package.json`), and its bridge only sees `definePrimitive` instances.
+  (`packages/solid/package.json`), and its agent layer only sees `definePrimitive` instances.
 - The host page's own DOM. The registry holds the widget's kit components. (The page plugin keeps its page tools.)
 - WebMCP `registerTools` (`document.modelContext`). Our agents come through the engine.
 - Dev-only `source` locations (`data-review-loc`).
@@ -43,7 +43,7 @@ wording, onto our kit, whose components are zag machines.
 - A home-made registry, snapshot or act. The registry, marks, agent, history and stage are ui-sdk's files, ported;
   their functions keep ui-sdk's names, order and wording.
 - Hand-written per-component action wrappers or schemas (`agentAction(z.tuple(...), ...)`). An action is a name; the
-  bridge calls that method on the api, as ui-sdk calls `instance.api[action]`.
+  agent calls that method on the api, as ui-sdk calls `instance.api[action]`.
 - Per-component change callbacks wired by hand (`onValueChange: (d) => { changed('value', ...) }`). Changes come from
   the machine, for every component, in one place.
 - A design that does not say how an agent reaches it. The path from the CLI, MCP, hub and chat to the widget is part of
@@ -248,7 +248,7 @@ Lint: the ported names include ones ending in "Of" (`nameOf`, `textOf`, `rowOf`,
 `conciv/no-of-suffix` refuses. AGENTS.md exempts files copied from opencode so they keep the source's names; this
 design adds `packages/ui-kit-system/src/agent/` to that exemption so the port stays line-for-line comparable.
 
-### 4. One bridge per widget
+### 4. One UI agent per widget
 
 The shell (`frontend-defaults`) creates, once per widget mount and before any plugin renders: the registry, the agent
 (`createAgent({registry, allow, timeout})`) and the history (`createHistory({agent})`), and provides the registry
@@ -266,7 +266,7 @@ conciv CLI ──────┘   conciv tools agent <cmd>          cli/src/too
         │
 engine tools agent_snapshot, agent_act, agent_query, agent_history
         │  emit `call` on the widget's own engine socket, with session and tab; await `result`
-widget (frontend-defaults): answers from its bridge
+widget (frontend-defaults): answers from its UI agent
         │
 registry ← every kit machine made by defineAgent
 ```
@@ -281,7 +281,7 @@ registry ← every kit machine made by defineAgent
   (`plugins/page/src/connection.ts:262-287`), written here in core for the widget's own components. Drive mode's
   pattern (`simulated-ui.ts`) is not used: it answers from whichever widget replies first, never times out, and is
   dev-only.
-- `AgentBridge` in `@conciv/protocol`: event `call {requestId, tabId, request}`; methods `result {requestId, outcome}`,
+- `UiAgent` in `@conciv/protocol`: event `call {requestId, tabId, request}`; methods `result {requestId, outcome}`,
   `allow {requestId, action}` (section 6), `changed {tabId, change, callId?}`, and `cancel` from the engine as an event
   `cancel {requestId, tabId}`. Every input zod-parsed at the edge.
 - Session: every tool call has one. `registry.invoke` reads the caller's `x-conciv-session` per call
@@ -313,7 +313,7 @@ registry ← every kit machine made by defineAgent
   (`{ref, component, label?, action, args, confirm?}`), after an item's label is resolved to its value; a list that
   must open to resolve a label is asked first with the label (`agent.ts` L2411-2440, verbatim). The engine's
   permission service exists only in the engine (`backend-app-api/src/core/permission.ts:114, 264-288`), so the
-  widget's `allow` calls `AgentBridge.allow`, and the engine runs
+  widget's `allow` calls `UiAgent.allow`, and the engine runs
   `assert({sessionId: <the pending call's session>, action: 'agent.act', resources: [label ?? ref], metadata: {confirm}, ...})`
   inside the permission cards' settling scope (`engine/runtime/permission-cards.ts:214`), so the card goes when the
   ask ends; `Effect.timeout` of ui-sdk's 5 minutes; the widget's abort `signal` sends `cancel`.

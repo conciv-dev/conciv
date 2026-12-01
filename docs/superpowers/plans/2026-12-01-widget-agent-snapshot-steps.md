@@ -8,7 +8,7 @@ layer, ported onto the kit's zag machines.
 **Architecture:** ui-sdk's `page/` layer (registry, marks, observe, agent, history, stage) and its input tracking are
 ported into `ui-kit-system/src/agent/`, their state moved into our machines and owned per widget. Each zag-backed kit
 component declares `defineAgent({machine, connect, actions})` and calls `useAgent({agent, props})`, which starts the
-machine, builds the api, tags agent calls and registers it. The shell owns one bridge per widget and answers the
+machine, builds the api, tags agent calls and registers it. The shell owns one UI agent per widget and answers the
 engine's `agent_*` tools (a core plugin in `backend-defaults`) over the widget's own socket.
 
 **Tech Stack:** Solid 1.9, Ark UI 5.40, zag 1.47.0, Effect 4 (engine edge), oRPC/zod (`@conciv/protocol`), evlog,
@@ -329,30 +329,30 @@ task are consecutive steps of the journey, not separate tests.
 - [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(ui-kit-system): every zag-backed kit component and plain buttons join the agent`.
 
-### Task 7: The agent bridge contract
+### Task 7: The UI agent contract
 
 **Files:**
 
-- Create: `packages/protocol/src/agent-bridge.ts`; export from `@conciv/protocol` (`package.json` `exports`
-  `./agent-bridge`)
+- Create: `packages/protocol/src/ui-agent.ts`; export from `@conciv/protocol` (`package.json` `exports`
+  `./ui-agent`)
 - Test: none of its own (the engine journey covers the contract)
 
 **Interfaces:**
 
-- Produces `AgentBridge = defineRpc({id: 'conciv.agent', methods: {result: {input: {requestId, outcome: AgentOutcomeSchema}}, allow: {input: {requestId, action: AgentActionSchema}, output: z.boolean()}, changed: {input: {tabId: BrowserTabId, change: ObservedChangeSchema, callId: z.string().optional()}}}, events: {call: {schema: {requestId, tabId: BrowserTabId, request: AgentRequestSchema}}, cancel: {schema: {requestId, tabId: BrowserTabId}}}})`
+- Produces `UiAgent = defineRpc({id: 'conciv.agent', methods: {result: {input: {requestId, outcome: AgentOutcomeSchema}}, allow: {input: {requestId, action: AgentActionSchema}, output: z.boolean()}, changed: {input: {tabId: BrowserTabId, change: ObservedChangeSchema, callId: z.string().optional()}}}, events: {call: {schema: {requestId, tabId: BrowserTabId, request: AgentRequestSchema}}, cancel: {schema: {requestId, tabId: BrowserTabId}}}})`
   with `AgentRequestSchema = discriminatedUnion('type', [snapshot, act {steps, callId}, query {...}, history {op: 'entries' | 'seek' | 'undoSource' | 'clear', ...}])`,
   `AgentOutcomeSchema` (`success {value: z.json()}` | `failure {message}`), zod schemas for ui-sdk's `AgentStep`
   (`{ref: string, action: string, args?: unknown[]}`, strict), `AgentAction`, `ObservedChange`. `BrowserTabId` is
   the tab id the shell registers with the engine's `Tab.Service`.
 
 - [ ] **Step 1:** Implement. Run the package typecheck. Expected: no errors.
-- [ ] **Step 2: Commit** `feat(protocol): the agent bridge rpc`.
+- [ ] **Step 2: Commit** `feat(protocol): the ui agent rpc`.
 
-### Task 8: The shell owns the bridge and answers the engine
+### Task 8: The shell owns the UI agent and answers the engine
 
 **Files:**
 
-- Create: `packages/frontend-defaults/src/agent/agent-bridge.tsx`, `packages/frontend-defaults/src/agent/README.md`
+- Create: `packages/frontend-defaults/src/agent/ui-agent.tsx`, `packages/frontend-defaults/src/agent/README.md`
 - Modify: `packages/frontend-defaults/src/runtime/plugin/root.tsx` (provide the registry around the plugin host),
   `packages/frontend-app-api/src/plugin/plugin-area.tsx` (`AgentOwnerScope owner={plugin id}`)
 - Test: the engine journey (create it; `testBudget` + 1)
@@ -360,9 +360,11 @@ task are consecutive steps of the journey, not separate tests.
 **Interfaces:**
 
 - Consumes: Tasks 3-5 (`createRegistry`, `createAgent`, `createHistory`, `AgentRegistryProvider`,
-  `AgentOwnerScope`), Task 7 (`AgentBridge`).
-- Produces `AgentBridgeHost(props: ParentProps)`: per widget mount, creates registry, agent (with `allow` calling
-  `client.rpc(AgentBridge).allow`, and the abort `signal` leaving the call), history, and `createModality` on the
+  `AgentOwnerScope`), Task 7 (`UiAgent`).
+- Produces `UiAgentHost(props: ParentProps)`: per widget mount, creates registry, agent (with `allow` calling
+  `client.rpc(UiAgent).allow`, and the abort `signal` leaving the call; `createAgent` returns `{agent, guarded}` and
+  `guarded` goes only to `createHistory({agent, guarded, ...})`, never anywhere else; `agent.destroy()` and the
+  history's `stop()` run in `onCleanup`), history, and `createModality` on the
   widget root; subscribes to `call` and `cancel` events and answers only those whose `tabId` is the widget's own
   `browserTab.id` (the tab the shell registers through `openBrowserTab`, `runtime/plugin/host-apis.tsx:579-592`),
   with `result`; a `cancel` aborts that call's signal; sends each settled change with `changed` and the stamped
@@ -371,7 +373,7 @@ task are consecutive steps of the journey, not separate tests.
   Mounted always, not as a dev entry.
 
 - [ ] **Step 1: Write the failing test** (journey steps: the widget answers agent calls for its session) with
-      `renderTestApp({engine})` over the fake engine extended for `AgentBridge` (extend `@internal/test-utils`'s fake
+      `renderTestApp({engine})` over the fake engine extended for `UiAgent` (extend `@internal/test-utils`'s fake
       engine to emit `call` and record `result`/`changed`, matching the real engine): the fake emits
       `{type: 'snapshot'}` for the widget's tab and receives a success whose value lists the composer's model select;
       a `call` for another tab gets no answer; a person's change in the settings select reaches `changed` with no
@@ -379,7 +381,7 @@ task are consecutive steps of the journey, not separate tests.
 - [ ] **Step 2:** Run `pnpm vitest run test/e2e/agent.e2e.test.tsx` in `packages/frontend-defaults`. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(frontend-defaults): each widget owns an agent bridge and answers the engine`.
+- [ ] **Step 5: Commit** `feat(frontend-defaults): each widget owns a UI agent and answers the engine`.
 
 ### Task 9: The engine's agent tools
 
@@ -391,9 +393,9 @@ task are consecutive steps of the journey, not separate tests.
 
 **Interfaces:**
 
-- Consumes: Task 7 (`AgentBridge`), Task 8 (the widget side).
+- Consumes: Task 7 (`UiAgent`), Task 8 (the widget side).
 - Produces `Plugin = {id: 'conciv.tool.agent', effect(ctx)}` (pattern `core/tool/plugin/server.ts`):
-  - `ctx.rpc.register(AgentBridge, {result, allow, changed})`. Each tool `execute` picks the widget's tab with
+  - `ctx.rpc.register(UiAgent, {result, allow, changed})`. Each tool `execute` picks the widget's tab with
     `ctx.browserTabs.list(context.sessionId)`, emits `call {requestId, tabId, request}`, and races the `result`
     (`Deferred`) against the tab leaving and a timeout, emitting `cancel` on either (the shape of the page plugin's
     `exchange`, `plugins/page/src/connection.ts:262-287`); no tab for the session fails with
