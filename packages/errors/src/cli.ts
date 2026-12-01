@@ -167,7 +167,7 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     status: 426,
     message: ({root, engine, hub}: {root: string; engine: number; hub: number}) =>
       `the conciv engine at ${root} speaks hub protocol ${engine}, and this hub speaks ${hub}`,
-    fix: 'restart your agent so it starts the latest hub (npx -y @conciv/cli@latest mcp serve), or run: npx @conciv/init@latest',
+    fix: 'restart your agent so it starts the latest hub (npx -y @conciv/cli@latest mcp serve), or run: npx @conciv/cli@latest init',
   },
   ENGINE_WITHOUT_MCP: {
     status: 426,

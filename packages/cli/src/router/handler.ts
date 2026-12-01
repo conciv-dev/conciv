@@ -1,8 +1,6 @@
 import type {AnyRoute} from '@bomb.sh/router'
-import type {SessionId} from '@conciv/types/chat-types'
-import type {CliOutcome} from './envelope.js'
-
-export type CliTarget = {tab: SessionId | null}
+import type {CliOutcome} from '../envelope.js'
+import type {CliTarget} from '../request.js'
 
 export type Handler = (model: Record<string, unknown>, target: CliTarget) => Promise<CliOutcome> | CliOutcome
 

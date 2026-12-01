@@ -616,7 +616,6 @@
     {
       "files": [
         "packages/cli/src/**",
-        "packages/init/src/**",
         "packages/publish/src/**",
         "packages/skills/src/**",
         "packages/ui-kit-system/src/scripts/**"

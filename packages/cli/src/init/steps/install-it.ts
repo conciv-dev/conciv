@@ -67,7 +67,7 @@ export function installItStep(add: AddDep, packageManager: string): InitStep {
     verify: async (ctx) => hasIt(await readManifest(ctx.cwd)),
     manualCard: () => ({
       title: `Install ${itName}`,
-      body: `Add ${itName} as a dev dependency with your package manager, then re-run \`npx @conciv/init@latest\`.`,
+      body: `Add ${itName} as a dev dependency with your package manager, then re-run conciv init.`,
     }),
   }
 }

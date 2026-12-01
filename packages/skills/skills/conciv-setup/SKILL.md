@@ -15,7 +15,7 @@ the engine AND puts the widget on the page, on Vite, Next.js, webpack and Rspack
 entries exist but do nothing (`packages/unplugin/src/unplugin.ts:158-159`,
 `apps/site/content/docs/bundlers/index.mdx`).
 
-The fastest path is `npx @conciv/init@latest` in the app's folder: it finds the framework, installs
+The fastest path is `npx @conciv/cli@latest init` in the app's folder: it finds the framework, installs
 `@conciv/it` and wires the config (`apps/site/content/docs/getting-started.mdx`).
 
 conciv runs in the dev server only. The Vite plugin applies to `vite dev` alone (`apply: 'serve'`,
@@ -153,7 +153,7 @@ conciv({harness: 'codex'})
 ```
 
 To let an agent session in your own terminal find and drive your open conciv tabs, connect it:
-`npx @conciv/init@latest` offers it, or run `npx @conciv/cli@latest mcp connect <agent>` with `claude`, `codex`,
+`conciv init` offers it, or run `npx @conciv/cli@latest mcp connect <agent>` with `claude`, `codex`,
 `gemini-cli` or `opencode`. It adds the `conciv-hub` MCP server (`conciv mcp serve --agent <agent>`,
 `packages/cli/src/hub.ts`) to that agent's config. `conciv mcp disconnect <agent>` removes it
 (`apps/site/content/docs/agents/index.mdx`).

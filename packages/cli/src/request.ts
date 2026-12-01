@@ -11,8 +11,7 @@ import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema} from '@conciv/protocol'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
-import type {CliOutcome} from '@internal/cli-kit/envelope'
-import type {CliTarget} from '@internal/cli-kit/handler'
+import type {CliOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
@@ -61,6 +60,8 @@ async function sessionId(origin: string, token: string | undefined): Promise<Ses
   processSession.id = resolved.sessionId
   return resolved.sessionId
 }
+
+export type CliTarget = {tab: SessionId | null}
 
 type RpcCall = (rpc: EngineClient, sessionId: SessionId) => Promise<unknown>
 

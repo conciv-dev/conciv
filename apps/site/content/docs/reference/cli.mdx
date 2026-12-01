@@ -29,11 +29,10 @@ Pipe it to `jq` in a script.
 
 ## init
 
-Sets a project up: installs `@conciv/it`, wires your bundler config, and connects your agents. It is its own package,
-`@conciv/init`, so the CLI your agents start stays small.
+Sets a project up: installs `@conciv/it`, wires your bundler config, and connects your agents.
 
 ```bash title="Terminal"
-npx @conciv/init@latest
+npx @conciv/cli@latest init
 ```
 
 - `--yes` accepts every detected default, with no prompts.
@@ -42,7 +41,7 @@ npx @conciv/init@latest
 - `--json` prints one JSON result and never prompts. Pair it with `--yes`:
 
 ```bash title="Terminal"
-npx @conciv/init@latest --yes --json
+npx @conciv/cli@latest init --yes --json
 ```
 
 Learn more in [Getting started](/docs/getting-started).

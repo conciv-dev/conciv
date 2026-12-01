@@ -2,8 +2,8 @@
 
 ## Overview
 
-The `conciv` CLI, routed with `@bomb.sh/router` (`main.ts`, `run.ts`; the shared run plumbing is `@internal/cli-kit`).
-Project set-up is its own package, `@conciv/init`. Four top-level commands: `tools`, which inspects and drives a running conciv engine over oRPC,
+The `conciv` CLI, routed with `@bomb.sh/router` (`main.ts`, `run.ts`). Five top-level commands: `init`, which sets up a
+project (see [init/README.md](./init/README.md)), `tools`, which inspects and drives a running conciv engine over oRPC,
 `auth`, which logs browsers in and manages the trusted ones, `mcp`, which connects outside agents to conciv and runs the
 MCP server they use (`hub.ts`), and `plugin`, which calls a plugin's RPC methods on the running engine. Every engine
 call outside the hub goes through the typed oRPC client from `@conciv/client` (`makeRpcClient`); the hub speaks only MCP. A parse failure becomes one JSON error
@@ -36,9 +36,10 @@ envelope with a suggested fix.
   needs no new hub. A row with no `mcpUrl`, a non-loopback `mcpUrl` (anything but 127.0.0.1, ::1, localhost) or a
   `hubProtocol` above `HUB_PROTOCOL` is never called and is listed under `unreachable` with the reason. A tab open
   nowhere answers `TAB_NOT_OPEN: tab <id> is not open; call list_tabs` only when every engine answered; otherwise the
-  reply names each engine that did not answer and runs nothing. Progress notifications and cancellation pass through;
-  MCP tasks do not (the MCP client SDK refuses a `task` result), so a long call answers `Script <id> is still running`
-  and the agent fetches it with `wait_jobs`.
+  reply names each engine that did not answer and runs nothing. Progress notifications and cancellation pass through.
+  A long call answers `Script <id> is still running` and the agent fetches it with `wait_jobs`; an agent that
+  negotiated MCP tasks gets a task instead, which the hub settles through the engine's own `wait_jobs` (the engine's
+  replies carry `_meta['conciv/jobs']`).
 - The hub re-sends a call only when nothing ran: a connection refused (`ECONNREFUSED`) or HTTP 401 (an engine
   restarted with a new token) is sent once more after a fresh read of the home db; any other transport failure is
   never re-sent, since the block may already have acted on a page (`hub.ts`).
@@ -56,6 +57,7 @@ envelope with a suggested fix.
 - Reads `CONCIV_PORT`, `CONCIV_SESSION_ID`, `.conciv/server.json` walking up from cwd and the home db.
 - `conciv mcp serve` serves on stdio until stdin ends; `conciv mcp connect` / `disconnect` run the agent CLI's own
   `hub.add` / `hub.remove` and write the home db.
+- `conciv init` writes files and installs packages.
 
 ## Verification
 

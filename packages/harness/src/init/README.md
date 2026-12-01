@@ -2,7 +2,7 @@
 
 ## Overview
 
-The init side of the harnesses, published as the `./init/*` subpaths of `@conciv/harness`: the init-contribution registry for all five harnesses (`./init/registry`; claude's lives in [claude/](./claude/README.md), the others are `init: 'none'`), harness detection for `conciv init` and the engine's harness list (`./init/detect`), the hub connections over the home db and the one hub command, `hubServeArgv` (`./init/hub`), the agent-guide text the CLI writes into `AGENTS.md` (`./init/agent-guide`; the write itself is `packages/init/src/init/steps/harness/agents-md.ts`), and small JSON and path helpers.
+The init side of the harnesses, published as the `./init/*` subpaths of `@conciv/harness`: the init-contribution registry for all five harnesses (`./init/registry`; claude's lives in [claude/](./claude/README.md), the others are `init: 'none'`), harness detection for `conciv init` and the engine's harness list (`./init/detect`), the hub connections over the home db and the one hub command, `hubServeArgv` (`./init/hub`), the agent-guide text the CLI writes into `AGENTS.md` (`./init/agent-guide`; the write itself is `packages/cli/src/init/steps/harness/agents-md.ts`), and small JSON and path helpers.
 
 ## Invariants
 

@@ -1,4 +1,4 @@
-# init/src/init/steps/harness
+# cli/src/init/steps/harness
 
 ## Overview
 
@@ -24,5 +24,5 @@ Init steps that connect agent harnesses. They add a marked conciv section to AGE
 
 ## Verification
 
-- Run: `pnpm exec turbo run test --filter=@conciv/init` from the repo root (turbo builds the package and its dependencies first)
-- Typecheck and lint: `cd packages/init && pnpm typecheck`, then `pnpm lint` at the repo root
+- Run: `pnpm exec turbo run test --filter=@conciv/cli` from the repo root (turbo builds the package and its dependencies first)
+- Typecheck and lint: `cd packages/cli && pnpm typecheck`, then `pnpm lint` at the repo root

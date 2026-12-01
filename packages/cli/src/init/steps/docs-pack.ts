@@ -92,7 +92,7 @@ export function docsPackStep(add: AddDep, spawn: SpawnBin): InitStep {
     verify: (ctx) => present(ctx),
     manualCard: () => ({
       title: `Add the ${skillsName} docs pack`,
-      body: `Add ${skillsName} as a dev dependency, then run \`${intentPackage} install\` with your package manager's dlx equivalent, or re-run \`npx @conciv/init@latest\`.`,
+      body: `Add ${skillsName} as a dev dependency, then run \`${intentPackage} install\` with your package manager's dlx equivalent, or re-run conciv init.`,
     }),
   }
 }

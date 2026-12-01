@@ -5,4 +5,5 @@ export default defineConfig({
   platform: 'node',
   dts: false,
   fixedExtension: false,
+  deps: {onlyImport: ['@ast-grep/napi']},
 })

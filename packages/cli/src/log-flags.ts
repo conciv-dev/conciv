@@ -1,10 +1,5 @@
 import {description, name, option, schema, toggle} from '@bomb.sh/router'
-import {LogLevelSchema, readLogLevel, type LogLevel} from '@conciv/types/config-types'
-import {hasFlag, readFlag} from './argv.js'
-
-const LOG_LEVEL_FLAG = '--log-level'
-
-const VERBOSE_FLAG = '--verbose'
+import {LogLevelSchema} from '@conciv/types/config-types'
 
 export const verboseFlag = toggle(
   name('verbose'),
@@ -18,8 +13,3 @@ export const logLevelFlag = option(
   ),
   schema(LogLevelSchema.optional()),
 )
-
-export function flaggedLogLevel(argv: string[]): LogLevel {
-  const verbose = hasFlag(argv, VERBOSE_FLAG) ? 'debug' : undefined
-  return readLogLevel({flag: readFlag(argv, LOG_LEVEL_FLAG) ?? verbose, env: process.env.CONCIV_LOG_LEVEL})
-}

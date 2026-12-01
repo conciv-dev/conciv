@@ -1,4 +1,4 @@
-# init/src/init/steps/framework
+# cli/src/init/steps/framework
 
 ## Overview
 
@@ -25,5 +25,5 @@ The framework wiring step for each bundler. Vite, Next.js and webpack/rspack con
 
 ## Verification
 
-- Run: `pnpm exec turbo run test --filter=@conciv/init` from the repo root (turbo builds the package and its dependencies first)
-- Typecheck and lint: `cd packages/init && pnpm typecheck`, then `pnpm lint` at the repo root
+- Run: `pnpm exec turbo run test --filter=@conciv/cli` from the repo root (turbo builds the package and its dependencies first)
+- Typecheck and lint: `cd packages/cli && pnpm typecheck`, then `pnpm lint` at the repo root

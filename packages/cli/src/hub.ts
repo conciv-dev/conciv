@@ -9,7 +9,7 @@ import {concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
-import type {CliOutcome} from '@internal/cli-kit/envelope'
+import type {CliOutcome} from './envelope.js'
 import {askAgain, homeRead, liveEngines, silence, type Checked} from './engine-read.js'
 import {causeFrom, cliErrors} from '@conciv/errors'
 import {failureText} from '@conciv/protocol'

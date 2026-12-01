@@ -1,8 +1,9 @@
 import {description, name, route, version} from '@bomb.sh/router'
 import cliManifest from '../package.json' with {type: 'json'}
 import {authRoute} from './auth.js'
-import {envelopeFlag} from '@internal/cli-kit/envelope'
-import {logLevelFlag, verboseFlag} from '@internal/cli-kit/log-flags'
+import {envelopeFlag} from './envelope.js'
+import {logLevelFlag, verboseFlag} from './log-flags.js'
+import {initCommand} from './init.js'
 import {logsRoute} from './logs.js'
 import {mcpRoute} from './mcp.js'
 import {pluginRoute} from './plugin.js'
@@ -18,6 +19,7 @@ export const main = route(
   verboseFlag,
   logLevelFlag,
   toolsRoute,
+  initCommand,
   authRoute,
   mcpRoute,
   logsRoute,

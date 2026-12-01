@@ -66,20 +66,12 @@ prefix can change freely.
 - Long calls stream: progress, cancellation (`notifications/cancelled`) and MCP tasks pass through both ways. The hub
   never buffers a whole answer.
 
-### 5. Packaging: init leaves the CLI
+### 5. Packaging: init stays in the CLI
 
-- New published package `@conciv/init`: the one-time project setup now in `packages/cli/src/init` (and its
-  `@ast-grep/napi` dependency). Users run `npx @conciv/init@latest`. It registers the hub.
-- `@conciv/init` is built exactly as our CLIs are, nothing hand-rolled:
-  - created with `turbo gen package --args published init "<description>" node install`, so it gets the published
-    manifest, `homepage`/`repository`, the five test folders and release registration;
-  - one `tsdown.config.ts` as every library (AGENTS.md Toolchain), its bin as `@conciv/cli` declares its own;
-  - routed with `@bomb.sh/router` and run through the same `main.ts`/`run.ts` shape as `packages/cli/src`;
-  - every failure is the CLI's one JSON error envelope with a suggested fix, from `@conciv/errors`;
-  - the wizard, pipeline, ledger and steps move from `packages/cli/src/init` as they are (a move, not a rewrite), with
-    their tests moved to the new package's `test/` folders.
-- `@conciv/cli` keeps the commands that stay in use: the hub (`mcp serve`), `tools`, `auth`, `plugin`. It has no
-  native dependency.
+- Ruled 2026-12-01: `conciv init` stays in `@conciv/cli` (`npx @conciv/cli@latest init`). There is no `@conciv/init`
+  package and no shared run-plumbing package; the CLI keeps `packages/cli/src/init`, `run.ts` and its router as they are.
+- So the first start of the hub still downloads the whole CLI, `@ast-grep/napi` included (see Today); that cost is
+  accepted, not solved here.
 - The hub registration becomes `npx -y @conciv/cli@latest mcp serve --agent <agent>`. With the pass-through, any
   version works with any engine, so `@latest` is safe, and no version is pinned anywhere.
 - To check in the build, not assumed: whether `npx --prefer-offline -y @conciv/cli@latest` starts from the npm cache
@@ -108,6 +100,6 @@ prefix can change freely.
 2. Engine side: the tab list, `execute_typescript`/`discover_tools` with a tab, and the job wait served on the engine's
    own MCP; the registry row writes `mcpUrl` and `hubProtocol`.
 3. Hub side: the pass-through, safety checks, unreachable reporting.
-4. `@conciv/init` split, `@latest` registration, the `--prefer-offline` check.
+4. `@latest` registration, the `--prefer-offline` check.
 5. The contract test in CI.
 6. Docs: the site's agents pages and the CLI and home READMEs.

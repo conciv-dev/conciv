@@ -13,7 +13,7 @@ const details = [
   '- You want test runs, approvals and agent tool results as cards inside the app, not in a second terminal.',
   '- You want to teach the agent new tools with a plugin that adds its own cards and panels.',
   '',
-  `Set it up with \`npx @conciv/init@latest\` in your app folder, then follow [Getting started](${SITE}/docs/getting-started).`,
+  `Set it up with \`npx @conciv/cli@latest init\` in your app folder, then follow [Getting started](${SITE}/docs/getting-started).`,
 ].join('\n')
 
 function withDetails(index: string) {

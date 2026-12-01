@@ -34,7 +34,7 @@ test.describe('conciv init on a real project', () => {
     startInit: async ({}, use) => {
       const started: ChildProcessWithoutNullStreams[] = []
       await use((cwd, env, bin) => {
-        const child = spawn(process.execPath, [bin, '--yes'], {cwd, env, detached: true})
+        const child = spawn(process.execPath, [bin, 'init', '--yes'], {cwd, env, detached: true})
         started.push(child)
         return child
       })
@@ -79,7 +79,7 @@ test.describe('conciv init on a real project', () => {
     }
     const npmCache = execFileSync('npm', ['config', 'get', 'cache'], {encoding: 'utf8'}).trim()
     const env = {PATH: tools, HOME: home, NO_COLOR: '1', npm_config_cache: npmCache}
-    const bin = createRequire(import.meta.url).resolve('@conciv/init/bin')
+    const bin = createRequire(import.meta.url).resolve('@conciv/cli/bin')
     return {project, home, env, bin}
   }
 

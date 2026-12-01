@@ -1,7 +1,7 @@
 {
   "name": "@conciv/cli",
   "version": "0.0.25",
-  "description": "The conciv command line: `conciv tools` gives your coding agent the live page, React tree, and dev server, and `conciv mcp serve` is the hub your agents connect to. Set a project up with `npx @conciv/init@latest`.",
+  "description": "The conciv front door: `npx @conciv/cli@latest init` sets your project up end to end, and `conciv tools` gives your coding agent the live page, React tree, and dev server.",
   "keywords": [
     "ai-agent",
     "cli",
@@ -40,8 +40,12 @@
     "attw": "attw --pack . --profile esm-only",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@ast-grep/napi": "^0.51.0"
+  },
   "devDependencies": {
     "@bomb.sh/router": "catalog:",
+    "@clack/prompts": "catalog:",
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
     "@conciv/client": "workspace:^",
@@ -50,15 +54,17 @@
     "@conciv/home": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
-    "@internal/cli-kit": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@orpc/client": "catalog:",
     "@tanstack/ai-mcp": "catalog:",
     "@types/node": "catalog:",
     "conciv-cli-published": "catalog:",
+    "diff": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
+    "nypm": "^0.6.12",
+    "picocolors": "^1.1.1",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
@@ -69,6 +75,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 13
+    "testBudget": 16
   }
 }

@@ -37,7 +37,6 @@
     "@conciv/grab": "workspace:*",
     "@conciv/harness": "workspace:*",
     "@conciv/home": "workspace:*",
-    "@conciv/init": "workspace:*",
     "@conciv/it": "workspace:*",
     "@conciv/mascot": "workspace:*",
     "@conciv/mascot-react": "workspace:*",

@@ -1,10 +1,10 @@
 import {z} from 'zod'
 import {argument, cli, command, description, name, option, route, schema} from '@bomb.sh/router'
 import {makeRpcClient} from '@conciv/client'
-import {envelopeFlag, type CliOutcome} from '@internal/cli-kit/envelope'
+import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
 import {engineAnswer} from './request.js'
-import {handler} from '@internal/cli-kit/handler'
+import {handler} from './router/handler.js'
 import {cliErrors} from '@conciv/errors'
 
 type PluginCallOptions = {rpcId: string; method: string; data?: string; cwd: string}
