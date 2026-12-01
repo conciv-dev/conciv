@@ -17,7 +17,9 @@ export function buildDocsHead({splat, page}: DocsHeadInput) {
   const title = page ? `${pageTitle} | conciv` : DEFAULT_TITLE
   const ogImage = docsOgImageUrl(splat)
   const url = docsPageUrl(splat)
-  const breadcrumb = (page?.breadcrumb ?? []).map((item) => ({name: item.name, url: `${SITE}${item.url}`}))
+  const docsRoot = {name: 'Docs', url: docsPageUrl(undefined)}
+  const trail = (page?.breadcrumb ?? []).map((item) => ({name: item.name, url: `${SITE}${item.url}`}))
+  const breadcrumb = trail[0]?.url === docsRoot.url ? trail : [docsRoot, ...trail]
 
   return {
     meta: seo({title, description, image: ogImage}),
