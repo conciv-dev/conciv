@@ -13,7 +13,6 @@ Spike rig: runners, scorers and evidence tooling for the wave-1 spikes.
 - `spikes/` holds one README per spike, the result schemas in `spikes/_schema` (generated from the zod schemas in `src/validate-run.ts`) and the run-output convention. Run output itself is never committed.
 - `src/validate-run.ts` checks one run directory: `node apps/spike-rig/src/validate-run.ts <runDir>` exits 0 when `manifest.json` and `result.json` validate and agree, 1 when not, 2 on bad usage.
 - `scripts/` holds the three S-01 protocol checkers, each run with `node apps/spike-rig/scripts/<name>.ts`: `roster-check.ts` (the Site roster, `spikes/_roster/sites-v1.json`), `corpus-check.ts` (a prompt corpus against the S-01 protocol) and `rebase-check.ts` (exit item d from the Rebase ratios). Each exits 0 when every predicate passes, 1 when one fails, 2 when nothing fails but something is undecided. They read their data from `spikes/`.
-- `src/s01/score/` is the S-01 scorer (exits (a) to (e), the (d) render and diff, blind rater packets, per-pin exit): `node apps/spike-rig/src/s01/score/main.ts`; see its README.
 - `tsconfig.json` extends the preset and sets no `include`; the preset covers `src`, `test`, `scripts` and the root `*.ts`.
 
 ## Side Effects
