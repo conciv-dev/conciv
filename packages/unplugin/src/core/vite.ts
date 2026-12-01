@@ -1,7 +1,8 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, PluginOption, ViteDevServer} from 'vite'
+import type {Plugin, PluginOption, UserConfig, ViteDevServer} from 'vite'
+import {crawlFrameworkPkgs} from 'vitefu'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -15,7 +16,6 @@ import {createShutdownTracker, install as installShutdownDeadline} from './shutd
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import {unpluginErrors} from '@conciv/errors'
-import {z} from 'zod'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 
@@ -32,56 +32,35 @@ function readPackageName(id: string): string {
   return id.startsWith('@') ? segments.slice(0, 2).join('/') : (segments[0] ?? id)
 }
 
-async function findPackageJson(id: string, dir: string): Promise<string | undefined> {
-  const path = join(dir, 'node_modules', readPackageName(id), 'package.json')
-  const found = await access(path).then(
+async function resolvableFrom(id: string, dir: string): Promise<boolean> {
+  const found = await access(join(dir, 'node_modules', readPackageName(id), 'package.json')).then(
     () => true,
     () => false,
   )
-  if (found) return path
+  if (found) return true
   const parent = dirname(dir)
-  if (parent === dir) return undefined
-  return findPackageJson(id, parent)
+  if (parent === dir) return false
+  return resolvableFrom(id, parent)
 }
 
-const PackageJsonSchema = z.object({
-  exports: z.unknown().optional(),
-  main: z.unknown().optional(),
-  dependencies: z.record(z.string(), z.string()).optional(),
-  devDependencies: z.record(z.string(), z.string()).optional(),
-})
-
-async function readPackageJson(path: string): Promise<z.infer<typeof PackageJsonSchema> | undefined> {
-  const json: unknown = await readFile(path, 'utf8')
-    .then(JSON.parse)
-    .catch(() => undefined)
-  const parsed = PackageJsonSchema.safeParse(json)
-  return parsed.success ? parsed.data : undefined
-}
-
-function exportsJsx(pkgJson: z.infer<typeof PackageJsonSchema>): boolean {
+function exportsJsx(pkgJson: Record<string, unknown>): boolean {
   return JSON.stringify(pkgJson.exports ?? pkgJson.main ?? null).includes('.jsx')
 }
 
-async function readHostJsxPackages(root: string): Promise<string[]> {
-  const host = await readPackageJson(join(root, 'package.json'))
-  const names = Object.keys({...host?.dependencies, ...host?.devDependencies})
-  const jsxNames = await Promise.all(
-    names.map(async (name) => {
-      const path = await findPackageJson(name, root)
-      const pkgJson = path === undefined ? undefined : await readPackageJson(path)
-      return pkgJson !== undefined && exportsJsx(pkgJson) ? name : null
-    }),
-  )
-  return jsxNames.filter((name) => name !== null)
+async function readHostJsxPackages(userConfig: UserConfig, root: string): Promise<string[]> {
+  const crawled = await crawlFrameworkPkgs({
+    root,
+    isBuild: false,
+    viteUserConfig: userConfig,
+    isFrameworkPkgByJson: exportsJsx,
+  })
+  return crawled.optimizeDeps.exclude
 }
 
 async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly string[]} = {}) {
   const root = opts.root
   const resolvable = await Promise.all(
-    SOLID_SINGLETONS.map(async (id) =>
-      root === undefined || (await findPackageJson(id, root)) !== undefined ? id : null,
-    ),
+    SOLID_SINGLETONS.map(async (id) => (root === undefined || (await resolvableFrom(id, root)) ? id : null)),
   )
   const singletons = resolvable.filter((id) => id !== null)
   return {
@@ -413,7 +392,7 @@ export function makeViteHook(
       widgetFiles = env.command === 'serve' ? embedFiles : []
       const solidPlugin = await findPlugin(userConfig.plugins, 'solid')
       solidCompiler = solidPlugin && compileJsxOnly(solidPlugin)
-      hostJsxPackages = solidPlugin === undefined ? [] : await readHostJsxPackages(projectRoot)
+      hostJsxPackages = solidPlugin === undefined ? [] : await readHostJsxPackages(userConfig, projectRoot)
       const base = await concivSolidConfig({
         root: projectRoot,
         warmupFiles: embedFiles,
@@ -438,10 +417,9 @@ export function makeViteHook(
       dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
       if (name !== 'client') return
       const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      const included = environmentConfig.optimizeDeps?.include ?? []
       const solid = solidCompiler && {
         extensions: ['.jsx'],
-        exclude: hostJsxPackages.filter((packageName) => !included.includes(packageName)),
+        exclude: hostJsxPackages,
         rolldownOptions: {plugins: [solidCompiler]},
       }
       return {optimizeDeps: {...solid, entries}}

@@ -90,6 +90,7 @@
     "get-port": "catalog:",
     "launch-editor": "^2.14.2",
     "unplugin": "^3.6.0",
+    "vitefu": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
