@@ -1,5 +1,7 @@
 import {Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
-import {Dialog as Ark} from '@ark-ui/solid/dialog'
+import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
+import * as dialog from '@zag-js/dialog'
+import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
@@ -21,8 +23,27 @@ const CONTENT_SIZE = {
   xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
 
-function Root(props: ComponentProps<typeof Ark.Root>): JSX.Element {
-  return <Ark.Root {...props} />
+const agent = defineAgent({
+  name: 'dialog',
+  machine: dialog.machine,
+  connect: dialog.connect,
+  actions: ['setOpen'],
+  props: dialog.props,
+})
+
+const machineKeys = dialog.props.filter(
+  (key): key is Exclude<(typeof dialog.props)[number], 'dir' | 'getRootNode' | 'onOpenChange'> =>
+    key !== 'dir' && key !== 'getRootNode' && key !== 'onOpenChange',
+)
+
+type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
+  onOpenChange?: (details: DialogOpenChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps): JSX.Element {
+  const [changes, machine, rest] = splitProps(props, ['onOpenChange'], machineKeys)
+  const api = useAgent({agent, changes, props: machine})
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {
@@ -135,7 +156,8 @@ function ReadyMadeDialog(
   )
 }
 
-export const Dialog = Object.assign(ReadyMadeDialog, Ark, {
+export const Dialog = Object.assign(ReadyMadeDialog, {
+  ...Ark,
   Root,
   Portal: LayerPortal,
   Layer,

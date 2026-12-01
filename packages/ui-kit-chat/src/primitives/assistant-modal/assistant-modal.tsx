@@ -19,9 +19,9 @@ function Root(props: RootProps): JSX.Element {
   return (
     <Popover.Root
       open={open()}
-      onOpenChange={(details) => {
+      onOpenChange={(details, change) => {
         setInternalOpen(details.open)
-        local.onOpenChange?.(details)
+        local.onOpenChange?.(details, change)
       }}
       {...rest}
     />
