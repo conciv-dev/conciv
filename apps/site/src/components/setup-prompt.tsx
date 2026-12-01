@@ -74,7 +74,9 @@ function useCopied() {
 }
 
 export const TOUCH_BUTTON =
-  "pointer-coarse:h-11 pointer-coarse:gap-1.5 pointer-coarse:text-sm pointer-coarse:[&_svg:not([class*='size-'])]:size-4"
+  "pointer-coarse:h-auto pointer-coarse:py-2.75 pointer-coarse:gap-1.5 pointer-coarse:text-sm pointer-coarse:[&_svg:not([class*='size-'])]:size-4"
+
+const TOUCH_SELECT = 'pointer-coarse:data-[size=sm]:h-auto pointer-coarse:py-2.75'
 
 const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
 
@@ -175,7 +177,7 @@ function PluginsMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="w-full justify-between">
+        <Button type="button" variant="outline" size="sm" className={cn('w-full justify-between', TOUCH_BUTTON)}>
           {plugins.length === 0 ? 'Plugins' : `Plugins (${plugins.length})`}
           <ChevronDown className="text-fd-muted-foreground" />
         </Button>
@@ -265,7 +267,7 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
       controls={
         <div className="grid grid-cols-1 items-center gap-2 border-b px-3 py-2 @xl:grid-cols-3">
           <Select value={choice.framework} onValueChange={setFramework}>
-            <SelectTrigger aria-label="Framework" size="sm" className="w-full gap-2">
+            <SelectTrigger aria-label="Framework" size="sm" className={cn('w-full gap-2', TOUCH_SELECT)}>
               <SelectValue>
                 <FrameworkIcon id={choice.framework} />
                 {findFramework(choice.framework).label}
@@ -283,7 +285,7 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
             </SelectContent>
           </Select>
           <Select value={choice.harness} onValueChange={setHarness}>
-            <SelectTrigger aria-label="Agent" size="sm" className="w-full gap-2">
+            <SelectTrigger aria-label="Agent" size="sm" className={cn('w-full gap-2', TOUCH_SELECT)}>
               <SelectValue>
                 <HarnessIcon id={choice.harness} />
                 {findHarness(choice.harness).label}

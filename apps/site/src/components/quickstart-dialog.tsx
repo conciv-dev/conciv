@@ -18,7 +18,7 @@ import {FRAMEWORKS, HARNESSES, PLUGINS} from '@/lib/setup-prompt'
 import {FrameworkIcon, HarnessIcon, PromptActions, PromptText, TOUCH_BUTTON, useSetupChoice} from './setup-prompt'
 
 const cardClass =
-  'flex cursor-pointer items-center gap-2 rounded-lg border bg-fd-card px-3 py-2.5 text-sm transition-colors select-none hover:bg-fd-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-fd-ring has-data-[state=checked]:border-fd-primary'
+  'flex cursor-pointer items-center gap-2 rounded-lg border bg-fd-card px-3 py-2.5 text-sm pointer-coarse:py-3.25 transition-colors select-none hover:bg-fd-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-fd-ring has-data-[state=checked]:border-fd-primary'
 
 const gridClass = 'grid grid-cols-2 gap-2 @lg:grid-cols-3'
 
