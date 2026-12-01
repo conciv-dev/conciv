@@ -20,8 +20,9 @@ replays to the same spec every time? Stage A measures the separate post-hoc call
 
 ## Runner command
 
-Not in the tree yet. Runners go under `src/x03/`. The schema is `_schema/x-03.result.schema.json`, with a `stage` of
-`A` or `B`.
+`node apps/spike-rig/src/x03/main.ts <export|replay|packet|score>`. `export` refuses to read any store without a consent
+grant; `replay` writes `replays.json` and `score` writes the run dir. The schema is `_schema/x-03.result.schema.json`,
+with a `stage` of `A` or `B`.
 
 Run output: `$RUN/evidence/spikes/X-03/runs/<runId>/` outside the repo, with `runId = <UTC yyyymmddThhmmZ>-<slice id>`. It holds `manifest.json` (see `_schema/run-manifest.schema.json`) and a finished run adds `result.json`.
 

@@ -15,6 +15,7 @@ Spike rig: runners, scorers and evidence tooling for the wave-1 spikes.
 - `scripts/` holds the three S-01 protocol checkers, each run with `node apps/spike-rig/scripts/<name>.ts`: `roster-check.ts` (the Site roster, `spikes/_roster/sites-v1.json`), `corpus-check.ts` (a prompt corpus against the S-01 protocol) and `rebase-check.ts` (exit item d from the Rebase ratios). Each exits 0 when every predicate passes, 1 when one fails, 2 when nothing fails but something is undecided. They read their data from `spikes/`.
 - `src/s01/score/` is the S-01 scorer (exits (a) to (e), the (d) render and diff, blind rater packets, per-pin exit): `node apps/spike-rig/src/s01/score/main.ts`; see its README.
 - S-02: `src/s02` is the runner (`node apps/spike-rig/src/s02/main.ts --runs-dir <dir>`, three local fixture Sites by default; `--sites roster --h19-approved` for the twenty, after `--check-only`), `fixtures/s02` holds the 20 overlays and the pilot Sites. It needs `apps/extension/dist` (built by its test util when missing).
+- `src/x03/` is the X-03 stage A tooling (consent-gated Prompt Event exporter, reconcile and replay harness, blind rater packets, Cohen's kappa, stage A scorer); see its README. Run: `node apps/spike-rig/src/x03/main.ts <export|replay|packet|score>`. Its tests need `NAPL_BIN`, which `turbo.json` passes through to `test`.
 - `tsconfig.json` extends the preset and sets no `include`; the preset covers `src`, `test`, `scripts` and the root `*.ts`.
 
 ## Side Effects
