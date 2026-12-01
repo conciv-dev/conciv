@@ -43,8 +43,8 @@ function Diagram({chart}: {chart: string}) {
 
   return (
     <div className="@container">
-      <Svg className="@max-[600px]:hidden" svg={drawn.wide} />
-      <Svg className="@min-[600px]:hidden" svg={drawn.narrow} />
+      <Svg className="@max-xl:hidden" svg={drawn.wide} />
+      <Svg className="@xl:hidden" svg={drawn.narrow} />
     </div>
   )
 }
