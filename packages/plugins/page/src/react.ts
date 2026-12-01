@@ -20,7 +20,7 @@ import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-pl
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {causeFrom, pageErrors} from './errors/errors.js'
-import {isElement, type PageRoot} from './page-root.js'
+import {insideRoot, isElement, type PageRoot} from './page-root.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
 type Fiber = any
@@ -356,7 +356,7 @@ export function elementByName(name: string, page: Pick<PageRoot, 'document' | 's
     traverseFiber(root, (node: Fiber) => {
       if (found.el || !isNamedComposite(node, name)) return false
       const host = findHostElement(node)
-      if (host !== null && page.scope.contains(host)) found.el = host
+      if (host !== null && insideRoot(page.scope, host)) found.el = host
       return false
     })
     if (found.el) break
@@ -366,15 +366,16 @@ export function elementByName(name: string, page: Pick<PageRoot, 'document' | 's
 
 export function find(
   name: string,
+  page: Pick<PageRoot, 'document' | 'scope'>,
   addRef: RefAdder,
   limit = 20,
 ): {matches: {ref: string; component: string}[]; total: number} {
   const matches: {ref: string; component: string}[] = []
   const counter = {total: 0}
-  for (const root of reactRootFibers()) {
+  for (const root of reactRootFibers(page)) {
     traverseFiber(root, (node: Fiber) => {
       const el = isNamedComposite(node, name) ? findHostElement(node) : null
-      if (!el) return false
+      if (!el || !insideRoot(page.scope, el)) return false
       counter.total++
       if (matches.length < limit) matches.push({ref: addRef(el), component: name})
       return false

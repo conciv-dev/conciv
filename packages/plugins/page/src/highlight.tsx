@@ -10,7 +10,8 @@ import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
-import {frameDocument, toTop} from './cursors.js'
+import {toTop} from './cursors.js'
+import {focusedElement} from './act.js'
 import {isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
 
 export type HighlightOptions = {
@@ -52,14 +53,8 @@ function topRect(root: PageRoot, element: Element): DOMRect {
   return new DOMRect(point.x, point.y, local.width, local.height)
 }
 
-function focusedIn(doc: Document): Element | null {
-  const active = doc.activeElement
-  const inner = active === null ? null : frameDocument(active)
-  return inner === null ? active : focusedIn(inner)
-}
-
 const isEditing = (): boolean => {
-  const element = focusedIn(document)
+  const element = focusedElement({document, scope: document, body: document.body})
   if (element === null || !isHtml(element)) return false
   return element.isContentEditable || element.tagName === 'INPUT' || element.tagName === 'TEXTAREA'
 }

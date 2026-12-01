@@ -1,7 +1,7 @@
 import {LETTER_KEYS, NUMBER_KEYS, PUNCTUATION_CODE_MAP, parseHotkey} from '@tanstack/hotkeys'
 import {isSensitiveField, MASKED_VALUE} from './snapshot.js'
 import {frameDocument} from './cursors.js'
-import {isHtml} from './page-root.js'
+import {isHtml, type PageRoot} from './page-root.js'
 import {
   measureCenter,
   MOUSE_POINTER,
@@ -195,8 +195,10 @@ function deepActive(element: Element): Element {
   return inner ? deepActive(inner) : element
 }
 
-export function focusedElement(page: Document): Element {
-  return deepActive(page.activeElement ?? page.body)
+export function focusedElement(root: Pick<PageRoot, 'document' | 'scope' | 'body'>): Element | null {
+  const active = root.document.activeElement
+  if (active === null || active === root.document.body) return root.body
+  return root.scope.contains(active) ? deepActive(active) : null
 }
 
 export function press(options: {element: Element; key: string}): void {

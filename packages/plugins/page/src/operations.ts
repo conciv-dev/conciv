@@ -43,7 +43,7 @@ import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
 import {frameDocument} from './cursors.js'
-import {elementWindow, isElement, isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
+import {elementWindow, insideRoot, isElement, isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
@@ -197,8 +197,8 @@ function stillQueued(call: Call): void {
 }
 
 function paceTarget(input: Locator, call: Call): Element | null {
-  const element = hasLocator(input) ? call.resolve(input) : focusedElement(call.root.document)
-  if (element === null || element === call.root.document.body) return null
+  const element = hasLocator(input) ? call.resolve(input) : focusedElement(call.root)
+  if (element === null || element === call.root.body) return null
   return typeof actionable(element) === 'string' ? null : element
 }
 
@@ -417,7 +417,7 @@ function perform(
         return root ? await reactBridge.tree(root, call.addRef) : badArgs('no root element')
       })
     case 'find':
-      return touchingAsync(call, async () => reactBridge.find(action.name, call.addRef))
+      return touchingAsync(call, async () => reactBridge.find(action.name, call.root, call.addRef))
     case 'track':
       return touching(call, () => {
         const tracked = action.action ?? 'report'
@@ -508,7 +508,9 @@ function perform(
         action,
         () => {
           if (!hasLocator(action)) {
-            press({element: focusedElement(call.root.document), key: action.key})
+            const focused = focusedElement(call.root)
+            if (focused === null) badArgs('the focused element is outside the page root; pass a ref or selector')
+            press({element: focused, key: action.key})
             return ok()
           }
           const element = actionableTarget(call, action)
@@ -596,7 +598,7 @@ function notOurs(el: Element | null | undefined): Element | null {
 function locatorTarget(locator: Locator, refs: Refs, root: PageRoot): Element | null {
   if (locator.ref !== undefined) {
     const el = refs.map.get(locator.ref)?.deref()
-    return el?.isConnected ? notOurs(el) : null
+    return el?.isConnected && insideRoot(root.scope, el) ? notOurs(el) : null
   }
   if (locator.selector !== undefined) {
     return selectDeep(root.scope, locator.selector).find((el) => !isOurs(el)) ?? null

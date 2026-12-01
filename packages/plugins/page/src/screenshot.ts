@@ -4,6 +4,8 @@ import {elementWindow, type PageRoot} from './page-root.js'
 
 const WEBP_QUALITY = 0.8
 
+const VIEWPORT: {clip: 'viewport'} = {clip: 'viewport'}
+
 const UNPAINTED: readonly string[] = ['transparent', 'rgba(0, 0, 0, 0)']
 
 export function paintedBackground(element: Element | null): string | undefined {
@@ -26,20 +28,21 @@ function readable(scope: PageRoot['document'], selector: string): boolean {
 export async function screenshot(
   input: {exclude?: string[]},
   {snapdom}: typeof import('@zumer/snapdom'),
-  {document}: PageRoot,
+  {document, scope, body}: PageRoot,
 ): Promise<PageScreenshot> {
+  const target = scope === document ? document.documentElement : body
   const requested = input.exclude ?? []
   const warnings = requested
     .filter((selector) => !readable(document, selector))
     .map((selector) => `ignored invalid selector: ${selector}`)
-  const capture = await snapdom(document.documentElement, {
-    clip: 'viewport',
+  const capture = await snapdom(target, {
+    ...(scope === document ? VIEWPORT : {}),
     dpr: 1,
     exclude: [CONCIV_UI_SELECTOR, ...requested.filter((selector) => readable(document, selector))],
     excludeMode: 'remove',
     embedFonts: true,
     plugins: capturePlugins,
-    backgroundColor: paintedBackground(document.documentElement) ?? paintedBackground(document.body),
+    backgroundColor: paintedBackground(target) ?? paintedBackground(document.body),
   })
   const blob = await capture.toBlob({format: 'webp', quality: WEBP_QUALITY})
   const bitmap = await createImageBitmap(blob)

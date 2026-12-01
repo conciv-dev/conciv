@@ -37,3 +37,9 @@ export function elementWindow(element: Element): Window & typeof globalThis {
 export function isElement(node: unknown): node is Element {
   return typeof node === 'object' && node !== null && 'nodeType' in node && node.nodeType === Node.ELEMENT_NODE
 }
+
+export function insideRoot(scope: PageRoot['scope'], element: Element): boolean {
+  if (scope.contains(element)) return true
+  const root = element.getRootNode()
+  return root instanceof elementWindow(element).ShadowRoot && insideRoot(scope, root.host)
+}
