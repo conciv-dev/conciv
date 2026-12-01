@@ -8,10 +8,10 @@ import {
   createAgent,
   createHistory,
   createRegistry,
+  describeEntry,
+  stageChanges,
   type ObservedChange,
 } from '../../src/agent.js'
-import {describeEntry} from '../../src/agent/history.js'
-import {stageChanges} from '../../src/agent/stage.js'
 import {createListCollection, EnvironmentProvider, Select} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
@@ -102,12 +102,13 @@ describe('a kit select reports to the widget registry', () => {
 
   function mountWithAgent(ui: () => JSX.Element) {
     const registry = createRegistry()
-    const agent = createAgent({registry})
+    const {agent, guarded} = createAgent({registry})
     const heard: ObservedChange[] = []
     const stop = agent.subscribe((change) => heard.push(change))
     const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
     return {
       agent,
+      guarded,
       heard,
       unmount: () => {
         stop()
@@ -218,7 +219,7 @@ describe('a kit select reports to the widget registry', () => {
         <Region label="Plan" items={plans} placeholder="Choose a plan" />
       </>
     ))
-    const history = createHistory({agent: recorded.agent})
+    const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
     const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(moved.ok).toBe(true)
     await pick('Pro', 'Plan')

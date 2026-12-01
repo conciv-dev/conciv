@@ -12,7 +12,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
-import {isHTMLElement, isShadowRoot} from '../realm.js'
+import {isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
 import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
 import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
@@ -64,19 +64,7 @@ const openAfter: Partial<Record<string, boolean>> = {
 
 const shown = ['min', 'max', 'step', 'placeholder', 'query', 'multiple', 'required', 'errors']
 
-const apiState = [
-  'disabled',
-  'readOnly',
-  'multiple',
-  'deselectable',
-  'min',
-  'max',
-  'step',
-  'placeholder',
-  'required',
-  'pending',
-  'error',
-]
+const apiState = ['disabled', 'readOnly', 'multiple', 'deselectable', 'min', 'max', 'step', 'placeholder', 'required']
 
 const frames = () =>
   new Promise((resolve) => {
@@ -96,8 +84,6 @@ const isElementValue = (value: unknown): value is Element =>
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const propSpec: Readonly<Record<string, unknown>> = {}
 
 function readApi(instance: AgentInstance, callId: string | undefined): Record<string, unknown> {
   return Object.fromEntries(Object.entries(instance.api({callId})))
@@ -138,7 +124,7 @@ function collectionItems(collection: unknown) {
 
 function itemsOf(entry: Entry, instance: AgentInstance) {
   const api = readApi(instance, undefined)
-  return entry.agent?.items ? entry.agent.items(api) : collectionItems(api.collection)
+  return entry.agent?.items?.(api) ?? collectionItems(api.collection)
 }
 
 function fromData(
@@ -224,46 +210,17 @@ function takes(entry: Entry, action: string) {
 
 const textFields = ['input', 'textarea', 'password-input']
 
-function valueFor(entry: Entry, instance: AgentInstance, action: string, value: unknown) {
-  const spec = propSpec[`${action.charAt(3).toLowerCase()}${action.slice(4)}`]
-  const refuse = (expected?: string) => {
-    const given = JSON.stringify(value) ?? 'nothing'
-    throw new Error(
-      `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes ${expected ? `${expected}, not` : 'no'} ${given}.`,
-    )
-  }
-  if (spec === 'boolean') {
-    return typeof value === 'boolean' ? value : refuse('true or false')
-  }
-  if (spec === 'number') {
-    const number = typeof value === 'string' && value.trim() ? Number(value) : value
-    return typeof number === 'number' && !Number.isNaN(number) ? number : refuse('a number')
-  }
-  if (!isMethod(spec)) {
-    return value
-  }
-  const parsed = spec(String(value))
-  if (typeof parsed === 'boolean' && typeof value !== 'boolean') {
-    return refuse('true or false')
-  }
-  if (typeof value !== 'string') {
-    return value
-  }
-  return parsed == null || Number.isNaN(parsed) ? refuse() : parsed
-}
-
 const textOrName = (el: Element) => textOf(el) || nameOf(el)
 
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
 
-const isShown = (el: HTMLElement) =>
+const isShown = (el: Element) =>
   (el.checkVisibility?.(visible) ?? !el.closest('[hidden]')) && !el.closest('[aria-hidden="true"], [data-ending-style]')
 
 const reachable = (el: HTMLElement) =>
   isShown(el) ||
   !!el.closest('[hidden]')?.matches('[data-part="content"]') ||
-  (getComputedStyle(el).display === 'contents' &&
-    [...el.children].some((child) => isHTMLElement(child) && isShown(child)))
+  (getComputedStyle(el).display === 'contents' && [...el.children].some((child) => isShown(child)))
 
 const isItem = (part: Bound) =>
   !!part.key &&
@@ -308,7 +265,7 @@ function composedOrder(a: Node, b: Node) {
   return at === from.length ? -1 : at === to.length || !left || !right ? 1 : documentOrder(left, right)
 }
 
-const onPage = (el: Element) => (!isHTMLElement(el) || isShown(el)) && !el.closest('[inert]') && !isOffLimits([el])
+const onPage = (el: Element) => isShown(el) && !el.closest('[inert]') && !isOffLimits([el])
 
 function isInert(parts: Bound[]) {
   const shownParts = parts.filter((part) => isShown(part.el))
@@ -406,6 +363,8 @@ const differs = (was: unknown, now: unknown) => !Object.is(was, now) && JSON.str
 
 const fieldKey = (keys: string[]) =>
   keys.includes('checked') ? 'checked' : keys.includes('value') ? 'value' : undefined
+
+const emptyValue = (value: unknown) => (Array.isArray(value) ? [] : typeof value === 'string' ? '' : null)
 
 const isEmpty = (value: unknown) => value == null || value === '' || (Array.isArray(value) && !value.length)
 
@@ -580,24 +539,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const isUnfound = (error: unknown): error is Error => error instanceof Error && unfound.has(error)
 
-  const current = (entry: Entry) => [...view().entries.values()].find((each) => each.token === entry.token) ?? entry
+  const current = (entry: Entry) => view().entryByToken(entry.token) ?? entry
 
   const sameEntry = (entry: Entry) => view().entries.get(entry.ref)?.token === entry.token
-
-  function numbered(entry: Entry, instance: AgentInstance) {
-    const state = stateOf(instance)
-    const inData = (items: unknown): boolean =>
-      Array.isArray(items) &&
-      items.some(
-        (item: unknown) =>
-          isRecord(item) && (typeof item.value === 'number' || inData(item.items) || inData(item.children)),
-      )
-    return (
-      [state.value].flat().some((value) => typeof value === 'number') ||
-      inData(itemsOf(entry, instance)) ||
-      bound(instance).some((part) => typeof partValue(part) === 'number')
-    )
-  }
 
   function disabledItems(entry: Entry, instance: AgentInstance) {
     const disabled = new Set<string>()
@@ -628,8 +572,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const {offPage, leftFrom} = view()
     return [...offPage.values()].toSorted(
       (a, b) =>
-        (leftFrom.get(a) ?? Infinity) - (leftFrom.get(b) ?? Infinity) ||
-        Number(a.ref.slice(1)) - Number(b.ref.slice(1)),
+        (leftFrom(a) ?? Infinity) - (leftFrom(b) ?? Infinity) || Number(a.ref.slice(1)) - Number(b.ref.slice(1)),
     )
   }
 
@@ -780,13 +723,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         parts.some((part) => isShown(part.el))
       ) {
         view().see({ref: entry.ref, shown: true, seen: instance.get()})
-        dispatch({type: 'shown', ref: entry.ref})
         view().forget({ref: entry.ref})
         kept.push({token: entry.token, instance, parts})
       } else if (closed) {
         view().keepOffPage(entry, entry.seen)
       }
     }
+    dispatch({type: 'shown', refs: kept.flatMap((each) => view().entryByToken(each.token)?.ref ?? [])})
     const placed = kept.flatMap((each) => {
       const el = each.parts.find((part) => isShown(part.el))?.el
       return el ? [{...each, el}] : []
@@ -825,6 +768,17 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       dispatch({type: 'scanCleared'})
     }
   }
+
+  const asAgentEverywhere =
+    <T>(call: () => T) =>
+    () => {
+      const callId = owner.state.caller?.callId
+      const wrapped = [...view().entries.values()].reduce((inner, entry) => {
+        const instance = entry.instance.deref()
+        return instance ? () => instance.within({callId, run: inner}) : inner
+      }, call)
+      return wrapped()
+    }
 
   const placedName = ({entry}: Found) => {
     const section = entry.sections?.at(-1)
@@ -948,15 +902,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const rows = new Map(live().map(({entry, parts}) => [entry.ref, rowElementOf(parts)]))
     const {entries, placeOf} = view()
     return components.map((component, at) => {
-      const sections =
-        entries.get(component.ref)?.sections ??
-        [...view().offPage.values()].flatMap((left) => (left === component ? (placeOf.get(left) ?? []) : []))
+      const sections = entries.get(component.ref)?.sections ?? placeOf(component)
       const on = rows.get(component.ref)
       const previous = components[at - 1]
       const row =
         component.row && on && previous && on === rows.get(previous.ref) ? brief(component.row) : component.row
       const once = row === component.row ? component : {...component, row}
-      return sections.length &&
+      return sections?.length &&
         (component.offPage || names.indexOf(name(component)) !== names.lastIndexOf(name(component)))
         ? {...once, section: sections.join(' > ')}
         : once
@@ -1014,7 +966,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         fields.push({
           ref: component.ref,
           label: component.label ?? component.component,
-          section: placeOf.get(component)?.at(-1),
+          section: placeOf(component)?.at(-1),
           value: component[key],
           first: touched.has(component.ref),
         })
@@ -1346,6 +1298,26 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const reach = 24
 
+  const note = (brought: Found[], path: string[]) => {
+    if (!owner.state.noted) {
+      return
+    }
+    const rows = new Map<AgentComponent, Element>()
+    const components = brought.map(({entry, instance, parts}) => {
+      const component = {
+        ...describe(entry, instance, parts),
+        offPage: true,
+        section: (entry.sections?.length ? entry.sections : path).join(' > '),
+      }
+      const row = rowElementOf(parts)
+      if (row) {
+        rows.set(component, row)
+      }
+      return component
+    })
+    dispatch({type: 'noted', components, rows})
+  }
+
   async function behind(
     look: () => boolean,
     known?: Set<string>,
@@ -1379,20 +1351,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             paged: place.paged,
             route: [...(owner.state.routes.get(trail.join(' > ')) ?? []), place],
           })
-          const rows = new Map<AgentComponent, Element>()
-          const components = brought.map(({entry, instance, parts}) => {
-            const component = {
-              ...describe(entry, instance, parts),
-              offPage: true,
-              section: (entry.sections?.length ? entry.sections : path).join(' > '),
-            }
-            const row = rowElementOf(parts)
-            if (row) {
-              rows.set(component, row)
-            }
-            return component
-          })
-          dispatch({type: 'noted', components, rows})
+          note(brought, path)
           if (look()) {
             ways.push([place])
           } else if (!known) {
@@ -1562,7 +1521,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   }
 
   async function allowed(stepAction: AgentAction) {
-    const checks = [allow, owner.state.caller?.allow].filter((check): check is Allow => !!check)
+    const checks = [allow].filter((check): check is Allow => !!check)
     if (!checks.length) {
       return true
     }
@@ -1585,7 +1544,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           return false
         }
         if (!(await check(stepAction, {signal: controller.signal}))) {
-          dispatch({type: 'refused', by: check})
           return false
         }
       }
@@ -1687,15 +1645,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (confirm) {
         request.confirm = confirm
       }
-      if (confirm && !allow && !owner.state.caller?.allow) {
+      if (confirm && !allow) {
         throw new Error(`Needs a person: "${confirm}". Ask them to ${what} themselves.`)
       }
       if (!(await allowed(request))) {
-        throw new Error(
-          confirm && owner.state.refusedBy === allow
-            ? `The person said no to "${confirm}".`
-            : `The app refused ${action} on ${entry.ref}.`,
-        )
+        throw new Error(confirm ? `The person said no to "${confirm}".` : `The app refused ${action} on ${entry.ref}.`)
       }
       asked.add(key)
       return true
@@ -1728,7 +1682,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }
       const text = typeof args[0] === 'string' ? args[0] : undefined
       press = await pressing(entry, instance, text, () => ask(args, targetsOf(), `press "${text}"`))
-      run = press.click
+      run = asAgentEverywhere(press.click)
     } else {
       const method = apiOf(instance)[action]
       if (!isMethod(method) || disabled || !takes(entry, action)) {
@@ -1757,21 +1711,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           `Name one command to run in ${entry.label ?? entry.component} (${entry.ref}), by its value or label.`,
         )
       }
-      const closed = entry.agent?.closed
+      const closed = entry.agent?.closed && stateOf(instance).allowCustomValue !== true
       const opens = 'setOpen' in apiOf(instance)
       const state = stateOf(instance)
-      const options = propSpec
       const holds = (value: unknown) =>
         [state.value].flat().some((held) => held != null && keyOf(held) === keyOf(value))
       const numeric = typeof state.min === 'number' || typeof state.max === 'number' || typeof state.value === 'number'
-      if (
-        action === 'setValue' &&
-        typeof args[0] === 'number' &&
-        options.value === 'string' &&
-        !numbered(entry, instance)
-      ) {
-        args = [String(args[0]), ...args.slice(1)]
-      }
       if (action === 'setValue' && textFields.includes(entry.component)) {
         const name = `${entry.label ?? entry.component} (${entry.ref})`
         const typed = args[0]
@@ -1837,19 +1782,14 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (action === 'setValue' && closed && Array.isArray(args[0]) && !Array.isArray(state.value)) {
         throw wrongGuess(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
       }
-      if (
-        action === 'setValue' &&
-        Array.isArray(state.value) &&
-        typeof args[0] === 'string' &&
-        !isMethod(options.value)
-      ) {
+      if (action === 'setValue' && Array.isArray(state.value) && typeof args[0] === 'string') {
         args = [[args[0]], ...args.slice(1)]
       }
       const listKey =
         action !== 'setValue' && /^set[A-Z]/.test(action)
           ? `${action.charAt(3).toLowerCase()}${action.slice(4)}`
           : undefined
-      if (listKey && Array.isArray(state[listKey]) && !Array.isArray(args[0]) && !isMethod(options[listKey])) {
+      if (listKey && Array.isArray(state[listKey]) && !Array.isArray(args[0])) {
         if (typeof args[0] !== 'string') {
           throw new Error(
             `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(args[0]) ?? 'nothing'}.`,
@@ -1910,7 +1850,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           } else if (
             (listItemsNow.length || data || opens) &&
             closed &&
-            action !== 'setQuery' &&
+            action !== 'setInputValue' &&
             (entry.secret || !holds(args[0]))
           ) {
             throw wrongGuess(
@@ -1987,9 +1927,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         if (hasList && unknown !== undefined) {
           throw wrongGuess(`No item ${JSON.stringify(unknown)} in ${entry.label ?? entry.component} (${entry.ref}).`)
         }
-      }
-      if (/^set[A-Z]/.test(action)) {
-        args = [valueFor(entry, instance, action, args[0]), ...args.slice(1)]
       }
       if (
         entry.component !== 'autocomplete' &&
@@ -2106,8 +2043,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       ? undefined
       : /^set[A-Z]/.test(action)
         ? {key: `${action.charAt(3).toLowerCase()}${action.slice(4)}`, value: args[0]}
-        : action === 'clear'
-          ? {key: 'value', value: null}
+        : action === 'clear' || action === 'clearValue'
+          ? {key: 'value', value: emptyValue(before.value)}
           : !args.length && openAfter[action] !== undefined && typeof before.open === 'boolean'
             ? {key: 'open', value: openAfter[action]}
             : undefined
@@ -2511,7 +2448,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   }
 
   const askingToo = <T>(
-    caller: {allow: Allow | undefined; signal: AbortSignal | undefined; callId: string | undefined},
+    caller: {signal: AbortSignal | undefined; callId: string | undefined},
     run: () => Promise<T>,
     cancelled?: () => T,
   ) =>
@@ -2551,7 +2488,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const guarded: GuardedAct = (steps, guard) => inTurn(() => act({steps}, guard))
 
-  return {
+  const agent = {
     snapshot: (): AgentComponent[] => {
       const found = scan()
       const shownNow = found
@@ -2572,12 +2509,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     },
     act: (input: {steps: AgentStep[]}, options?: {signal?: AbortSignal; callId?: string}) =>
       askingToo(
-        {allow: undefined, signal: options?.signal, callId: options?.callId},
+        {signal: options?.signal, callId: options?.callId},
         () => act(input),
         () => cancelledAct(input),
       ),
     query: (input: {text?: string; within?: string; kind?: string; closed?: boolean; from?: number}) =>
-      inTurn(() => query(input)),
+      inTurn(() => query(input ?? {})),
     subscribe: (listener: (change: ObservedChange) => void) =>
       registry.listen({
         listener: (change, parts) => {
@@ -2589,16 +2526,16 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }),
     tools: agentTools,
     registry,
-    guarded,
     destroy: () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('languagechange', rebuildFolder)
       }
     },
   }
+  return {agent, guarded}
 }
 
-type Agent = ReturnType<typeof createAgent>
+type Agent = ReturnType<typeof createAgent>['agent']
 
 const agentTools = [
   {

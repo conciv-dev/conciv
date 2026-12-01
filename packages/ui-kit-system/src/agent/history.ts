@@ -1,4 +1,5 @@
 import type {Agent} from './agent.js'
+import type {GuardedAct} from './guard.js'
 import {
   createHistoryState,
   idOf,
@@ -38,8 +39,11 @@ function describeEntry(entry: HistoryEntry) {
   return `${entry.source === 'agent' ? 'Agent' : 'You'} set ${entry.label} to ${show(entry.value)}`
 }
 
-function createHistory({agent, ...options}: {agent: Agent} & HistoryOptions) {
-  const {registry, guarded: act} = agent
+function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded?: GuardedAct} & HistoryOptions) {
+  if (!act) {
+    throw new Error('createHistory requires an agent with the original act method returned by createAgent.')
+  }
+  const {registry} = agent
   const {setterOf} = registry.read()
   const keys = options.keys ?? ['value', 'checked', 'pressed']
   const owner = {state: createHistoryState(), turn: Promise.resolve<unknown>(undefined)}
@@ -173,7 +177,6 @@ function createHistory({agent, ...options}: {agent: Agent} & HistoryOptions) {
     },
     destroy() {
       stop()
-      dispatch({type: 'stopped'})
       listeners.clear()
     },
   }

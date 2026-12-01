@@ -25,9 +25,4 @@ function observe({
   })
 }
 
-function elementOf({registry, ref}: {registry: Registry; ref: string}) {
-  const elements = registry.elementsOf(ref)
-  return elements.find((el) => !elements.some((other) => other !== el && other.contains(el))) ?? elements[0]
-}
-
-export {elementOf, observe, type ObservedChange}
+export {observe, type ObservedChange}

@@ -14,7 +14,7 @@ type HistoryEntry = {
 }
 
 type HistoryState = {
-  readonly status: 'recording' | 'stopped'
+  readonly status: 'recording'
   readonly entries: readonly HistoryEntry[]
   readonly position: number
   readonly count: number
@@ -35,7 +35,6 @@ type HistoryEvent =
   | {readonly type: 'restoreStarted'; readonly ids: readonly string[]}
   | {readonly type: 'restoreLeft'; readonly id: string}
   | {readonly type: 'restoreEnded'}
-  | {readonly type: 'stopped'}
 
 type HistoryEffect = {readonly type: 'emit'}
 
@@ -60,7 +59,7 @@ function withoutRestoring(state: HistoryState, id: string) {
 
 function heard(state: HistoryState, event: Extract<HistoryEvent, {type: 'heard'}>): HistoryTransition {
   const {observed} = event
-  if (state.status !== 'recording' || !event.keys.includes(observed.key)) {
+  if (!event.keys.includes(observed.key)) {
     return {state, effects: []}
   }
   const id = idOf(observed)
@@ -120,8 +119,7 @@ function transitionHistory(state: HistoryState, event: HistoryEvent): HistoryTra
   if (event.type === 'cleared') return {state: {...state, entries: [], position: 0}, effects: emit}
   if (event.type === 'restoreStarted') return {state: {...state, restoring: new Set(event.ids)}, effects: []}
   if (event.type === 'restoreLeft') return {state: withoutRestoring(state, event.id), effects: []}
-  if (event.type === 'restoreEnded') return {state: {...state, restoring: new Set()}, effects: []}
-  return {state: {...state, status: 'stopped'}, effects: []}
+  return {state: {...state, restoring: new Set()}, effects: []}
 }
 
 function selectValueAt(state: HistoryState, position: number, id: string) {

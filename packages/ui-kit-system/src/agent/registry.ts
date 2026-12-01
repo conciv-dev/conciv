@@ -3,6 +3,7 @@ import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks
 import type {ChangeSource} from './modality.js'
 import {
   createRegistryState,
+  selectEntryByToken,
   selectRegistryEntry,
   stateKeys,
   transitionRegistry,
@@ -192,8 +193,9 @@ type Step = {entry: Entry; secret: boolean}
 type RegistryView = {
   entries: ReadonlyMap<string, Entry>
   offPage: ReadonlyMap<string, OffPageComponent>
-  placeOf: WeakMap<OffPageComponent, readonly string[]>
-  leftFrom: WeakMap<OffPageComponent, number>
+  placeOf(component: {ref: string}): readonly string[] | undefined
+  leftFrom(component: {ref: string}): number | undefined
+  entryByToken(token: symbol): Entry | undefined
   canceled: ReadonlyMap<string, string>
   changedInPlace: WeakSet<readonly unknown[]>
   bound: typeof bound
@@ -245,7 +247,7 @@ function createRegistry(): Registry {
   }
 
   function current(entry: Entry) {
-    return [...owner.state.entries.values()].find((each) => each.token === entry.token) ?? entry
+    return selectEntryByToken(owner.state, entry.token) ?? entry
   }
 
   function watch({instance, definition}: {instance: AgentInstance; definition: AgentDefinition}) {
@@ -278,7 +280,7 @@ function createRegistry(): Registry {
       return true
     }
     for (const other of owner.state.entries.values()) {
-      const instance = other.id !== field.id && other.secret ? other.instance.deref() : undefined
+      const instance = other.token !== field.token && other.secret ? other.instance.deref() : undefined
       for (const {el} of instance?.parts() ?? []) {
         if (root.contains(el) && own(el)) {
           return true
@@ -452,43 +454,39 @@ function createRegistry(): Registry {
     return instance ? bound(instance).map((part) => part.el) : []
   }
 
+  const view: RegistryView = {
+    get entries() {
+      return owner.state.entries
+    },
+    get offPage() {
+      return owner.state.offPage
+    },
+    get canceled() {
+      return owner.state.canceled
+    },
+    placeOf: ({ref}) => owner.state.placeOf.get(ref),
+    leftFrom: ({ref}) => owner.state.leftFrom.get(ref),
+    entryByToken: (token) => selectEntryByToken(owner.state, token),
+    changedInPlace,
+    bound,
+    componentLabel,
+    rowOf,
+    rowElementOf,
+    shownParts,
+    ownParts,
+    stateKeys,
+    setterOf,
+    refresh,
+    retire,
+    keepOffPage,
+    commitStep,
+    see: ({ref, ...fields}) => dispatch({type: 'seen', ref, ...fields}),
+    forget: ({ref}) => dispatch({type: 'forgotten', ref}),
+    clearCanceled: () => dispatch({type: 'canceledCleared'}),
+  }
+
   function read(): RegistryView {
-    const {entries, offPage, placeOf, leftFrom, canceled} = owner.state
-    const places = new WeakMap<OffPageComponent, readonly string[]>()
-    const left = new WeakMap<OffPageComponent, number>()
-    for (const [ref, component] of offPage) {
-      const place = placeOf.get(ref)
-      const from = leftFrom.get(ref)
-      if (place) {
-        places.set(component, place)
-      }
-      if (from !== undefined) {
-        left.set(component, from)
-      }
-    }
-    return {
-      entries,
-      offPage,
-      placeOf: places,
-      leftFrom: left,
-      canceled,
-      changedInPlace,
-      bound,
-      componentLabel,
-      rowOf,
-      rowElementOf,
-      shownParts,
-      ownParts,
-      stateKeys,
-      setterOf,
-      refresh,
-      retire,
-      keepOffPage,
-      commitStep,
-      see: ({ref, ...fields}) => dispatch({type: 'seen', ref, ...fields}),
-      forget: ({ref}) => dispatch({type: 'forgotten', ref}),
-      clearCanceled: () => dispatch({type: 'canceledCleared'}),
-    }
+    return view
   }
 
   return {watch, report, settle, cancel, listen, elementsOf, read}

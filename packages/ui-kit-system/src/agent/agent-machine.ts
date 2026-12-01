@@ -37,13 +37,11 @@ type Place = {ref: string; item: {value: unknown; label: string}; swaps: boolean
 
 type Stepped = {entry: Entry; secret: boolean}
 
-type Caller = {allow: Allow | undefined; signal: AbortSignal | undefined; callId: string | undefined}
+type Caller = {signal: AbortSignal | undefined; callId: string | undefined}
 
 type AgentState = {
-  readonly status: 'idle' | 'calling'
   readonly queue: Promise<unknown>
   readonly caller: Caller | undefined
-  readonly refusedBy: Allow | undefined
   readonly scanned: readonly Found[] | undefined
   readonly shownInCall: ReadonlySet<string>
   readonly held: ReadonlyMap<string, readonly string[]>
@@ -61,10 +59,9 @@ type AgentEvent =
   | {readonly type: 'queued'; readonly queue: Promise<unknown>}
   | {readonly type: 'callStarted'; readonly caller: Caller}
   | {readonly type: 'callEnded'}
-  | {readonly type: 'refused'; readonly by: Allow}
   | {readonly type: 'scanned'; readonly found: readonly Found[]}
   | {readonly type: 'scanCleared'}
-  | {readonly type: 'shown'; readonly ref: string}
+  | {readonly type: 'shown'; readonly refs: readonly string[]}
   | {readonly type: 'actStarted'}
   | {readonly type: 'stepStarted'}
   | {readonly type: 'looksCleared'}
@@ -93,10 +90,8 @@ type AgentTransition = {readonly state: AgentState; readonly effects: readonly A
 
 function createAgentState(): AgentState {
   return {
-    status: 'idle',
     queue: Promise.resolve(),
     caller: undefined,
-    refusedBy: undefined,
     scanned: undefined,
     shownInCall: new Set(),
     held: new Map(),
@@ -137,12 +132,15 @@ function noted(state: AgentState, event: Extract<AgentEvent, {type: 'noted'}>) {
 
 function transitionCall(state: AgentState, event: AgentEvent): AgentTransition | undefined {
   if (event.type === 'queued') return step({...state, queue: event.queue})
-  if (event.type === 'callStarted') return step({...state, status: 'calling', caller: event.caller})
-  if (event.type === 'callEnded') return step({...state, status: 'idle', caller: undefined})
-  if (event.type === 'refused') return step({...state, refusedBy: event.by})
+  if (event.type === 'callStarted') return step({...state, caller: event.caller})
+  if (event.type === 'callEnded') return step({...state, caller: undefined})
   if (event.type === 'scanned') return step({...state, scanned: event.found}, [{type: 'clearScanSoon'}])
   if (event.type === 'scanCleared') return step({...state, scanned: undefined})
-  if (event.type === 'shown') return step({...state, shownInCall: new Set(state.shownInCall).add(event.ref)})
+  if (event.type === 'shown') {
+    return event.refs.every((ref) => state.shownInCall.has(ref))
+      ? step(state)
+      : step({...state, shownInCall: new Set([...state.shownInCall, ...event.refs])})
+  }
   if (event.type === 'actStarted') return step({...state, scanned: undefined, shownInCall: new Set()})
   return undefined
 }
@@ -170,7 +168,7 @@ function transitionLook(state: AgentState, event: AgentEvent): AgentTransition {
   if (event.type === 'stepped') return step({...state, stepped: event.step})
   if (event.type === 'notingStarted') return step({...state, noted: [], rowAt: new Map()})
   if (event.type === 'noted') return noted(state, event)
-  if (event.type === 'notingEnded') return step({...state, noted: undefined})
+  if (event.type === 'notingEnded') return step({...state, noted: undefined, rowAt: new Map()})
   return step(state)
 }
 

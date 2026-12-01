@@ -339,12 +339,17 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
 
   const service = useMachine(agent.machine, () => mergeProps(fieldProps, machineView, ownProps))
 
-  function agentService(callId: string | undefined): Service<Schema> {
+  const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
+
+  function stampedService(stamp: () => AgentCall | undefined): Service<Schema> {
     return {
       getStatus: service.getStatus,
       state: service.state,
       context: service.context,
-      send: (event) => service.send({...event, agentCall: {callId}}),
+      send: (event) => {
+        const agentCall = stamp()
+        service.send(agentCall ? {...event, agentCall} : event)
+      },
       prop: service.prop,
       get scope() {
         return service.scope
@@ -355,7 +360,13 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  const api = createMemo(() => agent.connect(service, normalizeProps))
+  const agentService = (callId: string | undefined) => stampedService(() => ({callId}))
+
+  const windowService = stampedService(() => (agentWindow.open ? {callId: agentWindow.callId} : undefined))
+
+  const api = createMemo(() => agent.connect(windowService, normalizeProps))
+
+  const machineState = ['min', 'max', 'step', 'allowCustomValue'].flatMap((name) => propKey(name) ?? [])
 
   const selector = Object.values(agent.anatomy.build())
     .map((part) => part.selector)
@@ -370,7 +381,24 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
       for (const key of keys) {
         state[key] = current.get(key)
       }
+      for (const key of machineState) {
+        state[key] = service.prop(key)
+      }
+      const asNumber = current.get('valueAsNumber')
+      if ('value' in state && typeof asNumber === 'number') {
+        state.value = Number.isNaN(asNumber) ? null : asNumber
+      }
       return state
+    },
+    within: ({callId, run: body}) => {
+      agentWindow.open = true
+      agentWindow.callId = callId
+      try {
+        return body()
+      } finally {
+        agentWindow.open = false
+        agentWindow.callId = undefined
+      }
     },
     api: ({callId}) => agent.connect(agentService(callId), normalizeProps),
     parts: () => {

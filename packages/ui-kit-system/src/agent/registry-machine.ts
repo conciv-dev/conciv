@@ -34,6 +34,7 @@ type AgentInstance<Api extends object = object> = {
   get(): Record<string, unknown>
   api: (input: {callId?: string}) => Api
   parts(): Bound[]
+  within<Result>(input: {callId: string | undefined; run: () => Result}): Result
   commit?: (input: {key: string; value: unknown; details: Details}) => void
 }
 
@@ -79,6 +80,7 @@ type RegistryState = {
   readonly count: number
   readonly entries: ReadonlyMap<string, Entry>
   readonly byId: ReadonlyMap<string, string>
+  readonly byToken: ReadonlyMap<symbol, string>
   readonly retired: ReadonlyMap<string, {at: number; refs: readonly string[]}>
   readonly offPage: ReadonlyMap<string, OffPageComponent>
   readonly placeOf: ReadonlyMap<string, readonly string[]>
@@ -175,6 +177,7 @@ function createRegistryState(): RegistryState {
     count: 0,
     entries: new Map(),
     byId: new Map(),
+    byToken: new Map(),
     retired: new Map(),
     offPage: new Map(),
     placeOf: new Map(),
@@ -249,11 +252,13 @@ function added(state: RegistryState, instance: AgentInstance, definition: AgentD
     count,
     entries: setIn(state.entries, entry.ref, entry),
     byId: setIn(state.byId, entry.id, entry.ref),
+    byToken: setIn(state.byToken, token, entry.ref),
   })
 }
 
 function selectEntryByToken(state: RegistryState, token: symbol) {
-  return [...state.entries.values()].find((entry) => entry.token === token)
+  const ref = state.byToken.get(token)
+  return ref === undefined ? undefined : state.entries.get(ref)
 }
 
 function retired(state: RegistryState, token: symbol) {
@@ -266,6 +271,7 @@ function retired(state: RegistryState, token: symbol) {
     ...state,
     entries: deleteIn(state.entries, ref),
     byId: state.byId.get(id) === ref ? deleteIn(state.byId, id) : state.byId,
+    byToken: deleteIn(state.byToken, entry.token),
   }
   if (!entry.key || !entry.shown || entry.secret || entry.offLimits) {
     return step(removed)
@@ -365,6 +371,7 @@ function remembered(state: RegistryState, event: Extract<RegistryEvent, {type: '
       offPage: deleteIn(state.offPage, ref),
       entries: deleteIn(state.entries, entry.ref).set(ref, {...named, ref}),
       byId: state.byId.get(entry.id) === entry.ref ? setIn(state.byId, entry.id, ref) : state.byId,
+      byToken: setIn(state.byToken, entry.token, ref),
     }),
   )
 }
@@ -499,6 +506,7 @@ function selectRegistryEntry(state: RegistryState, id: string) {
 export {
   createRegistryState,
   retiredLimit,
+  selectEntryByToken,
   selectRegistryEntry,
   stateKeys,
   transitionRegistry,
