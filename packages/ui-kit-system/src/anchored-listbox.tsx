@@ -1,5 +1,12 @@
 import {Show, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {Listbox, useListbox, useListboxContext, type CollectionItem, type ListCollection} from '@ark-ui/solid/listbox'
+import {
+  Listbox,
+  useListboxContext,
+  type CollectionItem,
+  type ListboxSelectionDetails,
+  type ListCollection,
+} from '@ark-ui/solid/listbox'
+import {useAgent} from './agent/define-agent.js'
 import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
@@ -7,6 +14,7 @@ import {
   LIST_PANEL_ITEM_LABEL,
   LIST_PANEL_MESSAGE,
 } from './list-panel.js'
+import {listboxAgent} from './listbox.js'
 import {Popover} from './popover.js'
 
 declare module 'solid-js' {
@@ -42,13 +50,18 @@ function Root(props: {
 }): JSX.Element {
   let inputElement: HTMLInputElement | undefined
   const listboxId = createUniqueId()
-  const listbox = useListbox(() => ({
-    collection: props.collection,
-    value: [],
-    loopFocus: true,
-    ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
-    onSelect: (details) => props.onSelect(details.value),
-  }))
+  const {api: listbox} = useAgent({
+    agent: listboxAgent,
+    props: {
+      get collection() {
+        return props.collection
+      },
+      value: [],
+      loopFocus: true,
+      ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
+      onSelect: (details: ListboxSelectionDetails) => props.onSelect(details.value),
+    },
+  })
 
   const activeOptionId = (): string | undefined => {
     const value = listbox().highlightedValue
