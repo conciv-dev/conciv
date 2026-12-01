@@ -2,7 +2,6 @@ import {ConfigProvider, Effect, Logger} from 'effect'
 import {describe, expect, test} from 'vitest'
 import {resolveHarnessModels} from '@conciv/harness'
 import {codex} from '@conciv/harness/codex'
-import {Plugin} from '@conciv/backend-plugin-api/effect'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {makeApp, withSavedModels} from '../../src/engine/app.js'
 import {resolveConfig} from '../../src/engine/config.js'
@@ -48,23 +47,14 @@ describe('the saved model list', () => {
   test('the engine lists no harness models when it starts', async () => {
     const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
-    const engineStarted: string[] = []
-    const activated = Promise.withResolvers<void>()
+    const listings: string[] = []
     const recorded = {
       ...adapter,
       models: () => {
-        engineStarted.push('listing')
+        listings.push('listing')
         return Promise.resolve(listed)
       },
     }
-    const activationRecorder = Plugin.define({
-      id: 'activation-recorder',
-      effect: () =>
-        Effect.sync(() => {
-          engineStarted.push('activated')
-          activated.resolve()
-        }),
-    })
     const root = tempDir('app-root-')
     const configProvider = ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')})
     const made = await makeApp({
@@ -76,10 +66,9 @@ describe('the saved model list', () => {
       harness: recorded,
       harnesses: [recorded],
       ids: makeMaker(),
-      plugins: [activationRecorder],
     })
-    await activated.promise
-    expect(engineStarted).toEqual(['activated'])
+    await made.awaitActivation()
     await made.dispose()
+    expect(listings).toEqual([])
   })
 })
