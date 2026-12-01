@@ -1,54 +1,44 @@
-import {Suspense, lazy, useCallback, useState} from 'react'
-import {ClientOnly} from '@tanstack/react-router'
+import {useId} from 'react'
+import {parse, render} from 'pele'
+import {CodeBlock, Pre} from './fumadocs/codeblock'
 
-const MermaidContent = lazy(() => import('./mermaid-content').then((module) => ({default: module.MermaidContent})))
+const FRAME = 'not-prose my-6 overflow-x-auto [&_svg]:mx-auto [&_svg]:block xl:docs-breakout'
 
-function DiagramSkeleton({height}: {height: number}) {
-  return (
-    <div
-      aria-hidden="true"
-      className="not-prose my-6 flex flex-col items-center justify-center gap-6 rounded-xl border border-dashed bg-fd-muted/30 motion-safe:animate-pulse"
-      style={{height}}
-    >
-      <div className="h-10 w-48 rounded-lg bg-fd-muted" />
-      <div className="h-12 w-px bg-fd-border" />
-      <div className="flex gap-6">
-        <div className="h-10 w-36 rounded-lg bg-fd-muted" />
-        <div className="h-10 w-36 rounded-lg bg-fd-muted" />
-      </div>
-    </div>
-  )
+function drawDiagram(chart: string, id: string) {
+  try {
+    const model = parse(chart)
+    const options = {linkRel: 'noopener nofollow'}
+    return {
+      wide: render(model, {...options, idPrefix: `${id}wide`}),
+      narrow: render(model, {...options, idPrefix: `${id}narrow`, maxWidth: 320}),
+    }
+  } catch {
+    return undefined
+  }
 }
 
-export function Mermaid({chart, height = 320}: {chart: string; height?: number}) {
-  const [near, setNear] = useState(false)
-  const watch = useCallback(
-    (element: HTMLDivElement | null) => {
-      if (element === null || near) return
-      const observer = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((entry) => entry.isIntersecting)) setNear(true)
-        },
-        {rootMargin: '600px 0px'},
-      )
-      observer.observe(element)
-      return () => observer.disconnect()
-    },
-    [near],
-  )
-  const skeleton = <DiagramSkeleton height={height} />
+function DrawnDiagram({svg, className}: {svg: string; className: string}) {
+  // oxlint-disable-next-line react/no-danger
+  return <div className={className} dangerouslySetInnerHTML={{__html: svg}} />
+}
 
+export function Mermaid({chart}: {chart: string}) {
+  const id = useId().replaceAll(/[^\w-]/g, '')
+  const drawn = drawDiagram(chart, id)
+  if (!drawn) {
+    return (
+      <CodeBlock title="Mermaid">
+        <Pre>{chart}</Pre>
+      </CodeBlock>
+    )
+  }
+  if (drawn.narrow.width >= drawn.wide.width) {
+    return <DrawnDiagram className={FRAME} svg={drawn.wide.svg} />
+  }
   return (
-    <div ref={watch} role="figure" aria-label="Diagram" style={{minHeight: height}}>
-      {near ? (
-        <ClientOnly fallback={skeleton}>
-          <Suspense fallback={skeleton}>
-            <MermaidContent chart={chart} />
-          </Suspense>
-        </ClientOnly>
-      ) : (
-        skeleton
-      )}
+    <div className={`@container ${FRAME}`}>
+      <DrawnDiagram className="@max-xl:hidden" svg={drawn.wide.svg} />
+      <DrawnDiagram className="@xl:hidden" svg={drawn.narrow.svg} />
     </div>
   )
 }
