@@ -42,6 +42,11 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   descriptions for `snapshot`/`act`/`query` are ui-sdk's `agentTools` (`agent.ts` L3973-4020), verbatim.
 - Every tool call has a session (`registry.invoke` reads `context.session.id`); a call goes only to the widget showing
   that session.
+- Exports: a name is exported only when another package imports it. `ui-kit-system` gets one new path,
+  `./agent` (`src/agent.ts` listed in `tsdown.config.ts` with `unbundle: true`), exporting exactly
+  `defineAgent`, `useAgent`, `buttonAgent`, `inputAgent`, `AgentRegistryProvider`, `AgentOwnerScope`,
+  `createRegistry`, `createAgent`, `createHistory`, `agentTools` and the types `AgentComponent`, `AgentStep`,
+  `ActResult`, `ObservedChange`. Nothing is added to the kit's `.` entry.
 - Agents and gates: commit locally after each task, do NOT push, do NOT open a PR. Run only the test files the task
   touches (`pnpm vitest run <file>` in the package). Browsers headless.
 
@@ -57,6 +62,23 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 5. An agent step while the person's focus is in the chat composer: focus stays in the composer after the step (a
    select opened and set, a dialog opened). Test in Task 6.
 
+## Tests (overrides every task's test lines)
+
+Behaviour only, through what a user and an agent do. The whole feature has exactly **two test files, one journey
+each**:
+
+1. **The kit journey**: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`, one (journey steps: an agent and a person use
+   the kit) with one `it`: kit components rendered inside a registry in a shadow root, and an agent and a person
+   using them in turn. Tasks 3 to 6 each append their steps to this one test, in order. `testBudget` 1.
+2. **The engine journey**: `packages/frontend-defaults/test/e2e/agent.e2e.test.tsx`, one (journey steps: an agent drives
+   the widget through the engine) with one `it`: a real engine from `createEngine` (browser mode), the full shell
+   from `renderTestApp`, and the agent tools called the way an agent calls them. Tasks 8 and 9 append to it. The
+   package's `testBudget` goes up by 1.
+
+No unit tests of internals: no machine transition tables, no schema mirrors, no helper tests. Where a task below says
+"write the failing test", it means "append these steps to its journey, and run that one file". The bullets under a
+task are consecutive steps of the journey, not separate tests.
+
 ---
 
 ### Task 1: Kit test setup, dependencies, and the pure ported helpers
@@ -66,10 +88,10 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Create: `packages/ui-kit-system/vitest.config.ts`, `packages/ui-kit-system/src/agent/support.ts`,
   `packages/ui-kit-system/src/agent/accessible-name.ts`, `packages/ui-kit-system/src/agent/marks.ts`,
   `packages/ui-kit-system/src/agent/modality.ts`
-- Modify: `packages/ui-kit-system/package.json` (deps, `"test": "vitest run"`, `"conciv": {"testBudget": N}`),
+- Modify: `packages/ui-kit-system/package.json` (deps, `"test": "vitest run"`),
   `.oxlintrc.json` (no-of-suffix override for `packages/ui-kit-system/src/agent/**`), `AGENTS.md` (the exemption line
   beside the opencode one)
-- Test: `packages/ui-kit-system/test/unit/marks.unit.test.ts` (happy-dom)
+- Test: none of its own (setup and ported helpers; the kit journey covers them)
 
 **Interfaces:**
 
@@ -90,19 +112,11 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - [ ] **Step 1:** Add deps `@zag-js/solid`, `@zag-js/core`, `@zag-js/collection` at `1.47.0` exact; add
       `vitest.config.ts` with `concivTest({browser: true, environment: 'happy-dom'})` from `@internal/vitest-config`
       (dev dep); `test` script; `pnpm install`.
-- [ ] **Step 2: Write the failing test** `marks.unit.test.ts`, one `describe('marks')`, `it.each` table:
-  - `nameOf` of a button `aria-labelledby` a heading inside `[data-agent-hidden]` is `''`.
-  - `nameOf` of an input labelled `"Tax ID <span data-agent-secret>123</span>"` is `"Tax ID"`.
-  - `confirmOf` of two elements under `data-agent-confirm="Charges $20"` and `data-agent-confirm="Deletes it"` is
-    `"Charges $20; Deletes it"`; an empty mark gives `"This needs a person."`.
-  - `textOf` of `<li><span aria-hidden="true">✓</span> Ada Lovelace</li>` is `"Ada Lovelace"`.
-  - `resolveSource({reason: 'imperative'})` is `'programmatic'`; with `cause: 'agent'` it is `'agent'`.
-- [ ] **Step 3:** Run `pnpm vitest run test/unit/marks.unit.test.ts` in `packages/ui-kit-system`. Expected: FAIL
-      (modules missing).
-- [ ] **Step 4:** Port the four files as listed. Copy function bodies from ui-sdk; strip comments (lint does).
-- [ ] **Step 5:** Run the test. Expected: PASS. Run `pnpm exec oxlint packages/ui-kit-system/src/agent`. Expected: no
-      errors.
-- [ ] **Step 6: Commit** `feat(ui-kit-system): port ui-sdk's marks, accessible name and input tracking`.
+- [ ] **Step 2:** Port the four files as listed. Copy function bodies from ui-sdk; strip comments (lint does).
+- [ ] **Step 3:** Run `pnpm exec oxlint packages/ui-kit-system` and `pnpm turbo run typecheck --filter=@conciv/ui-kit-system`.
+      Expected: no errors.
+- [ ] **Step 4:** Do not commit: the fallow commit gate refuses files nothing imports yet. Leave the work in the
+      working tree; Task 3 commits Tasks 1 to 3 together.
 
 ### Task 2: Registry machine and registry
 
@@ -110,7 +124,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Create: `packages/ui-kit-system/src/agent/registry-machine.ts`, `packages/ui-kit-system/src/agent/registry.ts`,
   `packages/ui-kit-system/src/agent/observe.ts`
-- Test: `packages/ui-kit-system/test/unit/registry-machine.unit.test.ts`
+- Test: none of its own (the kit journey covers it from Task 3)
 
 **Interfaces:**
 
@@ -132,20 +146,12 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
     `remembered`, `changed`, `committed`, `canceled`, `stepCommitted`; effects `notify` (listeners), `keepOffPage`.
     `retiredLimit = 500`, off-page limit `50`, as ui-sdk.
 
-- [ ] **Step 1: Write the failing test** `registry-machine.unit.test.ts`, `describe('registry machine')`:
-  - `added` then `retired` of a shown, labelled entry with key `select|Region||` queues its ref under that key, and a
-    later `added` + `remembered` with the same key takes back ref `c1` (ui-sdk's `retire` + `remember`).
-  - 501 retirements with distinct keys keep the newest 500 keys.
-  - a `changed` with source `mouse` on a `commits` key holds the value; `committed` emits one `notify` with `previous`
-    from before the first step.
-  - a secret entry's `notify` carries `value: '[redacted]'` and `previous: '[redacted]'`.
-- [ ] **Step 2:** Run `pnpm vitest run test/unit/registry-machine.unit.test.ts`. Expected: FAIL.
-- [ ] **Step 3:** Port `observe/registry.ts` into `registry-machine.ts` (the state and every write site as events)
+- [ ] **Step 1:** Port `observe/registry.ts` into `registry-machine.ts` (the state and every write site as events)
       and `registry.ts` (`createRegistry` owner + the verbatim readers). Shape edits from spec section 3: `closedPopup`
       is `[data-part="content"][hidden]` scoped by `data-scope`; slot names are zag part names. `fieldInput`/`fieldOf`
       read Ark's field context (`data-scope="field"`). Port `observe/observe.ts` over `Registry`.
-- [ ] **Step 4:** Run the test. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(ui-kit-system): port ui-sdk's registry and observe onto a registry machine`.
+- [ ] **Step 2:** Run `pnpm exec oxlint packages/ui-kit-system` and the package typecheck. Expected: no errors.
+- [ ] **Step 3:** Do not commit (as Task 1); Task 3 commits it.
 
 ### Task 3: defineAgent, useAgent and the Select
 
@@ -154,8 +160,8 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Create: `packages/ui-kit-system/src/agent/define-agent.ts`, `packages/ui-kit-system/src/agent/held-machine.ts`,
   `packages/ui-kit-system/src/agent/agent-context.tsx`
 - Modify: `packages/ui-kit-system/src/select.tsx` (own the machine: `useAgent` + `Ark.RootProvider`),
-  `packages/ui-kit-system/package.json` (`@zag-js/select`), `packages/ui-kit-system/src/ui-kit-system.tsx` (exports)
-- Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`
+  `packages/ui-kit-system/package.json` (`@zag-js/select`, the `./agent` export), `packages/ui-kit-system/tsdown.config.ts` (the `./agent` entry), new `packages/ui-kit-system/src/agent.ts` (the minimal export list from Global Constraints; nothing added to `ui-kit-system.tsx`)
+- Test: the kit journey (create it; `testBudget` 1)
 
 **Interfaces:**
 
@@ -187,7 +193,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   - Kit change callbacks gain ui-sdk's second argument: `onValueChange(details, {reason, source, cancel})` etc.
 - Select: `defineAgent({machine: select.machine, connect: select.connect, actions: ['setOpen', 'setValue', 'clearValue'], closed: true})`.
 
-- [ ] **Step 1: Write the failing test** `agent.e2e.test.tsx`, `describe('a kit select reports to the widget registry')`,
+- [ ] **Step 1: Write the failing test** `agent.e2e.test.tsx`, (journey steps: a kit select reports to the widget registry),
       one journey (render `Select` labelled "Region" with items Europe `eu`, North America `na`, inside
       `AgentRegistryProvider` with `createRegistry()`; collect `observe` changes):
   - the person opens the select and clicks "Europe"; changes are exactly
@@ -203,7 +209,11 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - [ ] **Step 3:** Implement `define-agent.ts`, `agent-context.tsx`, move `select.tsx` to `useAgent` +
       `Ark.RootProvider` (parts unchanged), add `@zag-js/select@1.47.0`.
 - [ ] **Step 4:** Run the test. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(ui-kit-system): defineAgent and useAgent; the select owns its machine`.
+- [ ] **Step 5: Commit** Tasks 1 to 3 as three commits in order, each with its own pathspec:
+      `feat(ui-kit-system): port ui-sdk's marks, accessible name and input tracking`,
+      `feat(ui-kit-system): port ui-sdk's registry and observe onto a registry machine`,
+      `feat(ui-kit-system): defineAgent and useAgent; the select owns its machine`. If the gate still refuses an
+      earlier commit alone, make it one commit with all three subjects in the body.
 
 ### Task 4: The agent (snapshot, act, query, subscribe)
 
@@ -211,7 +221,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Create: `packages/ui-kit-system/src/agent/agent-machine.ts`, `packages/ui-kit-system/src/agent/agent.ts`,
   `packages/ui-kit-system/src/agent/guard.ts` (owner field type only)
-- Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx` (new `describe`s)
+- Test: the kit journey (append the steps below)
 
 **Interfaces:**
 
@@ -225,7 +235,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Edits beyond the spec's list: none. Per-call state (`queue`, `scanned`, `shownInCall`, L2054-2068 reveal state) is
   `agent-machine.ts`; `unfound`, `guessed`, `unanswered` are fields of the agent's closure.
 
-- [ ] **Step 1: Write the failing tests**, `describe('an agent uses the kit select')`, one journey on the Task 3
+- [ ] **Step 1: Write the failing tests**, (journey steps: an agent uses the kit select), one journey on the Task 3
       select inside a widget-like shadow root (Review Focus 1):
   - `snapshot()` equals `[{ref: 'c1', component: 'select', label: 'Region', value: [], actions: ['setOpen', 'setValue', 'clearValue'], items: [{value: 'eu', label: 'Europe'}, {value: 'na', label: 'North America'}]}]`;
   - `act({steps: [{ref: 'Region', action: 'setValue', args: ['Asia']}]})` returns `ok: false`, `error.step: 0`, and
@@ -252,7 +262,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Create: `packages/ui-kit-system/src/agent/history-machine.ts`, `packages/ui-kit-system/src/agent/history.ts`,
   `packages/ui-kit-system/src/agent/stage.ts`
-- Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx` (new `describe`)
+- Test: the kit journey (append the steps below)
 
 **Interfaces:**
 
@@ -262,7 +272,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   `HistoryEntry`, `HistoryOptions`; `stageChanges(agent, changes)` and `StagedChange`. State `entries`, `position`,
   `count`, `restoring` in `history-machine.ts`.
 
-- [ ] **Step 1: Write the failing test** `describe('history goes back through agent and person changes')`:
+- [ ] **Step 1: Write the failing test** (journey steps: history goes back through agent and person changes):
       agent sets Region to North America, person sets a second select "Plan" to Pro; `entries()` are two, sources
       `agent` then `mouse`; `undoSource('agent')` puts Region back to `[]` and leaves Plan `['pro']`; `describeEntry`
       of the first is `Agent set Region to ["na"]` (ui-sdk's `show` formatting).
@@ -279,18 +289,19 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   `anchored-listbox.tsx`, `tabs.tsx`, `dialog.tsx`, `popover.tsx`, `hover-card.tsx`, `menu.tsx`, `checkbox.tsx`,
   `switch.tsx`, `radio-cards.tsx`, `segment-group.tsx`, `slider.tsx`, `number-input.tsx`, `password-input.tsx`,
   `pin-input.tsx`, `tags-input.tsx`, `editable.tsx`, `color-picker.tsx`, `collapsible.tsx`, `splitter.tsx`;
-  `button.tsx`, `text-field.tsx` (through `useElementAgent`, below); also the five already on `RootProvider`
+  `button.tsx`, `text-field.tsx`, `tooltip-icon-button.tsx` (through the button and input machines, below); also the five already on `RootProvider`
   (color-picker, pin-input, tooltip, anchored-listbox, virtual-json-tree) leave Ark's `useX` hooks: about 26 in all
 - Modify: `packages/ui-kit-system/package.json` (each `@zag-js/<component>@1.47.0`)
-- Test: `packages/ui-kit-system/test/e2e/agent.e2e.test.tsx` (new `describe`s)
+- Test: the kit journey (append the steps below)
 
 **Interfaces:**
 
 - Consumes: Tasks 3-4.
-- Produces `useElementAgent(input: {kind: 'button' | 'input'; element: () => HTMLElement | undefined; actions: readonly ('press' | 'setValue' | 'clear')[]}) -> void`
-  in `define-agent.ts`: registers a plain element with `get()` (`value`, `disabled`), an api (`press` clicks;
-  `setValue`/`clear` set the input and dispatch `input`, as ui-sdk's `components/input/input.ts`), its one part, and
-  change reports from its `input` event.
+- Produces the button and input machines in `packages/ui-kit-system/src/machines/{button,input}/` (zag's split:
+  `*.machine.ts`, `*.connect.ts`, `*.anatomy.ts`, `*.props.ts`, `*.types.ts`; `createMachine` from `@zag-js/core`),
+  ported from ui-sdk's `components/button/button.ts` and `components/input/input.ts`, and `buttonAgent` /
+  `inputAgent` (`defineAgent` over them, actions `['press']` and `['setValue', 'clear']`). Exported from
+  `@conciv/ui-kit-system/agent` only as `buttonAgent` and `inputAgent`.
 - Commit callbacks per component: `onValueChangeEnd` (slider, color-picker), `onValueCommit` (number-input); the
   builder confirms each in its `*.machine.mjs` and lists them in the commit message with the action table.
 - Actions per component: the zag api methods that match ui-sdk's agent key for the same component
@@ -299,23 +310,23 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   builder writes the table into the commit message.
 
 - [ ] **Step 1: Write the failing tests**:
-  - `describe('a step finds a control behind a closed tab')`: tabs "Profile" / "Notifications", a switch
+  - (journey steps: a step finds a control behind a closed tab): tabs "Profile" / "Notifications", a switch
     "Weekly digest" on Notifications; `act` `[{ref: 'Weekly digest', action: 'setChecked', args: [false]}]` selects
     the tab and turns it off; result `changes` include the tab's `value`.
-  - `describe('press reaches plain kit buttons')`: a TextField "Project name" and a Button "Save";
+  - (journey steps: press reaches plain kit buttons): a TextField "Project name" and a Button "Save";
     `act([{ref: 'Project name', action: 'setValue', args: ['Atlas']}, {ref: 'Save', action: 'press'}])` returns
     `ok: true` and the Save handler received "Atlas".
-  - `describe('a component that leaves during a step')` (Review Focus 2): a dialog whose Save button closes it;
+  - (journey steps: a component that leaves during a step) (Review Focus 2): a dialog whose Save button closes it;
     `act([{ref: 'Save', action: 'press'}])` returns `ok: true` with the dialog's ref in that step's `gone`, and the
     next `snapshot()` no longer lists it.
-  - `describe('secret fields stay redacted')`: a PasswordInput filled by the person snapshots `value: '[redacted]'`
+  - (journey steps: secret fields stay redacted): a PasswordInput filled by the person snapshots `value: '[redacted]'`
     and its change reads `[redacted]`.
-  - `describe('an agent step leaves focus where it was')` (Review Focus 5): focus an input outside the kit
+  - (journey steps: an agent step leaves focus where it was) (Review Focus 5): focus an input outside the kit
     components, `act` opens the select and sets a value and opens a dialog; `document.activeElement` within the root
     is still that input (asserted with `toHaveFocus()`).
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3:** Convert each component; keep every existing story rendering.
-- [ ] **Step 4:** Run. Expected: PASS. Also run `pnpm vitest run test/` for `ui-kit-system` (only this package).
+- [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(ui-kit-system): every zag-backed kit component and plain buttons join the agent`.
 
 ### Task 7: The agent bridge contract
@@ -324,7 +335,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Create: `packages/protocol/src/agent-bridge.ts`; export from `@conciv/protocol` (`package.json` `exports`
   `./agent-bridge`)
-- Test: `packages/protocol/test/unit/agent-bridge.unit.test.ts`
+- Test: none of its own (the engine journey covers the contract)
 
 **Interfaces:**
 
@@ -334,10 +345,8 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   (`{ref: string, action: string, args?: unknown[]}`, strict), `AgentAction`, `ObservedChange`. `BrowserTabId` is
   the tab id the shell registers with the engine's `Tab.Service`.
 
-- [ ] **Step 1: Write the failing test**: `AgentRequestSchema` parses `{type: 'act', steps: [{ref: 'Region', action: 'setValue', args: ['eu']}]}`;
-      refuses a step with a `value` key; `ObservedChangeSchema` parses ui-sdk's change shape.
-- [ ] **Step 2:** Run. Expected: FAIL. **Step 3:** Implement. **Step 4:** Run. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(protocol): the agent bridge rpc`.
+- [ ] **Step 1:** Implement. Run the package typecheck. Expected: no errors.
+- [ ] **Step 2: Commit** `feat(protocol): the agent bridge rpc`.
 
 ### Task 8: The shell owns the bridge and answers the engine
 
@@ -346,7 +355,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - Create: `packages/frontend-defaults/src/agent/agent-bridge.tsx`, `packages/frontend-defaults/src/agent/README.md`
 - Modify: `packages/frontend-defaults/src/runtime/plugin/root.tsx` (provide the registry around the plugin host),
   `packages/frontend-app-api/src/plugin/plugin-area.tsx` (`AgentOwnerScope owner={plugin id}`)
-- Test: `packages/frontend-defaults/test/e2e/agent.e2e.test.tsx`
+- Test: the engine journey (create it; `testBudget` + 1)
 
 **Interfaces:**
 
@@ -361,7 +370,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   query (input, match count), change (ref, component, label, key, source, reason, redacted value), history op.
   Mounted always, not as a dev entry.
 
-- [ ] **Step 1: Write the failing test** `describe('the widget answers agent calls for its session')` with
+- [ ] **Step 1: Write the failing test** (journey steps: the widget answers agent calls for its session) with
       `renderTestApp({engine})` over the fake engine extended for `AgentBridge` (extend `@internal/test-utils`'s fake
       engine to emit `call` and record `result`/`changed`, matching the real engine): the fake emits
       `{type: 'snapshot'}` for the widget's tab and receives a success whose value lists the composer's model select;
@@ -378,8 +387,7 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 
 - Create: `packages/backend-defaults/src/core/tool/plugin/agent.ts`
 - Modify: `packages/backend-defaults/src/core/plugin/internal.ts` (add `AgentTools.Plugin` to `pre`)
-- Test: `packages/backend-defaults/test/it/agent-tools.it.test.ts`,
-  `packages/frontend-defaults/test/e2e/agent.e2e.test.tsx` (real-engine `describe`)
+- Test: the engine journey (append the steps below)
 
 **Interfaces:**
 
@@ -403,17 +411,15 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
   - Logs through the Effect logger: tool, session, duration, ok.
 
 - [ ] **Step 1: Write the failing tests**:
-  - `agent-tools.it.test.ts` (`createEngine({}, {})`): calling `agent_snapshot` with no widget connected fails with
-    the message above; the tool catalog lists `agent_snapshot`, `agent_act`, `agent_query`, `agent_history`.
-  - frontend-defaults `describe('an agent acts on the widget through the engine')`: real engine from
+  - frontend-defaults (journey steps: an agent acts on the widget through the engine): real engine from
     `createEngine` in browser mode, `renderTestApp({engine})`; `concivToolCall('agent_act', {steps: [{ref: '<the model select label>', action: 'setValue', args: ['<a model label>']}]})`
     returns `ok: true` and the composer shows the model; a second widget on another session is untouched
     (Review Focus 3); a step on a `data-agent-confirm` button shows the approval card titled with the sentence and a
     denial returns `The person said no to "<sentence>".`; an unmarked step shows no card; a person's change reaches
     the session inbox as one queued message and starts no turn; the agent's own `act` change does not.
-- [ ] **Step 2:** Run both files. Expected: FAIL.
+- [ ] **Step 2:** Run the engine journey file. Expected: FAIL.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run both files. Expected: PASS. Check `conciv tools agent --help` lists the four commands against a
+- [ ] **Step 4:** Run the engine journey file. Expected: PASS. Check `conciv tools agent --help` lists the four commands against a
       dev engine.
 - [ ] **Step 5: Commit** `feat(backend-defaults): agent tools reach the widget over its own socket`.
 
@@ -429,5 +435,5 @@ Reference source: `_ref/vercel-ui` at `941398e` (`packages/core/src/page/`, `fou
 - [ ] **Step 1:** Write the docs and changeset.
 - [ ] **Step 2:** Run `pnpm exec fallow audit --changed-since main --format json`; fix anything introduced.
 - [ ] **Step 3:** Run `pnpm conciv-publish check-changesets --require-coverage --base origin/main` and
-      `pnpm conciv-publish check-test-budget`. Expected: pass.
+      `pnpm conciv-publish check-test-budget`. Expected: pass, with `ui-kit-system` at 1 and `frontend-defaults` up by 1.
 - [ ] **Step 4: Commit** `docs: widget agent`.

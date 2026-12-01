@@ -137,12 +137,26 @@ function Root(props: SelectRootProps) {
   from Ark's `useX` hook (`pin-input.tsx:25`, `anchored-listbox.tsx:45`, `tooltip.tsx:153`), which hides the machine
   too. So this PR moves about 26 kit components onto `useAgent`, and adds `@zag-js/solid` and each
   `@zag-js/<component>` as direct `ui-kit-system` dependencies (exact 1.47.0, the version Ark 5.40 pins for all).
-- Plain elements: ui-sdk's Button and Input are primitives of their own (`components/button/button.ts:153`,
-  `components/input/input.ts:183` `agent: {actions: ["setValue", "clear"]}`). The kit's `Button` and `TextField`
-  have no zag machine, so they register through `useElementAgent({kind, element, actions})`, a second adapter that
-  gives the registry what `useAgent` does, from the element: `get()` (`value`, `disabled`), an api (`press` clicks the
-  button; `setValue` / `clear` set the input and send `input`, as ui-sdk's input does), its one part, and a change
-  report from the input's `input` event (source from input tracking).
+- Plain buttons and inputs: ui-sdk's Button and Input are ordinary primitives, defined like Select
+  (`components/button/button.ts:153`, `components/input/input.ts:164-183` and textarea `:237-315`, agent key
+  `{actions: ["setValue", "clear"]}`), and its Solid adapter uses them through the same `usePrimitive`. zag ships no
+  button or input machine (none in `@zag-js/*@1.47.0`), so the kit writes two with zag's own `createMachine`
+  (`@zag-js/core`), each with its `connect`, ported from those ui-sdk files: **button** (context `disabled`,
+  `pending`, `error`; api `press`, refused while disabled or pending; `getRootProps`) and **input** (context `value`
+  as a bindable so it can be controlled, `disabled`; api `setValue`, `clear`; `getInputProps`; also used for
+  textarea and for the TipTap editor, whose `setValue` writes into the editor). They live in
+  `src/machines/button/` and `src/machines/input/`, split as zag splits a package (`*.machine.ts`, `*.connect.ts`,
+  `*.anatomy.ts`, `*.props.ts`, `*.types.ts`), and go through `defineAgent` / `useAgent` like every other component.
+  The kit's `Button`, `TextField` and `TextArea`, `ui-kit-chat`'s `createActionButton` (18 buttons) and its raw
+  buttons and input, `frontend-defaults`' six raw buttons, the terminal's and whiteboard's buttons, and
+  `ui-kit-tap`'s editor spread the api's props onto the element they already render: no markup or class change, so
+  no styling change.
+- Exports: a name is exported only when another package imports it. `ui-kit-system` gets one new path,
+  `@conciv/ui-kit-system/agent`, with exactly: `defineAgent`, `useAgent`, `buttonAgent`, `inputAgent`,
+  `AgentRegistryProvider`, `AgentOwnerScope`, `createRegistry`, `createAgent`, `createHistory`, `agentTools`, and the
+  types `AgentComponent`, `AgentStep`, `ActResult`, `ObservedChange` (importers: `frontend-defaults`,
+  `frontend-app-api`, `ui-kit-chat`, `ui-kit-tap`). `observe`, `stageChanges`, the machines and every helper stay
+  internal; one is exported later only when a package needs it.
 
 ### 2. How the machine feeds ui-sdk's four hooks (read in `@zag-js/solid@1.47.0` `machine.mjs`, `bindable.mjs`)
 
@@ -205,7 +219,7 @@ the only edits are the ones listed, plus two our rules force everywhere: ui-sdk'
 | `foundation/text/accessible-name.ts` | `accessible-name.ts`                  | verbatim (218 lines).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `foundation/kernel/modality.ts`      | `modality.ts`                         | verbatim (283 lines); its module `installed`, `modality`, `lastPointer`, `keyTarget` state moves to the widget's owner, which adds and removes the listeners. `resolveSource` (`kernel/details.ts:301-316`) comes with it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | foundation helpers the layer imports | `support.ts`                          | ported: `foldText` (`text/match.ts`), `composedClosest`, `composedContains` (`platform/platform.ts`), `documentOrder`, `inDocumentOrder` (`kernel/order.ts`), `sameValue` (`kernel/store.ts`), `isDisabledElement` (`forms/form.ts`). Replaced, because they are ui-sdk kernel rather than helpers: `commitFrom` (`kernel/change.ts`, pulls in keep, option-names, details, watchers) becomes the zag `commit` row of section 2; `withSource`/`cause` becomes the agent's tagged `send`; `withoutFocus` becomes the focus rule of section 2; `partState` (runs ui-sdk slot definitions) becomes zag's part attributes (`data-state`, `data-disabled`); `fieldOf` (module `roots`, `[data-slot="field"]`) becomes Ark's field context (`data-scope="field"`). |
-| —                                    | `define-agent.ts`                     | the only new code: `defineAgent`, `useAgent`, `useElementAgent`, `held-machine.ts`, the machine wrapper (focus actions and effects, the agent's `send`), the instance adapter, the parts reader.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| —                                    | `define-agent.ts`                     | the only new code: `defineAgent`, `useAgent`, `held-machine.ts`, the button and input machines (`src/machines/`), the machine wrapper (focus actions and effects, the agent's `send`), the instance adapter, the parts reader.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Shape edits. The ported code reads ui-sdk's own shapes in known places; each is edited to read zag's, and the plan
 lists every site with its file:line:
@@ -238,7 +252,7 @@ design adds `packages/ui-kit-system/src/agent/` to that exemption so the port st
 
 The shell (`frontend-defaults`) creates, once per widget mount and before any plugin renders: the registry, the agent
 (`createAgent({registry, allow, timeout})`) and the history (`createHistory({agent})`), and provides the registry
-through a Solid context that `useAgent` and `useElementAgent` read. A plugin view built from `ctx.ui` uses kit components, so it
+through a Solid context that `useAgent` reads. A plugin view built from `ctx.ui` uses kit components, so it
 is in the registry with no code; `PluginArea` (`frontend-app-api/src/plugin/plugin-area.tsx`) records which plugin owns
 it, and the snapshot carries that owner.
 
@@ -372,8 +386,9 @@ input) through the registry's plain-element path (decided: in from day one).
   session (section 5). A call that reaches no widget showing it fails with its error.
 - Cancel: kit change callbacks gain ui-sdk's `{reason, source, cancel}` (section 2).
 - `conciv/no-of-suffix` is exempted for `packages/ui-kit-system/src/agent/`.
-- Plain kit `Button`s and inputs are in the registry from day one ("press Save" needs them), through
-  `useElementAgent` (section 1).
+- Plain buttons and inputs are in the registry from day one ("press Save" needs them), through zag machines the kit
+  writes, ported from ui-sdk's Button and Input (section 1). Minimal exports: one path,
+  `@conciv/ui-kit-system/agent`, with only what another package imports (section 1).
 - An agent's step never takes focus from the chat composer (section 2).
 - Source: ui-sdk's input tracking, ported (section 2); exact, not guessed.
 - Asking the person: the existing approval card, through the engine's permission service, with a default allow rule
