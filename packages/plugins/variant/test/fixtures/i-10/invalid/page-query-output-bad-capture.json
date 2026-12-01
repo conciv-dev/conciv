@@ -1,0 +1,17 @@
+{
+  "schema": "page_query.output",
+  "value": {
+    "capture": {
+      "v": 1,
+      "siteKey": "example.com",
+      "urlPath": "/a?b=c",
+      "title": "Example",
+      "viewport": {
+        "w": 1280,
+        "h": 800
+      },
+      "outline": "<main></main>",
+      "redactions": []
+    }
+  }
+}

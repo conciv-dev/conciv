@@ -1,0 +1,7 @@
+{
+  "schema": "variant.keep.output",
+  "value": {
+    "outcome": "refused",
+    "refusal": "receipt-missing"
+  }
+}
