@@ -1,0 +1,40 @@
+{
+  "name": "@internal/overlay",
+  "version": "0.0.25",
+  "private": true,
+  "description": "Overlay schema, the declarative restyle format a variant is stored as.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/overlay"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/overlay.ts",
+    "./compile": "./src/compile-entry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conciv/grab": "workspace:^",
+    "oxc-parser": "catalog:",
+    "parse5": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 13
+  }
+}

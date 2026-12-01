@@ -4,10 +4,12 @@ import {onTestFinished} from 'vitest'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {
   ConcivApp,
+  createBrowserEngine,
   createDraftStore,
   WIDGET_LAYER,
   type DraftStore,
@@ -66,8 +68,13 @@ export type ShellPlugin = {
   readonly server?: boolean
 }
 
+export type RealShellEngine = {
+  readonly address: {readonly apiBase: string; readonly token: string}
+  readonly timings?: Partial<EngineConnectionTimings>
+}
+
 export type MountShellOptions = {
-  readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'>
+  readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'> | RealShellEngine
   readonly plugins?: readonly ShellPlugin[]
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
@@ -81,8 +88,19 @@ function noEngineAt(apiBase: string): never {
 }
 
 function shellBinding(options: MountShellOptions) {
+  if ('address' in options.engine) {
+    const {address, timings} = options.engine
+    const browser = createBrowserEngine({
+      apiBase: address.apiBase,
+      tokenSource: () => Promise.resolve(address.token),
+      timings: {...TIMINGS.engine, ...timings},
+    })
+    onTestFinished(browser.dispose)
+    return {engine: browser.engine, connect: browser.connect}
+  }
+  const bound = options.engine
   const current: {engine: PlatformEngine} = {
-    engine: {kind: 'bound', apiBase: options.engine.apiBase, connection: options.engine.connection},
+    engine: {kind: 'bound', apiBase: bound.apiBase, connection: bound.connection},
   }
   const [changes, setChanges] = createStore({count: 0})
   const connect = (apiBase: string, token: string | undefined): void => {

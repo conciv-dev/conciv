@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "id": "link",
+      "kind": "setAttr",
+      "target": {
+        "css": "a"
+      },
+      "name": "href",
+      "value": "https://evil.example"
+    }
+  ]
+}

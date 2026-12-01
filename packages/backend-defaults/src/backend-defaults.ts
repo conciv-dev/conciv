@@ -31,7 +31,7 @@ import {clearThread, runningThreadIds} from './stores.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
 import {aiErrors} from '@conciv/errors'
-import type {CodeModeJob} from './code-mode-job.js'
+import type {CodeModeJob, CodeModeWait} from './code-mode-job.js'
 
 export {assistCapabilities, toolDomainCapabilities, type CodeCapability, type ToolDomain} from './code-mode.js'
 export type {SessionPort} from './turn.js'
@@ -53,6 +53,7 @@ type ChatPlaneDeps = TurnDeps & {
   inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
   ids: Maker
   codeModeJob: CodeModeJob
+  codeModeWait: CodeModeWait
 }
 
 export type CodeTool = {
@@ -145,6 +146,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     tracer: deps.tracer,
     ids: deps.ids,
     codeModeJob: deps.codeModeJob,
+    codeModeWait: deps.codeModeWait,
   })
 
   const hydrate = (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> =>

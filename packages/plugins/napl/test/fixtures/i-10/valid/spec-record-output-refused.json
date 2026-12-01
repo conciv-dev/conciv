@@ -1,0 +1,7 @@
+{
+  "schema": "spec_record.output",
+  "value": {
+    "outcome": "refused",
+    "naplOutcome": "mapping-integrity"
+  }
+}
