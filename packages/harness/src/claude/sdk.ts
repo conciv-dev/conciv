@@ -70,7 +70,7 @@ async function probe(
     return await session.initializationResult()
   } finally {
     input.end()
-    void session.interrupt().catch(() => {})
+    session.close()
   }
 }
 
