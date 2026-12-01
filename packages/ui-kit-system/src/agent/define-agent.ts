@@ -66,6 +66,7 @@ type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition<A
   actions: readonly MethodName<Api>[]
   props: readonly PropKey<Schema>[]
   commit?: Extract<PropKey<Schema>, CallbackName>
+  defaults?: {readonly [Key in PropKey<Schema>]?: Schema['props'][Key]}
   fieldIds?: (ids: FieldIds) => Record<string, string | undefined>
 }
 
@@ -167,7 +168,7 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
   const keys = (agent.controlled ?? defaultControlled).flatMap((name) => agent.props.filter((key) => key === name))
-  const defaults = agent.machine.props?.({
+  const machineDefaults = agent.machine.props?.({
     props: {},
     scope: createScope({getRootNode: () => environment().getDocument()}),
   })
@@ -177,7 +178,7 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
   }
   const fallback = (key: PropKey<Schema>) => {
     const name = propKey(`default${capitalize(key)}`)
-    return (name === undefined ? undefined : defaults?.[name]) ?? defaults?.[key]
+    return (name === undefined ? undefined : machineDefaults?.[name]) ?? machineDefaults?.[key] ?? agent.defaults?.[key]
   }
   const initial = (name: string) => {
     const key = propKey(name)

@@ -26,6 +26,7 @@ const agent = defineAgent({
   connect: select.connect,
   actions: ['setOpen', 'setValue', 'clearValue'],
   closed: true,
+  defaults: {open: false},
   props: select.props,
   fieldIds: (ids) => ({label: ids.label, hiddenSelect: ids.control}),
 })
