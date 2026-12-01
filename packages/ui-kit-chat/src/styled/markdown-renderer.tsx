@@ -12,6 +12,7 @@ import {
 } from 'solid-js'
 import {memoize, once} from 'es-toolkit'
 import {log} from 'evlog'
+import {isSpecialLang} from 'shiki/core'
 import {createScheduled} from '@solid-primitives/scheduled'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
@@ -455,13 +456,12 @@ const PLAIN_FENCE: FenceLanguage = {lang: 'text'}
 async function resolveFenceLanguage(language: string): Promise<FenceLanguage> {
   const byExtension = getFiletypeFromFileName(language)
   const lang = byExtension === 'text' ? language : byExtension
+  if (isSpecialLang(lang)) return PLAIN_FENCE
   try {
-    const {bundledLanguages} = await import('shiki/langs')
-    if (!Object.hasOwn(bundledLanguages, lang)) return PLAIN_FENCE
     const resolved = await getResolvedOrResolveLanguage(lang)
     return {lang, name: resolved.data.at(-1)?.displayName}
   } catch (error) {
-    log.error({action: 'markdown', message: 'a code block language did not load; it shows uncoloured', lang, error})
+    log.warn({action: 'markdown', message: 'a code block language did not resolve; it shows uncoloured', lang, error})
     return PLAIN_FENCE
   }
 }
