@@ -60,7 +60,7 @@ import {
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
 import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
-import {Bus, Database, Permission, Plugin, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
@@ -145,7 +145,7 @@ export function outsideRunCapabilities(capabilities: readonly CodeCapability[]):
 
 const SavedModelsSchema = z.array(HarnessModelSchema)
 
-type SavedModelsHarness = {harness: HarnessAdapter; refresh: Effect.Effect<void>; settled: () => Promise<void>}
+type SavedModelsHarness = {harness: HarnessAdapter; settled: () => Promise<void>}
 
 async function readSaved(path: string): Promise<HarnessModel[] | null> {
   try {
@@ -170,8 +170,7 @@ export async function withSavedModels(
   signal: AbortSignal,
   runtime: EngineRuntime,
 ): Promise<SavedModelsHarness> {
-  if (typeof adapter.models !== 'function')
-    return {harness: adapter, refresh: Effect.void, settled: () => Promise.resolve()}
+  if (typeof adapter.models !== 'function') return {harness: adapter, settled: () => Promise.resolve()}
   const path = join(stateDir, `${adapter.id}-models.json`)
   const state: {saved: HarnessModel[] | null; refreshing?: Promise<HarnessModel[]>} = {saved: await readSaved(path)}
   async function listLive(): Promise<HarnessModel[]> {
@@ -208,7 +207,7 @@ export async function withSavedModels(
   async function settled(): Promise<void> {
     await Promise.allSettled([state.refreshing])
   }
-  return {harness: {...adapter, models}, refresh: refreshLogged, settled}
+  return {harness: {...adapter, models}, settled}
 }
 
 export type MakeAppOpts = {
@@ -1084,12 +1083,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         })
         yield* Effect.logInfo('conciv: the engine started').pipe(
           Effect.annotateLogs({engineId, harness: harness.id, cwd: opts.cwd}),
-        )
-        yield* Plugin.awaitActivation.pipe(
-          Effect.andThen(
-            Effect.forEach(listings, (listing) => listing.refresh, {concurrency: 'unbounded', discard: true}),
-          ),
-          Effect.forkIn(pluginHost.scope),
         )
       }),
     )
