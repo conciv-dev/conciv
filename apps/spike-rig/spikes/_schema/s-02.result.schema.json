@@ -45,14 +45,12 @@
           "const": 4
         },
         "coldLoads": {
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
+          "type": "number",
+          "const": 10
         },
         "warmLoads": {
-          "type": "integer",
-          "exclusiveMinimum": 0,
-          "maximum": 9007199254740991
+          "type": "number",
+          "const": 10
         }
       },
       "required": [

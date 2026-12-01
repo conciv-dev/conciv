@@ -93,8 +93,8 @@ const S02ResultSchema = z.strictObject({
     mainThreadP95Ms: z.literal(16),
     domFlickerMs: z.literal(100),
     cpuThrottle: z.literal(4),
-    coldLoads: z.number().int().positive(),
-    warmLoads: z.number().int().positive(),
+    coldLoads: z.literal(10),
+    warmLoads: z.literal(10),
   }),
   predicates: z.tuple([
     predicate('main_thread_p95_sites_within_16ms', 18),

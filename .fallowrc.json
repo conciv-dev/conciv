@@ -903,7 +903,6 @@
   ],
   "entry": [
     "apps/spike-rig/src/s04/main.ts",
-    "apps/spike-rig/src/s02/main.ts",
     "apps/spike-rig/src/s04/cli.ts",
     "apps/spike-rig/src/s01/driver/main.ts",
     "apps/spike-rig/src/s01/driver/cli.ts",
