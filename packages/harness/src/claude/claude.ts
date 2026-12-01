@@ -7,9 +7,9 @@ import {defineHarness} from '../_shared/contract.js'
 import {claudeSessionArgs, claudeConnectArgs} from './args.js'
 import {claudeChatConfig} from './chat.js'
 import {claudeHistory} from './history.js'
-import {claudeSdkCommands, claudeSdkLogin, claudeSdkModels, type ClaudeProbeEnv} from './sdk.js'
+import {makeClaudeProbe, type ClaudeProbeEnv} from './sdk.js'
 import {definedEntries} from '../_shared/env.js'
-import type {HarnessCommand, HarnessConnectContext} from '@conciv/types/harness-types'
+import type {HarnessConnectContext} from '@conciv/types/harness-types'
 import type {TtyCommand} from '@conciv/types/terminal-types'
 
 const NESTED_SESSION_MARKERS = ['CLAUDECODE', 'CLAUDE_CODE_', 'CLAUDE_EFFORT', 'AI_AGENT']
@@ -31,13 +31,13 @@ function readProbeEnv(provider: ConfigProvider.ConfigProvider): ClaudeProbeEnv {
 }
 
 export function claude(provider: ConfigProvider.ConfigProvider) {
-  const commandsByCwd = new Map<string, HarnessCommand[]>()
+  const probe = makeClaudeProbe(() => readProbeEnv(provider))
   const configDir = claudeConfigDir({home: homedir(), override: readOptionalConfig(provider, 'CLAUDE_CONFIG_DIR')})
   return defineHarness({
     id: 'claude',
     binName: 'claude',
     displayName: 'Claude',
-    models: () => claudeSdkModels({env: readProbeEnv(provider)}),
+    models: ({signal}) => probe.models(signal),
     defaultModel: async () => 'opus',
     capabilities: {
       resume: true,
@@ -53,8 +53,8 @@ export function claude(provider: ConfigProvider.ConfigProvider) {
     },
     init: claudeInit,
     chatConfig: claudeChatConfig,
-    commands: (ctx) => claudeSdkCommands(ctx, readProbeEnv(provider), commandsByCwd),
-    login: ({refresh}) => claudeSdkLogin({refresh: refresh ?? false, env: readProbeEnv(provider)}),
+    commands: probe.commands,
+    login: ({refresh, signal}) => probe.login(refresh ?? false, signal),
     history: claudeHistory(configDir),
     tty: {command: claudeTtyCommand},
     resume: {command: ({nativeId}) => ({bin: 'claude', args: claudeSessionArgs(nativeId, true)})},

@@ -3,7 +3,7 @@ import {ConfigProvider} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {hungClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js'
+import {hangingClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js'
 import {claude, claudeTtyCommand} from '../../src/claude/claude.js'
 
 describe('claude', () => {
@@ -65,7 +65,7 @@ describe('claude', () => {
 })
 
 describe('the claude login check', () => {
-  it('answers not installed with no probe for a PATH with no claude, runs the claude on PATH, answers a check from the held login at once even while its CLI hangs, and a re-check started by a logged-out check or a refresh replaces the held answer', async () => {
+  it('answers not installed with no probe for a PATH with no claude, runs the claude on PATH, answers a check from the held login at once even while its CLI hangs, stops that re-check with the signal that started it, keeps the held login per adapter, and answers a refresh from the held login', async () => {
     const signal = new AbortController().signal
     const notLoggedIn = {
       loggedIn: false,
@@ -80,7 +80,7 @@ describe('the claude login check', () => {
     const missing = claude(ConfigProvider.fromEnvRecord({PATH: tempDir('no-claude-'), CLAUDE_CONFIG_DIR: configDir}))
     expect(await missing.login({signal})).toEqual(notInstalled)
     expect(await missing.login({signal, refresh: true})).toEqual(notInstalled)
-    await expect(missing.models()).rejects.toThrow(notInstalled.message)
+    await expect(missing.models({signal})).rejects.toThrow(notInstalled.message)
     expect(claudeOnPath.started()).toBe(false)
 
     expect(
@@ -90,11 +90,16 @@ describe('the claude login check', () => {
     ).toEqual(notLoggedIn)
     expect(claudeOnPath.started()).toBe(true)
 
-    const hungClaude = hungClaudeOnPath()
-    const hung = claude(ConfigProvider.fromEnvRecord({PATH: hungClaude.path, CLAUDE_CONFIG_DIR: configDir}))
+    const hangingClaude = hangingClaudeOnPath()
+    const hung = claude(ConfigProvider.fromEnvRecord({PATH: hangingClaude.path, CLAUDE_CONFIG_DIR: configDir}))
     expect(await hung.login({signal})).toEqual(notLoggedIn)
-    hungClaude.release()
-    await expect(hung.models()).rejects.toThrow()
+    hangingClaude.hang()
+    const engineLife = new AbortController()
+    expect(await hung.login({signal: engineLife.signal})).toEqual(notLoggedIn)
+    const recheck = hung.models({signal})
+    engineLife.abort()
+    await expect(recheck).rejects.toThrow()
+    hangingClaude.release()
 
     const loggedIn = claude(
       ConfigProvider.fromEnvRecord({
@@ -103,14 +108,12 @@ describe('the claude login check', () => {
         ANTHROPIC_API_KEY: 'sk-ant-test-not-a-real-key',
       }),
     )
-    expect(await loggedIn.login({signal})).toEqual(notLoggedIn)
-    await loggedIn.models()
+    expect(await loggedIn.login({signal})).toEqual({loggedIn: true})
+    expect(await loggedIn.login({signal, refresh: true})).toEqual({loggedIn: true})
+    await loggedIn.models({signal})
     expect(await loggedIn.login({signal})).toEqual({loggedIn: true})
 
     const loggedOut = claude(ConfigProvider.fromEnvRecord({PATH: claudeOnPath.path, CLAUDE_CONFIG_DIR: configDir}))
-    expect(await loggedOut.login({signal})).toEqual({loggedIn: true})
-    expect(await loggedOut.login({signal, refresh: true})).toEqual({loggedIn: true})
-    await loggedOut.models()
     expect(await loggedOut.login({signal})).toEqual(notLoggedIn)
 
     const claudeInCwd = recordedClaudeOnPath()

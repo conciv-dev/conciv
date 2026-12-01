@@ -37,10 +37,14 @@ export function listOpencodeModelsInChild(binDir: string): Promise<unknown> {
   return runInChild(MODELS_IN_CHILD, [], {...process.env, PATH: `${binDir}${delimiter}${process.env.PATH ?? ''}`})
 }
 
-export function recordedClaudeOnPath(): {bin: string; path: string; started: () => boolean} {
+function nativeClaude(): string {
   const sdkEntry = createRequire(import.meta.url).resolve('@anthropic-ai/claude-agent-sdk')
   const nativePackage = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`
-  const native = join(dirname(createRequire(sdkEntry).resolve(nativePackage)), 'claude')
+  return join(dirname(createRequire(sdkEntry).resolve(nativePackage)), 'claude')
+}
+
+export function recordedClaudeOnPath(): {bin: string; path: string; started: () => boolean} {
+  const native = nativeClaude()
   const bin = tempDir('claude-on-path-')
   const startedFile = join(bin, 'started')
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\ntouch '${startedFile}'\nexec '${native}' "$@"\n`)
@@ -48,10 +52,19 @@ export function recordedClaudeOnPath(): {bin: string; path: string; started: () 
   return {bin, path: `${bin}${delimiter}${process.env.PATH ?? ''}`, started: () => existsSync(startedFile)}
 }
 
-export function hungClaudeOnPath(): {path: string; release: () => void} {
-  const bin = tempDir('hung-claude-on-path-')
+export function hangingClaudeOnPath(): {path: string; hang: () => void; release: () => void} {
+  const native = nativeClaude()
+  const bin = tempDir('hanging-claude-on-path-')
+  const hangFile = join(bin, 'hang')
   const releaseFile = join(bin, 'release')
-  writeFileSync(join(bin, 'claude'), `#!/bin/sh\nwhile [ ! -e '${releaseFile}' ]; do sleep 0.1; done\nexit 1\n`)
+  writeFileSync(
+    join(bin, 'claude'),
+    `#!/bin/sh\nif [ -e '${hangFile}' ]; then\n  while [ ! -e '${releaseFile}' ]; do sleep 0.1; done\n  exit 1\nfi\nexec '${native}' "$@"\n`,
+  )
   chmodSync(join(bin, 'claude'), 0o755)
-  return {path: `${bin}${delimiter}${process.env.PATH ?? ''}`, release: () => writeFileSync(releaseFile, '')}
+  return {
+    path: `${bin}${delimiter}${process.env.PATH ?? ''}`,
+    hang: () => writeFileSync(hangFile, ''),
+    release: () => writeFileSync(releaseFile, ''),
+  }
 }

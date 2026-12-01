@@ -52,11 +52,15 @@ async function claudeInstalled(env: ClaudeProbeEnv, cwd: string): Promise<boolea
   return onPath(env.PATH ?? '', CLAUDE_BIN, cwd)
 }
 
-async function probe(options: Options & {env: ClaudeProbeEnv}): Promise<SDKControlInitializeResponse> {
+async function probe(
+  options: Options & {env: ClaudeProbeEnv},
+  signal: AbortSignal,
+): Promise<SDKControlInitializeResponse> {
   if (!(await claudeInstalled(options.env, options.cwd ?? process.cwd()))) throw harnessErrors.CLAUDE_NOT_INSTALLED()
+  signal.throwIfAborted()
   const {query} = await loadClaudeAgentSdk()
   const input = makeInputQueue()
-  const abortController = followSignal(AbortSignal.timeout(PROBE_START_TIMEOUT_MS))
+  const abortController = followSignal(AbortSignal.any([signal, AbortSignal.timeout(PROBE_START_TIMEOUT_MS)]))
   const session = query({
     prompt: input.stream,
     options: {...options, pathToClaudeCodeExecutable: CLAUDE_BIN, abortController},
@@ -71,14 +75,12 @@ async function probe(options: Options & {env: ClaudeProbeEnv}): Promise<SDKContr
 
 export type ClaudeProbeEnv = Record<string, string | undefined>
 
-async function probeCommands(ctx: HarnessCommandsContext, env: ClaudeProbeEnv): Promise<SlashCommand[]> {
+async function probeCommands(ctx: HarnessCommandsContext, env: ClaudeProbeEnv): Promise<SDKControlInitializeResponse> {
   const options: Options & {env: ClaudeProbeEnv} = {cwd: ctx.cwd, env, permissionMode: 'acceptEdits'}
   if (ctx.mcpUrl) options.mcpServers = mcpServerConfig(ctx.mcpUrl, ctx.sessionId)
   const pluginDir = await claudePluginDir()
   if (pluginDir) options.plugins = [{type: 'local', path: pluginDir}]
-  const init = await probe(options)
-  rememberProbe(init)
-  return init.commands
+  return probe(options, AbortSignal.timeout(PROBE_START_TIMEOUT_MS))
 }
 
 const CURRENT_GROUP = 'Claude'
@@ -123,63 +125,11 @@ type ProbeState =
   | {type: 'checking'; probe: Promise<SDKControlInitializeResponse>}
   | {type: 'held'; init: SDKControlInitializeResponse; refresh?: Promise<SDKControlInitializeResponse>}
 
-const probeState: {current: ProbeState} = {current: {type: 'idle'}}
-
-function rememberProbe(init: SDKControlInitializeResponse): void {
-  if (probeState.current.type === 'idle' && toHarnessModels(init.models).length > 0) {
-    probeState.current = {type: 'held', init}
-  }
-}
-
 function followSignal(signal: AbortSignal): AbortController {
   const controller = new AbortController()
   if (signal.aborted) controller.abort(signal.reason)
   signal.addEventListener('abort', () => controller.abort(signal.reason), {once: true})
   return controller
-}
-
-function probeListed(env: ClaudeProbeEnv): Promise<SDKControlInitializeResponse> {
-  const before = probeState.current
-  return probe({cwd: process.cwd(), env})
-    .then((init) => {
-      listedModels(init.models)
-      return init
-    })
-    .then(
-      (init) => {
-        probeState.current = {type: 'held', init}
-        return init
-      },
-      (error: unknown) => {
-        probeState.current = before.type === 'held' ? {type: 'held', init: before.init} : {type: 'idle'}
-        throw error
-      },
-    )
-}
-
-type ProbeContext = {env: ClaudeProbeEnv}
-
-function startChecking({env}: ProbeContext): Promise<SDKControlInitializeResponse> {
-  const pending = probeListed(env)
-  probeState.current = {type: 'checking', probe: pending}
-  return pending
-}
-
-function refreshHeld(init: SDKControlInitializeResponse, env: ClaudeProbeEnv): void {
-  const refresh = probeListed(env)
-  probeState.current = {type: 'held', init, refresh}
-  refresh.catch(() => {})
-}
-
-function probed(context: ProbeContext): Promise<SDKControlInitializeResponse> {
-  const current = probeState.current
-  if (current.type === 'checking') return current.probe
-  if (current.type === 'held') return current.refresh ?? Promise.resolve(current.init)
-  return startChecking(context)
-}
-
-export function claudeSdkModels(context: ProbeContext): Promise<HarnessModel[]> {
-  return probed(context).then((init) => listedModels(init.models))
 }
 
 const NOT_LOGGED_IN = 'Claude Code is not logged in. Run `claude auth login` in a terminal.'
@@ -192,27 +142,81 @@ function readLogin(init: SDKControlInitializeResponse): HarnessLoginStatus {
   return isLoggedIn(init.account) ? {loggedIn: true} : {loggedIn: false, message: NOT_LOGGED_IN}
 }
 
-export async function claudeSdkLogin({
-  refresh,
-  ...context
-}: ProbeContext & {refresh: boolean}): Promise<HarnessLoginStatus> {
-  if (!(await claudeInstalled(context.env, process.cwd())))
-    return {loggedIn: false, message: harnessErrors.CLAUDE_NOT_INSTALLED.message}
-  const current = probeState.current
-  if (current.type !== 'held') return readLogin(await probed(context))
-  const login = readLogin(current.init)
-  if ((refresh || !login.loggedIn) && current.refresh === undefined) refreshHeld(current.init, context.env)
-  return login
+export type ClaudeProbe = {
+  models: (signal: AbortSignal) => Promise<HarnessModel[]>
+  login: (refresh: boolean, signal: AbortSignal) => Promise<HarnessLoginStatus>
+  commands: (ctx: HarnessCommandsContext) => Promise<HarnessCommand[]>
 }
 
-export async function claudeSdkCommands(
-  ctx: HarnessCommandsContext,
-  env: ClaudeProbeEnv,
-  commandsByCwd: Map<string, HarnessCommand[]>,
-): Promise<HarnessCommand[]> {
-  const cached = commandsByCwd.get(ctx.cwd)
-  if (cached) return cached
-  const commands = (await probeCommands(ctx, env)).map(toHarnessCommand)
-  commandsByCwd.set(ctx.cwd, commands)
-  return commands
+export function makeClaudeProbe(readEnv: () => ClaudeProbeEnv): ClaudeProbe {
+  const state: {current: ProbeState} = {current: {type: 'idle'}}
+  const commandsByCwd = new Map<string, HarnessCommand[]>()
+
+  function rememberProbe(init: SDKControlInitializeResponse): void {
+    if (state.current.type === 'idle' && toHarnessModels(init.models).length > 0) state.current = {type: 'held', init}
+  }
+
+  function probeListed(signal: AbortSignal): Promise<SDKControlInitializeResponse> {
+    const before = state.current
+    return probe({cwd: process.cwd(), env: readEnv()}, signal)
+      .then((init) => {
+        listedModels(init.models)
+        return init
+      })
+      .then(
+        (init) => {
+          state.current = {type: 'held', init}
+          return init
+        },
+        (error: unknown) => {
+          state.current = before.type === 'held' ? {type: 'held', init: before.init} : {type: 'idle'}
+          throw error
+        },
+      )
+  }
+
+  function startChecking(signal: AbortSignal): Promise<SDKControlInitializeResponse> {
+    const pending = probeListed(signal)
+    state.current = {type: 'checking', probe: pending}
+    return pending
+  }
+
+  function refreshHeld(init: SDKControlInitializeResponse, signal: AbortSignal): void {
+    const refresh = probeListed(signal)
+    state.current = {type: 'held', init, refresh}
+    refresh.catch(() => {})
+  }
+
+  function probed(signal: AbortSignal): Promise<SDKControlInitializeResponse> {
+    const current = state.current
+    if (current.type === 'checking') return current.probe
+    if (current.type === 'held') return current.refresh ?? Promise.resolve(current.init)
+    return startChecking(signal)
+  }
+
+  async function login(refresh: boolean, signal: AbortSignal): Promise<HarnessLoginStatus> {
+    if (!(await claudeInstalled(readEnv(), process.cwd())))
+      return {loggedIn: false, message: harnessErrors.CLAUDE_NOT_INSTALLED.message}
+    const current = state.current
+    if (current.type !== 'held') return readLogin(await probed(signal))
+    const status = readLogin(current.init)
+    if ((refresh || !status.loggedIn) && current.refresh === undefined) refreshHeld(current.init, signal)
+    return status
+  }
+
+  async function commands(ctx: HarnessCommandsContext): Promise<HarnessCommand[]> {
+    const cached = commandsByCwd.get(ctx.cwd)
+    if (cached) return cached
+    const init = await probeCommands(ctx, readEnv())
+    rememberProbe(init)
+    const listed = init.commands.map(toHarnessCommand)
+    commandsByCwd.set(ctx.cwd, listed)
+    return listed
+  }
+
+  return {
+    models: (signal) => probed(signal).then((init) => listedModels(init.models)),
+    login,
+    commands,
+  }
 }
