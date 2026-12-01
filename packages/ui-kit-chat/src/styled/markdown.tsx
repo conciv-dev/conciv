@@ -1,4 +1,5 @@
 import {createMemo, createResource, lazy, Suspense, useContext, type JSX} from 'solid-js'
+import {log} from 'evlog'
 import {loadDiagrams, PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
 
 export {
@@ -31,7 +32,10 @@ const MERMAID_FENCE = /^ {0,3}(?:`{3,}|~{3,})[ \t]*mermaid(?:\s|$)/im
 function preloadDiagrams(): Promise<boolean> {
   return loadDiagrams().then(
     () => true,
-    () => false,
+    (error: unknown) => {
+      log.error({action: 'markdown', message: 'the diagram renderer did not preload', error})
+      return false
+    },
   )
 }
 

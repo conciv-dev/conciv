@@ -16,15 +16,20 @@ function pageFonts(): {fontFamily?: string; fontFamilyMono?: string} {
 }
 
 async function drawChart(chart: string, id: string): Promise<Chart | null> {
+  const diagrams = await import('pele/lazy').catch((error: unknown) => {
+    console.error('the diagram renderer did not load', error)
+    return null
+  })
+  if (diagrams === null) return null
   try {
-    const diagrams = await import('pele/lazy')
     if (!(await diagrams.load(diagrams.detectType(chart)))) return null
     await document.fonts.ready
     const fonts = pageFonts()
     const wide = diagrams.render(chart, {...fonts, idPrefix: id})
     const narrow = diagrams.render(chart, {...fonts, idPrefix: `${id}narrow`, maxWidth: NARROW_WIDTH})
     return narrow.width >= wide.width ? {wide: wide.svg} : {wide: wide.svg, narrow: narrow.svg}
-  } catch {
+  } catch (error) {
+    if (!(error instanceof diagrams.PeleError)) console.error('a diagram could not be drawn', error)
     return null
   }
 }

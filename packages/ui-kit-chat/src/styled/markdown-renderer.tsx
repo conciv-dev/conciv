@@ -11,6 +11,7 @@ import {
   type JSX,
 } from 'solid-js'
 import {memoize, once} from 'es-toolkit'
+import {log} from 'evlog'
 import {createScheduled} from '@solid-primitives/scheduled'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
@@ -159,7 +160,8 @@ function createBackend(): HighlightBackend | null {
   if (typeof Worker === 'undefined') return null
   try {
     return createWorkerBackend(new Worker(new URL('./highlight-worker.js', import.meta.url), {type: 'module'}))
-  } catch {
+  } catch (error) {
+    log.error({action: 'markdown', message: 'the highlight worker did not start; code shows uncoloured', error})
     return null
   }
 }
@@ -209,8 +211,12 @@ function diagramFonts(source: HTMLElement | undefined): {fontFamily?: string; fo
 }
 
 async function drawDiagram(code: string, id: string, source: () => HTMLElement | undefined): Promise<DiagramState> {
+  const diagrams = await loadDiagrams().catch((error: unknown) => {
+    log.error({action: 'markdown', message: 'the diagram renderer did not load; diagrams show as source', error})
+    return null
+  })
+  if (diagrams === null) return {status: 'source'}
   try {
-    const diagrams = await loadDiagrams()
     const type = diagrams.detectType(code)
     if (type === null || !(await diagrams.load(type))) return {status: 'source'}
     await document.fonts.ready
@@ -218,7 +224,9 @@ async function drawDiagram(code: string, id: string, source: () => HTMLElement |
     const wide = diagrams.render(code, {...fonts, idPrefix: id})
     const narrow = diagrams.render(code, {...fonts, idPrefix: `${id}narrow`, maxWidth: NARROW_DIAGRAM_WIDTH})
     return {status: 'drawn', svg: narrow.width >= wide.width ? {wide: wide.svg} : {wide: wide.svg, narrow: narrow.svg}}
-  } catch {
+  } catch (error) {
+    if (!(error instanceof diagrams.PeleError))
+      log.error({action: 'markdown', message: 'a diagram could not be drawn; it shows as source', error})
     return {status: 'source'}
   }
 }
@@ -448,9 +456,12 @@ async function resolveFenceLanguage(language: string): Promise<FenceLanguage> {
   const byExtension = getFiletypeFromFileName(language)
   const lang = byExtension === 'text' ? language : byExtension
   try {
+    const {bundledLanguages} = await import('shiki/langs')
+    if (!Object.hasOwn(bundledLanguages, lang)) return PLAIN_FENCE
     const resolved = await getResolvedOrResolveLanguage(lang)
     return {lang, name: resolved.data.at(-1)?.displayName}
-  } catch {
+  } catch (error) {
+    log.error({action: 'markdown', message: 'a code block language did not load; it shows uncoloured', lang, error})
     return PLAIN_FENCE
   }
 }
