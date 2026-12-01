@@ -98,7 +98,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     forgetMount()
   }
 
-  function emitPanelCommand(name: PanelCommandName): void {
+  function callWidgetCommand(name: PanelCommandName): void {
     void widget
       ?.then((current) => current[name]())
       .catch((error: unknown) => {
@@ -107,15 +107,15 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   }
 
   function open(): void {
-    emitPanelCommand('open')
+    callWidgetCommand('open')
   }
 
   function close(): void {
-    emitPanelCommand('close')
+    callWidgetCommand('close')
   }
 
   function toggle(): void {
-    emitPanelCommand('toggle')
+    callWidgetCommand('toggle')
   }
 
   async function rebind(apiBase: string): Promise<void> {
