@@ -1,5 +1,8 @@
 import {splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
+import {useAgent} from './agent/define-agent.js'
+import {buttonAgent} from './machines/button/button.agent.js'
+import type {ButtonClickEvent} from './machines/button/button.types.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -49,10 +52,28 @@ const button = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type'])
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
+  const api = useAgent({
+    agent: buttonAgent,
+    props: {
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event: ButtonClickEvent) => {
+        const handler = local.onClick
+        if (typeof handler === 'function') {
+          return handler(event)
+        }
+        return handler?.[0](handler[1], event)
+      },
+    },
+  })
   return (
     <button
-      type={local.type ?? 'button'}
+      {...api().getRootProps()}
       class={button({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
     />
