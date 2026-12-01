@@ -11,6 +11,7 @@ import {
   type Platform,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
+import {createEventBusClient, panelPluginId, type PanelCommandEventMap} from '@conciv/types/event-bus'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
 
@@ -173,19 +174,17 @@ export function mountImpl(
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
   const state = {disposed: false}
+  const commands = createEventBusClient<PanelCommandEventMap>({pluginId: panelPluginId(instance), target: () => window})
   const rebind = async (apiBase: string): Promise<void> => {
     await interactive.promise
     if (state.disposed || servers) return
     const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
-    )
+    commands.emit('rebind', {apiBase, waitUntil: (promise) => work.push(promise)})
     await Promise.all(work)
   }
   const teardown = (): void => {
     state.disposed = true
+    commands.dispose()
     shadow.dispose()
     try {
       disposeApp()

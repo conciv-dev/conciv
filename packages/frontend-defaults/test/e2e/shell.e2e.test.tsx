@@ -6,6 +6,7 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
+import {createEventBusClient, panelPluginId, type PanelCommandEventMap} from '@conciv/types/event-bus'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {boardEngine} from '../utils/sample-engines.js'
 
@@ -319,7 +320,7 @@ describe('where the app opens', () => {
     )
     const asked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
-    await mountShell({
+    const instance = await mountShell({
       engine,
       rebinds: [second],
       engineToken: () => {
@@ -334,11 +335,12 @@ describe('where the app opens', () => {
     expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
 
     const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase: second.apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
-    )
+    const commands = createEventBusClient<PanelCommandEventMap>({
+      pluginId: panelPluginId(instance),
+      target: () => window,
+    })
+    commands.emit('rebind', {apiBase: second.apiBase, waitUntil: (promise) => work.push(promise)})
+    commands.dispose()
     const rebinding = Promise.all(work)
     expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
       'asked for a token',

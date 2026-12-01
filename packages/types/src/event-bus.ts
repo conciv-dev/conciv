@@ -2,6 +2,7 @@ export const DISPATCH_EVENT = 'conciv-dispatch-event'
 export const CONNECT_EVENT = 'conciv-connect'
 export const CONNECT_SUCCESS_EVENT = 'conciv-connect-success'
 export const GLOBAL_EVENT = 'conciv-global'
+const RELAY_STOPPED_EVENT = 'conciv-relay-stopped'
 
 export type EventBusTarget = () => EventTarget
 
@@ -56,12 +57,11 @@ export type EventBus = {
 
 export function createEventBus(options: EventBusOptions): EventBus {
   const target = options.target
-  let started = false
+  let role: 'off' | 'standby' | 'relay' = 'off'
 
   function redispatch(event: Event): void {
     const envelope = readEnvelope(event)
     if (!envelope) return
-    event.stopImmediatePropagation()
     target().dispatchEvent(new CustomEvent(envelope.type, {detail: envelope}))
     target().dispatchEvent(new CustomEvent(GLOBAL_EVENT, {detail: envelope}))
   }
@@ -70,18 +70,40 @@ export function createEventBus(options: EventBusOptions): EventBus {
     target().dispatchEvent(new CustomEvent(CONNECT_SUCCESS_EVENT))
   }
 
-  function start(): void {
-    if (started) return
-    started = true
+  function relayAnswers(): boolean {
+    const answer = {heard: false}
+    const hear = (): void => {
+      answer.heard = true
+    }
+    target().addEventListener(CONNECT_SUCCESS_EVENT, hear)
+    target().dispatchEvent(new CustomEvent(CONNECT_EVENT))
+    target().removeEventListener(CONNECT_SUCCESS_EVENT, hear)
+    return answer.heard
+  }
+
+  function claimRelay(): void {
+    if (role !== 'standby' || relayAnswers()) return
+    role = 'relay'
+    target().removeEventListener(RELAY_STOPPED_EVENT, claimRelay)
     target().addEventListener(DISPATCH_EVENT, redispatch)
     target().addEventListener(CONNECT_EVENT, acknowledgeConnect)
   }
 
+  function start(): void {
+    if (role !== 'off') return
+    role = 'standby'
+    target().addEventListener(RELAY_STOPPED_EVENT, claimRelay)
+    claimRelay()
+  }
+
   function stop(): void {
-    if (!started) return
-    started = false
+    const relayed = role === 'relay'
+    role = 'off'
+    target().removeEventListener(RELAY_STOPPED_EVENT, claimRelay)
+    if (!relayed) return
     target().removeEventListener(DISPATCH_EVENT, redispatch)
     target().removeEventListener(CONNECT_EVENT, acknowledgeConnect)
+    target().dispatchEvent(new CustomEvent(RELAY_STOPPED_EVENT))
   }
 
   return {start, stop}
@@ -253,6 +275,7 @@ export type PanelCommandEventMap = {
   open: undefined
   close: undefined
   toggle: undefined
+  rebind: {apiBase: string; waitUntil: (work: Promise<unknown>) => void}
 }
 
 export const CONNECTION_CHANGED_EVENT = 'conciv:connection-changed'

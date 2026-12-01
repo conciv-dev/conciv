@@ -31,6 +31,7 @@ const native = Effect.runSync(
     instance: () => handle.instance(),
     open: () => handle.open(),
     close: () => handle.close(),
+    rebind: (apiBase) => handle.rebind(apiBase),
   }).pipe(Scope.provide(scope)),
 )
 

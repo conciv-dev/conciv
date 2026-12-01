@@ -1,6 +1,5 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   makeEngineRpcClient,
@@ -11,6 +10,7 @@ import {
 } from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {createEventBusClient, panelPluginId, type PanelCommandEventMap} from '@conciv/types/event-bus'
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
@@ -45,12 +45,6 @@ export type Platform = {
   onInteractive?: () => void
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
-}
-
-declare global {
-  interface WindowEventMap {
-    'conciv:rebind': CustomEvent<{apiBase?: string; waitUntil?: (work: Promise<unknown>) => void} | undefined>
-  }
 }
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
@@ -181,8 +175,13 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     connectionGeneration,
     login,
   })
-  makeEventListener(window, 'conciv:rebind', (event) => {
-    const asked = event.detail?.apiBase
+  const commands = createEventBusClient<PanelCommandEventMap>({
+    pluginId: panelPluginId(platform.instance),
+    target: () => window,
+  })
+  onCleanup(commands.dispose)
+  const stopRebind = commands.on('rebind', ({payload}) => {
+    const asked = payload.apiBase
     if (typeof asked !== 'string' || asked === '') return
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
@@ -197,7 +196,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const trusted = login.requestTrust().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
     })
-    event.detail?.waitUntil?.(trusted)
+    payload.waitUntil(trusted)
     const followed = router
       .navigate({
         to: '/',
@@ -211,8 +210,9 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
           error,
         })
       })
-    event.detail?.waitUntil?.(followed)
+    payload.waitUntil(followed)
   })
+  onCleanup(stopRebind)
   return renderRouter(router, [])
 }
 

@@ -45,6 +45,7 @@ export type NativePanel = {
   readonly instance: () => string | undefined
   readonly open: () => void
   readonly close: () => void
+  readonly rebind: (apiBase: string) => Promise<void>
 }
 
 const installTransport = Effect.acquireRelease(
@@ -77,10 +78,11 @@ const listenPanelToggled = (listener: (event: WindowEventMap[typeof PANEL_TOGGLE
     () => Effect.sync(() => window.removeEventListener(PANEL_TOGGLED_EVENT, listener)),
   )
 
-function followSignal(panel: NativePanel, signal: IosBridgeMachine.NativeSignal): void {
-  if (signal.type === 'open') return panel.open()
-  if (signal.type === 'close') return panel.close()
-  window.dispatchEvent(new CustomEvent('conciv:rebind', {detail: {apiBase: signal.apiBase}}))
+function rebindTo(panel: NativePanel, apiBase: string): Effect.Effect<void> {
+  return Effect.tryPromise(() => panel.rebind(apiBase)).pipe(
+    Effect.catch((error) => Effect.logError('the widget could not rebind to the api base the app handed over', error)),
+    Effect.annotateLogs({plugin: 'ios', part: 'client'}),
+  )
 }
 
 function IncompatibleBridgeAlert(props: {view: BridgeView}): JSX.Element {
@@ -127,7 +129,13 @@ const startNativeService = Effect.fn('ios.native.start')(function* (panel: Nativ
   )
   yield* FiberSet.run(
     followers,
-    Stream.runForEach(client.signals, (signal) => Effect.sync(() => followSignal(panel, signal))),
+    Stream.runForEach(client.signals, (signal) =>
+      Effect.sync(() => {
+        if (signal.type === 'open') return panel.open()
+        if (signal.type === 'close') return panel.close()
+        run(rebindTo(panel, signal.apiBase))
+      }),
+    ),
   )
   yield* listenPanelToggled((event) => {
     const detail = event.detail
