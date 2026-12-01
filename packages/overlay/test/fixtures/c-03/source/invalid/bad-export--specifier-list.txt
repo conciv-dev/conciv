@@ -1,3 +1,0 @@
-import type {Overlay} from '@internal/overlay'
-
-export {overlay}

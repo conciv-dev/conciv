@@ -939,6 +939,9 @@
       "packages/reference": {
         "ignoreDependencies": ["@conciv/*"]
       },
+      "packages/overlay": {
+        "ignoreDependencies": ["oxc-parser", "parse5"]
+      },
       "packages/overlay-runtime": {
         "ignoreDependencies": ["@internal/overlay"]
       },

@@ -11,10 +11,8 @@
     "directory": "packages/overlay"
   },
   "type": "module",
-  "sideEffects": false,
   "exports": {
-    ".": "./src/overlay.ts",
-    "./compile": "./src/compile-entry.ts"
+    ".": "./src/overlay.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
@@ -35,6 +33,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 13
+    "testBudget": 5
   }
 }
