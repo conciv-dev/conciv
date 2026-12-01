@@ -1,5 +1,16 @@
-import {createContext, createSignal, onCleanup, Show, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {
+  createContext,
+  createSignal,
+  mergeProps,
+  onCleanup,
+  Show,
+  splitProps,
+  useContext,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
+import {useButtonAgent} from '@conciv/ui-kit-system/agent'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useThread} from '../../store/chat-context.js'
 import {useMessage} from '../message/message-context.js'
@@ -179,16 +190,36 @@ function Copy(props: CopyProps): JSX.Element {
   })
   return (
     <CopyStatusContext.Provider value={clipboard.status}>
-      <Primitive.button
-        type="button"
-        aria-label="Copy"
-        data-copied={clipboard.copied() ? '' : undefined}
-        data-copy-failed={clipboard.failed() ? '' : undefined}
-        onClick={clipboard.copy}
-        {...rest}
-      />
+      <Show
+        when={rest.as === undefined && rest.render === undefined}
+        fallback={
+          <Primitive.button
+            type="button"
+            aria-label="Copy"
+            data-copied={clipboard.copied() ? '' : undefined}
+            data-copy-failed={clipboard.failed() ? '' : undefined}
+            onClick={clipboard.copy}
+            {...rest}
+          />
+        }
+      >
+        <CopyButtonElement
+          aria-label="Copy"
+          data-copied={clipboard.copied() ? '' : undefined}
+          data-copy-failed={clipboard.failed() ? '' : undefined}
+          copy={clipboard.copy}
+          {...rest}
+        />
+      </Show>
     </CopyStatusContext.Provider>
   )
+}
+
+function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {copy: () => void}): JSX.Element {
+  const [local, machine, rest] = splitProps(props, ['copy'], ['id', 'type', 'disabled', 'onClick'])
+  const buttonProps = mergeProps({onClick: () => local.copy()}, machine)
+  const buttonMachine = useButtonAgent({props: buttonProps})
+  return <button {...buttonMachine.api().getRootProps()} {...rest} />
 }
 
 export const ActionBar = Object.assign(Root, {

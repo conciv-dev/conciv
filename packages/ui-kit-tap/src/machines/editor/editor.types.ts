@@ -39,4 +39,4 @@ interface EditorApi {
   getRootProps: () => Record<string, string>
 }
 
-export type {EditorApi, EditorEvent, EditorProps, EditorSchema, EditorService, ValueChangeDetails}
+export type {EditorApi, EditorEvent, EditorProps, EditorSchema, EditorService}

@@ -7,7 +7,6 @@ import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
-import type {ValueChangeDetails} from './machines/editor/editor.types.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
@@ -200,10 +199,9 @@ export function RichTextField(props: {
   const menu = createTriggerMenu()
   const editorMachine = useEditorAgent({
     props: {
-      get value() {
+      get defaultValue() {
         return props.value
       },
-      onValueChange: (details: ValueChangeDetails) => props.onValueChange(details.value),
       getEditor: () => editorInstance,
     },
   })
@@ -248,7 +246,9 @@ export function RichTextField(props: {
         },
       },
       onUpdate: ({editor: instance}) => {
-        editorMachine.api().typed(projectDocument(instance.state.doc))
+        const text = projectDocument(instance.state.doc)
+        props.onValueChange(text)
+        editorMachine.api().typed(text)
       },
       onSelectionUpdate: ({editor: instance}) => {
         const handler = props.onSelectionChange

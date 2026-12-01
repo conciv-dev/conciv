@@ -5,7 +5,6 @@ import {anatomy} from './editor.anatomy.js'
 import {connect} from './editor.connect.js'
 import {machine} from './editor.machine.js'
 import {props as editorProps} from './editor.props.js'
-import type {ValueChangeDetails} from './editor.types.js'
 
 const editorAgent = defineAgent({
   name: 'editor',
@@ -17,8 +16,7 @@ const editorAgent = defineAgent({
 })
 
 type EditorAgentProps = {
-  readonly value?: string | undefined
-  readonly onValueChange?: ((details: ValueChangeDetails) => void) | undefined
+  readonly defaultValue?: string | undefined
   readonly getEditor: () => Editor | undefined
 }
 
