@@ -8,8 +8,7 @@ import type {SequenceControls} from '@/lib/use-timed-sequence'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
 
-export const FRAME_BUTTON =
-  'text-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground dark:hover:bg-fd-accent dark:hover:text-fd-accent-foreground'
+export const FRAME_BUTTON = 'text-muted-foreground hover:bg-brand-soft hover:text-primary'
 
 type DemoFrameProps = {
   readonly title: string
