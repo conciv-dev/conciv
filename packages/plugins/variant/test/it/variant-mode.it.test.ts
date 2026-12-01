@@ -19,7 +19,7 @@ import variant, {DOCTRINE, defineVariantPlugin} from '../../src/variant.js'
 import {VARIANT_TOOL_ALLOWLIST} from '../../src/tool-allowlist.js'
 
 describe('the Variant tool set is an allowlist', () => {
-  test('offers exactly the seven allowed tools whatever namespace the others sit in', async ({createEngine}) => {
+  test('offers exactly the eight allowed tools whatever namespace the others sit in', async ({createEngine}) => {
     const engine = await openSession(createEngine, await makeWorkspace(), [
       pageStandIn,
       recorderLike,

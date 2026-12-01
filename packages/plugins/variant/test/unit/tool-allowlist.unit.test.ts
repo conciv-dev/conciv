@@ -20,7 +20,7 @@ test.for<[string, string, boolean]>([
   expect(isAllowedInVariantMode(id)).toBe(expected)
 })
 
-test('the allowlist is the seven tools the contract names', () => {
+test('the allowlist is the eight tools the contract names', () => {
   expect([...VARIANT_TOOL_ALLOWLIST].toSorted()).toEqual([
     'discover_tools',
     'execute_typescript',
@@ -29,5 +29,6 @@ test('the allowlist is the seven tools the contract names', () => {
     'skill',
     'spec_context',
     'spec_record',
+    'wait_jobs',
   ])
 })

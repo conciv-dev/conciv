@@ -30,7 +30,8 @@ browser part is `src/plugin-experimental.tsx` (no UI yet: the panel is M-04 scop
   gives the registries back. The `variant` rpc is registered at load whatever the mode; outside Variant mode the
   transforms do nothing and the `context` hook returns.
 - In Variant mode the tool set is an allowlist (`src/tool-allowlist.ts`): exactly `discover_tools`,
-  `execute_typescript`, `overlay_preview`, `page_query`, `skill`, `spec_context` and `spec_record`. The plugin:
+  `execute_typescript`, `overlay_preview`, `page_query`, `skill`, `spec_context`, `spec_record` and `wait_jobs` (code
+  mode's continuation tool). The plugin:
   - removes every other tool from the tool registry, whatever its namespace or permission, and the skill `page`,
     through `tool.transform` and `skill.transform`, then adds `overlay_preview` and `page_query`. Removing them from
     the registry takes them out of the code-mode catalogue and out of reach of a call, whether or not a tab is open:
@@ -46,7 +47,8 @@ browser part is `src/plugin-experimental.tsx` (no UI yet: the panel is M-04 scop
   package's `page_query` takes its name, as I-10 names it. Everything else the page plugin registers is gone.
 - The tool list a Variant session offers, with the page plugin and the napl plugin loaded (pinned in
   `test/it/variant-session.it.test.ts`; the real page plugin with a tab open gives the same list):
-  `discover_tools`, `execute_typescript`, `overlay_preview`, `page_query`, `skill`, `spec_context`, `spec_record`. No
+  `discover_tools`, `execute_typescript`, `overlay_preview`, `page_query`, `skill`, `spec_context`, `spec_record`,
+  `wait_jobs`. No
   tool name contains `keep`.
 - `overlay_preview` reads `src/overlay.ts` and calls `compileOverlaySource` (`@internal/overlay/compile`). It returns
   `{ok: true, overlayHash, a11yWarnings, sensitiveWarnings}` or `{ok: false, errors: [{path, message}]}` with the

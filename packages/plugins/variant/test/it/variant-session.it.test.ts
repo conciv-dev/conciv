@@ -12,7 +12,7 @@ describe('a session in a Variant workspace', () => {
     const system = request.system.join('\n')
     const offered = request.tools.map((tool) => tool.name).toSorted()
 
-    expect(offered).toEqual(['discover_tools', 'execute_typescript', 'skill', ...FOUR_TOOLS].toSorted())
+    expect(offered).toEqual(['discover_tools', 'execute_typescript', 'skill', 'wait_jobs', ...FOUR_TOOLS].toSorted())
     expect(offered.some((name) => name.includes('keep'))).toBe(false)
     expect(system).toContain(DOCTRINE)
     expect(system).toContain(`# Variant doctrine ${DOCTRINE_VERSION}`)
