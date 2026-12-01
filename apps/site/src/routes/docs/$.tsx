@@ -1,6 +1,7 @@
 import {createFileRoute, notFound} from '@tanstack/react-router'
 import {createServerFn} from '@tanstack/react-start'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
+import {getBreadcrumbItems, type BreadcrumbItem} from 'fumadocs-core/breadcrumb'
 import {useFumadocsLoader} from 'fumadocs-core/source/client'
 import {Suspense} from 'react'
 import browserCollections from 'collections/browser'
@@ -10,18 +11,10 @@ import {gitConfig} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
-import {
-  DocsDrawerTrigger,
-  DocsHeaderNav,
-  docsDrawerLinks,
-  DocsHeaderActions,
-  docsSlots,
-} from '@/components/docs-header-nav'
-import {DocsPageActions, DocsPageActionsRow} from '@/components/docs-page-actions'
+import {DocsHeaderActions, DocsHeaderNav, docsMenuLinks} from '@/components/docs-header-nav'
+import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
-import {TOC, TOCPopover} from '@/components/fumadocs/layouts/notebook/page/slots/toc'
-import {TOCProvider} from '@/components/fumadocs/toc'
 
 export const Route = createFileRoute('/docs/$')({
   component: Page,
@@ -41,15 +34,23 @@ const serverLoader = createServerFn({
   .handler(async ({data: slugs}) => {
     const page = source.getPage(slugs)
     if (!page) throw notFound()
+    const tree = source.getPageTree()
 
     return {
       path: page.path,
       markdownUrl: slugsToMarkdownPath(page.slugs).url,
       title: page.data.title,
       description: page.data.description,
-      pageTree: await source.serializePageTree(source.getPageTree()),
+      breadcrumb: getBreadcrumbItems(page.url, tree, {includePage: page.slugs.length > 0}).flatMap(readCrumb),
+      pageTree: await source.serializePageTree(tree),
     }
   })
+
+function readCrumb({name, url}: BreadcrumbItem): {name: string; url: string}[] {
+  if (url === undefined) return []
+  if (typeof name !== 'string') throw new Error(`The docs breadcrumb item at ${url} has a name that is not text`)
+  return [{name, url}]
+}
 
 const clientLoader = browserCollections.docs.createClientLoader({
   component(
@@ -67,24 +68,26 @@ const clientLoader = browserCollections.docs.createClientLoader({
     return (
       <DocsPage
         toc={toc}
-        slots={{toc: {provider: TOCProvider, main: TOC, popover: TOCPopover}}}
         className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
+          style: 'clerk',
           single: true,
+          container: {className: 'pt-8'},
           footer: (
             <DocsPageActions
               markdownUrl={markdownUrl}
               githubUrl={githubUrl}
-              className={toc.length === 0 ? 'border-t-0' : undefined}
+              className={toc.length === 0 ? undefined : 'border-t pt-4'}
             />
           ),
         }}
+        tableOfContentPopover={{style: 'clerk'}}
       >
         <DocsTitle className="od-display text-5xl leading-tight font-extrabold max-sm:text-4xl">
           {frontmatter.title}
         </DocsTitle>
         <DocsDescription className="mb-2 text-xl max-sm:mb-4 max-sm:text-lg">{frontmatter.description}</DocsDescription>
-        <DocsPageActionsRow markdownUrl={markdownUrl} githubUrl={githubUrl} />
+        <DocsPageActions markdownUrl={markdownUrl} githubUrl={githubUrl} className="border-b pb-6 xl:hidden" />
         <DocsBody>
           <MDX components={useMDXComponents()} />
         </DocsBody>
@@ -99,20 +102,10 @@ function Page() {
   return (
     <DocsLayout
       {...base}
-      nav={{
-        ...base.nav,
-        mode: 'top',
-        children: (
-          <>
-            <DocsDrawerTrigger />
-            <DocsHeaderNav />
-          </>
-        ),
-      }}
-      links={docsDrawerLinks()}
-      themeSwitch={{component: <DocsHeaderActions />}}
-      slots={docsSlots}
-      sidebar={{components: {Separator: DocsSidebarSeparator}}}
+      nav={{...base.nav, mode: 'top', children: <DocsHeaderNav />}}
+      links={docsMenuLinks}
+      slots={{themeSwitch: DocsHeaderActions}}
+      sidebar={{collapsible: false, className: 'md:border-e', components: {Separator: DocsSidebarSeparator}}}
       tree={pageTree}
     >
       <Suspense>{clientLoader.useContent(path, {markdownUrl, path})}</Suspense>

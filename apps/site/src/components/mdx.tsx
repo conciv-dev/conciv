@@ -5,9 +5,7 @@ import {Step, Steps} from 'fumadocs-ui/components/steps'
 import {TypeTable} from 'fumadocs-ui/components/type-table'
 import {Accordion, Accordions} from 'fumadocs-ui/components/accordion'
 import {ImageZoom} from 'fumadocs-ui/components/image-zoom'
-import {Callout} from './fumadocs/callout'
-import {Tab, Tabs} from './fumadocs/tabs'
-import {CodeBlockTab, CodeBlockTabs, CodeBlockTabsList, CodeBlockTabsTrigger} from './fumadocs/codeblock'
+import {Tab, Tabs} from 'fumadocs-ui/components/tabs'
 import {CodeBlockPre, PopupContent, PopupTrigger} from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
@@ -47,11 +45,6 @@ function getMDXComponents(components?: MDXComponents) {
     td: DocsTableCell,
     a: DocsLink,
     code: DocsCode,
-    CodeBlockTabs,
-    CodeBlockTabsList,
-    CodeBlockTabsTrigger,
-    CodeBlockTab,
-    Callout,
     Step,
     Steps,
     TypeTable,
