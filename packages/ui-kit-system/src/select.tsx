@@ -29,11 +29,6 @@ const agent = defineAgent({
   fieldIds: (ids) => ({label: ids.label, hiddenSelect: ids.control}),
 })
 
-const machineKeys = select.props.filter(
-  (key): key is Exclude<(typeof select.props)[number], 'dir' | 'getRootNode' | 'onValueChange' | 'onOpenChange'> =>
-    key !== 'dir' && key !== 'getRootNode' && key !== 'onValueChange' && key !== 'onOpenChange',
-)
-
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,
   {
@@ -42,15 +37,15 @@ type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   }
 >
 
-function Root<Item extends CollectionItem>(props: RootProps<Item>) {
-  const [changes, machine, rest] = splitProps(props, ['onValueChange', 'onOpenChange'], machineKeys)
+function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, select.props)
   const machineProps = mergeProps(machine, {
     get positioning(): select.PositioningOptions {
       return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...machine.positioning}
     },
   })
-  const api = useAgent({agent, changes, props: machineProps})
-  return <Ark.RootProvider value={api} {...rest} />
+  const selectAgent = useAgent({agent, props: machineProps})
+  return <Ark.RootProvider value={selectAgent.api} {...rest} />
 }
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')

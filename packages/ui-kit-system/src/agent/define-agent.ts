@@ -5,16 +5,24 @@ import {
   createUniqueId,
   on,
   onCleanup,
+  splitProps,
   untrack,
   type Accessor,
 } from 'solid-js'
 import {mergeProps, normalizeProps, useMachine} from '@zag-js/solid'
-import {createScope, type Machine, type MachineSchema, type Service} from '@zag-js/core'
+import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {useLocaleContext} from '@ark-ui/solid/locale'
 import {useAgentContext} from './agent-context.js'
-import {createHeldState, selectHeldValue, transitionHeld, type HeldEffect, type HeldEvent} from './held-machine.js'
+import {
+  createHeldState,
+  selectHeldValue,
+  transitionHeld,
+  type HeldDetails,
+  type HeldEffect,
+  type HeldEvent,
+} from './held-machine.js'
 import {resolveSource, type ChangeSource} from './modality.js'
 import type {AgentDefinition, AgentInstance, Part} from './registry-machine.js'
 
@@ -25,76 +33,104 @@ type MethodName<Api> = {
 
 type ChangeDetails = {reason: string; source: ChangeSource; cancel(): void}
 
+type ChangeCallback = {call(details: object, change?: ChangeDetails): void}['call']
+
+type CallbackName = `on${string}`
+
+type PropKey<Schema extends MachineSchema> = keyof Schema['props'] & string
+
+type AgentProps<Props> = {
+  readonly [Key in keyof Props]?: Key extends CallbackName
+    ? ChangeCallback | undefined
+    : Key extends 'dir' | 'getRootNode'
+      ? unknown
+      : Props[Key]
+} & {
+  readonly [name: CallbackName]: ChangeCallback | undefined
+  readonly id?: string | undefined
+  readonly dir?: unknown
+  readonly getRootNode?: unknown
+}
+
 type FieldIds = {label: string | undefined; control: string | undefined}
 
-type Agent<Schema extends MachineSchema, Api> = AgentDefinition & {
+type FieldFlag = 'disabled' | 'readOnly' | 'invalid' | 'required'
+
+type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition & {
   name: string
   machine: Machine<Schema>
   connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
   actions: readonly MethodName<Api>[]
-  props: readonly PropertyKey[]
+  props: readonly PropKey<Schema>[]
+  commit?: Extract<PropKey<Schema>, CallbackName>
   fieldIds?: (ids: FieldIds) => Record<string, string | undefined>
 }
 
 type Stamp = {callId: string | undefined}
 
+type EventFields = {readonly [key: string]: unknown}
+
+type StampedEvent = EventFields & {readonly previousEvent?: EventFields | undefined}
+
+type ZagDetails = {readonly [key: string]: unknown}
+
 const defaultControlled: readonly string[] = ['open', 'value', 'checked']
 
-const fieldFlags: readonly string[] = ['disabled', 'readOnly', 'invalid', 'required']
+const fieldFlags: readonly FieldFlag[] = ['disabled', 'readOnly', 'invalid', 'required']
 
 const focusMoves = /^(focus[A-Z]|setInitialFocus$|setFinalFocus$|trapFocus$|restoreFocus|moveFocus)/
 
 const capitalize = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+const changeName = (key: string): CallbackName => `on${capitalize(key)}Change`
 
-function readStamp(event: unknown): Stamp | undefined {
-  if (!isRecord(event)) {
-    return undefined
-  }
-  const origin = isRecord(event.previousEvent) ? event.previousEvent : event
+function readStamp(event: StampedEvent): Stamp | undefined {
+  const origin = event.previousEvent ?? event
   if (origin.src !== 'agent') {
     return undefined
   }
   return {callId: typeof origin.callId === 'string' ? origin.callId : undefined}
 }
 
-function skipFocus<Implementations extends object>(implementations: Implementations | undefined) {
-  if (!implementations) {
-    return implementations
-  }
-  return new Proxy(implementations, {
-    get(target, key) {
-      const implementation: unknown = Reflect.get(target, key)
-      if (typeof key !== 'string' || typeof implementation !== 'function' || !focusMoves.test(key)) {
-        return implementation
-      }
-      return (params: {event: unknown}) =>
-        readStamp(params.event) ? undefined : Reflect.apply(implementation, undefined, [params])
-    },
-  })
+function withoutFocus<EventParams extends {event: StampedEvent}, Result>(implementations: {
+  readonly [name: string]: (params: EventParams) => Result
+}) {
+  return Object.fromEntries(
+    Object.entries(implementations)
+      .filter(([name]) => focusMoves.test(name))
+      .map(([name, implementation]) => [
+        name,
+        (params: EventParams) => (readStamp(params.event) ? undefined : implementation(params)),
+      ]),
+  )
 }
 
-function defineAgent<Schema extends MachineSchema, Api>(definition: Agent<Schema, Api>): Agent<Schema, Api> {
+function skipFocus<Schema extends MachineSchema>(
+  implementations: NonNullable<Machine<Schema>['implementations']>,
+): NonNullable<Machine<Schema>['implementations']> {
+  const {actions, effects} = implementations
+  return {
+    ...implementations,
+    actions: actions && {...actions, ...withoutFocus<Params<Schema>, void>(actions)},
+    effects: effects && {...effects, ...withoutFocus<Params<Schema>, void | VoidFunction>(effects)},
+  }
+}
+
+function defineAgent<Schema extends MachineSchema, Api extends object>(
+  definition: Agent<Schema, Api>,
+): Agent<Schema, Api> {
   const implementations = definition.machine.implementations
   const machine: Machine<Schema> = implementations
-    ? {
-        ...definition.machine,
-        implementations: {
-          ...implementations,
-          actions: skipFocus(implementations.actions),
-          effects: skipFocus(implementations.effects),
-        },
-      }
+    ? {...definition.machine, implementations: skipFocus(implementations)}
     : definition.machine
   return {...definition, machine}
 }
 
 function readParts({name, id, root}: {name: string; id: string; root: ParentNode}): Part[] {
   const rootId = `${name}:${id}`
-  return Array.from(root.querySelectorAll(`[data-scope="${name}"][id]`))
+  const escaped = CSS.escape(rootId)
+  return Array.from(root.querySelectorAll(`[id="${escaped}"], [id^="${escaped}:"]`))
     .filter((el): el is HTMLElement => el instanceof HTMLElement)
-    .filter((el) => el.id === rootId || el.id.startsWith(`${rootId}:`))
     .map((el) => {
       const key = el.getAttribute('data-value')
       return key === null
@@ -103,41 +139,53 @@ function readParts({name, id, root}: {name: string; id: string; root: ParentNode
     })
 }
 
-function useAgent<Schema extends MachineSchema, Api>({
+function useAgent<Schema extends MachineSchema, Api extends object>({
   agent,
   props,
-  changes,
 }: {
   agent: Agent<Schema, Api>
-  props: Partial<Schema['props']>
-  changes?: object
-}): Accessor<Api> {
+  props: AgentProps<Schema['props']>
+}): {api: Accessor<Api>; service: Service<Schema>} {
   const locale = useLocaleContext()
   const environment = useEnvironmentContext()
   const field = useFieldContext()
   const context = useAgentContext()
-  const read = (key: string): unknown => Reflect.get(props, key)
-  const has = (key: string) => agent.props.includes(key)
-  const ownId = untrack(() => read('id'))
+  const propKey = (name: string) => agent.props.find((key) => key === name)
+  const has = (name: string) => propKey(name) !== undefined
+  const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
-  const keys = (agent.controlled ?? defaultControlled).filter(has)
-  const defaults: unknown = agent.machine.props?.({
+  const keys = (agent.controlled ?? defaultControlled).flatMap((name) => agent.props.filter((key) => key === name))
+  const defaults = agent.machine.props?.({
     props: {},
     scope: createScope({getRootNode: () => environment().getDocument()}),
   })
-  const fallback = (key: string): unknown =>
-    isRecord(defaults) ? (defaults[`default${capitalize(key)}`] ?? defaults[key]) : undefined
-  const initial = (key: string) =>
-    untrack(() => read(key) ?? read(`default${capitalize(key)}`)) ?? fallback(key) ?? false
+  const readDefault = (key: string) => {
+    const name = propKey(`default${capitalize(key)}`)
+    return name === undefined ? undefined : props[name]
+  }
+  const fallback = (key: PropKey<Schema>) => {
+    const name = propKey(`default${capitalize(key)}`)
+    return (name === undefined ? undefined : defaults?.[name]) ?? defaults?.[key]
+  }
+  const initial = (name: string) => {
+    const key = propKey(name)
+    return key === undefined ? false : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key) ?? false)
+  }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
+  const [, machineView] = splitProps(props, [
+    'dir',
+    'getRootNode',
+    'id',
+    ...keys.flatMap((key) => agent.props.filter((name) => name === changeName(key))),
+  ])
 
-  function dispatch(event: HeldEvent) {
+  function dispatch(event: HeldEvent, zagDetails: ZagDetails = {}) {
     const {state, effects} = transitionHeld(untrack(held), event)
     setHeld(state)
-    effects.forEach(run)
+    effects.forEach((effect) => run(effect, zagDetails))
   }
 
-  function run(effect: HeldEffect) {
+  function run(effect: HeldEffect, zagDetails: ZagDetails) {
     if (effect.type === 'report') {
       context?.registry.report({
         id,
@@ -152,12 +200,11 @@ function useAgent<Schema extends MachineSchema, Api>({
       dispatch({type: 'propChanged', key: effect.key, value: effect.value})
       return
     }
-    callApp(effect)
+    callApp({key: effect.key, details: effect.details, zagDetails})
   }
 
-  function callApp({key, zagDetails, details}: Extract<HeldEffect, {type: 'callApp'}>) {
-    const name = `on${capitalize(key)}Change`
-    const callback: unknown = changes ? Reflect.get(changes, name) : read(name)
+  function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: ZagDetails}) {
+    const callback = props[changeName(key)]
     const state = {canceled: false}
     const cancel = () => {
       if (state.canceled) {
@@ -167,15 +214,13 @@ function useAgent<Schema extends MachineSchema, Api>({
       dispatch({type: 'canceled', key})
       context?.registry.cancel({id, key, source: details.source})
     }
-    if (typeof callback === 'function') {
-      Reflect.apply(callback, undefined, [zagDetails, {reason: details.reason, source: details.source, cancel}])
-    }
+    callback?.(zagDetails, {reason: details.reason, source: details.source, cancel})
     if (!state.canceled) {
       dispatch({type: 'settled', key})
     }
   }
 
-  function requested(key: string, zagDetails: object) {
+  function requested(key: PropKey<Schema>, zagDetails: ZagDetails) {
     const event = service.event.current()
     const stamp = readStamp(event)
     const reason = typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative'
@@ -185,19 +230,20 @@ function useAgent<Schema extends MachineSchema, Api>({
       eventSource: sourceOf && (() => sourceOf()),
       cause: stamp ? 'agent' : undefined,
     })
-    const value: unknown = Reflect.get(zagDetails, key)
-    const controlled = read(key) !== undefined
+    const value = zagDetails[key]
+    const controlled = props[key] !== undefined
     dispatch(
       stamp?.callId === undefined
         ? {type: 'requested', key, value, zagDetails, reason, source, controlled}
         : {type: 'requested', key, value, zagDetails, reason, source, controlled, callId: stamp.callId},
+      zagDetails,
     )
   }
 
   for (const key of keys) {
     createRenderEffect(
       on(
-        () => read(key),
+        () => props[key],
         (value) => {
           if (value !== undefined) {
             dispatch({type: 'propChanged', key, value})
@@ -212,22 +258,24 @@ function useAgent<Schema extends MachineSchema, Api>({
     const fieldContext = field?.()
     const ids = fieldContext && agent.fieldIds?.({label: fieldContext.ids.label, control: fieldContext.ids.control})
     const flags = fieldContext
-      ? Object.fromEntries(fieldFlags.filter(has).map((flag) => [flag, Reflect.get(fieldContext, flag)]))
+      ? Object.fromEntries(fieldFlags.filter(has).map((flag) => [flag, fieldContext[flag]]))
       : {}
-    return {...(ids ? {ids} : {}), ...flags, dir: locale().dir, getRootNode: environment().getRootNode}
+    return {...(ids ? {ids} : {}), ...flags}
   })
 
-  const controlledProps = createMemo(() => ({
+  const ownProps = createMemo(() => ({
     id,
+    dir: locale().dir,
+    getRootNode: environment().getRootNode,
     ...Object.fromEntries(
       keys.flatMap((key) => [
         [key, selectHeldValue(held(), key)],
-        [`on${capitalize(key)}Change`, (details: object) => requested(key, details)],
+        [changeName(key), (details: ZagDetails) => requested(key, details)],
       ]),
     ),
   }))
 
-  const machineProps = createMemo(() => mergeProps(fieldProps, props, controlledProps))
+  const machineProps = createMemo(() => mergeProps(fieldProps, machineView, ownProps))
 
   const service = useMachine(agent.machine, machineProps)
 
@@ -253,15 +301,17 @@ function useAgent<Schema extends MachineSchema, Api>({
     id,
     name: agent.name,
     get: () => {
-      const current: unknown = api()
-      return Object.fromEntries(keys.map((key) => [key, isRecord(current) ? current[key] : undefined]))
+      const current = new Map(Object.entries(api()))
+      return Object.fromEntries(keys.map((key) => [key, current.get(key)]))
     },
-    api: ({callId}) => {
-      const current: unknown = agent.connect(agentService(callId), normalizeProps)
-      return isRecord(current) ? current : {}
-    },
+    api: ({callId}) => Object.fromEntries(Object.entries(agent.connect(agentService(callId), normalizeProps))),
     parts: () => readParts({name: agent.name, id, root: service.scope.getRootNode()}),
     options: () => ({}),
+  }
+
+  const commitName: CallbackName | undefined = agent.commit
+  if (commitName !== undefined) {
+    instance.commit = ({key, value}) => props[commitName]?.({[key]: value})
   }
 
   if (context) {
@@ -269,7 +319,7 @@ function useAgent<Schema extends MachineSchema, Api>({
     onCleanup(() => kept.unwatch())
   }
 
-  return api
+  return {api, service}
 }
 
 export {defineAgent, useAgent, type Agent, type ChangeDetails, type MethodName}
