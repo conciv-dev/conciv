@@ -210,7 +210,7 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
     >
       <target.Icon ref={iconRef} />
       <span>
-        <span className="@max-2xl:sr-only">Open in </span>
+        <span className="@max-xl:sr-only">Open in </span>
         {target.name}
       </span>
     </Button>
