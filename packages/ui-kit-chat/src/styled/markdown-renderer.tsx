@@ -13,7 +13,7 @@ import {
 import {memoize, once} from 'es-toolkit'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {ReactiveMap} from '@solid-primitives/map'
-import {EXTENSION_TO_FILE_FORMAT, getFiletypeFromFileName, getResolvedOrResolveLanguage} from '@conciv/solid-diffs'
+import {getFiletypeFromFileName, getResolvedOrResolveLanguage} from '@conciv/solid-diffs'
 import {
   Streamdown,
   type FenceView,
@@ -422,42 +422,37 @@ const codeBlockView = memoize((language: string): FenceView => (props) => (
   <RenderedFenceContent language={language} code={props.code} fallback={props.fallback} />
 ))
 
-function codeFileLanguage(language: string): string {
-  const known = highlightLanguage(language)
-  if (known !== undefined) return known
-  const byExtension = getFiletypeFromFileName(language)
-  if (byExtension !== 'text') return byExtension
-  return Object.values(EXTENSION_TO_FILE_FORMAT).includes(language) ? language : 'text'
-}
+type FenceLanguage = {lang: string; name?: string}
 
-async function resolvedLanguageName(language: string): Promise<string | undefined> {
-  if (language === 'text') return undefined
+const PLAIN_FENCE: FenceLanguage = {lang: 'text'}
+
+async function resolveFenceLanguage(language: string): Promise<FenceLanguage> {
+  const byExtension = getFiletypeFromFileName(language)
+  const lang = byExtension === 'text' ? language : byExtension
   try {
-    const resolved = await getResolvedOrResolveLanguage(language)
-    return resolved.data.at(-1)?.displayName
+    const resolved = await getResolvedOrResolveLanguage(lang)
+    return {lang, name: resolved.data.at(-1)?.displayName}
   } catch {
-    return undefined
+    return PLAIN_FENCE
   }
 }
 
 const MarkdownStreamingContext = createContext<() => boolean>(() => false)
 
-function knownLanguageName(language: string): string | undefined {
-  if (!language) return 'Text'
+function knownFenceLanguage(language: string): FenceLanguage | undefined {
+  if (!language) return {lang: 'text', name: 'Text'}
   const known = highlightLanguage(language)
-  return known === undefined ? undefined : LANGUAGE_NAMES[known]
+  return known === undefined ? undefined : {lang: known, name: LANGUAGE_NAMES[known]}
 }
 
 function FenceCard(props: {language: string; code: string}): JSX.Element {
   const streaming = useContext(MarkdownStreamingContext)
-  const fileLanguage = createMemo(() => codeFileLanguage(props.language))
-  const knownName = createMemo(() => knownLanguageName(props.language))
-  const [resolvedName] = createResource(
-    () => (knownName() === undefined ? fileLanguage() : undefined),
-    resolvedLanguageName,
-    {initialValue: undefined},
-  )
-  const title = () => knownName() ?? resolvedName.latest ?? props.language
+  const known = createMemo(() => knownFenceLanguage(props.language))
+  const [resolved] = createResource(() => (known() === undefined ? props.language : undefined), resolveFenceLanguage, {
+    initialValue: PLAIN_FENCE,
+  })
+  const language = () => known() ?? resolved.latest
+  const title = () => language().name ?? props.language
   const code = () => fenceCode(props.code)
   return (
     <CodeBlock label={title()} text={code()} maxHeight="log">
@@ -469,7 +464,7 @@ function FenceCard(props: {language: string; code: string}): JSX.Element {
       </CodeBlockHeader>
       <Show
         when={streaming()}
-        fallback={<CodeBlockContent file={{name: props.language || 'text', lang: fileLanguage(), contents: code()}} />}
+        fallback={<CodeBlockContent file={{name: props.language || 'text', lang: language().lang, contents: code()}} />}
       >
         <CodeBlockViewport>
           <StreamedCodeBody language={props.language} code={props.code} />

@@ -7,7 +7,7 @@ Part of [conciv](https://github.com/conciv-dev/conciv).
 ## Interface
 
 - [src/README.md](./src/README.md): the components and the highlight worker pool.
-- `exports["."]` -> `./dist/solid-diffs.js` + `./dist/solid-diffs.d.ts`; `files: ["dist"]`; peer `solid-js`; deps `@pierre/diffs` 1.6.2, `@tanstack/solid-pacer` (`package.json`).
+- `exports["."]` -> `./dist/solid-diffs.js` + `./dist/solid-diffs.d.ts`; `files: ["dist"]`; peer `solid-js`; deps `@pierre/diffs` 1.6.2, `@tanstack/solid-pacer`, `evlog` (`package.json`).
 - `tsdown.config.ts`: the library build of `src/solid-diffs.tsx`, one file per module with `unplugin-solid`, and its declarations; and the worker entry `src/diffs-worker.ts`, built with every dependency bundled (`deps.alwaysBundle`) and each Shiki grammar a chunk in `dist/diffs-worker/`.
 - Scripts: `build` (`tsdown`), `typecheck`, `publint`, `attw` (`--profile esm-only`). No `test` script.
 

@@ -1,17 +1,31 @@
-import {useId} from 'react'
+import {Suspense, useId} from 'react'
 import {ClientOnly} from '@tanstack/react-router'
+import {useSuspenseQuery} from '@tanstack/react-query'
 import {CodeBlock, Pre} from './fumadocs/codeblock'
-import {render} from 'pele'
+
+const NARROW_WIDTH = 320
 
 type Chart = {wide: string; narrow?: string}
 
-function drawChart(chart: string, id: string): Chart | undefined {
+function pageFonts(): {fontFamily?: string; fontFamilyMono?: string} {
+  const style = getComputedStyle(document.documentElement)
+  return {
+    fontFamily: style.getPropertyValue('--font-sans').trim() || undefined,
+    fontFamilyMono: style.getPropertyValue('--font-mono').trim() || undefined,
+  }
+}
+
+async function drawChart(chart: string, id: string): Promise<Chart | null> {
   try {
-    const wide = render(chart, {idPrefix: id})
-    const narrow = render(chart, {idPrefix: `${id}narrow`, maxWidth: 320})
+    const diagrams = await import('pele/lazy')
+    if (!(await diagrams.load(diagrams.detectType(chart)))) return null
+    await document.fonts.ready
+    const fonts = pageFonts()
+    const wide = diagrams.render(chart, {...fonts, idPrefix: id})
+    const narrow = diagrams.render(chart, {...fonts, idPrefix: `${id}narrow`, maxWidth: NARROW_WIDTH})
     return narrow.width >= wide.width ? {wide: wide.svg} : {wide: wide.svg, narrow: narrow.svg}
   } catch {
-    return undefined
+    return null
   }
 }
 
@@ -29,9 +43,14 @@ function Svg({svg, className}: {svg: string; className?: string}) {
 
 function Diagram({chart}: {chart: string}) {
   const id = useId()
-  const drawn = drawChart(chart, id)
+  const {data: drawn} = useSuspenseQuery({
+    queryKey: ['pele', id, chart],
+    queryFn: () => drawChart(chart, id),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
 
-  if (drawn === undefined) {
+  if (drawn === null) {
     return (
       <CodeBlock title="Mermaid">
         <Pre>{chart}</Pre>
@@ -52,7 +71,9 @@ function Diagram({chart}: {chart: string}) {
 export function Mermaid({chart}: {chart: string}) {
   return (
     <ClientOnly>
-      <Diagram chart={chart} />
+      <Suspense>
+        <Diagram chart={chart} />
+      </Suspense>
     </ClientOnly>
   )
 }

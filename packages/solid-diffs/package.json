@@ -38,7 +38,8 @@
   },
   "dependencies": {
     "@pierre/diffs": "1.6.2",
-    "@tanstack/solid-pacer": "catalog:"
+    "@tanstack/solid-pacer": "catalog:",
+    "evlog": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",

@@ -1,3 +1,4 @@
+import {log} from 'evlog'
 import {onCleanup} from 'solid-js'
 import {getOrCreateWorkerPoolSingleton, type WorkerPoolManager} from '@pierre/diffs/worker'
 import type {FileDiffOptions} from '@pierre/diffs'
@@ -27,7 +28,14 @@ function highlightWorkerPool(options: DiffsRenderOptions | undefined): Promise<W
         },
       }),
     )
-    .catch(() => undefined)
+    .catch((error: unknown) => {
+      log.error({
+        action: 'diffs',
+        message: 'the highlight worker pool did not start; diffs highlight on the page',
+        error,
+      })
+      return undefined
+    })
 }
 
 export function withHighlightWorkerPool(

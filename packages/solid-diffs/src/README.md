@@ -22,7 +22,7 @@ Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a 
 
 ## Side Effects
 
-- Spawns 2 Web Workers with `new Worker(new URL('./diffs-worker.js', import.meta.url), {type: 'module'})` (`worker-pool.ts`); the host's bundler bundles the worker and loads its languages on demand.
+- Spawns 2 Web Workers with `new Worker(new URL('./diffs-worker.js', import.meta.url), {type: 'module'})` (`worker-pool.ts`); the host's bundler bundles the worker and loads its languages on demand. A pool that fails to start is logged (`evlog` `log.error`, action `diffs`) and diffs highlight on the page.
 - `File` / `FileDiff.hydrate({fileContainer: node})` renders into the `<diffs-container>` element.
 - `registerCustomTheme` registers themes in the `@pierre/diffs` global registry when called.
 
