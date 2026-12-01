@@ -113,7 +113,7 @@ function PermissionCard({phase}: {phase: number}) {
     >
       <span className="font-mono text-[11px] tracking-[0.06em] text-primary uppercase">⚠ Permission</span>
       <span className={MONO}>outside-agent claude</span>
-      <div className="grid h-6 items-center justify-items-start overflow-hidden">
+      <div className="grid items-center justify-items-start overflow-hidden">
         <span className={cn(LABEL_LAYER, 'flex gap-1.5', allowed && 'pointer-events-none -translate-y-2 opacity-0')}>
           <Button
             variant={pressed ? 'default' : 'outline'}
