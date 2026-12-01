@@ -1,7 +1,8 @@
 import {Pause, Play, RotateCcw, type LucideIcon} from 'lucide-react'
-import type {ReactNode} from 'react'
+import {Fragment, type ReactNode} from 'react'
+import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
 import {Button} from '@/components/ui/button'
-import {Card, CardAction, CardContent, CardHeader, CardTitle} from '@/components/ui/card'
+import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 import {cn} from 'cn'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
@@ -27,12 +28,51 @@ type DemoFrameProps = {
   readonly counter?: {readonly current: number; readonly total: number; readonly label?: string}
   readonly actions?: ReactNode
   readonly className?: string
+  readonly stages?: readonly string[]
+  readonly stage?: number
+  readonly caption?: ReactNode
   readonly children: ReactNode
 }
+
+const STAGE_CLASS = {
+  passed: 'text-foreground',
+  current: 'text-primary',
+  future: 'text-muted-foreground',
+} as const
 
 function readStatusTone(done: boolean, playing: boolean): string {
   if (done) return 'text-primary'
   return playing ? 'text-(--od-run)' : 'text-muted-foreground'
+}
+
+function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
+  if (index === stage - 1) return 'current'
+  return index < stage ? 'passed' : 'future'
+}
+
+function DemoStages({stages, stage}: {stages: readonly string[]; stage: number}) {
+  return (
+    <Breadcrumb aria-label="Steps" className="sm:shrink-0">
+      <BreadcrumbList className={cn(LABEL, 'gap-x-2 gap-y-1')}>
+        {stages.map((label, index) => {
+          const state = readStage(index, stage)
+          return (
+            <Fragment key={index}>
+              {index > 0 && <BreadcrumbSeparator className="flex items-center text-muted-foreground" />}
+              <BreadcrumbItem>
+                <span
+                  aria-current={state === 'current' ? 'step' : undefined}
+                  className={cn('transition-colors duration-300', STAGE_CLASS[state])}
+                >
+                  {label}
+                </span>
+              </BreadcrumbItem>
+            </Fragment>
+          )
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
 }
 
 export function DemoFrame({
@@ -44,6 +84,9 @@ export function DemoFrame({
   sequence,
   observe,
   counter,
+  stages,
+  stage = 0,
+  caption,
   actions,
   className,
   children,
@@ -96,6 +139,16 @@ export function DemoFrame({
         </CardAction>
       </CardHeader>
       <CardContent className="px-0">{children}</CardContent>
+      {stages !== undefined && (
+        <CardFooter className="min-h-11 gap-4 bg-transparent px-4 py-2">
+          <DemoStages stages={stages} stage={stage} />
+          {caption !== undefined && (
+            <span className="ms-auto min-w-0 text-right text-xs text-pretty text-muted-foreground max-sm:hidden">
+              {caption}
+            </span>
+          )}
+        </CardFooter>
+      )}
     </Card>
   )
 }

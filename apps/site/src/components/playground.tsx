@@ -10,7 +10,7 @@ import {
   type PlaygroundPage,
   type PlaygroundScriptId,
 } from '@/playground/playground-scripts'
-import {startProgress, type PlaygroundProgress} from '@/playground/script'
+import {playgroundSteps, startProgress, type PlaygroundProgress} from '@/playground/script'
 import {readPlaygroundStats, readRunStats} from '@/playground/stats'
 import type {DemoProgress, DemoScript} from '@/demos/demo-script'
 import {DemoFrame} from './demo-frame'
@@ -134,6 +134,9 @@ type FrameProps = {
   readonly started: boolean
   readonly turn: {readonly current: number; readonly total: number}
   readonly stats: readonly DemoStat[]
+  readonly stages: readonly string[]
+  readonly stage: number
+  readonly caption: string | undefined
   readonly playback: Pick<ReturnType<typeof usePlayback>, 'paused' | 'toggle' | 'restart' | 'speed' | 'changeSpeed'>
   readonly className?: string
   readonly observe: (element: HTMLElement | null) => undefined
@@ -148,6 +151,9 @@ function PlaygroundFrame({
   started,
   turn,
   stats,
+  stages,
+  stage,
+  caption,
   playback,
   className,
   observe,
@@ -170,6 +176,9 @@ function PlaygroundFrame({
         }}
         counter={{label: 'Turn', current: turn.current, total: turn.total}}
         actions={<PlaygroundSpeedButton speed={playback.speed} onSpeed={playback.changeSpeed} />}
+        stages={stages}
+        stage={stage}
+        caption={caption}
         className="my-0"
       >
         <PlaygroundStage>{children}</PlaygroundStage>
@@ -193,6 +202,9 @@ function ScriptedPlayground(props: {page: string; script: string; className?: st
       started={view.started}
       turn={{current: view.shown.turn, total: view.shown.turns}}
       stats={view.stats}
+      stages={playgroundSteps(playgroundScripts[script]).map((step) => step.label)}
+      stage={view.shown.step + 1}
+      caption={playgroundScripts[script].caption}
       playback={playback}
       observe={seen.observe}
       className={props.className}
@@ -244,6 +256,9 @@ function SimulatedPlayground(props: {page: string; script: DemoScript; className
       started={started}
       turn={{current: shown.turn, total: shown.turns}}
       stats={readRunStats(props.script.stats, shown, playback.seconds)}
+      stages={props.script.stages}
+      stage={shown.step === undefined ? 0 : props.script.stages.indexOf(shown.step) + 1}
+      caption={props.script.caption}
       playback={playback}
       observe={seen.observe}
       className={props.className}

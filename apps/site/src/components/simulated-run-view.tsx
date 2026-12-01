@@ -47,10 +47,6 @@ async function playDemo({props, host, signal, keep}: Playing): Promise<Played> {
   return 'played'
 }
 
-function describeFailure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
 export default function SimulatedRunView(props: RunProps) {
   const id = useId()
   const [count, setCount] = useState(INITIAL_PAGE.count)
@@ -101,7 +97,7 @@ export default function SimulatedRunView(props: RunProps) {
             <div ref={holdHost} className="absolute inset-0 grid" />
             {played.isError && (
               <p role="alert" className="absolute inset-x-3 bottom-3 rounded-md border bg-background p-3 text-sm">
-                The demo stopped: {describeFailure(played.error)}
+                The demo stopped: {played.error.message}
               </p>
             )}
           </>

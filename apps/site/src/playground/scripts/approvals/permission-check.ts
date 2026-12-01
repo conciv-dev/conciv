@@ -7,6 +7,7 @@ export default {
     panel: 'a fallback asks, a rule allows, a config rule denies',
   },
   screen: 'panel',
+  caption: 'One check before every tool call',
   stats: ['step', 'asked', 'allowedOnce', 'tools'],
   plugins: [],
   turns: [

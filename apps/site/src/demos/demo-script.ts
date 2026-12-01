@@ -17,6 +17,8 @@ export type DemoScript = {
   readonly turns: number
   readonly tools: number
   readonly steps: Readonly<Record<string, string>>
+  readonly stages: readonly string[]
+  readonly caption?: string
   readonly asks: readonly string[]
   readonly play: (demo: Demo) => Promise<void>
 }

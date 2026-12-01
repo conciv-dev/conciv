@@ -76,6 +76,7 @@ export default {
   turns: 1,
   tools: 2,
   steps: {page_text: 'Reads the heading', page_attr: 'Finds the source file'},
+  stages: ['You ask', 'Reads the heading', 'You allow the read', 'Finds the source file', 'Replies'],
   asks: ['page_text'],
   play: async ({driver, ui, signal, step}) => {
     driver.serve(answer)
