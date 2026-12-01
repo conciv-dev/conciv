@@ -170,8 +170,9 @@ has ended.
 Focus: zag popups move focus when they open, in actions (`setInitialFocus`) and in effects (dialog's `trapFocus`,
 `dialog.machine.mjs:60, 163`). ui-sdk's `withoutFocus` relies on its own popup code. A step must not take focus from
 the chat composer, so the machine wrapper wraps both `implementations.actions` and `implementations.effects` and skips
-the focus ones for a transition whose event carries the agent's stamp. A modal dialog an agent opens: decided in
-"Decided" below.
+the focus ones for a transition whose event carries the agent's stamp. A modal dialog an agent opens stays modal, as
+in ui-sdk: what is behind it is inert and listed as disabled, a step on it fails naming the dialog and its buttons
+(`agent.ts` L1364, L2382), and the agent finishes or closes it in its next step.
 
 Parts: ui-sdk reads labels, rows and sections from bound parts (`{slot, key, el}`). Ours come from zag's anatomy
 (`select.anatomy`, parts `root, label, trigger, content, item, ...`) and the elements zag marks
@@ -269,10 +270,12 @@ registry ← every kit machine made by defineAgent
 - `AgentBridge` in `@conciv/protocol`: event `call {requestId, tabId, request}`; methods `result {requestId, outcome}`,
   `allow {requestId, action}` (section 6), `changed {tabId, change, callId?}`, and `cancel` from the engine as an event
   `cancel {requestId, tabId}`. Every input zod-parsed at the edge.
-- Session: a tool call's session is the one the caller sends (`x-conciv-session`, read per call,
-  `engine/api/rpc/mount.ts:172-193`, `router.ts:465`). For Claude in the chat and the CLI that is the widget's
-  session. An outside agent over MCP or the hub that sends no session gets a session of its own
-  (`mcp.ts:446-449`), which no widget shows: decided in "Decided" below.
+- Session: every tool call has one. `registry.invoke` reads the caller's `x-conciv-session` per call
+  (`engine/api/rpc/mount.ts:172-193`, `router.ts:465`), and MCP always resolves one (`engine/app.ts:521-529`: the
+  header, else the agent's own native session row, else an anonymous external row). Claude in the chat and the CLI
+  send the widget's session; the hub and `conciv tools --tab` address a widget's tab, and a hub call into a tab names
+  that tab's session, which is what its consent (`admitOutside`) is checked against (`engine/api/rpc/README.md`, the
+  `makeHubAdmission` entry). So the session always picks the widget.
 - The four tools are declared once in the engine's tool registry, by an internal plugin in `backend-defaults`
   (`core/tool/plugin/agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
   is the only place agents look tools up, and a tool there reaches chat, MCP, the hub and the CLI with no more code:
