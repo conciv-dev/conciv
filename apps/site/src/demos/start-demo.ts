@@ -22,8 +22,6 @@ const TOKENS_PER_SECOND = 12
 
 const TOOL_LATENCY_MS = 1400
 
-const SECOND = 1000
-
 const CONTROL: `rpc.${typeof Page.id}.control` = `rpc.${Page.id}.control`
 
 const RequestInput = Page.methods.command.input
@@ -103,18 +101,17 @@ function demoHarness(labels: PlaygroundLabels): FakeHarness {
 export type DemoOptions = {
   readonly script: DemoScript
   readonly host: HTMLElement
-  readonly speed: number
   readonly reducedMotion: boolean
+  readonly signal: AbortSignal
   readonly onProgress: (progress: DemoProgress) => void
-  readonly onSecond: () => void
 }
 
 export type StartedDemo = {
   readonly finished: Promise<void>
+  readonly start: (speed: number) => void
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: number) => void
-  readonly stop: () => void
 }
 
 type Followed = {
@@ -148,9 +145,12 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
   const {script} = options
   const labels = script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
+  hold.hold()
   const pace = createPace(options.reducedMotion, hold)
-  pace.setSpeed(options.speed)
   const stopping = new AbortController()
+  const cleanups: (() => void)[] = [hold.resume]
+  stopping.signal.addEventListener('abort', () => cleanups.toReversed().forEach((cleanup) => cleanup()), {once: true})
+  options.signal.addEventListener('abort', () => stopping.abort(), {once: true, signal: stopping.signal})
   const progress: {current: DemoProgress} = {
     current: {
       turn: 1,
@@ -210,58 +210,62 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
       },
     ],
   })
-  const {createConciv} = await import('@conciv/app')
-  const conciv = createConciv({
-    settings: {surface: 'dock', launcher: false},
-    engine: OpaqueEngineRef.createInstance('v1', {
-      apiBase: engine().apiBase,
-      connection: engine().connection,
-      history: createMemoryHistory({initialEntries: [`/panel/${SESSION}?open=true`]}),
-      drive: true,
-    }),
-  })
-  await conciv.mount(options.host)
-  const ports = engine().drive()
-  const [driver, ui] = await Promise.all([connectDriver(ports.backend), connectUi(ports.ui)])
-  const clock = setInterval(options.onSecond, SECOND)
-  report({})
-  const step = async (label: string): Promise<void> => {
-    report({step: label})
-    await pace.beat(stopping.signal)
-  }
-  const onTurn = (): void => {
-    turns.count += 1
-    report({turn: Math.max(turns.count, 1)})
-  }
-  const playThrough = async (): Promise<void> => {
-    await script.play({
-      driver: followDriver(driver, {
-        onTurn,
-        onTool: (name) => report({step: script.steps[name] ?? name, tools: progress.current.tools + 1}),
-        onText: () => report({step: 'Replies'}),
+  cleanups.push(() => engine().dispose())
+  try {
+    options.signal.throwIfAborted()
+    const {createConciv} = await import('@conciv/app')
+    const conciv = createConciv({
+      settings: {surface: 'dock', launcher: false},
+      engine: OpaqueEngineRef.createInstance('v1', {
+        apiBase: engine().apiBase,
+        connection: engine().connection,
+        history: createMemoryHistory({initialEntries: [`/panel/${SESSION}?open=true`]}),
+        drive: true,
       }),
-      ui: ui.client,
-      signal: stopping.signal,
-      step,
     })
-    await runSettled(client(), stopping.signal)
-    if (!stopping.signal.aborted) report({ended: true})
-  }
-  const finished = playThrough()
-  return {
-    finished,
-    hold: hold.hold,
-    resume: hold.resume,
-    setSpeed: pace.setSpeed,
-    stop: () => {
-      void finished.catch(() => undefined)
-      clearInterval(clock)
-      stopping.abort()
-      hold.resume()
+    cleanups.push(() => conciv.unmount())
+    await conciv.mount(options.host)
+    const ports = engine().drive()
+    const [driver, ui] = await Promise.all([connectDriver(ports.backend), connectUi(ports.ui)])
+    cleanups.push(() => {
       ui.close()
       void driver.close().catch(() => undefined)
-      conciv.unmount()
-      engine().dispose()
-    },
+    })
+    report({})
+    const step = async (label: string): Promise<void> => {
+      report({step: label})
+      await pace.beat(stopping.signal)
+    }
+    const onTurn = (): void => {
+      turns.count += 1
+      report({turn: Math.max(turns.count, 1)})
+    }
+    const playThrough = async (): Promise<void> => {
+      await script.play({
+        driver: followDriver(driver, {
+          onTurn,
+          onTool: (name) => report({step: script.steps[name] ?? name, tools: progress.current.tools + 1}),
+          onText: () => report({step: 'Replies'}),
+        }),
+        ui: ui.client,
+        signal: stopping.signal,
+        step,
+      })
+      await runSettled(client(), stopping.signal)
+      if (!stopping.signal.aborted) report({ended: true})
+    }
+    return {
+      finished: playThrough(),
+      start: (speed) => {
+        pace.setSpeed(speed)
+        hold.resume()
+      },
+      hold: hold.hold,
+      resume: hold.resume,
+      setSpeed: pace.setSpeed,
+    }
+  } catch (error) {
+    stopping.abort()
+    throw error
   }
 }

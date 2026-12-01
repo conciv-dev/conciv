@@ -5,20 +5,17 @@ import {createPlaygroundRun, type PlaygroundRun} from '@/playground/engine/playg
 import {App} from '@/playground/pages/vite-react/vite-react-page'
 import {INITIAL_PAGE, type PageState, type PlaygroundProgress} from '@/playground/script'
 import {PlaygroundPanes} from './playground-panes'
-import type {PlaygroundSpeed} from './playground-speed'
-
-const SECOND = 1000
+import type {RunControls} from './playground-runs'
 
 type RunProps = {
   readonly page: PlaygroundPage
   readonly script: PlaygroundScriptId
-  readonly speed: () => PlaygroundSpeed
-  readonly onRun: (run: PlaygroundRun | undefined) => void
-  readonly onProgress: (progress: PlaygroundProgress) => void
-  readonly onSecond: () => void
+  readonly id: number
+  readonly onReady: (id: number, controls: RunControls) => void
+  readonly onProgress: (id: number, progress: PlaygroundProgress) => void
 }
 
-export default function PlaygroundRunView({page, script, speed, onRun, onProgress, onSecond}: RunProps) {
+export default function PlaygroundRunView({page, script, id, onReady, onProgress}: RunProps) {
   const [shown, setShown] = useState<PageState>(INITIAL_PAGE)
   const [run, setRun] = useState<PlaygroundRun | undefined>(undefined)
   const count = useCallback(() => setShown((current) => ({...current, count: current.count + 1})), [])
@@ -30,21 +27,15 @@ export default function PlaygroundRunView({page, script, speed, onRun, onProgres
         reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
         page: () => host,
         editPage: (edit) => setShown((current) => ({...current, ...edit})),
-        onProgress,
+        onProgress: (progress) => onProgress(id, progress),
       })
       setRun(started)
-      onRun(started)
-      const clock = setInterval(onSecond, SECOND)
       started.ready
-        .then(() => started.start(speed()))
+        .then(() => onReady(id, started))
         .catch((error: unknown) => console.error('[playground] the demo did not start', error))
-      return () => {
-        clearInterval(clock)
-        started.stop()
-        onRun(undefined)
-      }
+      return () => started.stop()
     },
-    [script, speed, onRun, onProgress, onSecond],
+    [script, id, onReady, onProgress],
   )
   return (
     <div ref={start} className="absolute inset-0">
