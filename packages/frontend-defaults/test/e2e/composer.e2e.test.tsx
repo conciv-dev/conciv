@@ -1,8 +1,8 @@
-import {describe, expect, it, onTestFinished, test} from 'vitest'
+import {describe, expect, it, test} from 'vitest'
 import {page, userEvent as browserUserEvent} from 'vitest/browser'
 import {fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {makeBrowserEngineConnection} from '@conciv/client'
+import {makeRpcClient} from '@conciv/client'
 import {FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
@@ -858,12 +858,8 @@ describe('drive mode', () => {
     'a driver outside the browser finds the composer in the snapshot, types into it by its label, sends with the send button by its role, and the answer shows',
     async ({createEngine}) => {
       const engine = await createEngine({}, {simulation: true})
-      const connection = makeBrowserEngineConnection(engine.address.apiBase, {
-        tokenSource: () => Promise.resolve(engine.address.token),
-      })
-      onTestFinished(() => connection.dispose())
       await mountShell({
-        engine: {apiBase: engine.address.apiBase, connection},
+        engine: {address: engine.address, timings: {idleTimeoutMs: 4000}},
         plugins: [{id: 'conciv.simulation.ui', plugin: {setup: drive}, builtin: true, server: true}],
       })
       const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -884,6 +880,16 @@ describe('drive mode', () => {
       await finished.arrived
       const reply = await screen.findByRole('article', {name: 'Reply to: Hello from the driver'})
       expect(await within(reply).findByText('Driven answer')).toBeVisible()
+
+      const closed = await engine.event('tab.closed')
+      const reopened = await engine.event('tab.opened')
+      await closed.arrived
+      await reopened.arrived
+      expect((await driver.snapshot()).nodes).toContainEqual(
+        expect.objectContaining({role: 'textbox', label: 'Message the conciv agent'}),
+      )
+      const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+      expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
     },
   )
 })

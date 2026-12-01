@@ -1,5 +1,6 @@
 import type {Component} from 'solid-js'
 import {Extension} from '@tiptap/core'
+import {focusEditor} from './focus-editor.js'
 import {PluginKey} from '@tiptap/pm/state'
 import type {EditorView} from '@tiptap/pm/view'
 import {exitSuggestion} from '@tiptap/suggestion'
@@ -96,7 +97,8 @@ function insertChip(char: string) {
     const nodeAfter = editor.view.state.selection.$to.nodeAfter
     const spaceFollows = nodeAfter?.text?.startsWith(' ') === true
     const content = chipContent(char, item.id, item, spaceFollows)
-    editor.chain().focus().insertContentAt(range, content).run()
+    editor.chain().insertContentAt(range, content).run()
+    focusEditor(editor)
   }
 }
 

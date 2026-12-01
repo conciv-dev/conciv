@@ -1,0 +1,12 @@
+{
+  "schema": "spec_context.output",
+  "value": {
+    "prompt": "p",
+    "sections": [
+      {
+        "id": "s1",
+        "lines": [4, 2]
+      }
+    ]
+  }
+}

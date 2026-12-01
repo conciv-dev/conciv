@@ -1,0 +1,326 @@
+{
+  "v": 1,
+  "generatedAt": "2026-11-30T12:00:00Z",
+  "sites": [
+    {
+      "siteKey": "bbc.com",
+      "url": "https://www.bbc.com/news",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "theguardian.com",
+      "url": "https://www.theguardian.com/international",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "apnews.com",
+      "url": "https://apnews.com/",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "npr.org",
+      "url": "https://www.npr.org/",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "plausible.io",
+      "url": "https://plausible.io/plausible.io",
+      "category": "saas",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "grafana.org",
+      "url": "https://play.grafana.org/",
+      "category": "saas",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "trello.com",
+      "url": "https://trello.com/",
+      "category": "saas",
+      "kind": "spa",
+      "needsLogin": true,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "todoist.com",
+      "url": "https://app.todoist.com/app/today",
+      "category": "saas",
+      "kind": "spa",
+      "needsLogin": true,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "allbirds.com",
+      "url": "https://www.allbirds.com/",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "colourpop.com",
+      "url": "https://colourpop.com/",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "softwaretestingboard.com",
+      "url": "https://magento.softwaretestingboard.com/",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "nopcommerce.com",
+      "url": "https://demo.nopcommerce.com/",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-01"]
+    },
+    {
+      "siteKey": "wikipedia.org",
+      "url": "https://en.wikipedia.org/wiki/Web_browser",
+      "category": "reference",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "mozilla.org",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS",
+      "category": "reference",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "python.org",
+      "url": "https://docs.python.org/3/tutorial/index.html",
+      "category": "reference",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "ycombinator.com",
+      "url": "https://news.ycombinator.com/",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "paulgraham.com",
+      "url": "https://www.paulgraham.com/articles.html",
+      "category": "other",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "toscrape.com",
+      "url": "https://books.toscrape.com/",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "webscraper.io",
+      "url": "https://webscraper.io/test-sites/e-commerce/static",
+      "category": "commerce",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "cnn.com",
+      "url": "https://lite.cnn.com/",
+      "category": "news",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "githubstatus.com",
+      "url": "https://www.githubstatus.com/",
+      "category": "other",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "sqlite.org",
+      "url": "https://www.sqlite.org/docs.html",
+      "category": "reference",
+      "kind": "static",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "excalidraw.com",
+      "url": "https://excalidraw.com/",
+      "category": "other",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "squoosh.app",
+      "url": "https://squoosh.app/",
+      "category": "other",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "algolia.com",
+      "url": "https://hn.algolia.com/",
+      "category": "other",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "devdocs.io",
+      "url": "https://devdocs.io/",
+      "category": "reference",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "caniuse.com",
+      "url": "https://caniuse.com/",
+      "category": "reference",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "regex101.com",
+      "url": "https://regex101.com/",
+      "category": "other",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "demoblaze.com",
+      "url": "https://www.demoblaze.com/",
+      "category": "commerce",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "saucedemo.com",
+      "url": "https://www.saucedemo.com/",
+      "category": "commerce",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "todomvc.com",
+      "url": "https://todomvc.com/examples/vue/dist/",
+      "category": "other",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    },
+    {
+      "siteKey": "angular.dev",
+      "url": "https://angular.dev/",
+      "category": "reference",
+      "kind": "spa",
+      "needsLogin": false,
+      "robotsCheckedAt": null,
+      "robotsAllowsPath": null,
+      "usedBy": ["S-02", "S-03"]
+    }
+  ]
+}

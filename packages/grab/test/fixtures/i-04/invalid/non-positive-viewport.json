@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "siteKey": "example.com",
+  "urlPath": "/",
+  "title": "t",
+  "viewport": {"w": 0, "h": 800},
+  "outline": "",
+  "redactions": []
+}

@@ -16,7 +16,7 @@ import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import {unpluginErrors} from '@conciv/errors'
 
-const UNSTAMPED_PATHS = ['?raw', '/dist/', '/build/', 'node_modules']
+const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 
 const SOLID_SINGLETONS = [
   'solid-js',
@@ -139,11 +139,6 @@ async function addScanEntries(
   if (input === undefined) return [...DEFAULT_SCAN_ENTRIES, ...patterns]
   const inputFiles = await readInputFiles(input, root)
   return inputFiles === undefined ? undefined : [...inputFiles.map(escapeGlob), ...patterns]
-}
-
-function stampJsxSource(code: string, id: string): ReturnType<typeof addSourceToJsx> | null {
-  if (UNSTAMPED_PATHS.some((part) => id.includes(part))) return null
-  return addSourceToJsx(code, id) ?? null
 }
 
 function mountWidget(
@@ -404,9 +399,12 @@ export function makeViteHook(
     load(id) {
       return loadWidgetModule(id, {apiBase, embedEntry: builtins.embedEntry ?? '@conciv/app', logLevel})
     },
-    transform(code, id) {
-      if (options.enabled === false || testing) return null
-      return stampJsxSource(code, id)
+    transform: {
+      filter: {id: STAMPED_SOURCES},
+      handler(code, id) {
+        if (options.enabled === false || options.widget === false || testing) return null
+        return addSourceToJsx(code, id) ?? null
+      },
     },
     transformIndexHtml: {
       order: 'pre',

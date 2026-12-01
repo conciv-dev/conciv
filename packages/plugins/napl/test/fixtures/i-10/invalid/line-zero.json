@@ -1,0 +1,16 @@
+{
+  "schema": "spec_record.input",
+  "value": {
+    "module": "variant",
+    "attribution": [
+      {
+        "promptLines": [0, 2],
+        "file": "src/overlay.ts",
+        "lines": [10, 24],
+        "direction": "prompt_to_code",
+        "note": "hides the banner"
+      }
+    ],
+    "summary": "x"
+  }
+}

@@ -58,7 +58,7 @@ import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
-import type {CodeModeJob} from '../code-mode-job.js'
+import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
 import {SessionId} from '@conciv/types/chat-types'
 
 const COMPACTION: z.infer<typeof CompactionMetadataSchema> = {conciv: {compaction: true}}
@@ -244,6 +244,7 @@ export type ChatServerConfig = {
   tracer: Tracer | undefined
   ids: Maker
   codeModeJob: CodeModeJob
+  codeModeWait: CodeModeWait
 }
 
 const ThreadPageSchema = z.discriminatedUnion('truncated', [
@@ -882,7 +883,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
               debug,
               tracer,
               ids: config.ids,
-              job: {run: config.codeModeJob, sessionID: SessionId.parse(turn.threadId)},
+              job: {run: config.codeModeJob, wait: config.codeModeWait, sessionID: SessionId.parse(turn.threadId)},
             })
       return {
         tools: [...(coded?.tools ?? []), ...tools.direct],
