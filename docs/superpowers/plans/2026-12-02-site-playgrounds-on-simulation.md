@@ -47,7 +47,7 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
    - the internal shape is `{version: 'v1', connection}`, plus `history` only if step 5 proves a demo needs it;
    - only `@conciv/app`'s mount reads it.
 
-   **Ask the user** before the framework wrappers (`ConcivWidget`) carry it; the site may call `createConciv` directly.
+   It is internal (maintainer, 2026-12-02): nobody outside conciv's own code can create or read one, and the framework wrappers (`ConcivWidget` in `@conciv/react`, `@conciv/solid`, `@conciv/preact`) do **not** carry it. The site calls `createConciv` directly.
 5. **One demo end to end:** `getting-started/ask-about-page` on the simulation, with a script written only with `@conciv/simulation` (`driver` + `frontend`), in the existing site playground frame. Screenshots and a short screen recording in Chromium and Firefox go to the user. **Stop here for the user's look.**
 6. **Then** every other demo, each a script module the MDX imports.
 7. **Then** delete `src/playground/**`, the hand-drawn app, `playground-run-view`, `DocsDemo`, and the false parts of `docs/playground.mdx`.
