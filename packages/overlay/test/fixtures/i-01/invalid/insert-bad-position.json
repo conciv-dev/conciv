@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "ops": [
+    {
+      "id": "ins",
+      "kind": "insert",
+      "target": {
+        "css": "a"
+      },
+      "position": "inside",
+      "html": "<p>x</p>"
+    }
+  ]
+}

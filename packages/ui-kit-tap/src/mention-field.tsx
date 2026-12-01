@@ -1,5 +1,6 @@
 import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {Editor} from '@tiptap/core'
+import {focusEditor} from './focus-editor.js'
 import {Document} from '@tiptap/extension-document'
 import {Paragraph} from '@tiptap/extension-paragraph'
 import {Text} from '@tiptap/extension-text'
@@ -141,7 +142,7 @@ export function MentionField(props: {
     editor = instance
     createEffect(() => instance.view.setProps({attributes: editableAttributes()}))
     props.onReady?.({
-      focus: () => instance.commands.focus(),
+      focus: () => focusEditor(instance),
       clear: () => instance.commands.clearContent(),
       submit,
       element: instance.view.dom,
@@ -153,7 +154,7 @@ export function MentionField(props: {
     <div class={rootClass()}>
       <div ref={(element) => (host = element)} class={EDITOR} />
       <Show when={placeholderText()}>{(text) => <span class={PLACEHOLDER}>{text()}</span>}</Show>
-      <TriggerMenu menu={menu} onDismiss={dismissMenu} onRefocus={() => editor?.commands.focus()}>
+      <TriggerMenu menu={menu} onDismiss={dismissMenu} onRefocus={() => editor && focusEditor(editor)}>
         {(item) => <MentionOption label={item.label} />}
       </TriggerMenu>
     </div>
