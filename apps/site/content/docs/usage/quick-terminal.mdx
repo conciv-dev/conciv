@@ -3,6 +3,8 @@ title: Quick terminal
 description: Drop the chat down from the top of the page on a hotkey, and split it into panes.
 ---
 
+import quickCommand from '../../../src/demos/scripts/quick-command'
+
 The quick terminal is the chat as a full-width sheet that drops from the top of the page, over your app.
 
 <Callout title="Not the Terminal tab">
@@ -15,7 +17,7 @@ The quick terminal is the chat as a full-width sheet that drops from the top of 
 Press `Mod+backtick` to open it, where `Mod` is Cmd on macOS and Ctrl elsewhere. Press it again, or Escape, to close
 it. The app stays visible and usable below the sheet.
 
-<Playground page="vite-react" script="quick-terminal/command" />
+<Playground page="vite-react" script={quickCommand} />
 
 ## Split it into panes
 

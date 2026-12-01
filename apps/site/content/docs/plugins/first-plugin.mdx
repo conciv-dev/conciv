@@ -3,6 +3,8 @@ title: Build your first plugin
 description: Build a plugin from an empty folder to a tool the agent calls and a card you see in the chat.
 ---
 
+import firstPluginCard from '../../../src/demos/scripts/first-plugin-card'
+
 The agent cannot run your code or read what only your project knows. A plugin gives it a tool that can. This guide
 builds `project_version`, a tool that reads your project's `package.json`, and a card that shows each call in the
 chat.
@@ -489,7 +491,7 @@ Run the build again after each change to the browser part, then reload your app.
 
 Reload your app and ask again. The call now shows your card with your project's name and version.
 
-<Playground page="vite-react" script="plugins/first-plugin-card" />
+<Playground page="vite-react" script={firstPluginCard} />
 
 ## Next steps
 

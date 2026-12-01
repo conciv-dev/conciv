@@ -7,7 +7,7 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 ## Invariants
 
 - `mount-live-widget.ts`: the widget off the docs is `@conciv/app` with `@conciv/plugin-try-it` composed in, all loaded by dynamic import.
-- `live-widget.tsx:DocsDemo`: the docs widget is the shipped widget bound to the in-browser demo engine (script `docs/ask`); it never discovers or opens a socket to a localhost engine.
+- `live-widget.tsx:DocsDemo`: the docs widget is the shipped widget bound to an in-page fake engine (`demos/start-docs-demo.ts`); it never discovers or opens a socket to a localhost engine.
 - `try-session.functions.ts:getTrySession`: the token cookie must parse as a UUID, otherwise a new `crypto.randomUUID()` is issued
 - `try-session.functions.ts:writeTryCookie`: cookies are `httpOnly`, `secure`, `sameSite: 'lax'`, 24 h
 - `try-state.ts:shouldAutoOpen`: auto-opens only when not dismissed, no `?try`, no widget present and `widgetOpen`

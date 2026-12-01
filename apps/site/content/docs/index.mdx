@@ -5,6 +5,7 @@ icon: Info
 ---
 
 import {Bug, CircleCheck, MousePointerClick, SquareTerminal} from 'lucide-react'
+import firstSession from '../../src/demos/scripts/first-session'
 
 **conciv** is a panel in your app, in development, where your coding agent works. It reads the page you are on and
 edits the code behind it.
@@ -29,7 +30,7 @@ sees the page itself.
   </Card>
 </Cards>
 
-<Playground page="vite-react" script="intro/first-session" />
+<Playground page="vite-react" script={firstSession} />
 
 ## Next steps
 

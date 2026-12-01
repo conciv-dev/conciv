@@ -4,6 +4,8 @@ description: What runs where when conciv is on, what a turn does, and where conc
 icon: Workflow
 ---
 
+import firstSession from '../../src/demos/scripts/first-session'
+
 conciv is two programs that your dev server starts together. The engine runs in node and runs the agent. The widget
 runs on your page and is the chat you type into.
 
@@ -67,7 +69,7 @@ A turn is one message from you and everything the agent does to answer it:
 If the socket drops, the widget dials again. A running turn picks up from its last event. Learn more in [Tools and
 code mode](/docs/tools-and-code-mode).
 
-<Playground page="vite-react" script="intro/first-session" />
+<Playground page="vite-react" script={firstSession} />
 
 ## Outside agents
 

@@ -4,6 +4,8 @@ description: 'A session is one conversation with the agent: its messages, its qu
 icon: MessagesSquare
 ---
 
+import sendAndQueue from '../../src/demos/scripts/send-and-queue'
+
 A session is one conversation with the agent. It holds your messages, the agent's answers, your draft and the messages
 waiting to be sent. The engine keeps every session in `.conciv/conciv.db`.
 
@@ -23,7 +25,7 @@ export default defineConfig({
 })
 ```
 
-<Playground page="vite-react" script="chat/send-and-queue" />
+<Playground page="vite-react" script={sendAndQueue} />
 
 ## Session id
 

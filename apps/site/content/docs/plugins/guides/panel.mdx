@@ -3,6 +3,8 @@ title: Add a panel
 description: Add a tab to the session's pane, next to the chat, and draw your plugin's own screen in it.
 ---
 
+import panelTab from '../../../../src/demos/scripts/panel-tab'
+
 A panel adds a tab next to the chat, for something your plugin shows all the time: a list, a log, a live run. You
 write the browser part in Solid, React, Preact or plain DOM. Pick a tab: the site keeps your pick on every page.
 
@@ -145,7 +147,7 @@ export default Plugin.define({
 </Tab>
 </Tabs>
 
-<Playground page="vite-react" script="plugins/panel-tab" />
+<Playground page="vite-react" script={panelTab} />
 
 A few things to notice:
 

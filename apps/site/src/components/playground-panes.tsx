@@ -1,7 +1,6 @@
 import type {ReactNode} from 'react'
 import {CircleCheck, PenLine, type LucideIcon} from 'lucide-react'
-import {playgroundHosts, type PlaygroundPage} from '@/playground/playground-scripts'
-import {PLAYGROUND_LABELS, type PlaygroundLabels} from '@/playground/script'
+import {PLAYGROUND_LABELS, playgroundHosts, type PlaygroundLabels, type PlaygroundPage} from '@/demos/demo-host'
 import {cn} from 'cn'
 
 const LABEL_ROW =

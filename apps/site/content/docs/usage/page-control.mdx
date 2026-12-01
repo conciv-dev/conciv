@@ -3,6 +3,8 @@ title: Page control
 description: Point at an element, ask for a change, see it live, then keep it in your source.
 ---
 
+import changeHeading from '../../../src/demos/scripts/change-heading'
+
 Page control lets the agent read and change the page you have open, in your own browser tab. It is built in, with
 nothing to install.
 
@@ -17,7 +19,7 @@ Give this card more padding, and round its corners.
 
 The agent reads the page, finds the element, changes it, and checks the result.
 
-<Playground page="vite-react" script="page-control/point-and-change" />
+<Playground page="vite-react" script={changeHeading} />
 
 ## Try a change live
 

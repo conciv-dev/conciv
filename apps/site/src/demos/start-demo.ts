@@ -4,11 +4,15 @@ import type {EngineClient} from '@conciv/client'
 import {Command, Definition as Page, Operations, Outcome, PAGE_TOOL_PREFIX} from '@conciv/plugin-page/rpc'
 import {connectDriver, type Answer, type Driver} from '@conciv/simulation/driver'
 import {connectUi} from '@conciv/simulation/frontend'
-import {createFakeEngine, type FakeEngine, type FakeHarness, type FakeTool} from '@internal/test-utils'
+import {z} from 'zod'
+import {createFakeEngine, type FakeHarness, type FakeTool} from '@internal/test-utils'
 import {OpaqueEngineRef} from '@internal/frontend-defaults/engine-ref'
-import {PLAYGROUND_LABELS, type PlaygroundLabels} from '@/playground/script'
-import {createHold, createPace} from '@/playground/engine/pace'
-import type {DemoProgress, DemoScript} from './demo-script'
+import {PLAYGROUND_LABELS, type PlaygroundLabels} from './demo-host'
+import {createHold, createPace} from './pace'
+import type {PluginEntry} from '@conciv/app'
+import type {DemoEmit, DemoProgress, DemoScript, DemoServices} from './demo-script'
+import {projectVersion, shelf} from './demo-plugins'
+import {testRunnerExtras} from './test-runner'
 
 const DEMO_APP_ROOT = 'data-demo-app'
 
@@ -28,16 +32,22 @@ const RequestInput = Page.methods.command.input
 
 const ResultInput = Page.methods.result.input
 
+const ToolInput = z.record(z.string(), z.unknown())
+
+const START = {panel: `/panel/${SESSION}?open=true`, quick: '/quick'} as const
+
 type Waiting = {readonly command: Command; readonly settle: (outcome: Outcome) => void}
 
 type ToolRun = {readonly mutating: boolean}
 
-function pageTools(
-  client: () => EngineClient,
-  emit: () => FakeEngine['emit'],
-  asks: readonly string[],
-  onRun: (run: ToolRun) => void,
-) {
+type PageToolsOptions = {
+  readonly client: () => EngineClient
+  readonly emit: DemoEmit
+  readonly asks: readonly string[]
+  readonly onRun: (run: ToolRun) => void
+}
+
+function pageTools({client, emit, asks, onRun}: PageToolsOptions) {
   const waiting = new Map<string, Waiting>()
   const ask = async (command: Command): Promise<unknown> => {
     const {focusedTabId} = await client().tabs.list({sessionId: SESSION})
@@ -45,7 +55,7 @@ function pageTools(
     const requestId = crypto.randomUUID()
     const answered = Promise.withResolvers<Outcome>()
     waiting.set(requestId, {command, settle: answered.resolve})
-    emit()(CONTROL, {type: 'command', tabId: focusedTabId, requestId})
+    emit(CONTROL, {type: 'command', tabId: focusedTabId, requestId})
     const outcome = await answered.promise.finally(() => waiting.delete(requestId))
     if (outcome.type === 'failure') throw new Error(outcome.message)
     return outcome.result.value
@@ -56,7 +66,7 @@ function pageTools(
       const run = (input: unknown) => {
         onRun({mutating: operation.mutating})
         return ask({
-          action: operation.action.parse({...Object(input), type: operation.name}),
+          action: operation.action.parse({...ToolInput.parse(input), type: operation.name}),
           agentId: AGENT,
           timeoutMs: TIMEOUT_MS,
         })
@@ -82,10 +92,24 @@ function pageTools(
 
 async function runSettled(client: EngineClient, signal: AbortSignal): Promise<void> {
   const changes = (await client.sessions.changes(undefined, {signal}))[Symbol.asyncIterator]()
-  while (!(await changes.next()).done) {
+  do {
     const session = await client.sessions.get({sessionId: SESSION}, {signal})
     if (!session.running) return
-  }
+  } while (!(await changes.next()).done)
+}
+
+const WIDGET_PLUGINS: Record<NonNullable<DemoServices['widgetPlugins']>[number], PluginEntry> = {
+  'project-version': [{id: 'project-version', windowEntry: async () => ({default: projectVersion})}, {}],
+  shelf: [{id: 'shelf', windowEntry: async () => ({default: shelf})}, {}],
+}
+
+function serviceTools(services: DemoServices): Readonly<Record<string, FakeTool>> {
+  return Object.fromEntries(
+    Object.entries(services.tools ?? {}).map(([name, tool]): [string, FakeTool] => [
+      name,
+      tool.ask === undefined ? {run: () => tool.result} : {ask: {title: tool.ask}, run: () => tool.result},
+    ]),
+  )
 }
 
 function demoHarness(labels: PlaygroundLabels): FakeHarness {
@@ -116,16 +140,14 @@ export type StartedDemo = {
 
 type Followed = {
   readonly onTurn: () => void
-  readonly onTool: (name: string) => void
-  readonly onText: () => void
+  readonly onTool: () => void
 }
 
 function followAnswer(answer: Answer, followed: Followed): void {
   if (answer.kind !== 'answer') return
   answer.items.forEach((item) => {
-    if (item.type === 'toolCall') followed.onTool(item.name)
+    if (item.type === 'toolCall') followed.onTool()
   })
-  if (answer.reason === 'stop') followed.onText()
 }
 
 function followDriver(driver: Driver, followed: Followed): Driver {
@@ -167,26 +189,25 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
     options.onProgress(progress.current)
   }
   const turns = {count: 0}
-  const holder: {engine: FakeEngine | undefined} = {engine: undefined}
-  const engine = (): FakeEngine => {
-    if (holder.engine === undefined) throw new Error('the demo engine is not started')
-    return holder.engine
-  }
-  const client = (): EngineClient => createORPCClient<EngineClient>(engine().connection.link)
-  const page = pageTools(
-    client,
-    () => engine().emit,
-    script.asks,
-    ({mutating}) => {
+  const services = script.services ?? {}
+  const emit: DemoEmit = (type, data) => engine.emit(type, data)
+  const tests =
+    services.testRun === undefined
+      ? undefined
+      : testRunnerExtras(services.testRun.events, services.testRun.result)(emit)
+  const page = pageTools({
+    client: () => client,
+    emit,
+    asks: script.asks,
+    onRun: ({mutating}) => {
       if (mutating) report({pageChanges: progress.current.pageChanges + 1})
     },
-  )
-
+  })
   const paced = async (value: number): Promise<number> => {
     await hold.wait(stopping.signal)
     return value
   }
-  holder.engine = createFakeEngine({
+  const engine = createFakeEngine({
     simulation: true,
     ...(options.reducedMotion
       ? {}
@@ -196,8 +217,8 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
         }),
     sessions: [{id: SESSION, title: labels.session}],
     harnesses: [demoHarness(labels)],
-    tools: page.tools,
-    plugins: {[Page.id]: page.handlers},
+    tools: {...page.tools, ...serviceTools(services), ...tests?.tools},
+    plugins: {[Page.id]: page.handlers, ...tests?.rpc},
     bundles: [
       {
         info: {
@@ -208,24 +229,27 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
           options: {root: `[${DEMO_APP_ROOT}]`},
         },
       },
+      ...(tests?.bundles ?? []),
     ],
   })
-  cleanups.push(() => engine().dispose())
+  const client = createORPCClient<EngineClient>(engine.connection.link)
+  cleanups.push(() => engine.dispose())
   try {
     options.signal.throwIfAborted()
     const {createConciv} = await import('@conciv/app')
     const conciv = createConciv({
       settings: {surface: 'dock', launcher: false},
+      plugins: (services.widgetPlugins ?? []).map((id) => WIDGET_PLUGINS[id]),
       engine: OpaqueEngineRef.createInstance('v1', {
-        apiBase: engine().apiBase,
-        connection: engine().connection,
-        history: createMemoryHistory({initialEntries: [`/panel/${SESSION}?open=true`]}),
+        apiBase: engine.apiBase,
+        connection: engine.connection,
+        history: createMemoryHistory({initialEntries: [START[script.screen]]}),
         drive: true,
       }),
     })
     cleanups.push(() => conciv.unmount())
     await conciv.mount(options.host)
-    const ports = engine().drive()
+    const ports = engine.drive()
     const [driver, ui] = await Promise.all([connectDriver(ports.backend), connectUi(ports.ui)])
     cleanups.push(() => {
       ui.close()
@@ -242,16 +266,14 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
     }
     const playThrough = async (): Promise<void> => {
       await script.play({
-        driver: followDriver(driver, {
-          onTurn,
-          onTool: (name) => report({step: script.steps[name] ?? name, tools: progress.current.tools + 1}),
-          onText: () => report({step: 'Replies'}),
-        }),
+        driver: followDriver(driver, {onTurn, onTool: () => report({tools: progress.current.tools + 1})}),
         ui: ui.client,
         signal: stopping.signal,
         step,
+        mark: (label) => report({step: label}),
+        settled: () => runSettled(client, stopping.signal),
       })
-      await runSettled(client(), stopping.signal)
+      await runSettled(client, stopping.signal)
       if (!stopping.signal.aborted) report({ended: true})
     }
     return {

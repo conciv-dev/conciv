@@ -4,6 +4,7 @@ import {useIsMobile} from '@/lib/use-is-mobile'
 import {TryLiveButton} from './try-live-button'
 import {InstallChip} from './install-chip'
 import {Playground} from '../playground'
+import changeHeading from '@/demos/scripts/change-heading'
 
 export function Hero() {
   const isMobile = useIsMobile()
@@ -44,7 +45,7 @@ export function Hero() {
           </>
         )}
       </div>
-      <Playground page="vite-react" script="page-control/point-and-change" className="my-0 min-w-0" />
+      <Playground page="vite-react" script={changeHeading} className="my-0 min-w-0" />
     </header>
   )
 }

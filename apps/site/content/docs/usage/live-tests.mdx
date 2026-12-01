@@ -3,6 +3,8 @@ title: Live tests
 description: Ask the agent to run your tests, and read the result in the chat.
 ---
 
+import runTests from '../../../src/demos/scripts/run-tests'
+
 Live tests come from the test runner plugin, `@conciv/plugin-test-runner`. It runs your project's tests when you ask.
 
 ## Add the test runner
@@ -68,7 +70,7 @@ Then ask in plain words:
 Run the tests and fix whatever fails.
 ```
 
-<Playground page="vite-react" script="live-tests/run" />
+<Playground page="vite-react" script={runTests} />
 
 ## Run part of the suite
 

@@ -1,5 +1,5 @@
 import {cn} from 'cn'
-import type {StatTone, StatValue} from '@/playground/stats'
+import type {StatTone, StatValue} from '@/demos/run-stats'
 
 const STAT_LABEL = 'text-[9px] tracking-widest text-muted-foreground uppercase'
 

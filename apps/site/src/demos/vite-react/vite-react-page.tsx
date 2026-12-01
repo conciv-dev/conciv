@@ -1,4 +1,4 @@
-import type {PageState} from '@/playground/script'
+import type {PageState} from '../demo-host'
 import heroImage from './hero.png'
 import reactLogo from './react.svg'
 import viteLogo from './vite.svg'

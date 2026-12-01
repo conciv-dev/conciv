@@ -5,7 +5,15 @@ icon: Joystick
 ---
 
 import {BookOpen, Monitor, PanelRight, Unplug} from 'lucide-react'
-import askAboutPage from '../../src/demos/getting-started/ask-about-page'
+import askAboutPage from '../../src/demos/scripts/ask-about-page'
+import firstSession from '../../src/demos/scripts/first-session'
+import sendAndQueue from '../../src/demos/scripts/send-and-queue'
+import changeHeading from '../../src/demos/scripts/change-heading'
+import runTests from '../../src/demos/scripts/run-tests'
+import quickCommand from '../../src/demos/scripts/quick-command'
+import firstPluginCard from '../../src/demos/scripts/first-plugin-card'
+import permissionCard from '../../src/demos/scripts/permission-card'
+import panelTab from '../../src/demos/scripts/panel-tab'
 
 A playground is the real conciv panel, playing a scripted session in your browser.
 
@@ -32,7 +40,7 @@ Try a feature before you install anything.
 
 A question about the page, a change, and the agent checking the result.
 
-<Playground page="vite-react" script="intro/first-session" />
+<Playground page="vite-react" script={firstSession} />
 
 ### Ask about the page
 
@@ -44,63 +52,44 @@ The agent reads the open page and names the file that renders it. From [Getting 
 
 A message sent while the agent works waits in the queue, then goes next.
 
-<Playground page="vite-react" script="chat/send-and-queue" />
+<Playground page="vite-react" script={sendAndQueue} />
 
-### Point and change
+### Find and change
 
-Pin an element with the crosshair, then ask for a change to it.
+The agent finds the heading in your source, then changes it on the page.
 
-<Playground page="vite-react" script="page-control/point-and-change" />
-
-### Allow once
-
-A risky action asks first. Allow once answers it for this call only.
-
-<Playground page="vite-react" script="approvals/allow-once" />
+<Playground page="vite-react" script={changeHeading} />
 
 ### Run the tests
 
 A test run streams into the Tests tab, then lands as a card in the thread.
 
-<Playground page="vite-react" script="live-tests/run" />
+<Playground page="vite-react" script={runTests} />
 
 ### Quick terminal
 
 The hotkey opens the quick terminal, and a command runs in your project.
 
-<Playground page="vite-react" script="quick-terminal/command" />
-
-### Build errors
-
-The agent reads the dev server's build errors and fixes the source.
-
-<Playground page="vite-react" script="dev-server/build-errors" />
+<Playground page="vite-react" script={quickCommand} />
 
 ### Your first plugin's card
 
 A tool call shows the generic card first, then the card your plugin draws. From
 [Build your first plugin](/docs/plugins/first-plugin).
 
-<Playground page="vite-react" script="plugins/first-plugin-card" />
-
-### Direct call or code mode
-
-The same tool, called directly and from inside a code-mode script. From
-[Tools and code mode](/docs/tools-and-code-mode).
-
-<Playground page="vite-react" script="plugins/tool-direct-vs-codemode" />
+<Playground page="vite-react" script={firstPluginCard} />
 
 ### A plugin's permission card
 
 A plugin tool asks for permission, and the card shows its question.
 
-<Playground page="vite-react" script="plugins/permission-card" />
+<Playground page="vite-react" script={permissionCard} />
 
 ### A panel tab
 
 A plugin adds its own tab to the panel.
 
-<Playground page="vite-react" script="plugins/panel-tab" />
+<Playground page="vite-react" script={panelTab} />
 
 ## Local development
 
@@ -126,45 +115,44 @@ Learn more in [Examples](/docs/examples).
 
 ## Write a playground
 
-A playground is one script file and one line of MDX. The script lists what the reader types and what the agent answers:
+A playground is one script file and one line of MDX. The script lists what the reader types and what the agent
+answers; the page tools run for real against the demo app:
 
-```ts title="apps/site/src/playground/scripts/chat/hello.ts"
-import type {PlaygroundScript} from '../../script'
+```ts title="apps/site/src/demos/scripts/hello.ts"
+import {playTurns} from '../play-turns'
 
-export default {
+export default playTurns({
   title: 'Say hello',
   notes: {app: 'the heading changes to Hello', panel: 'one tool call, then the reply'}, // <- the line under each pane
   screen: 'panel', // <- or 'quick' for the quick terminal
-  plugins: [], // <- browser parts to load, such as 'test-runner'
+  stats: ['step', 'tools', 'pageChanges', 'time'],
   turns: [
     {
       prompt: 'Rename the heading to Hello.', // <- typed into the real composer
       replies: [
-        {
-          kind: 'tool',
-          name: 'page_settext',
-          input: {selector: 'h1', text: 'Hello'},
-          result: {ok: true},
-          page: {heading: 'Hello'},
-        },
+        {kind: 'tool', name: 'page_settext', step: 'Changes the heading', input: {selector: 'h1', text: 'Hello'}},
         {kind: 'text', text: 'The heading says **Hello** now.'},
       ],
     },
   ],
-} satisfies PlaygroundScript
+})
 ```
 
-Add it to `playground-scripts.ts`, then put it on a page:
+Import it on a page and pass it to the playground:
 
 ```mdx title="content/docs/usage/chat.mdx"
-<Playground page="vite-react" script="chat/hello" />
+import hello from '../../../src/demos/scripts/hello'
+
+<Playground page="vite-react" script={hello} />
 ```
 
 A few things to notice:
 
-- A tool reply can ask first (`ask`), change the demo page (`page`), or run from code mode (`mode: 'code'`).
-- The script is typed. A change to the widget's contract fails the site's typecheck, not the page.
-- Under reduced motion, each step jumps to its end. On a narrow screen, the page shows the transcript only.
+- The widget, its plugins and the page tools are the real ones. Only the model's answers are scripted, through
+  `@conciv/simulation`'s driver, and the reader's clicks, through its ui driver.
+- A tool can ask first (`asks: true`); the script clicks **Allow once** on the real card.
+- A plugin's own tools, rpc and browser part come from the script's `extras`.
+- Under reduced motion, the run plays without pacing and does not replay.
 
 ## Next steps
 

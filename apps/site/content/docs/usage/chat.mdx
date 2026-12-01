@@ -3,6 +3,8 @@ title: Chat
 description: Ask the agent about the page you are on, queue your next message, and switch sessions and models.
 ---
 
+import sendAndQueue from '../../../src/demos/scripts/send-and-queue'
+
 The chat is where you ask the agent for what you want, about the page you have open.
 
 ## Send a message
@@ -22,7 +24,7 @@ The agent runs in your project through your own agent CLI, Claude Code by defaul
 
 Your draft is saved for each session, so it comes back after a reload.
 
-<Playground page="vite-react" script="chat/send-and-queue" />
+<Playground page="vite-react" script={sendAndQueue} />
 
 ## Attach a file or an element
 
