@@ -909,8 +909,6 @@
     "apps/spike-rig/src/s01/driver/cli.ts",
     "apps/spike-rig/src/s03/catalogue/run.ts",
     "apps/spike-rig/src/s03/catalogue/cli.ts",
-    "apps/spike-rig/src/s03/anchors/run.ts",
-    "apps/spike-rig/src/s03/anchors/cli.ts",
     "apps/site/content/docs/**/*.ts",
     "apps/site/playground-shell/start-playground.ts",
     "packages/backend-app-api/src/core/database/**",
