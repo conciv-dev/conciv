@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "conciv",
+  "description": "Restyle, declutter and rearrange the sites you use by describing the change.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "scripting", "sidePanel", "activeTab"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": {"service_worker": "service-worker.js", "type": "module"},
+  "side_panel": {"default_path": "sidepanel.html"},
+  "action": {"default_title": "Open conciv"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'self'"}
+}

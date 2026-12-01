@@ -142,6 +142,7 @@ catalog:
   '@tiptap/extension-text': '^3.32.1'
   '@tiptap/pm': '^3.32.1'
   '@turbo/gen': 2.11.10
+  '@types/chrome': ^0.3.0
   '@types/culori': ^4.0.1
   '@types/node': '^26.6.6'
   '@types/pngjs': ^6.0.5
@@ -178,7 +179,7 @@ catalog:
   eslint-plugin-playwright: 2.12.1
   eslint-plugin-solid: 0.18.1
   fumadocs-twoslash: 4.0.5
-  fumadocs-typescript: 5.6.2
+  fumadocs-typescript: 5.6.3
   fuzzysort: 3.1.0
   get-port: '^7.2.0'
   get-tsconfig: '^4.14.0'
@@ -314,6 +315,10 @@ minimumReleaseAgeExclude:
   - 'lucide-solid'
   # remove after 2026-11-16, 2.0.3 aged out on 2026-11-14 18:15Z
   - 'encodeurl@2.0.3'
+  # remove after 2026-12-02 08:06Z, when these age out (published 2026-11-30 08:04Z)
+  - 'fumadocs-core@16.19.8'
+  - 'fumadocs-ui@16.19.8'
+  - 'fumadocs-typescript@5.6.3'
 patchedDependencies:
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because

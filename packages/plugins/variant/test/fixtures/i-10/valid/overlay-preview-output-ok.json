@@ -1,0 +1,8 @@
+{
+  "schema": "overlay_preview.output",
+  "value": {
+    "ok": true,
+    "overlayHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "a11yWarnings": ["hide of landmark banner"]
+  }
+}

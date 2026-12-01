@@ -9,6 +9,7 @@ import {createFileSystemGeneratorCache, createGenerator, remarkAutoTypeTable} fr
 export const docs = defineDocs({
   dir: 'content/docs',
   docs: {
+    async: true,
     schema: pageSchema.extend({label: z.string().optional()}),
     postprocess: {
       includeProcessedMarkdown: {output: 'string'},
@@ -31,7 +32,6 @@ export default defineConfig({
         ...(rehypeCodeDefaultOptions.transformers ?? []),
         transformerTwoslash({
           typesCache: createFileSystemTypesCache({dir: '.cache/twoslash'}),
-          twoslashOptions: {compilerOptions: {types: ['node']}},
           rendererRich: {processHoverDocs: (text) => text.split(/\n\s*\n/, 1)[0] ?? text},
         }),
       ],

@@ -1,0 +1,23 @@
+// Calm the product page and put a tip under the heading.
+import type {Overlay} from '@internal/overlay'
+
+/* the css is plain data */
+export const overlay: Overlay = {
+  v: 1,
+  css: `.promo{display:none}
+.logo{background:url(data:image/png;base64,iVBORw0KGgo=)}`,
+  routes: ['/', "/products/*"],
+  essential: ['hide-popup'],
+  ops: [
+    {
+      id: 'hide-popup',
+      kind: 'hide',
+      target: {
+        css: '.newsletter-popup',
+        alt: ['[role=dialog]', 'div.modal',],
+        role: 'dialog',
+      },
+      route: '/products/*',
+    },
+  ],
+};

@@ -20,7 +20,7 @@ export default defineConfig(({mode}) => ({
   plugins: [
     sourceAnnotations(import.meta.dirname),
     mode !== 'test' && cloudflare({viteEnvironment: {name: 'ssr'}}),
-    mdx(),
+    mdx(undefined, {updateViteConfig: false}),
     tailwindcss(),
     tanstackStart({
       prerender: {
@@ -28,6 +28,7 @@ export default defineConfig(({mode}) => ({
         autoSubfolderIndex: false,
         filter: ({path}) => !path.startsWith('/assets/'),
       },
+      pages: [{path: '/api/search'}],
     }),
     react(),
     conciv({widget: false}),

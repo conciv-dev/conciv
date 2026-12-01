@@ -29,6 +29,7 @@ A production build already leaves conciv out, on every bundler:
 For any other build you deploy, turn conciv off with `enabled`. Read it from a variable your deploy already sets:
 
 ```ts twoslash title="vite.config.ts"
+// @types: node
 import {defineConfig} from 'vite'
 import conciv from '@conciv/it/plugin/vite'
 

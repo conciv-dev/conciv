@@ -1,0 +1,3 @@
+import type {Overlay} from '@internal/overlay'
+
+export default {v: 1, ops: []}

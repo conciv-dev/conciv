@@ -1,0 +1,13 @@
+{
+  "schema": "spec_context.output",
+  "value": {
+    "prompt": "Hide the promo banner on example.com.\n",
+    "sections": [
+      {
+        "id": "s1",
+        "title": "Banner",
+        "lines": [1, 1]
+      }
+    ]
+  }
+}
