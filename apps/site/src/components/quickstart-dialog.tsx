@@ -108,9 +108,9 @@ function CopyPromptForm() {
           <PromptText text={prompt} className="h-40 sm:h-56" />
         </div>
       </div>
-      <DialogFooter className="m-0 flex-row justify-end px-6 py-4">
+      <DialogFooter className="m-0 px-6 py-4 @xl:flex-row @xl:justify-end">
         <DialogClose asChild>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" className="@max-xl:w-full">
             Close
           </Button>
         </DialogClose>
@@ -127,12 +127,15 @@ export function QuickstartDialog({className}: {className?: string}) {
       <DialogTrigger asChild>
         <Button
           onPointerDown={sound}
-          className={cn('h-auto bg-foreground px-3 py-1.5 leading-5 text-background hover:bg-foreground/85', className)}
+          className={cn(
+            'h-auto bg-foreground px-2.5 py-1.5 leading-5 text-background hover:bg-foreground/85 sm:px-3',
+            className,
+          )}
         >
           Quickstart
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-[12vh] flex max-h-[80dvh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]">
+      <DialogContent className="@container top-[12vh] flex max-h-[80dvh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]">
         <CopyPromptForm />
       </DialogContent>
     </Dialog>
