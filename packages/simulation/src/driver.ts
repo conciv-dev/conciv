@@ -1,4 +1,4 @@
-import {createORPCClient, ORPCError} from '@orpc/client'
+import {ConnectionClosedError, createORPCClient, ORPCError} from '@orpc/client'
 import type {RouterContractClient} from '@orpc/contract'
 import {contractCode} from '@conciv/protocol'
 import {
@@ -105,7 +105,7 @@ async function listen(turns: AsyncIterable<LlmNotification>, client: DriveClient
 }
 
 export async function connectDriver(endpoint: string | MessagePort): Promise<Driver> {
-  const channel = await openChannel(endpoint, (url) => simulationErrors.DRIVER_UNREACHABLE({url}))
+  const channel = openChannel(endpoint)
   const client: DriveClient = createORPCClient(channel.link)
   const closing = new AbortController()
   const state: DriverState = {handler: undefined, waiting: [], answering: new Set(), failures: []}
@@ -118,8 +118,10 @@ export async function connectDriver(endpoint: string | MessagePort): Promise<Dri
       optionalCapabilities: [],
     })
     .then(() => client.llm.subscribe(undefined, {signal: closing.signal}))
-    .catch(async (error: unknown) => {
-      await channel.close()
+    .catch((error: unknown) => {
+      channel.close()
+      if (error instanceof ConnectionClosedError && typeof endpoint === 'string')
+        throw simulationErrors.DRIVER_UNREACHABLE({url: endpoint, cause: error})
       throw error
     })
   const listening = listen(turns, client, state).catch((error: unknown) => {
@@ -135,7 +137,7 @@ export async function connectDriver(endpoint: string | MessagePort): Promise<Dri
       closing.abort()
       await listening
       await Promise.all(state.answering)
-      await channel.close()
+      channel.close()
       if (state.failures.length > 0) throw new AggregateError(state.failures, 'the simulation driver failed')
     },
   }

@@ -1,4 +1,4 @@
-import {createORPCClient} from '@orpc/client'
+import {ConnectionClosedError, createORPCClient} from '@orpc/client'
 import type {RouterContractClient} from '@orpc/contract'
 import {
   PROTOCOL_VERSION,
@@ -20,12 +20,7 @@ export type UiDriver = {
 const REQUIRED_CAPABILITIES = ['ui.snapshot', 'ui.state', 'ui.click.semantic', 'ui.focus', 'ui.type', 'ui.press']
 
 export async function connectUi(endpoint: string | MessagePort, signal?: AbortSignal): Promise<UiDriver> {
-  const channel = await openChannel(
-    endpoint,
-    (url) => simulationErrors.UI_ENDPOINT_UNREACHABLE({endpoint: url}),
-    signal,
-  )
-  const close = (): void => void channel.close()
+  const channel = openChannel(endpoint)
   try {
     const client: UiClient = createORPCClient(channel.link)
     await client.handshake(
@@ -38,9 +33,11 @@ export async function connectUi(endpoint: string | MessagePort, signal?: AbortSi
       },
       {signal},
     )
-    return {client, close}
+    return {client, close: channel.close}
   } catch (error) {
-    close()
+    channel.close()
+    if (error instanceof ConnectionClosedError && typeof endpoint === 'string')
+      throw simulationErrors.UI_ENDPOINT_UNREACHABLE({endpoint, cause: error})
     throw error
   }
 }
