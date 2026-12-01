@@ -28,7 +28,16 @@ export function Mermaid({chart}: {chart: string}) {
   if (!drawn) {
     return (
       <CodeBlock title="Mermaid">
-        <Pre>{chart}</Pre>
+        <Pre>
+          <code>
+            {chart.split('\n').flatMap((line, index) => [
+              index === 0 ? '' : '\n',
+              <span key={`${index}:${line}`} className="line">
+                {line}
+              </span>,
+            ])}
+          </code>
+        </Pre>
       </CodeBlock>
     )
   }
