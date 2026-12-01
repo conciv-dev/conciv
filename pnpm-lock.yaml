@@ -4763,18 +4763,15 @@ importers:
       '@conciv/grab':
         specifier: workspace:^
         version: link:../../grab
+      '@internal/overlay':
+        specifier: workspace:*
+        version: link:../../overlay
       '@internal/plugin-napl':
         specifier: workspace:*
         version: link:../napl
       effect:
         specifier: 'catalog:'
         version: 4.1.5
-      oxc-parser:
-        specifier: 'catalog:'
-        version: 0.156.0
-      parse5:
-        specifier: 'catalog:'
-        version: 8.0.1
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4788,9 +4785,6 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
-      '@internal/overlay':
-        specifier: workspace:*
-        version: link:../../overlay
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
