@@ -173,6 +173,7 @@ const agent = defineAgent({
   actions: ['setChecked'],
   controlled: ['checked'],
   props: zagSwitch.props,
+  fieldIds: (ids) => ({label: ids.label, hiddenInput: ids.control}),
 })
 
 type RootProps = Omit<SwitchRootProps, 'onCheckedChange'> & {

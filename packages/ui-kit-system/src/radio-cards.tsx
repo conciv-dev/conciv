@@ -1,5 +1,6 @@
-import {createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
+import {createUniqueId, For, mergeProps, Show, splitProps, type JSX} from 'solid-js'
 import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
+import {useFieldsetContext, type UseFieldsetContext} from '@ark-ui/solid/fieldset'
 import * as radioGroup from '@zag-js/radio-group'
 import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
 import {nativeFocusPart} from './native-focus.js'
@@ -29,8 +30,22 @@ type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
 }
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
+  const fieldset: UseFieldsetContext | undefined = useFieldsetContext()
   const [machine, rest] = splitProps(props, radioGroup.props)
-  const {api} = useAgent({agent, props: machine})
+  const fromFieldset = {
+    get ids() {
+      const legend = fieldset?.().ids.legend
+      return legend === undefined ? undefined : {label: legend}
+    },
+    get disabled() {
+      return fieldset?.().disabled
+    },
+    get invalid() {
+      return fieldset?.().invalid
+    },
+  }
+  const machineProps = mergeProps(fromFieldset, machine)
+  const {api} = useAgent({agent, props: machineProps})
   return <Ark.RootProvider value={api} {...rest} />
 }
 

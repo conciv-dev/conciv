@@ -27,6 +27,7 @@ const agent = defineAgent({
   actions: ['setChecked'],
   controlled: ['checked'],
   props: checkbox.props,
+  fieldIds: (ids) => ({label: ids.label, hiddenInput: ids.control}),
 })
 
 type RootProps = Omit<CheckboxRootProps, 'onCheckedChange'> & {
