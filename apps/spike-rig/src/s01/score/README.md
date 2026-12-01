@@ -53,11 +53,23 @@ that stopped early (a variants file with no Variant, reason `vacuous`) `score/un
   every denominator for both pins.
 - `firstCheckedAt` is the 1-based position, among all `spec_record` calls of the turn, of the first call whose output
   outcome is `checked`. The scorer recomputes it from the tool calls.
-- Item (d) renders the stored snapshot at 1280 by 800 in a fresh offline context, applies the overlay with the
+- Item (d) renders the stored snapshot at 1280 by 800 in an offline context, applies the overlay with the
   `@internal/overlay-runtime` IIFE through `page.evaluate` (a snapshot frame is sandboxed, so a script tag does not
   run), and compares with `@blazediff/core` at threshold 0.1. A failed or uncompilable regeneration is rendered as the
   empty overlay. The judgement follows `spikes/S-01/protocol/variants.md`, and a test holds it equal to
   `scripts/rebase-check.ts`.
+- Item (d) renders each distinct input once. The renderer keeps one offline context and at most six
+  pages, each held by one render at a time and navigated to the snapshot afresh. An idle pooled page keeps its last
+  document until it is reused or closed. A render is made once per run for one snapshot URL and one overlay (its JSON),
+  whichever Rebase records ask for it, so identical inputs share one render. That includes the case of an original and
+  a regenerated overlay with identical JSON: the memoised render makes r exactly 0 for them, which is the faithful
+  answer, and a faulty or fallback overlay has other JSON and gets its own render. A value is therefore independent of
+  render order only for a deterministic page.
+- The noise floor n is measured from a fresh, unshared render. Its second render (`probe`) opens a new browser context
+  for every call and closes it after the screenshot. It is never pooled, never memoised and never shared with
+  `render`, so a snapshot that does not render the same twice still reads as noise (two fresh browser contexts,
+  `variants.md`). `test/unit/s01-score/noise-floor.unit.test.ts` holds this: it fails when `probe` reuses `render`.
+- A comparison is made once per pair of PNG contents, and a pair of identical files reads zero without a decode.
 - A Variant with no kept turn makes (e) `UNDECIDED: vacuous` on its pin and never passes it.
 - Exit items (d) and (e) are read on a pin only when its (a) to (c) pass, and the S-01 exit is read on the cheapest pin
   that passes (a) to (c). A cheaper pin that is undecided on (a) to (c) leaves the exit undecided.

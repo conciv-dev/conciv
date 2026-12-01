@@ -3,7 +3,7 @@ import {quadraticKappa, shareWithin} from '../../../src/s01/score/agreement.js'
 import {decide, exact, meetsMean, meetsShare} from '../../../src/s01/score/bounds.js'
 import {A_B_SHARE, C_MEAN_MIN, C_SHARE, DIFF_RATIO_MAX} from '../../../src/s01/score/limits.js'
 import {judgePinD, siteStatus} from '../../../src/s01/score/rebase.js'
-import {comparePngs} from '../../../src/s01/score/render.js'
+import {comparePngs, createComparer} from '../../../src/s01/score/render.js'
 import {allSites, measurement, PAIRING, referenceVerdict} from '../../utils/s01-score/measurements.js'
 import {pageWithBlackRows} from '../../utils/s01-score/png.js'
 
@@ -43,6 +43,7 @@ describe('the S-01 scorer thresholds', () => {
   })
 
   test.for([
+    [0, 'pass'],
     [16, 'pass'],
     [17, 'fail'],
   ] as const)('the pixel ratio of %i black rows of 800 is read against the 0.02 limit', ([rows, expected]) => {
@@ -50,6 +51,19 @@ describe('the S-01 scorer thresholds', () => {
     expect(compared.total).toBe(1024000)
     expect(compared.differing).toBe(rows * 1280)
     expect(siteStatus(measurement('p', 'a.test', {regeneratedVsOriginal: compared.ratio}))).toBe(expected)
+  })
+
+  test('a Comparer answers a repeated pair as a full decode does, and a pair of corrupt images still throws', () => {
+    const white = pageWithBlackRows(0)
+    const striped = pageWithBlackRows(40)
+    const corrupt = Uint8Array.of(1, 2, 3, 4)
+    const comparer = createComparer()
+    const first = comparer.compare(white, striped)
+    expect(first).toEqual({differing: 40 * 1280, total: 1024000, ratio: (40 * 1280) / 1024000})
+    expect(comparer.compare(white, Uint8Array.from(white))).toEqual({differing: 0, total: 1024000, ratio: 0})
+    expect(comparer.compare(white, striped)).toBe(first)
+    expect(comparer.compare(striped, white)).toEqual(comparePngs(striped, white))
+    expect(() => comparePngs(corrupt, corrupt)).toThrow()
   })
 
   test('quadratic kappa matches a hand computed example and agreement shares count the distance', () => {
