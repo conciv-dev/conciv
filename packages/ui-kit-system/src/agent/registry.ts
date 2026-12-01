@@ -195,6 +195,7 @@ type RegistryView = {
   placeOf: WeakMap<OffPageComponent, readonly string[]>
   leftFrom: WeakMap<OffPageComponent, number>
   canceled: ReadonlyMap<string, string>
+  changedInPlace: WeakSet<readonly unknown[]>
   bound: typeof bound
   componentLabel: typeof componentLabel
   rowOf: typeof rowOf
@@ -224,6 +225,8 @@ type Registry = {
 
 function createRegistry(): Registry {
   const owner = {state: createRegistryState()}
+  const marked = new WeakSet<Element>()
+  const changedInPlace = new WeakSet<readonly unknown[]>()
 
   function dispatch(event: RegistryEvent) {
     const {state, effects} = transitionRegistry(owner.state, event)
@@ -242,22 +245,19 @@ function createRegistry(): Registry {
   }
 
   function current(entry: Entry) {
-    return selectRegistryEntry(owner.state, entry.id) ?? entry
+    return [...owner.state.entries.values()].find((each) => each.token === entry.token) ?? entry
   }
 
   function watch({instance, definition}: {instance: AgentInstance; definition: AgentDefinition}) {
-    dispatch({type: 'added', instance, definition})
-    const ref = owner.state.byId.get(instance.id)
-    const entry = ref === undefined ? undefined : owner.state.entries.get(ref)
+    const token = Symbol(instance.id)
+    dispatch({type: 'added', instance, definition, token})
     return () => {
-      if (entry) {
-        retire(current(entry))
-      }
+      dispatch({type: 'retired', token})
     }
   }
 
   function retire(entry: Entry) {
-    dispatch({type: 'retired', ref: entry.ref, id: entry.id})
+    dispatch({type: 'retired', token: entry.token})
   }
 
   function keepOffPage(entry: Entry, seen = entry.instance.deref()?.get()) {
@@ -296,8 +296,7 @@ function createRegistry(): Registry {
         isSecret(elements) ||
         parts.some(({el}) => secretControl(el)) ||
         (entry.component === 'field' && holdsSecret(entry, parts)),
-      offLimits:
-        isOffLimits(elements) || elements.every((el) => el instanceof HTMLInputElement && el.type === 'hidden'),
+      offLimits: isOffLimits(elements) || elements.every((el) => el.matches('input[type="hidden"]')),
     }
   }
 
@@ -321,7 +320,7 @@ function createRegistry(): Registry {
 
   function remember(entry: Entry, parts: Bound[]) {
     const elements = parts.map((part) => part.el)
-    checkMarks(elements)
+    checkMarks({elements, marked})
     const hidden = parts.every((part) => part.el.closest('[hidden]'))
     dispatch({
       type: 'remembered',
@@ -372,6 +371,7 @@ function createRegistry(): Registry {
       type: 'stepCommitted',
       id: entry?.id,
       state: instance?.get(),
+      changedInPlace,
     })
     owner.state = state
     let failed: {error: unknown} | undefined
@@ -472,6 +472,7 @@ function createRegistry(): Registry {
       placeOf: places,
       leftFrom: left,
       canceled,
+      changedInPlace,
       bound,
       componentLabel,
       rowOf,

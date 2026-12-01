@@ -1,3 +1,5 @@
+import {isDocument, isElement, isShadowRoot} from '../realm.js'
+
 const implicitRoles: [selector: string, role: string][] = [
   ['button', 'button'],
   ['a[href]', 'link'],
@@ -47,14 +49,16 @@ function isHidden(el: Element) {
 
 function byId(el: Element, id: string) {
   const root = el.getRootNode()
-  return root instanceof Document || root instanceof DocumentFragment ? root.getElementById(id) : null
+  return isDocument(root) || isShadowRoot(root) ? root.getElementById(id) : null
 }
 
 function labelledByOf(el: Element) {
   return (el.getAttribute('aria-labelledby') ?? '')
     .split(/\s+/)
-    .map((id) => id && byId(el, id))
-    .filter((label) => label instanceof Element)
+    .flatMap((id) => {
+      const label = id ? byId(el, id) : null
+      return label ? [label] : []
+    })
     .map((label) => label.getAttribute('aria-label') ?? contentOf(label, true))
     .join(' ')
 }
@@ -97,7 +101,7 @@ function contentOf(el: Element, labelling = false, hidden?: boolean) {
       text += node.nodeValue
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       hidden ??= isHidden(el)
-      if (!(node instanceof Element) || (!hidden && isHidden(node))) {
+      if (!isElement(node) || (!hidden && isHidden(node))) {
         continue
       }
       const name = nameWithin(node, labelling, hidden)
@@ -114,9 +118,17 @@ function apart(el: Element, name: string) {
 
 const collapse = (text: string) => text.replace(/\s+/g, ' ').trim()
 
+type Labelable = Element & {labels: NodeListOf<HTMLLabelElement>}
+
+const isLabelable = (el: Element): el is Labelable =>
+  'labels' in el &&
+  typeof el.labels === 'object' &&
+  el.labels !== null &&
+  'item' in el.labels &&
+  typeof el.labels.item === 'function'
+
 function labelElements(el: Element) {
-  const labels = 'labels' in el ? el.labels : undefined
-  return labels instanceof NodeList ? [...labels].filter((label) => label instanceof HTMLLabelElement) : []
+  return isLabelable(el) ? [...el.labels] : []
 }
 
 const labelsOf = (el: Element) =>

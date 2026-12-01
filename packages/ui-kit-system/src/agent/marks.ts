@@ -1,4 +1,5 @@
 import {log} from 'evlog'
+import {isDocument, isElement, isShadowRoot} from '../realm.js'
 import {composedClosest, composedContains} from './support.js'
 import {accessibleName, apart, labelElements, namedByContent, roleOf} from './accessible-name.js'
 
@@ -28,7 +29,7 @@ function textOf(el: Element, skip: Element[] = []) {
       if (child.nodeType === Node.TEXT_NODE) {
         text += child.textContent
       } else if (
-        child instanceof Element &&
+        isElement(child) &&
         !skip.includes(child) &&
         !child.matches(unread) &&
         !child.hasAttribute('data-agent-hidden') &&
@@ -48,8 +49,7 @@ function textOf(el: Element, skip: Element[] = []) {
 
 const namersOf = (el: Element) => {
   const root = el.getRootNode()
-  const byId = (id: string) =>
-    root instanceof Document || root instanceof DocumentFragment ? root.getElementById(id) : null
+  const byId = (id: string) => (isDocument(root) || isShadowRoot(root) ? root.getElementById(id) : null)
   return (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).flatMap((id) => (id && byId(id)) || [])
 }
 
@@ -100,12 +100,13 @@ function distance(a: string, b: string) {
   return row[b.length] ?? 0
 }
 
-function checkMarks(elements: Element[]) {
+function checkMarks({elements, marked}: {elements: Element[]; marked: WeakSet<Element>}) {
   if (!import.meta.env?.DEV) {
     return
   }
   for (const start of elements) {
-    for (let el: Element | null = start; el; el = el.parentElement) {
+    for (let el: Element | null = start; el && !marked.has(el); el = el.parentElement) {
+      marked.add(el)
       for (const {name} of el.attributes) {
         const near =
           name.startsWith('data-agent-') && !marks.includes(name) && marks.find((mark) => distance(name, mark) <= 2)
