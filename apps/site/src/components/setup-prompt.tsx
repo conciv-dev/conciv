@@ -73,11 +73,6 @@ function useCopied() {
   return {copied, copy}
 }
 
-export const TOUCH_BUTTON =
-  "pointer-coarse:h-auto pointer-coarse:py-2.75 pointer-coarse:gap-1.5 pointer-coarse:text-sm pointer-coarse:[&_svg:not([class*='size-'])]:size-4"
-
-const TOUCH_SELECT = 'pointer-coarse:data-[size=sm]:h-auto pointer-coarse:py-2.75'
-
 const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
 
 function drawStroke(path: SVGPathElement | null): void {
@@ -116,7 +111,7 @@ function CopyPromptButton({text, className}: {text: string; className?: string})
       type="button"
       variant="default"
       size="sm"
-      className={cn(TOUCH_BUTTON, className)}
+      className={className}
       {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
@@ -175,14 +170,14 @@ function PluginsMenu({
   onChange: (id: PluginId, on: boolean) => void
 }) {
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className={cn('w-full justify-between', TOUCH_BUTTON)}>
+        <Button type="button" variant="outline" size="sm" className="w-full justify-between">
           {plugins.length === 0 ? 'Plugins' : `Plugins (${plugins.length})`}
           <ChevronDown className="text-fd-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" side="bottom" avoidCollisions={false}>
         {PLUGINS.map((plugin) => (
           <DropdownMenuCheckboxItem
             key={plugin.id}
@@ -210,7 +205,6 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
       type="button"
       variant="outline"
       size="sm"
-      className={TOUCH_BUTTON}
       {...triggerProps}
       onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
     >
@@ -267,13 +261,13 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
       controls={
         <div className="grid grid-cols-1 items-center gap-2 border-b px-3 py-2 @xl:grid-cols-3">
           <Select value={choice.framework} onValueChange={setFramework}>
-            <SelectTrigger aria-label="Framework" size="sm" className={cn('w-full gap-2', TOUCH_SELECT)}>
+            <SelectTrigger aria-label="Framework" size="sm" className="w-full gap-2">
               <SelectValue>
                 <FrameworkIcon id={choice.framework} />
                 {findFramework(choice.framework).label}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper">
+            <SelectContent position="popper" side="bottom" avoidCollisions={false}>
               <SelectGroup>
                 {FRAMEWORKS.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
@@ -285,13 +279,13 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
             </SelectContent>
           </Select>
           <Select value={choice.harness} onValueChange={setHarness}>
-            <SelectTrigger aria-label="Agent" size="sm" className={cn('w-full gap-2', TOUCH_SELECT)}>
+            <SelectTrigger aria-label="Agent" size="sm" className="w-full gap-2">
               <SelectValue>
                 <HarnessIcon id={choice.harness} />
                 {findHarness(choice.harness).label}
               </SelectValue>
             </SelectTrigger>
-            <SelectContent position="popper">
+            <SelectContent position="popper" side="bottom" avoidCollisions={false}>
               <SelectGroup>
                 {HARNESSES.map((entry) => (
                   <SelectItem key={entry.id} value={entry.id}>
