@@ -13,6 +13,7 @@ import {
   createDraftStore,
   WIDGET_LAYER,
   type DraftStore,
+  type PanelCommands,
   type Platform,
   type PlatformEngine,
 } from '../../src/frontend-defaults.js'
@@ -121,13 +122,15 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<string> {
+export async function mountShell(options: MountShellOptions): Promise<PanelCommands> {
   const interactive = Promise.withResolvers<void>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
+  const widget: Partial<PanelCommands> = {}
   const platform: Platform = {
     instance: crypto.randomUUID(),
+    commands: (commands) => Object.assign(widget, commands),
     engine: binding.engine,
     connect: binding.connect,
     navigation: {
@@ -158,7 +161,12 @@ export async function mountShell(options: MountShellOptions): Promise<string> {
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
   await interactive.promise
-  return platform.instance
+  return {
+    open: () => widget.open?.(),
+    close: () => widget.close?.(),
+    toggle: () => widget.toggle?.(),
+    rebind: async (apiBase) => widget.rebind?.(apiBase),
+  }
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

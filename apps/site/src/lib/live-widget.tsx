@@ -1,6 +1,6 @@
 import {useCallback} from 'react'
 import {useRouter} from '@tanstack/react-router'
-import {useReportLiveWidget} from '@/components/live-widget-mount'
+import {useReportLiveWidget} from '@/lib/live-widget-context'
 import {mountDocsDemo} from '@/lib/mount-docs-demo'
 import {mountLiveWidget} from '@/lib/mount-live-widget'
 import {PLAYGROUND_HOST_CLASS} from '@/playground/shell-api'

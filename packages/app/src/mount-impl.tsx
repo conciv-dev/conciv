@@ -8,10 +8,10 @@ import {
   WIDGET_LAYER,
   createBrowserEngine,
   openBrowserDraftStore,
+  type PanelCommands,
   type Platform,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
-import {createEventBusClient, panelPluginId, type PanelCommandEventMap} from '@conciv/types/event-bus'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
 
@@ -141,7 +141,7 @@ export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
   instance: string,
-): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
+): PanelCommands & {ready: Promise<void>; root: ShadowRoot; teardown: () => void} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -155,8 +155,10 @@ export function mountImpl(
   })
   const servers = untrack(engine.engine).kind === 'servers'
   const interactive = Promise.withResolvers<void>()
+  const widget: Partial<PanelCommands> = {}
   const platform: Platform = {
     instance,
+    commands: (commands) => Object.assign(widget, commands),
     engine: engine.engine,
     connect: engine.connect,
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
@@ -174,17 +176,13 @@ export function mountImpl(
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
   const state = {disposed: false}
-  const commands = createEventBusClient<PanelCommandEventMap>({pluginId: panelPluginId(instance), target: () => window})
   const rebind = async (apiBase: string): Promise<void> => {
     await interactive.promise
-    if (state.disposed || servers) return
-    const work: Promise<unknown>[] = []
-    commands.emit('rebind', {apiBase, waitUntil: (promise) => work.push(promise)})
-    await Promise.all(work)
+    if (state.disposed) return
+    await widget.rebind?.(apiBase)
   }
   const teardown = (): void => {
     state.disposed = true
-    commands.dispose()
     shadow.dispose()
     try {
       disposeApp()
@@ -195,5 +193,13 @@ export function mountImpl(
       interactive.resolve()
     }
   }
-  return {ready: interactive.promise, root: shadow.root, teardown, rebind}
+  return {
+    ready: interactive.promise,
+    root: shadow.root,
+    teardown,
+    open: () => widget.open?.(),
+    close: () => widget.close?.(),
+    toggle: () => widget.toggle?.(),
+    rebind,
+  }
 }

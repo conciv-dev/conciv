@@ -21,7 +21,7 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 ## Side Effects
 
 - `try-session.functions.ts`: sets the `conciv-try-token` and `conciv-try-dismissed` cookies
-- `mount-live-widget.ts:mountLiveWidget`: mounts the widget, subscribes to the router's `onResolved`, listens to its own widget's `PANEL_TOGGLED_EVENT` and `CONNECTION_CHANGED_EVENT` on `window` (by the handle's instance id), reports the widget to `LiveWidgetProvider`, calls `dismissTry` and navigates to drop `?try`
+- `mount-live-widget.ts:mountLiveWidget`: mounts the widget, subscribes to the router's `onResolved`, listens to its own widget's `PANEL_TOGGLED_EVENT` and `CONNECTION_CHANGED_EVENT` on `window` (by the handle's instance id), reports the widget to `LiveWidgetProvider` (`live-widget-context.tsx`), calls `dismissTry` and navigates to drop `?try`
 - `star-count.server.ts:readStarCount`: the cached GitHub read behind `/api/stars`, with `authorization: Bearer` when the Worker secret `GITHUB_TOKEN` is set; the build and the page render never call it, the header asks `/api/stars` from the browser
 - `og-fonts.server.ts:loadOgFonts`: `env.ASSETS.fetch` from `cloudflare:workers`
 - `use-media-query.ts`, `use-reduced-motion.ts`: `matchMedia` change listeners

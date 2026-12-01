@@ -1,6 +1,6 @@
 import {Link, useSearch} from '@tanstack/react-router'
 import {Button} from '@/components/ui/button'
-import {useLiveWidget} from '@/components/live-widget-mount'
+import {useLiveWidget} from '@/lib/live-widget-context'
 import {tryButtonLabel} from '@/lib/try-state'
 
 export function TryLiveButton() {

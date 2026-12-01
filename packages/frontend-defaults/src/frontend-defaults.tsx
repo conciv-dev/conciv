@@ -10,8 +10,13 @@ import {
 } from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {createEventBusClient, panelPluginId, type PanelCommandEventMap} from '@conciv/types/event-bus'
-import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import {
+  createConcivRouter,
+  disposeConcivRouter,
+  type ConcivRouterConfig,
+  type ConcivTimings,
+  type PanelCommands,
+} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
@@ -23,6 +28,7 @@ import {widgetErrors} from '@conciv/errors'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
+export type {PanelCommands} from './router.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
@@ -34,6 +40,7 @@ export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {reado
 
 export type Platform = {
   instance: string
+  commands?: (commands: Partial<PanelCommands>) => void
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
   navigation: 'tab' | 'browser' | {history: RouterHistory}
@@ -88,6 +95,7 @@ function routerConfig(
     rpc,
     history,
     instance: parts.platform.instance,
+    commands: parts.platform.commands,
     environment: {rootNode: parts.platform.root, document},
     settings: parts.settings,
     plugins: parts.plugins,
@@ -175,14 +183,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     connectionGeneration,
     login,
   })
-  const commands = createEventBusClient<PanelCommandEventMap>({
-    pluginId: panelPluginId(platform.instance),
-    target: () => window,
-  })
-  onCleanup(commands.dispose)
-  const stopRebind = commands.on('rebind', ({payload}) => {
-    const asked = payload.apiBase
-    if (typeof asked !== 'string' || asked === '') return
+  const rebind = async (asked: string): Promise<void> => {
+    if (asked === '') return
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
     if (platform.connect === undefined) {
@@ -196,7 +198,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const trusted = login.requestTrust().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
     })
-    payload.waitUntil(trusted)
     const followed = router
       .navigate({
         to: '/',
@@ -210,9 +211,9 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
           error,
         })
       })
-    payload.waitUntil(followed)
-  })
-  onCleanup(stopRebind)
+    await Promise.all([trusted, followed])
+  }
+  platform.commands?.({rebind})
   return renderRouter(router, [])
 }
 

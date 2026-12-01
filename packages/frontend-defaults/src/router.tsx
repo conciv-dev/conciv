@@ -61,9 +61,17 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
+export type PanelCommands = {
+  open: () => void
+  close: () => void
+  toggle: () => void
+  rebind: (apiBase: string) => Promise<void>
+}
+
 export type ConcivRouterContext = {
   rpc: EngineClient
   instance: string
+  commands: (commands: Partial<PanelCommands>) => void
   environment: ConcivEnvironment
   settings: ConcivSettings
   queryClient: QueryClient
@@ -93,6 +101,7 @@ export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
   instance: string
+  commands?: (commands: Partial<PanelCommands>) => void
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
@@ -200,6 +209,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     context: {
       rpc: config.rpc,
       instance: config.instance,
+      commands: config.commands ?? (() => {}),
       environment: config.environment,
       settings: config.settings,
       queryClient,
