@@ -10,10 +10,10 @@ import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/typ
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from '@internal/cli-kit/envelope'
-import {askAgain, errorText, homeRead, liveEngines, silence, type Checked} from './engine-read.js'
+import {askAgain, homeRead, liveEngines, silence, type Checked} from './engine-read.js'
 import {causeFrom, cliErrors} from '@conciv/errors'
-
-const EXECUTE_TOOL_NAME = 'execute_typescript'
+import {failureText} from '@conciv/protocol'
+import {EXECUTE_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 
 const DISCOVER_TOOL_NAME = 'discover_tools'
 
@@ -149,11 +149,10 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 
   async function send(engine: Usable, call: Call): Promise<Reply> {
     const client = await clientFor(engine)
-    const reply = await client.request(
+    return client.request(
       {method: 'tools/call', params: {name: call.name, arguments: call.args}},
       {signal: call.signal, ...(call.progress === undefined ? {} : {onprogress: call.progress})},
     )
-    return reply
   }
 
   async function engines(): Promise<Engines> {
@@ -183,7 +182,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       },
       (error: unknown) => {
         dropClients(engine)
-        return {tabs: [], failure: errorText(error)}
+        return {tabs: [], failure: failureText(error)}
       },
     )
   }
@@ -200,7 +199,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       const listing = {tabs: listed.flatMap((entry) => entry.tabs), unreachable: [...unreachable, ...failures]}
       return {content: [{type: 'text', text: JSON.stringify(listing)}]}
     } catch (error) {
-      return failed(errorText(error))
+      return failed(failureText(error))
     }
   }
 
@@ -241,10 +240,10 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       if (tab !== undefined) owners.delete(tab)
       if (!resent && unrun(error)) return forward(call, tab, true)
       if (tab !== undefined)
-        throw cliErrors.TAB_CALL_FAILED({tab, root: engine.row.root, reason: errorText(error), ...causeFrom(error)})
+        throw cliErrors.TAB_CALL_FAILED({tab, root: engine.row.root, reason: failureText(error), ...causeFrom(error)})
       throw cliErrors.CALL_FAILED({
         root: engine.row.root,
-        reason: errorText(error),
+        reason: failureText(error),
         after: 'the next call looks up the running conciv dev servers again',
         ...causeFrom(error),
       })
@@ -253,7 +252,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 
   async function toolCall(name: string, input: Record<string, unknown>, tab: SessionId | undefined, ctx: Ctx) {
     const call = {name, args: input, signal: ctx.signal, progress: progressRelay(ctx)}
-    return forward(call, tab).catch((error: unknown) => failed(errorText(error)))
+    return forward(call, tab).catch((error: unknown) => failed(failureText(error)))
   }
 
   async function executeCall(input: Record<string, unknown>, tab: SessionId | undefined, ctx: Ctx) {
@@ -336,7 +335,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const listed = await clientFor(engine)
       .then((client) => client.request({method: 'tools/list', params: {}}, ToolsListSchema))
       .catch((error: unknown) => {
-        log.error({action: 'conciv mcp', message: 'reading the tool descriptions failed', error: errorText(error)})
+        log.error({action: 'conciv mcp', message: 'reading the tool descriptions failed', error: failureText(error)})
         return null
       })
     const described = (name: ToolName): string =>

@@ -1016,7 +1016,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     }),
   }
   const rpc = makeRpcRouter(rpcDeps)
-  const callContext = makeCallContext(pluginHost)
   const hubCalls: McpVars['hub'] = {
     tools: createHubTools(),
     engine: (headers, origin) => makeHubEngine(rpcDeps, headers, origin),
@@ -1037,7 +1036,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       trust,
       runtime: pluginHost,
       tracer,
-      callContext,
+      callContext: makeCallContext(pluginHost),
     },
   )
   const uninstrumentRpc = instrumentRpc(tracer)

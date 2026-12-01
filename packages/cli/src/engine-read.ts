@@ -2,7 +2,7 @@ import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
 import {ORPCError} from '@orpc/client'
 import {engineTooOld, makeRpcClient, type EngineClient} from '@conciv/client'
-import {contractCode, type Project, type SessionMeta} from '@conciv/protocol'
+import {contractCode, failureText, type Project, type SessionMeta} from '@conciv/protocol'
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {SessionId} from '@conciv/types/chat-types'
 import {causeFrom, cliErrors, engineErrors} from '@conciv/errors'
@@ -74,7 +74,7 @@ async function runningEngines(home: string): Promise<Checked> {
 
 export function homeRead(home: string, reading: Promise<Checked>): Promise<Checked> {
   return reading.catch((error: unknown) => {
-    throw cliErrors.HOME_UNREADABLE({home, reason: errorText(error), ...causeFrom(error)})
+    throw cliErrors.HOME_UNREADABLE({home, reason: failureText(error), ...causeFrom(error)})
   })
 }
 
@@ -123,7 +123,7 @@ async function engineTabs(row: EngineRow): Promise<TabsListing> {
     const rows = await Promise.all(open.map((sessionId) => sessionTab(rpc, project, sessionId, options)))
     return {tabs: rows.flat(), unreachable: []}
   } catch (error) {
-    return {tabs: [], unreachable: [{root: row.root, error: engineTooOld(error) ? TOO_OLD : errorText(error)}]}
+    return {tabs: [], unreachable: [{root: row.root, error: engineTooOld(error) ? TOO_OLD : failureText(error)}]}
   }
 }
 
@@ -163,8 +163,4 @@ function readMeta(rpc: EngineClient, sessionId: SessionId, options: Signal): Pro
     if (error instanceof ORPCError && error.code === contractCode(engineErrors.NOT_FOUND)) return null
     throw error
   })
-}
-
-export function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

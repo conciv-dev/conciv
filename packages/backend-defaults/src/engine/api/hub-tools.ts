@@ -2,6 +2,7 @@ import {z} from 'zod'
 import type {McpServer} from '../../ai.js'
 import {
   cappedText,
+  failureText,
   codeDiscoverReply,
   codeExecuteReply,
   type CodeDescriptions,
@@ -145,7 +146,7 @@ export function createHubTools(): HubTools {
     const tab = input.tab
     const executed = await engine.execute({...sessionInput(tab), typescriptCode: input.typescriptCode}, signal).then(
       (value) => ({reply: codeExecuteReply(value), calls: value.calls}),
-      (error: unknown) => ({reply: failed(errorText(error)), calls: []}),
+      (error: unknown) => ({reply: failed(failureText(error)), calls: []}),
     )
     if (tab === undefined) return executed.reply
     const started = await startedJobs(engine, tab, executed.calls, signal)
@@ -161,7 +162,7 @@ export function createHubTools(): HubTools {
     const tab = input.tab
     const discovered = await engine
       .discover({...sessionInput(tab), toolNames: input.toolNames}, signal)
-      .then(codeDiscoverReply, (error: unknown) => failed(errorText(error)))
+      .then(codeDiscoverReply, (error: unknown) => failed(failureText(error)))
     if (tab === undefined) return discovered
     return withFinished(discovered, await reportedJobs(engine, tab, owedOn(tab), signal))
   }
@@ -222,7 +223,7 @@ async function listTabsCall(engine: HubEngine): Promise<CodeReply> {
     const rows = await Promise.all(open.map((sessionId) => sessionTab(engine, project, sessionId)))
     return {content: [{type: 'text', text: JSON.stringify({tabs: rows.flat()})}]}
   } catch (error) {
-    return failed(errorText(error))
+    return failed(failureText(error))
   }
 }
 
@@ -290,8 +291,4 @@ function withFinished(reply: CodeReply, finished: readonly WaitedJob[]): CodeRep
 
 function failed(text: string): CodeReply {
   return {content: [{type: 'text', text}], isError: true}
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
