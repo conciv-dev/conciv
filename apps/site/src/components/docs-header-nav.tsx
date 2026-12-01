@@ -1,5 +1,5 @@
 import {ChevronDown} from 'lucide-react'
-import {Link, linkOptions} from '@tanstack/react-router'
+import {Link, linkOptions, useParams} from '@tanstack/react-router'
 import {Popover, PopoverContent, PopoverTrigger} from 'fumadocs-ui/components/ui/popover'
 import type {LinkItemType} from 'fumadocs-ui/layouts/shared'
 import {repoUrl} from '@/lib/shared'
@@ -10,8 +10,9 @@ import {GitHubStarLink} from './landing/github-star-link'
 
 const changelogUrl = `${repoUrl}/releases`
 
+const docs = linkOptions({to: '/docs/$', params: {_splat: ''}, activeOptions: {exact: true}})
+
 const sections = [
-  {text: 'Docs', link: linkOptions({to: '/docs/$', params: {_splat: ''}})},
   {text: 'Plugins', link: linkOptions({to: '/docs/$', params: {_splat: 'plugins'}})},
   {text: 'Comparison', link: linkOptions({to: '/docs/$', params: {_splat: 'comparison'}})},
 ]
@@ -56,8 +57,14 @@ function MoreMenu() {
 }
 
 export function DocsHeaderNav() {
+  const {_splat = ''} = useParams({strict: false})
+  const currentSection = _splat.split('/')[0]
+  const inSection = sections.some((item) => item.link.params._splat === currentSection)
   return (
     <nav aria-label="Docs sections" className="flex items-center gap-6 ps-8 max-lg:hidden">
+      <Link {...docs} data-status={inSection ? undefined : 'active'} className={linkClass}>
+        Docs
+      </Link>
       {sections.map((section) => (
         <Link key={section.text} {...section.link} className={linkClass}>
           {section.text}
