@@ -66,6 +66,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
         toc={toc}
         className="*:max-w-175 md:max-xl:pe-20 xl:pt-8"
         tableOfContent={{
+          style: 'clerk',
           single: true,
           container: {className: 'pt-8'},
           footer: (
@@ -76,6 +77,7 @@ const clientLoader = browserCollections.docs.createClientLoader({
             />
           ),
         }}
+        tableOfContentPopover={{style: 'clerk'}}
       >
         <DocsTitle className="od-display text-5xl leading-tight font-extrabold max-sm:text-4xl">
           {frontmatter.title}
