@@ -211,6 +211,9 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     ...keys.flatMap((key) => agent.props.filter((name) => name === changeName(key))),
     ...agent.props.filter((name) => name === commitName),
   ])
+  const controlledKeys = createMemo(() => keys.filter((key) => props[key] !== undefined))
+  const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
+  const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
   const lastChange = new Map<string, ZagDetails>()
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
 
@@ -239,7 +242,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
   }
 
   function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: ZagDetails}) {
-    const callback = props[changeName(key)]
+    const callback = untrack(changeCallbacks).find((entry) => entry.key === key)?.callback
     const state = {canceled: false}
     const cancel = () => {
       if (state.canceled) {
@@ -275,9 +278,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
 
   function committing(zagDetails: ZagDetails) {
     const {stamp, reason, source} = readCause()
-    if (commitName !== undefined) {
-      props[commitName]?.(zagDetails)
-    }
+    untrack(commitCallback)?.(zagDetails)
     for (const key of agent.commits ?? []) {
       if (stamp) {
         zagCommitted.keys.add(key)
@@ -290,7 +291,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     const {stamp, reason, source} = readCause()
     lastChange.set(key, zagDetails)
     const value = zagDetails[key]
-    const controlled = props[key] !== undefined
+    const controlled = untrack(controlledKeys).includes(key)
     dispatch(
       stamp?.callId === undefined
         ? {type: 'requested', key, value, zagDetails, reason, source, controlled}
@@ -389,7 +390,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
       if (zagCommitted.keys.delete(key)) {
         return
       }
-      props[commitName]?.(lastChange.get(key) ?? {[key]: value})
+      untrack(commitCallback)?.(lastChange.get(key) ?? {[key]: value})
     }
   }
 
