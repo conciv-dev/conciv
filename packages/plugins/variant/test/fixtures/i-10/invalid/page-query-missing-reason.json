@@ -1,8 +1,0 @@
-{
-  "schema": "page_query.input",
-  "value": {
-    "anchor": {
-      "css": "nav"
-    }
-  }
-}

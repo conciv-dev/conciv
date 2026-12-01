@@ -1,3 +1,0 @@
-import type {Overlay} from '@internal/overlay'
-
-export let overlay: Overlay = {v: 1, ops: []}
