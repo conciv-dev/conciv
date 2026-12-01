@@ -67,6 +67,13 @@ async function findPlugin(options: readonly PluginOption[] | undefined, name: st
   return undefined
 }
 
+function compileJsxOnly(plugin: Plugin): Plugin {
+  const transform = plugin.transform
+  if (transform === undefined) return plugin
+  const handler = typeof transform === 'function' ? transform : transform.handler
+  return {...plugin, transform: {filter: {id: /\.jsx(?:$|\?)/}, handler}}
+}
+
 function dropIncludedFromExcludes(
   optimizeDeps: {include?: string[]; exclude?: string[]} | undefined,
   managedIds: readonly string[],
@@ -367,7 +374,8 @@ export function makeViteHook(
         builtins.embedEntry === undefined ? [] : [builtins.embedEntry, ...(await readMountChunk(builtins.embedEntry))]
       projectRoot = resolve(userConfig.root ?? process.cwd())
       widgetFiles = env.command === 'serve' ? embedFiles : []
-      solidCompiler = await findPlugin(userConfig.plugins, 'solid')
+      const solidPlugin = await findPlugin(userConfig.plugins, 'solid')
+      solidCompiler = solidPlugin && compileJsxOnly(solidPlugin)
       const base = await concivSolidConfig({
         root: projectRoot,
         warmupFiles: embedFiles,
