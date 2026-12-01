@@ -164,6 +164,10 @@
     "./schema/integration": {
       "types": "./dist/schema/integration.d.ts",
       "import": "./dist/schema/integration.js"
+    },
+    "./ui-agent": {
+      "types": "./dist/ui-agent.d.ts",
+      "import": "./dist/ui-agent.js"
     }
   },
   "publishConfig": {
