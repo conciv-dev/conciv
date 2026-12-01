@@ -30,9 +30,11 @@ Rebuild plan for PR #1315 (`fix/site-dev-widget-rpc`, which replaced #1285). Do 
 
    The shell state is reached the Solid way: the router is created where that state is owned, and handed up once through `Platform` as **one** callback that receives the router, with no versioned opaque type. If a context-free hand-up is needed, the router itself is the value.
 3. **Waiting and unmounting.** One oRPC middleware on the router awaits the widget's `interactive` promise (the existing `notifyInteractive` / `ready`) and rejects with `widgetErrors.UNMOUNTED()` once the mount is torn down (an `AbortSignal` from `mountImpl`'s teardown). A call before `mount()` rejects with `widgetErrors.NOT_MOUNTED()`. No Effect `Deferred`/`Scope`/`Fiber` for this; plain promises plus an `AbortSignal` are enough.
-4. **The handle.** `ConcivHandle = {mount, unmount, rpc}`, where `rpc` is the oRPC client `createRouterClient(router)` for this mount, typed as `RouterContractClient<typeof widgetContract>`:
-   - usage: `await conciv.rpc.panel.open()`, `await conciv.rpc.engine.rebind({apiBase})`;
-   - the lazy chunk stays lazy: `rpc` is a client whose link waits for the chunk and the router. Use oRPC's own link abstraction, or a small in-memory `RPCLink`-like adapter over the router once loaded. Check oRPC's docs for an in-process link before writing one.
+4. **The handle keeps the ruled shape `conciv.rpc(Panel)`** (maintainer, 2026-12-02: the shape is not up for change):
+   - `ConcivHandle = {mount, unmount, rpc}`; usage `await conciv.rpc(Panel).open()`, `await conciv.rpc(Engine).rebind({apiBase})`.
+   - `Panel` and `Engine` are refs exported from `@conciv/app`. Each ref **is** (or wraps) its oRPC contract (`widgetContract.panel`, `widgetContract.engine`): no `methods` name list and no phantom `T`. The type comes from the contract.
+   - `rpc(ref)` returns oRPC's typed client for that ref's contract (`RouterContractClient<typeof ref.contract>`), built by oRPC from the router (`createRouterClient`) for this mount: no `Object.fromEntries(...) as TApi`, no `Reflect.get` dispatch, no casts.
+   - The lazy chunk stays lazy: the client's link waits for the chunk and the router. Use oRPC's own link abstraction (an in-process link over the router once loaded). Check oRPC's docs for one before writing anything.
 5. **Delete:**
    - the panel-command and rebind parts of `@conciv/types/event-bus` (keep only the report event names and details hosts read: `CONNECTION_CHANGED_EVENT`, `DOCK_REVEAL_EVENT`, `PANEL_TOGGLED_EVENT`, after a grep);
    - the `conciv:rebind` `WindowEventMap` augmentation;
@@ -55,7 +57,6 @@ Rebuild plan for PR #1315 (`fix/site-dev-widget-rpc`, which replaced #1285). Do 
 2. `mount-live-widget.ts`: `createConciv({..., apiBase: ''})`. `followTryParam` calls `conciv.rpc.panel.open()`/`close()` on `?try` changes and logs a failure. Delete `panel-commands.ts`, and the `busState`/`Opening…` state in `try-live-button.tsx` and `try-state.ts`.
 3. Headless check on the dev site: the landing shows no "Authorize conciv"; Try opens the panel; Back closes it; `?try=1` on load opens it.
 
-## Open questions for the user
+## Rulings
 
-- The public shape: `conciv.rpc.panel.open()` (oRPC's natural client) instead of #1315's `conciv.rpc(Panel).open()`. OK?
-- Where the contract lives: `@conciv/protocol` (beside `uiContract`) or `@conciv/app`?
+- 2026-12-02: the handle's shape stays `conciv.rpc(Panel)` / `conciv.rpc(Engine)`. Only #1315's implementation was the problem (its casts, the types written twice, the four layers of plumbing), not the shape.
