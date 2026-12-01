@@ -913,8 +913,7 @@
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
-    "apps/spike-rig/spikes/**/*.ts"
+    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}"
   ],
   "framework": [
     {
@@ -938,30 +937,6 @@
     "settings": {
       "packages/reference": {
         "ignoreDependencies": ["@conciv/*"]
-      },
-      "packages/overlay": {
-        "ignoreDependencies": ["oxc-parser", "parse5"]
-      },
-      "packages/overlay-runtime": {
-        "ignoreDependencies": ["@internal/overlay"]
-      },
-      "packages/plugins/variant": {
-        "ignoreDependencies": ["@internal/overlay"]
-      },
-      "apps/extension": {
-        "ignoreDependencies": ["@internal/overlay", "@internal/overlay-runtime"]
-      },
-      "apps/spike-rig": {
-        "ignoreDependencies": [
-          "@blazediff/core",
-          "@conciv/backend",
-          "@conciv/harness",
-          "@conciv/simulation",
-          "@internal/overlay",
-          "@internal/overlay-runtime",
-          "@internal/plugin-variant",
-          "pngjs"
-        ]
       }
     }
   }
