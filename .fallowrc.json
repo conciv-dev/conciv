@@ -902,31 +902,18 @@
     }
   ],
   "entry": [
-    "apps/spike-rig/src/s04/main.ts",
-    "apps/spike-rig/src/s02/main.ts",
-    "apps/spike-rig/src/s04/cli.ts",
-    "apps/spike-rig/src/s01/driver/main.ts",
-    "apps/spike-rig/src/s01/driver/cli.ts",
-    "apps/spike-rig/src/s03/catalogue/run.ts",
-    "apps/spike-rig/src/s03/catalogue/cli.ts",
-    "apps/spike-rig/src/s03/anchors/run.ts",
-    "apps/spike-rig/src/s03/anchors/cli.ts",
     "apps/site/content/docs/**/*.ts",
     "apps/site/playground-shell/start-playground.ts",
     "packages/backend-app-api/src/core/database/**",
     "packages/brand/src/brand-guidelines.mdx",
     "packages/app/src/global-entry.ts",
     "packages/app/src/native-entry.ts",
-    "apps/extension/src/service-worker.ts",
-    "apps/extension/src/content/content.ts",
-    "apps/extension/src/sidepanel.ts",
     "packages/it/src/plugin/*.ts",
     "e2e/e2e-utils/src/state-cleanup-reporter.ts",
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
-    "apps/spike-rig/scripts/*.ts"
+    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}"
   ],
   "framework": [
     {
@@ -950,27 +937,6 @@
     "settings": {
       "packages/reference": {
         "ignoreDependencies": ["@conciv/*"]
-      },
-      "packages/overlay-runtime": {
-        "ignoreDependencies": ["@internal/overlay"]
-      },
-      "packages/overlay": {
-        "ignoreDependencies": ["oxc-parser", "parse5"]
-      },
-      "packages/plugins/variant": {
-        "ignoreDependencies": ["@internal/overlay"]
-      },
-      "apps/spike-rig": {
-        "ignoreDependencies": [
-          "@blazediff/core",
-          "@conciv/backend",
-          "@conciv/harness",
-          "@conciv/simulation",
-          "@internal/overlay",
-          "@internal/overlay-runtime",
-          "@internal/plugin-variant",
-          "pngjs"
-        ]
       }
     }
   }
