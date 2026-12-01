@@ -18,8 +18,10 @@ const machine = createMachine<EditorSchema>({
           prop('onValueChange')?.({value})
         },
       })),
-      writing: bindable(() => ({defaultValue: false})),
     }
+  },
+  refs() {
+    return {writing: false}
   },
   on: {
     'VALUE.SET': {actions: ['writeEditor', 'setValue']},
@@ -30,14 +32,14 @@ const machine = createMachine<EditorSchema>({
   },
   implementations: {
     actions: {
-      writeEditor({context, event, prop}) {
+      writeEditor({event, prop, refs}) {
         const editor = prop('getEditor')?.()
         if (!editor || editor.isDestroyed || projectDocument(editor.state.doc) === event.value) {
           return
         }
-        context.set('writing', true)
+        refs.set('writing', true)
         editor.commands.setContent(buildDocument(event.value))
-        context.set('writing', false)
+        refs.set('writing', false)
       },
       setValue({context, event}) {
         context.set('value', event.value)

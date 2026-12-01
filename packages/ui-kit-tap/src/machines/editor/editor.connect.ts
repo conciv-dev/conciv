@@ -2,7 +2,7 @@ import {parts} from './editor.anatomy.js'
 import type {EditorApi, EditorService} from './editor.types.js'
 
 function connect(service: EditorService): EditorApi {
-  const {context, prop, scope, send} = service
+  const {context, prop, refs, scope, send} = service
   const value = context.get('value')
   const filled = value !== ''
   const dir = prop('dir')
@@ -17,7 +17,7 @@ function connect(service: EditorService): EditorApi {
       send({type: 'VALUE.SET', value: ''})
     },
     typed(next) {
-      if (context.get('writing')) {
+      if (refs.get('writing')) {
         return
       }
       send({type: 'TYPED', value: next})

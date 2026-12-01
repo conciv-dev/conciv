@@ -20,7 +20,8 @@ type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: s
 
 interface EditorSchema {
   props: EditorProps
-  context: {value: string; writing: boolean}
+  context: {value: string}
+  refs: {writing: boolean}
   state: 'ready'
   event: EditorEvent
   action: string
