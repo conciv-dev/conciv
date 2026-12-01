@@ -1,17 +1,13 @@
 import type {Scope} from '@zag-js/core'
+import {getWindow, markAsInternalChangeEvent, setElementValue} from '@zag-js/dom-query'
 
 const getRootId = (scope: Scope) => scope.ids?.root ?? `input:${scope.id}`
 const getRootEl = (scope: Scope) => scope.getById<HTMLInputElement | HTMLTextAreaElement>(getRootId(scope))
 
 function writeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const prototype = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
-  if (setter) {
-    setter.call(el, value)
-  } else {
-    el.value = value
-  }
-  el.dispatchEvent(new Event('input', {bubbles: true, composed: true}))
+  setElementValue(el, value)
+  const event = new (getWindow(el).Event)('input', {bubbles: true, composed: true})
+  el.dispatchEvent(markAsInternalChangeEvent(event))
 }
 
 export {getRootEl, getRootId, writeValue}

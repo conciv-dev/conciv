@@ -1,3 +1,6 @@
-const parts = {root: {attrs: {'data-scope': 'button', 'data-part': 'root'}}}
+import {createAnatomy} from '@zag-js/anatomy'
+
+const anatomy = createAnatomy('button').parts('root')
+const parts = anatomy.build()
 
 export {parts}

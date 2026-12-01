@@ -1,18 +1,20 @@
 import {createMachine} from '@zag-js/core'
-import {watchFieldsets} from '../watch-fieldsets.js'
+import {trackFormControl} from '@zag-js/dom-query'
+import {createLiveRegion} from '@zag-js/live-region'
 import * as dom from './button.dom.js'
 import type {ButtonSchema} from './button.types.js'
 
+const pendingAnnounceDelay = 1000
+
 const machine = createMachine<ButtonSchema>({
   props({props}) {
-    return {type: 'button', ...props}
+    return {type: 'button', pendingAnnouncement: 'Loading', ...props}
   },
   initialState() {
-    return 'ready'
+    return 'idle'
   },
   context({bindable}) {
     return {
-      pending: bindable(() => ({defaultValue: false})),
       error: bindable<unknown>(() => ({defaultValue: undefined})),
       formDisabled: bindable(() => ({defaultValue: false})),
       pressSource: bindable<ButtonSchema['context']['pressSource']>(() => ({defaultValue: undefined})),
@@ -21,27 +23,53 @@ const machine = createMachine<ButtonSchema>({
   computed: {
     isDisabled: ({prop, context}) => !!prop('disabled') || context.get('formDisabled'),
   },
-  effects: ['trackFormDisabled'],
+  effects: ['trackFormControlState'],
   on: {
-    PRESS: {guard: 'canPress', actions: ['pressRoot']},
-    'PENDING.SET': {actions: ['setPending']},
     'ERROR.SET': {actions: ['setError']},
     'FORM_DISABLED.SET': {actions: ['setFormDisabled']},
   },
   states: {
-    ready: {},
+    idle: {
+      on: {
+        PRESS: {guard: 'isEnabled', actions: ['pressRoot']},
+        'PENDING.START': {target: 'pending'},
+      },
+    },
+    pending: {
+      effects: ['announcePending'],
+      on: {
+        'PENDING.END': {target: 'idle'},
+      },
+    },
   },
   implementations: {
     guards: {
-      canPress: ({computed, context}) => !computed('isDisabled') && !context.get('pending'),
+      isEnabled: ({computed}) => !computed('isDisabled'),
     },
     effects: {
-      trackFormDisabled({scope, send}) {
-        const el = dom.getRootEl(scope)
-        if (!el) {
+      trackFormControlState({scope, send}) {
+        return trackFormControl(dom.getRootEl(scope), {
+          onFieldsetDisabledChange(disabled) {
+            send({type: 'FORM_DISABLED.SET', disabled})
+          },
+          onFormReset() {},
+        })
+      },
+      announcePending({prop, scope}) {
+        const text = prop('pendingAnnouncement') ?? ''
+        if (text === '') {
           return
         }
-        return watchFieldsets(el, (disabled) => send({type: 'FORM_DISABLED.SET', disabled}))
+        const region = createLiveRegion({
+          level: 'polite',
+          document: scope.getDoc(),
+          root: () => dom.getRootEl(scope)?.closest<HTMLElement>('[role="dialog"]') ?? null,
+        })
+        const timer = setTimeout(() => region.announce(text), pendingAnnounceDelay)
+        return () => {
+          clearTimeout(timer)
+          region.destroy()
+        }
       },
     },
     actions: {
@@ -49,11 +77,6 @@ const machine = createMachine<ButtonSchema>({
         context.set('pressSource', event.src === 'agent' ? 'agent' : 'programmatic')
         dom.getRootEl(scope)?.click()
         context.set('pressSource', undefined)
-      },
-      setPending({context, event}) {
-        if (event.type === 'PENDING.SET') {
-          context.set('pending', event.pending)
-        }
       },
       setError({context, event}) {
         if (event.type === 'ERROR.SET') {

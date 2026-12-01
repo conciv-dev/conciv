@@ -1,26 +1,26 @@
+import {ariaAttr, dataAttr} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
 import {clickSource} from '../click-source.js'
-import {dataAttr} from '../data-attr.js'
 import {runAction} from '../run-action.js'
 import {parts} from './button.anatomy.js'
 import * as dom from './button.dom.js'
 import type {ButtonApi, ButtonClickEvent, ButtonService} from './button.types.js'
 
 function connect(service: ButtonService, normalize: typeof normalizeProps): ButtonApi {
-  const {context, prop, scope, send, computed} = service
+  const {context, prop, scope, send, computed, state} = service
   const disabled = computed('isDisabled')
-  const pending = context.get('pending')
+  const pending = state.matches('pending')
   const focusable = !!prop('focusableWhenDisabled')
 
   function press(event: ButtonClickEvent) {
-    if (computed('isDisabled') || context.get('pending')) {
+    if (computed('isDisabled') || state.matches('pending')) {
       event.preventDefault()
       return
     }
     const source = context.get('pressSource') ?? clickSource(event)
     send({type: 'ERROR.SET', error: undefined})
     runAction((details) => prop('action')?.(event, details), source, {
-      pending: (next) => send({type: 'PENDING.SET', pending: next}),
+      pending: (next) => send({type: next ? 'PENDING.START' : 'PENDING.END'}),
       done: () => {},
       failed: (error) => send({type: 'ERROR.SET', error}),
     })
@@ -39,8 +39,8 @@ function connect(service: ButtonService, normalize: typeof normalizeProps): Butt
         id: dom.getRootId(scope),
         dir: prop('dir'),
         disabled: disabled && !focusable,
-        'aria-disabled': (disabled && focusable) || (pending && !disabled) ? 'true' : undefined,
-        'aria-busy': pending ? 'true' : undefined,
+        'aria-disabled': ariaAttr((disabled && focusable) || (pending && !disabled)),
+        'aria-busy': ariaAttr(pending),
         'data-disabled': dataAttr(disabled),
         'data-pending': dataAttr(pending),
       })

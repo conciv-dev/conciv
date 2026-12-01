@@ -8,6 +8,7 @@ const props: (keyof ButtonProps)[] = [
   'getRootNode',
   'id',
   'ids',
+  'pendingAnnouncement',
   'type',
 ]
 

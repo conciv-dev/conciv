@@ -1,4 +1,5 @@
 import {createMachine} from '@zag-js/core'
+import {trackFormControl} from '@zag-js/dom-query'
 import * as dom from './input.dom.js'
 import type {InputSchema} from './input.types.js'
 
@@ -21,7 +22,7 @@ const machine = createMachine<InputSchema>({
       writing: bindable(() => ({defaultValue: false})),
     }
   },
-  effects: ['trackFormReset'],
+  effects: ['trackFormControlState'],
   on: {
     'VALUE.SET': {guard: 'canWrite', actions: ['writeElement', 'setValue', 'syncElement']},
     TYPED: {actions: ['setValue', 'revertElement']},
@@ -35,32 +36,13 @@ const machine = createMachine<InputSchema>({
       canWrite: ({event, scope}) => !(dom.getRootEl(scope)?.type === 'file' && event.value !== ''),
     },
     effects: {
-      trackFormReset({scope, prop, context, send}) {
-        const el = dom.getRootEl(scope)
-        if (!el) {
-          return
-        }
-        const doc = el.ownerDocument
-        const onReset = (event: Event) => {
-          if (event.target !== el.form) {
-            return
-          }
-          setTimeout(() => {
-            if (event.defaultPrevented) {
-              return
-            }
-            const target = prop('defaultValue') ?? el.value
-            if (target === context.get('value')) {
-              if (el.value !== target) {
-                el.value = target
-              }
-              return
-            }
-            send({type: 'RESET', value: target})
-          })
-        }
-        doc.addEventListener('reset', onReset, {capture: true})
-        return () => doc.removeEventListener('reset', onReset, {capture: true})
+      trackFormControlState({context, scope, send}) {
+        return trackFormControl(dom.getRootEl(scope), {
+          onFieldsetDisabledChange() {},
+          onFormReset() {
+            send({type: 'RESET', value: context.initial('value')})
+          },
+        })
       },
     },
     actions: {

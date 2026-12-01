@@ -5782,6 +5782,9 @@ importers:
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.17)
+      '@zag-js/anatomy':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/checkbox':
         specifier: 1.47.0
         version: 1.47.0
@@ -5803,6 +5806,9 @@ importers:
       '@zag-js/dialog':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/dom-query':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/editable':
         specifier: 1.47.0
         version: 1.47.0
@@ -5813,6 +5819,9 @@ importers:
         specifier: ^1.47.0
         version: 1.47.0
       '@zag-js/listbox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/live-region':
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/menu':

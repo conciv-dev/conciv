@@ -17,25 +17,26 @@ interface ButtonProps {
   disabled?: boolean | undefined
   focusableWhenDisabled?: boolean | undefined
   type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type']
+  pendingAnnouncement?: string | undefined
   action?: ((event: ButtonClickEvent, details: ButtonActionDetails) => unknown) | undefined
 }
 
 type ButtonEvent =
   | {type: 'PRESS'; src?: string | undefined}
-  | {type: 'PENDING.SET'; pending: boolean}
+  | {type: 'PENDING.START'}
+  | {type: 'PENDING.END'}
   | {type: 'ERROR.SET'; error: unknown}
   | {type: 'FORM_DISABLED.SET'; disabled: boolean}
 
 interface ButtonSchema {
   props: ButtonProps
   context: {
-    pending: boolean
     error: unknown
     formDisabled: boolean
     pressSource: ChangeSource | undefined
   }
   computed: {isDisabled: boolean}
-  state: 'ready'
+  state: 'idle' | 'pending'
   event: ButtonEvent
   action: string
   effect: string
