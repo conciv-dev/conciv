@@ -1,5 +1,0 @@
-import type {Overlay} from '@internal/overlay'
-
-const accent = '#336699'
-
-export const overlay: Overlay = {v: 1, ops: []}
