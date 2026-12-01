@@ -94,7 +94,7 @@ export function MermaidContent({chart}: {chart: string}) {
     data: {default: mermaid},
   } = useSuspenseQuery({queryKey: ['mermaid'], queryFn: () => import('mermaid'), ...KEPT})
 
-  mermaid.initialize({startOnLoad: false, securityLevel: 'loose'})
+  mermaid.initialize({startOnLoad: false, securityLevel: 'loose', layout: 'dagre'})
 
   const {
     data: {svg, bindFunctions},

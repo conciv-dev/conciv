@@ -197,6 +197,7 @@ async function renderDiagram(id: string, source: string, style: DiagramStyle): P
     startOnLoad: false,
     securityLevel: 'strict',
     suppressErrorRendering: true,
+    layout: 'dagre',
     fontFamily: style.fontFamily,
     theme: 'base',
     themeVariables: {...style.themeVariables, darkMode: style.darkMode, fontFamily: style.fontFamily},
