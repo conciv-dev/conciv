@@ -80,7 +80,7 @@ async function droppingProxy(target: URL): Promise<Server> {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(Buffer.from(chunk))
     const body = Buffer.concat(chunks).toString()
-    const upstream = await fetch(new URL(request.url ?? '/', target), {
+    const upstream = await fetch(target, {
       method: request.method,
       headers: forwardedHeaders(request),
       ...(body === '' ? {} : {body}),
