@@ -1,3 +1,4 @@
+import {isDocument} from '../realm.js'
 type ChangeSource = 'mouse' | 'touch' | 'pen' | 'keyboard' | 'virtual' | 'programmatic' | 'agent'
 
 type PointerKind = 'mouse' | 'touch' | 'pen' | 'virtual'
@@ -58,7 +59,7 @@ const isPointerEvent = (event: Event): event is PointerEvent => 'pointerType' in
 const isMouseEvent = (event: Event): event is MouseEvent => 'button' in event
 
 function createModality({root}: {root: Document | ShadowRoot}) {
-  const document = root instanceof Document ? root : root.ownerDocument
+  const document = isDocument(root) ? root : root.ownerDocument
   let modality: 'keyboard' | 'pointer' = 'pointer'
   let installed = false
   let scheduled = false
@@ -66,6 +67,15 @@ function createModality({root}: {root: Document | ShadowRoot}) {
   let lastPointer: PointerKind = 'mouse'
   let pointerPressed = false
   let keyTarget: Node | null = null
+  let inFlight: Event | undefined
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const later = (forget: () => void) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer)
+      forget()
+    })
+    timers.add(timer)
+  }
   const forgetPointerPress = () => {
     pointerPressed = false
   }
@@ -73,15 +83,33 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     keyTarget = null
   }
 
+  function noteInput(event: Event) {
+    if (!event.isTrusted) {
+      return
+    }
+    inFlight = event
+    later(() => {
+      if (inFlight === event) {
+        inFlight = undefined
+      }
+    })
+  }
+
   function noteKey(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') {
       return
     }
     keyTarget = event.target instanceof Node ? event.target : null
-    setTimeout(forgetKeyTarget)
+    later(forgetKeyTarget)
+  }
+
+  function noteKeyup(event: KeyboardEvent) {
+    noteInput(event)
+    noteKey(event)
   }
 
   function noteKeydown(event: KeyboardEvent) {
+    noteInput(event)
     noteKey(event)
     const modifierOnly = event.metaKey || event.ctrlKey || event.altKey || /^(Meta|Control|Alt|Shift)$/.test(event.key)
     if (event.key === 'Tab' || !modifierOnly) {
@@ -90,6 +118,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
   }
 
   function notePress(event: PointerEvent | TouchEvent) {
+    noteInput(event)
     modality = 'pointer'
     if (!isPointerEvent(event)) {
       if (!pointerPressed) {
@@ -98,7 +127,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
       return
     }
     pointerPressed = true
-    setTimeout(forgetPointerPress)
+    later(forgetPointerPress)
     const type = event.pointerType
     lastPointer = isSyntheticPointer(event) ? 'virtual' : type === 'touch' || type === 'pen' ? type : 'mouse'
   }
@@ -109,8 +138,10 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     }
     installed = true
     document.addEventListener('keydown', noteKeydown, true)
-    document.addEventListener('keyup', noteKey, true)
+    document.addEventListener('keyup', noteKeyup, true)
     document.addEventListener('pointerdown', notePress, true)
+    document.addEventListener('pointerup', noteInput, true)
+    document.addEventListener('click', noteInput, true)
     document.addEventListener('touchstart', notePress, {capture: true, passive: true})
   }
 
@@ -161,21 +192,28 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     return currentSource()
   }
 
+  const inputEvent = () => inFlight
+
   function dispose() {
     disposed = true
+    timers.forEach((timer) => clearTimeout(timer))
+    timers.clear()
+    inFlight = undefined
     if (!installed) {
       return
     }
     installed = false
     document.removeEventListener('keydown', noteKeydown, true)
-    document.removeEventListener('keyup', noteKey, true)
+    document.removeEventListener('keyup', noteKeyup, true)
     document.removeEventListener('pointerdown', notePress, true)
+    document.removeEventListener('pointerup', noteInput, true)
+    document.removeEventListener('click', noteInput, true)
     document.removeEventListener('touchstart', notePress, {capture: true})
   }
 
   trackInput()
 
-  return {sourceOf, dispose}
+  return {sourceOf, inputEvent, dispose}
 }
 
 export {createModality, resolveSource, type ChangeSource}

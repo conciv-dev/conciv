@@ -14,6 +14,8 @@ import {createScope, type Machine, type MachineSchema, type Params, type Service
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {useLocaleContext} from '@ark-ui/solid/locale'
+import {log} from 'evlog'
+import {isHTMLElement} from '../realm.js'
 import {useAgentContext} from './agent-context.js'
 import {
   createHeldState,
@@ -56,8 +58,9 @@ type FieldIds = {label: string | undefined; control: string | undefined}
 
 type FieldFlag = 'disabled' | 'readOnly' | 'invalid' | 'required'
 
-type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition & {
+type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition<Api, Partial<Schema['props']>> & {
   name: string
+  anatomy: {build: () => Record<string, {selector: string}>}
   machine: Machine<Schema>
   connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
   actions: readonly MethodName<Api>[]
@@ -66,9 +69,9 @@ type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition &
   fieldIds?: (ids: FieldIds) => Record<string, string | undefined>
 }
 
-type Stamp = {callId: string | undefined}
+type AgentCall = {readonly callId: string | undefined}
 
-type EventFields = {readonly [key: string]: unknown}
+type EventFields = {readonly [key: string]: unknown; readonly agentCall?: AgentCall | undefined}
 
 type StampedEvent = EventFields & {readonly previousEvent?: EventFields | undefined}
 
@@ -84,25 +87,20 @@ const capitalize = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1
 
 const changeName = (key: string): CallbackName => `on${capitalize(key)}Change`
 
-function readStamp(event: StampedEvent): Stamp | undefined {
-  const origin = event.previousEvent ?? event
-  if (origin.src !== 'agent') {
-    return undefined
-  }
-  return {callId: typeof origin.callId === 'string' ? origin.callId : undefined}
+function readStamp(event: StampedEvent): AgentCall | undefined {
+  return (event.previousEvent ?? event).agentCall
 }
 
 function withoutFocus<EventParams extends {event: StampedEvent}, Result>(implementations: {
   readonly [name: string]: (params: EventParams) => Result
 }) {
-  return Object.fromEntries(
-    Object.entries(implementations)
-      .filter(([name]) => focusMoves.test(name))
-      .map(([name, implementation]) => [
-        name,
-        (params: EventParams) => (readStamp(params.event) ? undefined : implementation(params)),
-      ]),
-  )
+  const wrapped: Record<string, (params: EventParams) => Result | undefined> = {}
+  for (const [name, implementation] of Object.entries(implementations)) {
+    if (focusMoves.test(name)) {
+      wrapped[name] = (params) => (readStamp(params.event) ? undefined : implementation(params))
+    }
+  }
+  return wrapped
 }
 
 function skipFocus<Schema extends MachineSchema>(
@@ -126,11 +124,25 @@ function defineAgent<Schema extends MachineSchema, Api extends object>(
   return {...definition, machine}
 }
 
-function readParts({name, id, root}: {name: string; id: string; root: ParentNode}): Part[] {
-  const rootId = `${name}:${id}`
-  const escaped = CSS.escape(rootId)
-  return Array.from(root.querySelectorAll(`[id="${escaped}"], [id^="${escaped}:"]`))
-    .filter((el): el is HTMLElement => el instanceof HTMLElement)
+function readParts({
+  name,
+  scope,
+  selector,
+}: {
+  name: string
+  scope: Service<MachineSchema>['scope']
+  selector: string
+}): Part[] {
+  const ownId = (part: string) => {
+    const renamed: unknown = scope.ids?.[part]
+    return typeof renamed === 'string' ? renamed : `${name}:${scope.id ?? ''}${part === 'root' ? '' : `:${part}`}`
+  }
+  const containers = [scope.getById(ownId('root')), scope.getById(ownId('content'))].filter(
+    (el, index, all): el is HTMLElement => isHTMLElement(el) && all.indexOf(el) === index,
+  )
+  const found = containers.flatMap((container) => [container, ...Array.from(container.querySelectorAll(selector))])
+  return found
+    .filter((el, index): el is HTMLElement => isHTMLElement(el) && found.indexOf(el) === index)
     .map((el) => {
       const key = el.getAttribute('data-value')
       return key === null
@@ -169,7 +181,16 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
   }
   const initial = (name: string) => {
     const key = propKey(name)
-    return key === undefined ? false : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key) ?? false)
+    const value = key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
+    if (value === undefined && import.meta.env?.DEV) {
+      log.warn({
+        action: 'agent',
+        message: `${agent.name} has no default for its controlled ${name}, so it starts undefined.`,
+        component: agent.name,
+        key: name,
+      })
+    }
+    return value
   }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
@@ -225,9 +246,10 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
     const stamp = readStamp(event)
     const reason = typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative'
     const sourceOf = context?.sourceOf
+    const input = context?.inputEvent()
     const source = resolveSource({
       reason,
-      eventSource: sourceOf && (() => sourceOf()),
+      eventSource: sourceOf && input ? () => sourceOf(input) : undefined,
       cause: stamp ? 'agent' : undefined,
     })
     const value = zagDetails[key]
@@ -257,34 +279,31 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
   const fieldProps = createMemo(() => {
     const fieldContext = field?.()
     const ids = fieldContext && agent.fieldIds?.({label: fieldContext.ids.label, control: fieldContext.ids.control})
-    const flags = fieldContext
-      ? Object.fromEntries(fieldFlags.filter(has).map((flag) => [flag, fieldContext[flag]]))
-      : {}
+    const flags: Partial<Record<FieldFlag, boolean>> = {}
+    for (const flag of fieldContext ? fieldFlags.filter(has) : []) {
+      flags[flag] = fieldContext?.[flag]
+    }
     return {...(ids ? {ids} : {}), ...flags}
   })
 
-  const ownProps = createMemo(() => ({
-    id,
-    dir: locale().dir,
-    getRootNode: environment().getRootNode,
-    ...Object.fromEntries(
-      keys.flatMap((key) => [
-        [key, selectHeldValue(held(), key)],
-        [changeName(key), (details: ZagDetails) => requested(key, details)],
-      ]),
-    ),
-  }))
+  const ownProps = createMemo(() => {
+    const values: Partial<Record<PropKey<Schema>, unknown>> = {}
+    const handlers: Record<CallbackName, ((details: ZagDetails) => void) | undefined> = {}
+    for (const key of keys) {
+      values[key] = selectHeldValue(held(), key)
+      handlers[changeName(key)] = (details) => requested(key, details)
+    }
+    return {...values, ...handlers, id, dir: locale().dir, getRootNode: environment().getRootNode}
+  })
 
-  const machineProps = createMemo(() => mergeProps(fieldProps, machineView, ownProps))
-
-  const service = useMachine(agent.machine, machineProps)
+  const service = useMachine(agent.machine, () => mergeProps(fieldProps, machineView, ownProps))
 
   function agentService(callId: string | undefined): Service<Schema> {
     return {
       getStatus: service.getStatus,
       state: service.state,
       context: service.context,
-      send: (event) => service.send({...event, src: 'agent', callId}),
+      send: (event) => service.send({...event, agentCall: {callId}}),
       prop: service.prop,
       get scope() {
         return service.scope
@@ -297,16 +316,23 @@ function useAgent<Schema extends MachineSchema, Api extends object>({
 
   const api = createMemo(() => agent.connect(service, normalizeProps))
 
-  const instance: AgentInstance = {
+  const selector = Object.values(agent.anatomy.build())
+    .map((part) => part.selector)
+    .join(', ')
+
+  const instance: AgentInstance<Api> = {
     id,
     name: agent.name,
     get: () => {
       const current = new Map(Object.entries(api()))
-      return Object.fromEntries(keys.map((key) => [key, current.get(key)]))
+      const state: Record<string, unknown> = {}
+      for (const key of keys) {
+        state[key] = current.get(key)
+      }
+      return state
     },
-    api: ({callId}) => Object.fromEntries(Object.entries(agent.connect(agentService(callId), normalizeProps))),
-    parts: () => readParts({name: agent.name, id, root: service.scope.getRootNode()}),
-    options: () => ({}),
+    api: ({callId}) => agent.connect(agentService(callId), normalizeProps),
+    parts: () => readParts({name: agent.name, scope: service.scope, selector}),
   }
 
   const commitName: CallbackName | undefined = agent.commit

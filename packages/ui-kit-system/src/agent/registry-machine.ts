@@ -17,24 +17,23 @@ type ObservedChange = {
 type Part = {slot: string; key?: string; el: HTMLElement}
 type Bound = Part
 
-type AgentDefinition = {
+type AgentDefinition<Api = unknown, State = unknown> = {
   actions?: readonly string[]
   closed?: boolean
-  items?: (api: never) => unknown
+  items?(api: Api): unknown
   reveals?: boolean
-  shown?: (state: never) => boolean
+  shown?(state: State): boolean
   secret?: boolean
   controlled?: readonly string[]
   commits?: readonly string[]
 }
 
-type AgentInstance = {
+type AgentInstance<Api extends object = object> = {
   id: string
   name: string
   get(): Record<string, unknown>
-  api: (input: {callId?: string}) => Record<string, unknown>
+  api: (input: {callId?: string}) => Api
   parts(): Bound[]
-  options: () => object
   commit?: (input: {key: string; value: unknown; details: Details}) => void
 }
 

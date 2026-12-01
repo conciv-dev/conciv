@@ -21,6 +21,7 @@ const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
 
 const agent = defineAgent({
   name: 'select',
+  anatomy: select.anatomy,
   machine: select.machine,
   connect: select.connect,
   actions: ['setOpen', 'setValue', 'clearValue'],

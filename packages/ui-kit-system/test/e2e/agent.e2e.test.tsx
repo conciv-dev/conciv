@@ -1,14 +1,14 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {For, type JSX} from 'solid-js'
+import {For, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {AgentRegistryProvider, createRegistry, type ObservedChange} from '../../src/agent.js'
-import type {ChangeDetails} from '../../src/agent/define-agent.js'
-import {observe} from '../../src/agent/observe.js'
 import {createListCollection, EnvironmentProvider, Select} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
+  type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
+
   const regions = createListCollection({
     items: [
       {value: 'eu', label: 'Europe'},
@@ -65,7 +65,7 @@ describe('a kit select reports to the widget registry', () => {
   function mountWithRegistry(ui: () => JSX.Element) {
     const registry = createRegistry()
     const changes: ObservedChange[] = []
-    const stop = observe({registry, listener: (change) => changes.push(change)})
+    const stop = registry.listen({listener: (change) => changes.push(change)})
     const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
     return {
       changes,

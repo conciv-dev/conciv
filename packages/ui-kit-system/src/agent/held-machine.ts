@@ -68,7 +68,7 @@ function settled(state: HeldState, key: string): HeldTransition {
   }
   return {
     state: next,
-    effects: pending.controlled ? [report] : [report, {type: 'store', key, value: pending.value}],
+    effects: pending.controlled ? [report] : [{type: 'store', key, value: pending.value}, report],
   }
 }
 
