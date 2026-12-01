@@ -167,6 +167,7 @@ function createSwitchMotion(): SwitchMotion {
 
 const agent = defineAgent({
   name: 'switch',
+  anatomy: zagSwitch.anatomy,
   machine: zagSwitch.machine,
   connect: zagSwitch.connect,
   actions: ['setChecked'],
@@ -174,23 +175,22 @@ const agent = defineAgent({
   props: zagSwitch.props,
 })
 
-type RootProps = Omit<SwitchRootProps, keyof zagSwitch.Props> &
-  Omit<Partial<zagSwitch.Props>, 'onCheckedChange'> & {
-    onCheckedChange?: (details: SwitchCheckedChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<SwitchRootProps, 'onCheckedChange'> & {
+  onCheckedChange?: (details: SwitchCheckedChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [local, machine, rest] = splitProps(props, ['class'], zagSwitch.props)
   const motion = createSwitchMotion()
   const kick = {
-    onCheckedChange: (details: SwitchCheckedChangeDetails, change?: ChangeDetails) => {
+    onCheckedChange: (details: SwitchCheckedChangeDetails, change: ChangeDetails) => {
       const {min, max} = motion.bounds()
       motion.kick(details.checked ? min : max)
       machine.onCheckedChange?.(details, change)
     },
   }
   const machineProps = mergeProps(machine, kick)
-  const api = useAgent({agent, props: machineProps})
+  const {api} = useAgent({agent, props: machineProps})
   return (
     <SwitchMotionContext.Provider value={motion}>
       <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />

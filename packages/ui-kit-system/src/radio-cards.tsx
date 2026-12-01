@@ -15,21 +15,22 @@ const DESCRIPTION = 'text-[0.75rem] leading-snug text-chat-text-2'
 
 const agent = defineAgent({
   name: 'radio-group',
+  anatomy: radioGroup.anatomy,
   machine: radioGroup.machine,
   connect: radioGroup.connect,
   actions: ['setValue'],
   closed: true,
+  defaults: {value: null},
   props: radioGroup.props,
 })
 
-type RootProps = Omit<RadioGroupRootProps, keyof radioGroup.Props> &
-  Omit<Partial<radioGroup.Props>, 'onValueChange'> & {
-    onValueChange?: (details: RadioGroupValueChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
+  onValueChange?: (details: RadioGroupValueChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, radioGroup.props)
-  const api = useAgent({agent, props: machine})
+  const {api} = useAgent({agent, props: machine})
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -40,7 +41,7 @@ type RadioCardOption = {value: string; title: string; description?: string; disa
 type RadioCardsProps = {
   options: RadioCardOption[]
   value: string | undefined
-  onValueChange?: (value: string, change?: ChangeDetails) => void
+  onValueChange?: (value: string, change: ChangeDetails) => void
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean

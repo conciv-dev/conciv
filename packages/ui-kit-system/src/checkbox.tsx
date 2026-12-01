@@ -21,6 +21,7 @@ const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 
 const agent = defineAgent({
   name: 'checkbox',
+  anatomy: checkbox.anatomy,
   machine: checkbox.machine,
   connect: checkbox.connect,
   actions: ['setChecked'],
@@ -28,12 +29,11 @@ const agent = defineAgent({
   props: checkbox.props,
 })
 
-type RootProps = Omit<CheckboxRootProps, keyof checkbox.Props> &
-  Omit<Partial<checkbox.Props>, 'onCheckedChange'> & {
-    onCheckedChange?: (details: CheckboxCheckedChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<CheckboxRootProps, 'onCheckedChange'> & {
+  onCheckedChange?: (details: CheckboxCheckedChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const group = useCheckboxGroupContext()
   const [machine, rest] = splitProps(props, checkbox.props)
   const item = () => group?.().getItemProps({value: machine.value})
@@ -55,13 +55,13 @@ function Root(props: RootProps) {
     },
   }
   const toggle = {
-    onCheckedChange: (details: CheckboxCheckedChangeDetails, change?: ChangeDetails) => {
+    onCheckedChange: (details: CheckboxCheckedChangeDetails, change: ChangeDetails) => {
       item()?.onCheckedChange()
       machine.onCheckedChange?.(details, change)
     },
   }
   const machineProps = mergeProps(fromGroup, machine, toggle)
-  const api = useAgent({agent, props: machineProps})
+  const {api} = useAgent({agent, props: machineProps})
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -69,7 +69,7 @@ type CheckboxProps = {
   label: string
   value?: string
   checked?: boolean
-  onCheckedChange?: (checked: boolean, change?: ChangeDetails) => void
+  onCheckedChange?: (checked: boolean, change: ChangeDetails) => void
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean

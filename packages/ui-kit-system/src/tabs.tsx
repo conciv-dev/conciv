@@ -13,22 +13,23 @@ const INDICATOR =
 
 const agent = defineAgent({
   name: 'tabs',
+  anatomy: tabs.anatomy,
   machine: tabs.machine,
   connect: tabs.connect,
   actions: ['setValue'],
   closed: true,
   reveals: true,
+  defaults: {value: null},
   props: tabs.props,
 })
 
-type RootProps = Omit<TabsRootProps, keyof tabs.Props> &
-  Omit<Partial<tabs.Props>, 'onValueChange'> & {
-    onValueChange?: (details: TabsValueChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
+  onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, tabs.props)
-  const api = useAgent({agent, props: machine})
+  const {api} = useAgent({agent, props: machine})
   return <Ark.RootProvider value={api} {...rest} />
 }
 

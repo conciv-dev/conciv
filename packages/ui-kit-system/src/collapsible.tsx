@@ -12,21 +12,22 @@ const CONTENT =
 
 const agent = defineAgent({
   name: 'collapsible',
+  anatomy: collapsible.anatomy,
   machine: collapsible.machine,
   connect: collapsible.connect,
   actions: ['setOpen'],
   reveals: true,
+  defaults: {open: false},
   props: collapsible.props,
 })
 
-type RootProps = Omit<CollapsibleRootProps, keyof collapsible.Props> &
-  Omit<Partial<collapsible.Props>, 'onOpenChange'> & {
-    onOpenChange?: (details: CollapsibleOpenChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<CollapsibleRootProps, 'onOpenChange'> & {
+  onOpenChange?: (details: CollapsibleOpenChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [render, machine, rest] = splitProps(props, ['lazyMount', 'unmountOnExit'], collapsible.props)
-  const api = useAgent({agent, props: machine})
+  const {api} = useAgent({agent, props: machine})
   const visited = createMemo((was: boolean) => was || api().visible, false)
   const presence = createMemo(() => {
     const current = api()

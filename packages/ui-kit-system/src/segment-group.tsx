@@ -1,6 +1,7 @@
 import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {
   SegmentGroup as Ark,
+  segmentGroupAnatomy,
   type SegmentGroupRootProps,
   type SegmentGroupValueChangeDetails,
 } from '@ark-ui/solid/segment-group'
@@ -18,27 +19,28 @@ const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
 const agent = defineAgent({
-  name: 'segment-group',
+  name: 'radio-group',
+  anatomy: segmentGroupAnatomy,
   machine: radioGroup.machine,
   connect: radioGroup.connect,
   actions: ['setValue'],
   closed: true,
+  defaults: {value: null},
   props: radioGroup.props,
 })
 
-type RootProps = Omit<SegmentGroupRootProps, keyof radioGroup.Props> &
-  Omit<Partial<radioGroup.Props>, 'onValueChange'> & {
-    onValueChange?: (details: SegmentGroupValueChangeDetails, change?: ChangeDetails) => void
-  }
+type RootProps = Omit<SegmentGroupRootProps, 'onValueChange'> & {
+  onValueChange?: (details: SegmentGroupValueChangeDetails, change: ChangeDetails) => void
+}
 
-function Root(props: RootProps) {
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [local, machine, rest] = splitProps(props, ['class'], radioGroup.props)
   const machineProps = mergeProps(machine, {
     get orientation(): NonNullable<radioGroup.Props['orientation']> {
       return machine.orientation ?? 'horizontal'
     },
   })
-  const api = useAgent({agent, props: machineProps})
+  const {api} = useAgent({agent, props: machineProps})
   return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 
