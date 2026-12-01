@@ -15,6 +15,7 @@ import {createShutdownTracker, install as installShutdownDeadline} from './shutd
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import {unpluginErrors} from '@conciv/errors'
+import {z} from 'zod'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 
@@ -31,21 +32,56 @@ function readPackageName(id: string): string {
   return id.startsWith('@') ? segments.slice(0, 2).join('/') : (segments[0] ?? id)
 }
 
-async function resolvableFrom(id: string, dir: string): Promise<boolean> {
-  const found = await access(join(dir, 'node_modules', readPackageName(id), 'package.json')).then(
+async function findPackageJson(id: string, dir: string): Promise<string | undefined> {
+  const path = join(dir, 'node_modules', readPackageName(id), 'package.json')
+  const found = await access(path).then(
     () => true,
     () => false,
   )
-  if (found) return true
+  if (found) return path
   const parent = dirname(dir)
-  if (parent === dir) return false
-  return resolvableFrom(id, parent)
+  if (parent === dir) return undefined
+  return findPackageJson(id, parent)
+}
+
+const PackageJsonSchema = z.object({
+  exports: z.unknown(),
+  main: z.unknown(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  devDependencies: z.record(z.string(), z.string()).optional(),
+})
+
+async function readPackageJson(path: string): Promise<z.infer<typeof PackageJsonSchema> | undefined> {
+  const json: unknown = await readFile(path, 'utf8')
+    .then(JSON.parse)
+    .catch(() => undefined)
+  const parsed = PackageJsonSchema.safeParse(json)
+  return parsed.success ? parsed.data : undefined
+}
+
+function exportsJsx(pkgJson: z.infer<typeof PackageJsonSchema>): boolean {
+  return JSON.stringify(pkgJson.exports ?? pkgJson.main ?? null).includes('.jsx')
+}
+
+async function readHostJsxPackages(root: string): Promise<string[]> {
+  const host = await readPackageJson(join(root, 'package.json'))
+  const names = Object.keys({...host?.dependencies, ...host?.devDependencies})
+  const jsxNames = await Promise.all(
+    names.map(async (name) => {
+      const path = await findPackageJson(name, root)
+      const pkgJson = path === undefined ? undefined : await readPackageJson(path)
+      return pkgJson !== undefined && exportsJsx(pkgJson) ? name : null
+    }),
+  )
+  return jsxNames.filter((name) => name !== null)
 }
 
 async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly string[]} = {}) {
   const root = opts.root
   const resolvable = await Promise.all(
-    SOLID_SINGLETONS.map(async (id) => (root === undefined || (await resolvableFrom(id, root)) ? id : null)),
+    SOLID_SINGLETONS.map(async (id) =>
+      root === undefined || (await findPackageJson(id, root)) !== undefined ? id : null,
+    ),
   )
   const singletons = resolvable.filter((id) => id !== null)
   return {
@@ -336,6 +372,7 @@ export function makeViteHook(
   let widgetFiles: string[] = []
   let projectRoot = process.cwd()
   let solidCompiler: Plugin | undefined
+  let hostJsxPackages: string[] = []
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
@@ -376,6 +413,7 @@ export function makeViteHook(
       widgetFiles = env.command === 'serve' ? embedFiles : []
       const solidPlugin = await findPlugin(userConfig.plugins, 'solid')
       solidCompiler = solidPlugin && compileJsxOnly(solidPlugin)
+      hostJsxPackages = solidPlugin === undefined ? [] : await readHostJsxPackages(projectRoot)
       const base = await concivSolidConfig({
         root: projectRoot,
         warmupFiles: embedFiles,
@@ -400,7 +438,12 @@ export function makeViteHook(
       dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
       if (name !== 'client') return
       const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      const solid = solidCompiler && {extensions: ['.jsx'], rolldownOptions: {plugins: [solidCompiler]}}
+      const included = environmentConfig.optimizeDeps?.include ?? []
+      const solid = solidCompiler && {
+        extensions: ['.jsx'],
+        exclude: hostJsxPackages.filter((packageName) => !included.includes(packageName)),
+        rolldownOptions: {plugins: [solidCompiler]},
+      }
       return {optimizeDeps: {...solid, entries}}
     },
     async configResolved(config) {
