@@ -114,6 +114,9 @@ function stateOf(instance: AgentInstance): Record<string, unknown> {
 const holdsList = (state: Record<string, unknown>) =>
   'multiple' in state ? state.multiple === true : Array.isArray(state.value)
 
+const takesList = (state: Record<string, unknown>, given: readonly unknown[]) =>
+  holdsList(state) || (Array.isArray(state.value) && given.length <= 1)
+
 const partValue = (part: Pick<Bound, 'el'>) => part.el.getAttribute('data-value') ?? undefined
 
 function treeItems<Node>(collection: TreeCollection<Node>, node: Node): unknown[] {
@@ -1837,7 +1840,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           )
         }
       }
-      if (action === 'setValue' && closed && Array.isArray(args[0]) && !holdsList(state)) {
+      if (action === 'setValue' && closed && Array.isArray(args[0]) && !takesList(state, args[0])) {
         throw wrongGuess(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
       }
       if (action === 'setValue' && holdsList(state) && typeof args[0] === 'string' && !isMethod(options.value)) {
