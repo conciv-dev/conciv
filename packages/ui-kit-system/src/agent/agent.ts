@@ -2604,6 +2604,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   }
 }
 
+type Agent = ReturnType<typeof createAgent>
+
 const agentTools = [
   {
     name: 'act',
@@ -2653,4 +2655,4 @@ const agentTools = [
   },
 ]
 
-export {agentTools, createAgent, type ActResult, type AgentComponent, type AgentStep}
+export {agentTools, createAgent, type ActResult, type Agent, type AgentComponent, type AgentStep}

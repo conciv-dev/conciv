@@ -1,6 +1,7 @@
 export {AgentOwnerScope, AgentRegistryProvider} from './agent/agent-context.js'
 export {agentTools, createAgent, type ActResult, type AgentComponent, type AgentStep} from './agent/agent.js'
 export {defineAgent, useAgent} from './agent/define-agent.js'
+export {createHistory} from './agent/history.js'
 export {createRegistry, type ObservedChange} from './agent/registry.js'
 export {buttonAgent} from './machines/button/button.agent.js'
 export {inputAgent} from './machines/input/input.agent.js'

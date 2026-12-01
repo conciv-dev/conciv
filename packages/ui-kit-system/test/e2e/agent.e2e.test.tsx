@@ -3,7 +3,15 @@ import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {For, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {AgentRegistryProvider, createAgent, createRegistry, type ObservedChange} from '../../src/agent.js'
+import {
+  AgentRegistryProvider,
+  createAgent,
+  createHistory,
+  createRegistry,
+  type ObservedChange,
+} from '../../src/agent.js'
+import {describeEntry} from '../../src/agent/history.js'
+import {stageChanges} from '../../src/agent/stage.js'
 import {createListCollection, EnvironmentProvider, Select} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
@@ -13,6 +21,13 @@ describe('a kit select reports to the widget registry', () => {
     items: [
       {value: 'eu', label: 'Europe'},
       {value: 'na', label: 'North America'},
+    ],
+  })
+
+  const plans = createListCollection({
+    items: [
+      {value: 'free', label: 'Free'},
+      {value: 'pro', label: 'Pro'},
     ],
   })
 
@@ -104,7 +119,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test('the person picks, an app cancels, a parent controls the value, an agent uses the select', async () => {
+  test('the person picks, an app cancels, a parent controls the value, an agent uses the select, and history goes back', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -199,5 +214,30 @@ describe('a kit select reports to the widget registry', () => {
     expect(refusedSet.error).toEqual({step: 0, message: "setValue on Region (c1) didn't take: it is still []."})
     await expect.element(region()).toHaveTextContent('Choose a region')
     refused.unmount()
+
+    const recorded = mountWithAgent(() => (
+      <>
+        <Region />
+        <Region label="Plan" items={plans} placeholder="Choose a plan" />
+      </>
+    ))
+    const history = createHistory({agent: recorded.agent})
+    const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(moved.ok).toBe(true)
+    await pick('Pro', 'Plan')
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    expect(history.entries().map((entry) => entry.source)).toEqual(['agent', 'mouse'])
+    const [first] = history.entries()
+    expect(first && describeEntry(first)).toBe('Agent set Region to na')
+    expect(await history.undoSource('agent')).toEqual([])
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    const staged = await stageChanges(recorded.agent, [{ref: 'Plan', value: 'Free'}])
+    expect(staged.applied).toEqual([expect.objectContaining({key: 'value', before: ['pro']})])
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Free')
+    expect(await staged.revert()).toEqual([])
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    history.destroy()
+    recorded.unmount()
   })
 })
