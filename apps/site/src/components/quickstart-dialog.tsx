@@ -15,7 +15,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import {FRAMEWORKS, HARNESSES, PLUGINS} from '@/lib/setup-prompt'
-import {FrameworkIcon, HarnessIcon, PromptActions, PromptText, useSetupChoice} from './setup-prompt'
+import {FrameworkIcon, HarnessIcon, PromptActions, PromptText, TOUCH_BUTTON, useSetupChoice} from './setup-prompt'
 
 const cardClass =
   'flex cursor-pointer items-center gap-2 rounded-lg border bg-fd-card px-3 py-2.5 text-sm transition-colors select-none hover:bg-fd-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-fd-ring has-data-[state=checked]:border-fd-primary'
@@ -110,7 +110,7 @@ function CopyPromptForm() {
       </div>
       <DialogFooter className="m-0 px-6 py-4 @xl:flex-row @xl:justify-end">
         <DialogClose asChild>
-          <Button variant="outline" size="sm" className="@max-xl:w-full">
+          <Button variant="outline" size="sm" className={cn('@max-xl:w-full', TOUCH_BUTTON)}>
             Close
           </Button>
         </DialogClose>

@@ -73,6 +73,9 @@ function useCopied() {
   return {copied, copy}
 }
 
+export const TOUCH_BUTTON =
+  "pointer-coarse:h-11 pointer-coarse:gap-1.5 pointer-coarse:text-sm pointer-coarse:[&_svg:not([class*='size-'])]:size-4"
+
 const ICON_LAYER = 'inline-flex [grid-area:1/1] transition-[opacity,scale] duration-200 ease-out'
 
 function drawStroke(path: SVGPathElement | null): void {
@@ -111,7 +114,7 @@ function CopyPromptButton({text, className}: {text: string; className?: string})
       type="button"
       variant="default"
       size="sm"
-      className={className}
+      className={cn(TOUCH_BUTTON, className)}
       {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
@@ -205,6 +208,7 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
       type="button"
       variant="outline"
       size="sm"
+      className={TOUCH_BUTTON}
       {...triggerProps}
       onClick={() => window.open(`${target.url}${encodeURIComponent(text)}`, '_self')}
     >
