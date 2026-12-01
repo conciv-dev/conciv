@@ -8,18 +8,18 @@ export type PageRoot = {
   readonly body: Element
 }
 
-function wholeDocument(page: Document): PageRoot {
-  const view = page.defaultView
-  if (view === null) throw pageErrors.ROOT_FRAME_UNREADABLE({selector: 'document'})
-  return {document: page, window: view, scope: page, body: page.body ?? page.documentElement}
+function frameRoot(frame: Element, selector: string): PageRoot {
+  const inner = frameDocument(frame)
+  const view = inner?.defaultView ?? null
+  if (inner === null || view === null) throw pageErrors.ROOT_FRAME_UNREADABLE({selector})
+  return {document: inner, window: view, scope: inner, body: inner.body ?? inner.documentElement}
 }
 
 export function resolvePageRoot(selector: string | undefined): PageRoot {
-  if (selector === undefined) return wholeDocument(document)
+  if (selector === undefined)
+    return {document, window, scope: document, body: document.body ?? document.documentElement}
   const element = document.querySelector(selector)
   if (element === null) throw pageErrors.ROOT_NOT_FOUND({selector})
   if (element.localName !== 'iframe') return {document, window, scope: element, body: element}
-  const inner = frameDocument(element)
-  if (inner === null) throw pageErrors.ROOT_FRAME_UNREADABLE({selector})
-  return wholeDocument(inner)
+  return frameRoot(element, selector)
 }

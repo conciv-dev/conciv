@@ -17,7 +17,6 @@ pnpm dev
   read from the current source, and every code block is copied from a real file or a command that was run.
 - A screenshot on a page shows only text that still exists in the widget's code. A shot whose labels no
   longer match is removed, and the page says it in words instead.
-- The ONNX runtime `.wasm` files (`assets/ort-*`) are dropped from the server bundle (`vite.config.ts`).
 - The prerender skips paths under `/assets/`, and `vite preview` (which the prerender uses) binds `127.0.0.1`.
 - Production has `workers_dev: false` and `preview_urls: false` (`wrangler.jsonc`); the `preview` environment turns
   both on.
