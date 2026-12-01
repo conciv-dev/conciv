@@ -22,7 +22,7 @@ sections map the right sentence to the right lines; `tsc` clean on 90 of 90 step
 
 ## Runner command
 
-`NAPL_BIN=<absolute path of a built napl binary> node apps/spike-rig/src/s04/main.ts --runs-dir <dir> [--run-tag <tag>]`. The runner is in `src/s04/` (`main.ts` loads `cli.ts` through vite, `runner.ts` drives napl). The napl binary's sha256 goes in the manifest as `naplBinSha256`.
+Not in the tree yet. Runners go under `src/s04/`. The napl binary's sha256 goes in the manifest as `naplBinSha256`.
 Schema: `_schema/s-04.result.schema.json`.
 
 Run output: `$RUN/evidence/spikes/S-04/runs/<runId>/` outside the repo, with `runId = <UTC yyyymmddThhmmZ>-<slice id>`. It holds `manifest.json` (see `_schema/run-manifest.schema.json`) and a finished run adds `result.json`.
