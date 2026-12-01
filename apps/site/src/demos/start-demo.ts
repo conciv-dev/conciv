@@ -266,10 +266,6 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
     await conciv.mount(options.host)
     const ports = engine.drive()
     const [driver, ui] = await Promise.all([connectDriver(ports.backend), connectUi(ports.ui)])
-    cleanups.push(() => {
-      ui.close()
-      void driver.close().catch(() => undefined)
-    })
     report({})
     const step = async (label: string): Promise<void> => {
       report({step: label})
@@ -280,17 +276,22 @@ export async function startDemo(options: DemoOptions): Promise<StartedDemo> {
       report({turn: Math.max(turns.count, 1)})
     }
     const playThrough = async (): Promise<void> => {
-      await script.play({
-        driver: followDriver(driver, {onTurn, onTool: () => report({tools: progress.current.tools + 1})}),
-        ui: ui.client,
-        signal: stopping.signal,
-        step,
-        mark: (label) => report({step: label}),
-        settled: () => runSettled(client, stopping.signal),
-        act: keepReaderFocus(options.host),
-      })
-      await runSettled(client, stopping.signal)
-      if (!stopping.signal.aborted) report({ended: true})
+      try {
+        await script.play({
+          driver: followDriver(driver, {onTurn, onTool: () => report({tools: progress.current.tools + 1})}),
+          ui: ui.client,
+          signal: stopping.signal,
+          step,
+          mark: (label) => report({step: label}),
+          settled: () => runSettled(client, stopping.signal),
+          act: keepReaderFocus(options.host),
+        })
+        await runSettled(client, stopping.signal)
+        if (!stopping.signal.aborted) report({ended: true})
+      } finally {
+        ui.close()
+        await driver.close()
+      }
     }
     return {
       finished: playThrough(),
