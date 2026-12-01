@@ -21,10 +21,16 @@ describe('the saved model list', () => {
     await expect(resolveHarnessModels(first.harness, {signal})).resolves.toEqual(listed)
     await first.settled()
 
-    const failing = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, unlogged)
+    const forked: Effect.Effect<void>[] = []
+    const failing = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, {
+      runFork: (effect) => forked.push(effect),
+    })
+    await expect(resolveHarnessModels(failing.harness, {signal})).resolves.toEqual(listed)
     const logged: unknown[] = []
     await Effect.runPromise(
-      failing.refresh.pipe(Effect.provide(Logger.layer([Logger.make(({message}) => logged.push(message))]))),
+      Effect.all(forked, {discard: true}).pipe(
+        Effect.provide(Logger.layer([Logger.make(({message}) => logged.push(message))])),
+      ),
     )
     expect(logged).toEqual([
       [
@@ -32,7 +38,6 @@ describe('the saved model list', () => {
         {harness: adapter.id, error: new Error('the CLI is signed out')},
       ],
     ])
-    await expect(resolveHarnessModels(failing.harness, {signal})).resolves.toEqual(listed)
     await failing.settled()
 
     const afterFailure = await withSavedModels({...adapter, models: signedOut}, stateDir, signal, unlogged)
@@ -40,42 +45,25 @@ describe('the saved model list', () => {
     await afterFailure.settled()
   })
 
-  test('the engine starts listing the models once it is up, and the first ask reuses that listing', async () => {
-    const signal = new AbortController().signal
+  test('the engine lists no harness models when it starts', async () => {
     const adapter = codex(ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')}))
     const listed = [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]
-    const listing = Promise.withResolvers<typeof listed>()
-    const started: string[] = []
-    const models = () => {
-      started.push('listing')
-      return listing.promise
-    }
-
-    const warmed = await withSavedModels({...adapter, models}, tempDir('saved-models-'), signal, {
-      runFork: () => undefined,
-    })
-    expect(started).toEqual([])
-    Effect.runFork(warmed.refresh)
-
-    const asked = resolveHarnessModels(warmed.harness, {signal})
-    listing.resolve(listed)
-    await expect(asked).resolves.toEqual(listed)
-    expect(started).toEqual(['listing'])
-    await warmed.settled()
-
     const engineStarted: string[] = []
-    const engineListed = Promise.withResolvers<void>()
+    const activated = Promise.withResolvers<void>()
     const recorded = {
       ...adapter,
       models: () => {
         engineStarted.push('listing')
-        engineListed.resolve()
         return Promise.resolve(listed)
       },
     }
     const activationRecorder = Plugin.define({
       id: 'activation-recorder',
-      effect: () => Effect.sync(() => engineStarted.push('activated')),
+      effect: () =>
+        Effect.sync(() => {
+          engineStarted.push('activated')
+          activated.resolve()
+        }),
     })
     const root = tempDir('app-root-')
     const configProvider = ConfigProvider.fromEnvRecord({CODEX_HOME: tempDir('codex-home-')})
@@ -90,8 +78,8 @@ describe('the saved model list', () => {
       ids: makeMaker(),
       plugins: [activationRecorder],
     })
-    await engineListed.promise
-    expect(engineStarted).toEqual(['activated', 'listing'])
+    await activated.promise
+    expect(engineStarted).toEqual(['activated'])
     await made.dispose()
   })
 })
