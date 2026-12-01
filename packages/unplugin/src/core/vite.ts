@@ -1,8 +1,6 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
-import {access, readFile, realpath, writeFile} from 'node:fs/promises'
-import {findPackageJSON} from 'node:module'
-import {pathToFileURL} from 'node:url'
+import {access, readFile, writeFile} from 'node:fs/promises'
 import type {Plugin, ViteDevServer} from 'vite'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
@@ -247,19 +245,33 @@ const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
 
 const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
-const WORKER_KITS = ['@conciv/ui-kit-chat', '@conciv/solid-diffs']
+const WORKER_URL_CALL = /new\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(/
+const RELATIVE_WORKER_URL =
+  /new\s+(?:Shared)?Worker\s*\(\s*new\s+URL\s*\(\s*(['"])(\.{1,2}\/[^'"]+)\1\s*,\s*import\.meta\.url\s*\)/g
 
-function findKitManifest(name: string, embedEntry: string): string[] {
-  try {
-    return [findPackageJSON(name, pathToFileURL(embedEntry))].filter((manifest) => manifest !== undefined)
-  } catch {
-    return []
+export function serveReferencedWorkers(): Plugin {
+  const state: {allow: string[]} = {allow: []}
+  return {
+    name: 'conciv:referenced-workers',
+    apply: 'serve',
+    enforce: 'pre',
+    configResolved(config) {
+      state.allow = config.server.fs.allow
+    },
+    transform: {
+      filter: {code: WORKER_URL_CALL},
+      handler(code, id) {
+        const file = id.split('?')[0] ?? id
+        if (!isAbsolute(file)) return null
+        for (const [, , specifier] of code.matchAll(RELATIVE_WORKER_URL)) {
+          if (specifier === undefined) continue
+          const worker = resolve(dirname(file), specifier)
+          if (!state.allow.includes(worker)) state.allow.push(worker)
+        }
+        return null
+      },
+    },
   }
-}
-
-async function workerKitDirectories(embedEntry: string): Promise<string[]> {
-  const manifests = WORKER_KITS.flatMap((name) => findKitManifest(name, embedEntry))
-  return Promise.all(manifests.map(async (manifest) => join(await realpath(dirname(manifest)), 'dist')))
 }
 
 async function readMountChunk(embedEntry: string): Promise<string[]> {
@@ -379,9 +391,6 @@ export function makeViteHook(
     async configResolved(config) {
       testing = config.mode === 'test'
       if (testing) return
-      if (config.command === 'serve' && builtins.embedEntry !== undefined) {
-        config.server.fs.allow.push(...(await workerKitDirectories(builtins.embedEntry)))
-      }
       const {resolveConfig} = await import('@conciv/backend-defaults/backend')
       docked =
         options.widget !== false &&

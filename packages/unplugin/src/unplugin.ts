@@ -4,7 +4,7 @@ import type {Engine} from '@conciv/backend/start'
 import type {ConcivConfig, LogLevel} from '@conciv/types/config-types'
 import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
-import {makeViteHook} from './core/vite.js'
+import {makeViteHook, serveReferencedWorkers} from './core/vite.js'
 import {makePluginBundlerHooks} from './core/plugin-bundlers.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -180,6 +180,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
+      {name: 'conciv:referenced-workers', vite: serveReferencedWorkers()},
     ]
   })
 }

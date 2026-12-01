@@ -20,6 +20,7 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `vite.ts:makeViteHook` - in vitest (`mode === 'test'`) the plugin adds no config, starts no engine and stamps no JSX source. It knows no test kit: a package's test projects come from the plugin it adds for them (`concivTest()` from `@internal/vitest-config/conciv-test`).
 - `vite.ts:makeViteHook` - when the resolved config is not `enabled`, `configureServer` boots nothing, `transformIndexHtml` adds no tags and `transform` returns null.
 - `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the page module and the plain widget settings, so the launcher shows.
+- `vite.ts:serveReferencedWorkers` - names no package. Vite marks every module it reaches through an import as servable even outside `server.fs.allow`, but not a worker file a module starts with `new Worker(new URL('./x.js', import.meta.url))`, so a host that narrows `fs.allow` (SvelteKit) answered 403 for it. In serve, when a module that contains such a call is transformed (so the server is already serving it), the referenced worker file itself is pushed onto the resolved `server.fs.allow`; the worker's own imports are then servable through Vite's import rule.
 
 ## Side Effects
 
