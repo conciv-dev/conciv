@@ -19,7 +19,7 @@ const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
 const agent = defineAgent({
-  name: 'radio-group',
+  name: 'segment-group',
   anatomy: segmentGroupAnatomy,
   machine: radioGroup.machine,
   connect: radioGroup.connect,
