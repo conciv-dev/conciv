@@ -11,7 +11,7 @@ import {GitHubStarLink} from './landing/github-star-link'
 const changelogUrl = `${repoUrl}/releases`
 
 const sections = [
-  {text: 'Docs', link: linkOptions({to: '/docs/$', params: {_splat: ''}, activeOptions: {exact: true}})},
+  {text: 'Docs', link: linkOptions({to: '/docs/$', params: {_splat: ''}})},
   {text: 'Plugins', link: linkOptions({to: '/docs/$', params: {_splat: 'plugins'}})},
   {text: 'Comparison', link: linkOptions({to: '/docs/$', params: {_splat: 'comparison'}})},
 ]

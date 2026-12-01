@@ -32,6 +32,7 @@ html > body[data-scroll-locked] {
 
 /* --- conciv landing tokens --- */
 :root {
+  --color-fd-idea: var(--color-fd-success);
   --od-paper: oklch(0.985 0.006 75);
   --od-ink: oklch(0.23 0.012 65);
   --od-muted: oklch(0.52 0.014 65);
@@ -387,6 +388,7 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-brand-soft: var(--od-accent-soft);
+  --color-callout: var(--callout-color);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
