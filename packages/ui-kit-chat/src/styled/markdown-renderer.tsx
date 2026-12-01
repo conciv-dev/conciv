@@ -107,16 +107,11 @@ function highlightLanguage(language: string): HighlightLanguage | undefined {
 function createWorkerBackend(worker: Worker): HighlightBackend {
   let nextId = 0
   const resultCallbacks = new Map<string, (pre: HastElement | null) => void>()
+  const unknownLanguages = new Set<string>()
   const streamingRequests = new Map<string, DeferredHighlight | null>()
   const pendingHighlights = new Set<string>()
 
-  function postHighlight(
-    key: string,
-    language: string,
-    lang: HighlightLanguage,
-    code: string,
-    streaming: boolean,
-  ): void {
+  function postHighlight(key: string, language: string, lang: string, code: string, streaming: boolean): void {
     pendingHighlights.add(key)
     if (streaming) streamingRequests.set(language, null)
     const id = String(nextId)
@@ -124,6 +119,7 @@ function createWorkerBackend(worker: Worker): HighlightBackend {
     resultCallbacks.set(id, (pre) => {
       pendingHighlights.delete(key)
       if (pre) highlights.remember(key, pre)
+      else if (highlightLanguage(language) === undefined) unknownLanguages.add(language)
       if (!streaming) return
       if (pre) latestStreamedCode.remember(language, code)
       const deferred = streamingRequests.get(language)
@@ -141,14 +137,15 @@ function createWorkerBackend(worker: Worker): HighlightBackend {
     callback(event.data.pre)
   })
 
+  function isSupported(language: string): boolean {
+    return language !== '' && !unknownLanguages.has(language)
+  }
+
   return {
-    isSupported(language) {
-      return highlightLanguage(language) !== undefined
-    },
+    isSupported,
     requestHighlight(key, language, code, streaming) {
-      const lang = highlightLanguage(language)
-      if (lang === undefined) return
-      if (pendingHighlights.has(key)) return
+      if (!isSupported(language) || pendingHighlights.has(key)) return
+      const lang = highlightLanguage(language) ?? language
       if (streaming && streamingRequests.has(language)) {
         streamingRequests.set(language, {key, code})
         return

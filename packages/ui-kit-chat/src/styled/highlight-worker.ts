@@ -2,7 +2,12 @@ import {createHighlighterCore, type HighlighterCore, type LanguageInput} from 's
 import {createJavaScriptRawEngine, createJavaScriptRegexEngine} from 'shiki/engine/javascript'
 import {memoize, once} from 'es-toolkit'
 import type {HastElement} from '@conciv/solid-streamdown'
-import type {HighlightLanguage, MainToWorkerMessage, WorkerToMainMessage} from './highlight-shared.js'
+import {
+  HIGHLIGHT_LANGUAGES,
+  type HighlightLanguage,
+  type MainToWorkerMessage,
+  type WorkerToMainMessage,
+} from './highlight-shared.js'
 import {CODE_THEME_NAME, concivCodeTheme} from '../theme/code-theme-tokens.js'
 
 type Grammar = {engine: 'precompiled' | 'regex'; load: LanguageInput}
@@ -26,6 +31,14 @@ const GRAMMARS: Record<HighlightLanguage, Grammar> = {
   shellscript: {engine: 'regex', load: () => import('shiki/langs/bash.mjs')},
 }
 
+async function grammarFor(language: string): Promise<Grammar | undefined> {
+  const builtIn = HIGHLIGHT_LANGUAGES.find((id) => id === language)
+  if (builtIn !== undefined) return GRAMMARS[builtIn]
+  const {bundledLanguages} = await import('shiki/langs')
+  const bundled = Object.entries(bundledLanguages).find(([id]) => id === language)?.[1]
+  return bundled === undefined ? undefined : {engine: 'regex', load: bundled}
+}
+
 function post(message: WorkerToMainMessage): void {
   postMessage(message)
 }
@@ -45,8 +58,9 @@ function startHighlightWorker(): void {
       createHighlighterCore({themes: [concivCodeTheme()], langs: [], engine: createJavaScriptRegexEngine()}),
     ),
   }
-  const highlighterFor = memoize(async (language: HighlightLanguage) => {
-    const grammar = GRAMMARS[language]
+  const highlighterFor = memoize(async (language: string) => {
+    const grammar = await grammarFor(language)
+    if (grammar === undefined) return undefined
     const highlighter = await engines[grammar.engine]()
     await highlighter.loadLanguage(grammar.load)
     return highlighter
@@ -55,7 +69,7 @@ function startHighlightWorker(): void {
   self.addEventListener('message', (event: MessageEvent<MainToWorkerMessage>) => {
     const message = event.data
     void highlighterFor(message.lang)
-      .then((highlighter) => highlightedPre(highlighter, message))
+      .then((highlighter) => (highlighter === undefined ? null : highlightedPre(highlighter, message)))
       .catch(() => null)
       .then((pre) => post({type: 'result', id: message.id, pre}))
   })

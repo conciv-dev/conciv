@@ -21,7 +21,7 @@ export const HIGHLIGHT_LANGUAGES = [
 
 export type HighlightLanguage = (typeof HIGHLIGHT_LANGUAGES)[number]
 
-export type HighlightRequestMessage = {type: 'highlight'; id: string; code: string; lang: HighlightLanguage}
+export type HighlightRequestMessage = {type: 'highlight'; id: string; code: string; lang: string}
 
 export type HighlightResultMessage = {type: 'result'; id: string; pre: HastElement | null}
 
