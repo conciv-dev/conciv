@@ -110,7 +110,7 @@ function CopyPromptForm() {
       </div>
       <DialogFooter className="m-0 px-6 py-4 @xl:flex-row @xl:justify-end">
         <DialogClose asChild>
-          <Button variant="outline" size="sm" className="@max-xl:w-full">
+          <Button variant="outline" size="sm">
             Close
           </Button>
         </DialogClose>
