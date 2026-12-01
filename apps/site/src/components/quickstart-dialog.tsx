@@ -20,7 +20,7 @@ import {FrameworkIcon, HarnessIcon, PromptActions, PromptText, useSetupChoice} f
 const cardClass =
   'flex cursor-pointer items-center gap-2 rounded-lg border bg-fd-card px-3 py-2.5 text-sm transition-colors select-none hover:bg-fd-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-fd-ring has-data-[state=checked]:border-fd-primary'
 
-const gridClass = 'grid grid-cols-2 gap-2 sm:grid-cols-3'
+const gridClass = 'grid grid-cols-2 gap-2 @lg:grid-cols-3'
 
 function ChoiceCard({icon, label, control}: {icon?: ReactNode; label: string; control: ReactNode}) {
   return (
@@ -108,9 +108,9 @@ function CopyPromptForm() {
           <PromptText text={prompt} className="h-40 sm:h-56" />
         </div>
       </div>
-      <DialogFooter className="m-0 flex-row justify-end px-6 py-4">
+      <DialogFooter className="m-0 px-6 py-4 @xl:flex-row @xl:justify-end">
         <DialogClose asChild>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" className="@max-xl:w-full">
             Close
           </Button>
         </DialogClose>
@@ -132,7 +132,7 @@ export function QuickstartDialog({className}: {className?: string}) {
           Quickstart
         </Button>
       </DialogTrigger>
-      <DialogContent className="top-[12vh] flex max-h-[80dvh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]">
+      <DialogContent className="@container top-[12vh] flex max-h-[80dvh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]">
         <CopyPromptForm />
       </DialogContent>
     </Dialog>

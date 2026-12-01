@@ -102,7 +102,7 @@ function DrawnCheck() {
   )
 }
 
-function CopyPromptButton({text}: {text: string}) {
+function CopyPromptButton({text, className}: {text: string; className?: string}) {
   const {copied, copy} = useCopied()
   const sound = useSound('hi75-soft')
   const {iconRef, triggerProps} = useAnimatedIcon()
@@ -111,6 +111,7 @@ function CopyPromptButton({text}: {text: string}) {
       type="button"
       variant="default"
       size="sm"
+      className={className}
       {...triggerProps}
       onPointerDown={sound}
       onClick={() => copy(text)}
@@ -209,7 +210,7 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
     >
       <target.Icon ref={iconRef} />
       <span>
-        <span className="max-sm:sr-only">Open in </span>
+        <span className="@max-2xl:sr-only">Open in </span>
         {target.name}
       </span>
     </Button>
@@ -218,8 +219,8 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
 
 export function PromptActions({text}: {text: string}) {
   return (
-    <div className="flex flex-wrap items-center gap-1.5 sm:ms-auto sm:shrink-0">
-      <CopyPromptButton text={text} />
+    <div className="grid w-full grid-cols-2 gap-1.5 @sm:flex @sm:items-center @xl:ms-auto @xl:w-auto @xl:shrink-0">
+      <CopyPromptButton text={text} className="col-span-2 @sm:flex-1 @xl:flex-none" />
       {OPEN_IN.map((target) => (
         <OpenInButton key={target.name} target={target} text={text} />
       ))}
@@ -239,9 +240,9 @@ function PromptCard({
   textClassName?: string
 }) {
   return (
-    <div className="not-prose my-6 overflow-hidden rounded-xl border bg-fd-card">
-      <div className="flex flex-col gap-2 border-b py-2 ps-4 pe-3 sm:flex-row sm:items-center">
-        <span className="min-w-0 text-sm text-fd-muted-foreground sm:flex-1">{description}</span>
+    <div className="not-prose @container my-6 overflow-hidden rounded-xl border bg-fd-card">
+      <div className="flex flex-col gap-2 border-b py-2 ps-4 pe-3 @xl:flex-row @xl:items-center">
+        <span className="min-w-0 text-sm text-fd-muted-foreground @xl:flex-1">{description}</span>
         <PromptActions text={text} />
       </div>
       {controls}
@@ -258,7 +259,7 @@ export function SetupPrompt({framework}: {framework?: FrameworkId}) {
       text={prompt}
       textClassName="h-72"
       controls={
-        <div className="grid grid-cols-2 items-center gap-2 border-b px-3 py-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 items-center gap-2 border-b px-3 py-2 @xl:grid-cols-3">
           <Select value={choice.framework} onValueChange={setFramework}>
             <SelectTrigger aria-label="Framework" size="sm" className="w-full gap-2">
               <SelectValue>
@@ -312,9 +313,9 @@ export function Prompt({
   children: string
 }) {
   return (
-    <div role="group" aria-label={description} className="not-prose my-5 rounded-xl border bg-fd-card">
+    <div role="group" aria-label={description} className="not-prose @container my-5 rounded-xl border bg-fd-card">
       <ClickSpark sparkColor="var(--od-accent)" sparkRadius={18} sparkCount={6} duration={420}>
-        <div className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-3 @xl:flex-nowrap">
           <span aria-hidden="true" className="flex shrink-0 text-fd-foreground [&_svg]:size-4">
             {icon}
           </span>
