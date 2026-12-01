@@ -70,7 +70,11 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     rebindImpl = undefined
     instance = undefined
     state = 'unmounted'
-    void panelCommands?.then((client) => client.dispose()).catch(() => {})
+    void panelCommands
+      ?.then((client) => client.dispose())
+      .catch((error: unknown) => {
+        log.error({action: 'widget', message: 'the panel command client did not close', error})
+      })
     panelCommands = undefined
   }
 
