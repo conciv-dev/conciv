@@ -7,8 +7,7 @@ import * as DriveManifest from '../manifest.js'
 import * as SimulationNetwork from './network.js'
 import {ENGINE_HARNESS, scriptedHarness} from './scripted-harness.js'
 import {refusedHarness, simulatedHarness} from './simulated-harness.js'
-import * as SimulatedProvider from './simulated-provider.js'
-import {widgetDrivePlugin} from './simulated-ui.js'
+import * as Drive from './drive.js'
 
 const UNDRIVEN = 'the simulation has no driver: CONCIV_DRIVE is not set, so every model call is refused'
 
@@ -46,10 +45,10 @@ export const simulationReplacements: (
     const drive = yield* Config.String('CONCIV_DRIVE').pipe(Config.withDefault(undefined))
     if (!drive) return replaced(app, refusedHarness(UNDRIVEN), [])
     const manifest = yield* DriveManifest.resolve()
-    const driven = yield* SimulatedProvider.drive({endpoint: manifest.endpoints.backend, version: app.version})
+    const driven = yield* Drive.drive({endpoint: manifest.endpoints.backend, version: app.version})
     return replaced(app, simulatedHarness(driven.provider), [
       driven.plugin,
-      widgetDrivePlugin({endpoint: manifest.endpoints.ui, version: app.version}),
+      Drive.widgetDrivePlugin({endpoint: manifest.endpoints.ui, version: app.version}),
     ])
   },
 )

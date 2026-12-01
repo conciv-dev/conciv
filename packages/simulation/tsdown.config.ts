@@ -8,6 +8,7 @@ export default defineConfig({
     'src/backend/backend.ts',
     'src/driver.ts',
     'src/frontend.ts',
+    'src/in-page.ts',
     'src/manifest.ts',
   ],
   platform: 'node',

@@ -11,7 +11,7 @@ import {buildRouter, withSendRecorded} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
 import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
-import {createSimulation} from './fake-simulation.js'
+import {createDrive} from './fake-drive.js'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import {testKitErrors} from '@conciv/errors'
 import {createTabs} from './fake-tabs.js'
@@ -70,7 +70,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
     events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
   }
-  const simulation = options.simulation === true ? createSimulation(manifest.version, publish) : undefined
+  const simulation = options.simulation === true ? createDrive(manifest.version, publish) : undefined
   const store = createSessions(
     options.sessions ?? [],
     options.pastSessions ?? [],
@@ -96,7 +96,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     simulation === undefined
       ? options
       : {
-          plugins: {...options.plugins, [WidgetDrive.id]: {result: simulation.plugin.result}},
+          plugins: {...options.plugins, [WidgetDrive.id]: {result: simulation.result}},
           bundles: [...(options.bundles ?? []), DRIVE_BUNDLE],
         },
     location,
@@ -209,7 +209,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],
     dispose: () => {
-      simulation?.end()
+      void simulation?.end()
       events.end()
       endLinks(access)
       access.connections.clear()

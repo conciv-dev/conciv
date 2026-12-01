@@ -1,9 +1,8 @@
 import {handlerGen} from '@orpc/effect'
-import {implement} from '@orpc/server'
+import {implement, type Router} from '@orpc/server'
 import {Cause, Effect, Fiber, FiberSet, PubSub, Queue, Ref, Semaphore, Stream, type Scope} from 'effect'
 import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
-import {type Connection} from '../control-server.js'
-import * as SimulationControlServer from '../control-server.js'
+import * as ControlConnection from '../control-connection.js'
 import {
   BACKEND_CAPABILITIES,
   backendContract,
@@ -174,15 +173,15 @@ const makeControllers = (driver: Driver) =>
     const fibers = yield* FiberSet.make<void, unknown>()
     const active = yield* Ref.make<Attachment | undefined>(undefined)
     const controllerLock = yield* Semaphore.make(1)
-    const attachments = new WeakMap<Connection, Attachment>()
+    const attachments = new WeakMap<ControlConnection.Connection, Attachment>()
 
     const stop = (attachment: Attachment) =>
       Fiber.interrupt(attachment.fiber).pipe(Effect.andThen(Queue.shutdown(attachment.notifications)))
 
-    const take = (connection: Connection) =>
+    const take = (connection: ControlConnection.Connection) =>
       controllerLock.withPermit(
         Effect.gen(function* () {
-          if (SimulationControlServer.isClosed(connection)) {
+          if (ControlConnection.isClosed(connection)) {
             return yield* Effect.fail(controllerDisconnected('Drive controller disconnected before attachment'))
           }
           const previous = yield* Ref.get(active)
@@ -197,7 +196,7 @@ const makeControllers = (driver: Driver) =>
             ),
           )
           const attachment: Attachment = {fiber, notifications}
-          if (SimulationControlServer.isClosed(connection)) {
+          if (ControlConnection.isClosed(connection)) {
             yield* stop(attachment)
             return yield* Effect.fail(controllerDisconnected('Drive controller disconnected during attachment'))
           }
@@ -207,7 +206,7 @@ const makeControllers = (driver: Driver) =>
         }),
       )
 
-    const release = (connection: Connection, attachment?: Attachment) =>
+    const release = (connection: ControlConnection.Connection, attachment?: Attachment) =>
       controllerLock.withPermit(
         Effect.gen(function* () {
           const current = attachments.get(connection)
@@ -227,7 +226,7 @@ const makeRouter = (
   tools: SimulatedTools.Interface,
   version: string,
 ) => {
-  const os = implement(backendContract).$context<SimulationControlServer.Context>()
+  const os = implement(backendContract).$context<ControlConnection.Context>()
   return os.router({
     handshake: os.handshake.handler(
       handlerGen(function* ({input}) {
@@ -245,7 +244,7 @@ const makeRouter = (
           const attachment = yield* controllers
             .take(context.connection)
             .pipe(Effect.mapError((failure) => simulationErrors.CONTROLLER_DISCONNECTED({message: failure.message})))
-          return SimulationControlServer.notifications(
+          return ControlConnection.notifications(
             attachment.notifications,
             context.connection,
             controllers.release(context.connection, attachment),
@@ -288,7 +287,7 @@ const makeRouter = (
           const notifications = yield* tools
             .install(context.connection, input.tools)
             .pipe(Effect.mapError(SimulatedTools.refusal))
-          return SimulationControlServer.notifications(
+          return ControlConnection.notifications(
             notifications,
             context.connection,
             tools.release(context.connection, notifications),
@@ -317,22 +316,23 @@ const makeRouter = (
   })
 }
 
-export type DriveOptions = {readonly endpoint: string; readonly version: string}
+export type Backend = {
+  readonly provider: Interface
+  readonly plugin: Plugin
+  readonly router: Router<ControlConnection.Context>
+  readonly close: (connection: ControlConnection.Connection) => Effect.Effect<void>
+}
 
-export type Drive = {readonly provider: Interface; readonly plugin: Plugin}
-
-export const drive = (options: DriveOptions): Effect.Effect<Drive, Error, Scope.Scope> =>
+export const makeBackend = (version: string): Effect.Effect<Backend, never, Scope.Scope> =>
   Effect.gen(function* () {
     const driver = yield* makeDriver
     const controllers = yield* makeControllers(driver)
     const tools = yield* SimulatedTools.make
     yield* Effect.addFinalizer(() => tools.shutdown)
-    const server = yield* SimulationControlServer.start({
-      endpoint: new URL(options.endpoint),
-      label: 'conciv drive backend websocket',
-      router: makeRouter(driver, controllers, tools, options.version),
+    return {
+      provider: {stream: driver.stream},
+      plugin: tools.plugin,
+      router: makeRouter(driver, controllers, tools, version),
       close: (connection) => Effect.all([controllers.release(connection), tools.release(connection)], {discard: true}),
-    })
-    yield* Effect.sync(() => process.stderr.write(`conciv drive backend websocket: ${server.url}\n`))
-    return {provider: {stream: driver.stream}, plugin: tools.plugin}
+    }
   })

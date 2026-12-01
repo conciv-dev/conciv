@@ -1,87 +1,18 @@
-import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
-import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
+import type {Router} from '@orpc/server'
 import {RPCHandler} from '@orpc/server/websocket'
-import {Effect, Queue, type Scope} from 'effect'
+import {Effect, type Scope} from 'effect'
 import {WebSocketServer, type WebSocket} from 'ws'
-import {answerCatalogErrors, contractError} from '@conciv/protocol'
-import {SIMULATION_ERROR_STATUS} from '@conciv/protocol/simulation'
 import {causeFrom, simulationErrors} from '@conciv/errors'
-
-const MAX_OUTBOUND_BYTES = 64 * 1024 * 1024
-
-const MAX_WAITING_MESSAGES = 256
+import {handlerContext, handlerOptions, type Connection, type Context} from './control-connection.js'
 
 export type Server = {readonly url: string}
 
-export type Connection = {readonly socket: WebSocket}
-
-export function isClosed(connection: Connection): boolean {
-  return connection.socket.readyState !== connection.socket.OPEN
-}
-
-export type Context = {readonly connection: Connection} & Pick<WithEffectContext<never>, 'effect/wrap'>
-
-function withinOutboundLimit(socket: WebSocket, value: unknown): boolean {
-  const bytes = Buffer.byteLength(JSON.stringify(value))
-  return bytes <= MAX_OUTBOUND_BYTES && socket.bufferedAmount + bytes <= MAX_OUTBOUND_BYTES
-}
-
-function nextValue<A>(queue: Queue.Dequeue<A>, connection: Connection): Promise<IteratorResult<A, undefined>> {
-  const ended: IteratorResult<A, undefined> = {done: true, value: undefined}
-  return Effect.runPromise(
-    Queue.take(queue).pipe(
-      Effect.map((value): IteratorResult<A, undefined> => {
-        if (withinOutboundLimit(connection.socket, value)) return {done: false, value}
-        connection.socket.terminate()
-        return ended
-      }),
-      Effect.catchCause(() => Effect.succeed(ended)),
-    ),
-  )
-}
-
-export function notifications<A>(
-  queue: Queue.Dequeue<A>,
-  connection: Connection,
-  release: Effect.Effect<void>,
-): AsyncIteratorClass<A, undefined> {
-  return new AsyncIteratorClass(
-    () => nextValue(queue, connection),
-    () => Effect.runPromise(release),
-  )
-}
-
-function oneAtATime() {
-  const state = {waiting: 0, tail: Promise.resolve()}
-  return <A>({next}: {next: () => Promise<A>}): Promise<A> => {
-    if (state.waiting >= MAX_WAITING_MESSAGES) return Promise.reject(contractError(simulationErrors.QUEUE_FULL(), {}))
-    state.waiting += 1
-    const run = state.tail.then(() => {
-      state.waiting -= 1
-      return next()
-    })
-    state.tail = run.then(
-      () => undefined,
-      () => undefined,
-    )
-    return run
+function socketConnection(socket: WebSocket): Connection {
+  return {
+    status: () => (socket.readyState === socket.OPEN ? 'open' : 'closed'),
+    bufferedAmount: () => socket.bufferedAmount,
+    terminate: () => socket.terminate(),
   }
-}
-
-function recordSimulationError(options: EffectWrapOptions) {
-  return (failure: unknown, answer: ORPCError<string, unknown>): Effect.Effect<void> =>
-    answer.code === 'INTERNAL_SERVER_ERROR'
-      ? Effect.logError('a simulation error the procedure does not declare', {path: options.path, error: failure})
-      : Effect.void
-}
-
-function wrapSimulationEffect<A>(
-  effect: Effect.Effect<A, unknown>,
-  options: EffectWrapOptions,
-): Effect.Effect<A, unknown> {
-  return effect.pipe(
-    answerCatalogErrors(simulationErrors._prefix, options.procedure['~orpc'].errorMap, recordSimulationError(options)),
-  )
 }
 
 function listen(endpoint: URL): Promise<WebSocketServer> {
@@ -109,18 +40,15 @@ export type StartOptions = {
 }
 
 export function start(options: StartOptions): Effect.Effect<Server, Error, Scope.Scope> {
-  const handler = new RPCHandler(options.router, {
-    interceptors: [oneAtATime()],
-    errorStatusMap: SIMULATION_ERROR_STATUS,
-  })
+  const handler = new RPCHandler(options.router, handlerOptions())
   const cleanups = new Set<Promise<void>>()
   const accept = (socket: WebSocket): void => {
-    const connection: Connection = {socket}
+    const connection = socketConnection(socket)
     socket.once('close', () => {
       const cleanup = Effect.runPromise(options.close(connection)).finally(() => cleanups.delete(cleanup))
       cleanups.add(cleanup)
     })
-    void handler.upgrade(socket, {context: {connection, 'effect/wrap': wrapSimulationEffect}})
+    void handler.upgrade(socket, {context: handlerContext(connection)})
   }
   return Effect.acquireRelease(
     Effect.tryPromise({

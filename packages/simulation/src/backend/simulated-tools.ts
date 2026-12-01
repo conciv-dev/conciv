@@ -1,10 +1,9 @@
-import {createHash} from 'node:crypto'
 import {Cause, Deferred, Effect, Exit, PubSub, Queue, Ref, Scope, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
 import type {EvlogError} from 'evlog'
 import {define as definePlugin, type Plugin} from '@conciv/backend-plugin-api/effect/plugin'
-import {Tool} from '@conciv/backend-app-api'
-import {isClosed, type Connection} from '../control-server.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {isClosed, type Connection} from '../control-connection.js'
 import {
   exposedToolName,
   type ToolFailParams,
@@ -89,10 +88,6 @@ function canonicalJson(value: unknown): string {
     return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(',')}}`
   }
   return JSON.stringify(value) ?? String(value)
-}
-
-function fingerprintJson(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value)).digest('base64url')
 }
 
 function withoutPending(current: ToolState, id: string): ToolState {
@@ -450,7 +445,7 @@ export const make = Effect.gen(function* () {
         const owner = current.controller
         const sameRegistrations =
           current.appliedGeneration === current.generation &&
-          fingerprintJson(current.registrations) === fingerprintJson(registrations)
+          canonicalJson(current.registrations) === canonicalJson(registrations)
         const blocked = installRefusal(current, connection, sameRegistrations)
         if (blocked !== undefined) return yield* Effect.fail(blocked)
         const controller: Controller = {connection, notifications: yield* Queue.unbounded<ToolNotification>()}
@@ -471,7 +466,7 @@ export const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const current = yield* lock.withPermit(Ref.get(state))
           if (current.pending.get(params.id) !== invocation) return yield* Effect.fail(notFound(params.id))
-          const fingerprint = fingerprintJson(params.update)
+          const fingerprint = canonicalJson(params.update)
           const applied = invocation.update
           if (applied?.sequence === params.sequence && applied.fingerprint === fingerprint) return
           if (applied?.sequence === params.sequence) {
@@ -494,7 +489,7 @@ export const make = Effect.gen(function* () {
   const settle = (connection: Connection, id: string, completion: ToolCompletion) =>
     Effect.gen(function* () {
       const current = yield* lock.withPermit(requireController(connection))
-      const fingerprint = fingerprintJson(completion)
+      const fingerprint = canonicalJson(completion)
       const invocation = current.pending.get(id)
       if (invocation === undefined) {
         if (current.completed.get(id) === fingerprint) return

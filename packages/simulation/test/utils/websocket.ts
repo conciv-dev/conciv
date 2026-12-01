@@ -3,7 +3,8 @@ import {RPCLink} from '@orpc/client/websocket'
 import {Effect, type Scope} from 'effect'
 import getPort from 'get-port'
 import type {HandshakeParams, LlmNotification} from '@conciv/protocol/simulation'
-import * as SimulatedProvider from '../../src/backend/simulated-provider.js'
+import {drive} from '../../src/backend/drive.js'
+import type * as SimulatedProvider from '../../src/backend/simulated-provider.js'
 import type {DriveClient} from '../../src/driver.js'
 
 export type RawDriver = {
@@ -28,7 +29,7 @@ export async function connect(endpoint: string): Promise<RawDriver> {
 }
 
 export function driven(endpoint: string) {
-  return SimulatedProvider.drive({endpoint, version: 'test'})
+  return drive({endpoint, version: 'test'})
 }
 
 export const handshake: HandshakeParams = {

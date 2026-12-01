@@ -1,20 +1,18 @@
 import {handlerGen} from '@orpc/effect'
-import {implement} from '@orpc/server'
-import {Deferred, Effect} from 'effect'
+import {implement, type Router} from '@orpc/server'
+import {Effect} from 'effect'
 import {z} from 'zod'
 import type {EvlogError} from 'evlog'
-import {define as definePlugin, type Plugin} from '@conciv/backend-plugin-api/effect/plugin'
 import {
   dispatchHandshake,
   SemanticSnapshotSchema,
   uiContract,
   UiStateSchema,
-  WidgetDrive,
   type UiCapability,
   type WidgetOutcome,
   type WidgetRequest,
 } from '@conciv/protocol/simulation'
-import * as SimulationControlServer from '../control-server.js'
+import type {Context} from '../control-connection.js'
 import {simulationErrors} from '@conciv/errors'
 
 const WIDGET_CAPABILITIES: readonly UiCapability[] = [
@@ -30,10 +28,10 @@ const WIDGET_CAPABILITIES: readonly UiCapability[] = [
   'ui.snapshot',
 ]
 
-type Ask = (request: WidgetRequest) => Effect.Effect<WidgetOutcome, unknown>
+export type Ask = (request: WidgetRequest) => Effect.Effect<WidgetOutcome, unknown>
 
-function makeRouter(ask: Ask, version: string) {
-  const os = implement(uiContract).$context<SimulationControlServer.Context>()
+export function makeUiRouter(ask: Ask, version: string): Router<Context> {
+  const os = implement(uiContract).$context<Context>()
   const forward = <T>(schema: z.ZodType<T>, request: WidgetRequest): Effect.Effect<T, unknown> =>
     ask(request).pipe(
       Effect.flatMap((outcome) =>
@@ -124,42 +122,5 @@ function makeRouter(ask: Ask, version: string) {
         }),
       ),
     },
-  })
-}
-
-export type WidgetDriveOptions = {readonly endpoint: string; readonly version: string}
-
-export function widgetDrivePlugin(options: WidgetDriveOptions): Plugin {
-  return definePlugin({
-    id: WidgetDrive.id,
-    effect: (ctx) =>
-      Effect.gen(function* () {
-        const pending = new Map<string, Deferred.Deferred<WidgetOutcome>>()
-        const registration = yield* ctx.rpc.register(WidgetDrive, {
-          result: (input) =>
-            Effect.suspend(() => {
-              const waiting = pending.get(input.requestId)
-              return waiting === undefined ? Effect.void : Deferred.succeed(waiting, input.outcome).pipe(Effect.asVoid)
-            }),
-        })
-        const ask: Ask = (request) => {
-          const requestId = crypto.randomUUID()
-          return Effect.acquireUseRelease(
-            Deferred.make<WidgetOutcome>().pipe(
-              Effect.tap((answer) => Effect.sync(() => pending.set(requestId, answer))),
-            ),
-            (answer) =>
-              registration.events.emit('call', {requestId, request}).pipe(Effect.andThen(Deferred.await(answer))),
-            () => Effect.sync(() => pending.delete(requestId)),
-          )
-        }
-        const server = yield* SimulationControlServer.start({
-          endpoint: new URL(options.endpoint),
-          label: 'conciv drive ui websocket',
-          router: makeRouter(ask, options.version),
-          close: () => Effect.void,
-        })
-        yield* Effect.sync(() => process.stderr.write(`conciv drive ui websocket: ${server.url}\n`))
-      }).pipe(Effect.catch((error) => Effect.logError('conciv drive ui websocket did not start', error))),
   })
 }

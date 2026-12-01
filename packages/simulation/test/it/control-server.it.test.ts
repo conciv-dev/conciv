@@ -9,13 +9,15 @@ import {
   type HandshakeParams,
   type SemanticNode,
   type UiState,
+  type WidgetOutcome,
+  type WidgetRequest,
 } from '@conciv/protocol/simulation'
 import {implement, ORPCError} from '@orpc/server'
-import {RPCHandler as MessagePortHandler} from '@orpc/server/message-port'
 import {contractCode} from '@conciv/protocol'
 import {byRole, clickByRole, connectUi, typeInto} from '../../src/frontend.js'
 import * as SimulationControlServer from '../../src/control-server.js'
 import {connectDriver, text} from '../../src/driver.js'
+import {simulateInPage} from '../../src/in-page.js'
 import {request} from '../utils/model-request.js'
 import {availableEndpoint, connect, driven} from '../utils/websocket.js'
 
@@ -243,7 +245,7 @@ describe('the driver on the engine ui endpoint', () => {
     )
   }
 
-  it('dials the ui endpoint, types into the composer by its label and clicks send by its role, does the same over a message port in the page, then refuses an endpoint without the ui actions', async () => {
+  it('dials the ui endpoint, types into the composer by its label and clicks send by its role, does the same against the in-page simulation over message ports, where a driver answers a model turn, then refuses an endpoint without the ui actions', async () => {
     const endpoint = await availableEndpoint()
     await whileServed(endpoint, UI_CAPABILITIES, async () => {
       const driver = await connectUi(endpoint)
@@ -260,14 +262,25 @@ describe('the driver on the engine ui endpoint', () => {
       driver.close()
     })
 
-    const {port1, port2} = new MessageChannel()
-    new MessagePortHandler(fakeUiRouter(UI_CAPABILITIES)).upgrade(port1)
-    port1.start()
-    const inPage = await connectUi(port2)
+    const widget = async (asked: WidgetRequest): Promise<WidgetOutcome> =>
+      asked.type === 'ui.snapshot'
+        ? {type: 'success', value: {format: 'conciv-ui-snapshot-v1', nodes: [textbox, button]}}
+        : {type: 'success', value: {focused: {renderable: 3, editor: true}, elements: []}}
+    const page = simulateInPage({version: 'test', ask: widget})
+    const ports = page.connect()
+    const inPage = await connectUi(ports.ui)
     expect(await typeInto(inPage.client, 'textbox', 'Message the conciv agent', 'Hello')).toMatchObject({
       focused: {renderable: 3, editor: true},
     })
+    const model = await connectDriver(ports.backend)
+    model.serve(() => text('ok'))
+    expect(Array.from(await Effect.runPromise(Stream.runCollect(page.provider.stream(request))))).toEqual([
+      {type: 'textDelta', text: 'ok'},
+      {type: 'finish', reason: 'stop'},
+    ])
     inPage.close()
+    await model.close()
+    await page.close()
 
     await whileServed(endpoint, ['ui.state', 'ui.snapshot'], async () => {
       await expect(connectUi(endpoint)).rejects.toMatchObject({
