@@ -35,7 +35,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
   )
   const field = useFieldContext()
   const id = createUniqueId()
-  const api = useAgent({
+  const inputMachine = useAgent({
     agent: inputAgent,
     props: {
       id,
@@ -58,7 +58,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
       <Show when={local.addonStart}>{(addon) => <span class={ADDON}>{addon()}</span>}</Show>
       <Field.Input
         class={`${INPUT_SIZE[local.size ?? 'md']}  ${local.mono ? MONO : ''}`}
-        {...mergeHandlers(() => api().getInputProps(), rest)}
+        {...mergeHandlers(() => inputMachine.api().getInputProps(), rest)}
       />
       <Show when={local.addonEnd}>{(addon) => <span class={SUFFIX}>{addon()}</span>}</Show>
       <Show when={local.action}>{(action) => <span class={END}>{action()}</span>}</Show>
@@ -112,7 +112,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
     'required',
   ])
   const field = useFieldContext()
-  const api = useAgent({
+  const inputMachine = useAgent({
     agent: inputAgent,
     props: {
       get value() {
@@ -156,7 +156,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
       }}
       rows={local.minRows}
       class={`${local.unstyled ? TEXTAREA_BARE : TEXTAREA}  ${local.class ?? ''}`}
-      {...mergeHandlers(() => api().getTextareaProps(), {
+      {...mergeHandlers(() => inputMachine.api().getTextareaProps(), {
         onInput: (event: InputEvent & {currentTarget: HTMLTextAreaElement; target: HTMLTextAreaElement}) => {
           grow()
           if (typeof local.onInput === 'function') local.onInput(event)

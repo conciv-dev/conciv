@@ -1,8 +1,9 @@
-import {createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {createUniqueId, mergeProps, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
+import {useButtonAgent} from './button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
@@ -60,8 +61,14 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
     'shared',
     'children',
     'ref',
+    'type',
+    'disabled',
+    'onClick',
   ])
-  const value = createUniqueId()
+  const id = createUniqueId()
+  const value = `button:${id}`
+  const buttonProps = mergeProps(local, {id})
+  const buttonMachine = useButtonAgent({props: buttonProps})
   onMount(() => {
     const shared = local.shared
     shared.register(value, {
@@ -76,6 +83,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       value={value}
       type="button"
       class={iconButtonClass(local.variant, local.class)}
+      {...buttonMachine.api().getRootProps()}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
@@ -88,9 +96,23 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
 }
 
 function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['tooltip', 'shortcut', 'side', 'variant', 'class', 'keepOpenOnClick'])
+  const [local, rest] = splitProps(props, [
+    'tooltip',
+    'shortcut',
+    'side',
+    'variant',
+    'class',
+    'keepOpenOnClick',
+    'type',
+    'disabled',
+    'onClick',
+  ])
+  const id = createUniqueId()
+  const buttonProps = mergeProps(local, {id})
+  const buttonMachine = useButtonAgent({props: buttonProps})
   return (
     <Tooltip.Root
+      ids={{trigger: `button:${id}`}}
       positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
       closeOnPointerDown={!local.keepOpenOnClick}
       closeOnClick={!local.keepOpenOnClick}
@@ -98,6 +120,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       <Tooltip.Trigger
         type="button"
         class={iconButtonClass(local.variant, local.class)}
+        {...buttonMachine.api().getRootProps()}
         {...rest}
         aria-label={local.tooltip}
       />

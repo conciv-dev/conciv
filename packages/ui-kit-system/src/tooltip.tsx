@@ -67,8 +67,7 @@ function PressKeepsClosed(props: {owner: string; enabled: () => boolean}): JSX.E
   const pressedTrigger = (event: PointerEvent): boolean =>
     props.enabled() &&
     event.target instanceof environment().getWindow().Element &&
-    event.target.closest(`[data-scope="tooltip"][data-part="trigger"][data-ownedby="${CSS.escape(props.owner)}"]`) !==
-      null
+    event.target.closest(`[data-ownedby="${CSS.escape(props.owner)}"]`) !== null
   onMount(() => {
     const root = environment().getRootNode()
     if (isDocument(root) || isShadowRoot(root)) keepClosedWhilePressed(root, api, pressedTrigger)
@@ -118,7 +117,8 @@ function GroupRoot(props: RootProps & {group: TooltipGroupApi}) {
     'children',
   ])
   const environment = useEnvironmentContext()
-  const triggerId = `tooltip-trigger-${createUniqueId()}`
+  const givenTrigger = untrack(() => local.ids?.trigger)
+  const triggerId = typeof givenTrigger === 'string' ? givenTrigger : `tooltip-trigger-${createUniqueId()}`
   const [trigger, setTrigger] = createSignal<HTMLElement>()
   const [label, setLabel] = createSignal<{children?: JSX.Element}>({})
   const [hold, setHold] = createSignal<Hold>({phase: 'idle'})

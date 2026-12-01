@@ -74,7 +74,7 @@ const machine = createMachine<ButtonSchema>({
     },
     actions: {
       pressRoot({context, event, scope}) {
-        context.set('pressSource', event.src === 'agent' ? 'agent' : 'programmatic')
+        context.set('pressSource', event.agentCall ? 'agent' : 'programmatic')
         dom.getRootEl(scope)?.click()
         context.set('pressSource', undefined)
       },

@@ -22,7 +22,7 @@ interface ButtonProps {
 }
 
 type ButtonEvent =
-  | {type: 'PRESS'; src?: string | undefined}
+  | {type: 'PRESS'; agentCall?: {readonly callId: string | undefined} | undefined}
   | {type: 'PENDING.START'}
   | {type: 'PENDING.END'}
   | {type: 'ERROR.SET'; error: unknown}

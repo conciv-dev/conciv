@@ -49,21 +49,28 @@ const button = cva(
   },
 )
 
-export function Button(
-  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
-): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
-  const api = useAgent({
+type ButtonAgentProps = {
+  readonly id?: string | undefined
+  readonly type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type']
+  readonly disabled?: boolean | undefined
+  readonly onClick?: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> | undefined
+}
+
+export function useButtonAgent({props}: {props: ButtonAgentProps}) {
+  return useAgent({
     agent: buttonAgent,
     props: {
+      get id() {
+        return props.id
+      },
       get type() {
-        return local.type ?? 'button'
+        return props.type ?? 'button'
       },
       get disabled() {
-        return local.disabled
+        return props.disabled
       },
       action: (event: ButtonClickEvent) => {
-        const handler = local.onClick
+        const handler = props.onClick
         if (typeof handler === 'function') {
           return handler(event)
         }
@@ -71,9 +78,16 @@ export function Button(
       },
     },
   })
+}
+
+export function Button(
+  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
+): JSX.Element {
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
+  const buttonMachine = useButtonAgent({props: local})
   return (
     <button
-      {...api().getRootProps()}
+      {...buttonMachine.api().getRootProps()}
       class={button({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
     />
