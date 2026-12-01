@@ -5325,6 +5325,9 @@ importers:
       '@conciv/home':
         specifier: workspace:*
         version: link:../home
+      '@conciv/init':
+        specifier: workspace:*
+        version: link:../init
       '@conciv/it':
         specifier: workspace:*
         version: link:../it
@@ -7172,7 +7175,7 @@ packages:
     engines: {node: '>=22.19.0'}
     peerDependencies:
       next: ^15.3.0 || ^16.0.0
-      vite: ^6.0.0 || ^7.0.0 || ^8.0.0
+      vite: ^6.3.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       next:
         optional: true
