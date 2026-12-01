@@ -7,6 +7,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {
   agentAction,
   agentService,
+  collectionItems,
   machineElement,
   useFieldMachineProps,
   useKitService,
@@ -38,11 +39,7 @@ function useCombobox(props: Partial<combobox.Props>): Accessor<combobox.Api<Prop
     kind: 'combobox',
     element: () => machineElement(service, api().getInputProps().id),
     state: () => ({open: api().open, value: api().value, inputValue: api().inputValue, disabled: api().disabled}),
-    items: () =>
-      api().collection.items.map((item) => ({
-        value: api().collection.getItemValue(item) ?? '',
-        label: api().collection.stringifyItem(item) ?? '',
-      })),
+    items: () => collectionItems(api().collection),
     actions: {
       setOpen: agentAction(z.tuple([z.boolean()]), (open) => agent().setOpen(open)),
       setValue: agentAction(

@@ -4,7 +4,6 @@ import {
   createUniqueId,
   mergeProps,
   onCleanup,
-  untrack,
   useContext,
   type Accessor,
   type ParentProps,
@@ -94,6 +93,17 @@ export function agentAction<Schema extends z.ZodTuple>(
   }
 }
 
+export function collectionItems<Item>(collection: {
+  items: Item[]
+  getItemValue: (item: Item) => string | null
+  stringifyItem: (item: Item) => string | null
+}): AgentItem[] {
+  return collection.items.map((item) => ({
+    value: collection.getItemValue(item) ?? '',
+    label: collection.stringifyItem(item) ?? '',
+  }))
+}
+
 function fold(text: string) {
   return text
     .normalize('NFD')
@@ -124,7 +134,7 @@ function describe(entry: Entry): AgentComponent {
     kind: entry.surface.kind,
     actions: actionsFor(entry),
     ...state,
-    ...(secret && 'value' in state ? {value: REDACTED} : {}),
+    ...(secret && state.value !== undefined ? {value: REDACTED} : {}),
   }
   const label = labelFor(entry)
   if (label) component.label = label
@@ -220,17 +230,16 @@ function createAgentRegistry(): Registry {
   }
 
   return {
-    snapshot: () => untrack(() => visible().map(describe)),
-    act: (input) =>
-      untrack(() => {
-        const steps: AgentResult['steps'] = []
-        for (const [index, step] of input.steps.entries()) {
-          const ran = run(step)
-          if (!ran.ok) return {ok: false, steps, error: {step: index, message: ran.refused}}
-          steps.push({step: index, ref: ran.value})
-        }
-        return {ok: true, steps}
-      }),
+    snapshot: () => visible().map(describe),
+    act: (input) => {
+      const steps: AgentResult['steps'] = []
+      for (const [index, step] of input.steps.entries()) {
+        const ran = run(step)
+        if (!ran.ok) return {ok: false, steps, error: {step: index, message: ran.refused}}
+        steps.push({step: index, ref: ran.value})
+      }
+      return {ok: true, steps}
+    },
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -248,7 +257,7 @@ function createAgentRegistry(): Registry {
             value: key === 'value' && surface.secret?.() === true ? REDACTED : value,
             source,
           }
-          const label = untrack(() => labelFor(entry))
+          const label = labelFor(entry)
           if (label) change.label = label
           if (owner) change.owner = owner
           for (const listener of listeners) listener(change)

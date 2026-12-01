@@ -61,10 +61,13 @@ An agent's call goes through `connect` over the same service with a `send` that 
 reports `source`: `agent` for those, else zag's `src` (`pointerup`, `keydown.enter`, `keyboard`) or the event type
 (`TRIGGER.CLICK`, `VALUE.SET`, `CHECKED.TOGGLE`). No flag, timer or global listener.
 
-Not covered: Collapsible. Ark computes its `unmounted` (which `lazyMount` needs) inside `useCollapsible` from a signal
-and an effect (`dist/chunk/5WDOTHAF.js`, `useCollapsible`), and `CollapsibleRootProvider` takes it from that api, so
-owning the machine means copying that logic. It stays on `Ark.Root`, outside the registry, until Ark returns the
-service from `useCollapsible` (as it does from `useMenu`).
+Not covered: Collapsible. Ark's `useCollapsible` (`@ark-ui/solid@5.40.0` `dist/chunk/5WDOTHAF.js:36-58`) keeps the
+service local (`:47`) and returns only the api plus `unmounted`, which it computes from a `createSignal` (`:48`) set
+by a `createEffect` (`:49`) and the `lazyMount`/`unmountOnExit` props (`:56`); `CollapsibleContent` mounts on
+`!api().unmounted` (`:26`) and `CollapsibleRootProvider` (`:72`) takes that api as given (typed
+`UseCollapsibleReturn`, `dist/components/collapsible/index.d.ts:20-24`). Owning the machine means rewriting that
+signal and effect in the kit (refused: no raw signal or effect, no copy of Ark internals), so Collapsible stays on
+`Ark.Root`, outside the registry, until Ark returns the service from `useCollapsible` as it does from `useMenu`.
 
 ## Layer 2: the registry (built, option (a))
 
@@ -86,8 +89,8 @@ component a plugin renders has `owner` set to that plugin's id.
   Arguments failing the zod tuple fail the step with zod's message. A failed step stops the call; earlier steps stay.
 - `subscribe(listener)`: every change `{ref, kind, label, owner?, key, value, source}`.
 
-Not ported from ui-sdk: `reveals` (looking behind closed tabs), `shown` as a key (visibility is read from the
-element), history and staging, `query`, permissions (`allow`), off-page memory.
+Not in this PR (later): `reveals` (looking behind closed tabs), history and staging, `query`, permissions (`allow`).
+Not ported: `shown` as a key (visibility is read from the element), off-page memory.
 
 ## Layer 3: who exposes it to agents (options, the page plugin is only a consumer)
 

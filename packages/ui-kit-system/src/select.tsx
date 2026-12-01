@@ -7,6 +7,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {
   agentAction,
   agentService,
+  collectionItems,
   machineElement,
   useFieldMachineProps,
   useKitService,
@@ -43,11 +44,7 @@ function useSelect(props: Partial<select.Props>): Accessor<select.Api<PropTypes>
     kind: 'select',
     element: () => machineElement(service, api().getTriggerProps().id),
     state: () => ({open: api().open, value: api().value, disabled: api().disabled}),
-    items: () =>
-      api().collection.items.map((item) => ({
-        value: api().collection.getItemValue(item) ?? '',
-        label: api().collection.stringifyItem(item) ?? '',
-      })),
+    items: () => collectionItems(api().collection),
     closed: true,
     actions: {
       setOpen: agentAction(z.tuple([z.boolean()]), (open) => agent().setOpen(open)),
