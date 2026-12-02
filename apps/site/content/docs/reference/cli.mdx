@@ -136,8 +136,10 @@ npx @conciv/cli mcp list
 
 ## mcp serve
 
-Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` writes this command into the agent's config.
-You rarely run it yourself.
+Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` writes
+`npx -y @conciv/cli@latest mcp serve --agent <agent>` into the agent's config, so the agent always runs the newest CLI.
+It forwards each call to the dev server that holds the tab, so it works with any conciv version your projects run. You
+rarely run it yourself.
 
 ```bash title="Terminal"
 npx @conciv/cli mcp serve --agent claude

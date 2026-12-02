@@ -130,6 +130,9 @@ localhost:3462/about, which now shows the new text.
 In the tab, the heading changes. Each page call the agent made shows in the panel's chat as a card marked
 **from claude**, so you can see what it read and did.
 
+A call still running after 10 s, for example one waiting for you to allow it in the tab, answers with a job id instead
+of its result. The agent reads the result with `wait_jobs`; the work goes on in the meantime.
+
 ## Pick the tab
 
 A call with no tab named goes to the tab you focused last. Two ids pick another one:
