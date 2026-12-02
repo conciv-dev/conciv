@@ -431,7 +431,7 @@ export const Plugin = {
         editor.add({
           name: 'history',
           description:
-            'Reads and moves through the changes made in the widget: entries lists them, seek keeps the first entries applied and undoes the rest, undoSource undoes every change from one source, like "agent", and clear empties the list. seek, undoSource and clear act only on the changes this session\'s own calls made and the changes the person or the app made.',
+            "Reads and moves through the changes made in the widget. entries lists them; a tab or section a call opened to look behind is a change of its own, and an entry another session's agent made carries otherSession: true. seek keeps the first entries applied and puts the rest back, and undoSource puts back every change from one source, like \"agent\". Both resolve with the changes they couldn't put back, each as { ref, key, value }, and with an empty array when everything went back. clear empties the list. seek, undoSource and clear act only on the changes this session's own calls made and the changes the person or the app made.",
           input: HistoryInput,
           output: Schema.Json,
           options,
