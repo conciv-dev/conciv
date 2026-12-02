@@ -448,7 +448,8 @@ function createRegistry(): Registry {
       change.callId = details.callId
     }
     owner.state.listeners.forEach(
-      (hearsSteps, listener) => (live ?? hearsSteps) === hearsSteps && listener(change, parts),
+      (hearsSteps, listener) =>
+        owner.state.listeners.has(listener) && (live ?? hearsSteps) === hearsSteps && listener(change, parts),
     )
   }
 

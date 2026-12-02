@@ -771,6 +771,22 @@ describe('a kit select reports to the widget registry', () => {
     expect(projectIds).toEqual([9])
     numberedSelect.unmount()
 
+    const shared = createRegistry()
+    const secondHeard: ObservedChange[] = []
+    const stops: {second?: () => void} = {}
+    const stopFirst = shared.listen({listener: () => stops.second?.()})
+    stops.second = shared.listen({listener: (change) => secondHeard.push(change)})
+    const unmountShared = mountInShadow(() => (
+      <AgentRegistryProvider registry={shared}>
+        <Region />
+      </AgentRegistryProvider>
+    ))
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    expect(secondHeard).toEqual([])
+    stopFirst()
+    unmountShared()
+
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await userEvent.keyboard('{ArrowDown}{Enter}')

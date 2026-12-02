@@ -21,10 +21,7 @@ type HistoryOptions = {
 
 const same = (a: unknown, b: unknown) => sameValue(a, b) || JSON.stringify(a) === JSON.stringify(b)
 
-function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded?: GuardedAct} & HistoryOptions) {
-  if (!act) {
-    throw new Error('createHistory requires an agent with the original act method returned by createAgent.')
-  }
+function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded: GuardedAct} & HistoryOptions) {
   const {registry} = agent
   const {setterOf} = registry.read()
   const keys = options.keys ?? ['value', 'checked', 'pressed']

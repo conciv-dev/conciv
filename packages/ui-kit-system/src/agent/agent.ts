@@ -1,5 +1,5 @@
 import {toolErrors} from '@conciv/errors'
-import {agentTools, malformed} from '@conciv/protocol/ui-agent'
+import {agentTools, AgentStepSchema, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {
   createAgentState,
@@ -430,14 +430,8 @@ const redact = (entry: Entry, value: unknown, key = 'value') =>
   entry.secret && !shows.includes(key) && value !== '' && value != null ? '[redacted]' : value
 
 function readSteps(input: unknown): AgentStep[] {
-  if (!isRecord(input) || !Array.isArray(input.steps)) {
-    return []
-  }
-  return input.steps.flatMap((step: unknown) =>
-    isRecord(step) && typeof step.ref === 'string' && typeof step.action === 'string'
-      ? [{ref: step.ref, action: step.action, args: Array.isArray(step.args) ? step.args : undefined}]
-      : [],
-  )
+  const parsed = AgentStepSchema.array().safeParse(isRecord(input) ? input.steps : undefined)
+  return parsed.success ? parsed.data : []
 }
 
 function errorText(parts: Bound[], error: unknown) {
