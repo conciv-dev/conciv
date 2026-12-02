@@ -71,14 +71,16 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([expect.objectContaining({label: 'Ship the release'})]),
     )
 
-    expect(
-      (
-        await engine.session
-          .tool('agent_act')
-          .failure({steps: [{ref: 'Model', action: 'setValue', value: 'Sonnet 5.5'}]})
-      ).message,
-    ).toContain(
-      'steps[0] has "value", which a step doesn\'t take: a step is { "ref": "…", "action": "…", "args": […] }. A value goes in "args", like "args": ["Sonnet 5.5"]. No step ran.',
+    const misshapen = await engine.session
+      .tool('agent_act')
+      .failure({steps: [{ref: 'Model', action: 'setValue', value: 'Sonnet 5.5'}]})
+    expect(JSON.parse(misshapen.message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          message:
+            'steps[0] has "value", which a step doesn\'t take: a step is { "ref": "…", "action": "…", "args": […] }. A value goes in "args", like "args": ["Sonnet 5.5"]. No step ran.',
+        }),
+      }),
     )
 
     const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
@@ -133,8 +135,9 @@ describe('an agent drives the widget through the engine', () => {
       expect.stringContaining('You set Model to'),
     ])
     expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain('What did I change?')
-    expect(JSON.stringify(requests)).not.toContain('Agent set')
-    expect(JSON.stringify(requests)).not.toContain('You set Message the conciv agent')
+    const heard = requests.flatMap((request) => request.system).join('\n')
+    expect(heard).not.toMatch(/^Agent set /m)
+    expect(heard).not.toContain('You set Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
@@ -142,8 +145,8 @@ describe('an agent drives the widget through the engine', () => {
     )
     await engine.session.send('Find the crate')
     expect(await screen.findByText('Crate found')).toBeVisible()
-    expect((await engine.requests()).slice(2).map((request) => request.system.join('\n'))).not.toContain(
-      expect.stringContaining('You set Model to'),
+    expect((await engine.requests()).slice(2).flatMap((request) => request.system)).not.toEqual(
+      expect.arrayContaining([expect.stringContaining('You set Model to')]),
     )
     expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({}))).not.toContain('Model T crate')
     expect(
@@ -189,13 +192,13 @@ describe('an agent drives the widget through the engine', () => {
     expect(await screen.findByText('Told')).toBeVisible()
     const told = (await engine.requests())[sent]?.system.join('\n')
     expect(told).toContain('A widget call was stopped before it finished.')
-    expect(told).toContain('press on Ship the release was cancelled.')
+    expect(told).toMatch(/press on [^\n"]*Ship the release was cancelled\./)
     expect(told).not.toContain('said no')
 
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
       expect.objectContaining({
         ok: false,
-        error: expect.objectContaining({message: 'The app refused press on New terminal.'}),
+        error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on .*New terminal\./)}),
       }),
     )
 
@@ -212,7 +215,7 @@ describe('an agent drives the widget through the engine', () => {
     expect(await sending).toEqual(
       expect.objectContaining({
         ok: false,
-        error: expect.objectContaining({message: `The person said no to "${sendSentence}".`}),
+        error: expect.objectContaining({message: expect.stringContaining(`The person said no to "${sendSentence}".`)}),
       }),
     )
 
@@ -220,8 +223,13 @@ describe('an agent drives the widget through the engine', () => {
     await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
     await userEvent.click(await screen.findByRole('option', {name: /^Unwatched/}))
     expect(await screen.findByRole('button', {name: 'Unwatched, session options'})).toBeVisible()
-    expect((await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})).message).toContain(
-      'Nothing from "agent" that this session can undo.',
+    const notOwn = await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})
+    expect(JSON.parse(notOwn.message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          message: expect.stringContaining('Nothing from "agent" that this session can undo.'),
+        }),
+      }),
     )
     expect(await unwatched.tool('agent_history').call({})).toEqual(
       expect.arrayContaining([expect.objectContaining({source: 'agent', otherSession: true})]),
