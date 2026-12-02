@@ -31,7 +31,7 @@ const COLUMNS = {
 
 const BUCKET_MS = {'1m': 60_000, '5m': 300_000, '1h': 3_600_000, '1d': 86_400_000}
 
-const PERCENTILES = {median: 50, p95: 95, p99: 99}
+const PERCENTILES = {median: 50, p75: 75, p95: 95, p99: 99}
 
 const COMPARISONS = {'=': '=', '!=': '!=', '<': '<', '<=': '<=', '>': '>', '>=': '>='}
 
@@ -128,7 +128,8 @@ function bucketSql(size: number): SQL {
 }
 
 function percentile(measure: Measure): number | undefined {
-  if (measure.fn === 'median' || measure.fn === 'p95' || measure.fn === 'p99') return PERCENTILES[measure.fn]
+  if (measure.fn === 'median' || measure.fn === 'p75' || measure.fn === 'p95' || measure.fn === 'p99')
+    return PERCENTILES[measure.fn]
   return undefined
 }
 

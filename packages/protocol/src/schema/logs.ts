@@ -81,7 +81,7 @@ export const LogFilter = z
 export type LogFilter = z.infer<typeof LogFilter>
 
 export const LogMeasure = z.object({
-  fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p95', 'p99']),
+  fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p75', 'p95', 'p99']),
   field: LogField.optional(),
 })
 

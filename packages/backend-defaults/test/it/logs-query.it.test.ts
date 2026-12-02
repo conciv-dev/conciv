@@ -76,7 +76,12 @@ describe('reading the stored logs', () => {
     const byPath = await rpc.logs.query({
       filters: [ours],
       groupBy: ['path'],
-      measures: [{fn: 'count'}, {fn: 'p95', field: 'durationMs'}, {fn: 'count_unique', field: 'sessionId'}],
+      measures: [
+        {fn: 'count'},
+        {fn: 'p75', field: 'durationMs'},
+        {fn: 'p95', field: 'durationMs'},
+        {fn: 'count_unique', field: 'sessionId'},
+      ],
       order: {by: 'path', dir: 'asc'},
     })
     expect(byPath).toEqual({
@@ -84,9 +89,9 @@ describe('reading the stored logs', () => {
       events: [],
       next: null,
       groups: [
-        {keys: {path: '/a'}, bucket: null, values: [5, 50, 3], other: false},
-        {keys: {path: '/b'}, bucket: null, values: [4, 400, 1], other: false},
-        {keys: {path: '/c'}, bucket: null, values: [3, 7, 2], other: false},
+        {keys: {path: '/a'}, bucket: null, values: [5, 40, 50, 3], other: false},
+        {keys: {path: '/b'}, bucket: null, values: [4, 300, 400, 1], other: false},
+        {keys: {path: '/c'}, bucket: null, values: [3, 7, 7, 2], other: false},
       ],
     })
 
