@@ -1,19 +1,34 @@
-import {splitProps, type ComponentProps} from 'solid-js'
+import {createContext, splitProps, useContext, type ComponentProps} from 'solid-js'
 import {SegmentGroup as Ark} from '@ark-ui/solid/segment-group'
+import type {ButtonSize} from './button.js'
 import {nativeFocusPart} from './native-focus.js'
+
+type SegmentGroupSize = Extract<ButtonSize, 'xs' | 'sm' | 'md'>
 
 const ROOT =
   'relative inline-flex items-center gap-0.5 p-0.5 rounded-chat-surface-sm bg-chat-fill-soft [border:1px_solid_var(--chat-line)] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-[disabled]:opacity-50'
 const INDICATOR =
   'rounded-chat-surface-sm bg-chat-fill-strong [border:1px_solid_var(--chat-line-2)] shadow-chat-sm [width:var(--width)] [height:var(--height)] [left:var(--left)] [top:var(--top)] [--transition-duration:200ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0.01ms]'
 const ITEM =
-  'relative inline-flex items-center justify-center gap-1.5 min-h-8 py-1 px-3 rounded-chat-surface-sm text-[0.8125rem] font-chat text-chat-text-3 whitespace-nowrap cursor-pointer select-none trans-color-bg hover:text-chat-text-2 data-[state=checked]:text-chat-text-hi data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem] data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+  'relative inline-flex items-center justify-center gap-1.5 rounded-chat-surface-sm font-chat text-chat-text-3 whitespace-nowrap cursor-pointer select-none trans-color-bg hover:text-chat-text-2 data-[state=checked]:text-chat-text-hi data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem] data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+const ITEM_SIZE: Record<SegmentGroupSize | 'default', string> = {
+  xs: 'text-[0.6875rem] leading-4 py-0.75 px-2',
+  sm: 'text-[0.75rem] leading-5 py-0.75 px-2.5',
+  md: 'text-[0.8125rem] leading-5 py-1.25 px-3',
+  default: 'min-h-8 py-1 px-3 text-[0.8125rem]',
+}
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['class', 'orientation'])
-  return <Ark.Root orientation={local.orientation ?? 'horizontal'} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+const SizeContext = createContext<{readonly size?: SegmentGroupSize}>({})
+
+function Root(props: ComponentProps<typeof Ark.Root> & {size?: SegmentGroupSize}) {
+  const [local, rest] = splitProps(props, ['class', 'orientation', 'size'])
+  return (
+    <SizeContext.Provider value={local}>
+      <Ark.Root orientation={local.orientation ?? 'horizontal'} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+    </SizeContext.Provider>
+  )
 }
 
 function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
@@ -23,7 +38,8 @@ function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`} />
+  const sized = useContext(SizeContext)
+  return <Ark.Item {...rest} class={`${ITEM}  ${ITEM_SIZE[sized.size ?? 'default']}  ${local.class ?? ''}`} />
 }
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
