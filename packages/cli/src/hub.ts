@@ -23,6 +23,7 @@ import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
 import {ENGINE_READ_MS, errorText, runningEngines, TOO_OLD} from './engine-read.js'
+import {serveArgv} from './serve-argv.js'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 const PROTOCOL_VERSION = '2026-07-28'
@@ -257,7 +258,7 @@ function usableRow(row: EngineRow, agent: InitHarnessId): Usable | string {
   }
   const protocol = row.hubProtocol ?? HUB_PROTOCOL
   if (protocol > HUB_PROTOCOL) {
-    return `the engine speaks hub protocol ${protocol} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent ${agent}`
+    return `the engine speaks hub protocol ${protocol} and this hub speaks ${HUB_PROTOCOL}; update the hub: ${serveArgv(agent).join(' ')}`
   }
   return {id: row.id, root: row.root, mcpUrl: row.mcpUrl}
 }
