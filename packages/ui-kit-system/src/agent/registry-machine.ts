@@ -139,6 +139,7 @@ type RegistryEvent =
   | {readonly type: 'canceledCleared'}
   | {
       readonly type: 'stepCommitted'
+      readonly changedInPlace: WeakSet<readonly unknown[]>
       readonly entry: Entry | undefined
       readonly state: Record<string, unknown> | undefined
     }
@@ -441,7 +442,12 @@ function startedCleared(state: RegistryState, token: symbol, key: string) {
   return step(updateEntry(state, entry.ref, (current) => ({...current, started: deleteIn(current.started, key)})))
 }
 
-function stepCommitted(state: RegistryState, entry: Entry | undefined, current: Record<string, unknown> | undefined) {
+function stepCommitted(
+  state: RegistryState,
+  entry: Entry | undefined,
+  current: Record<string, unknown> | undefined,
+  changedInPlace: WeakSet<readonly unknown[]>,
+) {
   const changes = entry && state.uncommitted.get(entry.token)
   const next = {...state, uncommitted: new Map()}
   if (!changes || !current || !entry) {
@@ -449,7 +455,7 @@ function stepCommitted(state: RegistryState, entry: Entry | undefined, current: 
   }
   const effects: RegistryEffect[] = []
   for (const [key, {details, from}] of changes) {
-    if (sameValue(current[key], from)) {
+    if (sameValue(current[key], from, changedInPlace)) {
       continue
     }
     effects.push({type: 'commit', id: entry.id, key, value: current[key], details: {...details, source: 'agent'}})
@@ -504,7 +510,7 @@ function transitionRegistry(state: RegistryState, event: RegistryEvent): Registr
   if (event.type === 'committed') return committed(state, event)
   if (event.type === 'startedCleared') return startedCleared(state, event.token, event.key)
   if (event.type === 'canceled' || event.type === 'canceledCleared') return canceling(state, event)
-  if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state)
+  if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state, event.changedInPlace)
   if (event.type === 'listened') return step({...state, listeners: setIn(state.listeners, event.listener, event.live)})
   return step({...state, listeners: deleteIn(state.listeners, event.listener)})
 }
@@ -516,6 +522,7 @@ function selectRegistryEntry(state: RegistryState, id: string) {
 
 export {
   createRegistryState,
+  retiredLimit,
   selectEntryByToken,
   selectRegistryEntry,
   stateKeys,
@@ -531,4 +538,5 @@ export {
   type Part,
   type RegistryEffect,
   type RegistryEvent,
+  type RegistryState,
 }

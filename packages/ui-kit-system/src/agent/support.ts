@@ -1,4 +1,4 @@
-import {isElement, isShadowRoot, isText} from '../realm.js'
+import {isElement, isShadowRoot} from '../realm.js'
 
 const latinLetters = 'abcdefghijklmnopqrstuvwxyz'
 const diacritics = /\p{Diacritic}/gu
@@ -76,6 +76,8 @@ function createFolder(locale?: string) {
 
   return {locale, fold}
 }
+
+const isText = (node: Node): node is Text => node.nodeType === node.TEXT_NODE
 
 function composedHops(node: Node) {
   const hops = [node]
@@ -174,11 +176,14 @@ function inDocumentOrder<Entry extends {el: HTMLElement}>(entries: Entry[]) {
   return entries.toSorted((a, b) => documentOrder(a.el, b.el))
 }
 
-function sameValue(a: unknown, b: unknown) {
+function sameValue(a: unknown, b: unknown, changedInPlace: WeakSet<readonly unknown[]>) {
   if (Object.is(a, b)) {
     return true
   }
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+    return false
+  }
+  if (changedInPlace.has(a) || changedInPlace.has(b)) {
     return false
   }
   return a.every((item, index) => Object.is(item, b[index]))

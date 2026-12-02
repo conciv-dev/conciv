@@ -22,6 +22,7 @@ function connect(service: InputService, normalize: typeof normalizeProps): Input
   const rootProps = () => ({
     ...parts.root.attrs,
     id: dom.getRootId(scope),
+    dir: prop('dir'),
     value,
     disabled,
     readOnly,

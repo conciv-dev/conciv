@@ -580,7 +580,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const state = instance.get()
     const api = apiOf(instance)
     const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: []}
-    const label = componentLabel(parts)
+    const label = componentLabel(parts, entry)
     if (label) {
       out.label = label
     }

@@ -101,10 +101,7 @@ type FieldWiring =
 
 type AgentCall = {readonly callId: string | undefined; readonly reason?: 'imperative'}
 
-type EventFields = {
-  readonly [key: string]: unknown
-  readonly agentCall?: AgentCall | undefined
-}
+type EventFields = {readonly [key: string]: unknown; readonly agentCall?: AgentCall | undefined}
 
 type StampedEvent = EventFields & {readonly previousEvent?: EventFields | undefined}
 
@@ -269,11 +266,9 @@ function readPart(el: HTMLElement, slot: string): Part {
 
 function readParts({
   owned,
-  owner,
   scope,
   selector,
 }: {
-  owner: string
   owned: readonly {slot: string; id: string | undefined}[]
   scope: Service<MachineSchema>['scope']
   selector: string
@@ -282,9 +277,10 @@ function readParts({
     const el = id === undefined ? null : scope.getById(id)
     return isHTMLElement(el) ? [{slot, el}] : []
   })
-  const ownedBy = [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)].flatMap((el) =>
-    isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : [],
-  )
+  const owner = scope.id
+  const owners =
+    owner === undefined ? [] : [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)]
+  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : []))
   const found = [...containers, ...ownedBy]
   const parts = found.filter((part, index) => found.findIndex((each) => each.el === part.el) === index)
   const elements = new Set<Element>(parts.map((part) => part.el))
@@ -356,6 +352,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
   const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
   const life = {destroying: false}
+  const changedInPlace = context?.registry.read().changedInPlace ?? new WeakSet<readonly unknown[]>()
   const lastChange = new Map<string, ZagDetails>()
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
   const handling: Handling = {event: undefined, outside: undefined}
@@ -494,7 +491,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   ) {
     lastChange.set(key, zagDetails)
     const controlled = untrack(controlledKeys).includes(key)
-    dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, event, details, controlled})
+    dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, event, details, controlled, changedInPlace})
   }
 
   for (const key of keys) {
@@ -503,7 +500,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         () => props[key],
         (value) => {
           if (value !== undefined) {
-            dispatch({type: 'propChanged', key, value})
+            dispatch({type: 'propChanged', key, value, changedInPlace})
           }
         },
         {defer: true},
@@ -654,7 +651,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         owned: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
           ownPart,
         ),
-        owner: id,
         scope: service.scope,
         selector,
       })

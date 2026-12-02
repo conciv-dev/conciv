@@ -33,9 +33,8 @@ async function stageChanges(agent: Agent, changes: readonly StagedChange[]) {
     }
   }
   const state = {reverted: false}
-  const kept: readonly {ref: string; key: string; before: unknown; value: unknown}[] = applied
   return {
-    applied: kept,
+    applied,
     async revert() {
       if (state.reverted) {
         return []
