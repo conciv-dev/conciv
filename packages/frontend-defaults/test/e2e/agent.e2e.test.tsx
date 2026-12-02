@@ -7,7 +7,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result reaches the snapshot or a lookup by name', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -96,5 +96,22 @@ describe('an agent drives the widget through the engine', () => {
     expect(requests).toHaveLength(1)
     expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
     expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
+
+    await engine.reply(
+      TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
+      TestLLM.text('Crate found'),
+    )
+    await engine.session.send('Find the crate')
+    expect(await screen.findByText('Crate found')).toBeVisible()
+    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({}))).not.toContain('Model T crate')
+    expect(
+      await engine.session.tool('agent_act').call({
+        steps: [
+          {ref: 'Model: Opus 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+        ],
+      }),
+    ).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
   })
 })
