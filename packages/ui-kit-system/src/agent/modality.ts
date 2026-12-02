@@ -142,6 +142,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.addEventListener('pointerdown', notePress, true)
     document.addEventListener('pointerup', noteInput, true)
     document.addEventListener('click', noteInput, true)
+    document.addEventListener('beforeinput', noteInput, true)
     document.addEventListener('touchstart', notePress, {capture: true, passive: true})
   }
 
@@ -208,6 +209,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.removeEventListener('pointerdown', notePress, true)
     document.removeEventListener('pointerup', noteInput, true)
     document.removeEventListener('click', noteInput, true)
+    document.removeEventListener('beforeinput', noteInput, true)
     document.removeEventListener('touchstart', notePress, {capture: true})
   }
 

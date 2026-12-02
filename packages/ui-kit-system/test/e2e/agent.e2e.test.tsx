@@ -12,7 +12,7 @@ import {
   stageChanges,
   type ObservedChange,
 } from '../../src/agent.js'
-import {createListCollection, EnvironmentProvider, Select} from '../../src/ui-kit-system.js'
+import {createListCollection, EnvironmentProvider, Select, TextField} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
   type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
@@ -120,7 +120,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test('the person picks, an app cancels, a parent controls the value, an agent uses the select, and history goes back', async () => {
+  test('the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, and every key the person types into a field reports as the keyboard', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -241,5 +241,13 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
     history.destroy()
     recorded.unmount()
+
+    const typing = mountWithRegistry(() => <TextField label="Note" />)
+    await userEvent.type(page.getByRole('textbox', {name: 'Note'}), 'ship it')
+    await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('ship it')
+    const typedSources = typing.changes.filter((change) => change.key === 'value').map((change) => change.source)
+    expect(typedSources).toContain('keyboard')
+    expect(typedSources).not.toContain('programmatic')
+    typing.unmount()
   })
 })
