@@ -396,6 +396,12 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: ^5.1.0
       version: 5.1.0
+    '@zag-js/anatomy':
+      specifier: 1.47.0
+      version: 1.47.0
+    '@zag-js/core':
+      specifier: 1.47.0
+      version: 1.47.0
     '@zag-js/highlight-word':
       specifier: ^1.47.0
       version: 1.47.0
@@ -5792,7 +5798,7 @@ importers:
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.17)
       '@zag-js/anatomy':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/checkbox':
         specifier: 1.47.0
@@ -5810,7 +5816,7 @@ importers:
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/core':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/dialog':
         specifier: 1.47.0
@@ -5970,10 +5976,10 @@ importers:
         specifier: ^3.32.0
         version: 3.32.1(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.1(@tiptap/pm@3.32.1))(@tiptap/pm@3.32.1)
       '@zag-js/anatomy':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
       '@zag-js/core':
-        specifier: 1.47.0
+        specifier: 'catalog:'
         version: 1.47.0
     devDependencies:
       '@conciv/errors':
