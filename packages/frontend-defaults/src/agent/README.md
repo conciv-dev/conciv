@@ -46,5 +46,9 @@ one the shell registers for the session it shows) and replies with `result`. A `
 - The widget's own composer stays in the registry (a snapshot lists it, an act can set or clear it), but what is typed
   in it is not a change: `isOwnComposer` drops it before the engine, the history and the log hear it. The composer
   marks its element with `useOwnComposer`; removing the `isOwnComposer` check turns the changes back on.
+- While an act runs with a step the engine allowed on the own composer, `useAgentSubmitting()` reads true. The pane's
+  send (`pane/chat-pane.tsx` `createSendOrRunCommand`) reads it, and a message sent then carries
+  `{conciv: {origin: 'ui-agent'}}` (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a
+  "Sent by the agent" label, and the engine treats it as typed, so it can title the session.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.

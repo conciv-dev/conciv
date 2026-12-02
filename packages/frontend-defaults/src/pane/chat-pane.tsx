@@ -51,6 +51,7 @@ import {
   type ChatMessage,
   type SendContent,
   type ToolCallPart,
+  UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useAnnounce, useAppData, useConnected, useLiveSessions, useRpc, useArrivedFromConnect} from '../app/context.js'
@@ -285,36 +286,23 @@ function isNotice(synthetic: SyntheticTag): boolean {
   return !!synthetic.description?.trim() || timelineNoticeRequired(synthetic)
 }
 
-const SENT_BY_AGENT = 'Sent by the agent'
-
 function SyntheticNotice(): JSX.Element {
   const message = useMessage()
-  const synthetic = () =>
-    SyntheticMetadataSchema.safeParse(message.message().messages[0]?.metadata).data?.conciv.synthetic
-  const text = () =>
-    message
-      .message()
-      .parts.flatMap((part) => (part.type === 'text' ? [part.content] : []))
-      .join('\n\n')
   const label = () => {
-    const tag = synthetic()
-    if (tag === undefined || !isNotice(tag)) return undefined
-    return tag.description ?? text()
+    const synthetic = SyntheticMetadataSchema.safeParse(message.message().messages[0]?.metadata).data?.conciv.synthetic
+    if (synthetic === undefined || !isNotice(synthetic)) return undefined
+    return (
+      synthetic.description ??
+      message
+        .message()
+        .parts.flatMap((part) => (part.type === 'text' ? [part.content] : []))
+        .join('\n\n')
+    )
   }
-  return (
-    <Show
-      when={synthetic()?.description === SENT_BY_AGENT}
-      fallback={<Show when={label()}>{(shown) => <Notice label={shown()} />}</Show>}
-    >
-      <div role="article" aria-label={SENT_BY_AGENT} class="flex flex-col gap-1">
-        <Notice label={SENT_BY_AGENT} />
-        <p class="ps-[var(--chat-trace-gutter)] whitespace-pre-wrap [overflow-wrap:anywhere] text-chat-md leading-normal [font-family:var(--chat-mono)] text-chat-prompt">
-          {text()}
-        </p>
-      </div>
-    </Show>
-  )
+  return <Show when={label()}>{(text) => <Notice label={text()} />}</Show>
 }
+
+const UI_AGENT_ORIGIN: z.infer<typeof UiAgentOriginMetadataSchema> = {conciv: {origin: 'ui-agent'}}
 
 function createSendOrRunCommand(
   commands: {runTyped: (content: string) => boolean},
@@ -334,7 +322,7 @@ function createSendOrRunCommand(
 
 function sentByAgent(content: string | SendContent): SendContent {
   const sent = typeof content === 'string' ? {content} : content
-  return {...sent, metadata: {...sent.metadata, conciv: {synthetic: {description: SENT_BY_AGENT}}}}
+  return {...sent, metadata: {...sent.metadata, ...UI_AGENT_ORIGIN}}
 }
 
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
