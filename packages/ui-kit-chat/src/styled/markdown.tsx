@@ -1,6 +1,8 @@
-import {createResource, Show, Suspense, useContext, type JSX} from 'solid-js'
+import {Show, Suspense, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {
+  createModuleResource,
+  loadModule,
   PlainTextFallbackContext,
   useMarkdown,
   type LoadedMarkdownRenderer,
@@ -18,27 +20,21 @@ export {
   type MarkdownProps,
 } from './markdown-context.js'
 
-type Renderer = typeof import('./markdown-renderer.js')
-
-function loadRenderer(loaded: LoadedMarkdownRenderer | undefined): Promise<Renderer> {
-  return import('./markdown-renderer.js').then((renderer) => {
-    if (loaded) loaded.module = renderer
-    return renderer
-  })
+function loadRenderer() {
+  return import('./markdown-renderer.js')
 }
 
 export function preloadMarkdownRenderer(loaded: LoadedMarkdownRenderer | undefined): void {
-  void loadRenderer(loaded)
+  void loadModule(loaded, loadRenderer)
 }
 
 export function warmHighlighter(loaded: LoadedMarkdownRenderer | undefined): void {
-  void loadRenderer(loaded).then((renderer) => renderer.warmHighlighter())
+  void loadModule(loaded, loadRenderer).then((renderer) => renderer.warmHighlighter())
 }
 
 export function Markdown(props: MarkdownProps): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
-  const loaded = useMarkdown()?.renderer
-  const [renderer] = createResource(() => loaded?.module ?? loadRenderer(loaded))
+  const renderer = createModuleResource(useMarkdown()?.renderer, loadRenderer)
   return (
     <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
       <Show when={renderer()}>{(ready) => <Dynamic component={ready().MarkdownRenderer} {...props} />}</Show>

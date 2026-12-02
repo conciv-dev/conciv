@@ -592,10 +592,10 @@ function warmHighlightBackends(loaded: LoadedMarkdownRenderer | undefined): void
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {
-  const loaded = useMarkdown()?.renderer
-  preloadMarkdownRenderer(loaded)
-  preloadCodeViews()
-  onMount(() => warmHighlightBackends(loaded))
+  const markdown = useMarkdown()
+  preloadMarkdownRenderer(markdown?.renderer)
+  preloadCodeViews(markdown?.codeViews)
+  onMount(() => warmHighlightBackends(markdown?.renderer))
   return (
     <ThreadPrimitive.Root
       class={`flex flex-col h-full min-h-0 [color:var(--chat-text)] [font-family:var(--chat-font)] ${props.class ?? ''}`}

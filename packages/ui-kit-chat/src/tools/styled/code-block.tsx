@@ -1,5 +1,12 @@
-import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
-import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
+import {createContext, Show, splitProps, Suspense, useContext, type ComponentProps, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
+import {
+  createModuleResource,
+  loadModule,
+  PlainTextFallbackContext,
+  useMarkdown,
+  type LoadedCodeViews,
+} from '../../styled/markdown-context.js'
 import {cva} from 'class-variance-authority'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
@@ -16,17 +23,24 @@ import {countLabel} from '../primitives/tool-row.js'
 import {CLAMP_LINES, ClampFade, createClamp, type Clamp, type TraceClampSize} from '../../styled/trace/clamp.js'
 import {chatKitErrors} from '@conciv/errors'
 
-function loadCodeDiffView() {
+type CodeDiffViews = typeof import('./code-diff-view.js')
+
+function loadCodeDiffView(): Promise<CodeDiffViews> {
   return import('./code-diff-view.js')
 }
 
-const CodeView = lazy(() => loadCodeDiffView().then((view) => ({default: view.CodeView})))
+export function preloadCodeViews(loaded: LoadedCodeViews | undefined): void {
+  void loadModule(loaded, loadCodeDiffView)
+}
 
-const FileDiffView = lazy(() => loadCodeDiffView().then((view) => ({default: view.FileDiffView})))
+function CodeView(props: ComponentProps<CodeDiffViews['CodeView']>): JSX.Element {
+  const views = createModuleResource(useMarkdown()?.codeViews, loadCodeDiffView)
+  return <Show when={views()}>{(ready) => <Dynamic component={ready().CodeView} {...props} />}</Show>
+}
 
-export function preloadCodeViews(): void {
-  void CodeView.preload()
-  void FileDiffView.preload()
+function FileDiffView(props: ComponentProps<CodeDiffViews['FileDiffView']>): JSX.Element {
+  const views = createModuleResource(useMarkdown()?.codeViews, loadCodeDiffView)
+  return <Show when={views()}>{(ready) => <Dynamic component={ready().FileDiffView} {...props} />}</Show>
 }
 
 function PlainCode(props: {class: string; text: string}): JSX.Element {

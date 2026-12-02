@@ -1,4 +1,4 @@
-import {createContext, Show, useContext, type JSX, type ParentProps} from 'solid-js'
+import {createContext, createResource, Show, useContext, type JSX, type ParentProps, type Resource} from 'solid-js'
 import {Highlight} from '@conciv/ui-kit-system'
 import type {LocalFileExists, OpenLocalFile} from '@conciv/solid-streamdown'
 
@@ -46,13 +46,36 @@ export type MarkdownCodeBlocks = {
   readonly actions: (language: string) => readonly MarkdownCodeAction[]
 }
 
-export type LoadedMarkdownRenderer = {module?: typeof import('./markdown-renderer.js')}
+export type LoadedModule<Module> = {module?: Module}
+
+export type LoadedMarkdownRenderer = LoadedModule<typeof import('./markdown-renderer.js')>
+
+export type LoadedCodeViews = LoadedModule<typeof import('../tools/styled/code-diff-view.js')>
+
+export function loadModule<Module>(
+  loaded: LoadedModule<Module> | undefined,
+  load: () => Promise<Module>,
+): Promise<Module> {
+  return load().then((module) => {
+    if (loaded) loaded.module = module
+    return module
+  })
+}
+
+export function createModuleResource<Module>(
+  loaded: LoadedModule<Module> | undefined,
+  load: () => Promise<Module>,
+): Resource<Module> {
+  const [module] = createResource(() => loaded?.module ?? loadModule(loaded, load))
+  return module
+}
 
 const MarkdownContext = createContext<{
   readonly openLocalFile?: OpenLocalFile
   readonly localFileExists?: LocalFileExists
   readonly codeBlocks?: MarkdownCodeBlocks
   readonly renderer: LoadedMarkdownRenderer
+  readonly codeViews: LoadedCodeViews
 }>()
 
 export function MarkdownProvider(
@@ -64,10 +87,12 @@ export function MarkdownProvider(
 ): JSX.Element {
   const parent = useMarkdown()
   const renderer: LoadedMarkdownRenderer = parent?.renderer ?? {}
+  const codeViews: LoadedCodeViews = parent?.codeViews ?? {}
   return (
     <MarkdownContext.Provider
       value={{
         renderer,
+        codeViews,
         get openLocalFile() {
           return props.openLocalFile
         },
