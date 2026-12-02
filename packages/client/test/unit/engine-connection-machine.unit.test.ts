@@ -53,7 +53,7 @@ describe('the connection machine', () => {
     expect(reconnectDelay(retries, timings)).toBe(delayMs)
   })
 
-  it('a socket that keeps closing waits longer each time and starts over once it stayed open', () => {
+  it('a socket that keeps closing waits longer each time and starts over once it stayed open, and a hidden tab tries nothing until it is shown', () => {
     const called = transitionConnection(createConnectionState('token-a', timings), {type: 'call-started'})
     expect(called.effects).toEqual([{type: 'schedule-retry', attempt: 1, delayMs: 0}])
 
@@ -91,6 +91,45 @@ describe('the connection machine', () => {
       {type: 'schedule-retry', attempt: 4, delayMs: 100},
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
       {type: 'close-peer'},
+    ])
+
+    const hiddenWhileWaiting = transitionConnection(closedAfterUptime.state, {type: 'page-hidden'})
+    expect(hiddenWhileWaiting).toMatchObject({effects: [], state: {socket: 'waiting', attempt: 5, visible: false}})
+    expect(transitionConnection(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 4}).effects).toEqual([])
+    expect(transitionConnection(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 5}).effects).toEqual([])
+    expect(transitionConnection(hiddenWhileWaiting.state, {type: 'call-started'}).effects).toEqual([])
+
+    const shown = transitionConnection(hiddenWhileWaiting.state, {type: 'page-visible'})
+    expect(shown.effects).toEqual([{type: 'schedule-retry', attempt: 6, delayMs: 0}])
+
+    const connectingAgain = transitionConnection(shown.state, {type: 'retry-due', attempt: 6})
+    const hiddenWhileConnecting = transitionConnection(connectingAgain.state, {type: 'page-hidden'})
+    expect(hiddenWhileConnecting.effects).toEqual([
+      {type: 'close-socket'},
+      {type: 'publish', signal: {type: 'reachable', reachable: false}},
+      {type: 'close-peer'},
+    ])
+    expect(transitionConnection(hiddenWhileConnecting.state, {type: 'socket-opened', attempt: 6}).effects).toEqual([])
+
+    const toHiddenOpen: ConnectionEvent[] = [
+      {type: 'page-visible'},
+      {type: 'retry-due', attempt: 8},
+      {type: 'socket-opened', attempt: 8},
+      {type: 'page-hidden'},
+    ]
+    const hiddenOpen = toHiddenOpen.reduce(
+      (state, event) => transitionConnection(state, event).state,
+      hiddenWhileConnecting.state,
+    )
+    expect(hiddenOpen).toMatchObject({socket: 'open', attempt: 8, visible: false})
+
+    const droppedWhileHidden = transitionConnection(hiddenOpen, {type: 'socket-closed', attempt: 8, code: 1006})
+    expect(droppedWhileHidden.effects).toEqual([
+      {type: 'publish', signal: {type: 'reachable', reachable: false}},
+      {type: 'close-peer'},
+    ])
+    expect(transitionConnection(droppedWhileHidden.state, {type: 'page-visible'}).effects).toEqual([
+      {type: 'schedule-retry', attempt: 10, delayMs: 0},
     ])
   })
 

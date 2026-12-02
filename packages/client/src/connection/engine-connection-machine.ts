@@ -20,7 +20,7 @@ export const defaultEngineConnectionTimings: EngineConnectionTimings = {
   reconnectMinDelayMs: 250,
   reconnectMaxDelayMs: 2000,
   reconnectDelayGrowth: 1.3,
-  openTimeoutMs: 30_000,
+  openTimeoutMs: 5_000,
   callDeadlineMs: 3000,
   connectionLossRetryDelayMs: 250,
   authTimeoutMs: 3000,
@@ -34,6 +34,7 @@ export type ConnectionState = {
   readonly retries: number
   readonly trust: TrustStatus
   readonly token: string | undefined
+  readonly visible: boolean
   readonly timings: EngineConnectionTimings
 }
 
@@ -55,6 +56,8 @@ export type ConnectionEvent =
   | {readonly type: 'trust-unanswered'}
   | {readonly type: 'unauthorized'; readonly token: string | undefined}
   | {readonly type: 'token-stored'}
+  | {readonly type: 'page-hidden'}
+  | {readonly type: 'page-visible'}
   | {readonly type: 'disposed'}
 
 export type ConnectionEffect =
@@ -86,7 +89,7 @@ export function createConnectionState(
   token: string | undefined,
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
 ): ConnectionState {
-  return {socket: 'closed', attempt: 0, retries: -1, trust: 'checking', token, timings}
+  return {socket: 'closed', attempt: 0, retries: -1, trust: 'checking', token, visible: true, timings}
 }
 
 function unchanged(state: ConnectionState): ConnectionTransition {
@@ -108,6 +111,7 @@ function refusedStatus(token: string | undefined): TrustStatus {
 function connect(state: ConnectionState): ConnectionTransition {
   const retries = state.retries + 1
   const attempt = state.attempt + 1
+  if (!state.visible) return {state: {...state, socket: 'waiting', attempt, retries}, effects: []}
   return {
     state: {...state, socket: 'waiting', attempt, retries},
     effects: [{type: 'schedule-retry', attempt, delayMs: reconnectDelay(retries, state.timings)}],
@@ -199,13 +203,27 @@ function current(state: ConnectionState, attempt: number, ...phases: SocketPhase
 }
 
 function retryDue(state: ConnectionState, attempt: number): ConnectionTransition {
-  if (!current(state, attempt, 'waiting')) return unchanged(state)
+  if (!state.visible || !current(state, attempt, 'waiting')) return unchanged(state)
   return {state: {...state, socket: 'connecting'}, effects: [{type: 'open-socket', attempt}]}
 }
 
 function checkStoredToken(state: ConnectionState): ConnectionTransition {
   if (state.trust === 'trusted') return unchanged(state)
   return {state, effects: [{type: 'check-stored-token'}]}
+}
+
+function hide(state: ConnectionState): ConnectionTransition {
+  const hidden = {...state, visible: false}
+  if (state.socket === 'connecting') return dropAndReconnect(hidden)
+  if (state.socket === 'waiting') return reconnect(hidden)
+  return {state: hidden, effects: []}
+}
+
+function show(state: ConnectionState): ConnectionTransition {
+  if (state.visible) return unchanged(state)
+  const shown = {...state, visible: true}
+  if (state.socket === 'waiting') return reconnect(shown)
+  return {state: shown, effects: []}
 }
 
 function dispose(state: ConnectionState): ConnectionTransition {
@@ -231,6 +249,8 @@ export function transitionConnection(state: ConnectionState, event: ConnectionEv
       unauthorized: (unauthorized) => distrust(state, unauthorized.token),
       'trust-unanswered': () => (state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)),
       'token-stored': () => checkStoredToken(state),
+      'page-hidden': () => hide(state),
+      'page-visible': () => show(state),
       disposed: () => dispose(state),
     }),
   )

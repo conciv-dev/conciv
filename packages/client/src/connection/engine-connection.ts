@@ -147,6 +147,10 @@ function storedTokens(key: string): Stream.Stream<StorageEvent> {
   )
 }
 
+function pageVisibility(): ConnectionEvent {
+  return document.hidden ? {type: 'page-hidden'} : {type: 'page-visible'}
+}
+
 function forgetToken(key: string, token: string): Effect.Effect<void> {
   return readStoredToken(key).pipe(
     Effect.flatMap((stored) =>
@@ -574,8 +578,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
+  const socketOpen = dispatch({type: 'call-started'}).pipe(Effect.andThen(reopened(undefined)))
+
   const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
-    answered(auth.trust({token}, {context: {retry: 0}})).pipe(
+    socketOpen.pipe(
+      Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
       Effect.map(({trusted}) => trusted),
       Effect.catchIf(unauthorized, () => Effect.succeed(false)),
     )
@@ -605,7 +612,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
       Effect.catch((error) =>
-        Effect.logError('[conciv] the dev server did not answer the trust check', error).pipe(
+        Effect.logError('[conciv] the dev server did not answer the trust check on its open socket', error).pipe(
           Effect.andThen(dispatch({type: 'trust-unanswered'})),
           Effect.as(false),
         ),
@@ -657,6 +664,14 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       Stream.runForEach(() => dispatch({type: 'token-stored'})),
       Effect.forkIn(lifetime),
     )
+
+  if (typeof document !== 'undefined') {
+    yield* dispatch(pageVisibility())
+    yield* Stream.fromEventListener(document, 'visibilitychange').pipe(
+      Stream.runForEach(() => dispatch(pageVisibility())),
+      Effect.forkIn(lifetime),
+    )
+  }
 
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 
