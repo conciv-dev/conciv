@@ -63,11 +63,31 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     why: 'The browser tab that took the call closed or navigated away before it sent its answer.',
     fix: 'Open the conciv widget on this session again, then repeat the call.',
   },
-  WIDGET_SILENT: {
-    status: 504,
-    message: 'The conciv widget showing this session did not answer.',
-    why: 'The widget took the call but sent no answer in time, and no permission ask was pending.',
-    fix: 'Check that the widget tab is open and responsive, then repeat the call.',
+  ACT_MALFORMED: {
+    status: 400,
+    message: ({explanation}: {explanation: string}) => explanation,
+    why: 'agent_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
+    fix: 'Send the call again in the shape the message names, every step in one call.',
+  },
+  HISTORY_SEEK_NOT_OWN: {
+    status: 403,
+    message: ({to, low, high}: {to: number; low: number; high: number}) =>
+      `seek to ${to} would move over changes another session's agent made, so nothing moved. This session can seek from ${low} to ${high}.`,
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Seek to a position between the two the message names, or ask the person to undo the other changes.',
+  },
+  HISTORY_UNDO_NOT_OWN: {
+    status: 403,
+    message: ({source, sources}: {source: string; sources: string}) =>
+      `Nothing from "${source}" that this session can undo. ${sources === '' ? 'It has no change it can undo now.' : `It can undo changes from: ${sources}.`}`,
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Undo a source the message lists, or leave the other changes to the session that made them.',
+  },
+  HISTORY_CLEAR_NOT_OWN: {
+    status: 403,
+    message: "Nothing in the history is this session's to clear: every entry is a change another session's agent made.",
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Leave the history as it is, or ask the person to clear it.',
   },
 })
 

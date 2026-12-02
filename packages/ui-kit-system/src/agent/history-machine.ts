@@ -11,6 +11,7 @@ type HistoryEntry = {
   reason: string
   reverted?: boolean
   redacted?: boolean
+  callId?: string
 }
 
 type HistoryState = {
@@ -31,7 +32,7 @@ type HistoryEvent =
     }
   | {readonly type: 'moved'; readonly position: number}
   | {readonly type: 'reverted'; readonly undone: ReadonlySet<HistoryEntry>; readonly stayed: ReadonlySet<string>}
-  | {readonly type: 'cleared'}
+  | {readonly type: 'cleared'; readonly dropped: ReadonlySet<string>}
   | {readonly type: 'restoreStarted'; readonly ids: readonly string[]}
   | {readonly type: 'restoreLeft'; readonly id: string}
   | {readonly type: 'restoreEnded'}
@@ -81,6 +82,9 @@ function heard(state: HistoryState, event: Extract<HistoryEvent, {type: 'heard'}
   if (event.redacted) {
     entry.redacted = true
   }
+  if (observed.callId !== undefined) {
+    entry.callId = observed.callId
+  }
   const kept = left.entries.slice(0, left.position)
   const last = kept.at(-1)
   if (
@@ -91,6 +95,7 @@ function heard(state: HistoryState, event: Extract<HistoryEvent, {type: 'heard'}
     last.key === entry.key &&
     last.source === entry.source &&
     last.reason === entry.reason &&
+    last.callId === entry.callId &&
     entry.reason !== 'item-press' &&
     entry.reason !== 'imperative'
   ) {
@@ -116,7 +121,17 @@ function transitionHistory(state: HistoryState, event: HistoryEvent): HistoryTra
       effects: emit,
     }
   }
-  if (event.type === 'cleared') return {state: {...state, entries: [], position: 0}, effects: emit}
+  if (event.type === 'cleared') {
+    const kept = (entry: HistoryEntry) => !event.dropped.has(entry.id)
+    return {
+      state: {
+        ...state,
+        entries: state.entries.filter(kept),
+        position: state.entries.slice(0, state.position).filter(kept).length,
+      },
+      effects: emit,
+    }
+  }
   if (event.type === 'restoreStarted') return {state: {...state, restoring: new Set(event.ids)}, effects: []}
   if (event.type === 'restoreLeft') return {state: withoutRestoring(state, event.id), effects: []}
   return {state: {...state, restoring: new Set()}, effects: []}

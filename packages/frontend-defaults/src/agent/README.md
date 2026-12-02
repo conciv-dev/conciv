@@ -20,7 +20,20 @@ one the shell registers for the session it shows) and replies with `result`. A `
 
 ## Invariants
 
-- Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards.
+- Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards. Its
+  answer is `yes`, `no` by the person (`false`, so the kit says ui-sdk's "The person said no" for a marked step), `no`
+  by the app (thrown as ui-sdk's "The app refused …"), or `failed` with a message (the engine's timeout in ui-sdk's "No
+  answer to …" wording, a cancelled call, nobody to ask in "Needs a person", or an engine error), which is thrown and
+  never reads as a no. A transport failure is thrown the same way.
+- A call always sends its `result`, a cancelled one included: an act stopped mid-way returns the steps it completed
+  and the cancelled step, and the engine gives that to the model on the next turn.
+- The permission cards (`PendingApprovals`, the trace's permission block, the fallback card's approval row) are
+  `data-agent-hidden`, so no agent can answer an ask. Send carries `data-agent-confirm="Sends this message as you"`.
+- History calls carry `own`, the calling session's own call ids. `seek`, `undoSource` and `clear` act only on that
+  session's agent changes and the person's and the app's; a call that would reach another session's agent changes, or
+  has nothing of its own to act on, fails with a `toolErrors.HISTORY_*` error naming what it can act on. `entries`
+  lists every entry and marks another session's agent changes `otherSession: true`.
+- A change's `value` or `previous` that is `undefined` is left out, so it reads as ui-sdk shows it, never as `null`.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.
 - An act's, a query's and a history operation's `callId` stamps every change it makes and every `allow` it asks; the

@@ -1,4 +1,5 @@
-import {log} from 'evlog'
+import {EvlogError, log} from 'evlog'
+import {toolErrors} from '@conciv/errors'
 import {z} from 'zod'
 import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
 import {
@@ -7,6 +8,7 @@ import {
   createHistory,
   createRegistry,
   type ActResult,
+  type HistoryEntry,
   type ObservedChange,
 } from '@conciv/ui-kit-system/agent'
 import {AgentActionSchema, UiAgent, type AgentOutcome, type AgentRequest} from '@conciv/protocol/ui-agent'
@@ -29,6 +31,25 @@ const UiAgentContext = createContext<UiAgentHostContext>()
 const toJson = (value: unknown) => z.json().parse(JSON.parse(JSON.stringify(value ?? null)))
 
 const messageFrom = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const jsonFields = ({value, previous}: {value: unknown; previous: unknown}) => ({
+  ...(value !== undefined && {value: toJson(value)}),
+  ...(previous !== undefined && {previous: toJson(previous)}),
+})
+
+function ownedSpan({
+  entries,
+  position,
+  owns,
+}: {
+  entries: readonly HistoryEntry[]
+  position: number
+  owns: (entry: HistoryEntry) => boolean
+}) {
+  const before = entries.slice(0, position).findLastIndex((entry) => !owns(entry))
+  const after = entries.slice(position).findIndex((entry) => !owns(entry))
+  return {low: before + 1, high: after === -1 ? entries.length : position + after}
+}
 
 function logChange({change}: {change: ObservedChange}) {
   log.info({
@@ -96,24 +117,50 @@ export function UiAgentHost(props: ParentProps) {
           message: 'an agent step asked to run outside a call, so it did not',
           ref: action.ref,
         })
-        return false
+        throw new Error(`${action.action} on ${action.ref} ran outside an agent call, so it didn't run.`)
       }
-      return rpc
+      const answer = await rpc
         .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
         .catch((error: unknown) => {
           if (!signal.aborted) log.warn({action: 'agent', message: 'the engine did not answer an agent step', error})
-          return false
+          throw new Error(`The engine didn't answer about ${action.action} on ${action.ref}, so it didn't run.`)
         })
+      if (answer.answer === 'yes') return true
+      if (answer.answer === 'no' && answer.by === 'person') return false
+      if (answer.answer === 'no') throw new Error(`The app refused ${action.action} on ${action.ref}.`)
+      throw new Error(answer.message)
     },
   })
   const history = createHistory({agent, guarded})
 
   const historyOp = async (request: HistoryRequest) => {
     log.info({action: 'agent', message: `history ${request.op}`, op: request.op})
-    if (request.op === 'entries') return history.entries()
-    if (request.op === 'seek') return history.seek(request.to, {callId: request.callId})
-    if (request.op === 'undoSource') return history.undoSource(request.source, {callId: request.callId})
-    history.clear()
+    const own = new Set(request.own)
+    const owns = (entry: HistoryEntry) =>
+      entry.source !== 'agent' || (entry.callId !== undefined && own.has(entry.callId))
+    const entries = history.entries()
+    if (request.op === 'entries')
+      return entries.map((entry) => {
+        const {callId: _callId, ...shown} = entry
+        return owns(entry) ? shown : {...shown, otherSession: true}
+      })
+    if (request.op === 'seek') {
+      const span = ownedSpan({entries, position: history.position(), owns})
+      if (request.to < span.low || request.to > span.high)
+        throw toolErrors.HISTORY_SEEK_NOT_OWN({to: request.to, low: span.low, high: span.high})
+      return history.seek(request.to, {callId: request.callId})
+    }
+    const undoable = entries.slice(0, history.position()).filter((entry) => !entry.reverted && owns(entry))
+    if (request.op === 'undoSource') {
+      if (!undoable.some((entry) => entry.source === request.source))
+        throw toolErrors.HISTORY_UNDO_NOT_OWN({
+          source: request.source,
+          sources: [...new Set(undoable.map((entry) => entry.source))].join(', '),
+        })
+      return history.undoSource(request.source, {callId: request.callId, owns})
+    }
+    if (!entries.some(owns)) throw toolErrors.HISTORY_CLEAR_NOT_OWN()
+    history.clear({owns})
     return null
   }
 
@@ -149,6 +196,13 @@ export function UiAgentHost(props: ParentProps) {
     try {
       return {type: 'success', value: toJson(await perform(input))} satisfies AgentOutcome
     } catch (error) {
+      if (EvlogError.isEvlogError(error))
+        return {
+          type: 'failure',
+          message: error.message,
+          code: error.code,
+          ...(error.fix === undefined ? {} : {fix: error.fix}),
+        } satisfies AgentOutcome
       return {type: 'failure', message: messageFrom(error)} satisfies AgentOutcome
     }
   }
@@ -161,7 +215,6 @@ export function UiAgentHost(props: ParentProps) {
     })
     const outcome = await outcomeFor({request, signal: controller.signal})
     calls.delete(requestId)
-    if (controller.signal.aborted) return
     await rpc
       .result({requestId, outcome})
       .catch((error: unknown) => log.warn({action: 'agent', message: 'the widget could not answer the engine', error}))
@@ -169,7 +222,8 @@ export function UiAgentHost(props: ParentProps) {
 
   const sendChange = async ({tabId, change}: {tabId: string; change: ObservedChange}) => {
     const {callId, ...observed} = change
-    const sent = {tabId, change: {...observed, value: toJson(change.value), previous: toJson(change.previous)}}
+    const {value, previous, ...rest} = observed
+    const sent = {tabId, change: {...rest, ...jsonFields({value, previous})}}
     await rpc.changed(callId === undefined ? sent : {...sent, callId})
   }
 

@@ -7,7 +7,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; a press on Send by the agent asks the person; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -36,7 +36,12 @@ describe('an agent drives the widget through the engine', () => {
         },
       }),
     }
-    const engine = await createEngine()
+    const engine = await createEngine({
+      permissions: [
+        {action: 'agent.act', resource: 'Ship the release', effect: 'allow'},
+        {action: 'agent.act', resource: 'New terminal', effect: 'deny'},
+      ],
+    })
     const elsewhere = await engine.newSession('Elsewhere')
     const unwatched = await engine.newSession('Unwatched')
 
@@ -66,6 +71,16 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([expect.objectContaining({label: 'Ship the release'})]),
     )
 
+    expect(
+      (
+        await engine.session
+          .tool('agent_act')
+          .failure({steps: [{ref: 'Model', action: 'setValue', value: 'Sonnet 5.5'}]})
+      ).message,
+    ).toContain(
+      'steps[0] has "value", which a step doesn\'t take: a step is { "ref": "…", "action": "…", "args": […] }. A value goes in "args", like "args": ["Sonnet 5.5"]. No step ran.',
+    )
+
     const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
     const acted = await engine.session.tool('agent_act').call({
       steps: [
@@ -85,6 +100,7 @@ describe('an agent drives the widget through the engine', () => {
     const shipped = engine.session.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     expect(ask).toMatchTextContent(shipSentence)
+    expect(within(ask).queryByRole('button', {name: 'Allow always'})).not.toBeInTheDocument()
     await userEvent.click(within(ask).getByRole('button', {name: 'Deny'}))
 
     expect(await shipped).toEqual(
@@ -102,16 +118,23 @@ describe('an agent drives the widget through the engine', () => {
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
     expect(await engine.requests()).toEqual([])
 
-    await engine.reply(TestLLM.text('Noted'))
+    await engine.reply(
+      TestLLM.toolCall('c0', 'execute_typescript', {typescriptCode: 'return 1'}),
+      TestLLM.text('Noted'),
+    )
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByText('Noted')).toBeVisible()
     const requests = await engine.requests()
 
-    expect(requests).toHaveLength(1)
-    expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
-    expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
-    expect(JSON.stringify(requests[0]?.messages)).not.toContain('You set Message the conciv agent')
+    expect(requests).toHaveLength(2)
+    expect(requests.map((request) => request.system.join('\n'))).toEqual([
+      expect.stringContaining('You set Model to'),
+      expect.stringContaining('You set Model to'),
+    ])
+    expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain('What did I change?')
+    expect(JSON.stringify(requests)).not.toContain('Agent set')
+    expect(JSON.stringify(requests)).not.toContain('You set Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
@@ -119,6 +142,9 @@ describe('an agent drives the widget through the engine', () => {
     )
     await engine.session.send('Find the crate')
     expect(await screen.findByText('Crate found')).toBeVisible()
+    expect((await engine.requests()).slice(2).map((request) => request.system.join('\n'))).not.toContain(
+      expect.stringContaining('You set Model to'),
+    )
     expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({}))).not.toContain('Model T crate')
     expect(
       await engine.session.tool('agent_act').call({
@@ -142,7 +168,66 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
 
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
+    await engine.reply(
+      TestLLM.toolCall('c2', 'execute_typescript', {
+        typescriptCode: "return await external_agent_act({steps: [{ref: 'Ship the release', action: 'press'}]})",
+      }),
+    )
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Ship it')
+    await userEvent.keyboard('{Enter}')
+    const waiting = await screen.findByRole('group', {name: 'Permission request'})
+    expect(waiting).toMatchTextContent(shipSentence)
+    expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({}))).not.toMatch(
+      /Allow once|Allow always|Permission request/,
+    )
+    await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const sent = (await engine.requests()).length
+    await engine.reply(TestLLM.text('Told'))
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What happened?')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Told')).toBeVisible()
+    const told = (await engine.requests())[sent]?.system.join('\n')
+    expect(told).toContain('A widget call was stopped before it finished.')
+    expect(told).toContain('press on Ship the release was cancelled.')
+    expect(told).not.toContain('said no')
+
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: 'The app refused press on New terminal.'}),
+      }),
+    )
+
+    const sendSentence = 'Sends this message as you'
+    const sending = engine.session.tool('agent_act').call({
+      steps: [
+        {ref: 'Message the conciv agent', action: 'setValue', args: ['Ship it now']},
+        {ref: 'Send message', action: 'press'},
+      ],
+    })
+    const sendAsk = await screen.findByRole('group', {name: 'Permission request'})
+    expect(sendAsk).toMatchTextContent(sendSentence)
+    await userEvent.click(within(sendAsk).getByRole('button', {name: 'Deny'}))
+    expect(await sending).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: `The person said no to "${sendSentence}".`}),
+      }),
+    )
+
+    await userEvent.click(page.getByRole('button', {name: /, session options$/}).last())
+    await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
+    await userEvent.click(await screen.findByRole('option', {name: /^Unwatched/}))
+    expect(await screen.findByRole('button', {name: 'Unwatched, session options'})).toBeVisible()
+    expect((await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})).message).toContain(
+      'Nothing from "agent" that this session can undo.',
+    )
+    expect(await unwatched.tool('agent_history').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({source: 'agent', otherSession: true})]),
+    )
+
+    expect(await unwatched.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
