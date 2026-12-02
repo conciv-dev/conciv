@@ -7,6 +7,8 @@ import {QueryClient, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
+import type {ContractedRouter} from '@orpc/server'
+import type {WidgetContract} from '@conciv/protocol/widget'
 import {routeTree} from './routeTree.gen'
 import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
@@ -61,6 +63,8 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
+export type WidgetRouter = ContractedRouter<WidgetContract, object>
+
 export type ConcivRouterContext = {
   rpc: EngineClient
   environment: ConcivEnvironment
@@ -79,7 +83,8 @@ export type ConcivRouterContext = {
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
   dispose: () => void
-  notifyInteractive: () => void
+  notifyInteractive: (widget: WidgetRouter) => void
+  rebind?: (apiBase: string) => Promise<void>
   login?: EngineLogin
   pluginPanels: {
     bind: (lookup: PanelKeyLookup) => () => void
@@ -103,7 +108,8 @@ export type ConcivRouterConfig = {
   connection: () => EngineConnection | undefined
   connectionGeneration?: () => number
   bindActiveSession?: (read: () => string | null) => void
-  notifyInteractive?: () => void
+  notifyInteractive?: (widget: WidgetRouter) => void
+  rebind?: (apiBase: string) => Promise<void>
   login?: EngineLogin
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
@@ -214,6 +220,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       timings,
       dispose,
       notifyInteractive: config.notifyInteractive ?? (() => {}),
+      rebind: config.rebind,
       login: config.login,
       pluginPanels: createPluginPanels(),
       localPersistence: createLocalPersistence(),

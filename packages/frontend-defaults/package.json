@@ -39,6 +39,7 @@
     "@internal/frontend-app-api": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/effect": "catalog:",
+    "@orpc/server": "catalog:",
     "@solid-primitives/active-element": "^2.1.6",
     "@solid-primitives/date": "catalog:",
     "@solid-primitives/event-listener": "catalog:",

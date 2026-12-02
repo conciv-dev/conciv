@@ -63,6 +63,7 @@
     "@conciv/ui-kit-system": "workspace:^",
     "@conciv/ui-kit-tap": "workspace:^",
     "@conciv/ui-kit-terminal": "workspace:^",
+    "@orpc/server": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@tanstack/solid-router": "catalog:",
     "effect": "catalog:",

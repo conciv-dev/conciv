@@ -2,6 +2,7 @@ import {render} from '@solidjs/testing-library'
 import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {createRouterClient} from '@orpc/server'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
@@ -15,6 +16,7 @@ import {
   type DraftStore,
   type Platform,
   type PlatformEngine,
+  type WidgetRouter,
 } from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
@@ -68,12 +70,12 @@ export type ShellPlugin = {
   readonly server?: boolean
 }
 
-export type RealShellEngine = {
+type RealShellEngine = {
   readonly address: {readonly apiBase: string; readonly token: string}
   readonly timings?: Partial<EngineConnectionTimings>
 }
 
-export type MountShellOptions = {
+type MountShellOptions = {
   readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'> | RealShellEngine
   readonly plugins?: readonly ShellPlugin[]
   readonly initialEntries?: readonly string[]
@@ -121,8 +123,8 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<void> {
-  const interactive = Promise.withResolvers<void>()
+export async function mountShell(options: MountShellOptions) {
+  const interactive = Promise.withResolvers<WidgetRouter>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
@@ -156,7 +158,7 @@ export async function mountShell(options: MountShellOptions): Promise<void> {
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  await interactive.promise
+  return createRouterClient(await interactive.promise)
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

@@ -1,12 +1,22 @@
-import {initLogger, log} from 'evlog'
+import {initLogger} from 'evlog'
+import {createRouterClient, implement} from '@orpc/server'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
-import type {EventBusClient, PanelCommandEventMap} from '@conciv/types/event-bus'
+import {
+  widgetCallError,
+  widgetContract,
+  type WidgetClient,
+  type WidgetContract,
+  type WidgetRef,
+  type WidgetRpc,
+} from '@conciv/protocol/widget'
+import type {WidgetRouter} from '@internal/frontend-defaults'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
+export {Engine, Panel} from '@conciv/protocol/widget'
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -26,15 +36,16 @@ export type ConcivInit = {
 export type ConcivHandle = {
   mount: (el: HTMLElement) => Promise<void>
   unmount: () => void
-  open: () => void
-  close: () => void
-  toggle: () => void
-  rebind: (apiBase: string) => Promise<void>
+  rpc: WidgetRpc
 }
 
 type MountState = 'unmounted' | 'mounting' | 'mounted'
 
-type PanelCommandName = keyof PanelCommandEventMap & string
+function refuse(code: Parameters<typeof widgetCallError>[0]): Promise<WidgetRouter> {
+  const refused = Promise.reject(widgetCallError(code))
+  refused.catch(() => {})
+  return refused
+}
 
 function startPageLog(level: LogLevel): void {
   initLogger({
@@ -50,21 +61,8 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   let state: MountState = 'unmounted'
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
-  let rebindImpl: ((apiBase: string) => Promise<void>) | undefined
-  let panelCommandsPromise: Promise<EventBusClient<PanelCommandEventMap>> | null = null
-
-  function panelCommands(): Promise<EventBusClient<PanelCommandEventMap>> {
-    if (panelCommandsPromise) return panelCommandsPromise
-    panelCommandsPromise = import('@conciv/types/event-bus').then((eventBus) =>
-      eventBus.createEventBusClient<PanelCommandEventMap>({
-        pluginId: eventBus.PANEL_PLUGIN_ID,
-        target: () => window,
-        reconnectEveryMs: 500,
-        maxRetries: 60,
-      }),
-    )
-    return panelCommandsPromise
-  }
+  let widget = refuse('NOT_MOUNTED')
+  const client = createRouterClient(implement(widgetContract).lazy(async () => ({default: await widget})))
 
   async function mount(el: HTMLElement): Promise<void> {
     if (typeof document === 'undefined') return
@@ -72,19 +70,31 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     state = 'mounting'
     const controller = new AbortController()
     abort = controller
+    const ready = Promise.withResolvers<WidgetRouter>()
+    ready.promise.catch(() => {})
+    controller.signal.addEventListener(
+      'abort',
+      () => {
+        widget = refuse('UNMOUNTED')
+        ready.reject(widgetCallError('UNMOUNTED'))
+      },
+      {once: true},
+    )
+    widget = ready.promise
     try {
       const {mountImpl} = await import('./mount-impl.js')
       if (controller.signal.aborted) return
       const impl = mountImpl(init, el)
       teardown = impl.teardown
-      rebindImpl = impl.rebind
       state = 'mounted'
-      await impl.ready
+      void impl.ready.then(ready.resolve)
+      await ready.promise
     } catch (error) {
       if (controller.signal.aborted) return
+      ready.reject(error)
+      widget = refuse('NOT_MOUNTED')
       teardown?.()
       teardown = undefined
-      rebindImpl = undefined
       state = 'unmounted'
       throw error
     }
@@ -95,42 +105,14 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     abort?.abort()
     teardown?.()
     teardown = undefined
-    rebindImpl = undefined
     state = 'unmounted'
-    if (panelCommandsPromise) {
-      void panelCommandsPromise.then((client) => client.dispose()).catch(() => {})
-      panelCommandsPromise = null
-    }
   }
 
-  function emitPanelCommand(name: PanelCommandName): void {
-    if (typeof window === 'undefined') return
-    void panelCommands()
-      .then((client) => client.emit(name, undefined))
-      .catch((error: unknown) => {
-        panelCommandsPromise = null
-        log.error({action: 'widget', message: 'panel command failed', command: name, error})
-      })
+  function rpc<Key extends keyof WidgetContract>(ref: WidgetRef<Key>): WidgetClient[Key] {
+    return client[ref.key]
   }
 
-  function open(): void {
-    emitPanelCommand('open')
-  }
-
-  function close(): void {
-    emitPanelCommand('close')
-  }
-
-  function toggle(): void {
-    emitPanelCommand('toggle')
-  }
-
-  async function rebind(apiBase: string): Promise<void> {
-    if (state !== 'mounted') return
-    await rebindImpl?.(apiBase)
-  }
-
-  return {mount, unmount, open, close, toggle, rebind}
+  return {mount, unmount, rpc}
 }
 
 function insideCaptureFrame(): boolean {

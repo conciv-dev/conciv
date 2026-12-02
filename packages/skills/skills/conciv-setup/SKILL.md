@@ -124,12 +124,13 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 
 ## Manual mount: `@conciv/app`
 
-`createConciv(init)` returns a handle: `mount(el)`, `unmount()`, `open()`, `close()`, `toggle()` and
-`rebind(apiBase)` (`packages/app/src/mount.ts:25-32`, `packages/app/src/mount.ts:38-124`). `mount`
-does nothing when the handle is not `unmounted`, and a failed mount resets it and rethrows. `open`,
-`close` and `toggle` send panel commands over the window event bus, which the widget answers once it
-is mounted. `rebind` does nothing unless the widget is mounted. `ConcivInit` is
-`packages/app/src/mount.ts:12-23`.
+`createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
+(`packages/app/src/mount.ts:36-40`, `packages/app/src/mount.ts:59-116`). `mount` does nothing when the
+handle is not `unmounted`, and a failed mount resets it and rethrows. `rpc` takes the `Panel` or `Engine`
+ref that `@conciv/app` exports and returns a typed client: `await conciv.rpc(Panel).open()`, `.close()`,
+`.toggle()`, and `await conciv.rpc(Engine).rebind({apiBase})`. A call reaches only this handle's widget
+and waits until it is interactive; it rejects with `NOT_MOUNTED` before `mount()` and with `UNMOUNTED`
+after `unmount()`. `ConcivInit` is `packages/app/src/mount.ts:23-34`.
 
 `mountConciv(plugins?)` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a

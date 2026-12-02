@@ -319,7 +319,7 @@ describe('where the app opens', () => {
     )
     const asked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
-    await mountShell({
+    const widget = await mountShell({
       engine,
       rebinds: [second],
       engineToken: () => {
@@ -333,13 +333,7 @@ describe('where the app opens', () => {
     expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
 
-    const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase: second.apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
-    )
-    const rebinding = Promise.all(work)
+    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
     expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
       'asked for a token',
     )

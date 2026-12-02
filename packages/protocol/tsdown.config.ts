@@ -37,6 +37,7 @@ export default defineConfig({
     'src/execute-schemas.ts',
     'src/protocol.ts',
     'src/simulation.ts',
+    'src/widget.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',

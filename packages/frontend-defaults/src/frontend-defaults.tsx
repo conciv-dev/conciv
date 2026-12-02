@@ -1,6 +1,5 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   makeEngineRpcClient,
@@ -11,7 +10,13 @@ import {
 } from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import {
+  createConcivRouter,
+  disposeConcivRouter,
+  type ConcivRouterConfig,
+  type ConcivTimings,
+  type WidgetRouter,
+} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
@@ -27,6 +32,7 @@ export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
+export type {WidgetRouter} from './router.js'
 
 export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
 
@@ -41,15 +47,9 @@ export type Platform = {
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
-  onInteractive?: () => void
+  onInteractive?: (widget: WidgetRouter) => void
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
-}
-
-declare global {
-  interface WindowEventMap {
-    'conciv:rebind': CustomEvent<{apiBase?: string; waitUntil?: (work: Promise<unknown>) => void} | undefined>
-  }
 }
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
@@ -161,6 +161,35 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       generation === undefined ? 0 : generation + 1,
     ),
   )
+  const rebind = async (asked: string): Promise<void> => {
+    const nextApiBase = readRebindApiBase(asked)
+    if (nextApiBase === undefined || nextApiBase === apiBase()) return
+    if (platform.connect === undefined) {
+      log.error({action: 'rebind', message: 'this host cannot rebind the widget', apiBase: nextApiBase})
+      return
+    }
+    platform.connect(nextApiBase, undefined)
+    router.options.context.queryClient.resetQueries().catch((error: unknown) => {
+      log.error({action: 'rebind', message: 'the queries did not reset after a rebind', error})
+    })
+    const trusted = login.requestTrust().catch((error: unknown) => {
+      log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
+    })
+    const followed = router
+      .navigate({
+        to: '/',
+        search: (previous) => (previous.core === undefined ? previous : {...previous, core: nextApiBase}),
+        replace: true,
+      })
+      .catch((error: unknown) => {
+        log.error({
+          action: 'rebind',
+          message: 'the widget did not leave the other engine’s session after a rebind',
+          error,
+        })
+      })
+    await Promise.all([trusted, followed])
+  }
   const router = createConcivRouter({
     ...routerConfig(
       {
@@ -178,38 +207,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     connection,
     connectionGeneration,
     login,
-  })
-  makeEventListener(window, 'conciv:rebind', (event) => {
-    const asked = event.detail?.apiBase
-    if (typeof asked !== 'string' || asked === '') return
-    const nextApiBase = readRebindApiBase(asked)
-    if (nextApiBase === undefined || nextApiBase === apiBase()) return
-    if (platform.connect === undefined) {
-      log.error({action: 'rebind', message: 'this host cannot rebind the widget', apiBase: nextApiBase})
-      return
-    }
-    platform.connect(nextApiBase, undefined)
-    router.options.context.queryClient.resetQueries().catch((error: unknown) => {
-      log.error({action: 'rebind', message: 'the queries did not reset after a rebind', error})
-    })
-    const trusted = login.requestTrust().catch((error: unknown) => {
-      log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
-    })
-    event.detail?.waitUntil?.(trusted)
-    const followed = router
-      .navigate({
-        to: '/',
-        search: (previous) => (previous.core === undefined ? previous : {...previous, core: nextApiBase}),
-        replace: true,
-      })
-      .catch((error: unknown) => {
-        log.error({
-          action: 'rebind',
-          message: 'the widget did not leave the other engine’s session after a rebind',
-          error,
-        })
-      })
-    event.detail?.waitUntil?.(followed)
+    rebind,
   })
   return renderRouter(router, [])
 }

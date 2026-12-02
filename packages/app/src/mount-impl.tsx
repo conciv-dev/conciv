@@ -9,6 +9,7 @@ import {
   createBrowserEngine,
   openBrowserDraftStore,
   type Platform,
+  type WidgetRouter,
 } from '@internal/frontend-defaults'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -136,10 +137,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-export function mountImpl(
-  init: ConcivInit,
-  el: HTMLElement,
-): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
+export function mountImpl(init: ConcivInit, el: HTMLElement): {ready: Promise<WidgetRouter>; teardown: () => void} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -152,7 +150,7 @@ export function mountImpl(
     timings: init.timings?.engine,
   })
   const servers = untrack(engine.engine).kind === 'servers'
-  const interactive = Promise.withResolvers<void>()
+  const interactive = Promise.withResolvers<WidgetRouter>()
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
@@ -170,20 +168,7 @@ export function mountImpl(
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
-  const state = {disposed: false}
-  const rebind = async (apiBase: string): Promise<void> => {
-    await interactive.promise
-    if (state.disposed || servers) return
-    const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
-    )
-    await Promise.all(work)
-  }
   const teardown = (): void => {
-    state.disposed = true
     shadow.dispose()
     try {
       disposeApp()
@@ -191,8 +176,7 @@ export function mountImpl(
       engine.dispose()
       host.remove()
       window.__TSR_ROUTER__ = hostRouter
-      interactive.resolve()
     }
   }
-  return {ready: interactive.promise, root: shadow.root, teardown, rebind}
+  return {ready: interactive.promise, teardown}
 }

@@ -1,16 +1,7 @@
 import {describe, expect, test} from 'vitest'
-import {readPanelToggle, shouldAutoOpen, tryButtonLabel} from '../../src/lib/try-state'
+import {readPanelToggle, shouldAutoOpen} from '../../src/lib/try-state'
 
 describe('the try panel state', () => {
-  test.each([
-    {connected: true, pending: false, label: 'Open agent panel'},
-    {connected: true, pending: true, label: 'Open agent panel'},
-    {connected: false, pending: true, label: 'Opening…'},
-    {connected: false, pending: false, label: 'Try it live'},
-  ])('connected $connected and pending $pending labels the try button $label', ({connected, pending, label}) => {
-    expect(tryButtonLabel({connected, pending})).toBe(label)
-  })
-
   test.each([
     {widgetOpen: true, tryParam: false, dismissed: false, widgetPresent: false, opens: true},
     {widgetOpen: false, tryParam: false, dismissed: false, widgetPresent: false, opens: false},

@@ -1,6 +1,6 @@
-import {defineErrorCatalog} from 'evlog'
+import {defineErrorCatalog, type ErrorCatalogMap} from 'evlog'
 
-export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
+export const widgetErrorEntries = {
   LAYERS_OUTSIDE_PROVIDER: {
     message: 'useLayers called outside the layers provider',
     fix: 'Call useLayers from a component rendered inside the layers provider.',
@@ -58,7 +58,21 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'the session preview is read-only',
     fix: 'Open the session to write in it.',
   },
-})
+  NOT_MOUNTED: {
+    status: 409,
+    message: 'the conciv widget is not mounted',
+    why: 'The handle was called before mount().',
+    fix: 'Call mount(el) on the handle before calling its rpc.',
+  },
+  UNMOUNTED: {
+    status: 409,
+    message: 'the conciv widget was unmounted',
+    why: 'unmount() tore the widget down before the call reached it.',
+    fix: 'Mount the widget again before calling its rpc.',
+  },
+} satisfies ErrorCatalogMap
+
+export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', widgetErrorEntries)
 
 declare module 'evlog' {
   interface RegisteredErrorCatalogs {

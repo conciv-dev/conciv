@@ -8,7 +8,7 @@ bundle that mounts it on a host page.
 Every widget tab talks to the engine over ONE connection per `(tab, apiBase)`. `@conciv/client` is the only place
 that opens it:
 
-1. At boot (and again after a `rebind()` to a new engine base) it dials `/rpc-ws` with a bounded open
+1. At boot (and again after `rpc(Engine).rebind({apiBase})` to a new engine base) it dials `/rpc-ws` with a bounded open
    timeout.
 2. If the socket opens, that tab rides the websocket for core rpc AND every plugin's rpc
    for the rest of its life. Mid-session drops never change transport: the
