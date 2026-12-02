@@ -1,4 +1,5 @@
 import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {mergeProps} from '@zag-js/solid'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
@@ -109,11 +110,10 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       value={rootId()}
       type="button"
       class={iconButtonClass(local.variant, local.class)}
-      {...api().getRootProps()}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
-        <button {...local.shared.describe(rootId(), triggerProps())} ref={local.ref}>
+        <button {...mergeProps(api().getRootProps(), local.shared.describe(rootId(), triggerProps()))} ref={local.ref}>
           {local.children}
         </button>
       )}
@@ -171,9 +171,9 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       <Tooltip.Trigger
         type="button"
         class={iconButtonClass(local.variant, local.class)}
-        {...api().getRootProps()}
         {...rest}
         aria-label={local.tooltip}
+        asChild={(triggerProps) => <button {...mergeProps(api().getRootProps(), triggerProps())} />}
       />
       <Tooltip.Positioner>
         <Tooltip.Content>

@@ -29,6 +29,7 @@ import {
   TagsInput,
   TextArea,
   TextField,
+  TooltipIconButton,
 } from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
@@ -674,6 +675,22 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
     expect(heardInput).toEqual([])
     held.unmount()
+
+    const copies: string[] = []
+    const marked = mountWithAgent(() => (
+      <>
+        <TooltipIconButton tooltip="Copy" onClick={() => copies.push('copy')} />
+        <PasswordInput aria-label="Pin" value="" onValueChange={() => undefined} />
+      </>
+    ))
+    await expect.element(page.getByRole('button', {name: 'Copy'})).toHaveAttribute('data-scope', 'tooltip')
+    await expect.element(page.getByRole('button', {name: 'Copy'})).toHaveAttribute('data-part', 'trigger')
+    await expect.element(page.getByLabelText('Pin')).toHaveAttribute('data-scope', 'password-input')
+    await expect.element(page.getByLabelText('Pin')).toHaveAttribute('data-part', 'input')
+    const copied = await marked.agent.act({steps: [{ref: 'Copy', action: 'press'}]})
+    expect(copied.ok).toBe(true)
+    expect(copies).toEqual(['copy'])
+    marked.unmount()
 
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())

@@ -1,6 +1,5 @@
 import {ariaAttr, dataAttr, getNativeEvent, isLeftClick, isVirtualClick} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
-import {parts as inputParts} from '../input/input.anatomy.js'
 import {typingProps} from '../input/input.dom.js'
 import {anatomy} from '@zag-js/password-input'
 import * as dom from './password-field.dom.js'
@@ -84,7 +83,6 @@ function connect(service: PasswordFieldService, normalize: typeof normalizeProps
         'aria-invalid': ariaAttr(invalid),
         ...flags,
         ...(prop('ignorePasswordManagers') ? autofillIgnored : {}),
-        ...inputParts.root.attrs,
         dir: prop('dir'),
         value,
         disabled,
