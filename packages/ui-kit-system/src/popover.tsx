@@ -21,7 +21,6 @@ const agent = defineAgent({
   connect: popover.connect,
   anatomy: popover.anatomy,
   actions: ['setOpen'],
-  reveals: true,
   defaults: {open: false},
   props: popover.props,
 })

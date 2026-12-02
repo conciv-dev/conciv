@@ -483,7 +483,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
 
   return (
     <div class={pill() ? 'contents' : PROMPT_SLOT}>
-      <Popover.RootProvider value={props.menu.popover} onExitComplete={props.menu.ask}>
+      <Popover.RootProvider value={props.menu.popover} lazyMount unmountOnExit onExitComplete={props.menu.ask}>
         <Popover.Trigger
           asChild={(triggerProps) => (
             <Button
