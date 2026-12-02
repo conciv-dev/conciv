@@ -22,41 +22,41 @@ The cause is the panel's ownership signal. `__root.tsx` decides who owns Escape 
 
 Ark already has the library answer: every Ark popover, menu, dialog, select and combobox registers in zag's layer stack (`@zag-js/dismissable`, `layer-stack.mjs`). `trackDismissableElement` listens for Escape in the document capture phase, ignores `defaultPrevented` from inner handlers, and calls only the topmost layer's `onEscapeKeyDown`. If that callback calls `preventDefault()`, the dismissal is skipped (`dismissable-layer.mjs:52-58`).
 
-## The plan
+## Ruling (maintainer, 2026-12-02): option B, not zag's layer stack
 
-The panel becomes a zag dismissable layer. zag's stack decides who gets Escape, so ProseMirror's `preventDefault` stops mattering, and the selector, the capture snapshot and the `defaultPrevented` gate go away.
+The first version of this plan made the panel a zag dismissable layer. The implementing agent stopped before writing code, and it was right. zag listens for Escape on the document in the capture phase, before anything inside the widget, so the panel would take Escape away from every inner part that handles Escape itself:
 
-1. **Reach `trackDismissableElement` the library way.** Check whether `@ark-ui/solid` re-exports it, or a `DismissableLayer` primitive. If it doesn't, `@zag-js/dismissable` (already in the tree at 1.47.0 through Ark) becomes a direct dependency of `@internal/frontend-defaults`, in the catalog, pinned to the same version as the rest of `@zag-js/*`. **This needs the user's yes before it is added.**
-2. **Register the panel.** When the panel is open, its root element is tracked with:
-   - `onEscapeKeyDown(event)`: the panel's Escape policy, in order:
-     1. If the composer's run can be cancelled or is stopping: cancel it (today's `cancelOnEscape` in `packages/frontend-defaults/src/pane/composer-input-adapter.tsx:40-50`) and `event.preventDefault()`, so the panel stays open.
-     2. Else, on the settings route: navigate back to the panel (today's `__root.tsx:451-461`) and `event.preventDefault()`.
-     3. Else: let zag call `onDismiss`, which runs `closePanel()`.
-   - `onInteractOutside: (event) => event.preventDefault()`: the panel never closes on clicks or focus on the host page.
-   - No `pointerBlocking`.
-3. **The other screens.** The `closedMatch`/`leaveScreen` branch (`__root.tsx:467-472`) gets the same treatment on that screen's root element, or stays a plain listener if no layer is open there. Decide from the routes: one Escape owner per screen.
-4. **The composer's trigger menu** (`packages/ui-kit-tap/src/trigger-menu.tsx`, an `AnchoredListbox`, not an Ark popover) is not in zag's stack today. While it is open it must be the topmost layer, so Escape closes the menu and not the panel. Track its content element as a dismissable layer while open, with `onDismiss` running the existing `dismissMenu`. Remove the Escape branch from `triggerMenuKeyDown` only if the layer now owns it. Check `MENU_KEY_ACTIONS` in `trigger-suggestions.ts`.
-5. **Delete:**
-   - `OPEN_DISMISSABLE_LAYER_SELECTOR`, the capture-phase `makeEventListener` snapshot, and the `defaultPrevented` check in `__root.tsx`.
-   - `cancelOnEscape` in `composer-input-adapter.tsx`, which moves into step 2.1.
-   - Whatever of `makeLayerStack` only served the Escape decision. Keep `anyHiding` if other code reads it, after a grep.
-6. **Shadow DOM.** The widget lives in a shadow root. zag listens on `getDocument(node)`, and keydown is composed, so it reaches the document. Prove it in the built widget, not only in the test shell.
+- the terminal (`terminal-surface.tsx:130,142`);
+- renaming (`editable.tsx:19`);
+- shortcut recording (`shortcuts-list.tsx:100`, `hotkey-recorder.tsx:109`);
+- the permission card (`permission-block.tsx:44`);
+- the plugin dialog stack (`dialog-stack.tsx:157`);
+- drags.
+
+It would also `preventDefault` the host page's own Escapes while the panel is open.
+
+## The plan (B)
+
+1. **`routes/__root.tsx`:** delete `if (event.defaultPrevented) return` from the panel's Escape handler. ProseMirror's `captureKeyDown` sets `defaultPrevented` on every Escape, so it means nothing here.
+2. **"Handled, keep the panel open" is `stopPropagation`.**
+   - The composer's cancel (`composer-input-adapter.tsx`), `editable.tsx` and the terminal's interrupt already stop propagation.
+   - Add it to the terminal's xterm custom key handler for Escape (`terminal-surface.tsx:130`) and to the permission card's Escape reject (`permission-block.tsx:44`).
+   - Audit the other Escape owners listed above and add it where a handled Escape must keep the panel open.
+3. **"A menu or dialog was open when Escape was pressed"** stays as the capture-phase snapshot (zag closes a layer without stopping the key, so the root still needs it). It reads Ark's own open state if Ark exposes one; otherwise the current `OPEN_DISMISSABLE_LAYER_SELECTOR` stays, and the PR says so. `layers.anyHiding()`/`suppressed` is dead (`register(..., false)` is the only call shape): delete it if nothing reads it.
+4. **No new dependency.** The panel stays a bubble-phase handler on the widget root, so the host page's Escapes are never touched.
 
 ## Tests
 
-- `packages/frontend-defaults/test/e2e/composer.e2e.test.tsx`, "stopping with Escape": every Escape in this journey goes through the browser's real keyboard (`userEvent` from `vitest/browser`), not `@testing-library/user-event`. Keep one keyboard library per journey, not a mix of the two.
-- In that same journey, add the menu step: type `/` so the trigger menu opens, press Escape: the menu closes and the panel stays open. Press Escape again: the panel closes.
-- The settings route step (Escape returns to the panel), if an existing journey does not already cover it. Check the settings journey first.
-- Mind the test budget: fold into existing journeys, no new files.
-- Check the built widget once by hand in `e2e/vite-solid`: open the panel, type, press Escape twice (stop, then close).
+- `composer.e2e` "stopping with Escape": every Escape uses the browser's real keyboard (`userEvent` from `vitest/browser`). It covers: stop the run, then close the panel; with the `/` menu open, Escape closes only the menu.
+- Wherever each owner's journey already exists, Escape inside it keeps the panel open:
+  - the terminal: Escape goes to the pty;
+  - rename: Escape cancels the rename.
+
+  Fold into existing journeys; mind the budget.
+- Check the built widget in `e2e/vite-solid`.
 
 ## Done
 
-- `git grep -n "defaultPrevented" packages/frontend-defaults/src/routes/__root.tsx` is empty, and so is the grep for `OPEN_DISMISSABLE_LAYER_SELECTOR`.
-- No `handleDOMEvents.keydown` for Escape in `ui-kit-tap`.
-- Changeset: `@conciv/app`, plus `@conciv/ui-kit-tap` if it changes.
-- Fallow audit is clean.
-
-## Open questions for the user
-
-- May `@zag-js/dismissable` become a direct dependency (step 1), if Ark doesn't re-export it?
+- No `defaultPrevented` check in the panel's Escape handler.
+- Changeset: `@conciv/app`, plus each published package touched.
+- Fallow is clean.
