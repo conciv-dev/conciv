@@ -243,7 +243,7 @@ describe('spans and runs in the stored logs', () => {
     limit: 2000,
   }
 
-  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, and the SQL, rpc step spans and quick rpc lines wait for debug', async ({
+  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, a client row with no message is named by its kind and name, the SQL, rpc step spans and quick rpc lines wait for debug, and no logs rpc line is stored', async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/desk']})
@@ -302,10 +302,19 @@ describe('spans and runs in the stored logs', () => {
     const before = await spanCount()
     for (const index of Array.from({length: 20}, (_, at) => at)) {
       await rpc.logs.write({
-        events: [{level: 'info', timestamp: new Date().toISOString(), service: 'spans-flat', fields: {index}}],
+        events: [
+          {
+            level: 'info',
+            timestamp: new Date().toISOString(),
+            service: 'spans-flat',
+            fields: {kind: 'vital', name: 'LCP', index},
+          },
+        ],
       })
     }
     expect(await spanCount()).toBe(before)
+    const written = await rpc.logs.query({filters: [{field: 'service', op: '=', value: 'spans-flat'}], limit: 50})
+    expect(new Set(written.events.map((event) => event.message))).toEqual(new Set(['vital LCP']))
 
     await rpc.logs.setLevel({level: 'debug', scope: 'all'})
     await engine.reply(TestLLM.text('again'))
@@ -320,5 +329,6 @@ describe('spans and runs in the stored logs', () => {
     expect(detailed.map((span) => span.name)).toEqual(expect.arrayContaining(['call_procedure', 'orpc.chat/send']))
     const lines = await rpc.logs.query(quickRpcLines)
     expect(lines.events.map((line) => [line.message, line.level])).toContainEqual(['rpc chat.send', 'debug'])
+    expect(lines.events.filter((line) => line.message?.startsWith('rpc logs.'))).toEqual([])
   })
 })

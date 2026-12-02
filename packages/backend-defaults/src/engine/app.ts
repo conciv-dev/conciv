@@ -446,6 +446,7 @@ function rpcEventDrain(runtime: EngineRuntime): (drained: DrainContext) => void 
   return ({event}) => {
     const {level: _level, ...fields} = event
     const method = RpcEventSchema.safeParse(event).data?.rpc.method ?? 'unknown'
+    if (method.startsWith('logs.')) return
     runtime.runFork(logAtLevel(rpcLineLevel(event), `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
   }
 }
