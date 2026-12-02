@@ -49,24 +49,9 @@ const button = cva(
 )
 
 export function Button(
-  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: ButtonVariant
-    size?: ButtonSize
-    focusableWhenDisabled?: boolean
-    pendingAnnouncement?: string
-  },
+  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, [
-    'variant',
-    'size',
-    'class',
-    'id',
-    'type',
-    'disabled',
-    'onClick',
-    'focusableWhenDisabled',
-    'pendingAnnouncement',
-  ])
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick'])
   const service = useMachine({
     machine: zagButton,
     props: {
@@ -81,12 +66,6 @@ export function Button(
       },
       get disabled() {
         return local.disabled
-      },
-      get focusableWhenDisabled() {
-        return local.focusableWhenDisabled
-      },
-      get pendingAnnouncement() {
-        return local.pendingAnnouncement
       },
       action: (event) => {
         const handler = local.onClick

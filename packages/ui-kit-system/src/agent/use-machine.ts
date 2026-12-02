@@ -86,11 +86,8 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
   readonly props: readonly PropKey<Schema>[]
 }
 
-type AgentKey<Api, Alias extends string> = {
-  readonly name?: string
-  readonly controlled?: readonly string[]
-  readonly actions?: readonly (MethodName<Api> | Alias)[]
-  readonly methods?: Readonly<Record<Alias, MethodName<Api>>>
+type AgentKey<Api> = {
+  readonly actions?: readonly MethodName<Api>[]
   readonly closed?: boolean
   readonly items?: (api: Api) => unknown
   readonly reveals?: boolean
@@ -140,7 +137,6 @@ const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
   'password-input': {from: 'field', ids: (ids) => ({input: ids.control})},
   input: {from: 'field', ids: (ids) => ({root: ids.control})},
   'radio-group': {from: 'fieldset'},
-  'checkbox-group': {from: 'fieldset'},
 }
 
 const numberState = (api: object): Record<string, unknown> => {
@@ -303,14 +299,14 @@ function readParts({
   return parts.map(({slot, el}) => readPart(el, slot))
 }
 
-function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias extends string = never>({
+function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   machine: zag,
   props,
   agent: agentKey,
 }: {
   machine: AgentPackage<Schema, Api>
   props: AgentProps<Schema['props']>
-  agent?: AgentKey<Api, Alias>
+  agent?: AgentKey<Api>
 }): RecordingService<Schema> {
   const name = readName(zag.anatomy)
   const wiring = fieldWiring[name]
@@ -324,7 +320,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
   const has = (prop: string) => propKey(prop) !== undefined
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
-  const keys = (agentKey?.controlled ?? defaultControlled).flatMap((key) =>
+  const keys = defaultControlled.flatMap((key) =>
     has(key) && has(changeName(key)) ? zag.props.filter((each) => each === key) : [],
   )
   const propNames: readonly string[] = zag.props
@@ -415,18 +411,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
     return context.modality.withSource(details.source, run)
   }
 
-  function runCallback(details: HeldDetails, body: () => void) {
-    if (details.source !== 'agent' || !context) {
-      withCause(details, body)
-      return
-    }
-    try {
-      withCause(details, body)
-    } catch (error) {
-      context.registry.fail({error})
-    }
-  }
-
   function callApp({
     key,
     details,
@@ -451,7 +435,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
         return flag.canceled
       },
     }
-    runCallback(details, () => callback?.(zagDetails, change))
+    withCause(details, () => callback?.(zagDetails, change))
     dispatch({type: 'settled', key, canceled: flag.canceled})
   }
 
@@ -494,7 +478,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
       return
     }
     const {stamp, details, event} = readCause()
-    runCallback(details, () => untrack(commitCallback)?.(zagDetails, commitDetails(details, event)))
+    withCause(details, () => untrack(commitCallback)?.(zagDetails, commitDetails(details, event)))
     for (const key of commits) {
       if (stamp) {
         zagCommitted.keys.add(key)
@@ -623,18 +607,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
     .map((part) => part.selector)
     .join(', ')
 
-  function withMethods(connected: Api): Api {
-    const methods = agentKey?.methods
-    if (!methods) {
-      return connected
-    }
-    const entries: [string, MethodName<Api>][] = Object.entries(methods)
-    return {...connected, ...Object.fromEntries(entries.map(([alias, method]) => [alias, connected[method]]))}
-  }
-
   const instance: AgentInstance<Api> = {
     id,
-    name: agentKey?.name ?? name,
+    name,
     get: () => {
       const current = api()
       const values = new Map(Object.entries(current))
@@ -650,15 +625,17 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
-    open: ({callId}) => {
+    within: ({callId, run: body}) => {
       agentWindow.open = true
       agentWindow.callId = callId
-      return () => {
+      try {
+        return body()
+      } finally {
         agentWindow.open = false
         agentWindow.callId = undefined
       }
     },
-    api: ({callId}) => withMethods(zag.connect(agentService(callId), normalizeProps)),
+    api: ({callId}) => zag.connect(agentService(callId), normalizeProps),
     parts: () => {
       const current = api()
       return readParts({

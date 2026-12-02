@@ -29,7 +29,6 @@ type RegistryView = {
   leftFrom(component: {ref: string}): number | undefined
   entryByToken(token: symbol): Entry | undefined
   canceled: ReadonlyMap<string, string>
-  failed: {readonly error: unknown} | undefined
   bound(instance: AgentInstance): Bound[]
   componentLabel(all: Bound[]): string | undefined
   rowOf(parts: Bound[]): string | undefined
@@ -44,7 +43,7 @@ type RegistryView = {
   commitStep(step?: Step): void
   see(input: {ref: string; shown?: boolean; seen?: Record<string, unknown>; listed?: number}): void
   forget(input: {ref: string}): void
-  startStep(): void
+  clearCanceled(): void
 }
 
 type Registry = {
@@ -52,7 +51,6 @@ type Registry = {
   report(input: {id: string; key: string; value: unknown; previous: unknown; details: Details}): void
   settle(input: {id: string; key: string; value: unknown; details: Details}): void
   cancel(input: {id: string; key: string; source: ChangeSource}): void
-  fail(input: {error: unknown}): void
   listen(input: {listener: Listener; live?: boolean}): () => void
   elementsOf(ref: string): HTMLElement[]
   elementOf(ref: string): HTMLElement | undefined
@@ -433,9 +431,6 @@ function createRegistry(): Registry {
     get canceled() {
       return owner.state.canceled
     },
-    get failed() {
-      return owner.state.failed
-    },
     placeOf: ({ref}) => owner.state.placeOf.get(ref),
     leftFrom: ({ref}) => owner.state.leftFrom.get(ref),
     entryByToken: (token) => selectEntryByToken(owner.state, token),
@@ -453,18 +448,14 @@ function createRegistry(): Registry {
     commitStep,
     see: ({ref, ...fields}) => dispatch({type: 'seen', ref, ...fields}),
     forget: ({ref}) => dispatch({type: 'forgotten', ref}),
-    startStep: () => dispatch({type: 'stepStarted'}),
+    clearCanceled: () => dispatch({type: 'canceledCleared'}),
   }
 
   function read(): RegistryView {
     return view
   }
 
-  function fail({error}: {error: unknown}) {
-    dispatch({type: 'failed', error})
-  }
-
-  return {watch, report, settle, cancel, fail, listen, elementsOf, elementOf, read}
+  return {watch, report, settle, cancel, listen, elementsOf, elementOf, read}
 }
 
 export {

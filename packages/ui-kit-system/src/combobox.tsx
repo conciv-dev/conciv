@@ -2,7 +2,6 @@ import {createMemo, splitProps} from 'solid-js'
 import {
   Combobox as Ark,
   type CollectionItem,
-  type ComboboxInputValueChangeDetails,
   type ComboboxOpenChangeDetails,
   type ComboboxRootComponentProps,
   type ComboboxValueChangeDetails,
@@ -16,7 +15,6 @@ type RootProps<Item extends CollectionItem> = ComboboxRootComponentProps<
   {
     onValueChange?: (details: ComboboxValueChangeDetails<Item>, change: ChangeDetails) => void
     onOpenChange?: (details: ComboboxOpenChangeDetails, change: ChangeDetails) => void
-    onInputValueChange?: (details: ComboboxInputValueChangeDetails, change: ChangeDetails) => void
   }
 >
 
@@ -27,7 +25,6 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
     props: machine,
     agent: {
       actions: ['setOpen', 'setValue', 'clearValue', 'setInputValue'],
-      controlled: ['open', 'value', 'inputValue'],
       closed: true,
     },
   })

@@ -423,9 +423,9 @@ describe('a kit select reports to the widget registry', () => {
       </AnchoredListbox.Root>
     ))
     expect(mention.agent.snapshot()).toContainEqual(
-      expect.objectContaining({component: 'trigger-menu', label: 'Mention', actions: ['insert']}),
+      expect.objectContaining({component: 'listbox', label: 'Mention', actions: ['selectValue']}),
     )
-    const chose = await mention.agent.act({steps: [{ref: 'Mention', action: 'insert', args: ['alice']}]})
+    const chose = await mention.agent.act({steps: [{ref: 'Mention', action: 'selectValue', args: ['alice']}]})
     expect(chose.ok).toBe(true)
     expect(inserted).toEqual(['alice'])
     mention.unmount()

@@ -6,7 +6,7 @@ function observe({
   within,
   live,
 }: {
-  registry: Pick<Registry, 'listen'>
+  registry: Registry
   listener: (change: ObservedChange) => void
   within?: Element | (() => Element | null | undefined)
   live?: boolean

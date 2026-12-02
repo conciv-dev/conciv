@@ -61,7 +61,7 @@ function Root(props: {
       ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
       onSelect: (details: ListboxSelectionDetails) => props.onSelect(details.value),
     },
-    agent: {name: 'trigger-menu', actions: ['insert'], methods: {insert: 'selectValue'}},
+    agent: {actions: ['selectValue']},
   })
   const listbox = createMemo(() => zagListbox.connect(service, service.normalize))
 

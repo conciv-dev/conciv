@@ -37,6 +37,7 @@ function connect(service: ButtonService, normalize: typeof normalizeProps): Butt
       const props = normalize.button({
         ...parts.root.attrs,
         id: dom.getRootId(scope),
+        dir: prop('dir'),
         disabled: disabled && !focusable,
         'aria-disabled': ariaAttr((disabled && focusable) || (pending && !disabled)),
         'aria-busy': ariaAttr(pending),
@@ -49,6 +50,7 @@ function connect(service: ButtonService, normalize: typeof normalizeProps): Butt
       return normalize.a({
         ...parts.root.attrs,
         id: dom.getRootId(scope),
+        dir: prop('dir'),
         'aria-disabled': ariaAttr(disabled || pending),
         'aria-busy': ariaAttr(pending),
         'data-disabled': dataAttr(disabled),

@@ -755,16 +755,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     return found
   }
 
-  function throwFailed({entry, action, secret}: {entry: Entry; action: string; secret: boolean}) {
-    const thrown = view().failed
-    if (thrown && !secret) {
-      throw thrown.error
-    }
-    if (thrown) {
-      throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
-    }
-  }
-
   const asAgent = <T>(call: () => T) => {
     try {
       return call()
@@ -777,12 +767,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     <T>(call: () => T) =>
     () => {
       const callId = owner.state.caller?.callId
-      const closes = [...view().entries.values()].flatMap((entry) => entry.instance.deref()?.open({callId}) ?? [])
-      try {
-        return call()
-      } finally {
-        closes.forEach((close) => close())
-      }
+      const wrapped = [...view().entries.values()].reduce((inner, entry) => {
+        const instance = entry.instance.deref()
+        return instance ? () => instance.within({callId, run: inner}) : inner
+      }, call)
+      return wrapped()
     }
 
   const placedName = ({entry}: Found) => {
@@ -2057,7 +2046,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const setKey = goal?.key
     const was = setKey ? before[setKey] : undefined
     let result: unknown
-    view().startStep()
+    view().clearCanceled()
     try {
       result = asAgent(run)
     } catch (error) {
@@ -2081,7 +2070,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     await frames()
     const refused = view().canceled.get(entry.id)
-    throwFailed({entry, action, secret})
     if (!press) {
       const settled = await settle([{instance}])
       outcome.ended = true
@@ -2544,7 +2532,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         },
       }),
     tools: agentTools,
-    registry: {read: registry.read, listen: registry.listen},
+    registry,
     destroy: () => {
       if (owner.watching) {
         owner.watching = false
