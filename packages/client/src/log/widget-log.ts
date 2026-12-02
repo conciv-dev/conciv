@@ -1,4 +1,4 @@
-import {initLogger, log, type DrainContext} from 'evlog'
+import {initLogger, log, type DrainContext, type RedactConfig} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogLevel} from '@conciv/types/config-types'
 import type {EngineConnection} from '../connection/engine-connection.js'
@@ -7,6 +7,11 @@ import type {EngineClient} from '../connection/rpc-client.js'
 const BATCH_SIZE = 25
 
 const BATCH_INTERVAL_MS = 2000
+
+const REDACT = {
+  builtins: ['creditCard', 'ipv4', 'phone', 'jwt', 'bearer', 'iban', 'secrets'],
+  patterns: [/(?<![\w.+\-/@])[\w.+-]{1,64}@[A-Za-z\d-]{1,63}(?:\.[A-Za-z\d-]{1,63})*\.[A-Za-z]{2,63}\b/g],
+} satisfies RedactConfig
 
 function readEvents(batch: readonly DrainContext[]) {
   return batch.map(({event}) => {
@@ -22,7 +27,7 @@ function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): vo
     env: {service: 'conciv-widget'},
     pretty: false,
     silent: true,
-    redact: false,
+    redact: REDACT,
     drain,
   })
 }
