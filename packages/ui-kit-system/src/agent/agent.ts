@@ -13,7 +13,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
-import {isShadowRoot} from '../realm.js'
+import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
 import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
 import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
@@ -206,7 +206,8 @@ const textOrName = (el: Element) => textOf(el) || nameOf(el)
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
 
 const isShown = (el: Element) =>
-  (el.checkVisibility?.(visible) ?? !el.closest('[hidden]')) && !el.closest('[aria-hidden="true"], [data-ending-style]')
+  (el.checkVisibility?.(visible) ?? !el.closest('[hidden]')) &&
+  !el.closest('[aria-hidden="true"]:not([data-aria-hidden]), [data-part$="content"][data-state="closed"]')
 
 const reachable = (el: HTMLElement) =>
   isShown(el) ||
@@ -256,11 +257,30 @@ function composedOrder(a: Node, b: Node) {
   return at === from.length ? -1 : at === to.length || !left || !right ? 1 : documentOrder(left, right)
 }
 
-const onPage = (el: Element) => isShown(el) && !el.closest('[inert]') && !isOffLimits([el])
+function isBehindModal(el: Element) {
+  const own = el.closest('[aria-modal="true"]')
+  const roots = new Set([el.getRootNode(), el.ownerDocument])
+  return [...roots].some(
+    (root) =>
+      (isDocument(root) || isShadowRoot(root)) &&
+      [...root.querySelectorAll('[aria-modal="true"]')].some(
+        (modal) =>
+          modal !== own &&
+          !modal.contains(el) &&
+          !el.contains(modal) &&
+          isShown(modal) &&
+          (!own || documentOrder(own, modal) < 0),
+      ),
+  )
+}
+
+const isInertElement = (el: Element) => !!el.closest('[inert]') || isBehindModal(el)
+
+const onPage = (el: Element) => isShown(el) && !isInertElement(el) && !isOffLimits([el])
 
 function isInert(parts: Bound[]) {
   const shownParts = parts.filter((part) => isShown(part.el))
-  return shownParts.length > 0 && shownParts.every((part) => part.el.closest('[inert]'))
+  return shownParts.length > 0 && shownParts.every((part) => isInertElement(part.el))
 }
 
 const toastButtons = (parts: Bound[]) =>
