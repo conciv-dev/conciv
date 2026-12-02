@@ -1,8 +1,9 @@
-import {call as callProcedure, ORPCError, Procedure, type AnyRouter} from '@orpc/server'
+import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
 import {createORPCClient, type ClientLink} from '@orpc/client'
-import {reconcileORPCError} from '@orpc/contract'
+import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {
   createConnectionState,
+  engineUnreachable,
   REVOKED_SOCKET_CLOSE_CODE,
   transitionConnection,
   type ConnectionEvent,
@@ -45,7 +46,7 @@ export type Access = {
   up: PromiseWithResolvers<void> | undefined
 }
 
-export type FakeConnection = {
+type FakeConnection = {
   readonly connection: EngineConnection
   readonly revoke: () => void
   readonly reachable: (reachable: boolean) => void
@@ -53,6 +54,15 @@ export type FakeConnection = {
 
 function accepts(access: Access, token: string | undefined): boolean {
   return access.required === undefined || token === access.required
+}
+
+async function reachEngine(access: Access, procedure: AnyProcedure, path: readonly string[]): Promise<void> {
+  const dropped = access.up
+  if (dropped === undefined) return
+  const held =
+    path[0] === 'auth' || getAsyncIteratorObjectSchemasDetails(procedure['~orpc'].outputSchemas) !== undefined
+  if (!held) throw engineUnreachable('Cannot send message, WebSocket is not open.')
+  await dropped.promise
 }
 
 export function fakeConnection(
@@ -78,7 +88,7 @@ export function fakeConnection(
     const procedure = lookup(router, path)
     if (!(procedure instanceof Procedure))
       throw new ORPCError('NOT_FOUND', {message: `no procedure at ${path.join('.')}`})
-    await access.up?.promise
+    await reachEngine(access, procedure, path)
     const sent = state.current.token
     if (path[0] !== 'auth' && !accepts(access, sent)) {
       dispatch({type: 'unauthorized', token: sent})
@@ -145,6 +155,7 @@ export function fakeConnection(
       reset: () => undefined,
       subscribeReachability: (listener) => {
         reachabilityListeners.add(listener)
+        listener(access.up === undefined)
         return () => reachabilityListeners.delete(listener)
       },
       version: async () => version(),

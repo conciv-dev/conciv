@@ -448,15 +448,18 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       }),
     )
 
-  const listen = (handle: (signal: ConnectionSignal) => void): (() => void) => {
+  const follow = <A>(
+    source: Effect.Effect<Stream.Stream<A>, never, Scope.Scope>,
+    handle: (value: A) => void,
+  ): (() => void) => {
     const scope = Scope.makeUnsafe()
     runNow(
       Scope.provide(
-        PubSub.subscribe(signals).pipe(
-          Effect.flatMap((subscription) =>
-            Stream.fromSubscription(subscription).pipe(
-              Stream.runForEach((signal) =>
-                Effect.try({try: () => handle(signal), catch: (error) => error}).pipe(
+        source.pipe(
+          Effect.flatMap((values) =>
+            values.pipe(
+              Stream.runForEach((value) =>
+                Effect.try({try: () => handle(value), catch: (error) => error}).pipe(
                   Effect.catch((error) => Effect.logError('[conciv] a connection listener failed', error)),
                 ),
               ),
@@ -471,6 +474,15 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       runDetached(Scope.close(scope, Exit.void))
     }
   }
+
+  const listen = (handle: (signal: ConnectionSignal) => void): (() => void) =>
+    follow(Effect.map(PubSub.subscribe(signals), Stream.fromSubscription), handle)
+
+  const reachability = SubscriptionRef.changes(state).pipe(
+    Stream.filter((next) => next.attempt > 0),
+    Stream.map((next) => next.socket === 'open'),
+    Stream.changes,
+  )
 
   const refused = async <E>(error: E, credential: string | undefined): Promise<E> => {
     if (unauthorized(error)) await run(dispatch({type: 'unauthorized', token: credential}))
@@ -693,10 +705,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))
     },
-    subscribeReachability: (listener) =>
-      listen((signal) => {
-        if (signal.type === 'reachable') listener(signal.reachable)
-      }),
+    subscribeReachability: (listener) => follow(Effect.succeed(reachability), listener),
     version: async () => (await fetch(`${key}/health`)).headers.get(CONCIV_VERSION_HEADER),
   }
   return connection

@@ -37,11 +37,15 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
   const onTrustChange: TrustListener = (status, previous) => {
     if (becameTrusted(status, previous)) void retry()
   }
+  const onReachable = (reachable: boolean): void => {
+    if (reachable) void retry()
+  }
   onMount(() => {
-    const trust = connection()?.()?.trust
-    if (trust === undefined) return
-    if (trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
-    onCleanup(trust.subscribe(onTrustChange))
+    const engine = connection()?.()
+    if (engine === undefined) return
+    if (classification().transportFailure) onCleanup(engine.subscribeReachability(onReachable))
+    if (engine.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
+    onCleanup(engine.trust.subscribe(onTrustChange))
   })
   return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
 }
