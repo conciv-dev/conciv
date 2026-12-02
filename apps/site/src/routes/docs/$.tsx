@@ -3,7 +3,9 @@ import {createServerFn} from '@tanstack/react-start'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
 import {getBreadcrumbItems, type BreadcrumbItem} from 'fumadocs-core/breadcrumb'
 import {useFumadocsLoader} from 'fumadocs-core/source/client'
-import {Suspense} from 'react'
+import {Suspense, type ComponentProps} from 'react'
+import Link from 'fumadocs-core/link'
+import {ConcivLockup} from '@internal/brand-react'
 import browserCollections from 'collections/browser'
 import {source} from '@/lib/source'
 import {slugsToMarkdownPath} from '@/lib/docs-paths'
@@ -12,6 +14,8 @@ import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions, readDocsSection} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
 import {ThemeToggle} from '@/components/landing/theme-toggle'
+import {SoundToggle} from '@/components/landing/sound-toggle'
+import {QuickstartDialog} from '@/components/quickstart-dialog'
 import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
@@ -95,6 +99,20 @@ const clientLoader = browserCollections.docs.createClientLoader({
   },
 })
 
+function DocsMenuBanner({children}: ComponentProps<'div'>) {
+  return (
+    <div className="flex flex-col gap-3 p-4 pb-2 md:hidden">
+      <div className="flex items-center">
+        <Link href="/" aria-label="conciv home">
+          <ConcivLockup interactive className="h-6 w-auto" />
+        </Link>
+        {children}
+      </div>
+      <QuickstartDialog className="w-full" />
+    </div>
+  )
+}
+
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
   const {_splat = ''} = Route.useParams()
@@ -104,7 +122,13 @@ function Page() {
       {...base}
       nav={{...base.nav, mode: 'top'}}
       slots={{themeSwitch: ThemeToggle}}
-      sidebar={{collapsible: false, className: 'md:border-e', components: {Separator: DocsSidebarSeparator}}}
+      sidebar={{
+        collapsible: false,
+        className: 'md:border-e',
+        components: {Separator: DocsSidebarSeparator},
+        banner: DocsMenuBanner,
+        footer: <SoundToggle className="text-fd-muted-foreground hover:text-fd-foreground" />,
+      }}
       tree={pageTree}
     >
       <Suspense>{clientLoader.useContent(path, {markdownUrl, path})}</Suspense>
