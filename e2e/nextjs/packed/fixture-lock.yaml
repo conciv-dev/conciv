@@ -427,9 +427,12 @@ packages:
     engines: {node: '>=22.19.0'}
     peerDependencies:
       next: ^15.3.0 || ^16.0.0
+      unplugin-solid: 2.0.0
       vite: ^6.3.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       next:
+        optional: true
+      unplugin-solid:
         optional: true
       vite:
         optional: true
@@ -4385,6 +4388,14 @@ packages:
   vfile@6.0.3:
     resolution: {integrity: sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q==}
 
+  vitefu@1.1.4:
+    resolution: {integrity: sha512-qbEIDswfXH3x3IYRMScl/bf1AVW0dn7Z8qkr7g7nohkusfuC7tcFa7t5EoTOz60AunosLM9sDrDjHxsX+Up+CQ==}
+    peerDependencies:
+      vite: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
+    peerDependenciesMeta:
+      vite:
+        optional: true
+
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
 
@@ -6848,6 +6859,7 @@ snapshots:
       - swagger-ui
       - typebox
       - unloader
+      - unplugin-solid
       - uploadthing
       - utf-8-validate
       - valibot
@@ -6976,6 +6988,7 @@ snapshots:
       - swagger-ui
       - typebox
       - unloader
+      - unplugin-solid
       - uploadthing
       - utf-8-validate
       - valibot
@@ -8592,6 +8605,7 @@ snapshots:
       get-port: 7.2.0
       launch-editor: 2.14.2
       unplugin: 3.7.0
+      vitefu: 1.1.4
       zod: 4.6.7
     optionalDependencies:
       next: 16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8731,6 +8745,7 @@ snapshots:
       get-port: 7.2.0
       launch-editor: 2.14.2
       unplugin: 3.7.0
+      vitefu: 1.1.4
       zod: 4.6.7
     optionalDependencies:
       next: 16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -13263,6 +13278,8 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
+
+  vitefu@1.1.4: {}
 
   w3c-keyname@2.2.8: {}
 
