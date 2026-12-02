@@ -1081,6 +1081,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeSettings', settings.close),
           disposeStep('closeBrowsers', () => browsers.close()),
           disposeStep('disposePluginHost', () => pluginHost.dispose()),
+          disposeStep('flushLogs', () =>
+            Effect.runPromiseWith(observability.context)(LogStore.Service.use((store) => store.flush)),
+          ),
           disposeStep('closeDatabase', closeDb),
           disposeStep('closeHome', closeHome),
           disposeStep('uninstrumentRpc', uninstrumentRpc),

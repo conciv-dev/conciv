@@ -1,6 +1,7 @@
 import {SpanStatusCode, trace, type Attributes, type HrTime} from '@opentelemetry/api'
 import type {ReadableSpan, Span, SpanProcessor} from '@opentelemetry/sdk-trace-base'
 import type {WideEvent} from 'evlog'
+import {omit} from 'es-toolkit'
 import {z} from 'zod'
 import type {Enabled} from './log-level.js'
 
@@ -9,6 +10,7 @@ const RUN = 'conciv.run.id'
 const TOOL_CALL = 'conciv.tool.call.id'
 const GEN_AI_TOOL_CALL = 'gen_ai.tool.call.id'
 const LOGS_RPC = 'orpc.logs/'
+const UNSTORED_ATTRIBUTES = ['gen_ai.input.messages', 'gen_ai.output.messages']
 
 const Carried = z.string().min(1).optional().catch(undefined)
 
@@ -61,11 +63,11 @@ function spanEvent(span: ReadableSpan, environment: string): WideEvent {
     ...optionalField('parentSpanId', span.parentSpanContext?.spanId),
     startMs,
     durationMs: toMs(span.duration),
-    status: span.status.code === SpanStatusCode.ERROR ? 'error' : 'ok',
+    outcome: span.status.code === SpanStatusCode.ERROR ? 'error' : 'ok',
     ...optionalField('sessionId', readCarried(span.attributes, SESSION)),
     ...optionalField('runId', readCarried(span.attributes, RUN)),
     ...optionalField('toolCallId', readCarried(span.attributes, TOOL_CALL)),
-    attributes: span.attributes,
+    attributes: omit(span.attributes, UNSTORED_ATTRIBUTES),
   }
 }
 

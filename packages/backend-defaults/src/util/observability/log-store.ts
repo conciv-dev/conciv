@@ -39,6 +39,7 @@ export interface Interface {
   readonly attributes: (input: LogsAttributesInput) => Effect.Effect<LogsAttributesOutput>
   readonly tail: Stream.Stream<LogRow>
   readonly cleanup: Effect.Effect<CleanupResult>
+  readonly flush: Effect.Effect<void>
   readonly dropped: () => number
 }
 
@@ -223,13 +224,13 @@ export function layer(retention: Retention) {
         },
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
-      yield* Effect.addFinalizer(() =>
-        Deferred.isDone(ready).pipe(
-          Effect.flatMap((bound) =>
-            bound ? Effect.promise(() => batches.flush()).pipe(Effect.timeout(FLUSH_WAIT), Effect.ignore) : Effect.void,
-          ),
+      const flush = Deferred.isDone(ready).pipe(
+        Effect.flatMap((bound) =>
+          bound ? Effect.promise(() => batches.flush()).pipe(Effect.timeout(FLUSH_WAIT), Effect.ignore) : Effect.void,
         ),
       )
+
+      yield* Effect.addFinalizer(() => flush)
 
       const cleanup = Effect.gen(function* () {
         const db = yield* Deferred.await(ready)
@@ -272,6 +273,7 @@ export function layer(retention: Retention) {
           }).pipe(Effect.withTracerEnabled(false)),
         tail: Stream.fromPubSub(inserted),
         cleanup,
+        flush,
         dropped: () => counts.dropped,
       })
     }),

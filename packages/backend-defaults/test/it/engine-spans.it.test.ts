@@ -208,9 +208,16 @@ describe('spans and runs in the stored logs', () => {
     spanId: z.string(),
     parentSpanId: z.string().optional(),
     toolCallId: z.string().optional(),
+    outcome: z.enum(['ok', 'error']),
+    attributes: z.record(z.string(), z.unknown()),
   })
 
-  const StoredRunSchema = z.object({runId: z.string(), messageId: z.string().optional(), name: z.string()})
+  const StoredRunSchema = z.object({
+    runId: z.string(),
+    messageId: z.string().optional(),
+    name: z.string(),
+    outcome: z.string(),
+  })
 
   function readData<Schema extends z.ZodType>(schema: Schema, rows: readonly {data: string | null}[]) {
     return rows.map((row) => schema.parse(JSON.parse(row.data ?? '{}')))
@@ -233,7 +240,13 @@ describe('spans and runs in the stored logs', () => {
     const turn = spans.find((span) => span.name === 'ChatServer.turn')
     const inTurn = spans.filter((span) => span.traceId === turn?.traceId)
     expect(inTurn.map((span) => span.name)).toEqual(
-      expect.arrayContaining(['ChatServer.turn', 'chat engine', 'CodeMode.execute', 'CodeMode.toolCall']),
+      expect.arrayContaining([
+        'ChatServer.turn',
+        'chat engine',
+        'chat engine #0',
+        'CodeMode.execute',
+        'CodeMode.toolCall',
+      ]),
     )
     const ids = new Set(inTurn.map((span) => span.spanId))
     expect(inTurn.filter((span) => span.parentSpanId !== undefined && !ids.has(span.parentSpanId))).toEqual([])
@@ -245,6 +258,11 @@ describe('spans and runs in the stored logs', () => {
         ['CodeMode.toolCall', 'c1'],
       ]),
     )
+    expect(inTurn.find((span) => span.name === 'ChatServer.turn')?.outcome).toBe('ok')
+    const iteration = inTurn.find((span) => span.name === 'chat engine #0')
+    expect(iteration?.attributes).toHaveProperty(['gen_ai.request.model'])
+    expect(iteration?.attributes).not.toHaveProperty(['gen_ai.input.messages'])
+    expect(iteration?.attributes).not.toHaveProperty(['gen_ai.output.messages'])
     expect(spans.map((span) => span.name)).toContain('Engine.start')
     expect(spans.filter((span) => span.name.startsWith('orpc.logs/') || span.name === 'sql.execute')).toEqual([])
 
@@ -254,6 +272,7 @@ describe('spans and runs in the stored logs', () => {
     expect(runs.events[0]?.durationMs).toBeGreaterThanOrEqual(0)
     const [run] = readData(StoredRunSchema, runs.events)
     expect(run?.messageId).toBe(`${run?.runId}-user`)
+    expect(run?.outcome).toBe('completed')
 
     const spanCount = async () =>
       (await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'span'}], measures: [{fn: 'count'}]})).groups[0]

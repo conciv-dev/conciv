@@ -308,7 +308,7 @@ function logRunEnded(deps: TurnDeps, sessionId: SessionId, {record, messageId}: 
           sessionId,
           ...(messageId === null ? {} : {messageId}),
           ...harness,
-          status: record.status,
+          outcome: record.status,
           startMs: record.startedAt,
           durationMs: (record.finishedAt ?? Date.now()) - record.startedAt,
           ...(record.usage === undefined ? {} : {usage: record.usage}),
