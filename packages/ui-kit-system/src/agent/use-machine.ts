@@ -87,7 +87,7 @@ type FieldWiring =
   | {readonly from: 'field'; readonly ids: (ids: {label: string; control: string}) => Record<string, string>}
   | {readonly from: 'fieldset'}
 
-type AgentCall = {readonly callId: string | undefined}
+type AgentCall = {readonly callId: string | undefined; readonly reason?: 'imperative'}
 
 type EventFields = {readonly [key: string]: unknown; readonly agentCall?: AgentCall | undefined}
 
@@ -310,7 +310,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   function readCause() {
     const event = service.event.current()
     const stamp = readStamp(event)
-    const reason = typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative'
+    const reason = stamp?.reason ?? (typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative')
     const sourceOf = context?.sourceOf
     const input = context?.inputEvent()
     const source = resolveSource({
@@ -434,7 +434,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  const agentService = (callId: string | undefined) => stampedService(() => ({callId}))
+  const agentService = (callId: string | undefined) => stampedService(() => ({callId, reason: 'imperative'}))
 
   const windowService = stampedService(() => (agentWindow.open ? {callId: agentWindow.callId} : undefined))
 
