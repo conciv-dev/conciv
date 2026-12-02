@@ -1,17 +1,26 @@
-import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
-import {ORPCError} from '@orpc/client'
-import {engineTooOld, makeRpcClient, type EngineClient} from '@conciv/client'
-import {contractCode, type Project, type SessionMeta} from '@conciv/protocol'
+import {Client, StreamableHTTPClientTransport, type CallToolResult} from '@modelcontextprotocol/client'
+import {checkEngines, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
+import {makeRpcClient, type EngineClient} from '@conciv/client'
+import {LIST_TABS_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import {SessionId} from '@conciv/types/chat-types'
-import {causeFrom, cliErrors, engineErrors} from '@conciv/errors'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, type SessionId} from '@conciv/types/chat-types'
+import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
+import cliManifest from '../package.json' with {type: 'json'}
+import {serveArgv} from './serve-argv.js'
+import {causeFrom, cliErrors} from '@conciv/errors'
+
+const PROTOCOL_VERSION = '2026-07-28'
+
+const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
+
+const ListedTabsSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
 
 export const ENGINE_READ_MS = 2_000
 
 export const PROBE_MS = 300
 
-export const TOO_OLD = 'engine too old; upgrade its @conciv packages'
+const TOO_OLD = 'engine too old; upgrade its @conciv packages'
 
 export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
@@ -21,36 +30,13 @@ type TabOpen = {open: boolean; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
-const TabsListingSchema = z.object({
-  tabs: z.array(
-    z.object({
-      tab: SessionId,
-      project: z.string().optional(),
-      branch: z.string().optional(),
-      root: z.string(),
-      href: z.string().optional(),
-      pageTitle: z.string().optional(),
-      sessionTitle: z.string(),
-      lastActive: z.string(),
-      running: z.boolean(),
-      state: z.enum(['visible', 'hidden']).optional(),
-      harness: z.string(),
-      browserTabs: z.array(
-        z.object({
-          id: z.string(),
-          href: z.string().optional(),
-          pageTitle: z.string().optional(),
-          state: z.enum(['visible', 'hidden']).optional(),
-        }),
-      ),
-    }),
-  ),
-  unreachable: z.array(z.object({root: z.string(), error: z.string()})),
-})
+export type Usable = {id: string; root: string; mcpUrl: string}
 
-export type TabsListing = z.infer<typeof TabsListingSchema>
+type Unreachable = {root: string; error: string}
 
-type TabRow = TabsListing['tabs'][number]
+type Engines = {usable: Usable[]; unreachable: Unreachable[]}
+
+export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
 
 type Signal = {signal: AbortSignal}
 
@@ -66,7 +52,7 @@ function liveEngines(home: string): Promise<Checked> {
   return homeRead(home, checkEngines(home, {timeoutMs: PROBE_MS}))
 }
 
-export async function runningEngines(home: string): Promise<Checked> {
+async function runningEngines(home: string): Promise<Checked> {
   const checked = await liveEngines(home)
   if (checked.live.length > 0 || checked.unreachable.length > 0) return checked
   throw cliErrors.NO_ENGINE_RUNNING({home})
@@ -103,68 +89,110 @@ export function askTabs(rows: EngineRow[], tab: SessionId, timeoutMs: number): P
   return Promise.all(rows.map((row) => askTab(row, tab, timeoutMs)))
 }
 
-export async function listTabs(home: string): Promise<TabsListing> {
-  const checked = await runningEngines(home)
-  const listings = await Promise.all(checked.live.map(engineTabs))
-  return {
-    tabs: listings.flatMap((listing) => listing.tabs),
-    unreachable: [...checked.unreachable, ...listings.flatMap((listing) => listing.unreachable)],
-  }
-}
-
-async function engineTabs(row: EngineRow): Promise<TabsListing> {
-  const rpc = makeRpcClient(row.apiBase, {token: row.token})
-  const options = {signal: AbortSignal.timeout(ENGINE_READ_MS)}
-  try {
-    const [project, open] = await Promise.all([
-      rpc.meta.project(undefined, options),
-      rpc.tabs.sessions(undefined, options),
-    ])
-    const rows = await Promise.all(open.map((sessionId) => sessionTab(rpc, project, sessionId, options)))
-    return {tabs: rows.flat(), unreachable: []}
-  } catch (error) {
-    return {tabs: [], unreachable: [{root: row.root, error: engineTooOld(error) ? TOO_OLD : errorText(error)}]}
-  }
-}
-
-async function sessionTab(
-  rpc: EngineClient,
-  project: Project,
-  sessionId: SessionId,
-  options: Signal,
-): Promise<TabRow[]> {
-  const [meta, state] = await Promise.all([readMeta(rpc, sessionId, options), readState(rpc, sessionId, options)])
-  if (meta === null || meta.hidden) return []
-  const browserTabs = state.tabs.map((tab) => ({
-    id: tab.id,
-    href: tab.url,
-    pageTitle: tab.title,
-    state: tab.visible ? ('visible' as const) : ('hidden' as const),
-  }))
-  const [first] = browserTabs
-  return [
-    {
-      tab: sessionId,
-      ...(project.name === null ? {} : {project: project.name}),
-      ...(project.branch === null ? {} : {branch: project.branch}),
-      root: project.root,
-      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle, state: first.state}),
-      sessionTitle: meta.title,
-      lastActive: new Date(meta.updatedAt).toISOString(),
-      running: meta.running,
-      harness: meta.harnessKind,
-      browserTabs,
-    },
-  ]
-}
-
-function readMeta(rpc: EngineClient, sessionId: SessionId, options: Signal): Promise<SessionMeta | null> {
-  return rpc.sessions.get({sessionId}, options).catch((error: unknown) => {
-    if (error instanceof ORPCError && error.code === contractCode(engineErrors.NOT_FOUND)) return null
-    throw error
-  })
-}
-
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+export function unreachableText(entry: Unreachable): string {
+  return `${entry.root} (${entry.error})`
+}
+
+function resultText(result: CallToolResult): string {
+  return result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+}
+
+export function makeEngineReach(home: string, agent: string) {
+  const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent}
+  const update = serveArgv(INIT_HARNESS_IDS.find((id) => id === agent) ?? '<agent>').join(' ')
+  const clients = new Map<string, Promise<Client>>()
+
+  async function readEngines(): Promise<Engines> {
+    const checked = await runningEngines(home)
+    const rows = checked.live.map((row) => usableRow(row, update))
+    return {
+      usable: rows.flatMap((row) => (typeof row === 'string' ? [] : [row])),
+      unreachable: [
+        ...checked.unreachable,
+        ...checked.live.flatMap((row, index) => {
+          const refused = rows[index]
+          return typeof refused === 'string' ? [{root: row.root, error: refused}] : []
+        }),
+      ],
+    }
+  }
+
+  function clientFor(engine: Usable): Promise<Client> {
+    const held = clients.get(engine.id)
+    if (held !== undefined) return held
+    const connecting = connect(engine.mcpUrl, headers)
+    clients.set(engine.id, connecting)
+    connecting.catch(() => dropClient(engine.id, connecting))
+    return connecting
+  }
+
+  function dropClient(id: string, dropped: Promise<Client>): void {
+    if (clients.get(id) === dropped) clients.delete(id)
+  }
+
+  async function tabsOn(engine: Usable, args: {tab?: SessionId}): Promise<unknown[]> {
+    const held = clientFor(engine)
+    try {
+      const listed = await (
+        await held
+      ).callTool({name: LIST_TABS_TOOL_NAME, arguments: args}, {timeout: ENGINE_READ_MS})
+      const tabs = ListedTabsSchema.safeParse(listed)
+      if (!tabs.success) throw cliErrors.PROBE_FAILED({text: resultText(listed)})
+      return tabs.data.structuredContent.tabs
+    } catch (error) {
+      dropClient(engine.id, held)
+      throw error
+    }
+  }
+
+  async function listAllTabs(): Promise<TabsListing> {
+    const engines = await readEngines()
+    const listed = await Promise.all(
+      engines.usable.map((engine) =>
+        tabsOn(engine, {}).then(
+          (tabs) => ({tabs, unreachable: []}),
+          (error: unknown) => ({tabs: [], unreachable: [{root: engine.root, error: errorText(error)}]}),
+        ),
+      ),
+    )
+    return {
+      tabs: listed.flatMap((answer) => answer.tabs),
+      unreachable: [...engines.unreachable, ...listed.flatMap((answer) => answer.unreachable)],
+    }
+  }
+
+  async function close(): Promise<void> {
+    await Promise.all([...clients.values()].map((held) => held.then((client) => client.close()).catch(() => undefined)))
+  }
+
+  return {readEngines, clientFor, dropClient, tabsOn, listAllTabs, close}
+}
+
+function usableRow(row: EngineRow, update: string): Usable | string {
+  if (row.mcpUrl === null) return TOO_OLD
+  if (!URL.canParse(row.mcpUrl)) return cliErrors.HUB_ENGINE_OFF_MACHINE({host: row.mcpUrl}).message
+  const address = new URL(row.mcpUrl)
+  if (!LOOPBACK_HOSTS.includes(address.hostname)) return cliErrors.HUB_ENGINE_OFF_MACHINE({host: address.host}).message
+  const health = URL.canParse(row.apiBase) ? new URL(row.apiBase).origin : row.apiBase
+  if (address.origin !== health) {
+    return cliErrors.HUB_ENGINE_ADDRESS_MISMATCH({mcp: address.origin, health}).message
+  }
+  const protocol = row.hubProtocol ?? HUB_PROTOCOL
+  if (protocol > HUB_PROTOCOL) {
+    return cliErrors.HUB_ENGINE_NEWER_PROTOCOL({engine: protocol, hub: HUB_PROTOCOL, update}).message
+  }
+  return {id: row.id, root: row.root, mcpUrl: row.mcpUrl}
+}
+
+async function connect(mcpUrl: string, headers: Record<string, string>): Promise<Client> {
+  const client = new Client(
+    {name: 'conciv-hub', version: cliManifest.version},
+    {versionNegotiation: {mode: {pin: PROTOCOL_VERSION}}},
+  )
+  await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), {requestInit: {headers}}))
+  return client
 }

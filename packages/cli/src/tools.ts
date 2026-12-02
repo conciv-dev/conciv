@@ -4,9 +4,9 @@ import {z} from 'zod'
 import {ToolCommandSignatureSchema, type ToolCommandSignature} from '@conciv/protocol'
 import {concivHome} from '@conciv/home'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {listTabs} from './engine-read.js'
+import {makeEngineReach} from './engine-read.js'
 import {handler} from './router/handler.js'
-import {runRpc, type CliTarget} from './request.js'
+import {callingAgent, runRpc, type CliTarget} from './request.js'
 import {tabFlag} from './tab-flag.js'
 import {wireToolCommand} from './tool-command.js'
 
@@ -39,7 +39,14 @@ const tabsCommand = command(
   description('list the open conciv tabs of every running conciv dev server on this machine'),
   envelopeFlag,
   tabFlag,
-  handler(async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))})),
+  handler(async () => {
+    const reach = makeEngineReach(concivHome({env: process.env}), callingAgent(process.env))
+    try {
+      return {report: 'json', data: await reach.listAllTabs()}
+    } finally {
+      await reach.close()
+    }
+  }),
 )
 
 export const toolsRoute = route(

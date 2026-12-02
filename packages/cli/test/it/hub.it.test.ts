@@ -3,6 +3,7 @@ import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
+import {cli} from '../utils/cli.js'
 
 describe('the hub', () => {
   test('an outside agent lists the open tabs, discovers and runs a tool with no tab and on a tab, gets the job id of a call still waiting for Allow and reads its result with wait_jobs, and an engine the hub must not reach is listed as unreachable', async ({
@@ -36,7 +37,16 @@ describe('the hub', () => {
         .rest(z.unknown()),
     })
 
-    expect(await call('list_tabs', {})).toMatchObject({
+    expect((await agent.listTools()).tools).toContainEqual(
+      expect.objectContaining({
+        name: 'execute_typescript',
+        inputSchema: expect.objectContaining({
+          properties: expect.objectContaining({typescriptCode: expect.anything(), tab: expect.anything()}),
+        }),
+      }),
+    )
+    const listed = await call('list_tabs', {})
+    expect(listed).toMatchObject({
       structuredContent: {
         tabs: [
           {
@@ -50,6 +60,8 @@ describe('the hub', () => {
         unreachable: [],
       },
     })
+    const tabsCommand = await cli(['tools', 'tabs'], {engine})
+    expect(JSON.parse(tabsCommand.stdout)).toEqual({ok: true, data: listed.structuredContent})
 
     expect(await call('discover_tools', {toolNames: ['shelf_label']})).toMatchObject({
       content: [{type: 'text', text: expect.stringContaining('Print a label for a plant on the shelf')}],
@@ -85,6 +97,20 @@ describe('the hub', () => {
       structuredContent: {
         tabs: [],
         unreachable: [{root: row.root, error: `refused: its MCP address ${offMachine.host} is not on this machine`}],
+      },
+    })
+    const otherPort = new URL(row.mcpUrl)
+    otherPort.port = String(Number(otherPort.port) + 1)
+    withHomeDb(home, (db) => registerEngine(db, {...row, mcpUrl: otherPort.href}))
+    expect(await call('list_tabs', {})).toMatchObject({
+      structuredContent: {
+        tabs: [],
+        unreachable: [
+          {
+            root: row.root,
+            error: `refused: its MCP address ${otherPort.origin} is not the address whose /health proved its identity (${new URL(row.apiBase).origin})`,
+          },
+        ],
       },
     })
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))

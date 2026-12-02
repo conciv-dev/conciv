@@ -163,6 +163,20 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,
   },
   PROBE_FAILED: {status: 503, message: ({text}: {text: string}) => text},
+  HUB_ENGINE_OFF_MACHINE: {
+    status: 403,
+    message: ({host}: {host: string}) => `refused: its MCP address ${host} is not on this machine`,
+  },
+  HUB_ENGINE_ADDRESS_MISMATCH: {
+    status: 403,
+    message: ({mcp, health}: {mcp: string; health: string}) =>
+      `refused: its MCP address ${mcp} is not the address whose /health proved its identity (${health})`,
+  },
+  HUB_ENGINE_NEWER_PROTOCOL: {
+    status: 426,
+    message: ({engine, hub, update}: {engine: number; hub: number; update: string}) =>
+      `the engine speaks hub protocol ${engine} and this hub speaks ${hub}; update the hub: ${update}`,
+  },
   TAB_PROBES_FAILED: {
     status: 503,
     message: ({tab, failures}: {tab: string; failures: string}) =>

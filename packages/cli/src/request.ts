@@ -90,7 +90,7 @@ export async function runRpc(target: CliTarget, call: RpcCall): Promise<CliOutco
   return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call))}
 }
 
-function callingAgent(env: NodeJS.ProcessEnv): string {
+export function callingAgent(env: NodeJS.ProcessEnv): string {
   const shellEnv = (id: (typeof INIT_HARNESS_IDS)[number]) => initContributions[id].hub?.shellEnv
   return (
     INIT_HARNESS_IDS.find((id) => {

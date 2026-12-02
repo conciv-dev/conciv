@@ -1,5 +1,3 @@
-import type {InitHarnessId} from '@conciv/types/harness-types'
-
-export function serveArgv(agent: InitHarnessId): string[] {
+export function serveArgv(agent: string): string[] {
   return ['npx', '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', agent]
 }

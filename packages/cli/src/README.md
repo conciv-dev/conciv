@@ -36,12 +36,14 @@ envelope with a suggested fix.
   (one built-in sentence each when no engine answers); the hub validates only `tab`, forwards the arguments unchanged
   to the engine that holds the tab (the first usable engine when there is none) and returns the engine's result
   unchanged, relaying progress and cancellation (`onprogress`, `signal`). `list_tabs` asks every usable engine's
-  `list_tabs` and merges their `structuredContent.tabs` arrays, plus `unreachable`. A script still running after 10 s
+  `list_tabs` and merges their `structuredContent.tabs` arrays, plus `unreachable`; `conciv tools tabs` prints the same
+  merge (`makeEngineReach` in `engine-read.ts`). A script still running after 10 s
   answers the engine's `{job, status: 'running', wait}`; the agent reads it with `wait_jobs`. A tab open nowhere
   answers `TAB_NOT_OPEN: tab <id> is not open; call list_tabs` only when every engine answered; otherwise the reply
   names each engine that did not answer and runs nothing.
 - The hub uses an engine only when its row passed the home db's `/health` identity check (`checkEngines`), its `mcpUrl`
-  is on loopback (`127.0.0.1`, `localhost`, `::1`), and its `hubProtocol` is not above `HUB_PROTOCOL`
+  is on loopback (`127.0.0.1`, `localhost`, `::1`) and has the same origin as its `apiBase` (the address `/health`
+  answered on), and its `hubProtocol` is not above `HUB_PROTOCOL`
   (`@conciv/home`); any other engine is listed under `unreachable` with the reason, a newer protocol naming both
   numbers and the command that updates the hub. A row with no `mcpUrl` (an engine from before the pass-through) is
   listed as too old.

@@ -2,39 +2,34 @@ import {once} from 'node:events'
 import {z} from 'zod'
 import {log} from 'evlog'
 import {
-  Client,
+  fromJsonSchema,
   SdkHttpError,
-  StreamableHTTPClientTransport,
   type CallToolResult,
+  type JsonSchemaType,
   type RequestOptions,
   type Tool,
 } from '@modelcontextprotocol/client'
 import {createMCPServer, type McpServer} from '@tanstack/ai-mcp/server'
 import {serveMCPStdio} from '@tanstack/ai-mcp/server/stdio'
-import {concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
+import {concivHome} from '@conciv/home'
 import {
   DISCOVER_TOOL_NAME,
   EXECUTE_TOOL_NAME,
   LIST_TABS_TOOL_NAME,
   WAIT_JOBS_TOOL_NAME,
 } from '@conciv/protocol/execute-schemas'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
+import {SessionId} from '@conciv/types/chat-types'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
-import {ENGINE_READ_MS, errorText, runningEngines, TOO_OLD} from './engine-read.js'
-import {serveArgv} from './serve-argv.js'
+import {ENGINE_READ_MS, errorText, makeEngineReach, unreachableText, type Usable} from './engine-read.js'
 import {causeFrom, cliErrors} from '@conciv/errors'
-
-const PROTOCOL_VERSION = '2026-07-28'
-
-const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]']
 
 const TabArgsSchema = z.object({tab: SessionId.optional()}).loose()
 
 const NoArgsSchema = z.object({})
 
-const ListedTabsSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+const EngineInputSchema = z.custom<JsonSchemaType>((value) => typeof value === 'object' && value !== null)
 
 const RefusedSchema = z.object({code: z.literal('ECONNREFUSED')})
 
@@ -52,12 +47,6 @@ const TAB_TOOLS: ToolName[] = [EXECUTE_TOOL_NAME, DISCOVER_TOOL_NAME, WAIT_JOBS_
 
 type TabArgs = z.infer<typeof TabArgsSchema>
 
-type Usable = {id: string; root: string; mcpUrl: string}
-
-type Unreachable = {root: string; error: string}
-
-type Engines = {usable: Usable[]; unreachable: Unreachable[]}
-
 type CallContext = {
   mcpReq: {
     signal: AbortSignal
@@ -68,52 +57,9 @@ type CallContext = {
 
 export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
   const home = concivHome({env})
-  const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent}
-  const clients = new Map<string, Promise<Client>>()
+  const reach = makeEngineReach(home, agent)
+  const {readEngines, clientFor, dropClient, tabsOn} = reach
   const targets = new Map<SessionId | null, Promise<Usable>>()
-
-  async function readEngines(): Promise<Engines> {
-    const checked = await runningEngines(home)
-    const rows = checked.live.map((row) => usableRow(row, agent))
-    return {
-      usable: rows.flatMap((row) => (typeof row === 'string' ? [] : [row])),
-      unreachable: [
-        ...checked.unreachable,
-        ...checked.live.flatMap((row, index) => {
-          const refused = rows[index]
-          return typeof refused === 'string' ? [{root: row.root, error: refused}] : []
-        }),
-      ],
-    }
-  }
-
-  function clientFor(engine: Usable): Promise<Client> {
-    const held = clients.get(engine.id)
-    if (held !== undefined) return held
-    const connecting = connect(engine.mcpUrl, headers)
-    clients.set(engine.id, connecting)
-    connecting.catch(() => dropClient(engine.id, connecting))
-    return connecting
-  }
-
-  function dropClient(id: string, dropped: Promise<Client>): void {
-    if (clients.get(id) === dropped) clients.delete(id)
-  }
-
-  async function tabsOn(engine: Usable, args: {tab?: SessionId}): Promise<unknown[]> {
-    const held = clientFor(engine)
-    try {
-      const listed = await (
-        await held
-      ).callTool({name: LIST_TABS_TOOL_NAME, arguments: args}, {timeout: ENGINE_READ_MS})
-      const tabs = ListedTabsSchema.safeParse(listed)
-      if (!tabs.success) throw cliErrors.PROBE_FAILED({text: resultText(listed)})
-      return tabs.data.structuredContent.tabs
-    } catch (error) {
-      dropClient(engine.id, held)
-      throw error
-    }
-  }
 
   async function findOwner(tab: SessionId): Promise<Usable> {
     const engines = await readEngines()
@@ -185,19 +131,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   }
 
   async function listAllTabs(): Promise<CallToolResult> {
-    const engines = await readEngines()
-    const listed = await Promise.all(
-      engines.usable.map((engine) =>
-        tabsOn(engine, {}).then(
-          (tabs) => ({tabs, unreachable: []}),
-          (error: unknown) => ({tabs: [], unreachable: [{root: engine.root, error: errorText(error)}]}),
-        ),
-      ),
-    )
-    const merged = {
-      tabs: listed.flatMap((answer) => answer.tabs),
-      unreachable: [...engines.unreachable, ...listed.flatMap((answer) => answer.unreachable)],
-    }
+    const merged = await reach.listAllTabs()
     return {content: [{type: 'text', text: JSON.stringify(merged)}], structuredContent: merged}
   }
 
@@ -219,9 +153,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
         name,
         {
           description: tool?.description ?? FALLBACK_DESCRIPTIONS[name],
-          inputSchema: advertised(tool?.inputSchema),
+          inputSchema: tool === undefined ? TabArgsSchema : fromJsonSchema(EngineInputSchema.parse(tool.inputSchema)),
         },
-        async (args, ctx) => forward(name, args, ctx),
+        async (args, ctx) => forward(name, TabArgsSchema.parse(args), ctx),
       )
     }
     server.registerTool(
@@ -245,37 +179,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   const served = serveMCPStdio(server)
   await once(process.stdin, 'end')
   await served.close()
-  await Promise.all([...clients.values()].map((held) => held.then((client) => client.close()).catch(() => undefined)))
+  await reach.close()
   return {report: 'none', code: 0}
-}
-
-function usableRow(row: EngineRow, agent: InitHarnessId): Usable | string {
-  if (row.mcpUrl === null) return TOO_OLD
-  if (!URL.canParse(row.mcpUrl)) return 'refused: its MCP address is not a URL'
-  const address = new URL(row.mcpUrl)
-  if (!LOOPBACK_HOSTS.includes(address.hostname)) {
-    return `refused: its MCP address ${address.host} is not on this machine`
-  }
-  const protocol = row.hubProtocol ?? HUB_PROTOCOL
-  if (protocol > HUB_PROTOCOL) {
-    return `the engine speaks hub protocol ${protocol} and this hub speaks ${HUB_PROTOCOL}; update the hub: ${serveArgv(agent).join(' ')}`
-  }
-  return {id: row.id, root: row.root, mcpUrl: row.mcpUrl}
-}
-
-async function connect(mcpUrl: string, headers: Record<string, string>): Promise<Client> {
-  const client = new Client(
-    {name: 'conciv-hub', version: cliManifest.version},
-    {versionNegotiation: {mode: {pin: PROTOCOL_VERSION}}},
-  )
-  await client.connect(new StreamableHTTPClientTransport(new URL(mcpUrl), {requestInit: {headers}}))
-  return client
-}
-
-function advertised(engineSchema: Tool['inputSchema'] | undefined) {
-  if (engineSchema === undefined) return TabArgsSchema
-  const standard = TabArgsSchema['~standard']
-  return {'~standard': {...standard, jsonSchema: {input: () => engineSchema, output: () => engineSchema}}}
 }
 
 function relay(ctx: CallContext): RequestOptions {
@@ -299,14 +204,6 @@ function refused(error: unknown): boolean {
 
 function unrun(error: unknown): boolean {
   return refused(error) || (error instanceof SdkHttpError && error.status === 401)
-}
-
-function unreachableText(entry: Unreachable): string {
-  return `${entry.root} (${entry.error})`
-}
-
-function resultText(result: CallToolResult): string {
-  return result.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
 }
 
 function logHub(message: string, error: unknown): void {
