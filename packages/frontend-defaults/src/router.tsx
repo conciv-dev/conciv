@@ -3,7 +3,7 @@ import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
-import {QueryClient, setupEngineReachability} from '@conciv/client'
+import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -188,7 +188,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   })
   function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
     onCleanup(dispose)
-    return <>{props.children}</>
+    return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
   }
   const router = createRouter({
     routeTree,
