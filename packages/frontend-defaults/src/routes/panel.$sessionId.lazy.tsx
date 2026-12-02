@@ -263,8 +263,8 @@ function PanelSession(): JSX.Element {
     const remembered = readViewAddress(sessionId, view)
 
     void router.navigate({
-      to: '/panel/$sessionId/$view/{-$page}',
-      params: {sessionId, view, page: remembered?.page},
+      to: '/panel/$sessionId/$view/{-$page}/{-$param}',
+      params: {sessionId, view, page: remembered?.page, param: remembered?.param},
       search: remembered?.search ?? {},
       replace: true,
     })
@@ -454,13 +454,13 @@ function useSessionMenu(sessionId: () => string): {
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({from: '/panel/$sessionId/$view', shouldThrow: false, select: (match) => match.params.view})
-  const page = useMatch({
-    from: '/panel/$sessionId/$view/{-$page}',
+  const address = useMatch({
+    from: '/panel/$sessionId/$view/{-$page}/{-$param}',
     shouldThrow: false,
-    select: (match) => match.params.page,
+    select: (match) => ({page: match.params.page, param: match.params.param}),
   })
   const chatOptionsMatch = matchRoute({to: '/panel/$sessionId/options', includeSearch: false})
-  const viewOptionsMatch = matchRoute({to: '/panel/$sessionId/$view/{-$page}/options', includeSearch: false})
+  const viewOptionsMatch = matchRoute({to: '/panel/$sessionId/$view/{-$page}/{-$param}/options', includeSearch: false})
   const open = () => [chatOptionsMatch(), viewOptionsMatch()].some(Boolean)
   const openedInApp = () => open() && canGoBack() && router.state.location.state.sessionMenuOpened === true
   const show = () => {
@@ -475,8 +475,8 @@ function useSessionMenu(sessionId: () => string): {
       return
     }
     void router.navigate({
-      to: '/panel/$sessionId/$view/{-$page}/options',
-      params: {sessionId: sessionId(), view: activeView, page: page()},
+      to: '/panel/$sessionId/$view/{-$page}/{-$param}/options',
+      params: {sessionId: sessionId(), view: activeView, page: address()?.page, param: address()?.param},
       search: true,
       state: {sessionMenuOpened: true},
     })
@@ -489,8 +489,8 @@ function useSessionMenu(sessionId: () => string): {
       return
     }
     void router.navigate({
-      to: '/panel/$sessionId/$view/{-$page}',
-      params: {sessionId: sessionId(), view: activeView, page: page()},
+      to: '/panel/$sessionId/$view/{-$page}/{-$param}',
+      params: {sessionId: sessionId(), view: activeView, page: address()?.page, param: address()?.param},
       search: true,
       replace: true,
     })

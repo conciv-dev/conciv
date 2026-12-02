@@ -39,7 +39,7 @@ import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/rend
 import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {createViewSearch} from '@internal/frontend-app-api/plugin/view-search'
-import {createViewPage} from '@internal/frontend-app-api/plugin/view-page'
+import {createViewPage, type ViewPageAddress} from '@internal/frontend-app-api/plugin/view-page'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
@@ -72,7 +72,7 @@ type AppState = {
   notes: ComposerNote[]
   toasts: {id: number; options: ToastOptions}[]
   searches: Record<string, Readonly<Record<string, unknown>>>
-  pages: Record<string, string>
+  pages: Record<string, ViewPageAddress>
 }
 
 const SESSION = 'ses_test'
@@ -285,10 +285,10 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
 
         return createViewPage(view, pages, {
           current: () => state.pages[view],
-          show: (page, options) => {
+          show: (address, options) => {
             setState(
               produce((draft) => {
-                draft.pages[view] = page
+                draft.pages[view] = address
                 if (options?.search === 'clear') delete draft.searches[view]
               }),
             )

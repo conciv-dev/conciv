@@ -1,5 +1,5 @@
 import {describe, expect, test, it} from 'vitest'
-import {For, lazy, type Component} from 'solid-js'
+import {For, Show, lazy, type Component} from 'solid-js'
 import {Panel, Plugin, QueryPreset} from '@conciv/frontend-plugin-api'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
@@ -315,14 +315,14 @@ describe('opening the chat at a message or tool call', () => {
     },
   )
 
-  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, its pages keep the filter and come back as left, Back walks them, and its Go to opens the chat at a tool call', async () => {
+  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, its pages keep the filter and come back as left, a page with a run id comes back with it and Back leaves it, Back walks them, and its Go to opens the chat at a tool call', async () => {
     await page.viewport(1280, 500)
     const user = userEvent.setup()
     const Requests = z.object({status: z.enum(['all', 'failed']).default('all').catch('all')})
     const ledger = Plugin.define({
       setup(ctx) {
         const filter = ctx.router.search('requests', Requests)
-        const section = ctx.router.pages('requests', () => ['recent', 'slowest'])
+        const section = ctx.router.pages('requests', () => ['recent', 'slowest', 'runs/$runId'])
         ctx.add(QueryPreset, {name: 'Failed requests', state: {status: 'failed'}})
         ctx.add(Panel, {
           id: 'requests',
@@ -332,8 +332,12 @@ describe('opening the chat at a message or tool call', () => {
             <>
               <p>Showing {filter.value().status} requests</p>
               <p>On the {section.value()} page</p>
+              <Show when={section.params('runs/$runId')}>{(run) => <p>Showing run {run().runId}</p>}</Show>
               <button type="button" onClick={() => section.set('slowest')}>
                 Slowest requests
+              </button>
+              <button type="button" onClick={() => section.set('runs/$runId', {runId: 'r7'})}>
+                Run r7
               </button>
               <button type="button" onClick={() => filter.set({status: 'all'})}>
                 All requests
@@ -391,6 +395,18 @@ describe('opening the chat at a message or tool call', () => {
     history.back()
     await expect.element(requests.getByText('On the recent page')).toBeVisible()
     await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+
+    await user.click(requests.getByRole('button', {name: 'Run r7'}).element())
+    await expect.element(requests.getByText('Showing run r7')).toBeVisible()
+    expect(decodeURIComponent(history.location.pathname)).toBe('/panel/ses_seeded/ledger:requests/runs/r7')
+    await user.click(page.getByRole('tab', {name: 'Chat'}).element())
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await user.click(page.getByRole('tab', {name: 'Requests'}).element())
+    await expect.element(requests.getByText('Showing run r7')).toBeVisible()
+    expect(decodeURIComponent(history.location.pathname)).toBe('/panel/ses_seeded/ledger:requests/runs/r7')
+    history.back()
+    await expect.element(requests.getByText('On the recent page')).toBeVisible()
+    await expect.element(requests.getByText('Showing run r7')).not.toBeInTheDocument()
 
     await user.click(requests.getByRole('button', {name: 'Go to the call'}).element())
     const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})

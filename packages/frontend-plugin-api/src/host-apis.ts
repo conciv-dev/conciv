@@ -540,10 +540,14 @@ export interface ViewPageOptions extends NavigateOptions {
   readonly search?: 'keep' | 'clear'
 }
 
+export type ViewPageParamName<P extends string> = P extends `${string}/$${infer Name}` ? Name : never
+
+export type ViewPageParams<P extends string> = {readonly [Name in ViewPageParamName<P>]: string}
+
 export interface ViewPage<P extends string> {
   /**
-   * The tab's page, read from the address while the tab is the routed view, and the first listed page otherwise.
-   * `undefined` while the list is empty. Reactive.
+   * The tab's page, read from the address while the tab is the routed view, and the first listed page without a
+   * parameter otherwise. `undefined` while the list has no such page. Reactive.
    *
    * @example
    * ```tsx
@@ -552,14 +556,37 @@ export interface ViewPage<P extends string> {
    */
   value(): P | undefined
   /**
+   * The path parameters of a page while it is the page shown, `undefined` otherwise. Reactive.
+   *
+   * @param page - One of the listed pages.
+   *
+   * @example
+   * ```tsx
+   * <Show when={section.params("runs/$runId")}>{(run) => <Run id={run().runId} />}</Show>
+   * ```
+   */
+  params<Q extends P>(page: Q): ViewPageParams<Q> | undefined
+  /**
    * Shows a page of the tab and adds a history entry, so Back returns to the page before. Shows the tab on the routed
    * session when it is not shown.
    *
    * @param page - One of the listed pages.
-   * @param options - `replace` rewrites the current history entry instead of adding one; `search: "clear"` leaves the
-   * tab's search parameters behind, which otherwise carry over to the new page.
+   * @param rest - The page's path parameters when it has one, then `options`: `replace` rewrites the current history
+   * entry instead of adding one; `search: "clear"` leaves the tab's search parameters behind, which otherwise carry
+   * over to the new page.
+   *
+   * @example
+   * ```ts
+   * section.set("runs")
+   * section.set("runs/$runId", { runId: run.id })
+   * ```
    */
-  set(page: P, options?: ViewPageOptions): void
+  set<Q extends P>(
+    page: Q,
+    ...rest: [ViewPageParamName<Q>] extends [never]
+      ? [options?: ViewPageOptions]
+      : [params: ViewPageParams<Q>, options?: ViewPageOptions]
+  ): void
 }
 
 export type AppAddress = {
@@ -594,17 +621,19 @@ export interface Router {
   ): ViewSearch<StandardSchemaV1.InferOutput<S>>
   /**
    * The pages of one of your plugin's tabs, each a path segment of the tab's address, as Settings has its sections.
-   * The tab opens at its first page; an address that names a page not in the list opens the first page instead.
-   * Leaving the tab and opening it again comes back at the page and search it was left at. `options` is the app's
-   * own segment and is never a page.
+   * A page may take one path parameter after its segment, `runs/$runId`, which the address carries as the next
+   * segment. The tab opens at its first page without a parameter; an address that names a page not in the list, or a
+   * parameter its page does not take or lacks, opens that page instead. Leaving the tab and opening it again comes
+   * back at the page, parameter and search it was left at. `options` is the app's own segment and is never a page or
+   * a parameter.
    *
    * @param tab - Your tab's id, as your `Panel` lists it.
-   * @param pages - The page ids, in order. Read again whenever the address is checked, so the list may change.
+   * @param pages - The pages, in order. Read again whenever the address is checked, so the list may change.
    *
    * @example
    * ```ts
-   * const section = ctx.router.pages("main", () => ["overview", "runs", ...loggedPlugins()])
-   * section.set("runs")
+   * const section = ctx.router.pages("main", () => ["overview", "runs", "runs/$runId", ...loggedPlugins()])
+   * section.set("runs/$runId", { runId: run.id })
    * ```
    */
   pages<P extends string>(tab: string, pages: () => readonly P[]): ViewPage<P>
