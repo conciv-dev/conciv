@@ -303,9 +303,7 @@ export const Plugin = {
       ]).pipe(
         Effect.map(coalesce),
         Effect.map((told) => {
-          if (told.length === 0) return
-          const at = event.messages.at(-1)?.role === 'user' ? event.messages.length - 1 : event.messages.length
-          event.messages.splice(at, 0, {role: 'user', content: describeChanges(told)})
+          if (told.length > 0) event.messages.push({role: 'user', content: describeChanges(told)})
         }),
       ),
     )
