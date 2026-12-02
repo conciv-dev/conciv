@@ -6,8 +6,6 @@ import {terminalDeclarations} from './stores.js'
 import {createTerminalState} from './terminal-state.js'
 import pluginCss from './.generated/css.js'
 
-const TerminalPanel = lazy(() => import('./terminal-panel.js').then((panel) => ({default: panel.TerminalPanel})))
-
 const TAB_ID = 'terminal'
 
 const tab: PanelTab = {
@@ -38,7 +36,12 @@ export default Plugin.define({
         if (known === undefined && input.open.includes(TAB_ID)) return [tab]
         return []
       },
-      render: (props) => <TerminalPanel session={props.session} terminal={terminal} />,
+      render: (props) => {
+        const TerminalPanel = lazy(() =>
+          import('./terminal-panel.js').then((panel) => ({default: panel.TerminalPanel})),
+        )
+        return <TerminalPanel session={props.session} terminal={terminal} />
+      },
     })
   },
 })

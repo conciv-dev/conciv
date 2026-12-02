@@ -1,11 +1,10 @@
-import {createMemo, ErrorBoundary, lazy, Show, Suspense, type JSX} from 'solid-js'
+import {createMemo, ErrorBoundary, Show, type JSX} from 'solid-js'
 import {usePlugin, type MountedSession} from '@conciv/frontend-plugin-api'
 import {EvlogError} from 'evlog'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import type {TerminalState} from './terminal-state.js'
 import {TerminalToolbar} from './terminal-toolbar.js'
-
-const TerminalSurface = lazy(() => import('./terminal-surface.js'))
+import TerminalSurface from './terminal-surface.js'
 
 function FailureNotice(props: {error: EvlogError; onRetry: () => void}): JSX.Element {
   const ctx = usePlugin()
@@ -63,14 +62,12 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
                     )
                   }}
                 >
-                  <Suspense>
-                    <TerminalSurface
-                      session={props.session}
-                      terminal={props.terminal}
-                      terminalKey={current}
-                      themeHost={themeHost}
-                    />
-                  </Suspense>
+                  <TerminalSurface
+                    session={props.session}
+                    terminal={props.terminal}
+                    terminalKey={current}
+                    themeHost={themeHost}
+                  />
                 </ErrorBoundary>
               )}
             </Show>
