@@ -25,7 +25,6 @@ type HeldEvent =
       readonly key: string
       readonly value: unknown
       readonly zagDetails: object
-      readonly event: Event | undefined
       readonly details: HeldDetails
       readonly controlled: boolean
       readonly changedInPlace: WeakSet<readonly unknown[]>
@@ -44,7 +43,6 @@ type HeldEffect =
       readonly type: 'callApp'
       readonly key: string
       readonly zagDetails: object
-      readonly event: Event | undefined
       readonly details: HeldDetails
     }
   | {
@@ -86,7 +84,7 @@ function requested(state: HeldState, event: Extract<HeldEvent, {type: 'requested
   const changing = new Map(state.changing).set(key, [...outer, {value, previous, details, controlled, ask}])
   return {
     state: {...state, asked, changing},
-    effects: [{type: 'callApp', key, zagDetails: event.zagDetails, event: event.event, details}],
+    effects: [{type: 'callApp', key, zagDetails: event.zagDetails, details}],
   }
 }
 

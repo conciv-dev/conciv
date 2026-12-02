@@ -144,7 +144,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, commits carry details, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
+  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -307,13 +307,12 @@ describe('a kit select reports to the widget registry', () => {
     const late = mountWithAgent(() => <Region onValueChange={(_value, change) => kept.push(change)} />)
     const lateSet = await late.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(lateSet.ok).toBe(true)
-    expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent', canceled: false})])
+    expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent'})])
     kept[0]?.cancel()
-    expect(kept[0]?.canceled).toBe(true)
     await expect.element(region()).toHaveTextContent('North America')
     await pick('Europe')
     await expect.element(region()).toHaveTextContent('Europe')
-    expect(kept.at(-1)).toEqual(expect.objectContaining({source: 'mouse', canceled: false, event: expect.any(Event)}))
+    expect(kept.at(-1)).toEqual(expect.objectContaining({source: 'mouse'}))
     expect(late.heard.filter((change) => change.key === 'value').map((change) => change.value)).toEqual([
       ['na'],
       ['eu'],
@@ -339,18 +338,12 @@ describe('a kit select reports to the widget registry', () => {
     ])
     cascading.unmount()
 
-    const volume = (props: {
-      id?: string
-      onValueChange?: () => void
-      onCommit: (value: number[], source?: string) => void
-    }) => (
+    const volume = (props: {id?: string; onValueChange?: () => void; onCommit: (value: number[]) => void}) => (
       <Slider.Root
         id={props.id}
         defaultValue={[20]}
         onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details, commit?: {reason: string; source: string}) =>
-          props.onCommit(details.value, commit?.source)
-        }
+        onValueChangeEnd={(details) => props.onCommit(details.value)}
       >
         <Slider.Label>Volume</Slider.Label>
         <Slider.Control>
@@ -361,12 +354,12 @@ describe('a kit select reports to the widget registry', () => {
         </Slider.Control>
       </Slider.Root>
     )
-    const committed: {value: number[]; source: string | undefined}[] = []
-    const sliding = mountWithAgent(() => volume({onCommit: (value, source) => committed.push({value, source})}))
+    const committed: number[][] = []
+    const sliding = mountWithAgent(() => volume({onCommit: (value) => committed.push(value)}))
     const turned = await sliding.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[30]]}]})
     expect(turned.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '30')
-    expect(committed).toEqual([{value: [30], source: 'agent'}])
+    expect(committed).toEqual([[30]])
     sliding.unmount()
 
     const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))

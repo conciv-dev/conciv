@@ -35,32 +35,22 @@ type MethodName<Api> = {
 }[keyof Api] &
   string
 
-type CommitDetails = {reason: string; source: ChangeSource; event?: Event}
-
-type ChangeDetails = CommitDetails & {cancel(): void; readonly canceled: boolean}
+type ChangeDetails = {reason: string; source: ChangeSource; cancel(): void}
 
 type ChangeCallback = {call(details: object, change?: ChangeDetails): void}['call']
 
-type CommitCallback = {call(details: object, commit?: CommitDetails): void}['call']
-
-type AppCallback = {call(details: object, change?: ChangeDetails | CommitDetails): void}['call']
-
 type CallbackName = `on${string}`
-
-type CommitName = `on${string}ChangeEnd` | `on${string}Commit`
 
 type PropKey<Schema extends MachineSchema> = keyof Schema['props'] & string
 
 type AgentProps<Props> = {
-  readonly [Key in keyof Props]?: Key extends CommitName
-    ? CommitCallback | undefined
-    : Key extends CallbackName
-      ? ChangeCallback | undefined
-      : Key extends 'dir' | 'getRootNode'
-        ? unknown
-        : Props[Key]
+  readonly [Key in keyof Props]?: Key extends CallbackName
+    ? ChangeCallback | undefined
+    : Key extends 'dir' | 'getRootNode'
+      ? unknown
+      : Props[Key]
 } & {
-  readonly [name: CallbackName]: AppCallback | undefined
+  readonly [name: CallbackName]: ChangeCallback | undefined
   readonly id?: string | undefined
   readonly dir?: unknown
   readonly getRootNode?: unknown
@@ -408,28 +398,14 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     return context.modality.withSource(details.source, wrapped)
   }
 
-  function callApp({
-    key,
-    details,
-    zagDetails,
-    event,
-  }: {
-    key: string
-    details: HeldDetails
-    zagDetails: object
-    event: Event | undefined
-  }) {
+  function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: object}) {
     const callback = untrack(changeCallbacks).find((entry) => entry.key === key)?.callback
     const flag = {canceled: false}
     const change: ChangeDetails = {
       reason: details.reason,
       source: details.source,
-      ...(event ? {event} : {}),
       cancel: () => {
         flag.canceled = true
-      },
-      get canceled() {
-        return flag.canceled
       },
     }
     withCause(details, () => callback?.(zagDetails, change))
@@ -454,7 +430,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         ? (modality?.resolveSource(reason, () => 'keyboard') ?? 'keyboard')
         : (modality?.changeSource(reason, domEvent) ?? 'programmatic')
     noteStamp(stamp)
-    return {stamp, details: toHeldDetails({reason, source, callId: stamp?.callId}), event: stamp ? undefined : domEvent}
+    return {stamp, details: toHeldDetails({reason, source, callId: stamp?.callId})}
   }
 
   function noteStamp(stamp: AgentCall | undefined) {
@@ -464,18 +440,12 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  function commitDetails(details: HeldDetails, event: Event | undefined): CommitDetails {
-    return event
-      ? {reason: details.reason, source: details.source, event}
-      : {reason: details.reason, source: details.source}
-  }
-
   function committing(zagDetails: ZagDetails) {
     if (life.destroying) {
       return
     }
-    const {stamp, details, event} = readCause()
-    withCause(details, () => untrack(commitCallback)?.(zagDetails, commitDetails(details, event)))
+    const {stamp, details} = readCause()
+    withCause(details, () => untrack(commitCallback)?.(zagDetails))
     for (const key of commits) {
       if (stamp) {
         zagCommitted.keys.add(key)
@@ -484,14 +454,10 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  function requested(
-    key: PropKey<Schema>,
-    zagDetails: ZagDetails,
-    {details, event}: {details: HeldDetails; event: Event | undefined} = readCause(),
-  ) {
+  function requested(key: PropKey<Schema>, zagDetails: ZagDetails, {details}: {details: HeldDetails} = readCause()) {
     lastChange.set(key, zagDetails)
     const controlled = untrack(controlledKeys).includes(key)
-    dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, event, details, controlled, changedInPlace})
+    dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled, changedInPlace})
   }
 
   for (const key of keys) {
@@ -584,7 +550,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         const agentCall = stamp()
         if (agentCall?.reason === 'imperative' && openKey !== undefined && opensAtOnce(event.type)) {
           const details = toHeldDetails({reason: 'imperative', source: 'agent', callId: agentCall.callId})
-          requested(openKey, {open: true}, {details, event: undefined})
+          requested(openKey, {open: true}, {details})
           return
         }
         const domEvent = handling.event
@@ -665,7 +631,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       const holds = new Map(Object.entries(untrack(api)))
       const shape = Object.keys(lastChange.get(key) ?? {[key]: value})
       const zagDetails = Object.fromEntries(shape.map((prop) => [prop, holds.get(prop)]))
-      withCause(details, () => untrack(commitCallback)?.(zagDetails, {reason: details.reason, source: details.source}))
+      withCause(details, () => untrack(commitCallback)?.(zagDetails))
     }
   }
 
