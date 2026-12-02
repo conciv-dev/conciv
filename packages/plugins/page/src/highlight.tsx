@@ -12,7 +12,7 @@ import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
 import {isHtml} from './elements.js'
-import {insidePage, resolvePage, rootFrame, type Page} from './page-root.js'
+import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
@@ -76,11 +76,14 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
-  const frameLoaded = createEventSignal(() => rootFrame(props.root()), 'load')
-  const views = createMemo(() => {
-    frameLoaded()
-    return uniq([window, rootPage(props.root)?.window ?? window])
+  const loads = createEventSignal(document, 'load', true)
+  const framePage = createMemo<Page | undefined>((previous) => {
+    const event = loads()
+    if (event === undefined) return rootPage(props.root)
+    const loaded = Effect.runSyncExit(rootFrameLoad(props.root(), event))
+    return Exit.isSuccess(loaded) ? loaded.value : previous
   })
+  const views = createMemo(() => uniq([window, framePage()?.window ?? window]))
 
   const pointAt = (event: MouseEvent) => {
     const current = rootPage(props.root)

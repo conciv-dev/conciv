@@ -913,6 +913,9 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const user = userEvent.setup()
+      const engine = await openPage(createEngine, {
+        config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
+      })
       render(() => (
         <main>
           <p>Outside the preview</p>
@@ -923,19 +926,25 @@ describe('the page plugin in the widget', () => {
             srcdoc={[
               '<title>Fern shop</title><h1>Ferns</h1>',
               `<button type='button' onclick="console.info('Fern added in the frame')">Buy the fern</button>`,
-              `<script>addEventListener('load', () => setTimeout(() => console.info('Fern shop loaded')))</script>`,
+              '<script>',
+              "addEventListener('load', () => setTimeout(() => {",
+              "console.info('Fern shop loaded');",
+              "document.body.insertAdjacentHTML('beforeend', '<p>Shop ready</p>')",
+              '}))',
+              '</script>',
             ].join('')}
           />
         </main>
       ))
-      const engine = await openPage(createEngine, {
-        config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
-      })
       const frame = page.frameLocator(page.getByTitle('Shop preview'))
+      await expect.element(frame.getByText('Shop ready')).toBeVisible()
       await frame.getByRole('button', {name: 'Buy the fern'}).click()
 
       expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: [expect.objectContaining({level: 'info', text: 'Fern added in the frame'})],
+        entries: [
+          expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
+          expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
+        ],
       })
       expect(await engine.session.tool('page_route').call({})).toMatchObject({href: 'about:srcdoc', title: 'Fern shop'})
       expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
@@ -961,9 +970,14 @@ describe('the page plugin in the widget', () => {
 
       expect(await engine.session.tool('page_reload').call({})).toMatchObject({initiated: true})
       await expect.element(frame.getByRole('heading', {name: 'Ferns'})).toBeVisible()
-      await expect
-        .poll(() => engine.session.tool('page_console').call({}))
-        .toMatchObject({entries: [expect.objectContaining({level: 'info', text: 'Fern shop loaded'})]})
+      await expect.element(frame.getByText('Shop ready')).toBeVisible()
+      await frame.getByRole('button', {name: 'Buy the fern'}).click()
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [
+          expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
+          expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
+        ],
+      })
     })
   })
 
