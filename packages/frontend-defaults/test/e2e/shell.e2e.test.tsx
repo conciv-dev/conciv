@@ -1,6 +1,7 @@
 import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
+import {createMemoryHistory} from '@tanstack/solid-router'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
@@ -8,7 +9,7 @@ import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {boardEngine} from '../utils/sample-engines.js'
-import {seededSession} from '../utils/sample-data.js'
+import {seededSessionWithCalls} from '../utils/sample-data.js'
 
 describe('the panel size', () => {
   test('the user resizes the panel from the keyboard, and a drag below the floor closes it', async () => {
@@ -249,11 +250,11 @@ describe('a link to a past harness session', () => {
   })
 })
 
-describe('opening the chat at a spot', () => {
-  function spotEngine() {
+describe('opening the chat at a message or tool call', () => {
+  function targetEngine() {
     return shellEngine(
       createFakeEngine({
-        sessions: [seededSession(Array.from({length: 150}, (_, offset) => offset + 1))],
+        sessions: [seededSessionWithCalls(Array.from({length: 150}, (_, offset) => offset + 1))],
         handlers: {
           sessions: {resolve: ({id}) => ({sessionId: SessionId.parse(id === 'past-seeded' ? 'ses_seeded' : id)})},
         },
@@ -265,18 +266,33 @@ describe('opening the chat at a spot', () => {
     {via: 'its session id', address: '/panel/ses_seeded/at/seeded-question-12?open=true'},
     {via: 'an old session id that resolves to it', address: '/panel/past-seeded/at/seeded-question-12?open=true'},
   ])(
-    'a link through $via to an early message of a long session pages back to that message and shows it',
+    'a link through $via to an early message of a long session pages back to that message and marks it, a link to a tool call opens and marks that card, and leaving the link clears the mark',
     async ({address}) => {
       await page.viewport(1280, 500)
-      await mountShell({engine: spotEngine(), initialEntries: [address]})
+      const history = createMemoryHistory({initialEntries: [address]})
+      await mountShell({engine: targetEngine(), history})
 
-      await expect.element(page.getByRole('article', {name: 'You: seeded exchange 12'})).toBeInViewport()
+      const asked = page.getByRole('article', {name: 'You: seeded exchange 12'})
+      await expect.element(asked).toBeInViewport()
+      await expect.element(asked).toHaveAttribute('aria-current', 'location')
+
+      history.push('/panel/ses_seeded/at/seeded-answer-12/seeded-call-12?open=true')
+      const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})
+      await expect.element(reply).toHaveAttribute('aria-current', 'location')
+      await expect.element(asked).not.toHaveAttribute('aria-current')
+      const call = reply.getByRole('listitem').filter({has: page.getByRole('button', {name: /Called read_notes/})})
+      await expect.element(call).toHaveAttribute('aria-current', 'location')
+      await expect.element(call.getByText('notes for exchange 12')).toBeVisible()
+
+      history.push('/panel/ses_seeded?open=true')
+      await expect.element(reply).not.toHaveAttribute('aria-current')
+      await expect.element(call).not.toHaveAttribute('aria-current')
     },
   )
 
   test('a link to a message no longer in the chat says so and shows the end of the session', async () => {
     await page.viewport(1280, 500)
-    await mountShell({engine: spotEngine(), initialEntries: ['/panel/ses_seeded/at/seeded-question-gone?open=true']})
+    await mountShell({engine: targetEngine(), initialEntries: ['/panel/ses_seeded/at/seeded-question-gone?open=true']})
 
     expect(await screen.findByText('This spot is no longer in the chat')).toBeVisible()
     await expect.element(page.getByRole('article', {name: 'Reply to: seeded exchange 150'})).toBeInViewport()

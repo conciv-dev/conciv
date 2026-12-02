@@ -215,13 +215,13 @@ function OlderMessages(props: {sessionId: string; chat: ChatSession; seeking: bo
   )
 }
 
-const SPOT_MISSING = 'This spot is no longer in the chat'
+const TARGET_MISSING = 'This spot is no longer in the chat'
 
 function LandOnTurn(props: {turnKey: string}): JSX.Element {
   const viewport = useThreadViewport()
   onMount(() => {
     if (viewport.landOn(props.turnKey)) return
-    log.warn({action: 'go-to', message: 'the chat could not land on the spot', turnKey: props.turnKey})
+    log.warn({action: 'go-to', message: 'the chat could not land on the target', turnKey: props.turnKey})
   })
   return <></>
 }
@@ -538,14 +538,18 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const PaneBody = (): JSX.Element => {
     const thread = useThread()
     const lastTurn = () => thread.turns.at(-1)?.turn()
-    const spotMessageId = useParams({strict: false, select: (params) => params.messageId})
-    const spotTurnKey = createMemo(() => {
-      const messageId = spotMessageId()
+    const goToTarget = useParams({
+      strict: false,
+      select: (params) =>
+        params.messageId === undefined ? undefined : {messageId: params.messageId, toolCallId: params.toolCallId},
+    })
+    const targetTurnKey = createMemo(() => {
+      const messageId = goToTarget()?.messageId
       if (messageId === undefined) return undefined
       return thread.turns.find((item) => item.turn().messages.some((message) => message.id === messageId))?.key
     })
-    const seekingSpot = () => spotMessageId() !== undefined && spotTurnKey() === undefined
-    const spotMissing = () => seekingSpot() && !chat.isHydrating() && !chat.loadFailed() && !chat.hasOlderMessages()
+    const seekingTarget = () => goToTarget() !== undefined && targetTurnKey() === undefined
+    const targetMissing = () => seekingTarget() && !chat.isHydrating() && !chat.loadFailed() && !chat.hasOlderMessages()
     const asks = createMemo(() => chat.pendingApprovals(), [], {equals: sameEntries})
     createEffect<number>((previous) => {
       const waiting = asks().length
@@ -614,7 +618,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     when={!chat.isHydrating()}
                     fallback={<ConversationLoading reopened={props.opened.reopened} sessionId={sessionId} />}
                   >
-                    <OlderMessages sessionId={sessionId} chat={chat} seeking={seekingSpot()} />
+                    <OlderMessages sessionId={sessionId} chat={chat} seeking={seekingTarget()} />
                     <Show when={!chat.loadFailed()}>
                       <Thread.Welcome>
                         <EmptyState onStarter={sendFromButton} />
@@ -631,8 +635,9 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                       grouping={grouping()}
                       groupEntries={toolGroups.entries}
                       refreshDisabled={!messaging.resendAllowed()}
+                      target={goToTarget()}
                     />
-                    <Show when={spotTurnKey()} keyed>
+                    <Show when={targetTurnKey()} keyed>
                       {(turnKey) => <LandOnTurn turnKey={turnKey} />}
                     </Show>
                     <Show when={lastTurnStopped()}>
@@ -683,8 +688,8 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                   </div>
                 </div>
                 <QueueStrip queue={chat.queue()} />
-                <Show when={spotMissing()}>
-                  <StandingNotice tone="warn" message={SPOT_MISSING} />
+                <Show when={targetMissing()}>
+                  <StandingNotice tone="warn" message={TARGET_MISSING} />
                 </Show>
                 <DraftUnsavedNotice sessionId={sessionId} retry={draftStorage.retry} keptHere={draftStorage.keptHere} />
                 <Suspense>
