@@ -67,7 +67,8 @@ Rules that hold the layout:
   module-level `let`, no module-level engine, connection, store, queue or registry, no `globalThis` writes
   (`conciv/no-module-state`). State is created by its owner and passed in: an id maker made once at engine start
   (`Identifier.makeMaker()`), caches owned by the component that reads them. A constant lookup is an array or object
-  literal.
+  literal. The one exception is the input modality tracking in `ui-kit-system/src/agent/modality.ts`, ui-sdk's
+  per-page state installed once per document, disabled per declaration line.
 - No code exists for tests. A test reaches the product through what a user or host has (the rpc, the plugin API, the
   config); a test-only option, export or branch in product code is refused.
 
