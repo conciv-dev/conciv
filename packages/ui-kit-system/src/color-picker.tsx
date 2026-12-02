@@ -2,7 +2,6 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import * as colorPicker from '@zag-js/color-picker'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
@@ -93,7 +92,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
     },
     agent: {actions: ['setValue']},
   })
-  const api = createMemo(() => colorPicker.connect(service, normalizeProps))
+  const api = createMemo(() => colorPicker.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={api} class={`${ROOT}  ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>

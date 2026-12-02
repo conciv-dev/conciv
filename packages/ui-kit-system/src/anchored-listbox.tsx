@@ -7,7 +7,6 @@ import {
   type ListCollection,
 } from '@ark-ui/solid/listbox'
 import * as zagListbox from '@zag-js/listbox'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {
   LIST_PANEL_GROUP_LABEL,
@@ -64,7 +63,7 @@ function Root(props: {
     },
     agent: {actions: ['setValue', 'clearValue', 'selectAll'], closed: true},
   })
-  const listbox = createMemo(() => zagListbox.connect(service, normalizeProps))
+  const listbox = createMemo(() => zagListbox.connect(service, service.normalize))
 
   const activeOptionId = (): string | undefined => {
     const value = listbox().highlightedValue

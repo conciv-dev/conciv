@@ -7,7 +7,6 @@ import {
   type SelectValueChangeDetails,
 } from '@ark-ui/solid/select'
 import * as select from '@zag-js/select'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -40,7 +39,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
     props: machineProps,
     agent: {actions: ['setOpen', 'setValue', 'clearValue'], closed: true},
   })
-  const api = createMemo(() => select.connect(service, normalizeProps))
+  const api = createMemo(() => select.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

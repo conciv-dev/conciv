@@ -8,7 +8,8 @@ import {
   splitProps,
   untrack,
 } from 'solid-js'
-import {mergeProps, normalizeProps, useMachine as useZagMachine} from '@zag-js/solid'
+import {mergeProps, normalizeProps, useMachine as useZagMachine, type PropTypes} from '@zag-js/solid'
+import {createNormalizer} from '@zag-js/types'
 import type {AnatomyPart} from '@zag-js/anatomy'
 import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
@@ -25,7 +26,7 @@ import {
   type HeldEffect,
   type HeldEvent,
 } from './held-machine.js'
-import {resolveSource, type ChangeSource} from './modality.js'
+import type {ChangeSource} from './modality.js'
 import {readReason} from './reasons.js'
 import type {AgentInstance, Part} from './registry-machine.js'
 
@@ -96,6 +97,10 @@ type StampedEvent = EventFields & {readonly previousEvent?: EventFields | undefi
 
 type ZagDetails = {readonly [key: string]: unknown}
 
+type Handling = {event: Event | undefined; outside: Event | undefined}
+
+type RecordingService<Schema extends MachineSchema> = Service<Schema> & {normalize: typeof normalizeProps}
+
 const defaultControlled: readonly string[] = ['open', 'value', 'checked']
 
 const fieldFlags: readonly FieldFlag[] = ['disabled', 'readOnly', 'invalid', 'required']
@@ -138,6 +143,58 @@ const changeName = (key: string): CallbackName => `on${capitalize(key)}Change`
 
 function readStamp(event: StampedEvent): AgentCall | undefined {
   return (event.previousEvent ?? event).agentCall
+}
+
+const isEvent = (value: unknown): value is Event =>
+  typeof value === 'object' && value !== null && 'isTrusted' in value && 'type' in value
+
+function readDomEvent(event: StampedEvent): Event | undefined {
+  const own = event.domEvent
+  const previous = event.previousEvent?.domEvent
+  return isEvent(own) ? own : isEvent(previous) ? previous : undefined
+}
+
+const outsideCallbacks: readonly CallbackName[] = ['onEscapeKeyDown', 'onInteractOutside']
+
+const dismissals: readonly string[] = ['LAYER.ESCAPE', 'LAYER.INTERACT_OUTSIDE', 'INTERACT_OUTSIDE']
+
+const isDismissal = (event: StampedEvent) =>
+  event.src === 'interact-outside' || (typeof event.type === 'string' && dismissals.includes(event.type))
+
+function outsideEvent(event: Event) {
+  const detail = 'detail' in event ? event.detail : undefined
+  return typeof detail === 'object' && detail !== null && 'originalEvent' in detail && isEvent(detail.originalEvent)
+    ? detail.originalEvent
+    : event
+}
+
+type NormalizerProps = Parameters<Parameters<typeof createNormalizer>[0]>[0]
+
+const isHandler = (key: string, value: unknown): value is (event: Event) => unknown =>
+  /^on[A-Z]/.test(key) && typeof value === 'function'
+
+function recordEvents(props: NormalizerProps, handling: Handling): NormalizerProps {
+  return Object.fromEntries(
+    Object.entries(props).map(([key, value]: [string, unknown]) => {
+      if (!isHandler(key, value)) {
+        return [key, value]
+      }
+      const recorded = (event: Event) => {
+        const outer = handling.event
+        handling.event = event
+        try {
+          return value(event)
+        } finally {
+          handling.event = outer
+        }
+      }
+      return [key, recorded]
+    }),
+  )
+}
+
+function recordingNormalizer(handling: Handling): typeof normalizeProps {
+  return createNormalizer<PropTypes>((props) => normalizeProps.element(recordEvents(props, handling)))
 }
 
 function withoutFocus<EventParams extends {event: StampedEvent}, Result>(implementations: {
@@ -216,7 +273,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   machine: AgentPackage<Schema, Api>
   props: AgentProps<Schema['props']>
   agent?: AgentKey<Api>
-}): Service<Schema> {
+}): RecordingService<Schema> {
   const name = readName(zag.anatomy)
   const wiring = fieldWiring[name]
   const machine = withFocusSkipped(zag.machine)
@@ -266,6 +323,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
   const lastChange = new Map<string, ZagDetails>()
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
+  const handling: Handling = {event: undefined, outside: undefined}
+  const normalize = recordingNormalizer(handling)
 
   function dispatch(event: HeldEvent, zagDetails: ZagDetails = {}) {
     const {state, effects} = transitionHeld(untrack(held), event)
@@ -311,14 +370,20 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   function readCause() {
     const event = service.event.current()
     const stamp = readStamp(event)
-    const sourceOf = context?.sourceOf
-    const input = context?.inputEvent()
-    const reason = stamp?.reason ?? readReason({name, event, inputEvent: input})
-    const source = resolveSource({
-      reason,
-      eventSource: sourceOf && input ? () => sourceOf(input) : undefined,
-      cause: stamp ? 'agent' : undefined,
-    })
+    const dismissal = isDismissal(event)
+    const escaped = dismissal && event.focusVisible === true
+    const outside = dismissal ? handling.outside : undefined
+    if (dismissal) {
+      handling.outside = undefined
+    }
+    const domEvent = readDomEvent(event) ?? (escaped ? undefined : outside)
+    const reason = stamp?.reason ?? (escaped ? 'escape-key' : readReason({name, event, domEvent}))
+    const modality = context?.modality
+    const source: ChangeSource = stamp
+      ? 'agent'
+      : escaped
+        ? (modality?.resolveSource(reason, () => 'keyboard') ?? 'keyboard')
+        : (modality?.changeSource(reason, domEvent) ?? 'programmatic')
     if (stamp && stamp.callId !== zagCommitted.callId) {
       zagCommitted.callId = stamp.callId
       zagCommitted.keys.clear()
@@ -397,6 +462,16 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     return {...(ids ? {ids} : {}), ...flags}
   }
 
+  const noteOutside = (event: Event) => {
+    handling.outside = outsideEvent(event)
+  }
+  const outsideRecorders: Record<CallbackName, ((event: Event) => void) | undefined> = {}
+  for (const recorder of outsideCallbacks) {
+    if (has(recorder)) {
+      outsideRecorders[recorder] = noteOutside
+    }
+  }
+
   const fieldProps = createMemo(() => (wiring?.from === 'fieldset' ? fieldsetProps() : fieldContextProps()))
 
   const ownProps = createMemo(() => {
@@ -409,22 +484,31 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     if (commitName !== undefined) {
       handlers[commitName] = committing
     }
-    return {...values, ...handlers, id, dir: locale().dir, getRootNode: environment().getRootNode}
+    return {
+      ...values,
+      ...handlers,
+      ...outsideRecorders,
+      id,
+      dir: locale().dir,
+      getRootNode: environment().getRootNode,
+    }
   })
 
   const service = useZagMachine(machine, () => mergeProps(fieldProps, machineView, ownProps))
 
   const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
 
-  function stampedService(stamp: () => AgentCall | undefined): Service<Schema> {
+  function stampedService(stamp: () => AgentCall | undefined): RecordingService<Schema> {
     return {
       getStatus: service.getStatus,
       state: service.state,
       context: service.context,
       send: (event) => {
         const agentCall = stamp()
-        service.send(agentCall ? {...event, agentCall} : event)
+        const domEvent = handling.event
+        service.send({...event, ...(agentCall ? {agentCall} : {}), ...(domEvent ? {domEvent} : {})})
       },
+      normalize,
       prop: service.prop,
       get scope() {
         return service.scope
@@ -439,7 +523,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   const windowService = stampedService(() => (agentWindow.open ? {callId: agentWindow.callId} : undefined))
 
-  const api = createMemo(() => zag.connect(windowService, normalizeProps))
+  const api = createMemo(() => zag.connect(windowService, normalize))
 
   const started = new Map(Object.entries(untrack(api)))
   if (keys.some((key) => selectHeldValue(untrack(held), key) === undefined)) {

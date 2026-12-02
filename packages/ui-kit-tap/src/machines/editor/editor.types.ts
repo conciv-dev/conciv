@@ -16,7 +16,7 @@ interface EditorProps {
   getEditor?: (() => Editor | undefined) | undefined
 }
 
-type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string}
+type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string; domEvent?: Event}
 
 interface EditorSchema {
   props: EditorProps
@@ -36,7 +36,7 @@ interface EditorApi {
   filled: boolean
   setValue: (value: string) => void
   clear: () => void
-  typed: (value: string) => void
+  typed: (value: string, event?: Event) => void
   getRootProps: () => Record<string, string>
 }
 

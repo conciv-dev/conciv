@@ -120,7 +120,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test('the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, and every key the person types into a field reports as the keyboard', async () => {
+  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -261,7 +261,36 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('ship it')
     const typedSources = typing.changes.filter((change) => change.key === 'value').map((change) => change.source)
     expect(typedSources).toContain('keyboard')
-    expect(typedSources).not.toContain('programmatic')
+    expect(typedSources.filter((source) => source !== 'keyboard')).toEqual([])
+    await userEvent.tripleClick(page.getByRole('textbox', {name: 'Note'}))
+    await userEvent.cut()
+    await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('')
+    await userEvent.paste()
+    await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('ship it')
+    const clipboardSources = typing.changes
+      .filter((change) => change.key === 'value')
+      .map((change) => change.source)
+      .slice(typedSources.length)
+    expect(clipboardSources).toEqual(['mouse', 'mouse'])
     typing.unmount()
+
+    const keyed = mountWithRegistry(() => <Region />)
+    await userEvent.click(region())
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(keyed.changes.filter((change) => change.key === 'value').map((change) => change.source)).toEqual([
+      'keyboard',
+    ])
+    keyed.unmount()
+
+    const escaped = mountWithRegistry(() => <Region />)
+    await userEvent.click(region())
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(escaped.changes.at(-1)).toEqual(
+      expect.objectContaining({key: 'open', value: false, reason: 'escape-key', source: 'keyboard'}),
+    )
+    escaped.unmount()
   })
 })

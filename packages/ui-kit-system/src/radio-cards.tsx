@@ -2,7 +2,6 @@ import {createMemo, createUniqueId, For, mergeProps, Show, splitProps, type JSX}
 import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
 import {useFieldsetContext, type UseFieldsetContext} from '@ark-ui/solid/fieldset'
 import * as radioGroup from '@zag-js/radio-group'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -36,7 +35,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   }
   const machineProps = mergeProps(fromFieldset, machine)
   const service = useMachine({machine: radioGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
-  const api = createMemo(() => radioGroup.connect(service, normalizeProps))
+  const api = createMemo(() => radioGroup.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

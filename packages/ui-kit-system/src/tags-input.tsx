@@ -2,7 +2,6 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
 import * as tagsInput from '@zag-js/tags-input'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
@@ -72,7 +71,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'addValue', 'clearValue']},
   })
-  const api = createMemo(() => tagsInput.connect(service, normalizeProps))
+  const api = createMemo(() => tagsInput.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>

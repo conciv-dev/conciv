@@ -5,7 +5,6 @@ import {NumberInput as Ark} from '@ark-ui/solid/number-input'
 import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
@@ -105,7 +104,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'increment', 'decrement']},
   })
-  const numberInputApi = createMemo(() => numberInput.connect(service, normalizeProps))
+  const numberInputApi = createMemo(() => numberInput.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={numberInputApi} class={`${ROOT}  ${local.class ?? 'w-36'}`}>
       <Ark.Control class={CONTROL}>
