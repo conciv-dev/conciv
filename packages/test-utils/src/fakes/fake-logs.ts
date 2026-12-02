@@ -1,3 +1,4 @@
+import {Environment} from '@marcbachmann/cel-js'
 import type {LogLevel} from '@conciv/types/config-types'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
@@ -32,24 +33,18 @@ type LogEvent = {
   createdAt: string
 }
 
-type Filter = {
-  field: string
-  op: '=' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'like' | 'startsWith' | 'exists'
-  value?: string | number | boolean | (string | number)[] | undefined
-}
-
 type Query = {
   since?: string | undefined
   until?: string | undefined
   text?: string | undefined
-  filters?: readonly Filter[] | undefined
+  where?: string | undefined
   limit: number
 }
 
 type AttributesQuery = {
   since?: string | undefined
   until?: string | undefined
-  filters?: readonly Filter[] | undefined
+  where?: string | undefined
   key?: string | undefined
   limit: number
 }
@@ -120,29 +115,23 @@ function compare(left: unknown, right: unknown): number {
   return String(left).localeCompare(String(right))
 }
 
-const ORDERS = {
-  '=': (order: number) => order === 0,
-  in: (order: number) => order === 0,
-  '!=': (order: number) => order !== 0,
-  '<': (order: number) => order < 0,
-  '<=': (order: number) => order <= 0,
-  '>': (order: number) => order > 0,
-  '>=': (order: number) => order >= 0,
+function rowContext(row: LogEvent): Record<string, unknown> {
+  const data: unknown = row.data === null ? {} : JSON.parse(row.data)
+  const fields = typeof data === 'object' && data !== null ? data : {}
+  return {...fields, ...row, data: fields}
 }
 
-function passes(row: LogEvent, filter: Filter): boolean {
-  const value = readField(row, filter.field) ?? null
-  const wanted = filter.value
-  if (filter.op === 'exists') return value !== null
-  if (Array.isArray(wanted)) return wanted.some((item) => item === value)
-  if (value === null || wanted === undefined) return false
-  if (filter.op === 'like') return String(value).includes(String(wanted).replaceAll('%', ''))
-  if (filter.op === 'startsWith') return String(value).startsWith(String(wanted))
-  return ORDERS[filter.op](compare(value, wanted))
+function holds(environment: Environment, row: LogEvent, where: string | undefined): boolean {
+  if (where === undefined || where.trim().length === 0) return true
+  try {
+    return environment.parse(where)(rowContext(row)) === true
+  } catch {
+    return false
+  }
 }
 
-function matches(row: LogEvent, query: Query): boolean {
-  return inRange(row, query) && hasText(row, query.text) && (query.filters ?? []).every((filter) => passes(row, filter))
+function matches(environment: Environment, row: LogEvent, query: Query): boolean {
+  return inRange(row, query) && hasText(row, query.text) && holds(environment, row, query.where)
 }
 
 const ATTRIBUTE_COLUMNS = [
@@ -183,8 +172,8 @@ function topCounts<Value>(values: readonly Value[], limit: number): {value: Valu
     .slice(0, limit)
 }
 
-function attributes(rows: readonly LogEvent[], query: AttributesQuery) {
-  const found = rows.filter((row) => matches(row, {...query, text: undefined}))
+function attributes(environment: Environment, rows: readonly LogEvent[], query: AttributesQuery) {
+  const found = rows.filter((row) => matches(environment, row, {...query, text: undefined}))
   if (query.key === undefined) {
     const keys = topCounts(found.flatMap(presentKeys), query.limit)
     return {keys: keys.map(({value, count}) => ({key: value, count})), values: []}
@@ -212,6 +201,7 @@ export function createLogs() {
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
   const rows: LogEvent[] = []
+  const environment = new Environment({unlistedVariablesAreDyn: true, homogeneousAggregateLiterals: false})
   return {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
@@ -233,13 +223,13 @@ export function createLogs() {
     query: (input: Query) => ({
       level: levels.engine,
       events: rows
-        .filter((row) => matches(row, input))
+        .filter((row) => matches(environment, row, input))
         .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
         .slice(0, input.limit),
       groups: [],
       next: null,
     }),
-    attributes: (input: AttributesQuery) => attributes(rows, input),
+    attributes: (input: AttributesQuery) => attributes(environment, rows, input),
     tail: async function* (input: TailQuery, call: Call) {
       for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield row
     },

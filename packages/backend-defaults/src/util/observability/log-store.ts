@@ -1,4 +1,5 @@
-import {getTableColumns, lt, sql} from 'drizzle-orm'
+import type {Environment} from '@marcbachmann/cel-js'
+import {getTableColumns, lt, sql, type SQL} from 'drizzle-orm'
 import {Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
@@ -21,6 +22,7 @@ import {
   readAttributeValues,
   readGroup,
 } from './log-query.js'
+import {compileWhere, makeWhereEnvironment} from './log-where.js'
 
 export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
 
@@ -36,7 +38,7 @@ export interface Interface {
   readonly drain: (event: WideEvent) => void
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQueryInput) => Effect.Effect<LogsQueryResult, EvlogError>
-  readonly attributes: (input: LogsAttributesInput) => Effect.Effect<LogsAttributesOutput>
+  readonly attributes: (input: LogsAttributesInput) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly tail: Stream.Stream<LogRow>
   readonly cleanup: Effect.Effect<CleanupResult>
   readonly flush: Effect.Effect<void>
@@ -147,9 +149,17 @@ function readCursor(input: LogsQueryInput) {
   return Effect.succeed(cursor)
 }
 
-function readRows(db: ConcivDb, input: LogsQueryInput) {
+function readWhere(environment: Environment, where: string | undefined) {
+  if (where === undefined || where.trim().length === 0) return Effect.succeed(undefined)
+  const compiled = compileWhere(environment, where)
+  if (Result.isSuccess(compiled)) return Effect.succeed<SQL | undefined>(compiled.success)
+  const {detail, fix, position, end} = compiled.failure
+  return Effect.fail(engineErrors.LOGS_WHERE({detail, position, fix, internal: {where: {position, end}}}))
+}
+
+function readRows(db: ConcivDb, input: LogsQueryInput, where: SQL | undefined) {
   return Effect.gen(function* () {
-    const query = rawQuery(input, yield* readCursor(input))
+    const query = rawQuery(input, where, yield* readCursor(input))
     const found = yield* db
       .select({...storedColumns, sortValue: sql<unknown>`${query.sort}`})
       .from(logEvents)
@@ -168,20 +178,20 @@ function readRows(db: ConcivDb, input: LogsQueryInput) {
   })
 }
 
-function readGroups(db: ConcivDb, input: LogsQueryInput) {
-  return db.all(groupedSql(input)).pipe(
+function readGroups(db: ConcivDb, input: LogsQueryInput, where: SQL | undefined) {
+  return db.all(groupedSql(input, where)).pipe(
     Effect.orDie,
     Effect.map((rows) => ({events: [], groups: rows.map((row) => readGroup(row, input)), next: null})),
   )
 }
 
-function readAttributes(db: ConcivDb, input: LogsAttributesInput) {
+function readAttributes(db: ConcivDb, input: LogsAttributesInput, where: SQL | undefined) {
   if (input.key === undefined)
-    return db.all(attributeKeysSql(input)).pipe(
+    return db.all(attributeKeysSql(input, where)).pipe(
       Effect.orDie,
       Effect.map((rows) => ({keys: readAttributeKeys(rows), values: []})),
     )
-  return db.all(attributeValuesSql(input, input.key)).pipe(
+  return db.all(attributeValuesSql(input, where, input.key)).pipe(
     Effect.orDie,
     Effect.map((rows) => ({keys: [], values: readAttributeValues(rows)})),
   )
@@ -196,6 +206,7 @@ export function layer(retention: Retention) {
       const ready = yield* Deferred.make<ConcivDb>()
       const inserted = yield* PubSub.unbounded<LogRow>()
       const counts = {dropped: 0}
+      const environment = makeWhereEnvironment()
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)
 
@@ -262,15 +273,17 @@ export function layer(retention: Retention) {
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: (input) =>
           Effect.gen(function* () {
+            const where = yield* readWhere(environment, input.where)
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
-            return yield* isGrouped(input) ? readGroups(db, input) : readRows(db, input)
+            return yield* isGrouped(input) ? readGroups(db, input, where) : readRows(db, input, where)
           }).pipe(Effect.withTracerEnabled(false)),
         attributes: (input) =>
           Effect.gen(function* () {
+            const where = yield* readWhere(environment, input.where)
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
-            return yield* readAttributes(db, input)
+            return yield* readAttributes(db, input, where)
           }).pipe(Effect.withTracerEnabled(false)),
         tail: Stream.fromPubSub(inserted),
         cleanup,

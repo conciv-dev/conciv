@@ -12,6 +12,7 @@ import {
   expectOneCompletedRun,
   expectOneTurnTrace,
   expectOnlyNotableSpansAtInfo,
+  expectTurnSpanPaths,
   quickRpcLines,
   readNestedCallId,
   readStoredSpans,
@@ -211,7 +212,7 @@ describe('engine spans', () => {
 })
 
 describe('spans and runs in the stored logs', () => {
-  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, a client row with no message is named by its kind and name, only the turn, model call, tool call, failed and slow spans are stored at info while every other span and quick rpc line waits for debug, and no logs rpc line is stored', async ({
+  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, groups them by their ancestor path in SQL even when the where keeps only a leaf, storing them adds no span of its own, a client row with no message is named by its kind and name, only the turn, model call, tool call, failed and slow spans are stored at info while every other span and quick rpc line waits for debug, and no logs rpc line is stored', async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/desk']})
@@ -229,6 +230,7 @@ describe('spans and runs in the stored logs', () => {
     expectOneTurnTrace(spans, nestedCallId)
     await expectOnlyNotableSpansAtInfo(rpc, spans)
     await expectOneCompletedRun(rpc, engine.session.id)
+    await expectTurnSpanPaths(rpc)
 
     const before = await countStoredSpans(rpc)
     await rpc.logs.write({
@@ -240,7 +242,7 @@ describe('spans and runs in the stored logs', () => {
       })),
     })
     expect(await countStoredSpans(rpc)).toBe(before)
-    const written = await rpc.logs.query({filters: [{field: 'service', op: '=', value: 'spans-flat'}], limit: 50})
+    const written = await rpc.logs.query({where: 'service == "spans-flat"', limit: 50})
     expect(new Set(written.events.map((event) => event.message))).toEqual(new Set(['vital LCP']))
 
     await rpc.logs.setLevel({level: 'debug', scope: 'all'})

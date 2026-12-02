@@ -52,7 +52,7 @@ describe('start', () => {
       (
         await after.logs.query({
           text: 'watcher started',
-          filters: [{field: 'source', op: '=', value: 'engine'}],
+          where: 'source == "engine"',
           limit: 10,
         })
       ).events,

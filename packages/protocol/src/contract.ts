@@ -391,7 +391,7 @@ const PtyOutputItemSchema = z.union([
 const PTY_WRITE_MAX = 1024 * 1024
 
 export type {
-  LogFilter,
+  LogGroupKey,
   LogGroup,
   LogsAttributesInput,
   LogsAttributesOutput,
@@ -587,8 +587,8 @@ export const contract = {
     level: oc.output(asyncIteratorObject(LogLevels)),
     setLevel: oc.input(SetLogLevelInput).output(LogLevels),
     write: oc.input(LogsWriteInput).output(Ok),
-    query: oc.input(LogsQueryInput).output(LogsQueryOutput),
-    attributes: oc.input(LogsAttributesInput).output(LogsAttributesOutput),
+    query: oc.errors(engineContractErrors('LOGS_WHERE')).input(LogsQueryInput).output(LogsQueryOutput),
+    attributes: oc.errors(engineContractErrors('LOGS_WHERE')).input(LogsAttributesInput).output(LogsAttributesOutput),
     tail: oc.input(LogsTailInput).output(asyncIteratorObject(LogEvent)),
     cleanup: oc.output(LogsCleanupOutput),
   },

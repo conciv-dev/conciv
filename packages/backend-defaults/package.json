@@ -78,6 +78,7 @@
     "@effect/sql-sqlite-node": "catalog:",
     "@ff-labs/fff-node": "catalog:",
     "@lydell/node-pty": "catalog:",
+    "@marcbachmann/cel-js": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/api-logs": "catalog:",
     "@opentelemetry/context-async-hooks": "catalog:",

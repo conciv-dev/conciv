@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
-import type {LogFilter, LogsQueryInput as StoreQueryInput} from '@conciv/protocol'
+import type {LogsQueryInput as StoreQueryInput} from '@conciv/protocol'
 import type {ConcivServerTool, ConcivToolContext} from './types.js'
 
 export const SET_LOG_LEVEL = 'set_log_level'
@@ -35,30 +35,21 @@ export const LOGS_QUERY = 'logs_query'
 const LogsQueryInput = z.object({
   since: z.string().max(64).optional().describe('ISO time; only events at or after it'),
   until: z.string().max(64).optional().describe('ISO time; only events at or before it'),
-  level: z
-    .array(z.enum(['error', 'warn', 'info', 'debug', 'trace', 'fatal']))
-    .max(6)
+  where: z
+    .string()
+    .max(4096)
     .optional()
-    .describe('only these levels'),
-  source: z.enum(['engine', 'client']).optional().describe('engine logs or the widget (client) logs'),
+    .describe(
+      'a CEL condition over the columns (level, source, sessionId, message, path, status, durationMs, plugin, kind, traceId, ...) and data paths (data.name or name), e.g. level in ["error", "fatal"] && source == "client"; it runs as SQL, so only comparisons, &&, ||, !, in [...], startsWith, endsWith, contains and has() work',
+    ),
   text: z.string().max(1024).optional().describe('matches the message and the other fields'),
-  sessionId: z.string().max(256).optional().describe('only the events of this session'),
   limit: z.number().int().min(1).max(2000).default(200),
 })
 
 export type LogsQueryInput = z.infer<typeof LogsQueryInput>
 
 export function toolLogsQuery(input: LogsQueryInput): StoreQueryInput {
-  const filters: LogFilter[] = [
-    ...(input.level === undefined || input.level.length === 0
-      ? []
-      : [{field: 'level', op: 'in', value: input.level} satisfies LogFilter]),
-    ...(input.source === undefined ? [] : [{field: 'source', op: '=', value: input.source} satisfies LogFilter]),
-    ...(input.sessionId === undefined
-      ? []
-      : [{field: 'sessionId', op: '=', value: input.sessionId} satisfies LogFilter]),
-  ]
-  return {since: input.since, until: input.until, text: input.text, filters, limit: input.limit}
+  return {since: input.since, until: input.until, text: input.text, where: input.where, limit: input.limit}
 }
 
 export function logsQueryTool(ctx: ConcivToolContext): ConcivServerTool {

@@ -37,15 +37,11 @@ const TURN_MODEL_AND_TOOL_SPANS = [
 ]
 
 export const quickRpcLines: LogsQueryInput = {
-  filters: [
-    {field: 'message', op: 'startsWith', value: 'rpc '},
-    {field: 'level', op: 'in', value: ['info', 'debug']},
-    {field: 'durationMs', op: '<', value: 1000},
-  ],
+  where: 'message.startsWith("rpc ") && level in ["info", "debug"] && durationMs < 1000',
   limit: 2000,
 }
 
-const spanRows: LogsQueryInput = {filters: [{field: 'kind', op: '=', value: 'span'}], limit: 2000}
+const spanRows: LogsQueryInput = {where: 'kind == "span"', limit: 2000}
 
 function readData<Schema extends z.ZodType>(schema: Schema, rows: readonly {data: string | null}[]) {
   return rows.map((row) => schema.parse(JSON.parse(row.data ?? '{}')))
@@ -56,7 +52,7 @@ export async function readStoredSpans(rpc: Rpc): Promise<StoredSpan[]> {
 }
 
 export async function countStoredSpans(rpc: Rpc) {
-  const counted = await rpc.logs.query({filters: spanRows.filters, measures: [{fn: 'count'}]})
+  const counted = await rpc.logs.query({where: spanRows.where, measures: [{fn: 'count'}]})
   return counted.groups[0]?.values[0]
 }
 
@@ -124,7 +120,7 @@ export async function expectOnlyNotableSpansAtInfo(rpc: Rpc, spans: readonly Sto
 }
 
 export async function expectOneCompletedRun(rpc: Rpc, sessionId: string) {
-  const runs = await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'run'}]})
+  const runs = await rpc.logs.query({where: 'kind == "run"'})
   expect(runs.events).toHaveLength(1)
   const [row] = runs.events
   expect(row).toEqual(expect.objectContaining({sessionId, durationMs: expect.any(Number)}))
@@ -132,4 +128,35 @@ export async function expectOneCompletedRun(rpc: Rpc, sessionId: string) {
   const [run] = readData(StoredRunSchema, runs.events)
   expect(run).toEqual(expect.objectContaining({messageId: `${run?.runId}-user`, outcome: 'completed'}))
   expect(row?.message).toBe(`completed run ${run?.name}`)
+}
+
+const TOOL_PATH = ['ChatServer.turn', 'CodeModeJob.execute', 'CodeMode.execute', 'CodeMode.toolCall', 'Tool.execute']
+
+export async function expectTurnSpanPaths(rpc: Rpc) {
+  const [turn] = (await rpc.logs.query({where: 'kind == "span" && name == "ChatServer.turn"'})).events
+  const measures = [{fn: 'count'}, {fn: 'sum', field: 'durationMs'}, {fn: 'p95', field: 'durationMs'}] as const
+  const paths = await rpc.logs.query({where: 'kind == "span"', groupBy: [{path: 'span'}], measures: [...measures]})
+  expect(paths.events).toEqual([])
+  expect(paths.groups).toEqual(
+    expect.arrayContaining([
+      {
+        keys: {},
+        bucket: null,
+        path: ['ChatServer.turn'],
+        values: [1, turn?.durationMs, turn?.durationMs],
+        other: false,
+      },
+      expect.objectContaining({
+        path: ['ChatServer.turn', 'chat engine', 'chat engine #0'],
+        values: [1, expect.any(Number), expect.any(Number)],
+      }),
+      expect.objectContaining({path: TOOL_PATH, values: [1, expect.any(Number), expect.any(Number)]}),
+    ]),
+  )
+  const toolOnly = await rpc.logs.query({
+    where: 'kind == "span" && name == "Tool.execute"',
+    groupBy: [{path: 'span'}],
+    measures: [{fn: 'count'}],
+  })
+  expect(toolOnly.groups).toEqual([{keys: {}, bucket: null, path: TOOL_PATH, values: [1], other: false}])
 }

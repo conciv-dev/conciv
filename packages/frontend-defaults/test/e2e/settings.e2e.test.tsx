@@ -76,8 +76,8 @@ describe('settings for this project and for all projects', () => {
     log.info({kind: 'request', name: dependency})
     await expect
       .poll(async () =>
-        (await otherClient.logs.query({filters: [{field: 'kind', op: '=', value: 'request'}], limit: 10})).events.map(
-          (event) => JSON.parse(event.data ?? '{}'),
+        (await otherClient.logs.query({where: 'kind == "request"', limit: 10})).events.map((event) =>
+          JSON.parse(event.data ?? '{}'),
         ),
       )
       .toEqual([expect.objectContaining({kind: 'request', name: dependency})])

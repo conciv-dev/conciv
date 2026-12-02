@@ -51,7 +51,7 @@ describe('the page plugin in the widget', () => {
 
   async function pageRecords(engine: Awaited<ReturnType<typeof openPage>>, text: string) {
     const {events} = await widgetClient(engine).logs.query({
-      filters: [{field: 'source', op: '=', value: 'client'}],
+      where: 'source == "client"',
       text,
       limit: 20,
     })

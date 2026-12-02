@@ -4,7 +4,7 @@ import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it('conciv logs with --grep, --level and --since prints the level and the matching events, newest first', async ({
+  it('conciv logs with --grep, --level and --since, or a CEL --where, prints the level and the matching events, newest first', async ({
     createEngine,
   }) => {
     const service = 'cli-logs-journey'
@@ -16,6 +16,18 @@ describe('reading the stored logs from the terminal', () => {
         {level: 'error', timestamp: since, service, fields: {message: 'needle broke the build'}},
         {level: 'info', timestamp: since, service, fields: {message: 'needle was fine'}},
         {level: 'error', timestamp: since, service, fields: {message: 'haystack broke'}},
+        {
+          level: 'warn',
+          timestamp: since,
+          service,
+          fields: {message: 'slow server call', plugin: 'tanstack', durationMs: 900},
+        },
+        {
+          level: 'warn',
+          timestamp: since,
+          service,
+          fields: {message: 'quick server call', plugin: 'tanstack', durationMs: 20},
+        },
       ],
     })
 
@@ -28,6 +40,14 @@ describe('reading the stored logs from the terminal', () => {
         level: 'info',
         events: [expect.objectContaining({level: 'error', service, message: 'needle broke the build'})],
       },
+    })
+
+    const slow = await cli(['logs', '--where', 'plugin == "tanstack" && durationMs > 500', '--since', since], {engine})
+
+    expect(slow.exitCode).toBe(0)
+    expect(JSON.parse(slow.stdout)).toEqual({
+      ok: true,
+      data: {level: 'info', events: [expect.objectContaining({level: 'warn', service, message: 'slow server call'})]},
     })
   })
 })
