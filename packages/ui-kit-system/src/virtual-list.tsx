@@ -1,6 +1,12 @@
 import {Show, createMemo, onMount, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {createVirtualizer, type VirtualItem} from '@tanstack/solid-virtual'
+import {
+  createVirtualizer,
+  observeElementRect,
+  type Rect,
+  type VirtualItem,
+  type Virtualizer,
+} from '@tanstack/solid-virtual'
 
 export type VirtualListProps<Row> = {
   rows: readonly Row[]
@@ -17,6 +23,25 @@ export type VirtualListProps<Row> = {
 
 const OVERSCAN = 6
 
+function observeViewport<Scroller extends Element>(
+  instance: Virtualizer<Scroller, Element>,
+  report: (rect: Rect) => void,
+): (() => void) | undefined {
+  const stopDeferred = observeElementRect(instance, report)
+  const element = instance.scrollElement
+  const Observer = instance.targetWindow?.ResizeObserver
+  if (element === null || Observer === undefined) return stopDeferred
+  const observer = new Observer(() => {
+    if ((instance.scrollRect?.height ?? 0) > 0) return
+    report({width: element.clientWidth, height: element.clientHeight})
+  })
+  observer.observe(element)
+  return () => {
+    stopDeferred?.()
+    observer.disconnect()
+  }
+}
+
 export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
   let scroller: HTMLDivElement | undefined
   const moreIndex = () => props.rows.length
@@ -32,6 +57,7 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
       }
     },
     getScrollElement: () => scroller ?? null,
+    observeElementRect: observeViewport,
     get estimateSize() {
       const rows = props.rows
       return (index: number) => {

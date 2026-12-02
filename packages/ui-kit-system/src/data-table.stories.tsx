@@ -247,3 +247,28 @@ export const FollowsFocus: Story = {
     await expect(canvas.getByText('Showing POST /api/orders')).toBeVisible()
   },
 }
+
+function HiddenPanel() {
+  const [state, setState] = createStore({shown: false})
+  return (
+    <div class="flex flex-col gap-2 h-90 w-150">
+      <Button variant="outline" size="sm" class="self-start" onClick={() => setState('shown', !state.shown)}>
+        {state.shown ? 'Hide requests' : 'Show requests'}
+      </Button>
+      <div class={state.shown ? 'flex flex-col flex-1 min-h-0' : 'hidden'}>
+        <DataTable label="Requests" rows={REQUESTS} columns={COLUMNS} getRowId={(row) => row.id} />
+      </div>
+    </div>
+  )
+}
+
+export const FirstPaint: Story = {
+  render: () => <HiddenPanel />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.queryByRole('table', {name: 'Requests'})).toBeNull()
+    await userEvent.click(canvas.getByRole('button', {name: 'Show requests'}))
+    const table = await canvas.findByRole('table', {name: 'Requests'})
+    await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users5000 ms'))
+  },
+}
