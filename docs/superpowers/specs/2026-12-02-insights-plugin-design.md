@@ -334,15 +334,8 @@ built by hand in the plugin.
   `set_log_level` tool stays as today: temporary, asks the user first, reset at restart; it never writes the setting.
   The Settings picker shows no page-data warning: the user choosing there is the consent.
 
-- **One evlog redaction for everything stored (Omri, 2026-12-02).** Request rows keep the full URL and evlog's own
-  `redact` cleans every event, engine and widget alike, in every environment (evlog's default is production only):
-  `builtins` = all eleven (`creditCard`, `email`, `ipv4`, `phone`, `jwt`, `bearer`, `iban`, `secrets`, `apiKeys`,
-  `privateKey`, `urlPassword`) plus one `patterns` entry masking the values of query params named `code`, `sig`,
-  `signature`, `key`, `token`, `auth`, `session`, `state`. One shared config object, used by the widget's
-  `initLogger` (`packages/client/src/log/widget-log.ts`) and the engine's evlog layer
-  (`backend-defaults/src/engine/runtime/observability.ts`; the rpc events' `redact: false` goes). Span and run events
-  are emitted through evlog, never written to the store directly, so redaction runs on them before the store sees
-  them. Redaction runs before enrichers, so no enricher adds page data. No hand-written scrubbing.
+- **No redaction work (Omri, 2026-12-02).** conciv is a dev tool: the data stays on the developer's machine and the
+  reader already has the real values. Request rows keep the full URL; redaction stays exactly as it is today.
 
 ## Left to the builder
 

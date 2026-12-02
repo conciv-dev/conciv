@@ -86,8 +86,6 @@ The core PR is done only when every line is true and was checked by the orchestr
       (same output), on the new query.
 - [ ] The log level is a setting in Settings (General), stored in the `conciv` settings namespace as `logLevel`;
       project beats global; the engine applies it at start and on change; `logs.setLevel` and the CLI write it.
-- [ ] One evlog `redact` config (all eleven built-ins plus the query-param pattern) applies to engine and widget events
-      in every environment; a stored span whose attribute holds `?token=abc&page=2` reads `?token=[REDACTED]&page=2`.
 - [ ] Storing spans does not feed itself: with logging on and no run, the span count stays flat.
 - [ ] `median`, `p95`, `p99` are computed with window functions, so they work on the engine's Node floor (22.19).
 - [ ] With no OTLP endpoint, the engine has a tracer, and a run's spans (Effect and OpenTelemetry, chat plane included)
@@ -132,6 +130,7 @@ The core PR is done only when every line is true and was checked by the orchestr
 - No storing the store's own spans or the `logs.*` rpc spans; no SQLite `median()`/`percentile()` calls.
 - No capture from the pop-out or any window other than the host page; no duplicate rows per window.
 - No host stamping of `plugin` and no plugin API change for it.
+- No redaction changes (dev tool; data stays local).
 - No sunburst, no ECharts, no `flame-chart-js`, no Grafana or Pyroscope components.
 - No copying code from `_ref/sentry` (FSL-1.1); ideas only.
 
