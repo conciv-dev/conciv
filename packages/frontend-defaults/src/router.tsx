@@ -7,8 +7,7 @@ import {QueryClient, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
-import {ORPCError, Procedure, call, getRouter, type ContractedRouter} from '@orpc/server'
-import type {WidgetContract, WidgetLink} from '@conciv/protocol/widget'
+import type {WidgetLink} from '@conciv/protocol/widget'
 import {routeTree} from './routeTree.gen'
 import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
@@ -62,16 +61,6 @@ export type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Docu
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
-
-export function widgetLink(router: ContractedRouter<WidgetContract, object>): WidgetLink {
-  return {
-    call: (path, input, options) => {
-      const procedure = getRouter(router, path)
-      if (!(procedure instanceof Procedure)) return Promise.reject(new ORPCError('NOT_FOUND'))
-      return call(procedure, input, {signal: options.signal})
-    },
-  }
-}
 
 export type ConcivRouterContext = {
   rpc: EngineClient

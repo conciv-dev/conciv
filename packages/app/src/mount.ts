@@ -1,5 +1,5 @@
 import {initLogger} from 'evlog'
-import {createORPCClient} from '@orpc/client'
+import {createORPCClient, DynamicLink} from '@orpc/client'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -61,9 +61,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
   let widget = refuse('NOT_MOUNTED')
-  const client = createORPCClient<WidgetClient>({
-    call: async (path, input, options) => (await widget).call(path, input, options),
-  })
+  const client = createORPCClient<WidgetClient>(new DynamicLink(() => widget))
 
   async function mount(el: HTMLElement): Promise<void> {
     if (typeof document === 'undefined') return

@@ -18,8 +18,10 @@ import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup,
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import {implement} from '@orpc/server'
+import {RPCHandler} from '@orpc/server/message-port'
+import {RPCLink} from '@orpc/client/message-port'
 import {widgetContract} from '@conciv/protocol/widget'
-import {widgetLink, type ConcivRouterContext} from '../router.js'
+import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
   useConnected,
@@ -401,26 +403,31 @@ function RootChrome(props: {
     if (opensOnLoad()) showPanel()
     makeEventListener(window, 'resize', reportPanelState)
     const widget = implement(widgetContract)
-    notifyInteractive(
-      widgetLink(
-        widget.router({
-          panel: {
-            open: widget.panel.open.handler(() => {
-              revealDock()
-              showPanel()
-            }),
-            close: widget.panel.close.handler(() => {
-              if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
-            }),
-            toggle: widget.panel.toggle.handler(() => {
-              if (revealDock()) showPanel()
-              else togglePanel()
-            }),
-          },
-          engine: {rebind: widget.engine.rebind.handler(({input}) => rebind?.(input.apiBase))},
+    const widgetRouter = widget.router({
+      panel: {
+        open: widget.panel.open.handler(() => {
+          revealDock()
+          showPanel()
         }),
-      ),
-    )
+        close: widget.panel.close.handler(() => {
+          if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
+        }),
+        toggle: widget.panel.toggle.handler(() => {
+          if (revealDock()) showPanel()
+          else togglePanel()
+        }),
+      },
+      engine: {rebind: widget.engine.rebind.handler(({input}) => rebind?.(input.apiBase))},
+    })
+    const channel = new MessageChannel()
+    new RPCHandler(widgetRouter).upgrade(channel.port1)
+    channel.port1.start()
+    channel.port2.start()
+    onCleanup(() => {
+      channel.port1.close()
+      channel.port2.close()
+    })
+    notifyInteractive(new RPCLink({port: channel.port2}))
   })
 
   let dismissableLayerOpenAtEscapeCapture = false

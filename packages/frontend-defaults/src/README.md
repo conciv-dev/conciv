@@ -23,7 +23,7 @@ Subdirectories: [app](./app/README.md), [composer](./composer/README.md), [data]
 
 ## Side Effects
 
-- `routes/__root.tsx:RootChrome`: on mount it implements `widgetContract` (`@conciv/protocol/widget`) against its own panel state and the context's `rebind`, and hands up once, through `Platform.onInteractive`, an oRPC `ClientLink` over that router (`router.tsx:widgetLink`: oRPC's `getRouter` finds the procedure for the call's path and `call` runs it); that hand-up is the moment the widget is interactive. Only this side imports `@orpc/server`
+- `routes/__root.tsx:RootChrome`: on mount it implements `widgetContract` (`@conciv/protocol/widget`) against its own panel state and the context's `rebind`, and hands up once, through `Platform.onInteractive`, an oRPC message-port `RPCLink`: it opens a `MessageChannel`, serves the router on one port with `@orpc/server/message-port`'s `RPCHandler`, gives the link the other port, and closes both ports when it unmounts; that hand-up is the moment the widget is interactive. Only this side imports `@orpc/server` and creates the `RPCLink`
 - `frontend-defaults.tsx:tabHistory`: reads this tab's last screen from sessionStorage `conciv-last-screen` at boot and writes the href there on every navigation
 - `entry-standalone.tsx`: reads `window.location.search` and renders into `#app`
 - `router.tsx:wireEngine`: calls `setupEngineReachability(connection)` from `@conciv/client` on the engine connection the host passed in `Platform.engine` and subscribes to its trust, stopping when the connection changes or the router is disposed; the shell never opens a connection itself: a rebind or a picked server asks the host through `Platform.connect`
