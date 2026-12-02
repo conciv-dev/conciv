@@ -4,49 +4,16 @@ import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
-import {Button} from '@conciv/ui-kit-system'
-import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
+import {mountShell} from '../utils/mount-shell.js'
+import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
-describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, a change an MCP caller makes reaches it as another agent change, and the chat agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+describe('an agent reaches the widget that shows its session', () => {
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it', async ({
     createEngine,
   }) => {
-    const shipSentence = 'Ships the release to every customer'
-    const releaseDeskPlugin: ShellPlugin = {
-      id: 'release-desk',
-      plugin: Plugin.define({
-        setup(ctx) {
-          ctx.add(Slot, {
-            at: 'session.header',
-            render: () => (
-              <div data-agent-confirm={shipSentence}>
-                <Button>Ship the release</Button>
-              </div>
-            ),
-          })
-          ctx.add(Panel, {
-            id: 'terminal',
-            region: 'pane',
-            list: () => [{id: 'terminal', title: 'Terminal', pinned: true}],
-            render: () => (
-              <ctx.ui.Tooltip value="New terminal">
-                <ctx.ui.IconButton icon="plus" label="New terminal" variant="ghost" size="small" />
-              </ctx.ui.Tooltip>
-            ),
-          })
-        },
-      }),
-    }
-    const engine = await createEngine({
-      permissions: [
-        {action: 'agent.act', resource: 'Ship the release', effect: 'allow'},
-        {action: 'agent.act', resource: 'New terminal', effect: 'deny'},
-      ],
-    })
+    const engine = await startEngine(createEngine)
     const elsewhere = await engine.newSession('Elsewhere')
     const unwatched = await engine.newSession('Unwatched')
-    const fresh = await engine.newSession()
 
     expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain(
       'No conciv widget shows this session. Open the widget on this session, then call again.',
@@ -57,7 +24,7 @@ describe('an agent drives the widget through the engine', () => {
     await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${elsewhere.id}?open=true`]})
     await mountShell({
       engine: {address: engine.address},
-      plugins: [releaseDeskPlugin],
+      plugins: [releaseDesk()],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'}).nth(1)).toBeVisible()
@@ -124,6 +91,46 @@ describe('an agent drives the widget through the engine', () => {
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
+    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({label: 'New terminal', offPage: true, section: expect.stringContaining('Terminal')}),
+      ]),
+    )
+    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
+    )
+
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on \w+\.$/)}),
+      }),
+    )
+  })
+})
+
+describe('the chat agent hears what changed and what it ran', () => {
+  test('a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the chat agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace', async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    await showWidget(engine)
+    const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
+    const acted = await engine.session.tool('agent_act').call({
+      steps: [
+        {ref: 'Model: Opus 5.5', action: 'press'},
+        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+      ],
+    })
+
+    expect(acted).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+    await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
+    )
+    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
+
     await engine.reply(
       TestLLM.toolCall('c0', 'execute_typescript', {
         typescriptCode:
@@ -171,15 +178,6 @@ describe('an agent drives the widget through the engine', () => {
     expect(screen.getAllByRole('button', {name: 'Model: Opus 5.5'})).toContain(ownModel)
     expect(await engine.session.tool('agent_snapshot').call({})).not.toEqual(
       expect.arrayContaining([expect.objectContaining({label: expect.stringMatching(/\bexec\b|trace/i)})]),
-    )
-
-    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({label: 'New terminal', offPage: true, section: expect.stringContaining('Terminal')}),
-      ]),
-    )
-    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
-      expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
 
     const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
@@ -244,13 +242,18 @@ describe('an agent drives the widget through the engine', () => {
     if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
     expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
     expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
+  })
+})
 
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
-      expect.objectContaining({
-        ok: false,
-        error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on \w+\.$/)}),
-      }),
-    )
+describe('the agent writes in the composer and works across sessions', () => {
+  test('a change an MCP caller makes reaches the next turn as another agent change; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    const unwatched = await engine.newSession('Unwatched')
+    const fresh = await engine.newSession()
+    await showWidget(engine)
+    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 
     const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
       steps: [
@@ -271,7 +274,7 @@ describe('an agent drives the widget through the engine', () => {
     const typeAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(typeAsk).toMatchTextContent(sendSentence)
     await userEvent.click(within(typeAsk).getByRole('button', {name: 'Allow once'}))
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    await expect.element(typeAsk).not.toBeInTheDocument()
     const sendAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(sendAsk).toMatchTextContent(sendSentence)
     await userEvent.click(within(sendAsk).getByRole('button', {name: 'Deny'}))
@@ -316,10 +319,9 @@ describe('an agent drives the widget through the engine', () => {
         {ref: 'Message the conciv agent', action: 'submit'},
       ],
     })
-    await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
-    )
-    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const typeFirstAsk = await screen.findByRole('group', {name: 'Permission request'})
+    await userEvent.click(within(typeFirstAsk).getByRole('button', {name: 'Allow once'}))
+    await expect.element(typeFirstAsk).not.toBeInTheDocument()
     await userEvent.click(
       within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
     )
