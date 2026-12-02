@@ -233,8 +233,6 @@ export const SocketTrustFrameSchema = z.object({
   token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
 })
 
-const CodeSessionInput = z.object({sessionId: SessionId.optional()})
-
 const CodeDelivery = {
   logs: z.array(z.string()),
   files: z.array(ChatContentPartSchema).optional(),
@@ -255,9 +253,7 @@ export const CodeDiscoverResultSchema = z.object({tools: z.unknown()})
 
 export type CodeDiscoverResult = z.infer<typeof CodeDiscoverResultSchema>
 
-export const CodeDescriptionsSchema = z.object({execute: z.string(), discover: z.string().nullable()})
-
-export type CodeDescriptions = z.infer<typeof CodeDescriptionsSchema>
+export type CodeDescriptions = {execute: string; discover: string | null}
 
 const LocationPublicRefSchema = z.object({directory: z.string()})
 
@@ -489,17 +485,6 @@ export const contract = {
       .errors(engineContractErrors('UNKNOWN_TOOL', 'INVALID_ARGS', 'HANDLER_ERROR', 'APPROVAL_DENIED'))
       .input(z.object({name: z.string().min(1), input: z.record(z.string(), z.unknown())}))
       .output(z.unknown()),
-  },
-  code: {
-    describe: oc.errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED')).output(CodeDescriptionsSchema),
-    execute: oc
-      .errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED'))
-      .input(CodeSessionInput.extend({typescriptCode: z.string()}))
-      .output(CodeExecuteResultSchema),
-    discover: oc
-      .errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED'))
-      .input(CodeSessionInput.extend({toolNames: z.array(z.string())}))
-      .output(CodeDiscoverResultSchema),
   },
   meta: {
     models: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatModelsSchema),

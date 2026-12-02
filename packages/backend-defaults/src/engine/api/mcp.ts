@@ -267,7 +267,7 @@ type CodeCaller = {
 
 type CodeRun = {result: CodeExecuteResult; reply: CodeReply}
 
-export type CodeSandboxSession = {
+type CodeSandboxSession = {
   sandbox: CodeSandbox
   describe: () => Promise<CodeDescriptions>
   execute: (typescriptCode: string) => Promise<CodeRun>
@@ -364,7 +364,7 @@ function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>):
   return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files}
 }
 
-export async function codeSandboxFor(
+async function codeSandboxFor(
   deps: McpDeps,
   tab: SessionId | undefined,
   caller: Omit<CodeCaller, 'outside' | 'tab'>,

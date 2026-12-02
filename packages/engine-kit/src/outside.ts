@@ -1,12 +1,23 @@
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {z} from 'zod'
-import {codeDiscoverReply, codeExecuteReply, type CodeReply} from '@conciv/protocol'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
+import type {CodeReply} from '@conciv/protocol'
+import {DISCOVER_TOOL_NAME, EXECUTE_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
-import {externalCallProgram} from './call-tool.js'
+import {externalCallProgram, mcpUrl} from './call-tool.js'
+import {testKitErrors} from '@conciv/errors'
 
 const TERMINAL_CLIENT = 'terminal'
 
-const AnsweredErrorSchema = z.object({defined: z.boolean(), code: z.string(), message: z.string()})
+const ReplySchema = z.object({
+  content: z.array(
+    z.discriminatedUnion('type', [
+      z.object({type: z.literal('text'), text: z.string()}),
+      z.object({type: z.literal('image'), data: z.string(), mimeType: z.string()}),
+    ]),
+  ),
+  isError: z.boolean().optional(),
+})
 
 export type OutsideAgent = {client?: string; tab?: string}
 
@@ -18,32 +29,36 @@ export type Outside = {
   call: (name: string, input?: unknown) => Promise<OutsideReply>
 }
 
-function failedReply(error: unknown): OutsideReply {
-  const answered = AnsweredErrorSchema.safeParse(error)
-  if (!answered.success) throw error
-  return {content: [{type: 'text', text: answered.data.message}], isError: true}
-}
-
-function replied(sent: Promise<CodeReply>): Promise<OutsideReply> {
-  return sent.catch(failedReply)
-}
-
-function sessionInput(tab: string | undefined): {sessionId?: SessionId} {
-  return tab === undefined ? {} : {sessionId: SessionId.parse(tab)}
-}
-
 export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent = {}): Outside {
-  const rpc: EngineClient = makeRpcClient(apiBase, {
-    token,
-    headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent.client ?? TERMINAL_CLIENT},
-  })
-  const session = sessionInput(agent.tab)
+  const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent.client ?? TERMINAL_CLIENT}
+  const tab = agent.tab === undefined ? {} : {tab: SessionId.parse(agent.tab)}
+  const connected = async <T>(use: (client: Client) => Promise<T>): Promise<T> => {
+    const client = new Client({name: 'conciv-test-outside', version: '0.0.0'})
+    await client.connect(new StreamableHTTPClientTransport(mcpUrl(apiBase, token), {requestInit: {headers}}))
+    try {
+      return await use(client)
+    } finally {
+      await client.close()
+    }
+  }
+  const called = (name: string, args: Record<string, unknown>): Promise<OutsideReply> =>
+    connected(async (client) => {
+      const reply = ReplySchema.parse(await client.callTool({name, arguments: {...args, ...tab}}))
+      return reply.isError === true ? {content: reply.content, isError: true} : {content: reply.content}
+    })
   return {
-    describe: () => rpc.code.describe(undefined),
-    discover: (toolNames) => replied(rpc.code.discover({...session, toolNames}).then(codeDiscoverReply)),
+    describe: () =>
+      connected(async (client) => {
+        const {tools} = await client.listTools()
+        const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? null
+        const execute = described(EXECUTE_TOOL_NAME)
+        if (execute === null) throw testKitErrors.TOOL_FAILED({text: `the engine serves no ${EXECUTE_TOOL_NAME}`})
+        return {execute, discover: described(DISCOVER_TOOL_NAME)}
+      }),
+    discover: (toolNames) => called(DISCOVER_TOOL_NAME, {toolNames}),
     call: (name, input) =>
       Promise.resolve()
         .then(() => externalCallProgram(name, input))
-        .then((typescriptCode) => replied(rpc.code.execute({...session, typescriptCode}).then(codeExecuteReply))),
+        .then((typescriptCode) => called(EXECUTE_TOOL_NAME, {typescriptCode})),
   }
 }

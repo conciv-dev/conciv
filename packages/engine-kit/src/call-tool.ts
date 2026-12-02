@@ -87,7 +87,7 @@ async function listNames(client: Client): Promise<ReadonlySet<string>> {
   return new Set(tools.map((tool) => tool.name))
 }
 
-function mcpUrl(apiBase: string, token: string): URL {
+export function mcpUrl(apiBase: string, token: string): URL {
   const url = new URL('/api/mcp', apiBase)
   url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
   return url
