@@ -3,7 +3,7 @@ import {For} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import type {AnchoredListboxRect} from './anchored-listbox.js'
-import {HoverCard} from './hover-card.js'
+import {HoverCard, type HoverCardHandle} from './hover-card.js'
 
 const meta: Meta<typeof HoverCard> = {title: 'ui-kit-system/HoverCard', component: HoverCard}
 export default meta
@@ -46,9 +46,11 @@ function RequestsChart() {
     anchor: undefined,
     day: undefined,
   })
+  let card: HoverCardHandle | undefined
   const show = (element: Element, day: Day): void => {
     const {x, y, width, height} = element.getBoundingClientRect()
     setState({anchor: {x, y, width, height}, day})
+    card?.reposition()
   }
   const hide = (): void => setState({anchor: undefined, day: undefined})
   return (
@@ -74,7 +76,7 @@ function RequestsChart() {
           )}
         </For>
       </svg>
-      <HoverCard label="Day details" anchor={state.anchor} onClose={hide}>
+      <HoverCard label="Day details" anchor={state.anchor} onClose={hide} ref={(handle) => (card = handle)}>
         <div class="text-chat-text-hi p-3">
           {state.day?.name}: {state.day?.requests} requests
         </div>

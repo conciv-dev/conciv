@@ -1,4 +1,4 @@
-import {createEffect, Match, on, Switch, type JSX} from 'solid-js'
+import {Match, Switch, type JSX} from 'solid-js'
 import {HoverCard as Ark} from '@ark-ui/solid/hover-card'
 import type {AnchoredListboxRect} from './anchored-listbox.js'
 import {nativeFocusPart} from './native-focus.js'
@@ -22,9 +22,14 @@ type TriggeredHoverCardProps = HoverCardCommonProps & {
   triggerClass?: string
 }
 
+export type HoverCardHandle = {
+  reposition: () => void
+}
+
 type AnchoredHoverCardProps = HoverCardCommonProps & {
   anchor: AnchoredListboxRect | undefined
   onClose: () => void
+  ref?: (handle: HoverCardHandle) => void
 }
 
 function Card(props: Pick<HoverCardCommonProps, 'children' | 'class' | 'label'>): JSX.Element {
@@ -59,14 +64,7 @@ function AnchoredHoverCard(props: AnchoredHoverCardProps): JSX.Element {
     >
       <Ark.Context>
         {(hoverCard) => {
-          createEffect(
-            on(
-              () => props.anchor,
-              (anchor) => {
-                if (anchor !== undefined) hoverCard().reposition()
-              },
-            ),
-          )
+          props.ref?.({reposition: () => hoverCard().reposition()})
           return <Card {...props} />
         }}
       </Ark.Context>
