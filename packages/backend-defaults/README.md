@@ -19,7 +19,7 @@ Part of [conciv](https://github.com/conciv-dev/conciv).
 
 ## Observability
 
-The engine's Effect spans (`Effect.fn` and `Effect.withSpan`) and Effect logs are exported over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`src/util/observability.ts`, `src/util/observability/otlp.ts`). With it unset nothing is exported.
+The engine always has one OpenTelemetry tracer provider (`src/util/observability/otlp.ts`); Effect spans (`Effect.fn` and `Effect.withSpan`) write through it too. Its first span processor (`src/util/observability/span-events.ts`) stores each finished span in `log_events` at level `info` as one event with `kind: 'span'`, `name`, `traceId`, `spanId`, `parentSpanId`, `startMs`, `durationMs`, `status`, `sessionId`, `runId`, `toolCallId` and `attributes`; a span without its own `conciv.session.id`, `conciv.run.id` or `conciv.tool.call.id` takes it from its parent when it starts (a TanStack AI tool span's `gen_ai.tool.call.id` counts as its own). The `logs.*` rpc spans and everything under them are not stored, and the log store does its own reads and writes with tracing off, so storing spans makes no spans. Each finished run logs one `kind: 'run'` event (`runId`, `sessionId`, `messageId` of the user message that started it when it has one, `name` the harness id, `status`, `startMs`, `durationMs`, `usage`). When `OTEL_EXPORTER_OTLP_ENDPOINT` is set, spans and Effect logs are also exported over OTLP/HTTP, the exporter being a second span processor on the same provider.
 
 - `OTEL_EXPORTER_OTLP_ENDPOINT`: the collector's base URL; traces go to `<endpoint>/v1/traces`, logs to `<endpoint>/v1/logs`.
 - `OTEL_EXPORTER_OTLP_HEADERS`: `key=value` pairs, comma separated, sent with every export (for example an auth header).

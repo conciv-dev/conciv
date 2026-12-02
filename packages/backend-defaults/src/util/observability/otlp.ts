@@ -1,5 +1,6 @@
 import {Effect, Layer, Scope} from 'effect'
 import {OtlpLogger} from 'effect/observability'
+import type {SpanProcessor} from '@opentelemetry/sdk-trace-base'
 import {gate, type Enabled} from './log-level.js'
 import {makeRunId} from './shared.js'
 import {observabilityErrors} from '@conciv/errors'
@@ -76,15 +77,36 @@ export function loggers(options: Options | undefined, app: App, run: string, ena
   ]
 }
 
-export const tracingLayer = Effect.fnUntraced(function* (options: Options | undefined, app: App, run: string) {
-  if (!options?.endpoint) return Layer.empty
-  const [{layer}, {OTLPTraceExporter}, {BatchSpanProcessor}, contextHooks, {context}] = yield* Effect.all(
+function exporterProcessors(options: Options | undefined): Effect.Effect<SpanProcessor[]> {
+  const endpoint = options?.endpoint
+  if (!endpoint) return Effect.succeed([])
+  return Effect.all(
     [
-      Effect.promise(() => import('@effect/opentelemetry/NodeSdk')),
       Effect.promise(() => import('@opentelemetry/exporter-trace-otlp-http')),
       Effect.promise(() => import('@opentelemetry/sdk-trace-base')),
+    ],
+    {concurrency: 'unbounded'},
+  ).pipe(
+    Effect.map(([{OTLPTraceExporter}, {BatchSpanProcessor}]) => [
+      new BatchSpanProcessor(
+        new OTLPTraceExporter({url: `${endpoint}/v1/traces`, headers: parseHeaders(options?.headers)}),
+      ),
+    ]),
+  )
+}
+
+export const tracingLayer = Effect.fnUntraced(function* (
+  options: Options | undefined,
+  app: App,
+  run: string,
+  stored: SpanProcessor,
+) {
+  const [{layer}, contextHooks, {context}, exported] = yield* Effect.all(
+    [
+      Effect.promise(() => import('@effect/opentelemetry/NodeSdk')),
       Effect.promise(() => import('@opentelemetry/context-async-hooks')),
       Effect.promise(() => import('@opentelemetry/api')),
+      exporterProcessors(options),
     ],
     {concurrency: 'unbounded'},
   )
@@ -95,12 +117,7 @@ export const tracingLayer = Effect.fnUntraced(function* (options: Options | unde
 
   const tracing = layer(() => ({
     resource: resource(app, run),
-    spanProcessor: new BatchSpanProcessor(
-      new OTLPTraceExporter({
-        url: `${options.endpoint}/v1/traces`,
-        headers: parseHeaders(options.headers),
-      }),
-    ),
+    spanProcessor: [stored, ...exported],
   }))
   return Layer.effectContext(
     Effect.acquireRelease(Scope.make(), (scope, exit) => Scope.close(scope, exit).pipe(Effect.ignoreCause)).pipe(

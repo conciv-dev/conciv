@@ -221,7 +221,7 @@ export function layer(retention: Retention) {
         onDropped: (events) => {
           counts.dropped += events.length
         },
-      })((batch) => run(store(batch)))
+      })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
       yield* Effect.addFinalizer(() =>
         Deferred.isDone(ready).pipe(
@@ -246,6 +246,7 @@ export function layer(retention: Retention) {
             Effect.as({result: 'error', deleted: 0} satisfies CleanupResult),
           ),
         ),
+        Effect.withTracerEnabled(false),
       )
 
       yield* cleanup.pipe(
@@ -262,13 +263,13 @@ export function layer(retention: Retention) {
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
             return yield* isGrouped(input) ? readGroups(db, input) : readRows(db, input)
-          }),
+          }).pipe(Effect.withTracerEnabled(false)),
         attributes: (input) =>
           Effect.gen(function* () {
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
             return yield* readAttributes(db, input)
-          }),
+          }).pipe(Effect.withTracerEnabled(false)),
         tail: Stream.fromPubSub(inserted),
         cleanup,
         dropped: () => counts.dropped,

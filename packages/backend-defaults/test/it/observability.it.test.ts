@@ -18,23 +18,11 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
-    otlpEndpoint,
-  }) => {
-    const untraced = await startObservability({
-      home: tempDir('conciv-spans-home-'),
-      fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
-      configProvider: ConfigProvider.fromEnv({env: {}}),
-      engineId: 'spans-untraced-engine',
-    })
-    const untracedTracer = untraced.tracer
-    await untraced.dispose()
-    expect(untracedTracer).toBeUndefined()
-
+  test('without an OTLP endpoint the engine has a tracer, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async () => {
     const observability = await startObservability({
       home: tempDir('conciv-spans-home-'),
       fallbackRoots: join(tempDir('conciv-spans-'), 'plugin-host'),
-      configProvider: ConfigProvider.fromEnv({env: {OTEL_EXPORTER_OTLP_ENDPOINT: otlpEndpoint}}),
+      configProvider: ConfigProvider.fromEnv({env: {}}),
       engineId: 'spans-bridge-engine',
     })
     try {

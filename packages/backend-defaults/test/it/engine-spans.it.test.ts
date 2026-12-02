@@ -200,3 +200,70 @@ describe('engine spans', () => {
     expectTree(stoppedRunSpans(collector.spans().slice(before)), TURN_SPANS)
   })
 })
+
+describe('spans and runs in the stored logs', () => {
+  const StoredSpanSchema = z.object({
+    name: z.string(),
+    traceId: z.string(),
+    spanId: z.string(),
+    parentSpanId: z.string().optional(),
+    toolCallId: z.string().optional(),
+  })
+
+  const StoredRunSchema = z.object({runId: z.string(), messageId: z.string().optional(), name: z.string()})
+
+  function readData<Schema extends z.ZodType>(schema: Schema, rows: readonly {data: string | null}[]) {
+    return rows.map((row) => schema.parse(JSON.parse(row.data ?? '{}')))
+  }
+
+  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, and storing them adds no span of its own', async ({
+    createEngine,
+  }) => {
+    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/desk']})
+    await engine.reply(
+      TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return await external_desk_echo({text: 'hi'})"}),
+      TestLLM.text('done'),
+    )
+    await engine.session.send('echo hi')
+    await engine.restart()
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+
+    const stored = await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'span'}], limit: 2000})
+    const spans = readData(StoredSpanSchema, stored.events)
+    const turn = spans.find((span) => span.name === 'ChatServer.turn')
+    const inTurn = spans.filter((span) => span.traceId === turn?.traceId)
+    expect(inTurn.map((span) => span.name)).toEqual(
+      expect.arrayContaining(['ChatServer.turn', 'chat engine', 'CodeMode.execute', 'CodeMode.toolCall']),
+    )
+    const ids = new Set(inTurn.map((span) => span.spanId))
+    expect(inTurn.filter((span) => span.parentSpanId !== undefined && !ids.has(span.parentSpanId))).toEqual([])
+    expect(
+      inTurn.filter((span) => span.name.startsWith('CodeMode.')).map((span) => [span.name, span.toolCallId]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['CodeMode.execute', 'c1'],
+        ['CodeMode.toolCall', 'c1'],
+      ]),
+    )
+    expect(spans.map((span) => span.name)).toContain('Engine.start')
+    expect(spans.filter((span) => span.name.startsWith('orpc.logs/') || span.name === 'sql.execute')).toEqual([])
+
+    const runs = await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'run'}]})
+    expect(runs.events).toHaveLength(1)
+    expect(runs.events[0]?.sessionId).toBe(engine.session.id)
+    expect(runs.events[0]?.durationMs).toBeGreaterThanOrEqual(0)
+    const [run] = readData(StoredRunSchema, runs.events)
+    expect(run?.messageId).toBe(`${run?.runId}-user`)
+
+    const spanCount = async () =>
+      (await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'span'}], measures: [{fn: 'count'}]})).groups[0]
+        ?.values[0]
+    const before = await spanCount()
+    for (const index of Array.from({length: 20}, (_, at) => at)) {
+      await rpc.logs.write({
+        events: [{level: 'info', timestamp: new Date().toISOString(), service: 'spans-flat', fields: {index}}],
+      })
+    }
+    expect(await spanCount()).toBe(before)
+  })
+})
