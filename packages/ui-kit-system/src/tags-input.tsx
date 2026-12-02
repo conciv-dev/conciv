@@ -7,6 +7,7 @@ import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 import {Combobox} from './combobox.js'
+import {Loader} from './loader.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -17,11 +18,14 @@ const ITEM_PREVIEW =
 const INPUT =
   'flex-1 min-w-24 h-6 bg-transparent [border:none] px-1 text-inherit text-[0.8125rem] focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
 const CONTENT =
-  'hidden data-[state=open]:flex data-[empty]:!hidden data-[state=open]:anim-combo flex-col gap-0.5 z-[2147483647] min-w-48 max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text [border:1px_solid_var(--chat-line)] shadow-chat-lg p-1 font-chat focus-visible:outline-none'
+  'hidden data-[state=open]:flex data-[state=open]:anim-combo flex-col gap-0.5 z-[2147483647] min-w-48 max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text [border:1px_solid_var(--chat-line)] shadow-chat-lg p-1 font-chat focus-visible:outline-none'
 const SUGGESTION =
   'flex items-center justify-between gap-4 min-h-7 py-1 px-2.5 rounded-chat-surface-sm font-chat-mono text-[0.75rem] text-chat-text cursor-pointer select-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text-hi'
 const META = 'font-chat-mono text-[0.6875rem] text-chat-text-3'
 const SUGGESTIONS_NOTE = 'py-1 px-2.5 text-[0.6875rem] text-chat-text-3'
+const HIDE_WHEN_EMPTY = 'data-[empty]:!hidden'
+const SUGGESTIONS_EMPTY = 'flex items-center gap-2 py-2 px-2.5 text-[0.75rem] text-chat-text-3'
+const LOADING_LABEL = 'Loading suggestions'
 
 type TagsInputSuggestion = {value: string; label: string; meta?: string}
 
@@ -33,6 +37,8 @@ type TagsInputProps = {
   delimiter?: string | RegExp | null
   suggestions?: TagsInputSuggestion[]
   suggestionsNote?: string
+  suggestionsEmpty?: string
+  suggestionsLoading?: boolean
   onSuggestionSelect?: (value: string) => void
   placeholder?: string
   max?: number
@@ -52,6 +58,8 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     'delimiter',
     'suggestions',
     'suggestionsNote',
+    'suggestionsEmpty',
+    'suggestionsLoading',
     'onSuggestionSelect',
     'placeholder',
     'max',
@@ -128,6 +136,8 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
           tagsInput={tagsInput}
           suggestions={suggestions()}
           note={local.suggestionsNote}
+          empty={local.suggestionsEmpty}
+          loading={local.suggestionsLoading === true}
           onSuggestionSelect={local.onSuggestionSelect}
           disabled={disabled()}
           readOnly={readOnly()}
@@ -143,6 +153,8 @@ type SuggestionsProps = {
   tagsInput: UseTagsInputReturn
   suggestions: TagsInputSuggestion[]
   note: string | undefined
+  empty: string | undefined
+  loading: boolean
   onSuggestionSelect: ((value: string) => void) | undefined
   disabled: boolean | undefined
   readOnly: boolean | undefined
@@ -177,7 +189,14 @@ function Suggestions(props: SuggestionsProps): JSX.Element {
     <Combobox.RootProvider value={combobox}>
       {props.children}
       <Combobox.Positioner>
-        <Combobox.Content class={CONTENT}>
+        <Combobox.Content class={`${CONTENT}  ${props.loading || props.empty !== undefined ? '' : HIDE_WHEN_EMPTY}`}>
+          <Combobox.Empty class={SUGGESTIONS_EMPTY}>
+            <Show when={props.loading} fallback={props.empty}>
+              <Loader.Root size="sm" bare translations={{value: () => LOADING_LABEL}}>
+                <Loader.Indicator class="size-4" />
+              </Loader.Root>
+            </Show>
+          </Combobox.Empty>
           <For each={collection().items}>
             {(item) => (
               <Combobox.Item item={item} class={SUGGESTION}>
