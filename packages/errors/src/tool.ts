@@ -63,11 +63,46 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     why: 'The browser tab that took the call closed or navigated away before it sent its answer.',
     fix: 'Open the conciv widget on this session again, then repeat the call.',
   },
-  WIDGET_SILENT: {
-    status: 504,
-    message: 'The conciv widget showing this session did not answer.',
-    why: 'The widget took the call but sent no answer in time, and no permission ask was pending.',
-    fix: 'Check that the widget tab is open and responsive, then repeat the call.',
+  ACT_MALFORMED: {
+    status: 400,
+    message: ({explanation}: {explanation: string}) => explanation,
+    why: 'agent_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
+    fix: 'Send the call again in the shape the message names, every step in one call.',
+  },
+  ACT_OUTSIDE_CALL: {
+    status: 409,
+    message: ({action, ref}: {action: string; ref: string}) =>
+      `${action} on ${ref} ran outside an agent call, so it didn't run.`,
+    why: 'A widget step runs only inside the agent call that asked for it, so the engine can ask the person about it.',
+    fix: 'Run the step again through agent_act.',
+  },
+  ACT_ENGINE_SILENT: {
+    status: 503,
+    message: ({action, ref}: {action: string; ref: string}) =>
+      `The engine didn't answer about ${action} on ${ref}, so it didn't run.`,
+    why: 'Before a widget step runs, the widget asks the engine whether it may, and that question got no answer.',
+    fix: 'Check that the engine is running and the widget is connected, then run the step again.',
+  },
+  HISTORY_SEEK_NOT_OWN: {
+    status: 403,
+    message: ({to, low, high}: {to: number; low: number; high: number}) =>
+      `seek to ${to} would move over changes another session's agent made, so nothing moved. This session can seek from ${low} to ${high}.`,
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Seek to a position between the two the message names, or ask the person to undo the other changes.',
+  },
+  HISTORY_UNDO_NOT_OWN: {
+    status: 403,
+    message: ({source, count}: {source: string; count: number}) =>
+      `undoSource "${source}" would undo ${count === 1 ? 'a change' : `${count} changes`} another session's agent made, so nothing was undone.`,
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Seek back over only the changes this session made, or ask the person to undo the others.',
+  },
+  HISTORY_CLEAR_NOT_OWN: {
+    status: 403,
+    message: ({count}: {count: number}) =>
+      `clear would drop ${count === 1 ? 'a change' : `${count} changes`} another session's agent made, so nothing was cleared.`,
+    why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
+    fix: 'Leave the history as it is, or ask the person to clear it.',
   },
 })
 

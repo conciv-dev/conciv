@@ -20,7 +20,24 @@ one the shell registers for the session it shows) and replies with `result`. A `
 
 ## Invariants
 
-- Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards.
+- Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards. Its
+  answer is `yes`, `no` by the person (`false`, so the kit says ui-sdk's "The person said no" for a marked step), `no`
+  by the app (thrown as ui-sdk's "The app refused …"), or `failed` with a message (the engine's timeout in ui-sdk's "No
+  answer to …" wording, a cancelled call, nobody to ask in "Needs a person", or an engine error), which is thrown and
+  never reads as a no. A transport failure is thrown the same way.
+- A call always sends its `result`, a cancelled one included: an act stopped mid-way returns the steps it completed
+  and the cancelled step, and the engine gives that to the model on the next turn.
+- The permission cards (`PendingApprovals`, the trace's permission block, the fallback card's approval row) are
+  `data-agent-hidden`, so no agent can answer an ask. Send, and the wrapper around the composer's editor, carry `data-agent-confirm="Sends this message as you"`: the
+  editor's `submit` (and every other step on it, its trigger menus included) asks the person, as ui-sdk reads marks
+  from ancestors.
+- History is ui-sdk's, unchanged. History calls carry `own`, the calling session's own call ids; the host knows which
+  call made each agent entry from the changes it hears (each carries its `callId`) and keeps that map itself. It
+  refuses, never trims: `seek` past another session's agent change, `undoSource` when any undoable entry of that
+  source is another session's agent change, and `clear` when any entry is, each fail with a `toolErrors.HISTORY_*`
+  error and change nothing. `entries` lists every entry and marks another session's agent changes
+  `otherSession: true`.
+- A change's `value` or `previous` that is `undefined` is left out, so it reads as ui-sdk shows it, never as `null`.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.
 - An act's, a query's and a history operation's `callId` stamps every change it makes and every `allow` it asks; the

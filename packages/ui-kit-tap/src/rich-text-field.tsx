@@ -205,6 +205,7 @@ export function RichTextField(props: {
         return props.value
       },
       getEditor: () => editorInstance,
+      onSubmit: () => props.onSubmit?.(),
     },
   })
   const submitDraft = () => props.onSubmit?.()

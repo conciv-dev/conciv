@@ -29,8 +29,8 @@ export const ObservedChangeSchema = z.strictObject({
   label: z.string().optional(),
   row: z.string().optional(),
   key: z.string(),
-  value: z.json(),
-  previous: z.json(),
+  value: z.json().optional(),
+  previous: z.json().optional(),
   reason: z.string(),
   source: ChangeSourceSchema,
 })
@@ -38,11 +38,13 @@ export type ObservedChange = z.infer<typeof ObservedChangeSchema>
 
 const history = z.literal('history')
 
+const own = z.array(z.string())
+
 const AgentHistoryRequestSchema = z.discriminatedUnion('op', [
-  z.strictObject({type: history, op: z.literal('entries'), callId: z.string()}),
-  z.strictObject({type: history, op: z.literal('seek'), to: z.int().min(0), callId: z.string()}),
-  z.strictObject({type: history, op: z.literal('undoSource'), source: z.string(), callId: z.string()}),
-  z.strictObject({type: history, op: z.literal('clear'), callId: z.string()}),
+  z.strictObject({type: history, op: z.literal('entries'), callId: z.string(), own}),
+  z.strictObject({type: history, op: z.literal('seek'), to: z.int().min(0), callId: z.string(), own}),
+  z.strictObject({type: history, op: z.literal('undoSource'), source: z.string(), callId: z.string(), own}),
+  z.strictObject({type: history, op: z.literal('clear'), callId: z.string(), own}),
 ])
 
 export const AgentRequestSchema = z.discriminatedUnion('type', [
@@ -63,9 +65,21 @@ export type AgentRequest = z.infer<typeof AgentRequestSchema>
 
 export const AgentOutcomeSchema = z.discriminatedUnion('type', [
   z.object({type: z.literal('success'), value: z.json()}),
-  z.object({type: z.literal('failure'), message: z.string()}),
+  z.object({
+    type: z.literal('failure'),
+    message: z.string(),
+    code: z.string().optional(),
+    fix: z.string().optional(),
+  }),
 ])
 export type AgentOutcome = z.infer<typeof AgentOutcomeSchema>
+
+export const AgentAllowAnswerSchema = z.discriminatedUnion('answer', [
+  z.object({answer: z.literal('yes')}),
+  z.object({answer: z.literal('no'), by: z.enum(['person', 'app'])}),
+  z.object({answer: z.literal('failed'), message: z.string()}),
+])
+export type AgentAllowAnswer = z.infer<typeof AgentAllowAnswerSchema>
 
 export const UiAgent = defineRpc({
   id: 'conciv.ui-agent',
@@ -77,7 +91,7 @@ export const UiAgent = defineRpc({
     },
     allow: {
       input: z.object({requestId: z.string(), action: AgentActionSchema}),
-      output: z.boolean(),
+      output: AgentAllowAnswerSchema,
       errors: {},
     },
     changed: {
@@ -141,6 +155,63 @@ export const agentTools = [
   },
 ]
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const quoted = (value: unknown) => {
+  const text = JSON.stringify(value) ?? 'nothing'
+  return text.length > 60 ? `${text.slice(0, 60)}…` : text
+}
+
+const stepShape = '{ "ref": "…", "action": "…", "args": […] }'
+
+export function malformed(input: unknown) {
+  const fail = (step: number, message: string) => ({step, message: `${message} No step ran.`})
+  if (!isRecord(input) || !Array.isArray(input.steps) || !input.steps.length) {
+    const given = Array.isArray(input)
+      ? 'a list on its own'
+      : isRecord(input) && ('ref' in input || 'action' in input)
+        ? 'a step on its own'
+        : quoted(input)
+    return fail(0, `act takes { "steps": [${stepShape}] }, not ${given}.`)
+  }
+  const extra = Object.keys(input).find((key) => key !== 'steps')
+  if (extra) {
+    return fail(0, `act takes "steps" and nothing else, not "${extra}".`)
+  }
+  for (const [index, step] of input.steps.entries()) {
+    const at = `steps[${index}]`
+    if (!isRecord(step)) {
+      return fail(index, `${at} is ${quoted(step)}, not ${stepShape}.`)
+    }
+    const {ref, action, args} = step
+    const unknown = Object.keys(step).find((key) => key !== 'ref' && key !== 'action' && key !== 'args')
+    if (unknown) {
+      const given = step[unknown]
+      return fail(
+        index,
+        `${at} has "${unknown}", which a step doesn't take: a step is ${stepShape}.${args === undefined ? ` A value goes in "args", like "args": ${quoted(Array.isArray(given) ? given : [given])}.` : ''}`,
+      )
+    }
+    if (typeof ref !== 'string' || !ref.trim()) {
+      return fail(index, `${at} needs a ref: a component's ref from snapshot, or its label.`)
+    }
+    if (typeof action !== 'string' || !action) {
+      return fail(index, `${at}, on "${ref}", needs an action, like "press".`)
+    }
+    if (args !== undefined && !Array.isArray(args)) {
+      return fail(index, `${at} takes "args" as a list, like "args": ${quoted([args])}, not ${quoted(args)}.`)
+    }
+    if ((/^set[A-Z]/.test(action) || action === 'expect') && args?.[0] === undefined) {
+      return fail(
+        index,
+        `${action} on "${ref}" needs ${action === 'expect' ? 'what to check' : 'its value'}, as "args": [value].`,
+      )
+    }
+  }
+  return undefined
+}
+
 const round = (value: unknown): unknown =>
   typeof value === 'number'
     ? Math.round(value * 100) / 100
@@ -155,6 +226,6 @@ const show = (value: unknown) =>
       ? JSON.stringify(round(value)).replace(/"/g, '')
       : String(round(value))
 
-export function describeEntry(entry: {readonly source: string; readonly label: string; readonly value: unknown}) {
+export function describeEntry(entry: {readonly source: string; readonly label: string; readonly value?: unknown}) {
   return `${entry.source === 'agent' ? 'Agent' : 'You'} set ${entry.label} to ${show(entry.value)}`
 }

@@ -161,7 +161,7 @@ function ApprovalButtons(): JSX.Element {
   const permission = usePermission()
   return (
     <Show when={permission.pending()}>
-      <div class="pt-1" role="group" aria-label="Approve this action?">
+      <div class="pt-1" role="group" aria-label="Approve this action?" data-agent-hidden="">
         <ActionRow>
           <ActionButton intent="allow" onClick={() => permission.approve()}>
             Allow

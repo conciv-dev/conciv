@@ -157,7 +157,7 @@ function askPart(ask: ApprovalAsk): ToolCallPart {
 function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.Element {
   const [local] = splitProps(props, ['asks', 'ctx'])
   return (
-    <ul class={LIST} aria-label="Permission requests">
+    <ul class={LIST} aria-label="Permission requests" data-agent-hidden="">
       <For each={local.asks}>
         {(ask) => {
           const part = askPart(ask)

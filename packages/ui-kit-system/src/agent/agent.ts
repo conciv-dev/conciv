@@ -1,4 +1,4 @@
-import {agentTools} from '@conciv/protocol/ui-agent'
+import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {
   createAgentState,
@@ -397,60 +397,6 @@ const shows = ['open', 'visible']
 
 const redact = (entry: Entry, value: unknown, key = 'value') =>
   entry.secret && !shows.includes(key) && value !== '' && value != null ? '[redacted]' : value
-
-const quoted = (value: unknown) => {
-  const text = JSON.stringify(value) ?? 'nothing'
-  return text.length > 60 ? `${text.slice(0, 60)}…` : text
-}
-
-const stepShape = '{ "ref": "…", "action": "…", "args": […] }'
-
-function malformed(input: unknown) {
-  const fail = (step: number, message: string) => ({step, message: `${message} No step ran.`})
-  if (!isRecord(input) || !Array.isArray(input.steps) || !input.steps.length) {
-    const given = Array.isArray(input)
-      ? 'a list on its own'
-      : isRecord(input) && ('ref' in input || 'action' in input)
-        ? 'a step on its own'
-        : quoted(input)
-    return fail(0, `act takes { "steps": [${stepShape}] }, not ${given}.`)
-  }
-  const extra = Object.keys(input).find((key) => key !== 'steps')
-  if (extra) {
-    return fail(0, `act takes "steps" and nothing else, not "${extra}".`)
-  }
-  for (const [index, step] of input.steps.entries()) {
-    const at = `steps[${index}]`
-    if (!isRecord(step)) {
-      return fail(index, `${at} is ${quoted(step)}, not ${stepShape}.`)
-    }
-    const {ref, action, args} = step
-    const unknown = Object.keys(step).find((key) => key !== 'ref' && key !== 'action' && key !== 'args')
-    if (unknown) {
-      const given = step[unknown]
-      return fail(
-        index,
-        `${at} has "${unknown}", which a step doesn't take: a step is ${stepShape}.${args === undefined ? ` A value goes in "args", like "args": ${quoted(Array.isArray(given) ? given : [given])}.` : ''}`,
-      )
-    }
-    if (typeof ref !== 'string' || !ref.trim()) {
-      return fail(index, `${at} needs a ref: a component's ref from snapshot, or its label.`)
-    }
-    if (typeof action !== 'string' || !action) {
-      return fail(index, `${at}, on "${ref}", needs an action, like "press".`)
-    }
-    if (args !== undefined && !Array.isArray(args)) {
-      return fail(index, `${at} takes "args" as a list, like "args": ${quoted([args])}, not ${quoted(args)}.`)
-    }
-    if ((/^set[A-Z]/.test(action) || action === 'expect') && args?.[0] === undefined) {
-      return fail(
-        index,
-        `${action} on "${ref}" needs ${action === 'expect' ? 'what to check' : 'its value'}, as "args": [value].`,
-      )
-    }
-  }
-  return undefined
-}
 
 function readSteps(input: unknown): AgentStep[] {
   if (!isRecord(input) || !Array.isArray(input.steps)) {

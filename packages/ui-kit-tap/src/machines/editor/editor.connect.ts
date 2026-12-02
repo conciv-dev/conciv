@@ -16,6 +16,9 @@ function connect(service: EditorService): EditorApi {
     clear() {
       send({type: 'VALUE.SET', value: ''})
     },
+    submit() {
+      prop('onSubmit')?.()
+    },
     typed(next, event) {
       if (refs.get('writing')) {
         return

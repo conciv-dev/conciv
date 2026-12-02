@@ -6,6 +6,7 @@ import * as editor from './editor.js'
 type EditorAgentProps = {
   readonly defaultValue?: string | undefined
   readonly getEditor: () => Editor | undefined
+  readonly onSubmit?: () => void
 }
 
 function sameAttributes(previous: Record<string, string>, next: Record<string, string>): boolean {

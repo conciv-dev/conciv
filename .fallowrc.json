@@ -466,13 +466,13 @@
         "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: values keeps the source's shape; maintainer ruling 2026-12-02"
       },
       {
-        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "files": ["packages/protocol/src/ui-agent.ts"],
         "functions": ["malformed"],
         "maxCyclomatic": 25,
         "maxCognitive": 38,
         "maxCrap": 160,
         "maxUnitSize": 46,
-        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: malformed keeps the source's shape; maintainer ruling 2026-12-02"
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: malformed keeps the source's shape, moved next to agentTools so the engine runs it; maintainer ruling 2026-12-02"
       },
       {
         "files": ["packages/ui-kit-system/src/agent/agent.ts"],
