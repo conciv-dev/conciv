@@ -5,6 +5,7 @@ import {isDangerousTag, neutralizeSubtree} from './element-capture-sanitize.js'
 import type {ElementCapture, ElementCaptureKind, CssBundle, ElementDescriptor} from './element-capture-types.js'
 import {MASKED_VALUE, readAccessibleName, readCheckedState, readRole, readValue} from './snapshot.js'
 import {componentHostAt, describe, sourceFromAttr} from './react.js'
+import {isElement, isHtml} from './page-root.js'
 
 const TARGET_MARKER = 'data-rr-target'
 
@@ -114,9 +115,13 @@ function collectImageNodes(node: SerializedNode, found: SerializedElement[]): vo
   for (const child of node.childNodes) collectImageNodes(child, found)
 }
 
+function isImage(node: Node | null): node is HTMLImageElement {
+  return isElement(node) && isHtml(node) && node.localName === 'img'
+}
+
 function inlinableLiveImage(node: SerializedElement, mirror: Mirror): HTMLImageElement | null {
   const live = mirror.getNode(node.id)
-  if (!(live instanceof HTMLImageElement)) return null
+  if (!isImage(live)) return null
   if (live.closest('.conciv-block') !== null) return null
   return live
 }

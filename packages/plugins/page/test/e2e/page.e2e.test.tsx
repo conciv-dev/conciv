@@ -9,6 +9,7 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
+import {widgetClient} from '../utils/page-attachment.js'
 
 describe('the page plugin in the widget', () => {
   type OpenPage = {
@@ -659,19 +660,26 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads a page with an element named after a built-in', () => {
-    test('the snapshot lists only the real controls', async ({createEngine}) => {
-      const engine = await openPage(createEngine)
+    test('with the page plugin rooted at the sale section, the snapshot lists only the real controls inside it', async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#sale'}]]}})
       render(() => (
-        <section id="sale">
-          <Dynamic component="constructor">Spring sale</Dynamic>
-          <button type="button">Buy</button>
-        </section>
+        <main>
+          <button type="button">Checkout</button>
+          <section id="sale">
+            <Dynamic component="constructor">Spring sale</Dynamic>
+            <button type="button">Buy</button>
+          </section>
+        </main>
       ))
 
       expect(screen.getByRole('button', {name: 'Buy'})).toBeVisible()
-      expect(await engine.session.tool('page_snapshot').call({selector: '#sale'})).toMatchObject({
+      expect(screen.getByRole('button', {name: 'Checkout'})).toBeVisible()
+      expect(await engine.session.tool('page_snapshot').call({})).toMatchObject({
         nodes: [{role: 'button', name: 'Buy'}],
       })
+      expect(await engine.session.tool('page_text').call({selector: '#sale'})).toEqual({text: 'Spring saleBuy'})
     })
   })
 
@@ -758,17 +766,66 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test('with a page open the page answers what the agent asks for in the reply', async ({createEngine}) => {
+    test('with config rooting the one built-in page plugin at a same-origin frame, the tools fail naming the root until the frame is there, then the page answers in the reply from the frame, and reads, clicks and console stay inside the frame', async ({
+      createEngine,
+    }) => {
       const user = userEvent.setup()
-      const engine = await openPage(createEngine)
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '[data-demo-app]'}]]}})
+      expect(await engine.session.tool('page_text').failure({selector: 'h1'})).toMatchObject({
+        message: expect.stringContaining('No element matches the page root [data-demo-app]'),
+      })
+      const listed = await widgetClient(engine).plugin.list()
+      expect(listed.data.filter((plugin) => plugin.id === 'conciv.page')).toEqual([
+        expect.objectContaining({
+          source: {type: 'builtin'},
+          state: {status: 'active'},
+          options: {root: '[data-demo-app]'},
+        }),
+      ])
+      const loaded = Promise.withResolvers<void>()
+      render(() => (
+        <main>
+          <h1>Docs</h1>
+          <button type="button" id="buy">
+            Buy the cactus
+          </button>
+          <iframe
+            title="Plant shop"
+            data-demo-app
+            onLoad={() => loaded.resolve()}
+            srcdoc={`<title>Plant shop</title><h1>Ferns</h1><button type="button" id="buy" onclick="console.info('Fern added to cart'); this.nextElementSibling.hidden = false">Buy the fern</button><p hidden>In your cart</p>`}
+          />
+        </main>
+      ))
+      await loaded.promise
       await engine.reply(pageCall('c1', 'route', {}), TestLLM.text('This is the plant shop'))
 
       const finished = await engine.event('session.execution.succeeded')
-      await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
+      await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Which page is this?')
+      await user.click(screen.getByRole('button', {name: 'Send message'}))
 
       await finished.arrived
       expect(await screen.findByText('This is the plant shop')).toBeVisible()
-      expect(await toolAnswer(engine, 'c1')).toMatchObject({role: 'tool', content: expect.stringContaining('pathname')})
+      expect(JSON.parse(String((await toolAnswer(engine, 'c1'))?.content))).toMatchObject({
+        result: {pathname: 'srcdoc', title: 'Plant shop'},
+      })
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
+      expect(await engine.session.tool('page_query').call({selector: 'button'})).toMatchObject({
+        count: 1,
+        elements: [{tagName: 'button', id: 'buy'}],
+      })
+      expect(await engine.session.tool('page_click').call({selector: '#buy'})).toEqual({ok: true})
+      const frame = screen.getByTitle<HTMLIFrameElement>('Plant shop')
+      const shop = within(frame.contentDocument?.body ?? frame)
+      expect(shop.getByText('In your cart')).toBeVisible()
+      expect(screen.getByRole('button', {name: 'Buy the cactus'})).toBeVisible()
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [expect.objectContaining({level: 'info', text: 'Fern added to cart'})],
+      })
+      expect(await engine.session.tool('page_screenshot').call({})).toEqual([
+        expect.objectContaining({type: 'text', text: expect.stringContaining('"width":300,"height":150')}),
+        expect.objectContaining({type: 'image'}),
+      ])
     })
 
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({

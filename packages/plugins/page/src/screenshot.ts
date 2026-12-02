@@ -1,5 +1,6 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import type {SnapdomPlugin} from '@zumer/snapdom'
+import type {PageRoot} from './page-root.js'
 
 const WEBP_QUALITY = 0.8
 
@@ -13,9 +14,9 @@ export function paintedBackground(element: Element | null): string | undefined {
 
 export type PageScreenshot = {width: number; height: number; warnings?: string[]; data: Uint8Array<ArrayBuffer>}
 
-function readable(selector: string): boolean {
+function readable(page: Document, selector: string): boolean {
   try {
-    document.querySelector(selector)
+    page.querySelector(selector)
     return true
   } catch {
     return false
@@ -24,20 +25,23 @@ function readable(selector: string): boolean {
 
 export async function screenshot(
   input: {exclude?: string[]},
+  root: PageRoot,
   {snapdom}: typeof import('@zumer/snapdom'),
 ): Promise<PageScreenshot> {
   const requested = input.exclude ?? []
+  const valid = requested.filter((selector) => readable(root.document, selector))
   const warnings = requested
-    .filter((selector) => !readable(selector))
+    .filter((selector) => !valid.includes(selector))
     .map((selector) => `ignored invalid selector: ${selector}`)
-  const capture = await snapdom(document.documentElement, {
+  const element = root.scope === root.document ? root.document.documentElement : root.body
+  const capture = await snapdom(element, {
     clip: 'viewport',
     dpr: 1,
-    exclude: [CONCIV_UI_SELECTOR, ...requested.filter(readable)],
+    exclude: [CONCIV_UI_SELECTOR, ...valid],
     excludeMode: 'remove',
     embedFonts: true,
     plugins: capturePlugins,
-    backgroundColor: paintedBackground(document.documentElement) ?? paintedBackground(document.body),
+    backgroundColor: paintedBackground(element) ?? paintedBackground(root.body),
   })
   const blob = await capture.toBlob({format: 'webp', quality: WEBP_QUALITY})
   const bitmap = await createImageBitmap(blob)

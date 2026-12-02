@@ -39,6 +39,16 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     status: 400,
     message: 'The page operation was given invalid arguments',
   },
+  ROOT_NOT_FOUND: {
+    message: ({selector}: {selector: string}) => `No element matches the page root ${selector}`,
+    why: 'The page plugin is configured with a root selector, and nothing on the page matches it.',
+    fix: 'Check the root option of the page plugin against the page, or wait until the page renders the root.',
+  },
+  ROOT_FRAME_UNREADABLE: {
+    message: ({selector}: {selector: string}) => `The page root ${selector} is a frame the widget cannot read`,
+    why: 'The root is an iframe from another origin, or its document has not loaded yet.',
+    fix: 'Point the root option at a same-origin iframe, and retry once it has loaded.',
+  },
   WAIT_TIMED_OUT: {
     message: ({selector, state}: {selector: string; state: string}) => `wait timed out for ${selector} (${state})`,
     fix: 'Check the selector against a fresh snapshot, or wait longer.',

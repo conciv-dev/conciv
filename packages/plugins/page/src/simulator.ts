@@ -14,6 +14,7 @@ import {
   VISIBLE_CLASS,
   AimedCursors,
 } from './cursor.js'
+import {isHtml} from './page-root.js'
 import {CursorLook, cannotAnimate, makeCursors, pageAt, windowAt, type Cursors, type Point} from './cursors.js'
 import {
   initialSimulatorState,
@@ -32,7 +33,6 @@ const AFTER_INPUT_MS = 100
 const STOP_CONFIRM_MS = 3000
 const HIDE_MS = 800
 const BLOCKED_EVENTS = ['click', 'mousedown', 'mouseup', 'mousemove', 'wheel', 'keydown', 'keyup']
-const XHTML = 'http://www.w3.org/1999/xhtml'
 export const MOUSE_POINTER = {pointerId: 1, pointerType: 'mouse', isPrimary: true}
 const PRIMARY_BUTTON = 0
 const GLOW_COLORS: [CSSRgbString, CSSRgbString, CSSRgbString, CSSRgbString] = [
@@ -110,10 +110,6 @@ function warnUnlessCanceled(log: BaseContext['log']) {
     if (reason === GLOW_CANCELED) return
     log.warn({action: 'page', message: 'agent glow fade failed', error: reason})
   }
-}
-
-export function isHtml(element: Element): element is HTMLElement {
-  return element.namespaceURI === XHTML
 }
 
 function div(className: string): HTMLDivElement {

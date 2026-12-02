@@ -1,8 +1,8 @@
 import {LETTER_KEYS, NUMBER_KEYS, PUNCTUATION_CODE_MAP, parseHotkey} from '@tanstack/hotkeys'
-import {isSensitiveField, MASKED_VALUE} from './snapshot.js'
+import {isInput, isSensitiveField, MASKED_VALUE} from './snapshot.js'
+import {isHtml, type PageRoot} from './page-root.js'
 import {frameDocument} from './cursors.js'
 import {
-  isHtml,
   measureCenter,
   MOUSE_POINTER,
   setNativeValue,
@@ -13,10 +13,6 @@ import {
 
 const CODE_EDITORS = '.cm-editor, .CodeMirror, .monaco-editor'
 const HOVER_EVENTS = ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove']
-
-function isInput(element: Element): element is HTMLInputElement {
-  return element.localName === 'input'
-}
 
 function isTextArea(element: Element): element is HTMLTextAreaElement {
   return element.localName === 'textarea'
@@ -195,8 +191,8 @@ function deepActive(element: Element): Element {
   return inner ? deepActive(inner) : element
 }
 
-export function focusedElement(): Element {
-  return deepActive(document.activeElement ?? document.body)
+export function focusedElement(root: PageRoot): Element {
+  return deepActive(root.document.activeElement ?? root.body)
 }
 
 export function press(options: {element: Element; key: string}): void {
