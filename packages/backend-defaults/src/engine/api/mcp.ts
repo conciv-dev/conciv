@@ -553,12 +553,9 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
             inputSchema: withTab(WaitJobsInputSchema, hub),
           }).server(
             gated(refuseDisconnected, async (args: {jobs?: string[]} & TabbedArgs) => {
-              const waited = await deps.codeModeWait(
-                args.tab === undefined ? scope.id : SessionId.parse(args.tab),
-                args.jobs,
-                hub ? 'hub' : 'chat',
-              )
-              return {content: [{type: 'text', text: safeStringify(cappedValue(waitedReply(waited)))}]}
+              const tab = args.tab === undefined ? undefined : SessionId.parse(args.tab)
+              const waited = await deps.codeModeWait(tab ?? scope.id, args.jobs, hub ? 'hub' : 'chat')
+              return {content: [{type: 'text', text: safeStringify(cappedValue(waitedReply(waited, tab)))}]}
             }),
           ),
         ]

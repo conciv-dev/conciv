@@ -139,6 +139,11 @@ describe.concurrent('agent tools', () => {
       result: {job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [job], tab}}},
       logs: [],
     })
+    expect(
+      HandedOffSchema.parse(
+        await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {jobs: [job], tab}})),
+      ).content[0].text,
+    ).toEqual({jobs: [{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [job], tab}}}]})
     await engine.session.approve()
     expect(await chat.callTool({name: 'wait_jobs', arguments: {}})).toMatchObject({
       content: [{type: 'text', text: '{"jobs":[]}'}],

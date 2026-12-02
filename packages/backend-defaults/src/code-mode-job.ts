@@ -51,11 +51,11 @@ export function handedOffReply(id: string, tab?: SessionId) {
   return {job: id, status: 'running', wait: waitJobsCall(id, tab)}
 }
 
-export function waitedReply(waited: readonly WaitedJob[]) {
+export function waitedReply(waited: readonly WaitedJob[], tab?: SessionId) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: waitJobsCall(job.id, undefined)}
+        ? {job: job.id, status: job.status, wait: waitJobsCall(job.id, tab)}
         : {
             job: job.id,
             status: job.status,
