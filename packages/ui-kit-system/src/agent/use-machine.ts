@@ -88,6 +88,7 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
 
 type AgentKey<Api, Alias extends string> = {
   readonly name?: string
+  readonly controlled?: readonly string[]
   readonly actions?: readonly (MethodName<Api> | Alias)[]
   readonly methods?: Readonly<Record<Alias, MethodName<Api>>>
   readonly closed?: boolean
@@ -322,7 +323,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
   const has = (prop: string) => propKey(prop) !== undefined
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
-  const keys = defaultControlled.flatMap((key) =>
+  const keys = (agentKey?.controlled ?? defaultControlled).flatMap((key) =>
     has(key) && has(changeName(key)) ? zag.props.filter((each) => each === key) : [],
   )
   const propNames: readonly string[] = zag.props
