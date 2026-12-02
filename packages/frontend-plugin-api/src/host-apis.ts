@@ -343,11 +343,13 @@ export interface Layout {
     | undefined
   /**
    * Opens Settings, at a setting when the path names one: the page is shown, the setting scrolled into view and its
-   * control focused. A path that names no setting on the page just opens the page.
+   * control focused (a choice focuses its chosen option). Asking again for the setting already open focuses it again. A
+   * path that names no setting on the page just opens the page. A `SettingsPage` receives the setting as `target`.
    *
    * @param path - A dotted path. Its first segment is the page: a host page tab (`general`, `shortcuts`, `plugins`,
    *   `advanced`) or a `SettingsPage` id you contributed; defaults to `general`. The rest is the setting on that page: a
-   *   host setting by its preference key (`general.logLevel`, `general.panel.width` when the preference nests), or
+   *   host setting by its preference key (`general.logLevel`, `general.panel.width` when the preference nests), a
+   *   shortcut by its command (`shortcuts.togglePanel`), or
    *   the `id` of a `SettingsRow` you render on the page (`acme.sync` for `<SettingsRow id="sync">` on page `acme`).
    *   The settings address carries it, so it survives a reload.
    *

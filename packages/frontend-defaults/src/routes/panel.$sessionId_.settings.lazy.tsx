@@ -1,4 +1,4 @@
-import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useLocation, useMatch, useRouter} from '@tanstack/solid-router'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
@@ -80,6 +80,7 @@ function SettingsLayout(): JSX.Element {
   const router = useRouter()
   for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
   const search = Route.useSearch()
+  const revealed = useLocation({select: (location) => location.state.revealSetting})
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
     selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
@@ -119,7 +120,7 @@ function SettingsLayout(): JSX.Element {
       .find((tab) => tab.id === id)
       ?.open()
   const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
+    void router.navigate({to: '.', search: (previous) => ({...previous, scope}), state: true})
   const close = () =>
     void navigate({
       to: '/panel/$sessionId',
@@ -163,7 +164,7 @@ function SettingsLayout(): JSX.Element {
           <TabTrigger tab={advancedTab} />
         </Tabs.List>
         <Tabs.Content class={BODY} value={current()}>
-          <Show when={`${current()}.${search().setting ?? ''}`} keyed>
+          <Show when={`${current()}.${search().setting ?? ''}.${revealed() ?? ''}`} keyed>
             <div class={TAB_PAGE}>
               <RequestedSetting.Provider value={() => search().setting}>
                 <Outlet />

@@ -1,9 +1,10 @@
-import {For, Show, createMemo} from 'solid-js'
+import {For, Show, createMemo, useContext} from 'solid-js'
 import {Navigate, getRouteApi} from '@tanstack/solid-router'
 import {usePluginsKnown} from './root'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
+import {RequestedSetting} from '@internal/frontend-app-api/plugin/settings-layout'
 
 const pageRoute = getRouteApi('/panel/$sessionId_/settings/plugins/$page')
 
@@ -11,6 +12,7 @@ export function PluginSettingsPages() {
   const params = pageRoute.useParams()
   const known = usePluginsKnown()
   const plugins = createSettingsPages()
+  const requested = useContext(RequestedSetting)
   const item = createMemo(() =>
     plugins.pages().find((candidate) => panelKey(candidate.plugin, candidate.value.id) === params().page),
   )
@@ -27,7 +29,7 @@ export function PluginSettingsPages() {
             {() =>
               page.value.render({
                 get target() {
-                  return undefined
+                  return requested()
                 },
               })
             }
@@ -40,6 +42,7 @@ export function PluginSettingsPages() {
 
 export function PluginSettingsSections(props: {page: 'general'; section?: 'general'}) {
   const plugins = createSettingsPages()
+  const requested = useContext(RequestedSetting)
 
   return (
     <For each={plugins.sections(props.page, props.section)}>
@@ -48,7 +51,7 @@ export function PluginSettingsSections(props: {page: 'general'; section?: 'gener
           {() =>
             item.value.render({
               get target() {
-                return undefined
+                return requested()
               },
             })
           }

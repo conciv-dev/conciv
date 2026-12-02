@@ -20,6 +20,7 @@ const HEADER_TITLE = 'm-0 font-chat-display text-[0.9375rem] font-semibold text-
 
 const CONTROL =
   ':is(a[href],button,input,select,textarea,[tabindex]):not(:disabled,[tabindex="-1"],[aria-hidden="true"])'
+const SELECTED = `${CONTROL}:is(:checked,[aria-checked="true"],[aria-selected="true"])`
 
 export const RequestedSetting = createContext<() => string | undefined>(() => undefined)
 
@@ -30,7 +31,8 @@ export function useRevealSetting(id: () => string | undefined): (row: HTMLElemen
       const wanted = requested()
       if (wanted === undefined || wanted !== id()) return
       row.scrollIntoView({block: 'center'})
-      row.querySelector<HTMLElement>(CONTROL)?.focus({preventScroll: true})
+      const control = row.querySelector<HTMLElement>(SELECTED) ?? row.querySelector<HTMLElement>(CONTROL)
+      control?.focus({preventScroll: true})
     })
 }
 

@@ -9,6 +9,7 @@ import type {SettingsScope} from '@conciv/protocol'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
+import {useRevealSetting} from '@internal/frontend-app-api/plugin/settings-layout'
 import {SettingNote} from './setting-note.js'
 
 export type ShortcutEntry = {command: ShortcutCommand; label: string}
@@ -89,6 +90,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     onCancel: () => setState('draft', null),
     onClear: () => save(null),
   })
+  const reveal = useRevealSetting(() => props.entry.command)
   const recording = () => recorder.isRecording() || state.draft !== null
   const clash = () => (state.draft === null ? undefined : clashWith(state.draft))
   const cancel = () => {
@@ -103,7 +105,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
   }
   return (
     <>
-      <div class={ROW} data-recording={recording() ? '' : undefined} onKeyDown={onKeyDown}>
+      <div ref={reveal} class={ROW} data-recording={recording() ? '' : undefined} onKeyDown={onKeyDown}>
         <button
           ref={(element) => {
             name = element

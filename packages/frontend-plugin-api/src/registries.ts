@@ -183,7 +183,8 @@ export interface SettingsPage {
    * Renders the page, section or rows: `Ui.SettingsLayout` frames a page, `Ui.SettingsSection` a section, and
    * `Ui.SettingsRow` is one row, each as the app's own settings render them.
    *
-   * @param input - `target` is the entry search is revealing.
+   * @param input - `target` is the setting `Layout.settings` asked for on this page (the path after the page id), so the
+   *   page can show the entry that holds it, e.g. expand its section; undefined when none was asked for.
    */
   render(input: {readonly target?: string}): JSX.Element
 }

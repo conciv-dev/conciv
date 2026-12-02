@@ -699,14 +699,17 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (sessionId === undefined) return
       const [requested = 'general', ...rest] = (path ?? 'general').split('.')
-      const search = {setting: rest.length === 0 ? undefined : rest.join('.')}
+      const setting = rest.length === 0 ? undefined : rest.join('.')
+      const search = {setting}
+      const state = {revealSetting: setting === undefined ? undefined : crypto.randomUUID()}
       const tab = HostSettingsTab.safeParse(requested)
       const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, search})
+        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, search, state})
         : router.navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId, page: panelKey(plugin, requested)},
             search,
+            state,
           })
 
       void navigated.catch((cause: unknown) =>
