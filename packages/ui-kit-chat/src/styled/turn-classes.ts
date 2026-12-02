@@ -35,4 +35,4 @@ export const ANSWER_CONTENT_SETTLED_CLASS =
   'flex-1 min-w-0 text-chat-body leading-relaxed [text-wrap:pretty] text-chat-body-settled'
 
 export const TARGET_CLASS =
-  'rounded-chat-sm aria-[current=location]:bg-chat-fill aria-[current=location]:ring-1 aria-[current=location]:ring-chat-line aria-[current=location]:ring-inset'
+  'aria-[current=location]:rounded-chat-sm aria-[current=location]:bg-chat-fill aria-[current=location]:ring-1 aria-[current=location]:ring-chat-line aria-[current=location]:ring-inset'

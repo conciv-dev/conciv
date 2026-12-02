@@ -4,11 +4,13 @@ import type {AttachedSession, BaseContext} from '@conciv/frontend-plugin-api'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
 import {Command, Control, Definition, Outcome} from './rpc.js'
 import type {PageOperations} from './operations.js'
+import type {Telemetry} from './telemetry.js'
 
 export type Answering = {
   readonly session: AttachedSession
   readonly operations: PageOperations
   readonly registered: () => readonly PageOperation[]
+  readonly telemetry: Telemetry
   readonly log: BaseContext['log']
 }
 
@@ -95,6 +97,11 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
           })
           const command = Command.safeParse(raw)
           if (!command.success) return yield* reply(requestId, UNSUPPORTED)
+          const {sessionId, toolCallId} = command.data
+          yield* Effect.acquireRelease(
+            Effect.sync(() => input.telemetry.started({requestId, sessionId, toolCallId})),
+            () => Effect.sync(() => input.telemetry.settled(requestId)),
+          )
           const outcome = yield* Effect.tryPromise({
             try: () => execute(command.data, AbortSignal.any([ended, abort.signal])),
             catch: (cause) => failed('handler-error', cause),

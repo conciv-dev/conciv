@@ -66,7 +66,7 @@ function coalesceString(...values: unknown[]): string | null {
   return values.find((value): value is string => typeof value === 'string' && value.length > 0) ?? null
 }
 
-function parseDurationMs(event: WideEvent): number | null {
+export function parseDurationMs(event: WideEvent): number | null {
   if (typeof event.durationMs === 'number') return event.durationMs
   if (typeof event.duration === 'number') return event.duration
   if (typeof event.duration !== 'string') return null
@@ -219,6 +219,7 @@ export function layer(retention: Retention) {
         })
 
       const batches = createDrainPipeline<DrainContext>({
+        batch: {size: 50, intervalMs: 1000},
         onDropped: (events) => {
           counts.dropped += events.length
         },

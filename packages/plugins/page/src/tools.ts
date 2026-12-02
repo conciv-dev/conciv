@@ -74,7 +74,14 @@ export const register = Effect.fn('PageTools.register')(function* (
       return yield* exportResult(started, [], root)
     }
     const response = yield* connection
-      .run({sessionId: tool.sessionId, tabId: action.tabId, action, reading: !operation.mutating, agentId: tool.agent})
+      .run({
+        sessionId: tool.sessionId,
+        tabId: action.tabId,
+        action,
+        reading: !operation.mutating,
+        agentId: tool.agent,
+        toolCallId: tool.id,
+      })
       .pipe(Effect.mapError((error) => declared(operation.name, toolFailure(error))))
     const output = yield* decodeResult(operation, response)
     const capture = response.capture

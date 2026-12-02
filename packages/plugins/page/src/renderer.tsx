@@ -23,6 +23,7 @@ import {PageSessionCard} from './page-session.js'
 import {SessionCaptures} from './captures.js'
 import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
 import {makeSimulator} from './simulator.js'
+import {makeTelemetry} from './telemetry.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
@@ -75,6 +76,7 @@ export default Plugin.define({
         },
       }).pipe(Scope.provide(scope)),
     )
+    const telemetry = runtime.runSync(makeTelemetry(ctx.log).pipe(Scope.provide(scope)))
     const tracker = makeTracker(ctx.log)
     onCleanup(tracker.dispose)
     const operations = makePageOperations(
@@ -93,10 +95,18 @@ export default Plugin.define({
       },
       (session) => {
         const answering = Effect.runFork(
-          answerCommands({session, operations, registered: () => ctx.list(PageOperation), log: ctx.log}),
+          answerCommands({
+            session,
+            operations,
+            registered: () => ctx.list(PageOperation),
+            telemetry,
+            log: ctx.log,
+          }),
         )
 
-        onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
+        const following = Effect.runFork(telemetry.follow(session.server.client))
+
+        onCleanup(() => void Effect.runFork(Fiber.interruptAll([answering, following])))
       },
     )
 

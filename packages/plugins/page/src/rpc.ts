@@ -536,6 +536,8 @@ export type Target = z.infer<typeof Target>
 export const Command = z.object({
   action: Work,
   agentId: z.string().min(1).describe('the agent the page call acts for; keys its cursor on the page'),
+  sessionId: SessionId.describe('the session the page call runs in'),
+  toolCallId: z.string().optional().describe('the tool call the page call runs for; absent for an engine call'),
   timeoutMs: z.number().int().positive().describe("the call's own timeout: its input timeout plus a second, else 5 s"),
   inspect: z.boolean().optional(),
   target: Target.optional(),

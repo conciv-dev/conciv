@@ -3,12 +3,14 @@ import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
+import {z} from 'zod'
 import {test, TestLLM, type EngineFixtures} from '@conciv/backend-test-utils'
 import type {TestPlugin} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
+import {widgetClient} from '../utils/page-attachment.js'
 
 describe('the page plugin in the widget', () => {
   type OpenPage = {
@@ -43,6 +45,17 @@ describe('the page plugin in the widget', () => {
   async function toolAnswer(engine: Awaited<ReturnType<typeof openPage>>, toolCallId: string) {
     const requests = await engine.requests()
     return requests.flatMap((request) => request.messages).find((message) => message.toolCallId === toolCallId)
+  }
+
+  const PageRecord = z.looseObject({plugin: z.string(), kind: z.string(), name: z.string()})
+
+  async function pageRecords(engine: Awaited<ReturnType<typeof openPage>>, text: string) {
+    const {events} = await widgetClient(engine).logs.query({source: 'client', text, limit: 20})
+    return events.map((event) => ({
+      sessionId: event.sessionId,
+      status: event.status,
+      ...PageRecord.parse(JSON.parse(event.data ?? '{}')),
+    }))
   }
 
   describe('the agent acts on the page during a reply', () => {
@@ -743,10 +756,24 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test('with a page open the page answers what the agent asks for in the reply', async ({createEngine}) => {
+    test("with a page open the page answers what the agent asks for in the reply, and the page's requests and vitals are logged once each, a request the agent's click started with that call", async ({
+      createEngine,
+    }) => {
       const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      await engine.reply(pageCall('c1', 'route', {}), TestLLM.text('This is the plant shop'))
+      const engine = await openPage(createEngine, {config: {logLevel: 'info'}})
+      await engine.reply(
+        pageCall('c1', 'route', {}),
+        pageCall('c2', 'click', {selector: '#pay'}),
+        TestLLM.text('This is the plant shop'),
+      )
+      render(() => (
+        <main>
+          <img alt="A fern from the engine" src={`${engine.address.apiBase}/health?fern=picture`} />
+          <button type="button" id="pay" onClick={() => void fetch('/fern/pay')}>
+            Pay for the fern
+          </button>
+        </main>
+      ))
 
       const finished = await engine.event('session.execution.succeeded')
       await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
@@ -754,6 +781,38 @@ describe('the page plugin in the widget', () => {
       await finished.arrived
       expect(await screen.findByText('This is the plant shop')).toBeVisible()
       expect(await toolAnswer(engine, 'c1')).toMatchObject({role: 'tool', content: expect.stringContaining('pathname')})
+      await expect
+        .poll(() => pageRecords(engine, '/fern/pay'))
+        .toEqual([
+          expect.objectContaining({
+            plugin: 'page',
+            kind: 'request',
+            name: '/fern/pay',
+            status: expect.any(Number),
+            sessionId: engine.session.id,
+            toolCallId: expect.stringMatching(/^call_/),
+          }),
+        ])
+
+      await fetch('/fern/tip')
+      await expect
+        .poll(() => pageRecords(engine, '/fern/tip'))
+        .toEqual([expect.objectContaining({kind: 'request', name: '/fern/tip', sessionId: null})])
+      expect((await pageRecords(engine, '/fern/tip'))[0]).not.toHaveProperty('toolCallId')
+      await expect
+        .poll(() => pageRecords(engine, 'fern=picture'))
+        .toEqual([expect.objectContaining({kind: 'request', name: '/health', initiator: 'img', status: null})])
+      await expect
+        .poll(() => pageRecords(engine, '"kind":"vital"'))
+        .toContainEqual(expect.objectContaining({plugin: 'page', kind: 'vital', name: 'FCP'}))
+
+      await user.click(screen.getByRole('button', {name: /, session options$/}))
+      await user.click(await screen.findByRole('button', {name: 'Pop out to a window'}))
+      await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).not.toBeInTheDocument()
+      await fetch('/fern/gift')
+      await expect
+        .poll(() => pageRecords(engine, '/fern/gift'))
+        .toEqual([expect.objectContaining({kind: 'request', name: '/fern/gift'})])
     })
 
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({

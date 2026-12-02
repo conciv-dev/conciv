@@ -128,7 +128,8 @@ import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import type {DrainContext, RequestLogger} from 'evlog'
+import type {DrainContext, RequestLogger, WideEvent} from 'evlog'
+import type {TracerProvider} from '@opentelemetry/api'
 import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
 import * as LogLevel from '../util/observability/log-level.js'
 import * as LogStore from '../util/observability/log-store.js'
@@ -432,19 +433,27 @@ function composeRoutes(
 }
 
 const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
+const SLOW_RPC_MS = 1000
+
+function rpcLineLevel(event: WideEvent): WideEvent['level'] {
+  if (event.level !== 'info') return event.level
+  const failed = event.error !== undefined || (typeof event.status === 'number' && event.status >= 400)
+  const slow = (LogStore.parseDurationMs(event) ?? 0) >= SLOW_RPC_MS
+  return failed || slow ? 'info' : 'debug'
+}
 
 function rpcEventDrain(runtime: EngineRuntime): (drained: DrainContext) => void {
   return ({event}) => {
-    const {level, ...fields} = event
+    const {level: _level, ...fields} = event
     const method = RpcEventSchema.safeParse(event).data?.rpc.method ?? 'unknown'
-    runtime.runFork(logAtLevel(level, `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
+    runtime.runFork(logAtLevel(rpcLineLevel(event), `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
   }
 }
 
-function instrumentRpc(tracer: Tracer | undefined): () => void {
-  if (tracer === undefined) return () => undefined
+function instrumentRpc(provider: TracerProvider | undefined): () => void {
+  if (provider === undefined) return () => undefined
   const instrumentation = new ORPCInstrumentation({propagation: false})
-  instrumentation.setTracerProvider({getTracer: () => tracer})
+  instrumentation.setTracerProvider(provider)
   instrumentation.enable()
   return () => instrumentation.disable()
 }
@@ -1058,7 +1067,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       callContext: makeCallContext(pluginHost),
     },
   )
-  const uninstrumentRpc = instrumentRpc(tracer)
+  const uninstrumentRpc = instrumentRpc(observability.tracerProvider)
 
   if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
 
