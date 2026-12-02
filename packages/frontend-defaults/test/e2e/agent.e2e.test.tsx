@@ -2,6 +2,7 @@ import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
+import personInput from '@testing-library/user-event'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
@@ -120,8 +121,7 @@ describe('an agent drives the widget through the engine', () => {
       listed
         .parse(await engine.session.tool('agent_snapshot').call({}))
         .find(
-          (listedComponent) =>
-            listedComponent.component === 'button' && listedComponent.label?.endsWith('session options'),
+          (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
         )
     const before = await sessionOptions()
     expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
@@ -132,22 +132,22 @@ describe('an agent drives the widget through the engine', () => {
     await engine.session.send('Find the shelf')
     expect(await screen.findByText('Shelf found')).toBeVisible()
     expect(await sessionOptions()).toEqual(before)
-    await userEvent.click(page.getByRole('button', {name: 'Rename session'}).last())
+    const person = personInput.setup()
+    await person.click(page.getByRole('button', {name: 'Rename session'}).last().element())
     const titleField = await screen.findByRole('textbox', {name: 'Session title'})
-    await userEvent.clear(titleField)
-    await userEvent.type(titleField, 'Shelf audit{Enter}')
-    const renamed = await screen.findByRole('button', {name: 'Shelf audit, session options'})
-    await userEvent.click(renamed)
-    await userEvent.click(
+    await person.clear(titleField)
+    await person.type(titleField, 'Shelf audit{Enter}')
+    await person.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
+    await person.click(
       within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
         name: 'Refresh the conversation',
       }),
     )
-    await expect.element(page.getByRole('button', {name: 'Shelf audit, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
     expect(await sessionOptions()).toEqual({
       ref: before?.ref,
       component: 'button',
-      label: 'Shelf audit, session options',
+      label: 'Session options',
     })
     expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
