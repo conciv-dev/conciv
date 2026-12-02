@@ -41,8 +41,8 @@ function readTerminalFont(element: Element, font: string): string {
   return family === '' ? font : family
 }
 
-function takesFocusOnPress(node: EventTarget, view: Window & typeof globalThis): boolean {
-  if (!(node instanceof view.HTMLElement) || node.matches(':disabled')) return false
+function takesFocusOnPress(node: EventTarget, element: HTMLElement, view: Window & typeof globalThis): boolean {
+  if (!(node instanceof view.HTMLElement) || node.matches(':disabled') || node.contains(element)) return false
   return node.tabIndex >= 0
 }
 
@@ -52,7 +52,7 @@ function keepFocusInsideTheWidget(element: HTMLElement): void {
   if (view === null || !(root instanceof view.ShadowRoot || root instanceof view.Document)) return
   makeEventListener(root, 'mousedown', (event) => {
     if (!element.contains(root.activeElement)) return
-    if (event.composedPath().some((node) => node === element || takesFocusOnPress(node, view))) return
+    if (event.composedPath().some((node) => node === element || takesFocusOnPress(node, element, view))) return
     event.preventDefault()
   })
 }
