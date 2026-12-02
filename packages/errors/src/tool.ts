@@ -92,14 +92,15 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
   },
   HISTORY_UNDO_NOT_OWN: {
     status: 403,
-    message: ({source, sources}: {source: string; sources: string}) =>
-      `Nothing from "${source}" that this session can undo. ${sources === '' ? 'It has no change it can undo now.' : `It can undo changes from: ${sources}.`}`,
+    message: ({source, count}: {source: string; count: number}) =>
+      `undoSource "${source}" would undo ${count === 1 ? 'a change' : `${count} changes`} another session's agent made, so nothing was undone.`,
     why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
-    fix: 'Undo a source the message lists, or leave the other changes to the session that made them.',
+    fix: 'Seek back over only the changes this session made, or ask the person to undo the others.',
   },
   HISTORY_CLEAR_NOT_OWN: {
     status: 403,
-    message: "Nothing in the history is this session's to clear: every entry is a change another session's agent made.",
+    message: ({count}: {count: number}) =>
+      `clear would drop ${count === 1 ? 'a change' : `${count} changes`} another session's agent made, so nothing was cleared.`,
     why: "A session's history calls act only on the changes its own agent calls made and the changes the person or the app made.",
     fix: 'Leave the history as it is, or ask the person to clear it.',
   },

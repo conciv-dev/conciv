@@ -131,36 +131,58 @@ export function UiAgentHost(props: ParentProps) {
       throw new Error(answer.message)
     },
   })
-  const history = createHistory({agent, guarded})
+  const callsOfEntry = new Map<string, Set<string | undefined>>()
+  const lastEntry = () => history.entries().slice(0, history.position()).at(-1)
+  const noteCall = ({before, change}: {before: HistoryEntry | undefined; change: ObservedChange}) => {
+    const entry = lastEntry()
+    if (entry === undefined || entry === before || change.source !== 'agent') return
+    callsOfEntry.set(entry.id, new Set([...(callsOfEntry.get(entry.id) ?? []), change.callId]))
+    const ids = new Set(history.entries().map((each) => each.id))
+    callsOfEntry.forEach((_calls, id) => {
+      if (!ids.has(id)) callsOfEntry.delete(id)
+    })
+  }
+  const tracked: typeof heard = {
+    ...heard,
+    listen: ({listener, live}) =>
+      heard.listen({
+        live,
+        listener: (change, parts) => {
+          const before = lastEntry()
+          listener(change, parts)
+          noteCall({before, change})
+        },
+      }),
+  }
+  const history = createHistory({agent: {...agent, registry: tracked}, guarded})
 
   const historyOp = async (request: HistoryRequest) => {
     log.info({action: 'agent', message: `history ${request.op}`, op: request.op})
     const own = new Set(request.own)
-    const owns = (entry: HistoryEntry) =>
-      entry.source !== 'agent' || (entry.callId !== undefined && own.has(entry.callId))
+    const owns = (entry: HistoryEntry) => {
+      if (entry.source !== 'agent') return true
+      const made = callsOfEntry.get(entry.id)
+      return made !== undefined && [...made].every((callId) => callId !== undefined && own.has(callId))
+    }
     const entries = history.entries()
-    if (request.op === 'entries')
-      return entries.map((entry) => {
-        const {callId: _callId, ...shown} = entry
-        return owns(entry) ? shown : {...shown, otherSession: true}
-      })
+    if (request.op === 'entries') return entries.map((entry) => (owns(entry) ? entry : {...entry, otherSession: true}))
     if (request.op === 'seek') {
       const span = ownedSpan({entries, position: history.position(), owns})
       if (request.to < span.low || request.to > span.high)
         throw toolErrors.HISTORY_SEEK_NOT_OWN({to: request.to, low: span.low, high: span.high})
       return history.seek(request.to, {callId: request.callId})
     }
-    const undoable = entries.slice(0, history.position()).filter((entry) => !entry.reverted && owns(entry))
     if (request.op === 'undoSource') {
-      if (!undoable.some((entry) => entry.source === request.source))
-        throw toolErrors.HISTORY_UNDO_NOT_OWN({
-          source: request.source,
-          sources: [...new Set(undoable.map((entry) => entry.source))].join(', '),
-        })
-      return history.undoSource(request.source, {callId: request.callId, owns})
+      const others = entries
+        .slice(0, history.position())
+        .filter((entry) => !entry.reverted && entry.source === request.source && !owns(entry))
+      if (others.length > 0) throw toolErrors.HISTORY_UNDO_NOT_OWN({source: request.source, count: others.length})
+      return history.undoSource(request.source, {callId: request.callId})
     }
-    if (!entries.some(owns)) throw toolErrors.HISTORY_CLEAR_NOT_OWN()
-    history.clear({owns})
+    const others = entries.filter((entry) => !owns(entry))
+    if (others.length > 0) throw toolErrors.HISTORY_CLEAR_NOT_OWN({count: others.length})
+    history.clear()
+    callsOfEntry.clear()
     return null
   }
 

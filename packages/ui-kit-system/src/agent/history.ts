@@ -130,7 +130,7 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
         }
         return failed
       }),
-    undoSource: (source: string, options?: {callId?: string; owns?: (entry: HistoryEntry) => boolean}) =>
+    undoSource: (source: string, options?: {callId?: string}) =>
       inTurn(async () => {
         const undone = new Set<HistoryEntry>()
         const values = new Map<string, unknown>()
@@ -143,7 +143,7 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
           if (entry.reverted) {
             return
           }
-          if (entry.source === source && (options?.owns?.(entry) ?? true)) {
+          if (entry.source === source) {
             undone.add(entry)
             steps.set(id, {ref: entry.ref, key: entry.key})
           } else {
@@ -160,9 +160,8 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
         dispatch({type: 'reverted', undone, stayed: new Set(failed.map(idOf))})
         return failed
       }),
-    clear(scope?: {owns?: (entry: HistoryEntry) => boolean}) {
-      const owns = scope?.owns ?? (() => true)
-      dispatch({type: 'cleared', dropped: new Set(owner.state.entries.filter(owns).map((entry) => entry.id))})
+    clear() {
+      dispatch({type: 'cleared'})
     },
     destroy() {
       stop()

@@ -29,10 +29,12 @@ one the shell registers for the session it shows) and replies with `result`. A `
   and the cancelled step, and the engine gives that to the model on the next turn.
 - The permission cards (`PendingApprovals`, the trace's permission block, the fallback card's approval row) are
   `data-agent-hidden`, so no agent can answer an ask. Send carries `data-agent-confirm="Sends this message as you"`.
-- History calls carry `own`, the calling session's own call ids. `seek`, `undoSource` and `clear` act only on that
-  session's agent changes and the person's and the app's; a call that would reach another session's agent changes, or
-  has nothing of its own to act on, fails with a `toolErrors.HISTORY_*` error naming what it can act on. `entries`
-  lists every entry and marks another session's agent changes `otherSession: true`.
+- History is ui-sdk's, unchanged. History calls carry `own`, the calling session's own call ids; the host knows which
+  call made each agent entry from the changes it hears (each carries its `callId`) and keeps that map itself. It
+  refuses, never trims: `seek` past another session's agent change, `undoSource` when any undoable entry of that
+  source is another session's agent change, and `clear` when any entry is, each fail with a `toolErrors.HISTORY_*`
+  error and change nothing. `entries` lists every entry and marks another session's agent changes
+  `otherSession: true`.
 - A change's `value` or `previous` that is `undefined` is left out, so it reads as ui-sdk shows it, never as `null`.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.

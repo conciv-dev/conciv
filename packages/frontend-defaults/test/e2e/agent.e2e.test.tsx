@@ -211,7 +211,9 @@ describe('an agent drives the widget through the engine', () => {
     expect(JSON.parse(notOwn.message)).toEqual(
       expect.objectContaining({
         error: expect.objectContaining({
-          message: expect.stringContaining('Nothing from "agent" that this session can undo.'),
+          message: expect.stringMatching(
+            /^undoSource "agent" would undo (a change|\d+ changes) another session's agent made, so nothing was undone\.$/,
+          ),
         }),
       }),
     )
