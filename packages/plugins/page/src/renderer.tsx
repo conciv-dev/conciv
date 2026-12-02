@@ -1,6 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {onCleanup, type Component} from 'solid-js'
+import {onCleanup} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -10,6 +10,7 @@ import {
   Style,
   ToolRegistry,
   type BaseContext,
+  type ToolParts,
   type ToolProps,
 } from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
@@ -37,16 +38,15 @@ import pluginCss from './.generated/css.js'
 
 const PageOptionsSchema = z.object({taskTimeoutMs: z.number().int().positive().optional()}).catch({})
 
-function loadToolCard(): Promise<Component<ToolProps>> {
-  return loadCards().then((cards) => (props: ToolProps) => (
-    <SessionCaptures sessionID={props.sessionID}>
-      <cards.PageToolCard {...props} />
-    </SessionCaptures>
-  ))
-}
-
-function loadFailedTool(): Promise<Component<ToolProps>> {
-  return loadCards().then((cards) => cards.PageFailedTool)
+function loadToolCards(): Promise<ToolParts> {
+  return loadCards().then((cards) => ({
+    render: (props: ToolProps) => (
+      <SessionCaptures sessionID={props.sessionID}>
+        <cards.PageToolCard {...props} />
+      </SessionCaptures>
+    ),
+    errorComponent: cards.PageFailedTool,
+  }))
 }
 
 export default Plugin.define({
@@ -134,8 +134,8 @@ export default Plugin.define({
     Operations.forEach((operation) =>
       ctx.add(ToolRegistry, {
         name: `${PAGE_TOOL_PREFIX}${operation.name}`,
-        loader: loadToolCard,
-        errorLoader: loadFailedTool,
+        loader: loadToolCards,
+        preload: true,
       }),
     )
     const grab = createReactGrab(ctx.log)

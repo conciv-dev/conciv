@@ -86,6 +86,7 @@ import {
 } from './plugin-session-parts.js'
 import {createToolRender} from './tool-registry-render.js'
 import {Contribution, Loaded} from '@internal/frontend-app-api/plugin/render'
+import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
@@ -255,6 +256,10 @@ function DraftUnsavedNotice(props: {
 }
 
 function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Grouper; entries: GroupEntry[]} {
+  const host = usePluginHost()
+  declared.forEach((group) => {
+    if ('loader' in group.entry && group.entry.preload) host.parts.preload(group.plugin, group.entry.loader)
+  })
   const entries = declared.map((group): GroupEntry => ({
     key: group.entry.key,
     render: (props) => (
@@ -263,7 +268,9 @@ function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Gro
           const entry = group.entry
 
           return 'loader' in entry ? (
-            <Loaded plugin={group.plugin} loader={entry.loader} props={props} />
+            <Loaded plugin={group.plugin} loader={entry.loader}>
+              {(Part) => <Part {...props} />}
+            </Loaded>
           ) : (
             entry.render(props)
           )

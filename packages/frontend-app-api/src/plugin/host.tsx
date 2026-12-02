@@ -18,7 +18,6 @@ import {
   untrack,
   useContext,
   type Accessor,
-  type Component,
   type JSX,
   type Owner,
   type ParentProps,
@@ -37,7 +36,6 @@ import {
   type Dialogs,
   type Link,
   type Links,
-  type Loader,
   type Live,
   type Persisted,
   type PluginOptions,
@@ -664,6 +662,10 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
             ? runWithOwner(getOwner() ?? root, () => createMemo(item as () => T | undefined))
             : () => item
 
+        const value = read && untrack(read)
+
+        if (isPreloaded(value)) parts.preload(plugin, value.loader, controller.signal)
+
         const key = `${plugin}/${++sequence.value}`
 
         setState('entries', registry.id, (entries = []) => [
@@ -864,15 +866,15 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 }
 
 function createParts(signal: (plugin: string) => AbortSignal | undefined) {
-  const loaded = new WeakMap<Loader<never>, unknown>()
-  const loading = new WeakMap<Loader<never>, Promise<unknown>>()
+  const loaded = new WeakMap<() => Promise<unknown>, unknown>()
+  const loading = new WeakMap<() => Promise<unknown>, Promise<void>>()
 
-  const start = (plugin: string, loader: Loader<never>) => {
+  const start = (plugin: string, loader: () => Promise<unknown>, owner = signal(plugin)) => {
     const load = Effect.tryPromise({
       try: loader,
       catch: (cause) => widgetPluginErrors.PART_NOT_LOADED({plugin, cause: cause instanceof Error ? cause : undefined}),
     })
-    const running = Effect.runPromise(load, {signal: signal(plugin)})
+    const running = Effect.runPromise(load, {signal: owner})
       .then((part) => void loaded.set(loader, part))
       .finally(() => loading.delete(loader))
 
@@ -881,7 +883,7 @@ function createParts(signal: (plugin: string) => AbortSignal | undefined) {
     return running
   }
 
-  const read = <Props extends object>(loader: Loader<Props>): Component<Props> | undefined => {
+  const read = <Part,>(loader: () => Promise<Part>): Part | undefined => {
     const part = loaded.get(loader)
 
     return isPart(loader, part) ? part : undefined
@@ -889,19 +891,35 @@ function createParts(signal: (plugin: string) => AbortSignal | undefined) {
 
   return {
     read,
-    load: <Props extends object>(plugin: string, loader: Loader<Props>): Promise<Component<Props>> =>
+    load: <Part,>(plugin: string, loader: () => Promise<Part>): Promise<Part> =>
       (loading.get(loader) ?? start(plugin, loader)).then(() => {
         const part = read(loader)
 
-        if (!part) throw widgetPluginErrors.PART_NOT_LOADED({plugin})
+        if (part === undefined) throw widgetPluginErrors.PART_NOT_LOADED({plugin})
 
         return part
       }),
+    preload(plugin: string, loader: () => Promise<unknown>, owner?: AbortSignal) {
+      if (loaded.has(loader) || loading.has(loader)) return
+
+      start(plugin, loader, owner ?? signal(plugin)).catch(() => undefined)
+    },
   }
 }
 
-function isPart<Props extends object>(_loader: Loader<Props>, part: unknown): part is Component<Props> {
-  return typeof part === 'function'
+function isPart<Part>(_loader: () => Promise<Part>, part: unknown): part is Part {
+  return part !== undefined
+}
+
+function isPreloaded(item: unknown): item is {readonly preload: true; readonly loader: () => Promise<unknown>} {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'preload' in item &&
+    item.preload === true &&
+    'loader' in item &&
+    typeof item.loader === 'function'
+  )
 }
 
 function windowStores(definition: Entry) {

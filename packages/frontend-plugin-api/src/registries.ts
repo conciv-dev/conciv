@@ -185,6 +185,7 @@ type PanelView =
        */
       render(props: PanelProps): JSX.Element
       readonly loader?: never
+      readonly preload?: never
       readonly pendingComponent?: never
       readonly errorComponent?: never
     }
@@ -195,6 +196,8 @@ type PanelView =
        */
       readonly loader: Loader<PanelProps>
       readonly render?: never
+      /** @remarks Starts the load when the plugin is set up, so the first render does not wait. Off by default. */
+      readonly preload?: boolean
       /** @remarks Shown while the component loads. Defaults to the host's loader. */
       readonly pendingComponent?: Component
       /**
@@ -592,29 +595,40 @@ export interface ToolProps {
 
 export type ToolComponent = Component<ToolProps>
 
-type ToolView =
-  | {readonly render?: ToolComponent; readonly loader?: never}
-  | {
-      /** @remarks Loads the render on first use, in place of `render`. */
-      readonly loader: Loader<ToolProps>
-      readonly render?: never
-    }
+/**
+ * The two cards of a tool, loaded together from one chunk by a tool's `loader`.
+ *
+ * @remarks `errorComponent` draws a call that failed; without it the call draws the error card.
+ */
+export interface ToolParts {
+  readonly render: ToolComponent
+  readonly errorComponent?: ToolComponent
+}
 
-type ToolErrorView =
-  | {readonly errorComponent?: ToolComponent; readonly errorLoader?: never}
+type ToolView =
   | {
-      /** @remarks Loads the errorComponent on first use, in place of `errorComponent`. */
-      readonly errorLoader: Loader<ToolProps>
+      readonly render?: ToolComponent
+      readonly errorComponent?: ToolComponent
+      readonly loader?: never
+      readonly preload?: never
+    }
+  | {
+      /** @remarks Loads both cards on first use, in place of `render` and `errorComponent`. */
+      readonly loader: () => Promise<ToolParts>
+      /** @remarks Starts the load when the plugin is set up, so the first card does not wait. Off by default. */
+      readonly preload?: boolean
+      readonly render?: never
       readonly errorComponent?: never
     }
 
-export type ToolRegistry = {readonly name: string} & ToolView & ToolErrorView
+export type ToolRegistry = {readonly name: string} & ToolView
 
 /**
  * The registry of tool renders, by tool name. A call to the tool draws the render of the most recently loaded plugin
  * that registered the name; when that plugin unloads, the earlier one draws again. A tool with no render draws the
  * generic card. A call that failed draws the winning entry's errorComponent, or the error card when it has none.
- * `loader` and `errorLoader` load those components on first use instead.
+ * A `loader` loads both from one chunk on first use instead; if the chunk fails to load, the call draws the crashed
+ * card.
  *
  * @example
  * ```tsx
@@ -624,8 +638,8 @@ export type ToolRegistry = {readonly name: string} & ToolView & ToolErrorView
  * })
  * ctx.add(ToolRegistry, {
  *   name: "page_scroll",
- *   loader: () => import("./cards.js").then((cards) => cards.ScrollCard),
- *   errorLoader: () => import("./cards.js").then((cards) => cards.ScrollFailed),
+ *   loader: () => import("./cards.js").then((cards) => ({render: cards.ScrollCard, errorComponent: cards.ScrollFailed})),
+ *   preload: true,
  * })
  * ```
  */

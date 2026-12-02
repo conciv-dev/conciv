@@ -330,10 +330,11 @@ function renderPanel(plugin: string, provider: Panel, input: PanelProps): JSX.El
     <Loaded
       plugin={plugin}
       loader={provider.loader}
-      props={input}
       pending={provider.pendingComponent}
       error={provider.errorComponent}
-    />
+    >
+      {(Part) => <Part {...input} />}
+    </Loaded>
   )
 }
 

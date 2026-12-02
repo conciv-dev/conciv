@@ -15,7 +15,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {Dynamic, render} from 'solid-js/web'
+import {render} from 'solid-js/web'
 import {isShadowRoot} from '@conciv/ui-kit-system'
 import {
   MarkdownProvider,
@@ -30,7 +30,6 @@ import {
   Slot,
   Style,
   type CodeBlockProps,
-  type Loader,
   type LoadErrorProps,
   type MountedSession,
   type SlotMap,
@@ -77,10 +76,10 @@ export function Contribution(props: {
   )
 }
 
-export function Loaded<Props extends object>(props: {
+export function Loaded<Part>(props: {
   plugin: string
-  loader: Loader<Props>
-  props: Props
+  loader: () => Promise<Part>
+  children: (part: Part) => JSX.Element
   pending?: Component
   error?: Component<LoadErrorProps>
 }): JSX.Element {
@@ -110,7 +109,9 @@ export function Loaded<Props extends object>(props: {
       }}
     >
       <Suspense fallback={Pending ? <Pending /> : <PluginLoader />}>
-        <Dynamic component={part()} {...props.props} />
+        <Show when={part()} keyed>
+          {(loaded) => untrack(() => props.children(loaded))}
+        </Show>
       </Suspense>
     </ErrorBoundary>
   )

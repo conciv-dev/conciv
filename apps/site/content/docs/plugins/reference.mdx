@@ -228,6 +228,7 @@ What the browser part's `setup` gets as `ctx`:
   [Load a part lazily](#load-a-part-lazily).
 - `pendingComponent` and `errorComponent`: with a `loader`, what shows while it loads, and when it fails, with a
   `retry`.
+- `preload`: with a `loader`, start loading when your plugin is set up.
 - `close`, `closed` and `restore`: run as the user closes a tab, and bring it back.
 - `focus`: runs when one of your tabs is selected.
 - `normalize`, `mobile` and `transient`: how stored tabs are matched, shown on a phone, and kept.
@@ -286,8 +287,9 @@ What `show` returns:
 - `name`: the tool whose calls this card draws.
 - `render`: draws one call.
 - `errorComponent`: draws a failed call.
-- `loader` and `errorLoader`: load those components the first time a call shows, in place of `render` and
-  `errorComponent`.
+- `loader`: loads `render` and `errorComponent` together, from one chunk, the first time a call shows, in place of
+  both.
+- `preload`: with a `loader`, start loading when your plugin is set up.
 
 What `render` gets:
 
@@ -301,9 +303,10 @@ What `render` gets:
 
 ## Load a part lazily
 
-A panel and a tool card take a `loader` in place of `render`: a function that imports the part and returns its
-component. The widget loads it the first time it shows, shows its own loader until then, and renders every later
-one at once. Do not use Solid's `lazy()` in a plugin.
+A panel and a tool card take a `loader` in place of `render`: a function that imports the part. A panel's loader
+returns its component; a tool's returns both of its cards, `render` and `errorComponent`. The widget loads it the
+first time it shows, shows its own loader until then, and renders every later one at once. Do not use Solid's
+`lazy()` in a plugin.
 
 ```tsx
 ctx.add(Panel, {
@@ -317,13 +320,17 @@ ctx.add(Panel, {
 
 ctx.add(ToolRegistry, {
   name: 'ticket_read',
-  loader: () => import('./ticket-card.js').then((cards) => cards.TicketCard),
+  loader: () =>
+    import('./ticket-card.js').then((cards) => ({render: cards.TicketCard, errorComponent: cards.TicketFailed})),
+  preload: true,
 })
 ```
 
 - The component takes the same props `render` gets, and can close over what your setup made, such as `stock` here.
-- `pendingComponent` and `errorComponent` are optional. Without them the widget shows its loader, and its crashed
-  card when the part fails to load, with a Retry that loads it again.
+- `pendingComponent` and `errorComponent` are optional, and only a panel takes them. Without them the widget shows
+  its loader, and its crashed card when the part fails to load, with a Retry that loads it again.
+- `preload: true` starts the load when your plugin is set up, so the first one shows at once. Leave it off for a
+  part most users never open: it would load on every page.
 
 ## Render in any framework
 

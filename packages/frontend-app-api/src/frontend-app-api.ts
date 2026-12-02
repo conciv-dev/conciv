@@ -114,7 +114,9 @@ export const OpaqueNoteCard: OpaqueType<OpaqueNoteCardShape> = createOpaqueType<
 
 export const NoteCard: PublicNoteCard = OpaqueNoteCard.createInstance('v1', Registry.define('note-card'))
 
-export type ToolGroupEntry = GroupEntry | {readonly key: GroupKey; readonly loader: Loader<GroupRenderProps>}
+export type ToolGroupEntry =
+  | GroupEntry
+  | {readonly key: GroupKey; readonly loader: Loader<GroupRenderProps>; readonly preload?: boolean}
 
 export interface ToolGroup {
   readonly entry: ToolGroupEntry

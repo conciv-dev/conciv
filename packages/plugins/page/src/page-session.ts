@@ -23,9 +23,14 @@ export function loadCards() {
   return import('./cards.js')
 }
 
-export const pageSessionEntry: {readonly key: GroupKey; readonly loader: Loader<GroupRenderProps>} = {
+export const pageSessionEntry: {
+  readonly key: GroupKey
+  readonly loader: Loader<GroupRenderProps>
+  readonly preload: boolean
+} = {
   key: PAGE_SESSION_GROUP_KEY,
   loader: () => loadCards().then((cards) => cards.PageSessionCard),
+  preload: true,
 }
 
 const PAGE_SESSION_PATH: GroupPath = [PAGE_SESSION_GROUP_KEY]

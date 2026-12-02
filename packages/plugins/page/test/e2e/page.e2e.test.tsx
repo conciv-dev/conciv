@@ -436,7 +436,7 @@ describe('the page plugin in the widget', () => {
         .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
         .toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
-      expect(await within(reply).findByText('Drove an effect')).toBeVisible()
+      expect(within(reply).getByText('Drove an effect')).toBeVisible()
 
       await user.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
       await realInput.keyboard('{Escape}')
@@ -748,11 +748,11 @@ describe('the page plugin in the widget', () => {
       await finished.arrived
       expect(await screen.findByText('The fern is in stock')).toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
-      const read = await within(reply).findByRole('button', {name: /Read the text/})
+      const read = within(reply).getByRole('button', {name: /Read the text/})
       expect(within(read).getByText('Read the text')).toBeVisible()
       expect(within(read).getByText('#plants')).toBeVisible()
       expect(within(read).getByRole('img', {name: 'succeeded'})).toBeVisible()
-      const failed = await within(reply).findByRole('button', {name: /Page text/})
+      const failed = within(reply).getByRole('button', {name: /Page text/})
       expect(within(failed).getByText('[page.invalid-args] no element for selector #sold-out')).toBeVisible()
     })
   })
