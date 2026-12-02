@@ -874,4 +874,96 @@ describe('the page plugin in the widget', () => {
       })
     })
   })
+
+  describe('the page plugin is configured with an element as its root', () => {
+    test('the agent finds, reads and edits only what is inside the root, and the page outside stays as it was', async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+      render(() => (
+        <main>
+          <section id="shop">
+            <h2>Ferns</h2>
+            <button type="button">Buy the fern</button>
+          </section>
+          <section id="garden">
+            <h2>Cacti</h2>
+            <button type="button">Buy the cactus</button>
+          </section>
+        </main>
+      ))
+
+      expect(screen.getByRole('button', {name: 'Buy the cactus'})).toBeVisible()
+      expect(await engine.session.tool('page_query').call({selector: 'button'})).toMatchObject({
+        count: 1,
+        elements: [{tagName: 'button'}],
+      })
+      expect(await engine.session.tool('page_exists').call({selector: '#garden'})).toEqual({exists: false, count: 0})
+      expect(await engine.session.tool('page_dom').call({})).toEqual({
+        html: '<section id="shop"><h2>Ferns</h2><button type="button">Buy the fern</button></section>',
+      })
+      expect(await engine.session.tool('page_settext').call({selector: 'h2', text: 'Sold out'})).toEqual({ok: true})
+      expect(screen.getByRole('heading', {name: 'Sold out'})).toBeVisible()
+      expect(screen.getByRole('heading', {name: 'Cacti'})).toBeVisible()
+    })
+  })
+
+  describe('the page plugin is configured with a same-origin frame as its root', () => {
+    test('the agent reads the frame address, runs code and logs in the frame, styles it, and reloads it', async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {
+        config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
+      })
+      render(() => (
+        <iframe
+          id="preview"
+          sandbox="allow-same-origin allow-scripts"
+          title="Shop preview"
+          srcdoc="<title>Fern shop</title><h1>Ferns</h1><button type='button'>Buy the fern</button>"
+        />
+      ))
+      const frame = page.frameLocator(page.getByTitle('Shop preview'))
+      await expect.element(frame.getByRole('button', {name: 'Buy the fern'})).toBeVisible()
+
+      expect(await engine.session.tool('page_route').call({})).toMatchObject({href: 'about:srcdoc', title: 'Fern shop'})
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
+      expect(
+        await engine.session.tool('page_eval').call({code: "console.info('Fern in the frame'), document.title"}),
+      ).toEqual({
+        result: 'Fern shop',
+      })
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [expect.objectContaining({level: 'info', text: 'Fern in the frame'})],
+      })
+      expect(await engine.session.tool('page_css').call({text: 'button { display: none }'})).toEqual({ok: true})
+      await expect.element(frame.getByText('Buy the fern')).not.toBeVisible()
+      expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
+
+      expect(await engine.session.tool('page_settext').call({selector: 'h1', text: 'Sold out'})).toEqual({ok: true})
+      await expect.element(frame.getByRole('heading', {name: 'Sold out'})).toBeVisible()
+      expect(await engine.session.tool('page_reload').call({})).toMatchObject({initiated: true})
+      await expect.element(frame.getByRole('button', {name: 'Buy the fern'})).toBeVisible()
+      await engine.session.tool('page_eval').call({code: "console.warn('Fern after the reload')"})
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [expect.objectContaining({level: 'warn', text: 'Fern after the reload'})],
+      })
+    })
+  })
+
+  describe('the page plugin is configured with a root that matches nothing', () => {
+    test('a page tool fails at once naming the root, and works once the page renders it', async ({createEngine}) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+
+      expect(await engine.session.tool('page_text').failure({selector: 'h2'})).toMatchObject({
+        message: expect.stringContaining('No element on the page matches the page root #shop'),
+      })
+      render(() => (
+        <section id="shop">
+          <h2>Ferns</h2>
+        </section>
+      ))
+      expect(await engine.session.tool('page_text').call({selector: 'h2'})).toEqual({text: 'Ferns'})
+    })
+  })
 })

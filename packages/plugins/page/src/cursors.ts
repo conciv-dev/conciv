@@ -1,5 +1,6 @@
 import {ReactiveMap} from '@solid-primitives/map'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {isIframe} from './elements.js'
 
 export type Point = {x: number; y: number}
 
@@ -38,10 +39,6 @@ type Placed = {
 }
 
 type Aim = {from: Sample; to: Sample; t: number; last: number; arrived: () => void}
-
-function isIframe(element: Element): element is HTMLIFrameElement {
-  return element.localName === 'iframe'
-}
 
 export function frameDocument(element: Element): Document | null {
   if (!isIframe(element)) return null

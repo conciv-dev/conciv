@@ -100,6 +100,17 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
   PREVIEW_UNREADABLE: {
     message: 'The grab preview image could not be read',
   },
+  ROOT_NOT_FOUND: {
+    status: 404,
+    message: ({selector}: {selector: string}) => `No element on the page matches the page root ${selector}`,
+    why: 'The page plugin is configured with a root selector, and nothing on the page matches it now.',
+    fix: 'Check the root option in the conciv config against the page, or wait until the page renders that element.',
+  },
+  ROOT_FRAME_UNREADABLE: {
+    message: ({selector}: {selector: string}) => `The frame at the page root ${selector} cannot be read`,
+    why: 'The root is a frame that has not loaded yet or shows a page from another origin.',
+    fix: 'Retry once the frame has loaded; a frame from another origin cannot be a page root.',
+  },
 })
 
 export const SESSION_NOT_FOUND_CODE = 'session.NOT_FOUND'

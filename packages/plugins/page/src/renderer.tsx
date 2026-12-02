@@ -34,7 +34,9 @@ import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import pluginCss from './.generated/css.js'
 
-const PageOptionsSchema = z.object({taskTimeoutMs: z.number().int().positive().optional()}).catch({})
+const PageOptionsSchema = z
+  .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
+  .catch({})
 
 function loadCards() {
   return import('./cards.js')
@@ -57,9 +59,11 @@ export default Plugin.define({
     const queryClient = useQueryClient()
     const symbolicate = symbolicateInSession(routed, queryClient)
 
+    const root = () => PageOptionsSchema.parse(ctx.options).root
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
       toast: (title, variant) => void ctx.toast.show({title, variant}),
+      root,
     })
     const {runtime, scope} = createScopedRuntime(Layer.empty)
     const simulator = runtime.runSync(
@@ -83,6 +87,7 @@ export default Plugin.define({
       tracker,
       (title) => void ctx.toast.show({title, variant: 'error'}),
       ctx.log,
+      root,
     )
 
     createKeyed(
