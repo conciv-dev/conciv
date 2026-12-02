@@ -737,6 +737,40 @@ describe('a kit select reports to the widget registry', () => {
     ])
     pressing.unmount()
 
+    const projects = createListCollection({
+      items: [
+        {value: 7, label: 'Apollo'},
+        {value: 9, label: 'Gemini'},
+      ],
+    })
+    const projectIds: unknown[] = []
+    const numberedSelect = mountWithAgent(() => (
+      <Select.Root collection={projects} onValueChange={(details) => projectIds.push(...details.value)}>
+        <Select.Label>Project</Select.Label>
+        <Select.Control>
+          <Select.Trigger>
+            <Select.ValueText placeholder="Choose a project" />
+          </Select.Trigger>
+        </Select.Control>
+        <Select.Positioner>
+          <Select.Content>
+            <For each={projects.items}>
+              {(item) => (
+                <Select.Item item={item}>
+                  <Select.ItemText>{item.label}</Select.ItemText>
+                </Select.Item>
+              )}
+            </For>
+          </Select.Content>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+    const chosenProject = await numberedSelect.agent.act({steps: [{ref: 'Project', action: 'setValue', args: [9]}]})
+    expect(chosenProject.ok).toBe(true)
+    await expect.element(page.getByRole('combobox', {name: 'Project'})).toHaveTextContent('Gemini')
+    expect(projectIds).toEqual([9])
+    numberedSelect.unmount()
+
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await userEvent.keyboard('{ArrowDown}{Enter}')

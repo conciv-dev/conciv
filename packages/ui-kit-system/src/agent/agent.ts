@@ -119,6 +119,16 @@ function itemsOf(entry: Entry, instance: AgentInstance) {
   return entry.agent?.items?.(api) ?? collectionItems(api.collection)
 }
 
+function numbered(entry: Entry, instance: AgentInstance) {
+  const inData = (items: unknown): boolean =>
+    Array.isArray(items) &&
+    items.some(
+      (item: unknown) =>
+        isRecord(item) && (typeof item.value === 'number' || inData(item.items) || inData(item.children)),
+    )
+  return [instance.get().value].flat().some((value) => typeof value === 'number') || inData(itemsOf(entry, instance))
+}
+
 function fromData(
   items: unknown,
   disabled?: Set<string>,
@@ -1720,7 +1730,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         (typeof state.value === 'string' ||
           state.value === null ||
           (Array.isArray(state.value) && state.value.every((held) => typeof held === 'string')))
-      if (action === 'setValue' && typeof args[0] === 'number' && holdsText) {
+      if (action === 'setValue' && typeof args[0] === 'number' && holdsText && !numbered(entry, instance)) {
         args = [String(args[0]), ...args.slice(1)]
       }
       if (action === 'setValue' && textFields.includes(entry.component)) {
@@ -1789,7 +1799,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (action === 'setValue' && closed && Array.isArray(args[0]) && !Array.isArray(state.value)) {
         throw wrongGuess(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
       }
-      if (action === 'setValue' && Array.isArray(state.value) && typeof args[0] === 'string') {
+      if (
+        action === 'setValue' &&
+        Array.isArray(state.value) &&
+        (typeof args[0] === 'string' || (typeof args[0] === 'number' && numbered(entry, instance)))
+      ) {
         args = [[args[0]], ...args.slice(1)]
       }
       const listKey =
