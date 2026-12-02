@@ -165,6 +165,14 @@ describe('an agent drives the widget through the engine', () => {
     await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
     expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+        name: 'Refresh the conversation',
+      }),
+    )
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
