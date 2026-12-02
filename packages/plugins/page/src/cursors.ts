@@ -67,7 +67,7 @@ function insideViewport(options: {view: Window; point: Point}): boolean {
   return point.x >= 0 && point.y >= 0 && point.x <= view.innerWidth && point.y <= view.innerHeight
 }
 
-function toTop(options: {doc: Document; point: Point}): Located {
+export function toTop(options: {doc: Document; point: Point}): Located {
   const {doc, point} = options
   const at = {x: point.x, y: point.y}
   const climb: {visible: boolean; view: Window | null} = {visible: true, view: doc.defaultView}

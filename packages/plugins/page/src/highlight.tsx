@@ -10,7 +10,8 @@ import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
-import {insideRoot, readPageRoot, rootFrame, type PageRoot} from './page-root.js'
+import {insideRoot, readPageRoot, type PageRoot} from './page-root.js'
+import {toTop, type Point} from './cursors.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
@@ -37,35 +38,17 @@ const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (t
   failed: {variant: 'error', label: () => 'Couldn’t open'},
 }
 
-type Offset = {x: number; y: number}
-
-type Hit = {target: Element; offset: Offset}
-
-function frameOffset(root: PageRoot): Offset {
-  const frame = rootFrame(root)
-  if (frame === null) return {x: 0, y: 0}
-  const rect = frame.getBoundingClientRect()
-  return {x: rect.left + frame.clientLeft, y: rect.top + frame.clientTop}
-}
-
 function readRoot(selector: string | undefined): PageRoot | null {
   return Effect.runSync(Effect.try(() => readPageRoot(selector)).pipe(Effect.orElseSucceed(() => null)))
 }
 
-function elementAt(selector: string | undefined, x: number, y: number): Hit | null {
-  const root = readRoot(selector)
-  if (root === null) return null
-  const offset = frameOffset(root)
+function elementAt(root: PageRoot, point: Point): Element | null {
   const element = root.document
-    .elementsFromPoint(x - offset.x, y - offset.y)
+    .elementsFromPoint(point.x, point.y)
     .find((candidate) => !candidate.closest(CONCIV_UI_SELECTOR) && insideRoot(root, candidate))
   if (element === undefined) return null
   const source = element.closest(SRC_SELECTOR)
-  return {target: source !== null && insideRoot(root, source) ? source : element, offset}
-}
-
-function shifted(rect: DOMRect, offset: Offset): DOMRect {
-  return new DOMRect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height)
+  return source !== null && insideRoot(root, source) ? source : element
 }
 
 const isEditing = (): boolean => {
@@ -77,24 +60,28 @@ const isEditing = (): boolean => {
 function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX.Element {
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
-  const last = {x: -1, y: -1}
+  const pointer = {x: -1, y: -1, stale: true}
+  const watched = {doc: document, stop: new AbortController()}
 
-  const resolve = (x: number, y: number) => {
-    last.x = x
-    last.y = y
-    const hit = elementAt(props.root(), x, y)
-    if (!hit) return setState('hovered', null)
-    const {target, offset} = hit
-    const {file} = describe(target)
+  const resolve = () => {
+    const root = readRoot(props.root())
+    if (root === null) return setState('hovered', null)
+    follow(root.document)
+    const offset = toTop({doc: root.document, point: {x: 0, y: 0}}).point
+    const target = elementAt(root, {x: pointer.x - offset.x, y: pointer.y - offset.y})
+    if (target === null) return setState('hovered', null)
+    if (!pointer.stale && target === state.hovered?.host) return
+    const rect = target.getBoundingClientRect()
     setState('hovered', {
-      rect: shifted(target.getBoundingClientRect(), offset),
+      rect: new DOMRect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height),
       tag: target.tagName.toLowerCase(),
-      file,
+      file: describe(target).file,
       host: target,
     })
   }
 
   const open = async (event: MouseEvent) => {
+    flush()
     const hovered = state.hovered
     if (!hovered) return
     event.preventDefault()
@@ -106,12 +93,40 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   }
 
   const frame = {id: 0}
+  const flush = () => {
+    cancelAnimationFrame(frame.id)
+    resolve()
+    pointer.stale = false
+  }
   const reposition = () => {
     cancelAnimationFrame(frame.id)
-    frame.id = requestAnimationFrame(() => resolve(last.x, last.y))
+    frame.id = requestAnimationFrame(flush)
   }
 
-  makeEventListener(window, 'pointermove', (event) => resolve(event.clientX, event.clientY), true)
+  const remeasure = () => {
+    pointer.stale = true
+    reposition()
+  }
+
+  const follow = (doc: Document) => {
+    if (doc === watched.doc) return
+    watched.stop.abort()
+    watched.doc = doc
+    watched.stop = new AbortController()
+    if (doc !== document)
+      doc.addEventListener('scroll', remeasure, {capture: true, passive: true, signal: watched.stop.signal})
+  }
+
+  makeEventListener(
+    window,
+    'pointermove',
+    (event) => {
+      pointer.x = event.clientX
+      pointer.y = event.clientY
+      reposition()
+    },
+    true,
+  )
   makeEventListener(window, 'click', (event) => void open(event), true)
   makeEventListener(
     window,
@@ -123,9 +138,12 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     },
     true,
   )
-  makeEventListener(window, 'scroll', reposition, true)
-  makeEventListener(window, 'resize', reposition)
-  onCleanup(() => cancelAnimationFrame(frame.id))
+  makeEventListener(window, 'scroll', remeasure, true)
+  makeEventListener(window, 'resize', remeasure)
+  onCleanup(() => {
+    cancelAnimationFrame(frame.id)
+    watched.stop.abort()
+  })
 
   const glide = prefersReducedMotion() ? '' : GLIDE
 
