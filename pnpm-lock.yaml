@@ -5869,6 +5869,9 @@ importers:
       '@zag-js/tags-input':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/types':
+        specifier: 1.47.0
+        version: 1.47.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1

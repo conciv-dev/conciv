@@ -8,7 +8,8 @@ import {
   splitProps,
   untrack,
 } from 'solid-js'
-import {mergeProps, normalizeProps, useMachine as useZagMachine} from '@zag-js/solid'
+import {mergeProps, normalizeProps, useMachine as useZagMachine, type PropTypes} from '@zag-js/solid'
+import {createNormalizer} from '@zag-js/types'
 import type {AnatomyPart} from '@zag-js/anatomy'
 import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
@@ -167,32 +168,33 @@ function outsideEvent(event: Event) {
     : event
 }
 
-function recordEvents<Props extends object>(props: Props, handling: Handling): Props {
-  const recorded = {...props}
-  for (const key of Object.keys(props)) {
-    const handler: unknown = Reflect.get(props, key)
-    if (/^on[A-Z]/.test(key) && typeof handler === 'function') {
-      Reflect.set(recorded, key, (event: Event): unknown => {
+type NormalizerProps = Parameters<Parameters<typeof createNormalizer>[0]>[0]
+
+const isHandler = (key: string, value: unknown): value is (event: Event) => unknown =>
+  /^on[A-Z]/.test(key) && typeof value === 'function'
+
+function recordEvents(props: NormalizerProps, handling: Handling): NormalizerProps {
+  return Object.fromEntries(
+    Object.entries(props).map(([key, value]: [string, unknown]) => {
+      if (!isHandler(key, value)) {
+        return [key, value]
+      }
+      const recorded = (event: Event) => {
         const outer = handling.event
         handling.event = event
         try {
-          return Reflect.apply(handler, undefined, [event])
+          return value(event)
         } finally {
           handling.event = outer
         }
-      })
-    }
-  }
-  return recorded
+      }
+      return [key, recorded]
+    }),
+  )
 }
 
 function recordingNormalizer(handling: Handling): typeof normalizeProps {
-  return new Proxy(normalizeProps, {
-    get: (target, key) =>
-      key === 'style'
-        ? target.style
-        : (props: Parameters<typeof target.element>[0]) => target.element(recordEvents(props, handling)),
-  })
+  return createNormalizer<PropTypes>((props) => normalizeProps.element(recordEvents(props, handling)))
 }
 
 function withoutFocus<EventParams extends {event: StampedEvent}, Result>(implementations: {
