@@ -9,7 +9,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, and a submit the person allows shows as sent by the agent while their own send does not; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, and a submit the person allows shows as sent by the agent while their own send does not; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -232,6 +232,10 @@ describe('an agent drives the widget through the engine', () => {
     expect(told).toContain('A widget call was stopped before it finished.')
     expect(told).toMatch(/agent_act: .*press on \w+ was cancelled\./)
     expect(told).not.toContain('said no')
+    const stoppedTrace = (await screen.findAllByRole('button', {name: /1 exec · 1 act/})).at(-1)
+    if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
+    expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
 
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
       expect.objectContaining({
