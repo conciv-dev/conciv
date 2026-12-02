@@ -636,12 +636,21 @@ describe('text fields', () => {
 })
 
 describe('buttons report how they were pressed', () => {
-  test('the agent presses a tooltip button, and a press by mouse, keyboard, script or in a popped-out window reports its source', async () => {
+  test('the agent presses a tooltip submit button and its form submits, and a press by mouse, keyboard, script or in a popped-out window reports its source', async () => {
     const copies: string[] = []
-    const marked = mountWithAgent(() => <TooltipIconButton tooltip="Copy" onClick={() => copies.push('copy')} />)
+    const marked = mountWithAgent(() => (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          copies.push('submit')
+        }}
+      >
+        <TooltipIconButton tooltip="Copy" type="submit" onClick={() => copies.push('copy')} />
+      </form>
+    ))
     const copied = await marked.agent.act({steps: [{ref: 'Copy', action: 'press'}]})
     expect(copied.ok).toBe(true)
-    expect(copies).toEqual(['copy'])
+    expect(copies).toEqual(['copy', 'submit'])
     marked.unmount()
     const pressSources: string[] = []
     const pressing = mountWithRegistry(() => (
