@@ -247,6 +247,7 @@ export const Plugin = {
             name: tool.name,
             description: tool.description,
             input: tool.inputSchema,
+            output: Schema.Json,
             options,
             execute: (input, context) => call({tool: tool.name, input, context}),
           }),
@@ -256,6 +257,7 @@ export const Plugin = {
           description:
             'Reads and moves through the changes made in the widget: entries lists them, seek keeps the first entries applied and undoes the rest, undoSource undoes every change from one source, like "agent", and clear empties the list.',
           input: HistoryInput,
+          output: Schema.Json,
           options,
           execute: (input, context) => call({tool: 'history', input, context}),
         })
