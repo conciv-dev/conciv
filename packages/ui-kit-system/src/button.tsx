@@ -58,6 +58,9 @@ export function Button(
       get id() {
         return local.id
       },
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
       get type() {
         return local.type ?? 'button'
       },
