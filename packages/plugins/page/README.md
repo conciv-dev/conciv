@@ -49,6 +49,17 @@ is installed. The page plugin holds no tab data. Its engine half reads `ctx.brow
 answers the commands addressed to `session.browserTab.id` (`answerCommands` in `attachment.ts`) while the routed
 session's server is compatible and connected.
 
+The widget half also logs the host page's network and web vitals (`telemetry.ts`, `telemetry-machine.ts`): a buffered
+Resource Timing `PerformanceObserver` and the `web-vitals` attribution build (loaded on demand) start in setup, in
+the host page's window only (the pop-out is a window of the same page and observes nothing), and stop when the
+plugin's scope closes. Each entry is one `info` event through `ctx.log`: `{plugin: 'page', kind: 'request', name,
+url, path, initiator, status, durationMs, transferSize}` (`status` is `null` when the browser gives `0`, as for a
+cross-origin response without `Timing-Allow-Origin`) or `{plugin: 'page', kind: 'vital', name, value, rating,
+target}`. Every command the engine sends carries its `sessionId` and, for a tool's call, its `toolCallId`;
+`answerCommands` tells the machine when each one starts and settles, and a request that started while a call ran,
+or a vital reported while one ran, carries that call's `sessionId` and `toolCallId`. No bodies, no headers, and no
+`fetch` or `XMLHttpRequest` patching.
+
 The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, and puts `[redacted]` in place of secret
 query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
 the terminal and the thread's tool card.
