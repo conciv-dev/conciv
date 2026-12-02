@@ -86,8 +86,10 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
   readonly props: readonly PropKey<Schema>[]
 }
 
-type AgentKey<Api> = {
-  readonly actions?: readonly MethodName<Api>[]
+type AgentKey<Api, Alias extends string> = {
+  readonly name?: string
+  readonly actions?: readonly (MethodName<Api> | Alias)[]
+  readonly methods?: Readonly<Record<Alias, MethodName<Api>>>
   readonly closed?: boolean
   readonly items?: (api: Api) => unknown
   readonly reveals?: boolean
@@ -293,14 +295,14 @@ function readParts({
   return parts.map(({slot, el}) => readPart(el, slot))
 }
 
-function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
+function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias extends string = never>({
   machine: zag,
   props,
   agent: agentKey,
 }: {
   machine: AgentPackage<Schema, Api>
   props: AgentProps<Schema['props']>
-  agent?: AgentKey<Api>
+  agent?: AgentKey<Api, Alias>
 }): RecordingService<Schema> {
   const name = readName(zag.anatomy)
   const wiring = fieldWiring[name]
@@ -606,9 +608,18 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     .map((part) => part.selector)
     .join(', ')
 
+  function withMethods(connected: Api): Api {
+    const methods = agentKey?.methods
+    if (!methods) {
+      return connected
+    }
+    const entries: [string, MethodName<Api>][] = Object.entries(methods)
+    return {...connected, ...Object.fromEntries(entries.map(([alias, method]) => [alias, connected[method]]))}
+  }
+
   const instance: AgentInstance<Api> = {
     id,
-    name,
+    name: agentKey?.name ?? name,
     get: () => {
       const current = api()
       const values = new Map(Object.entries(current))
@@ -634,7 +645,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         agentWindow.callId = undefined
       }
     },
-    api: ({callId}) => zag.connect(agentService(callId), normalizeProps),
+    api: ({callId}) => withMethods(zag.connect(agentService(callId), normalizeProps)),
     parts: () => {
       const current = api()
       return readParts({

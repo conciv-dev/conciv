@@ -13,6 +13,7 @@ import {
   type ObservedChange,
 } from '../../src/agent.js'
 import {
+  AnchoredListbox,
   createListCollection,
   EnvironmentProvider,
   Select,
@@ -392,6 +393,40 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '20')
     expect(rounds).toEqual([])
     swapped.unmount()
+
+    const people = createListCollection({
+      items: [
+        {value: 'alice', label: 'Alice'},
+        {value: 'bob', label: 'Bob'},
+      ],
+    })
+    const inserted: string[] = []
+    const mention = mountWithAgent(() => (
+      <AnchoredListbox.Root
+        anchor={{x: 0, y: 0, width: 0, height: 0}}
+        collection={people}
+        onSelect={(value) => inserted.push(value)}
+        onDismiss={() => undefined}
+      >
+        <AnchoredListbox.Label>Mention</AnchoredListbox.Label>
+        <AnchoredListbox.Content>
+          <For each={people.items}>
+            {(item) => (
+              <AnchoredListbox.Item item={item} name={item.label}>
+                <AnchoredListbox.ItemText>{item.label}</AnchoredListbox.ItemText>
+              </AnchoredListbox.Item>
+            )}
+          </For>
+        </AnchoredListbox.Content>
+      </AnchoredListbox.Root>
+    ))
+    expect(mention.agent.snapshot()).toContainEqual(
+      expect.objectContaining({component: 'trigger-menu', label: 'Mention', actions: ['insert']}),
+    )
+    const chose = await mention.agent.act({steps: [{ref: 'Mention', action: 'insert', args: ['alice']}]})
+    expect(chose.ok).toBe(true)
+    expect(inserted).toEqual(['alice'])
+    mention.unmount()
 
     const split = mountWithAgent(() => (
       <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>
