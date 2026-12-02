@@ -1,7 +1,7 @@
 import {Link, Outlet, createLazyFileRoute} from '@tanstack/solid-router'
 import {For, type JSX} from 'solid-js'
 import {useMutation} from '@conciv/client'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce, usePreferences} from '../app/context.js'
@@ -31,12 +31,14 @@ function AdvancedSettings(): JSX.Element {
       <Group title="Reset" description="Put one part back to its defaults">
         <For each={RESETS}>
           {(entry) => {
-            const buttonMachine = useButtonAgent({
+            const buttonMachine = useAgent({
+              agent: buttonAgent,
               props: {
+                type: 'button',
                 get disabled() {
                   return reset.isPending
                 },
-                onClick: () => reset.mutate(entry.keys),
+                action: () => reset.mutate(entry.keys),
               },
             })
             return (

@@ -3,7 +3,6 @@ import {
   createSignal,
   For,
   Index,
-  mergeProps,
   untrack,
   onCleanup,
   onMount,
@@ -19,7 +18,8 @@ import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useComposer, useThread, type TurnItem} from '../../store/chat-context.js'
 import type {Turn} from '../../store/grouping.js'
@@ -322,18 +322,19 @@ function Unstable_MessageById(props: MessageByIdProps): JSX.Element {
 function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const viewport = useThreadViewport()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useButtonAgent({
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
     props: {
       get id() {
         return machine.id
       },
       get type() {
-        return machine.type
+        return machine.type ?? 'button'
       },
       get disabled() {
         return viewport.isAtBottom()
       },
-      onClick: () => viewport.scrollToBottom(),
+      action: () => viewport.scrollToBottom(),
     },
   })
   return (
@@ -373,8 +374,21 @@ function Suggestion(props: SuggestionProps): JSX.Element {
     }
     composer.setText(local.prompt)
   }
-  const buttonProps = mergeProps({onClick: activate}, machine)
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: activate}),
+    },
+  })
   return <button {...buttonMachine.api().getRootProps()} {...rest} />
 }
 

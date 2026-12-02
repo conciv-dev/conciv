@@ -1,5 +1,6 @@
-import {createSignal, mergeProps, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {createSignal, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
@@ -35,16 +36,25 @@ function Root(props: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
 function Quote(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonProps = mergeProps(
-    {
-      onClick: () => {
-        const text = document.getSelection()?.toString().trim()
-        if (text) composer.setText(`> ${text}\n\n`)
+  const quote = () => {
+    const text = document.getSelection()?.toString().trim()
+    if (text) composer.setText(`> ${text}\n\n`)
+  }
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
       },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: quote}),
     },
-    machine,
-  )
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  })
   return (
     <button
       {...buttonMachine.api().getRootProps()}

@@ -3,7 +3,6 @@ import {
   createMemo,
   createSignal,
   For,
-  mergeProps,
   onMount,
   Show,
   splitProps,
@@ -16,7 +15,8 @@ import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
 import {Dynamic} from 'solid-js/web'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import type {WebStorage} from '@conciv/storage-history'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {readComposerDraft} from '../../behaviors/composer-draft-storage.js'
@@ -487,7 +487,8 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const [local, rest] = splitProps(props, ['disabled', 'id', 'type', 'onClick'])
-  const buttonMachine = useButtonAgent({
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
     props: {
       get id() {
         return local.id
@@ -501,9 +502,7 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
           (!composer.canSend() && context.staged() === 0)
         )
       },
-      get onClick() {
-        return local.onClick
-      },
+      action: (event) => runClick({handler: local.onClick, event}),
     },
   })
   return <button {...buttonMachine.api().getRootProps()} {...rest} />
@@ -523,12 +522,21 @@ function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
   const handlers = useComposerHandlers()
   const cancel = () => (handlers.onCancel ? handlers.onCancel() : composer.cancel())
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonProps = mergeProps({onClick: cancel}, machine, {
-    get disabled() {
-      return composer.isStopping()
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return composer.isStopping()
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: cancel}),
     },
   })
-  const buttonMachine = useButtonAgent({props: buttonProps})
   return <button {...buttonMachine.api().getRootProps()} aria-label="Stop" {...rest} />
 }
 
@@ -550,12 +558,21 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
   const context = useComposerContext()
   const [local, machine, rest] = splitProps(props, ['multiple', 'accept', 'disabled'], ['id', 'type', 'onClick'])
   let input: HTMLInputElement | undefined
-  const buttonProps = mergeProps({onClick: () => input?.click()}, machine, {
-    get disabled() {
-      return attachmentDisabled(local.disabled, context.attachmentAdapter())
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return attachmentDisabled(local.disabled, context.attachmentAdapter())
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => input?.click()}),
     },
   })
-  const buttonMachine = useButtonAgent({props: buttonProps})
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
@@ -653,8 +670,21 @@ function QuoteDismiss(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
 function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const context = useComposerContext()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonProps = mergeProps({onClick: () => context.setQuote(null)}, machine)
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => context.setQuote(null)}),
+    },
+  })
   return <button {...buttonMachine.api().getRootProps()} aria-label="Dismiss quote" {...rest} />
 }
 

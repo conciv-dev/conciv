@@ -2,7 +2,6 @@ import {splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {useAgent} from './agent/define-agent.js'
 import {buttonAgent} from './machines/button/button.agent.js'
-import type {ButtonClickEvent} from './machines/button/button.types.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -49,28 +48,21 @@ const button = cva(
   },
 )
 
-type ButtonAgentProps = {
-  readonly id?: string | undefined
-  readonly type?: JSX.ButtonHTMLAttributes<HTMLButtonElement>['type']
-  readonly disabled?: boolean | undefined
-  readonly onClick?: JSX.EventHandlerUnion<HTMLButtonElement, MouseEvent> | undefined
-}
-
-export function useButtonAgent({props}: {props: ButtonAgentProps}) {
-  return useAgent({
+export function Button(
+  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
+): JSX.Element {
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
+  const buttonMachine = useAgent({
     agent: buttonAgent,
     props: {
-      get id() {
-        return props.id
-      },
       get type() {
-        return props.type ?? 'button'
+        return local.type ?? 'button'
       },
       get disabled() {
-        return props.disabled
+        return local.disabled
       },
-      action: (event: ButtonClickEvent) => {
-        const handler = props.onClick
+      action: (event) => {
+        const handler = local.onClick
         if (typeof handler === 'function') {
           return handler(event)
         }
@@ -78,13 +70,6 @@ export function useButtonAgent({props}: {props: ButtonAgentProps}) {
       },
     },
   })
-}
-
-export function Button(
-  props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
-): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useButtonAgent({props: local})
   return (
     <button
       {...buttonMachine.api().getRootProps()}

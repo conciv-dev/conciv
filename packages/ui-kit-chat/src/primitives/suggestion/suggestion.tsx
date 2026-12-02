@@ -1,5 +1,5 @@
-import {createContext, mergeProps, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
@@ -46,8 +46,21 @@ function Trigger(props: TriggerProps): JSX.Element {
     }
     composer.setText(suggestion().prompt)
   }
-  const buttonProps = mergeProps(machine, {onClick: activate})
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: activate,
+    },
+  })
   return <button {...buttonMachine.api().getRootProps()} {...rest} />
 }
 

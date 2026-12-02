@@ -3,7 +3,7 @@ import {Show, type Component, type JSX, children, type ParentProps} from 'solid-
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
 import {Tooltip, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
 import {useComposerHandlers} from '../primitives/composer/composer-handlers.js'
@@ -72,7 +72,8 @@ export function ComposerAttachment(props: {
 }
 
 function TrailingSend(props: {disabled: boolean}): JSX.Element {
-  const buttonMachine = useButtonAgent({
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
     props: {
       type: 'submit',
       get disabled() {
@@ -95,9 +96,11 @@ function TrailingSend(props: {disabled: boolean}): JSX.Element {
 }
 
 function TrailingStop(props: {onStop: () => void}): JSX.Element {
-  const buttonMachine = useButtonAgent({
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
     props: {
-      onClick: (event: MouseEvent) => {
+      type: 'button',
+      action: (event) => {
         event.preventDefault()
         props.onStop()
       },

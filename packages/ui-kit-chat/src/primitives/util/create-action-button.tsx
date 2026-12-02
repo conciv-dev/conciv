@@ -1,5 +1,5 @@
-import {mergeProps, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {Show, splitProps, type Accessor, type JSX} from 'solid-js'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {Primitive, type Slottable} from './primitive.js'
 
 export type ActionButtonState = {run: (event: MouseEvent) => void; disabled?: boolean}
@@ -12,8 +12,21 @@ type ActionButtonElementProps = Omit<ButtonBase, 'aria-label'> & {label: string;
 
 function ActionButtonElement(props: ActionButtonElementProps): JSX.Element {
   const [local, machine, rest] = splitProps(props, ['label', 'run'], ['id', 'type', 'disabled'])
-  const buttonProps = mergeProps(machine, {onClick: (event: MouseEvent) => local.run(event)})
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => local.run(event),
+    },
+  })
   return <button {...buttonMachine.api().getRootProps()} aria-label={local.label} {...rest} />
 }
 

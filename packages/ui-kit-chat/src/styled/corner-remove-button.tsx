@@ -1,10 +1,10 @@
 import type {JSX} from 'solid-js'
 import X from 'lucide-solid/icons/x'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {REMOVE} from './classes.js'
 
 export function CornerRemoveButton(props: {label: string; onRemove: () => void}): JSX.Element {
-  const buttonMachine = useButtonAgent({props: {onClick: () => props.onRemove()}})
+  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onRemove()}})
   return (
     <button {...buttonMachine.api().getRootProps()} class={REMOVE} aria-label={props.label}>
       <svg viewBox="0 0 16 16" class="text-chat-text-3 size-full inset-0 absolute overflow-visible" aria-hidden="true">

@@ -6,7 +6,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
@@ -60,7 +60,7 @@ function readOverrides(field: AnyFieldApi): Preferences['commandShortcuts'] {
 }
 
 function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
-  const buttonMachine = useButtonAgent({props: {onClick: () => props.onClear()}})
+  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onClear()}})
   return (
     <button {...buttonMachine.api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
       <X class="size-3" aria-hidden="true" />
@@ -69,7 +69,7 @@ function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
 }
 
 function SaveButton(props: {onSave: () => void}): JSX.Element {
-  const buttonMachine = useButtonAgent({props: {onClick: () => props.onSave()}})
+  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onSave()}})
   return (
     <button {...buttonMachine.api().getRootProps()} class={WARN_ACTION}>
       Save
@@ -115,12 +115,14 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     setState('draft', null)
     name?.focus()
   }
-  const nameButton = useButtonAgent({
+  const nameButton = useAgent({
+    agent: buttonAgent,
     props: {
+      type: 'button',
       get disabled() {
         return Boolean(lock())
       },
-      onClick: () => (recording() ? cancel() : recorder.startRecording()),
+      action: () => (recording() ? cancel() : recorder.startRecording()),
     },
   })
   const onKeyDown = (event: KeyboardEvent) => {

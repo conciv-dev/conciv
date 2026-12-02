@@ -1,5 +1,5 @@
 import {Show, type JSX} from 'solid-js'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
 
@@ -13,7 +13,7 @@ const BANNER_BUTTON =
   'py-1.5 px-2.5 rounded-chat-sm border-0 text-[0.6875rem] font-semibold cursor-pointer [background:var(--chat-accent)] [color:var(--chat-on-accent)]'
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
-  const buttonMachine = useButtonAgent({props: {onClick: () => props.onBackToChat()}})
+  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onBackToChat()}})
   return (
     <button {...buttonMachine.api().getRootProps()} class={BANNER_BUTTON}>
       Back to chat

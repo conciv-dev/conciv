@@ -1,16 +1,7 @@
-import {
-  createContext,
-  createSignal,
-  mergeProps,
-  onCleanup,
-  Show,
-  splitProps,
-  useContext,
-  type Accessor,
-  type JSX,
-} from 'solid-js'
+import {createContext, createSignal, onCleanup, Show, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
-import {useButtonAgent} from '@conciv/ui-kit-system/agent'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useThread} from '../../store/chat-context.js'
 import {useMessage} from '../message/message-context.js'
@@ -217,8 +208,21 @@ function Copy(props: CopyProps): JSX.Element {
 
 function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {copy: () => void}): JSX.Element {
   const [local, machine, rest] = splitProps(props, ['copy'], ['id', 'type', 'disabled', 'onClick'])
-  const buttonProps = mergeProps({onClick: () => local.copy()}, machine)
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => local.copy()}),
+    },
+  })
   return <button {...buttonMachine.api().getRootProps()} {...rest} />
 }
 

@@ -1,9 +1,10 @@
-import {createUniqueId, mergeProps, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
-import {useButtonAgent} from './button.js'
+import {useAgent} from './agent/define-agent.js'
+import {buttonAgent} from './machines/button/button.agent.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
@@ -67,8 +68,25 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   ])
   const id = createUniqueId()
   const value = `button:${id}`
-  const buttonProps = mergeProps(local, {id})
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      id,
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => {
+        const handler = local.onClick
+        if (typeof handler === 'function') {
+          return handler(event)
+        }
+        return handler?.[0](handler[1], event)
+      },
+    },
+  })
   onMount(() => {
     const shared = local.shared
     shared.register(value, {
@@ -108,8 +126,25 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
     'onClick',
   ])
   const id = createUniqueId()
-  const buttonProps = mergeProps(local, {id})
-  const buttonMachine = useButtonAgent({props: buttonProps})
+  const buttonMachine = useAgent({
+    agent: buttonAgent,
+    props: {
+      id,
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => {
+        const handler = local.onClick
+        if (typeof handler === 'function') {
+          return handler(event)
+        }
+        return handler?.[0](handler[1], event)
+      },
+    },
+  })
   return (
     <Tooltip.Root
       ids={{trigger: `button:${id}`}}
