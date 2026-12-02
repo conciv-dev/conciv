@@ -3,15 +3,21 @@ import {createServerFn} from '@tanstack/react-start'
 import {DocsBody, DocsDescription, DocsPage, DocsTitle} from 'fumadocs-ui/layouts/notebook/page'
 import {getBreadcrumbItems, type BreadcrumbItem} from 'fumadocs-core/breadcrumb'
 import {useFumadocsLoader} from 'fumadocs-core/source/client'
-import {Suspense} from 'react'
+import {Suspense, type ComponentProps} from 'react'
+import Link from 'fumadocs-core/link'
+import {ConcivLockup} from '@internal/brand-react'
+import {cn} from 'cn'
 import browserCollections from 'collections/browser'
 import {source} from '@/lib/source'
 import {slugsToMarkdownPath} from '@/lib/docs-paths'
 import {gitConfig} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
-import {baseOptions} from '@/lib/layout.shared'
+import {baseOptions, readDocsSection} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
-import {DocsHeaderActions, DocsHeaderNav, docsMenuLinks} from '@/components/docs-header-nav'
+import {ThemeToggle} from '@/components/landing/theme-toggle'
+import {SoundToggle} from '@/components/landing/sound-toggle'
+import {GitHubStarLink} from '@/components/landing/github-star-link'
+import {QuickstartDialog} from '@/components/quickstart-dialog'
 import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
@@ -48,8 +54,7 @@ const serverLoader = createServerFn({
 
 function readCrumb({name, url}: BreadcrumbItem): {name: string; url: string}[] {
   if (url === undefined) return []
-  if (typeof name !== 'string') throw new Error(`The docs breadcrumb item at ${url} has a name that is not text`)
-  return [{name, url}]
+  return [{name: typeof name === 'string' ? name : (url.split('/').findLast(Boolean) ?? url), url}]
 }
 
 const clientLoader = browserCollections.docs.createClientLoader({
@@ -96,16 +101,46 @@ const clientLoader = browserCollections.docs.createClientLoader({
   },
 })
 
+function DocsMenuBanner({children}: ComponentProps<'div'>) {
+  return (
+    <div className="flex flex-col gap-3 p-4 pb-2 md:hidden">
+      <div className="flex items-center">
+        <Link href="/" aria-label="conciv home">
+          <ConcivLockup interactive className="h-6 w-auto" />
+        </Link>
+        {children}
+      </div>
+      <QuickstartDialog className="w-full" />
+    </div>
+  )
+}
+
+function DocsMenuFooter({children, className, ...props}: ComponentProps<'div'>) {
+  return (
+    <div {...props} className={cn(className, 'max-lg:flex')}>
+      <GitHubStarLink compact className="me-auto text-fd-muted-foreground hover:text-fd-foreground" />
+      {children}
+      <SoundToggle className="text-fd-muted-foreground hover:text-fd-foreground" />
+    </div>
+  )
+}
+
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
-  const base = baseOptions()
+  const {_splat = ''} = Route.useParams()
+  const base = baseOptions(readDocsSection(_splat))
   return (
     <DocsLayout
       {...base}
-      nav={{...base.nav, mode: 'top', children: <DocsHeaderNav />}}
-      links={docsMenuLinks}
-      slots={{themeSwitch: DocsHeaderActions}}
-      sidebar={{collapsible: false, className: 'md:border-e', components: {Separator: DocsSidebarSeparator}}}
+      nav={{...base.nav, mode: 'top'}}
+      slots={{themeSwitch: ThemeToggle}}
+      sidebar={{
+        collapsible: false,
+        className: 'md:border-e',
+        components: {Separator: DocsSidebarSeparator},
+        banner: DocsMenuBanner,
+        footer: DocsMenuFooter,
+      }}
       tree={pageTree}
     >
       <Suspense>{clientLoader.useContent(path, {markdownUrl, path})}</Suspense>
