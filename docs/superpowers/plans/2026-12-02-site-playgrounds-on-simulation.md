@@ -18,6 +18,7 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
   - removing `@huggingface/transformers`' `onnxruntime-common` package extension and the `onnxruntime-node` build block from `pnpm-workspace.yaml`.
 
   That has nothing to do with the simulation, and nobody reviewed or ruled on it.
+
 - **It walked public APIs in and out.** It still carries #1271 commits that added public `engine`/`history` options (`createConciv takes engine`, `ConcivWidget takes history`), and later commits that remove them. The opaque `engine` field is threaded through `ConcivWidget` in `@conciv/react`, `@conciv/solid` and `@conciv/preact` (`REFERENCE_FIELDS` + `'engine'`). The spec asks for one opaque field on `ConcivInit`; whether the framework wrappers expose it is a separate question the spec does not settle.
 - **The opaque `EngineRef` grew fields with no ruling:** `apiBase` and `drive?: boolean`. The spec rules `connection` (and `history`, only if a demo needs it).
 - **Test budget raised** (`plugins/page` 32 to 33) with no account of the new case, as AGENTS.md requires.
@@ -31,13 +32,32 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
    - no `root` means the page, as today;
    - a selector that matches nothing fails the tool with a clear error.
 
-   The branch's `page-root.ts` (`resolvePageRoot`, `insideRoot`) is the right shape to aim for; rewrite it from the spec, don't copy it. Prove that options reach the built-in through config `plugins: [[name, options]]` with no second copy loaded, as the spec asks. Tests fold into the existing `page.e2e` journeys, under budget; no raise without the per-case account.
+   The branch's `page-root.ts` (`resolvePageRoot`, `insideRoot`) is the right shape to aim for; rewrite it from the spec, don't copy it. Prove that options reach the built-in through config `plugins: [[name, options]]` with no second copy loaded, as the spec asks.
+
+   **First attempt, #1325 (`feat/page-root-option`), closed as slop (maintainer, 2026-12-02).** The idea was right (one resolver, element checks that work on elements from another frame); the build was not:
+   - a `WeakMap` cache of parsed options in `renderer.tsx`, where main parsed `ctx.options` on each call;
+   - frame console capture by hand: two `WeakMap`s (`buffers`, `framePages`), a hand-made `Scope` per frame, and a `dispose` that re-resolved the root to find what to close;
+   - `type Rooted = {root} | {error}`, a homemade Either;
+   - `Effect.runSync(Effect.try(...))` as try/catch, and a `caught` identity function;
+   - in `highlight.tsx`, a `{doc, AbortController}` pair re-binding a scroll listener by hand, and a `pointer.stale` flag;
+   - work nobody asked for: a 400 ms frame-load wait, following the frame console across reloads with a capture-phase `load` listener, and two inspector perf commits;
+   - tests: the element root was folded into the unrelated "element named after a built-in" test, and the frame root into one run-on journey of nine flows, to avoid a budget raise.
+
+   **The rebuild, off main, one PR:**
+   - `root` in `PageOptionsSchema`, parsed with `PageOptionsSchema.parse(ctx.options)` where it is read, as main does. No cache.
+   - One resolver, an Effect that fails with the catalog errors `ROOT_NOT_FOUND` and `ROOT_FRAME_UNREADABLE` (no throw-then-wrap, no `runSync` as try/catch). A root that is not there, or a frame not loaded, fails the tool: no wait.
+   - Element checks that work across frames (`isHtml` by namespace, `isInput`/`isField`/`isImage` by local name, `isElement`/`isShadowRoot` by node type), one copy each.
+   - A frame root's console is captured through Effect's `ScopedRef` (one resource, swapped when the frame's window changes, closed with its owner). Nothing follows reloads unless that falls out of the `ScopedRef` for free.
+   - The highlight inspector reads the root's document through an accessor; its listeners use `@solid-primitives/event-listener` with that accessor as the target. No hand re-binding, no perf rework.
+   - Tests: one journey per flow (element root; frame root; a root that matches nothing), each new case listed with the existing test checked and why it does not cover it, then the budget raised with that account.
+
 2. **`@conciv/simulation` takes a ready link:**
    - `driver.ts` and `frontend.ts` accept an oRPC `MessagePort` link (`@orpc/client/message-port`) as well as a URL;
    - `frontend.ts` stops importing `ws`;
    - an `./in-page` export only if a browser caller needs one.
 
    About 6 files, as the spec estimates. Check that the `@conciv/backend-app-api` dependency drop is right, separately.
+
 3. **The fake engine in simulation mode** (`@internal/test-utils`):
    - it serves `backendContract` (model turns asked of the driver) and `uiContract` (forwarded to the widget's drive plugin as the `conciv.simulation.ui` `call` event, then `result` awaited), on the contracts in `packages/protocol/src/simulation.ts`;
    - page tools are routed to the real page plugin's browser part;
@@ -48,6 +68,7 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
    - only `@conciv/app`'s mount reads it.
 
    It is internal (maintainer, 2026-12-02): nobody outside conciv's own code can create or read one, and the framework wrappers (`ConcivWidget` in `@conciv/react`, `@conciv/solid`, `@conciv/preact`) do **not** carry it. The site calls `createConciv` directly.
+
 5. **One demo end to end:** `getting-started/ask-about-page` on the simulation, with a script written only with `@conciv/simulation` (`driver` + `frontend`), in the existing site playground frame. Screenshots and a short screen recording in Chromium and Firefox go to the user. **Stop here for the user's look.**
 6. **Then** every other demo, each a script module the MDX imports.
 7. **Then** delete `src/playground/**`, the hand-drawn app, `playground-run-view`, `DocsDemo`, and the false parts of `docs/playground.mdx`.
@@ -73,6 +94,7 @@ Fixed in this rewrite, not patched before it (maintainer, 2026-12-02).
 ## Playback requirements (maintainer, 2026-12-02, seen on today's site)
 
 The playground today plays badly:
+
 - **Slow to start.** Coming into view (or pressing play), nothing happens for about 4.5 s. Play must start the scenario at once, with visible feedback in the same frame (the status changes and the first step begins). If something has to load first, show that it is loading.
 - **It loops on its own.** At the end it jumps back to the start, sits for a few seconds, then loops again. A finished run stays on its final state, showing what happened, until the reader presses Replay. No auto-restart, and no idle wait before a loop.
 - **It is too fast to follow.** Each step must be readable: text streams at a reading pace, and the app and panel changes hold long enough to see. Pacing comes from the script (per-step durations) at the default 1x, and the speed control only goes faster from there. Check it by watching a full run at 1x: a first-time reader must be able to say what happened at each step.
