@@ -37,6 +37,7 @@ import {
   Match,
   Option,
   PubSub,
+  Queue,
   RcRef,
   Ref,
   Scope,
@@ -45,6 +46,7 @@ import {
   SubscriptionRef,
 } from 'effect'
 import {Socket} from 'effect/socket'
+import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
@@ -148,8 +150,17 @@ function storedTokens(key: string): Stream.Stream<StorageEvent> {
   )
 }
 
-function pageVisibility(): PageEvent {
-  return document.hidden ? {type: 'page-hidden'} : {type: 'page-visible'}
+function pageFocus(focused: boolean): PageEvent {
+  return focused ? {type: 'page-visible'} : {type: 'page-hidden'}
+}
+
+function focusChanges(): Stream.Stream<boolean> {
+  return Stream.callback<boolean>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => focusManager.subscribe((focused) => Queue.offerUnsafe(queue, focused))),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    ),
+  )
 }
 
 function forgetToken(key: string, token: string): Effect.Effect<void> {
@@ -668,13 +679,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       Effect.forkIn(lifetime),
     )
 
-  if (typeof document !== 'undefined') {
-    yield* dispatch(pageVisibility())
-    yield* Stream.fromEventListener(document, 'visibilitychange').pipe(
-      Stream.runForEach(() => dispatch(pageVisibility())),
-      Effect.forkIn(lifetime),
-    )
-  }
+  yield* dispatch(pageFocus(focusManager.isFocused()))
+  yield* focusChanges().pipe(
+    Stream.runForEach((focused) => dispatch(pageFocus(focused))),
+    Effect.forkIn(lifetime),
+  )
 
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 

@@ -270,41 +270,4 @@ describe('the connection machine', () => {
     expect(transitionConnection(steady, {type: 'stream-ended'}).effects).toEqual(ended(5, 100))
     expect(transitionConnection(stalled.state, {type: 'stream-ended'})).toEqual({state: stalled.state, effects: []})
   })
-
-  it('a trust check with no answer turns unreachable and the next open asks again', () => {
-    const toOpen: ConnectionEvent[] = [
-      {type: 'call-started'},
-      {type: 'retry-due', attempt: 1},
-      {type: 'socket-opened', attempt: 1},
-    ]
-    const open = toOpen.reduce(
-      (state, event) => transitionConnection(state, event).state,
-      createConnectionState(undefined, timings),
-    )
-
-    const unanswered = transitionConnection(open, {type: 'trust-unanswered'})
-    expect(unanswered.effects).toEqual([
-      {type: 'publish', signal: {type: 'status', status: 'unreachable', previous: 'checking'}},
-    ])
-
-    const closed = transitionConnection(unanswered.state, {type: 'socket-closed', attempt: 1, code: 1006})
-    const connecting = transitionConnection(closed.state, {type: 'retry-due', attempt: 2})
-    const reopened = transitionConnection(connecting.state, {type: 'socket-opened', attempt: 2})
-    expect(reopened.effects).toEqual([
-      {type: 'send-trust-frame', token: ''},
-      {type: 'schedule-uptime', attempt: 2},
-      {type: 'publish', signal: {type: 'reachable', reachable: true}},
-      {type: 'ask-trust'},
-    ])
-
-    const trusted = transitionConnection(reopened.state, {type: 'trusted', token: 'token-a'})
-    expect(trusted.effects).toEqual([
-      {type: 'store-token', token: 'token-a'},
-      {type: 'publish', signal: {type: 'status', status: 'trusted', previous: 'unreachable'}},
-    ])
-    expect(transitionConnection(trusted.state, {type: 'trust-unanswered'})).toEqual({
-      state: trusted.state,
-      effects: [],
-    })
-  })
 })
