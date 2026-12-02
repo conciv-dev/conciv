@@ -213,6 +213,7 @@ export type TurnTools = {
 
 export type TurnPlan = {
   adapter: TextAdapter
+  launchFailed?: true
   modelOptions?: Record<string, unknown>
   systemPrompts: () => Promise<readonly string[]>
   context: RequestHook
@@ -312,6 +313,7 @@ function buildLifecycle(record: RunRecord): RunLifecycle {
 function failedPlan(error: unknown): TurnPlan {
   const message = error instanceof Error ? error.message : String(error)
   return {
+    launchFailed: true,
     adapter: makeTextAdapter('failed-launch', async function* () {
       yield {type: EventType.RUN_ERROR, message, timestamp: Date.now()}
     }),
@@ -947,7 +949,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
                 runId: turn.runId,
                 threadId: turn.threadId,
                 startedAt: Date.now(),
-                model: plan.adapter.model,
+                ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
               })
               await getPendingTurn(ctx, {optional: true})?.snapshot()
             }),
