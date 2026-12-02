@@ -6,6 +6,7 @@ import {useFumadocsLoader} from 'fumadocs-core/source/client'
 import {Suspense, type ComponentProps} from 'react'
 import Link from 'fumadocs-core/link'
 import {ConcivLockup} from '@internal/brand-react'
+import {cn} from 'cn'
 import browserCollections from 'collections/browser'
 import {source} from '@/lib/source'
 import {slugsToMarkdownPath} from '@/lib/docs-paths'
@@ -15,6 +16,7 @@ import {baseOptions, readDocsSection} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
 import {ThemeToggle} from '@/components/landing/theme-toggle'
 import {SoundToggle} from '@/components/landing/sound-toggle'
+import {GitHubStarLink} from '@/components/landing/github-star-link'
 import {QuickstartDialog} from '@/components/quickstart-dialog'
 import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
@@ -113,6 +115,16 @@ function DocsMenuBanner({children}: ComponentProps<'div'>) {
   )
 }
 
+function DocsMenuFooter({children, className, ...props}: ComponentProps<'div'>) {
+  return (
+    <div {...props} className={cn(className, 'max-lg:flex')}>
+      <GitHubStarLink compact className="me-auto text-fd-muted-foreground hover:text-fd-foreground" />
+      {children}
+      <SoundToggle className="text-fd-muted-foreground hover:text-fd-foreground" />
+    </div>
+  )
+}
+
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
   const {_splat = ''} = Route.useParams()
@@ -127,7 +139,7 @@ function Page() {
         className: 'md:border-e',
         components: {Separator: DocsSidebarSeparator},
         banner: DocsMenuBanner,
-        footer: <SoundToggle className="text-fd-muted-foreground hover:text-fd-foreground" />,
+        footer: DocsMenuFooter,
       }}
       tree={pageTree}
     >

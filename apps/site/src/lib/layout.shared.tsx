@@ -1,7 +1,7 @@
 import type {BaseLayoutProps, LinkItemType} from 'fumadocs-ui/layouts/shared'
 import {ConcivLockup} from '@internal/brand-react'
 import {BookOpenText, Ellipsis, FileStack, FileText, History, Puzzle, Scale} from 'lucide-react'
-import {GithubMark, GitHubStarLink} from '@/components/landing/github-star-link'
+import {GitHubStarLink} from '@/components/landing/github-star-link'
 import {SoundToggle} from '@/components/landing/sound-toggle'
 import {QuickstartDialog} from '@/components/quickstart-dialog'
 import {repoUrl} from '@/lib/shared'
@@ -51,15 +51,6 @@ export function baseOptions(section?: string): BaseLayoutProps {
         on: 'nav',
         secondary: true,
         children: <GitHubStarLink compact className="text-fd-muted-foreground hover:text-fd-foreground" />,
-      },
-      {
-        type: 'icon',
-        on: 'menu',
-        label: 'conciv on GitHub',
-        text: 'GitHub',
-        url: repoUrl,
-        icon: <GithubMark />,
-        external: true,
       },
       {
         type: 'custom',
