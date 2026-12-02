@@ -79,7 +79,10 @@ describe('an agent drives the widget through the engine', () => {
     await userEvent.click(within(ask).getByRole('button', {name: 'Deny'}))
 
     expect(await shipped).toEqual(
-      expect.objectContaining({ok: false, error: `The person said no to "${shipSentence}".`}),
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: `The person said no to "${shipSentence}".`}),
+      }),
     )
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
 
