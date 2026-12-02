@@ -13,7 +13,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
-import {isShadowRoot} from '../realm.js'
+import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
 import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
 import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
@@ -151,10 +151,7 @@ function fromData(
           item.items.forEach(add)
         }
       } else if (item.type !== 'separator' && (!element || onPage(element))) {
-        push(
-          item.value,
-          typeof item.label === 'string' ? item.label : element ? nameOf(element) || String(item.value) : '',
-        )
+        push(item.value, item.label != null ? String(item.label) : element ? nameOf(element) || String(item.value) : '')
         if (item.disabled === true) {
           disabled?.add(key(item.value))
         }
@@ -196,7 +193,10 @@ function takes(entry: Entry, action: string) {
   if (!declared) {
     return verbs.test(action)
   }
-  return declared.includes(action) || !!synonyms[action]?.some((of) => declared.includes(of))
+  return (
+    declared.includes(action) ||
+    (Object.hasOwn(synonyms, action) && !!synonyms[action]?.some((of) => declared.includes(of)))
+  )
 }
 
 const textFields = ['input', 'textarea', 'password-input']
@@ -206,11 +206,12 @@ const textOrName = (el: Element) => textOf(el) || nameOf(el)
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
 
 const isShown = (el: Element) =>
-  (el.checkVisibility?.(visible) ?? !el.closest('[hidden]')) && !el.closest('[aria-hidden="true"], [data-ending-style]')
+  (el.checkVisibility?.(visible) ?? !el.closest('[hidden]')) &&
+  !el.closest('[aria-hidden="true"]:not([data-aria-hidden]), [data-part$="content"][data-state="closed"]')
 
 const reachable = (el: HTMLElement) =>
   isShown(el) ||
-  !!el.closest('[hidden]')?.matches('[data-part="content"]') ||
+  !!el.closest('[hidden]')?.matches('[data-part$="content"]') ||
   (getComputedStyle(el).display === 'contents' && [...el.children].some((child) => isShown(child)))
 
 const isItem = (part: Bound) =>
@@ -256,11 +257,30 @@ function composedOrder(a: Node, b: Node) {
   return at === from.length ? -1 : at === to.length || !left || !right ? 1 : documentOrder(left, right)
 }
 
-const onPage = (el: Element) => isShown(el) && !el.closest('[inert]') && !isOffLimits([el])
+function isBehindModal(el: Element) {
+  const own = el.closest('[aria-modal="true"]')
+  const roots = new Set([el.getRootNode(), el.ownerDocument])
+  return [...roots].some(
+    (root) =>
+      (isDocument(root) || isShadowRoot(root)) &&
+      [...root.querySelectorAll('[aria-modal="true"]')].some(
+        (modal) =>
+          modal !== own &&
+          !modal.contains(el) &&
+          !el.contains(modal) &&
+          isShown(modal) &&
+          (!own || documentOrder(own, modal) < 0),
+      ),
+  )
+}
+
+const isInertElement = (el: Element) => !!el.closest('[inert]') || isBehindModal(el)
+
+const onPage = (el: Element) => isShown(el) && !isInertElement(el) && !isOffLimits([el])
 
 function isInert(parts: Bound[]) {
   const shownParts = parts.filter((part) => isShown(part.el))
-  return shownParts.length > 0 && shownParts.every((part) => part.el.closest('[inert]'))
+  return shownParts.length > 0 && shownParts.every((part) => isInertElement(part.el))
 }
 
 const toastButtons = (parts: Bound[]) =>
@@ -414,22 +434,59 @@ function errorText(parts: Bound[], error: unknown) {
   return (part && textOf(part.el)) || error
 }
 
+function readGoal({action, args, before}: {action: string; args: unknown[]; before: Record<string, unknown>}) {
+  if (/^set[A-Z]/.test(action)) {
+    return {key: `${action.charAt(3).toLowerCase()}${action.slice(4)}`, value: args[0]}
+  }
+  if (args.length) {
+    return undefined
+  }
+  if (action === 'clear' || action === 'clearValue') {
+    return {key: 'value', value: emptyValue(before.value)}
+  }
+  return Object.hasOwn(openAfter, action) && typeof before.open === 'boolean'
+    ? {key: 'open', value: openAfter[action]}
+    : undefined
+}
+
+const sameState = (state: Record<string, unknown>, before: Record<string, unknown>) =>
+  Object.keys(state).every(
+    (key) => Object.is(state[key], before[key]) || JSON.stringify(state[key]) === JSON.stringify(before[key]),
+  )
+
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && 'then' in value && isMethod(value.then)
 
 function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Allow; timeout?: number}) {
-  const owner = {state: createAgentState(), folder: createFolder(userLocale())}
+  const owner: {
+    state: ReturnType<typeof createAgentState>
+    folder: ReturnType<typeof createFolder> | undefined
+    watching: boolean
+  } = {
+    state: createAgentState(),
+    folder: undefined,
+    watching: false,
+  }
   const unfound = new WeakMap<Error, string>()
   const guessed = new WeakSet<Error>()
   const unanswered = new WeakSet<Error>()
   const view = () => registry.read()
   const {bound, componentLabel, rowOf, rowElementOf, shownParts, ownParts, stateKeys} = view()
 
-  const rebuildFolder = () => {
-    owner.folder = createFolder(userLocale())
+  const forgetFolder = () => {
+    owner.folder = undefined
   }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('languagechange', rebuildFolder)
+
+  function userFolder() {
+    if (owner.folder) {
+      return owner.folder
+    }
+    if (!owner.watching && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      owner.watching = true
+      window.addEventListener('languagechange', forgetFolder)
+    }
+    owner.folder = createFolder(userLocale())
+    return owner.folder
   }
 
   function dispatch(event: AgentEvent) {
@@ -448,7 +505,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const callerSignal = () => owner.state.caller?.signal
 
-  const fold = (text: string) => owner.folder.fold(text.replace(/[ßẞ]/g, 'ss'))
+  const fold = (text: string) => userFolder().fold(text.replace(/[ßẞ]/g, 'ss'))
 
   const wordsOf = (text: string) => ` ${fold(text)} `.replace(/[^\p{L}\p{N}]+/gu, ' ')
 
@@ -1148,7 +1205,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       })
       if (paged) {
         const page = typeof state.page === 'number' ? state.page : undefined
-        const pageCount = typeof state.pageCount === 'number' ? state.pageCount : 1
+        const total = state.pageCount ?? state.totalPages
+        const pageCount = typeof total === 'number' ? total : 1
         return Array.from({length: pageCount}, (_, at) => at + 1)
           .filter((each) => each !== page)
           .map((each) => place(each, `page ${each}`, true))
@@ -1172,7 +1230,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const marked = () => {
       const parts = bound(instance)
       const now = instance.get()
-      const pageCount = typeof now.pageCount === 'number' ? now.pageCount : 0
+      const total = now.pageCount ?? now.totalPages
+      const pageCount = typeof total === 'number' ? total : 0
       const taken = [item.value, ...(swaps ? [now.value, now.page] : [])].map(String)
       const others = new Set(
         [
@@ -1618,7 +1677,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (!actions.includes('press')) {
         throw new Error(`${entry.component} ${entry.ref} has nothing to press now.`)
       }
-      const text = typeof args[0] === 'string' ? args[0] : undefined
+      const text = args[0] === undefined ? undefined : String(args[0])
       press = await pressing(entry, instance, text, () => ask(args, targetsOf(), `press "${text}"`))
       run = asAgentEverywhere(press.click)
     } else {
@@ -1655,6 +1714,14 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const holds = (value: unknown) =>
         [state.value].flat().some((held) => held != null && keyOf(held) === keyOf(value))
       const numeric = typeof state.min === 'number' || typeof state.max === 'number' || typeof state.value === 'number'
+      const holdsText =
+        !numeric &&
+        (typeof state.value === 'string' ||
+          state.value === null ||
+          (Array.isArray(state.value) && state.value.every((held) => typeof held === 'string')))
+      if (action === 'setValue' && typeof args[0] === 'number' && holdsText) {
+        args = [String(args[0]), ...args.slice(1)]
+      }
       if (action === 'setValue' && textFields.includes(entry.component)) {
         const name = `${entry.label ?? entry.component} (${entry.ref})`
         const typed = args[0]
@@ -1690,6 +1757,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes ${count === 1 ? 'a number' : `a list of ${count} numbers, one for each thumb`}.`,
           )
         }
+        args = [list, ...args.slice(1)]
       }
       if (
         action === 'setValue' &&
@@ -1932,10 +2000,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         }
       }
       const runArgs = args
-      run = () => {
-        const call = apiOf(instance)[action]
-        return isMethod(call) ? call(...runArgs) : undefined
-      }
+      run = () => method(...runArgs)
     }
     const changed = () => {
       if (action !== 'setValue' && !action.startsWith('clear')) {
@@ -1977,15 +2042,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     dispatch({type: 'stepped', step: {entry, secret}})
     const failure = (error: unknown) => (secret ? '[redacted]' : messageOf(error))
     const before = instance.get()
-    const goal = press
-      ? undefined
-      : /^set[A-Z]/.test(action)
-        ? {key: `${action.charAt(3).toLowerCase()}${action.slice(4)}`, value: args[0]}
-        : action === 'clear' || action === 'clearValue'
-          ? {key: 'value', value: emptyValue(before.value)}
-          : !args.length && openAfter[action] !== undefined && typeof before.open === 'boolean'
-            ? {key: 'open', value: openAfter[action]}
-            : undefined
+    const goal = press ? undefined : readGoal({action, args, before})
     const setKey = goal?.key
     const was = setKey ? before[setKey] : undefined
     let result: unknown
@@ -1999,7 +2056,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       // eslint-disable-next-line preserve-caught-error
       throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
     }
-    const refused = view().canceled.get(entry.id)
     const outcome: {rejected?: {error: unknown}; ended: boolean} = {ended: false}
     if (isThenable(result)) {
       result.then(undefined, (error: unknown) => {
@@ -2013,6 +2069,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       result = redact(entry, result)
     }
     await frames()
+    const refused = view().canceled.get(entry.id)
     if (!press) {
       const settled = await settle([{instance}])
       outcome.ended = true
@@ -2083,8 +2140,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const turnedDown = goal && sameValue(now, goal.value) ? undefined : refused
       const api = apiOf(instance)
       const has = (panel: unknown) => {
-        const ids = instance.get().ids
-        const list = Array.isArray(ids) ? ids : []
+        const panels = instance.get().panels
+        const list: unknown[] = Array.isArray(panels)
+          ? panels.flatMap((each: unknown) => (isRecord(each) && typeof each.id === 'string' ? [each.id] : []))
+          : []
         return typeof panel === 'number'
           ? Number.isInteger(panel) && panel >= 0 && panel < list.length
           : list.includes(panel)
@@ -2104,7 +2163,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (!secret && (turnedDown !== undefined || (result === false && moves.test(action)) || stuck)) {
         const still = () => {
           const state = instance.get()
-          return sameEntry(entry) && Object.keys(state).every((key) => Object.is(state[key], before[key]))
+          return sameEntry(entry) && sameState(state, before)
         }
         for (let wait = 0; wait < patience && still() && !callerSignal()?.aborted; wait++) {
           await frames()
@@ -2462,12 +2521,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     query: (
       input: {text?: string; within?: string; kind?: string; closed?: boolean; from?: number},
       options?: {signal?: AbortSignal; callId?: string},
-    ) =>
-      askingToo(
-        {signal: options?.signal, callId: options?.callId},
-        () => query(input ?? {}),
-        () => ({error: 'The query was cancelled.'}),
-      ),
+    ) => askingToo({signal: options?.signal, callId: options?.callId}, () => query(input ?? {})),
     subscribe: (listener: (change: ObservedChange) => void) =>
       registry.listen({
         listener: (change, parts) => {
@@ -2480,8 +2534,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     tools: agentTools,
     registry,
     destroy: () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('languagechange', rebuildFolder)
+      if (owner.watching) {
+        owner.watching = false
+        window.removeEventListener('languagechange', forgetFolder)
       }
     },
   }

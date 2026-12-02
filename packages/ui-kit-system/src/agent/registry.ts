@@ -243,6 +243,10 @@ function createRegistry(): Registry {
     }
     if (effect.type === 'notify') {
       send(effect)
+      return
+    }
+    if (effect.type === 'clearStarted') {
+      dispatch({type: 'startedCleared', token: effect.token, key: effect.key})
     }
   }
 
@@ -368,10 +372,10 @@ function createRegistry(): Registry {
 
   function commitStep(step?: Step) {
     const entry = step && current(step.entry)
-    const instance = entry?.instance.deref()
+    const instance = step?.entry.instance.deref()
     const {effects, state} = transitionRegistry(owner.state, {
       type: 'stepCommitted',
-      id: entry?.id,
+      entry: step?.entry,
       state: instance?.get(),
       changedInPlace,
     })
