@@ -359,7 +359,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
   const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
   const life = {destroying: false}
-  const changedInPlace = context?.registry.read().changedInPlace ?? new WeakSet<readonly unknown[]>()
   const lastChange = new Map<string, ZagDetails>()
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
   const handling: Handling = {event: undefined, outside: undefined, cause: undefined}
@@ -496,7 +495,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const outer = handling.cause
     handling.cause = event
     try {
-      dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled, changedInPlace})
+      dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled})
     } finally {
       handling.cause = outer
     }
@@ -508,7 +507,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         () => props[key],
         (value) => {
           if (value !== undefined) {
-            dispatch({type: 'propChanged', key, value, changedInPlace})
+            dispatch({type: 'propChanged', key, value})
           }
         },
         {defer: true},

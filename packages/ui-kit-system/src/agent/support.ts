@@ -176,14 +176,11 @@ function inDocumentOrder<Entry extends {el: HTMLElement}>(entries: Entry[]) {
   return entries.toSorted((a, b) => documentOrder(a.el, b.el))
 }
 
-function sameValue(a: unknown, b: unknown, changedInPlace: WeakSet<readonly unknown[]>) {
+function sameValue(a: unknown, b: unknown) {
   if (Object.is(a, b)) {
     return true
   }
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-    return false
-  }
-  if (changedInPlace.has(a) || changedInPlace.has(b)) {
     return false
   }
   return a.every((item, index) => Object.is(item, b[index]))

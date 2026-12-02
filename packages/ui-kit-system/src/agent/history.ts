@@ -19,8 +19,7 @@ type HistoryOptions = {
   coalesce?: boolean
 }
 
-const same = (a: unknown, b: unknown, changedInPlace: WeakSet<readonly unknown[]>) =>
-  sameValue(a, b, changedInPlace) || JSON.stringify(a) === JSON.stringify(b)
+const same = (a: unknown, b: unknown) => sameValue(a, b) || JSON.stringify(a) === JSON.stringify(b)
 
 function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded?: GuardedAct} & HistoryOptions) {
   if (!act) {
@@ -84,7 +83,7 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
           restoring(step) &&
           (await act([{ref: step.ref, action: setterOf(step.key), args: [step.value]}], () => restoring(step), callId))
             .ok &&
-          same(current(step), step.value, registry.read().changedInPlace)
+          same(current(step), step.value)
         if (!done) {
           failed.push(step)
         }

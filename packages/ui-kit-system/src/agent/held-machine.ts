@@ -27,7 +27,6 @@ type HeldEvent =
       readonly zagDetails: object
       readonly details: HeldDetails
       readonly controlled: boolean
-      readonly changedInPlace: WeakSet<readonly unknown[]>
     }
   | {readonly type: 'settled'; readonly key: string; readonly canceled: boolean}
   | {readonly type: 'stored'; readonly key: string; readonly value: unknown}
@@ -35,7 +34,6 @@ type HeldEvent =
       readonly type: 'propChanged'
       readonly key: string
       readonly value: unknown
-      readonly changedInPlace: WeakSet<readonly unknown[]>
     }
 
 type HeldEffect =
@@ -69,16 +67,16 @@ function createHeldState({keys, initial}: {keys: readonly string[]; initial: (ke
 }
 
 function requested(state: HeldState, event: Extract<HeldEvent, {type: 'requested'}>): HeldTransition {
-  const {key, value, details, controlled, changedInPlace} = event
+  const {key, value, details, controlled} = event
   const outer = state.changing.get(key) ?? []
   const current = outer.at(-1)
-  if (current && sameValue(current.value, value, changedInPlace)) {
+  if (current && sameValue(current.value, value)) {
     return {state, effects: []}
   }
   const ask = (state.asked.get(key) ?? 0) + 1
   const asked = new Map(state.asked).set(key, ask)
   const previous = state.values.get(key)
-  if (sameValue(previous, value, changedInPlace)) {
+  if (sameValue(previous, value)) {
     return {state: {...state, asked}, effects: []}
   }
   const changing = new Map(state.changing).set(key, [...outer, {value, previous, details, controlled, ask}])
@@ -113,20 +111,17 @@ function settled(state: HeldState, key: string, canceled: boolean): HeldTransiti
   return {state: next, effects: askedInside ? [report] : [{type: 'store', key, value, details}, report]}
 }
 
-function propChanged(
-  state: HeldState,
-  {key, value, changedInPlace}: Extract<HeldEvent, {type: 'propChanged'}>,
-): HeldTransition {
+function propChanged(state: HeldState, {key, value}: Extract<HeldEvent, {type: 'propChanged'}>): HeldTransition {
   const values = new Map(state.values).set(key, value)
   const asked = state.requested.get(key)
-  if (!asked || sameValue(state.values.get(key), value, changedInPlace)) {
+  if (!asked || sameValue(state.values.get(key), value)) {
     return {state: {...state, values}, effects: []}
   }
   const waiting = new Map(state.requested)
   waiting.delete(key)
   return {
     state: {...state, values, requested: waiting},
-    effects: sameValue(value, asked.value, changedInPlace) ? [{type: 'synced', details: asked.details}] : [],
+    effects: sameValue(value, asked.value) ? [{type: 'synced', details: asked.details}] : [],
   }
 }
 

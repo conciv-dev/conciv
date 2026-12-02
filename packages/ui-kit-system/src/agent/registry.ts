@@ -198,7 +198,6 @@ type RegistryView = {
   entryByToken(token: symbol): Entry | undefined
   canceled: ReadonlyMap<string, string>
   failed: ReadonlyMap<string, unknown>
-  changedInPlace: WeakSet<readonly unknown[]>
   bound: typeof bound
   componentLabel: typeof componentLabel
   rowOf: typeof rowOf
@@ -230,7 +229,6 @@ type Registry = {
 function createRegistry(): Registry {
   const owner = {state: createRegistryState()}
   const marked = new WeakSet<Element>()
-  const changedInPlace = new WeakSet<readonly unknown[]>()
 
   function dispatch(event: RegistryEvent) {
     const {state, effects} = transitionRegistry(owner.state, event)
@@ -383,7 +381,6 @@ function createRegistry(): Registry {
       type: 'stepCommitted',
       entry: step?.entry,
       state: instance?.get(),
-      changedInPlace,
     })
     owner.state = state
     let failed: {error: unknown} | undefined
@@ -483,7 +480,6 @@ function createRegistry(): Registry {
     placeOf: ({ref}) => owner.state.placeOf.get(ref),
     leftFrom: ({ref}) => owner.state.leftFrom.get(ref),
     entryByToken: (token) => selectEntryByToken(owner.state, token),
-    changedInPlace,
     bound,
     componentLabel,
     rowOf,
