@@ -777,7 +777,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test("with a page open the page answers what the agent asks for in the reply, and the page's requests and vitals are logged once each, a request the agent's click started with that call, while a module the page loads stays at debug", async ({
+    test("with a page open the page answers what the agent asks for in the reply, and the page's requests and vitals are logged once each, a short request and a long one it overlaps both logged once also across a reconnect, a request the agent's click started with that call, while a module the page loads stays at debug", async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
@@ -844,6 +844,39 @@ describe('the page plugin in the widget', () => {
       await expect
         .poll(() => pageRecords(engine, '/fern/gift'))
         .toEqual([expect.objectContaining({kind: 'request', name: '/fern/gift'})])
+
+      const client = widgetClient(engine)
+      const sessionId = engine.session.id
+      const tab = {
+        id: `tab_${crypto.randomUUID()}`,
+        url: location.href,
+        title: 'Greenhouse',
+        focused: false,
+        visible: false,
+      }
+      const greenhouse = async () =>
+        (await pageRecords(engine, '/rpc/tabs/open')).filter((record) => record.status === 200)
+      await client.logs.setLevel({level: 'warn', scope: 'widget'})
+      performance.clearResourceTimings()
+      const longRequest = client.tabs.open({sessionId, connectionId: 'greenhouse', tab})
+      await expect.poll(async () => (await client.tabs.list({sessionId})).tabs.map((open) => open.id)).toContain(tab.id)
+      await fetch('/fern/seed')
+      void client.tabs.open({sessionId, connectionId: 'greenhouse-again', tab}).catch(() => 'closed')
+      expect(await longRequest).toBe('replaced')
+      await client.logs.setLevel({level: 'info', scope: 'widget'})
+      await expect
+        .poll(() => pageRecords(engine, '/fern/seed'))
+        .toEqual([expect.objectContaining({name: '/fern/seed'})])
+      await expect.poll(greenhouse).toEqual([expect.objectContaining({name: '/rpc/tabs/open'})])
+
+      await client.logs.setLevel({level: 'warn', scope: 'widget'})
+      await client.logs.setLevel({level: 'info', scope: 'widget'})
+      await fetch('/fern/water')
+      await expect
+        .poll(() => pageRecords(engine, '/fern/water'))
+        .toEqual([expect.objectContaining({name: '/fern/water'})])
+      expect(await pageRecords(engine, '/fern/seed')).toHaveLength(1)
+      expect(await greenhouse()).toHaveLength(1)
     })
 
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({

@@ -16,14 +16,19 @@ describe('the settings screen reads a stored skin and stored shortcuts', () => {
   it.each(SKIN_NAMES.filter((skin) => skin !== DEFAULT_SKIN_NAME))(
     'a stored skin %s that conciv ships is kept',
     (skin) => {
-      expect(PreferencesSchema.parse({...CHOSEN, skin})).toEqual({...CHOSEN, skin, logLevel: 'off'})
+      expect(PreferencesSchema.parse({...CHOSEN, skin})).toEqual({...CHOSEN, skin, logLevel: 'off', logRedact: false})
     },
   )
 
   it.each(['neon', 'toString', 'constructor'])(
     'a stored skin %s that conciv does not ship falls back to the default skin and keeps the other choices',
     (skin) => {
-      expect(PreferencesSchema.parse({...CHOSEN, skin})).toEqual({...CHOSEN, skin: DEFAULT_SKIN_NAME, logLevel: 'off'})
+      expect(PreferencesSchema.parse({...CHOSEN, skin})).toEqual({
+        ...CHOSEN,
+        skin: DEFAULT_SKIN_NAME,
+        logLevel: 'off',
+        logRedact: false,
+      })
     },
   )
 })

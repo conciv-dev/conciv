@@ -1,8 +1,18 @@
-import type {Environment, ParseResult} from '@marcbachmann/cel-js'
+import type {Environment} from '@marcbachmann/cel-js'
 import {Result} from 'effect'
 import type {LogLevel} from '@conciv/types/config-types'
 import {contractError, engineContractErrors} from '@conciv/protocol'
-import {logsWhereError, makeWhereEnvironment, parseWhere, validateWhere} from '@conciv/protocol/log-where'
+import {
+  logsWhereError,
+  makeWhereEnvironment,
+  parseWhere,
+  validateWhere,
+  type WhereComparison,
+  type WhereCondition,
+  type WhereLiteral,
+  type WhereOperand,
+} from '@conciv/protocol/log-where'
+import {redactLogEvent} from '@conciv/protocol/log-redact'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
@@ -93,7 +103,9 @@ function inRange(row: LogEvent, query: Query): boolean {
 }
 
 function hasText(row: LogEvent, text: string | undefined): boolean {
-  return text === undefined || [row.message, row.data].some((field) => field?.includes(text) === true)
+  if (text === undefined) return true
+  const wanted = text.toLowerCase()
+  return [row.message, row.data].some((field) => field?.toLowerCase().includes(wanted) === true)
 }
 
 function isColumn(row: LogEvent, field: string): field is keyof LogEvent {
@@ -118,34 +130,99 @@ function compare(left: unknown, right: unknown): number {
   return String(left).localeCompare(String(right))
 }
 
-function rowContext(row: LogEvent): Record<string, unknown> {
-  const data: unknown = row.data === null ? {} : JSON.parse(row.data)
-  const fields = typeof data === 'object' && data !== null ? data : {}
-  return {...fields, ...row, data: fields}
+type StoredValue = string | number | null
+
+function storedValue(value: unknown): StoredValue {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (typeof value === 'boolean') return value ? 1 : 0
+  return value === null || value === undefined ? null : JSON.stringify(value)
 }
 
-function readWhere(environment: Environment, where: string | undefined): ParseResult | undefined {
-  if (where === undefined || where.trim().length === 0) return undefined
-  const checked = Result.flatMap(parseWhere(environment, where), (program) =>
-    Result.map(validateWhere(program.ast), () => program),
+function dataPath(path: readonly string[]): readonly string[] {
+  return path[0] === 'data' && path.length > 1 ? path.slice(1) : path
+}
+
+function readPath(row: LogEvent, path: readonly string[]): {found: boolean; value: unknown} {
+  const [only, ...rest] = path
+  if (only !== undefined && rest.length === 0 && isColumn(row, only))
+    return {found: row[only] !== null, value: row[only]}
+  const data: unknown = row.data === null ? null : JSON.parse(row.data)
+  return dataPath(path).reduce<{found: boolean; value: unknown}>(
+    (reached, key) =>
+      reached.found && typeof reached.value === 'object' && reached.value !== null && Object.hasOwn(reached.value, key)
+        ? {found: true, value: Reflect.get(reached.value, key)}
+        : {found: false, value: null},
+    {found: true, value: data},
   )
+}
+
+function readOperand(row: LogEvent, operand: WhereOperand): StoredValue {
+  return operand.kind === 'value' ? storedValue(operand.value) : storedValue(readPath(row, operand.path).value)
+}
+
+function sqlOrder(left: string | number, right: string | number): number {
+  if (typeof left !== typeof right) return typeof left === 'number' ? -1 : 1
+  if (left === right) return 0
+  return left < right ? -1 : 1
+}
+
+const COMPARED: Record<WhereComparison, (order: number) => boolean> = {
+  '==': (order) => order === 0,
+  '!=': (order) => order !== 0,
+  '<': (order) => order < 0,
+  '<=': (order) => order <= 0,
+  '>': (order) => order > 0,
+  '>=': (order) => order >= 0,
+}
+
+function textHolds(method: 'startsWith' | 'endsWith' | 'contains', value: StoredValue, text: string): boolean {
+  if (value === null) return false
+  const target = String(value).toLowerCase()
+  const wanted = text.toLowerCase()
+  if (method === 'startsWith') return target.startsWith(wanted)
+  if (method === 'endsWith') return target.endsWith(wanted)
+  return target.includes(wanted)
+}
+
+function holds(condition: WhereCondition, row: LogEvent): boolean {
+  switch (condition.kind) {
+    case 'constant':
+      return condition.value
+    case 'and':
+      return holds(condition.left, row) && holds(condition.right, row)
+    case 'or':
+      return holds(condition.left, row) || holds(condition.right, row)
+    case 'not':
+      return !holds(condition.inner, row)
+    case 'compare': {
+      const left = readOperand(row, condition.left)
+      const right = readOperand(row, condition.right)
+      return left !== null && right !== null && COMPARED[condition.op](sqlOrder(left, right))
+    }
+    case 'null':
+      return (readOperand(row, condition.operand) !== null) === condition.present
+    case 'in': {
+      const value = readOperand(row, condition.target)
+      return value !== null && condition.values.some((literal: WhereLiteral) => storedValue(literal) === value)
+    }
+    case 'text':
+      return textHolds(condition.method, readOperand(row, condition.target), condition.text)
+    case 'has':
+      return readPath(row, condition.path).found
+  }
+}
+
+function readWhere(environment: Environment, where: string | undefined): WhereCondition | undefined {
+  if (where === undefined || where.trim().length === 0) return undefined
+  const checked = Result.flatMap(parseWhere(environment, where), (program) => validateWhere(program.ast))
   if (Result.isFailure(checked))
     throw contractError(logsWhereError(checked.failure), engineContractErrors('LOGS_WHERE'))
   return checked.success
 }
 
-function holds(program: ParseResult | undefined, row: LogEvent): boolean {
-  if (program === undefined) return true
-  try {
-    return program(rowContext(row)) === true
-  } catch {
-    return false
-  }
-}
-
 function matcher(environment: Environment, query: Query): (row: LogEvent) => boolean {
-  const program = readWhere(environment, query.where)
-  return (row) => inRange(row, query) && hasText(row, query.text) && holds(program, row)
+  const condition = readWhere(environment, query.where)
+  return (row) => inRange(row, query) && hasText(row, query.text) && (condition === undefined || holds(condition, row))
 }
 
 const ATTRIBUTE_COLUMNS = [
@@ -210,7 +287,20 @@ function kept(level: LogLevel, event: ClientEvent): boolean {
   return level !== 'off' && SEVERITY.indexOf(event.level) >= SEVERITY.indexOf(level)
 }
 
-export function createLogs() {
+async function redacted(event: ClientEvent): Promise<ClientEvent> {
+  const wide = {
+    ...event.fields,
+    level: event.level,
+    timestamp: event.timestamp,
+    service: event.service,
+    environment: 'local',
+  }
+  await redactLogEvent(wide)
+  const {level: _level, timestamp: _timestamp, service: _service, environment: _environment, ...fields} = wide
+  return {...event, fields}
+}
+
+export function createLogs(redacting: () => boolean) {
   const levels: Levels = {engine: 'off', widget: 'off', dropped: 0}
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
@@ -228,8 +318,9 @@ export function createLogs() {
       changes.push({...levels})
       return {...levels}
     },
-    write: (input: {events: readonly ClientEvent[]}) => {
-      const stored = input.events.filter((event) => kept(levels.widget, event)).map(storedRow)
+    write: async (input: {events: readonly ClientEvent[]}) => {
+      const events = input.events.filter((event) => kept(levels.widget, event))
+      const stored = (redacting() ? await Promise.all(events.map(redacted)) : events).map(storedRow)
       rows.push(...stored)
       stored.forEach((row) => inserted.push(row))
       return {ok: true as const}

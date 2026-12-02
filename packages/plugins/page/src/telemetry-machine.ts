@@ -34,11 +34,14 @@ type Stamped = Observed & {
   readonly toolCallId?: string
 }
 
+type Written = {readonly key: string; readonly endedAt: number}
+
 type TelemetryState = {
   readonly calls: readonly CallWindow[]
   readonly recording: boolean
   readonly vitals: boolean
-  readonly writtenUntil: number
+  readonly written: readonly Written[]
+  readonly forgottenUntil: number
 }
 
 export type TelemetryEvent =
@@ -61,10 +64,13 @@ export const initialTelemetryState: TelemetryState = {
   calls: [],
   recording: false,
   vitals: false,
-  writtenUntil: Number.NEGATIVE_INFINITY,
+  written: [],
+  forgottenUntil: Number.NEGATIVE_INFINITY,
 }
 
 const SETTLED_KEPT = 32
+
+const WRITTEN_KEPT = 256
 
 const MODULE_INITIATORS: readonly string[] = ['script', 'link', 'css']
 
@@ -95,6 +101,12 @@ function stamp(observed: Observed, running: RunningCall | undefined): Stamped {
   return {...labelled, sessionId: running.sessionId, toolCallId: running.toolCallId}
 }
 
+function remember(state: TelemetryState, entry: Written): TelemetryState {
+  const written = [...state.written, entry]
+  const forgotten = written.slice(0, -WRITTEN_KEPT).map((item) => item.endedAt)
+  return {...state, written: written.slice(-WRITTEN_KEPT), forgottenUntil: Math.max(state.forgottenUntil, ...forgotten)}
+}
+
 function follow(state: TelemetryState, recording: boolean): TelemetryTransition {
   if (recording === state.recording) return {state, effects: []}
   if (!recording) return {state: {...state, recording}, effects: [{type: 'disconnect'}]}
@@ -113,9 +125,10 @@ function observe(state: TelemetryState, observed: Observed, at: number): Telemet
     ),
   }
   if (observed.kind === 'vital') return {state, effects: [write]}
-  const ended = at + observed.durationMs
-  if (ended <= state.writtenUntil) return {state, effects: []}
-  return {state: {...state, writtenUntil: ended}, effects: [write]}
+  const key = `${observed.url} ${at}`
+  const endedAt = at + observed.durationMs
+  if (endedAt <= state.forgottenUntil || state.written.some((entry) => entry.key === key)) return {state, effects: []}
+  return {state: remember(state, {key, endedAt}), effects: [write]}
 }
 
 export function transitionTelemetry(state: TelemetryState, event: TelemetryEvent): TelemetryTransition {

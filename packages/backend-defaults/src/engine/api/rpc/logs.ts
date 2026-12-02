@@ -29,9 +29,12 @@ export function logsRouter(settings: RpcDeps['settings']): ContractedRouter<type
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service
         const store = yield* LogStore.Service
-        yield* levels.save(input.level, input.scope)
-        const project = yield* Effect.promise(() => settings.file('project', 'conciv'))
-        yield* Effect.promise(() => project.set('logLevel', input.level))
+        if (input.scope !== 'all') yield* levels.override(input.level, input.scope)
+        else {
+          yield* levels.save(input.level, input.scope)
+          const project = yield* Effect.promise(() => settings.file('project', 'conciv'))
+          yield* Effect.promise(() => project.set('logLevel', input.level))
+        }
         return {...(yield* levels.get), dropped: store.dropped()}
       }),
     ),

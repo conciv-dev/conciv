@@ -23,6 +23,7 @@ import {
   readGroup,
 } from './log-query.js'
 import {logsWhereError, makeWhereEnvironment} from '@conciv/protocol/log-where'
+import {redactLogEvent} from '@conciv/protocol/log-redact'
 import {compileWhere} from './log-where.js'
 
 export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
@@ -44,6 +45,7 @@ export interface Interface {
   readonly cleanup: Effect.Effect<CleanupResult>
   readonly flush: Effect.Effect<void>
   readonly dropped: () => number
+  readonly followRedact: <E>(saved: Stream.Stream<boolean, E>) => Effect.Effect<void, E>
 }
 
 export const Service = Context.Service<Interface>('@conciv/LogStore')
@@ -206,6 +208,7 @@ export function layer(retention: Retention) {
       const ready = yield* Deferred.make<ConcivDb>()
       const inserted = yield* PubSub.unbounded<LogRow>()
       const counts = {dropped: 0}
+      const redaction = {on: false}
       const environment = makeWhereEnvironment()
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)
@@ -220,6 +223,7 @@ export function layer(retention: Retention) {
         Effect.gen(function* () {
           if (batch.length === 0) return
           const db = yield* Deferred.await(ready)
+          if (redaction.on) yield* Effect.promise(() => Promise.all(batch.map(({event}) => redactLogEvent(event))))
           const rows = batch.map(extractRow)
           const written = yield* insert(db, rows).pipe(Effect.result)
           if (Result.isFailure(written)) {
@@ -289,6 +293,12 @@ export function layer(retention: Retention) {
         cleanup,
         flush,
         dropped: () => counts.dropped,
+        followRedact: (saved) =>
+          Stream.runForEach(saved, (on) =>
+            Effect.sync(() => {
+              redaction.on = on
+            }),
+          ),
       })
     }),
   )

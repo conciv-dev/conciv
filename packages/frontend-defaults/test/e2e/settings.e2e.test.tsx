@@ -37,7 +37,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged, is refused a where the engine cannot run, and reads them again after a reconnect', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged with its bearer token raw, turns Redact logs on and reads the next one with the token masked and the path whole, is refused a where the engine cannot run, and reads them again after a reconnect', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -73,14 +73,27 @@ describe('settings for this project and for all projects', () => {
       message: 'the widget log level is in force',
     })
     const dependency = '/node_modules/.vite/deps/@conciv_it_n_@conciv_client.js'
-    log.info({kind: 'request', name: dependency})
-    await expect
-      .poll(async () =>
-        (await otherClient.logs.query({where: 'kind == "request"', limit: 10})).events.map((event) =>
-          JSON.parse(event.data ?? '{}'),
-        ),
+    const header = 'Bearer fern1234567890'
+    const requests = async () =>
+      (await otherClient.logs.query({where: 'kind == "request"', limit: 10})).events.map((event) =>
+        JSON.parse(event.data ?? '{}'),
       )
-      .toEqual([expect.objectContaining({kind: 'request', name: dependency})])
+    log.info({kind: 'request', name: dependency, header})
+    await expect.poll(requests).toEqual([expect.objectContaining({kind: 'request', name: dependency, header})])
+    await user.click(screen.getByRole('switch', {name: 'Redact logs'}))
+    await expect
+      .poll(async () => (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logRedact)
+      .toBe(true)
+    log.info({kind: 'request', name: dependency, header, redacted: true})
+    await expect
+      .poll(requests)
+      .toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({name: dependency, header}),
+          expect.objectContaining({name: dependency, header: 'Bearer ***', redacted: true}),
+        ]),
+      )
+    expect(await requests()).toHaveLength(2)
     await expect(
       otherClient.logs.query({where: 'kind == "request" && name.matches("deps")', limit: 10}),
     ).rejects.toMatchObject({
@@ -236,7 +249,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused, turns the logs on at Info, opens the address of the panel shortcut and finds its row focused, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused showing the level the engine runs at while none is saved, turns the logs off and then on at Info, opens the address of the panel shortcut and finds its row focused, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
     const engine = shellEngine()
@@ -274,11 +287,16 @@ describe('the general settings change the panel', () => {
     const logLevel = screen.getByRole('combobox', {name: 'Log level'})
     expect(logLevel).toHaveTextContent('Off')
     expect(screen.getByText('What the engine and the widget record. Read it with conciv logs.')).toBeVisible()
-    await user.click(logLevel)
+    await otherClient.logs.setLevel({level: 'debug', scope: 'engine'})
+    await expect.poll(() => screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
+    const savedLevel = async () =>
+      (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
+    await user.click(await screen.findByRole('option', {name: 'Off'}))
+    await expect.poll(savedLevel).toBe('off')
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))
-    await expect
-      .poll(async () => (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel)
-      .toBe('info')
+    await expect.poll(savedLevel).toBe('info')
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Info')
 
     await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))

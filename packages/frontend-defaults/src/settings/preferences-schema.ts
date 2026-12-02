@@ -17,6 +17,7 @@ export const PreferencesSchema = z.object({
   closeOnOutsideClick: z.boolean().default(false).catch(false),
   commandShortcuts: z.partialRecord(ShortcutCommandSchema, z.array(z.string())).default({}).catch({}),
   logLevel: LogLevelSchema.default('off').catch('off'),
+  logRedact: z.boolean().default(false).catch(false),
 })
 
 export type Preferences = z.infer<typeof PreferencesSchema>

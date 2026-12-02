@@ -29,7 +29,11 @@ const levelCommand = command(
     description('off, error, warn, info, debug or trace; omit it to print the levels'),
     schema(LogLevelSchema.optional()),
   ),
-  option(name('scope'), description('engine, widget or all (the default)'), schema(ScopeSchema.optional())),
+  option(
+    name('scope'),
+    description('engine or widget, until the engine restarts or the saved level changes; or all (the default), saved'),
+    schema(ScopeSchema.optional()),
+  ),
   envelopeFlag,
   handler((model, target) => {
     const {level, scope} = LevelModelSchema.parse(model)
@@ -96,7 +100,7 @@ export const logsRoute = command(
   option(name('since'), description('only events at or after this ISO time'), schema(z.string().optional())),
   option(
     name('grep'),
-    description('only events whose message or fields contain this text'),
+    description('only events whose message or fields contain this text, in any case'),
     schema(z.string().optional()),
   ),
   option(

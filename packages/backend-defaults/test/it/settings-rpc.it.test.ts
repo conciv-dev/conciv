@@ -22,7 +22,7 @@ describe('settings', () => {
 })
 
 describe('the log level setting', () => {
-  test("the saved log level applies at once, the project's beats the global one, an agent's change is temporary, the level survives a restart, and logs.setLevel saves it", async ({
+  test("the saved log level applies at once, the project's beats the global one, an agent's change is temporary, the level survives a restart, and logs.setLevel saves it for both sides while a one-side setLevel is temporary, and a saved logRedact reads back and masks what the engine stores", async ({
     createEngine,
     connect,
   }) => {
@@ -58,5 +58,30 @@ describe('the log level setting', () => {
       dropped: 0,
     })
     expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({logLevel: 'debug'})
+
+    expect(await restarted.logs.setLevel({level: 'trace', scope: 'widget'})).toEqual({
+      engine: 'debug',
+      widget: 'trace',
+      dropped: 0,
+    })
+    expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({logLevel: 'debug'})
+
+    const dependency = '/node_modules/.vite/deps/@conciv_it_n_@conciv_client.js'
+    await restarted.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
+    expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({
+      logLevel: 'debug',
+      logRedact: true,
+    })
+    await expect
+      .poll(async () => {
+        const message = `stored ${crypto.randomUUID()}`
+        const fields = {message, name: dependency, header: 'Bearer fern1234567890'}
+        await restarted.logs.write({
+          events: [{level: 'info', timestamp: new Date().toISOString(), service: 'redact', fields}],
+        })
+        const [stored] = (await restarted.logs.query({text: message})).events
+        return JSON.parse(stored?.data ?? '{}')
+      })
+      .toMatchObject({name: dependency, header: 'Bearer ***'})
   })
 })

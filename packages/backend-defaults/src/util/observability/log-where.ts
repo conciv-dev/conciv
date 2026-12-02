@@ -11,7 +11,7 @@ import {
   type WhereTextMethod,
 } from '@conciv/protocol/log-where'
 import {logEvents} from '../../db/schema.js'
-import {columnSql} from './log-query.js'
+import {columnSql, escapeLike, likeSql} from './log-query.js'
 
 const GENERATED_COLUMNS: readonly string[] = ['plugin', 'kind', 'traceId']
 
@@ -52,14 +52,10 @@ function operandSql(value: WhereOperand): SQL {
   return value.value === null ? sql`${null}` : sql`${bound(value.value)}`
 }
 
-function escapeGlob(text: string): string {
-  return text.replaceAll(/[*?[]/g, (match) => `[${match}]`)
-}
-
 const TEXT_PATTERNS: Record<WhereTextMethod, (text: string) => string> = {
-  startsWith: (text) => `${escapeGlob(text)}*`,
-  endsWith: (text) => `*${escapeGlob(text)}`,
-  contains: (text) => `*${escapeGlob(text)}*`,
+  startsWith: (text) => `${escapeLike(text)}%`,
+  endsWith: (text) => `%${escapeLike(text)}`,
+  contains: (text) => `%${escapeLike(text)}%`,
 }
 
 function hasSql(path: readonly string[]): SQL {
@@ -88,7 +84,7 @@ function conditionSql(condition: WhereCondition): SQL {
     case 'in':
       return inArray(operandSql(condition.target), condition.values.map(bound))
     case 'text':
-      return sql`${operandSql(condition.target)} glob ${TEXT_PATTERNS[condition.method](condition.text)}`
+      return likeSql(operandSql(condition.target), TEXT_PATTERNS[condition.method](condition.text))
     case 'has':
       return hasSql(condition.path)
   }

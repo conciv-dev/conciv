@@ -80,7 +80,13 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
   const plugins = createPlugins(options, location, unanswered, publish)
   const settings = createSettings(options.settings)
-  const logs = createLogs()
+  const logs = createLogs(() => {
+    const saved = [
+      settings.all({scope: 'project', namespace: 'conciv'}),
+      settings.all({scope: 'global', namespace: 'conciv'}),
+    ]
+    return saved.map((snapshot) => snapshot.value['logRedact']).find((value) => typeof value === 'boolean') ?? false
+  })
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {

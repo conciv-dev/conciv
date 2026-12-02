@@ -192,6 +192,12 @@ export const ConcivConfigSchema = z.object({
   logLevel: LogLevelSchema.optional().describe(
     'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: off.',
   ),
+  logRedact: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the engine masks emails, tokens, card numbers and keys in the stored logs, the engine's and the widget's. Default: false.",
+    ),
 })
 
 export type ConcivConfig = z.infer<typeof ConcivConfigSchema>
