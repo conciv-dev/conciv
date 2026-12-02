@@ -15,7 +15,9 @@ user should get them as tabs in conciv's pane, against the app's live router and
   core or plugin API.
 - A tab shows only when the page has what it inspects (a router, a query client) and the host has its devtools package.
   Otherwise the tab is hidden.
-- When the pane is too narrow for the devtools, the panel says so and offers to widen it (see Open questions).
+- When the pane is too narrow for the devtools, the panel says so and tells the user how to widen it by hand: "The
+  devtools need more room. Drag the pane's edge to widen it." No button: widening from a plugin would need a new
+  `Layout` method, which is core API (parked).
 
 ## How it works (proven by the spike for Router)
 
@@ -36,7 +38,11 @@ user should get them as tabs in conciv's pane, against the app's live router and
 4. **Query extras.** The query core also takes `onlineManager`, `queryFlavor` and `version`. `onlineManager` comes from the
    host's `@tanstack/query-core`, exported by the same virtual module (resolved through `@tanstack/react-query`), so the
    offline toggle drives the app's own instance.
-5. **Which tabs list.** A tab lists when the fiber walk finds its object and the virtual module exports its core. A
+5. **Narrow pane.** The panel is a size container; the message shows below a named container variant (`@md`, the
+   preset's breakpoint) and the devtools above it, in UnoCSS classes alone. No width is measured in code. The pane
+   already has its own resize handle ("Resize chat width", `packages/frontend-defaults/src/shell/panel-edges.tsx`), on
+   the side away from its anchor, so the message names "the pane's edge" rather than a side.
+6. **Which tabs list.** A tab lists when the fiber walk finds its object and the virtual module exports its core. A
    non-Vite host never answers the module URL, so no tab lists there. The panel re-walks the fibers when the page's
    React tree changes (HMR swaps the client).
 
@@ -57,9 +63,6 @@ plugin under a real Vite.
 
 ## Open questions
 
-1. **Widen button.** Plugins have no width control today: `Layout` has `open`, `close` and `toggle`, and `narrow` is
-   "not implemented yet" (`packages/frontend-plugin-api/src/host-apis.ts:257`). "Click here to increase" needs a new
-   `Layout` method, which is core API. Options: (a) add that one method, (b) the message tells the user how to widen the
-   pane by hand, with no button, (c) no message.
-2. **Narrow threshold.** The width under which the message shows. The spike was cramped at about 500px.
-3. **Version floor.** The lowest wrapper versions the optional peers allow (the spike ran router-devtools-core 1.168.2).
+1. **Narrow threshold.** Which named container variant the message switches at. The spike was cramped at about
+   500px.
+2. **Version floor.** The lowest wrapper versions the optional peers allow (the spike ran router-devtools-core 1.168.2).
