@@ -259,5 +259,6 @@ declare module '@tanstack/solid-router' {
     sessionMenuOpened?: true
     restoreFocus?: 'settings'
     revealSetting?: string
+    viewMarks?: Readonly<Record<string, string>>
   }
 }

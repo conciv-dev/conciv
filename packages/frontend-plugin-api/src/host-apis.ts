@@ -515,6 +515,10 @@ export interface NavigateOptions {
   readonly replace?: boolean
 }
 
+export interface ViewSearchOptions extends NavigateOptions {
+  readonly mark?: string
+}
+
 export interface ViewSearch<T> {
   /**
    * The tab's state, read from the address while the tab is the routed view, and the schema's defaults otherwise.
@@ -531,9 +535,27 @@ export interface ViewSearch<T> {
    * field. Shows the tab on the routed session when it is not shown. A field equal to its default leaves the address.
    *
    * @param next - The fields to change.
-   * @param options - `replace` rewrites the current history entry instead of adding one.
+   * @param options - `replace` rewrites the current history entry instead of adding one, keeping its mark; `mark`
+   * names the entry, so `marked` can tell it was this tab that added it.
+   *
+   * @example
+   * ```ts
+   * details.set({ request: row.id }, { mark: "drawer" })
+   * ```
    */
-  set(next: Partial<T>, options?: NavigateOptions): void
+  set(next: Partial<T>, options?: ViewSearchOptions): void
+  /**
+   * Whether the current history entry is one this tab added with `set` and this mark, while the tab is the routed
+   * view. Back from such an entry returns to where the tab was before. Reactive.
+   *
+   * @param mark - The mark given to `set`.
+   *
+   * @example
+   * ```ts
+   * const close = () => (details.marked("drawer") ? ctx.router.back() : details.set({ request: undefined }, { replace: true }))
+   * ```
+   */
+  marked(mark: string): boolean
 }
 
 export interface ViewPageOptions extends NavigateOptions {
@@ -651,6 +673,15 @@ export interface Router {
    * ```
    */
   navigate(to: AppAddress, options?: NavigateOptions): void
+  /**
+   * Goes back one history entry, as the browser's Back. Does nothing on the app's first entry.
+   *
+   * @example
+   * ```ts
+   * if (details.marked("drawer")) ctx.router.back()
+   * ```
+   */
+  back(): void
 }
 
 export interface Keybinds {

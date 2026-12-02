@@ -278,6 +278,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
             )
             openTab(view, session)
           },
+          marked: () => false,
         })
       },
       pages: (tab, pages) => {
@@ -297,6 +298,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
         })
       },
       navigate: () => undefined,
+      back: () => undefined,
     }),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),

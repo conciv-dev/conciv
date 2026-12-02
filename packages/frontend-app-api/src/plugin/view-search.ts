@@ -1,5 +1,5 @@
 import type {StandardSchemaV1} from '@standard-schema/spec'
-import type {NavigateOptions, ViewSearch} from '@conciv/frontend-plugin-api'
+import type {ViewSearch, ViewSearchOptions} from '@conciv/frontend-plugin-api'
 import {isEqual} from 'es-toolkit'
 import {widgetPluginErrors} from '@conciv/errors'
 
@@ -8,7 +8,8 @@ type Search = Readonly<Record<string, unknown>>
 export type ViewSearchHost = {
   readonly reserved: readonly string[]
   readonly current: () => Search | undefined
-  readonly show: (next: (current: Search | undefined) => Search, options: NavigateOptions | undefined) => void
+  readonly show: (next: (current: Search | undefined) => Search, options: ViewSearchOptions | undefined) => void
+  readonly marked: (mark: string) => boolean
 }
 
 export function createViewSearch<S extends StandardSchemaV1<unknown, object>>(
@@ -55,6 +56,7 @@ export function createViewSearch<S extends StandardSchemaV1<unknown, object>>(
           ),
         options,
       ),
+    marked: (mark) => host.marked(mark),
   }
 }
 

@@ -45,6 +45,7 @@ import type {
   StoreOptions,
   Tabs,
   ToastOptions,
+  ViewSearchOptions,
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
@@ -120,10 +121,12 @@ type Attached = {
   routing: Accessor<boolean>
   path: Accessor<string>
   viewSearch: (view: string) => ReturnType<ViewSearchHost['current']>
-  showView: (view: string, next: Parameters<ViewSearchHost['show']>[0], options: NavigateOptions | undefined) => void
+  showView: (view: string, next: Parameters<ViewSearchHost['show']>[0], options: ViewSearchOptions | undefined) => void
+  viewMarked: (view: string, mark: string) => boolean
   viewPage: (view: string) => ReturnType<ViewPageHost['current']>
   showPage: (view: string, ...rest: Parameters<ViewPageHost['show']>) => void
   navigate: (plugin: string, to: AppAddress, options: NavigateOptions | undefined) => void
+  back: () => void
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
   directory: string
@@ -152,6 +155,18 @@ const TOAST_TONE: Record<NonNullable<ToastOptions['variant']>, NoticeTone> = {
 }
 
 const HostSettingsTab = z.enum(['general', 'shortcuts', 'plugins', 'advanced'])
+
+function markEntry(
+  marks: Readonly<Record<string, string>> | undefined,
+  view: string,
+  options: ViewSearchOptions | undefined,
+) {
+  const kept = options?.replace ? marks : undefined
+
+  if (options?.mark === undefined) return kept === undefined ? {} : {viewMarks: kept}
+
+  return {viewMarks: {...kept, [view]: options.mark}}
+}
 
 function openInput(file: string, position: {line: number; column?: number} | undefined) {
   if (position === undefined) return {file}
@@ -388,6 +403,7 @@ export function createHostApis() {
           reserved: APP_SEARCH_KEYS,
           current: () => current()?.viewSearch(view),
           show: (next, options) => write((value) => value.showView(view, next, options)),
+          marked: (mark) => current()?.viewMarked(view, mark) ?? false,
         })
       },
       pages: (tab, pages) => {
@@ -404,6 +420,7 @@ export function createHostApis() {
         })
       },
       navigate: (to, options) => write((value) => value.navigate(plugin, to, options)),
+      back: () => write((value) => value.back()),
     }),
     keybinds: () => ({
       keybind: () => [],
@@ -556,6 +573,7 @@ export function createPluginAttachment(apis: HostApis) {
   const router = useRouter()
   const route = useRoutedSessions()
   const search = useLocation({select: (location) => location.search})
+  const viewMarks = useLocation({select: (location) => location.state.viewMarks})
   const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
@@ -681,13 +699,14 @@ export function createPluginAttachment(apis: HostApis) {
     address: ViewPageAddress & {
       readonly search: (current: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
     },
-    options: NavigateOptions | undefined,
+    options: ViewSearchOptions | undefined,
   ) =>
     void router
       .navigate({
         to: '/panel/$sessionId/$view/{-$page}/{-$param}',
         params: {sessionId, view, page: address.page, param: address.param},
         search: address.search,
+        state: (previous) => markEntry(previous.viewMarks, view, options),
         replace: options?.replace,
       })
       .catch((cause: unknown) => log.error({action: 'plugin', message: 'the tab did not open', view, error: cause}))
@@ -792,6 +811,7 @@ export function createPluginAttachment(apis: HostApis) {
         options,
       )
     },
+    viewMarked: (view, mark) => route().view === view && viewMarks()?.[view] === mark,
     viewPage: (view) => (route().view === view ? route().address : undefined),
     showPage(view, address, options) {
       const shown = untrack(route)
@@ -814,6 +834,10 @@ export function createPluginAttachment(apis: HostApis) {
         .catch((cause: unknown) =>
           log.error({action: 'plugin', message: 'the chat did not open at the message', plugin, error: cause}),
         )
+    },
+    back() {
+      if (!router.history.canGoBack()) return
+      router.history.back()
     },
     servers: () => [engine.id],
     server: (id) => (id === engine.id ? engine : undefined),

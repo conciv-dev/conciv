@@ -315,10 +315,13 @@ describe('opening the chat at a message or tool call', () => {
     },
   )
 
-  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, its pages keep the filter and come back as left, a page with a run id comes back with it and Back leaves it, Back walks them, and its Go to opens the chat at a tool call', async () => {
+  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, its pages keep the filter and come back as left, a page with a run id comes back with it and Back leaves it, Back walks them, a request it opens itself closes with Back while one opened from the address closes in place, and its Go to opens the chat at a tool call', async () => {
     await page.viewport(1280, 500)
     const user = userEvent.setup()
-    const Requests = z.object({status: z.enum(['all', 'failed']).default('all').catch('all')})
+    const Requests = z.object({
+      status: z.enum(['all', 'failed']).default('all').catch('all'),
+      request: z.string().optional().catch(undefined),
+    })
     const ledger = Plugin.define({
       setup(ctx) {
         const filter = ctx.router.search('requests', Requests)
@@ -333,6 +336,26 @@ describe('opening the chat at a message or tool call', () => {
               <p>Showing {filter.value().status} requests</p>
               <p>On the {section.value()} page</p>
               <Show when={section.params('runs/$runId')}>{(run) => <p>Showing run {run().runId}</p>}</Show>
+              <button type="button" onClick={() => filter.set({request: 'r3'}, {mark: 'request'})}>
+                Open request r3
+              </button>
+              <Show when={filter.value().request}>
+                {(request) => (
+                  <>
+                    <p>
+                      Request {request()}, {filter.marked('request') ? 'opened here' : 'opened elsewhere'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        filter.marked('request') ? ctx.router.back() : filter.set({request: undefined}, {replace: true})
+                      }
+                    >
+                      Close the request
+                    </button>
+                  </>
+                )}
+              </Show>
               <button type="button" onClick={() => section.set('slowest')}>
                 Slowest requests
               </button>
@@ -381,6 +404,23 @@ describe('opening the chat at a message or tool call', () => {
     history.back()
     await expect.element(requests.getByText('Showing all requests')).toBeVisible()
     await expect.element(requests.getByText('On the recent page')).toBeVisible()
+
+    await user.click(requests.getByRole('button', {name: 'Open request r3'}).element())
+    await expect.element(requests.getByText('Request r3, opened here')).toBeVisible()
+    await user.click(requests.getByRole('button', {name: 'Close the request'}).element())
+    await expect.element(requests.getByText(/^Request r3/)).not.toBeInTheDocument()
+    expect(history.location.search).toBe('?open=true')
+    history.forward()
+    await expect.element(requests.getByText('Request r3, opened here')).toBeVisible()
+    history.back()
+    await expect.element(requests.getByText(/^Request r3/)).not.toBeInTheDocument()
+    history.push('/panel/ses_seeded/ledger:requests?open=true&request=r3')
+    await expect.element(requests.getByText('Request r3, opened elsewhere')).toBeVisible()
+    await user.click(requests.getByRole('button', {name: 'Close the request'}).element())
+    await expect.element(requests.getByText(/^Request r3/)).not.toBeInTheDocument()
+    expect(history.location.search).toBe('?open=true')
+    history.back()
+    await expect.element(requests.getByText('Showing all requests')).toBeVisible()
 
     await user.click(requests.getByRole('button', {name: 'Failed requests from ledger'}).element())
     await user.click(requests.getByRole('button', {name: 'Slowest requests'}).element())
