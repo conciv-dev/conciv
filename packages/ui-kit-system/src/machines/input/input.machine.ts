@@ -24,16 +24,14 @@ const machine = createMachine<InputSchema>({
   },
   effects: ['trackFormControlState'],
   on: {
-    'VALUE.SET': {guard: 'canWrite', actions: ['writeElement', 'setValue', 'syncElement']},
-    TYPED: {actions: ['setValue', 'revertElement']},
-    RESET: {actions: ['setValue', 'syncElement']},
+    ...dom.valueTransitions,
   },
   states: {
     ready: {},
   },
   implementations: {
     guards: {
-      canWrite: ({event, scope}) => !(dom.getRootEl(scope)?.type === 'file' && event.value !== ''),
+      canWrite: ({event, scope}) => !dom.refusesValue(dom.getRootEl(scope), event.value),
     },
     effects: {
       trackFormControlState({context, scope, send}) {
@@ -47,36 +45,21 @@ const machine = createMachine<InputSchema>({
     },
     actions: {
       writeElement({context, event, scope}) {
-        const el = dom.getRootEl(scope)
-        if (!el || el.value === event.value) {
-          return
-        }
-        context.set('writing', true)
-        dom.writeValue(el, event.value)
-        context.set('writing', false)
+        dom.writeControl({
+          el: dom.getRootEl(scope),
+          value: event.value,
+          writing: (writing) => context.set('writing', writing),
+        })
       },
       setValue({context, event}) {
         context.set('value', event.value)
       },
       syncElement({context, scope}) {
-        const el = dom.getRootEl(scope)
-        const value = context.get('value')
-        if (el && el.value !== value) {
-          el.value = value
-        }
+        dom.syncControl(dom.getRootEl(scope), context.get('value'))
       },
       revertElement({context, event, scope}) {
-        const el = dom.getRootEl(scope)
-        const previous = context.get('value')
-        if (!el || event.type !== 'TYPED' || event.composing || el.value === previous) {
-          return
-        }
-        const next = el.value
-        const {selectionStart} = el
-        el.value = previous
-        if (selectionStart !== null) {
-          const caret = Math.max(0, selectionStart - (next.length - previous.length))
-          el.setSelectionRange(caret, caret)
+        if (event.type === 'TYPED') {
+          dom.revertControl({el: dom.getRootEl(scope), previous: context.get('value'), composing: event.composing})
         }
       },
     },

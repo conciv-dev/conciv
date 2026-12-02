@@ -1,4 +1,4 @@
-import {dataAttr, isComposingEvent} from '@zag-js/dom-query'
+import {dataAttr} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
 import {parts} from './input.anatomy.js'
 import * as dom from './input.dom.js'
@@ -12,12 +12,7 @@ function connect(service: InputService, normalize: typeof normalizeProps): Input
   const readOnly = !!prop('readOnly')
   const required = !!prop('required')
 
-  function typed({next, composing}: {next: string; composing: boolean}) {
-    if (context.get('writing')) {
-      return
-    }
-    send({type: 'TYPED', value: next, composing})
-  }
+  const typing = dom.typingProps({writing: () => context.get('writing'), send})
 
   const rootProps = () => ({
     ...parts.root.attrs,
@@ -46,8 +41,7 @@ function connect(service: InputService, normalize: typeof normalizeProps): Input
       return {
         ...normalize.input({
           ...rootProps(),
-          onInput: (event) => typed({next: event.currentTarget.value, composing: isComposingEvent(event)}),
-          onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+          ...typing,
         }),
       }
     },
@@ -55,8 +49,7 @@ function connect(service: InputService, normalize: typeof normalizeProps): Input
       return {
         ...normalize.textarea({
           ...rootProps(),
-          onInput: (event) => typed({next: event.currentTarget.value, composing: isComposingEvent(event)}),
-          onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+          ...typing,
         }),
       }
     },

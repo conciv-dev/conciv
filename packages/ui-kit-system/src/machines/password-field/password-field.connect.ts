@@ -1,6 +1,7 @@
-import {ariaAttr, dataAttr, getNativeEvent, isComposingEvent, isLeftClick, isVirtualClick} from '@zag-js/dom-query'
+import {ariaAttr, dataAttr, getNativeEvent, isLeftClick, isVirtualClick} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
 import {parts as inputParts} from '../input/input.anatomy.js'
+import {typingProps} from '../input/input.dom.js'
 import {anatomy} from '@zag-js/password-input'
 import * as dom from './password-field.dom.js'
 import type {PasswordFieldApi, PasswordFieldService} from './password-field.types.js'
@@ -35,12 +36,7 @@ function connect(service: PasswordFieldService, normalize: typeof normalizeProps
     'data-readonly': dataAttr(readOnly),
   }
 
-  function typed({next, composing}: {next: string; composing: boolean}) {
-    if (context.get('writing')) {
-      return
-    }
-    send({type: 'TYPED', value: next, composing})
-  }
+  const typing = typingProps({writing: () => context.get('writing'), send})
 
   return {
     value,
@@ -96,8 +92,7 @@ function connect(service: PasswordFieldService, normalize: typeof normalizeProps
         required,
         'data-filled': dataAttr(filled),
         'data-required': dataAttr(required),
-        onInput: (event) => typed({next: event.currentTarget.value, composing: isComposingEvent(event)}),
-        onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+        ...typing,
       })
     },
     getVisibilityTriggerProps() {

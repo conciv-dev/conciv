@@ -1,6 +1,6 @@
 import {createMachine} from '@zag-js/core'
 import {trackFormControl} from '@zag-js/dom-query'
-import {writeValue} from '../input/input.dom.js'
+import {refusesValue, revertControl, syncControl, valueTransitions, writeControl} from '../input/input.dom.js'
 import * as dom from './password-field.dom.js'
 import type {PasswordFieldSchema} from './password-field.types.js'
 
@@ -32,9 +32,7 @@ const machine = createMachine<PasswordFieldSchema>({
   },
   effects: ['trackFormControlState', 'trackFormSubmit'],
   on: {
-    'VALUE.SET': {guard: 'canWrite', actions: ['writeElement', 'setValue', 'syncElement']},
-    TYPED: {actions: ['setValue', 'revertElement']},
-    RESET: {actions: ['setValue', 'syncElement']},
+    ...valueTransitions,
     'VISIBILITY.SET': {actions: ['setVisible']},
     HIDE: {actions: ['hide']},
     'TRIGGER.CLICK': [
@@ -47,7 +45,7 @@ const machine = createMachine<PasswordFieldSchema>({
   },
   implementations: {
     guards: {
-      canWrite: ({event, scope}) => !(dom.getInputEl(scope)?.type === 'file' && event.value !== ''),
+      canWrite: ({event, scope}) => !refusesValue(dom.getInputEl(scope), event.value),
       isKeyboardClick: ({event}) => event.src === 'keyboard',
     },
     effects: {
@@ -72,36 +70,21 @@ const machine = createMachine<PasswordFieldSchema>({
     },
     actions: {
       writeElement({context, event, scope}) {
-        const el = dom.getInputEl(scope)
-        if (!el || el.value === event.value) {
-          return
-        }
-        context.set('writing', true)
-        writeValue(el, event.value)
-        context.set('writing', false)
+        writeControl({
+          el: dom.getInputEl(scope),
+          value: event.value,
+          writing: (writing) => context.set('writing', writing),
+        })
       },
       setValue({context, event}) {
         context.set('value', event.value)
       },
       syncElement({context, scope}) {
-        const el = dom.getInputEl(scope)
-        const value = context.get('value')
-        if (el && el.value !== value) {
-          el.value = value
-        }
+        syncControl(dom.getInputEl(scope), context.get('value'))
       },
       revertElement({context, event, scope}) {
-        const el = dom.getInputEl(scope)
-        const previous = context.get('value')
-        if (!el || event.type !== 'TYPED' || event.composing || el.value === previous) {
-          return
-        }
-        const next = el.value
-        const {selectionStart} = el
-        el.value = previous
-        if (selectionStart !== null) {
-          const caret = Math.max(0, selectionStart - (next.length - previous.length))
-          el.setSelectionRange(caret, caret)
+        if (event.type === 'TYPED') {
+          revertControl({el: dom.getInputEl(scope), previous: context.get('value'), composing: event.composing})
         }
       },
       setVisible({context, event}) {
