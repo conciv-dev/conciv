@@ -309,15 +309,23 @@ const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
 
 const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
+function fileToModuleUrl(file: string, root: string): string {
+  if (file === root) return '/'
+  const rootWithSlash = root.endsWith('/') ? root : `${root}/`
+  if (file.startsWith(rootWithSlash)) return `/${file.slice(rootWithSlash.length)}`
+  return posix.join('/@fs/', file)
+}
+
 function warmAfterCrawl(environment: DevEnvironment, files: readonly string[]): void {
-  void environment.waitForRequestsIdle().then(() =>
-    Promise.all(
-      files.map((file) => {
-        const path = file.split(sep).join(posix.sep)
-        return environment.warmupRequest(`/@fs${path.startsWith('/') ? '' : '/'}${path}`)
-      }),
-    ),
-  )
+  environment
+    .waitForRequestsIdle()
+    .then(async () => {
+      const {normalizePath} = await import('vite')
+      await Promise.all(
+        files.map((file) => environment.warmupRequest(fileToModuleUrl(normalizePath(file), environment.config.root))),
+      )
+    })
+    .catch((error: unknown) => log.error({action: 'unplugin', message: 'warming the widget chunk failed', error}))
 }
 
 async function readMountChunk(embedEntry: string): Promise<string[]> {
