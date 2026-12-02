@@ -61,9 +61,12 @@ describe('an agent drives the widget through the engine', () => {
       data: {sessionID: engine.session.id, item: {type: 'synthetic'}},
     })
 
-    const acted = await engine.session
-      .tool('agent_act')
-      .call({steps: [{ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']}]})
+    const acted = await engine.session.tool('agent_act').call({
+      steps: [
+        {ref: 'Model: Opus 5.5', action: 'press'},
+        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+      ],
+    })
 
     expect(acted).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
