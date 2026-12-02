@@ -128,6 +128,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
     'type',
     'disabled',
     'onClick',
+    'children',
   ])
   const generated = `button:${createUniqueId()}`
   const rootId = () => local.id ?? generated
@@ -162,7 +163,9 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
         class={iconButtonClass(local.variant, local.class)}
         {...rest}
         aria-label={local.tooltip}
-        asChild={(triggerProps) => <button {...mergeProps(api().getRootProps(), triggerProps())} />}
+        asChild={(triggerProps) => (
+          <button {...mergeProps(api().getRootProps(), triggerProps())}>{local.children}</button>
+        )}
       />
       <Tooltip.Positioner>
         <Tooltip.Content>
