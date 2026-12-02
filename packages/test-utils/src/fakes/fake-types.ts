@@ -1,5 +1,6 @@
 import type {ProcedureContract, InferSchemaInput, InferSchemaOutput} from '@orpc/contract'
 import type {contract, DraftRow} from '@conciv/protocol'
+import type {AgentOutcome, AgentRequest, ObservedChange} from '@conciv/protocol/ui-agent'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {ChatCommand, ChatModels} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
@@ -123,6 +124,10 @@ export type FakeSynthetic = {
 
 export type FakeSend = {readonly sessionId: string; readonly messages: readonly ChatMessage[]}
 
+export type FakeAgentResult = {readonly requestId: string; readonly tabId: string; readonly outcome: AgentOutcome}
+
+export type FakeAgentChange = {readonly tabId: string; readonly change: ObservedChange; readonly callId?: string}
+
 export type FakeConnectOptions = {readonly token?: string; readonly tokenSource?: EngineTokenSource}
 
 export type FakeEngine = {
@@ -143,6 +148,10 @@ export type FakeEngine = {
   version(version: string | null): void
   loginCode(): string
   revokeBrowsers(): void
+  browserTab(sessionId: string): Promise<string>
+  agentCall(input: {readonly tabId: string; readonly request: AgentRequest}): Promise<AgentOutcome>
+  agentResults(): readonly FakeAgentResult[]
+  agentChange(): Promise<FakeAgentChange>
   sent(): readonly FakeSend[]
   drafts(): readonly DraftRow[]
   unanswered(): readonly string[]

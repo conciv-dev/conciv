@@ -1,4 +1,5 @@
 import {contract, type DraftRow} from '@conciv/protocol'
+import {UiAgent} from '@conciv/protocol/ui-agent'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {modelMessagesToUIMessages} from '@tanstack/ai-client'
 import manifest from '../../package.json' with {type: 'json'}
@@ -12,6 +13,7 @@ import {createSessions} from './fake-sessions.js'
 import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
 import {createTabs} from './fake-tabs.js'
+import {createUiAgent} from './fake-ui-agent.js'
 import type {
   FakeConnectOptions,
   FakeEngine,
@@ -78,7 +80,13 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
-  const plugins = createPlugins(options, location, unanswered, publish)
+  const uiAgent = createUiAgent(publish)
+  const plugins = createPlugins(
+    {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},
+    location,
+    unanswered,
+    publish,
+  )
   const settings = createSettings(options.settings)
   const logs = createLogs()
   const drafts = new Map<string, DraftRow>()
@@ -180,6 +188,10 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       access.connections.forEach((made) => made.revoke())
       endLinks(access)
     },
+    browserTab: tabs.opened,
+    agentCall: uiAgent.call,
+    agentResults: uiAgent.results,
+    agentChange: uiAgent.nextChange,
     sent: () => chat.sent(),
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],

@@ -36,6 +36,7 @@ import {PluginServersProvider} from '@internal/frontend-app-api/plugin/servers'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
+import {UiAgentHost} from '../../agent/ui-agent'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -259,19 +260,21 @@ export function PluginAttachment(props: ParentProps) {
 
   return (
     <PluginAttachmentProvider value={attachment}>
-      <Show when={plugins?.source()}>
-        {(source) => (
-          <PluginExperimentalLoader
-            source={source()}
-            client={plugins?.client ?? (() => undefined)}
-            onChange={(loaded, reserved) => plugins?.set(loaded, reserved)}
-          />
-        )}
-      </Show>
-      <Show when={host.ready() ? attachment.root() : undefined}>
-        {(root) => <MountedInterface attach={() => attachment.attach(root())} />}
-      </Show>
-      {props.children}
+      <UiAgentHost>
+        <Show when={plugins?.source()}>
+          {(source) => (
+            <PluginExperimentalLoader
+              source={source()}
+              client={plugins?.client ?? (() => undefined)}
+              onChange={(loaded, reserved) => plugins?.set(loaded, reserved)}
+            />
+          )}
+        </Show>
+        <Show when={host.ready() ? attachment.root() : undefined}>
+          {(root) => <MountedInterface attach={() => attachment.attach(root())} />}
+        </Show>
+        {props.children}
+      </UiAgentHost>
     </PluginAttachmentProvider>
   )
 }
