@@ -3,6 +3,7 @@ import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {delegateEvents} from 'solid-js/web'
 import {
   AgentRegistryProvider,
   button,
@@ -742,6 +743,32 @@ describe('a kit select reports to the widget registry', () => {
       'keyboard',
     ])
     pressing.unmount()
+
+    const frame = document.createElement('iframe')
+    frame.title = 'Popped-out widget'
+    document.body.append(frame)
+    const frameDocument = frame.contentDocument
+    if (!frameDocument) {
+      throw new Error('the iframe has no document')
+    }
+    delegateEvents(['click', 'keydown'], frameDocument)
+    const frameContainer = frameDocument.createElement('div')
+    frameDocument.body.append(frameContainer)
+    const framed = render(
+      () => (
+        <EnvironmentProvider value={frameDocument}>
+          <Probe />
+        </EnvironmentProvider>
+      ),
+      {container: frameContainer},
+    )
+    await Promise.resolve()
+    pressSources.length = 0
+    await userEvent.click(page.frameLocator(page.getByTitle('Popped-out widget')).getByRole('button', {name: 'Probe'}))
+    await userEvent.keyboard('{Enter}')
+    expect(pressSources).toEqual(['mouse', 'keyboard'])
+    framed.unmount()
+    frame.remove()
 
     const projects = createListCollection({
       items: [

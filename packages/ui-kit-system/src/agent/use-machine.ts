@@ -373,7 +373,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
   const handling: Handling = {event: undefined, outside: undefined, cause: undefined}
   const normalize = recordingNormalizer(handling)
-  const changeSource = inputSource()
+  const changeSource = inputSource(environment().getDocument())
 
   function dispatch(event: HeldEvent) {
     const {state, effects} = transitionHeld(untrack(held), event)

@@ -27,9 +27,7 @@ const composedTarget = (event: Event) => event.composedPath()[0] ?? event.target
 // oxlint-disable-next-line conciv/no-module-state
 let modality: 'keyboard' | 'pointer' = 'pointer'
 // oxlint-disable-next-line conciv/no-module-state
-let installed = false
-// oxlint-disable-next-line conciv/no-module-state
-let scheduled = false
+const installed = new WeakSet<Document>()
 // oxlint-disable-next-line conciv/no-module-state
 let lastPointer: 'mouse' | 'touch' | 'pen' | 'virtual' = 'mouse'
 // oxlint-disable-next-line conciv/no-module-state
@@ -78,11 +76,16 @@ function noteClick(event: MouseEvent) {
   clickTargets.set(event, composedTarget(event))
 }
 
-function install() {
-  if (installed || typeof document === 'undefined') {
+const eventDocument = (event: Event) => {
+  const target = composedTarget(event)
+  return isNode(target) ? target.ownerDocument : undefined
+}
+
+function install(document = globalThis.document) {
+  if (!document || installed.has(document)) {
     return
   }
-  installed = true
+  installed.add(document)
   document.addEventListener('keydown', noteKeydown, true)
   document.addEventListener('keyup', noteKey, true)
   document.addEventListener('pointerdown', notePress, true)
@@ -90,12 +93,8 @@ function install() {
   document.addEventListener('click', noteClick, true)
 }
 
-function trackInput() {
-  if (installed || scheduled) {
-    return
-  }
-  scheduled = true
-  queueMicrotask(install)
+function trackInput(document?: Document) {
+  queueMicrotask(() => install(document))
 }
 
 function isSyntheticPointer(event: PointerEvent) {
@@ -126,7 +125,7 @@ function clickSource(event: MouseEvent) {
 const currentSource = () => (modality === 'keyboard' ? 'keyboard' : lastPointer)
 
 function sourceOf(event?: Event): ChangeSource {
-  install()
+  install(event && (eventDocument(event) ?? undefined))
   if (!event) {
     return currentSource()
   }
@@ -178,8 +177,8 @@ function withSource<T>(source: ChangeSource | undefined, run: () => T) {
 
 const changeSource = (reason: string, event?: Event) => resolveSource(reason, event && (() => sourceOf(event)))
 
-function inputSource() {
-  trackInput()
+function inputSource(document?: Document) {
+  trackInput(document)
   return changeSource
 }
 
