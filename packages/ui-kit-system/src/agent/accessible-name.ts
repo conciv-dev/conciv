@@ -145,8 +145,6 @@ const nameSources = [
   (el: Element) => el.getAttribute('title') ?? '',
 ]
 
-const labelsLast = [...nameSources.filter((source) => source !== labelsOf), labelsOf]
-
 function firstName(el: Element, sources: typeof nameSources) {
   for (const source of sources) {
     const name = collapse(source(el))
@@ -161,8 +159,4 @@ function accessibleName(el: Element) {
   return firstName(el, nameSources)
 }
 
-function hasAccessibleName(el: Element) {
-  return firstName(el, labelsLast) !== ''
-}
-
-export {accessibleName, apart, hasAccessibleName, labelElements, namedByContent, roleOf}
+export {accessibleName, apart, labelElements, namedByContent, roleOf}

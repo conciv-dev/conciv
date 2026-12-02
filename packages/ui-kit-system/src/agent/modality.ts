@@ -1,4 +1,4 @@
-import {isDocument, resolveView} from '../realm.js'
+import {isDocument} from '../realm.js'
 
 type ChangeSource = 'mouse' | 'touch' | 'pen' | 'keyboard' | 'virtual' | 'programmatic' | 'agent'
 
@@ -28,13 +28,9 @@ const composedTarget = (event: Event) => event.composedPath()[0] ?? event.target
 
 function createModality({root}: {root: Document | ShadowRoot}) {
   const document = isDocument(root) ? root : root.ownerDocument
-  const window = resolveView(document)
   let modality: 'keyboard' | 'pointer' = 'pointer'
   let installed = false
   let scheduled = false
-  let restoring = false
-  let moving = false
-  let windowLeft = false
   let lastPointer: 'mouse' | 'touch' | 'pen' | 'virtual' = 'mouse'
   let pointerPressed = false
   const forgetPointerPress = () => (pointerPressed = false)
@@ -56,7 +52,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
 
   function noteKeydown(event: KeyboardEvent) {
     noteKey(event)
-    windowLeft = false
     const modifierOnly = event.metaKey || event.ctrlKey || event.altKey || /^(Meta|Control|Alt|Shift)$/.test(event.key)
     if (event.key === 'Tab' || !modifierOnly) {
       modality = 'keyboard'
@@ -65,7 +60,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
 
   function notePress(event: PointerEvent | TouchEvent) {
     modality = 'pointer'
-    windowLeft = false
     if (!isPointerEvent(event)) {
       if (!pointerPressed) {
         lastPointer = 'touch'
@@ -78,12 +72,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     lastPointer = isSyntheticPointer(event) ? 'virtual' : type === 'touch' || type === 'pen' ? type : 'mouse'
   }
 
-  function noteBlur(event: FocusEvent) {
-    if (event.target === window) {
-      windowLeft = true
-    }
-  }
-
   function install() {
     if (installed || disposed) {
       return
@@ -94,7 +82,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.addEventListener('pointerdown', notePress, true)
     document.addEventListener('touchstart', notePress, {capture: true, passive: true})
     document.addEventListener('click', noteClick, true)
-    window.addEventListener('blur', noteBlur)
   }
 
   function trackInput() {
@@ -159,78 +146,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     return currentSource()
   }
 
-  function isFocusFromKeyboard() {
-    install()
-    return modality === 'keyboard' && !restoring && !moving && !windowLeft
-  }
-
-  function restoreFocus(el: HTMLElement) {
-    install()
-    restoring = true
-    try {
-      el.focus({preventScroll: true})
-    } finally {
-      restoring = false
-    }
-  }
-
-  function moveFocus(el: HTMLElement) {
-    install()
-    moving = true
-    try {
-      el.focus({preventScroll: true})
-    } finally {
-      moving = false
-    }
-  }
-
-  const modalityOf = (opener: string) => (opener === 'pointer' || opener === 'touch' ? 'pointer' : 'keyboard')
-
-  function trackModality(
-    el: HTMLElement,
-    initial: 'keyboard' | 'pointer',
-    keys: () => (HTMLElement | undefined)[] = () => [],
-  ) {
-    let current = initial
-    let last: {x: number; y: number} | undefined
-    const write = (next: 'keyboard' | 'pointer') => {
-      current = next
-      if (el.getAttribute('data-modality') !== next) {
-        el.setAttribute('data-modality', next)
-      }
-    }
-    write(initial)
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || /^(Meta|Control|Alt|Shift)$/.test(event.key)) {
-        return
-      }
-      write('keyboard')
-    }
-    const onDown = () => write('pointer')
-    const onMove = (event: PointerEvent) => {
-      const point = {x: event.clientX, y: event.clientY}
-      const moved = last && Math.hypot(point.x - last.x, point.y - last.y) > 2
-      last = point
-      if (moved && current !== 'pointer') {
-        write('pointer')
-      }
-    }
-    const targets = [el, ...keys().filter((target): target is HTMLElement => !!target)]
-    for (const target of targets) {
-      target.addEventListener('keydown', onKey, true)
-    }
-    el.addEventListener('pointerdown', onDown, true)
-    el.addEventListener('pointermove', onMove, true)
-    return () => {
-      for (const target of targets) {
-        target.removeEventListener('keydown', onKey, true)
-      }
-      el.removeEventListener('pointerdown', onDown, true)
-      el.removeEventListener('pointermove', onMove, true)
-      el.removeAttribute('data-modality')
-    }
-  }
-
   function resolveSource(reason: string, eventSource?: () => ChangeSource) {
     if (cause === 'agent') {
       return cause
@@ -268,7 +183,6 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.removeEventListener('pointerdown', notePress, true)
     document.removeEventListener('touchstart', notePress, {capture: true})
     document.removeEventListener('click', noteClick, true)
-    window.removeEventListener('blur', noteBlur)
   }
 
   trackInput()
@@ -276,14 +190,9 @@ function createModality({root}: {root: Document | ShadowRoot}) {
   return {
     changeSource,
     dispose,
-    isFocusFromKeyboard,
-    modalityOf,
-    moveFocus,
     resolveSource,
-    restoreFocus,
     sourceOf,
     trackInput,
-    trackModality,
     withSource,
   }
 }
