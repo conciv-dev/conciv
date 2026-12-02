@@ -1,4 +1,5 @@
-import {lazy, Suspense, useContext, type JSX} from 'solid-js'
+import {createResource, Show, Suspense, useContext, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 import {PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
 
 export {
@@ -16,10 +17,8 @@ function loadRenderer() {
   return import('./markdown-renderer.js')
 }
 
-const MarkdownRenderer = lazy(() => loadRenderer().then((renderer) => ({default: renderer.MarkdownRenderer})))
-
 export function preloadMarkdownRenderer(): void {
-  void MarkdownRenderer.preload()
+  void loadRenderer()
 }
 
 export function warmHighlighter(): void {
@@ -28,9 +27,10 @@ export function warmHighlighter(): void {
 
 export function Markdown(props: MarkdownProps): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
+  const [renderer] = createResource(loadRenderer)
   return (
     <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
-      <MarkdownRenderer {...props} />
+      <Show when={renderer()}>{(loaded) => <Dynamic component={loaded().MarkdownRenderer} {...props} />}</Show>
     </Suspense>
   )
 }
