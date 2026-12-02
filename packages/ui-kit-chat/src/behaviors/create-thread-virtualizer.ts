@@ -1,4 +1,5 @@
 import {
+  batch,
   createComputed,
   createEffect,
   createMemo,
@@ -483,14 +484,18 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       queueMicrotask(() => {
         if (element.isConnected) instance.measureElement(element)
       }),
-    remeasure: () => {
-      instance.measureElement(null)
-      instance.measure()
-      for (const element of instance.elementsCache.values()) {
-        const index = instance.indexFromElement(element)
-        if (index >= 0) instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
-      }
-    },
+    remeasure: () =>
+      batch(() => {
+        instance.measureElement(null)
+        instance.measure()
+        for (const element of instance.elementsCache.values()) {
+          const index = instance.indexFromElement(element)
+          if (index >= 0) instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
+        }
+        update()
+        const element = config.scrollElement()
+        if (element?.isConnected) relandIfStill(element)
+      }),
   }
 }
 
