@@ -138,7 +138,7 @@ describe('the connection machine', () => {
     ])
   })
 
-  it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again', () => {
+  it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again, which a trusted answer settles and a late timeout leaves alone', () => {
     const failing: ConnectionEvent[] = [
       {type: 'call-started'},
       {type: 'retry-due', attempt: 1},
@@ -185,6 +185,16 @@ describe('the connection machine', () => {
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       {type: 'ask-trust'},
     ])
+
+    const trusted = transitionConnection(reopened.state, {type: 'trusted', token: 'token-a'})
+    expect(trusted.effects).toEqual([
+      {type: 'store-token', token: 'token-a'},
+      {type: 'publish', signal: {type: 'status', status: 'trusted', previous: 'unreachable'}},
+    ])
+    expect(transitionConnection(trusted.state, {type: 'trust-unanswered'})).toEqual({
+      state: trusted.state,
+      effects: [],
+    })
   })
 
   it('a socket closed for a revoked login is not opened again and the page is revoked', () => {
