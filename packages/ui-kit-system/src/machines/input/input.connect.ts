@@ -1,4 +1,4 @@
-import {dataAttr} from '@zag-js/dom-query'
+import {dataAttr, isComposingEvent} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
 import {parts} from './input.anatomy.js'
 import * as dom from './input.dom.js'
@@ -44,16 +44,20 @@ function connect(service: InputService, normalize: typeof normalizeProps): Input
     },
     getInputProps() {
       return {
-        ...normalize.input(rootProps()),
-        onInput: (event) => typed({next: event.currentTarget.value, composing: event.isComposing}),
-        onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+        ...normalize.input({
+          ...rootProps(),
+          onInput: (event) => typed({next: event.currentTarget.value, composing: isComposingEvent(event)}),
+          onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+        }),
       }
     },
     getTextareaProps() {
       return {
-        ...normalize.textarea(rootProps()),
-        onInput: (event) => typed({next: event.currentTarget.value, composing: event.isComposing}),
-        onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+        ...normalize.textarea({
+          ...rootProps(),
+          onInput: (event) => typed({next: event.currentTarget.value, composing: isComposingEvent(event)}),
+          onCompositionEnd: (event) => typed({next: event.currentTarget.value, composing: false}),
+        }),
       }
     },
   }
