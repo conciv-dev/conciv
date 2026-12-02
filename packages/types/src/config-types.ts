@@ -23,7 +23,7 @@ export function readLogLevel(sources: {
 }): LogLevel {
   const named = [sources.flag, sources.env, sources.config].find((value) => value !== undefined && value !== '')
   const parsed = LogLevelSchema.safeParse(named?.toLowerCase())
-  return parsed.success ? parsed.data : 'off'
+  return parsed.success ? parsed.data : 'error'
 }
 
 export type Retention = {

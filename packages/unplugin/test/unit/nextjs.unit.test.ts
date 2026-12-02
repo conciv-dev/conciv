@@ -69,7 +69,7 @@ describe('withConciv', () => {
       expected: (port: number) => ({
         env: {
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'off',
+          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'error',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [
@@ -95,7 +95,7 @@ describe('withConciv', () => {
         env: {
           API_URL: 'https://api.example.test',
           NEXT_PUBLIC_CONCIV_PORT: String(port),
-          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'off',
+          NEXT_PUBLIC_CONCIV_LOG_LEVEL: 'error',
           CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import {initLogger, log} from 'evlog'
-import type {LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 
 export function startPageLog(level: LogLevel): void {
   initLogger({
@@ -28,8 +28,9 @@ function canMount(port: number): boolean {
   return typeof window !== 'undefined' && process.env.NODE_ENV !== 'production' && isEnginePort(port)
 }
 
-export function startConcivWidget(port: number, level: LogLevel = 'off'): void {
+export function startConcivWidget(port: number, chosen?: LogLevel): void {
   if (!canMount(port)) return
+  const level = readLogLevel({config: chosen})
   startPageLog(level)
   window.__CONCIV_API_BASE__ ??= `http://127.0.0.1:${port}`
   const startWhenReady = (): void => {

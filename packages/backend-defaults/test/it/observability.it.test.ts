@@ -33,7 +33,7 @@ describe('engine spans', () => {
       LogLevel.Service.use((service) => service.set('debug', 'engine').pipe(Effect.andThen(service.get))),
     )
     await untraced.dispose()
-    expect(levels).toEqual({engine: 'debug', widget: 'off'})
+    expect(levels).toEqual({engine: 'debug', widget: 'error'})
     expect(untracedTracer).toBeUndefined()
 
     const observability = await startObservability({

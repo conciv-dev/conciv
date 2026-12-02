@@ -112,7 +112,7 @@ export function resolveConfig(
     plugins: options.plugins ?? [],
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
-    logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel ?? 'error'}),
+    logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel}),
     logRetention: resolveRetention(options.logRetention),
     simulate: env.CONCIV_SIMULATE,
   }

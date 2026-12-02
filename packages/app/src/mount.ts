@@ -3,7 +3,7 @@ import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import type {EventBusClient, PanelCommandEventMap} from '@conciv/types/event-bus'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -46,7 +46,7 @@ function startPageLog(level: LogLevel): void {
 }
 
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
-  startPageLog(init.logLevel ?? 'off')
+  startPageLog(readLogLevel({config: init.logLevel}))
   let state: MountState = 'unmounted'
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
@@ -141,7 +141,7 @@ function insideCaptureFrame(): boolean {
   }
 }
 
-export function mountConciv(plugins: readonly PluginEntry[] = [], logLevel: LogLevel = 'off'): Promise<void> {
+export function mountConciv(plugins: readonly PluginEntry[] = [], logLevel?: LogLevel): Promise<void> {
   if (typeof document === 'undefined') return Promise.resolve()
   if (insideCaptureFrame()) return Promise.resolve()
   if (document.querySelector('[data-conciv-script-root]')) return Promise.resolve()
