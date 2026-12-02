@@ -683,7 +683,13 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       instance,
       unwatch: context.registry.watch({
         instance,
-        definition: {...agentKey, actions: readPrimitiveActions(name, agentKey?.actions), controlled: keys, commits},
+        definition: {
+          ...agentKey,
+          actions: readPrimitiveActions(name, agentKey?.actions),
+          controlled: keys,
+          commits,
+          owner: context.owner,
+        },
       }),
     }
     onCleanup(() => kept.unwatch())

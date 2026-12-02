@@ -215,6 +215,8 @@ const textFields = ['input', 'textarea', 'password-input', 'editor']
 
 const textOrName = (el: Element) => textOf(el) || nameOf(el)
 
+const ownerField = (entry: Entry) => (entry.agent?.owner === undefined ? {} : {owner: entry.agent.owner})
+
 function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
   if (Array.isArray(held) && !Array.isArray(given)) {
     throw toolErrors.ACT_MALFORMED({
@@ -593,7 +595,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   function describe(entry: Entry, instance: AgentInstance, parts: Bound[]) {
     const state = instance.get()
     const api = apiOf(instance)
-    const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: []}
+    const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: [], ...ownerField(entry)}
     const label = componentLabel(parts, entry)
     if (label) {
       out.label = label
