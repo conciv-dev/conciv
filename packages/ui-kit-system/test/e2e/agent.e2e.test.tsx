@@ -14,6 +14,7 @@ import {
 } from '../../src/agent.js'
 import {
   AnchoredListbox,
+  CheckboxGroup,
   createListCollection,
   EnvironmentProvider,
   HoverCard,
@@ -472,6 +473,41 @@ describe('a kit select reports to the widget registry', () => {
       },
     ])
     coded.unmount()
+
+    const [channels, setChannels] = createStore<{list: string[]}>({list: ['email']})
+    const grouped = mountWithAgent(() => (
+      <CheckboxGroup
+        options={[
+          {value: 'email', label: 'Email'},
+          {value: 'push', label: 'Push'},
+        ]}
+        value={channels.list}
+        onValueChange={(value) => setChannels('list', value)}
+      />
+    ))
+    const groups = () => grouped.agent.snapshot().filter((entry) => entry.component === 'checkbox' && entry.items)
+    expect(groups()).toEqual([
+      {
+        ref: 'c1',
+        component: 'checkbox',
+        value: ['email'],
+        actions: ['setValue', 'setAll'],
+        items: [
+          {value: 'email', label: 'Email'},
+          {value: 'push', label: 'Push'},
+        ],
+      },
+    ])
+    const checkedAll = await grouped.agent.act({steps: [{ref: 'c1', action: 'setAll', args: [true]}]})
+    expect(checkedAll.ok).toBe(true)
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
+    await userEvent.click(page.getByText('Push'))
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).not.toBeChecked()
+    const byLabel = await grouped.agent.act({steps: [{ref: 'c1', action: 'setValue', args: [['Push']]}]})
+    expect(byLabel.ok).toBe(true)
+    await expect.element(page.getByRole('checkbox', {name: 'Email'})).not.toBeChecked()
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
+    grouped.unmount()
 
     const opened: string[] = []
     const popup = mountWithAgent(() => (
