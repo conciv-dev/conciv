@@ -14,6 +14,8 @@ import {
 } from '../../src/agent.js'
 import {
   AnchoredListbox,
+  CheckboxGroup,
+  CheckboxPrimitive,
   createListCollection,
   EnvironmentProvider,
   HoverCard,
@@ -199,7 +201,7 @@ describe('a kit select reports to the widget registry', () => {
         label: 'Region',
         open: false,
         value: [],
-        actions: ['setOpen', 'setValue', 'clearValue'],
+        actions: ['setOpen', 'setValue', 'clear'],
         items: [
           {value: 'eu', label: 'Europe'},
           {value: 'na', label: 'North America'},
@@ -308,11 +310,13 @@ describe('a kit select reports to the widget registry', () => {
     const lateSet = await late.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(lateSet.ok).toBe(true)
     expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent'})])
+    expect(kept[0]).not.toHaveProperty('event')
     kept[0]?.cancel()
     await expect.element(region()).toHaveTextContent('North America')
     await pick('Europe')
     await expect.element(region()).toHaveTextContent('Europe')
     expect(kept.at(-1)).toEqual(expect.objectContaining({source: 'mouse'}))
+    expect(kept.at(-1)?.event).toBeInstanceOf(Event)
     expect(late.heard.filter((change) => change.key === 'value').map((change) => change.value)).toEqual([
       ['na'],
       ['eu'],
@@ -338,12 +342,16 @@ describe('a kit select reports to the widget registry', () => {
     ])
     cascading.unmount()
 
-    const volume = (props: {id?: string; onValueChange?: () => void; onCommit: (value: number[]) => void}) => (
+    const volume = (props: {
+      id?: string
+      onValueChange?: () => void
+      onCommit: (value: number[], commit?: unknown) => void
+    }) => (
       <Slider.Root
         id={props.id}
         defaultValue={[20]}
         onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details) => props.onCommit(details.value)}
+        onValueChangeEnd={(details, ...commit: unknown[]) => props.onCommit(details.value, commit[0])}
       >
         <Slider.Label>Volume</Slider.Label>
         <Slider.Control>
@@ -355,11 +363,26 @@ describe('a kit select reports to the widget registry', () => {
       </Slider.Root>
     )
     const committed: number[][] = []
-    const sliding = mountWithAgent(() => volume({onCommit: (value) => committed.push(value)}))
+    const commits: unknown[] = []
+    const sliding = mountWithAgent(() =>
+      volume({
+        onCommit: (value, commit) => {
+          committed.push(value)
+          commits.push(commit)
+        },
+      }),
+    )
     const turned = await sliding.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[30]]}]})
     expect(turned.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '30')
     expect(committed).toEqual([[30]])
+    await userEvent.tab()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '31')
+    expect(commits).toEqual([
+      {reason: 'imperative', source: 'agent'},
+      {reason: 'step-key', event: expect.any(KeyboardEvent), source: 'keyboard'},
+    ])
     sliding.unmount()
 
     const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))
@@ -376,6 +399,23 @@ describe('a kit select reports to the widget registry', () => {
     const tagging = await tagged.agent.act({steps: [{ref: 'Topics', action: 'setValue', args: [['react']]}]})
     expect(tagging.ok).toBe(true)
     await expect.element(page.getByText('react')).toBeVisible()
+    expect(tagged.agent.snapshot()).toContainEqual(
+      expect.objectContaining({
+        component: 'token-input',
+        label: 'Topics',
+        value: ['react'],
+        actions: ['setValue', 'insert', 'removeToken', 'clear'],
+      }),
+    )
+    const inserting = await tagged.agent.act({steps: [{ref: 'Topics', action: 'insert', args: ['solid']}]})
+    expect(inserting.ok).toBe(true)
+    await expect.element(page.getByText('solid')).toBeVisible()
+    const removing = await tagged.agent.act({steps: [{ref: 'Topics', action: 'removeToken', args: ['react']}]})
+    expect(removing.ok).toBe(true)
+    await expect.element(page.getByText('react')).not.toBeInTheDocument()
+    const clearing = await tagged.agent.act({steps: [{ref: 'Topics', action: 'clear'}]})
+    expect(clearing.ok).toBe(true)
+    await expect.element(page.getByText('solid')).not.toBeInTheDocument()
     tagged.unmount()
 
     const [round, setRound] = createSignal(1)
@@ -434,6 +474,99 @@ describe('a kit select reports to the widget registry', () => {
     await userEvent.keyboard('!')
     await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2!')
     secretField.unmount()
+
+    const [code, setCode] = createStore({value: ''})
+    const coded = mountWithAgent(() => (
+      <PasswordInput aria-label="Code" value={code.value} onValueChange={(value) => setCode('value', value)} />
+    ))
+    const typedCode = await coded.agent.act({steps: [{ref: 'Code', action: 'setValue', args: ['s3cret']}]})
+    expect(typedCode.ok).toBe(true)
+    const shownCode = await coded.agent.act({steps: [{ref: 'Code', action: 'setVisible', args: [true]}]})
+    expect(shownCode.ok).toBe(true)
+    await expect.element(page.getByRole('textbox', {name: 'Code'})).toHaveValue('s3cret')
+    expect(coded.agent.snapshot().filter((entry) => entry.component === 'password-input')).toEqual([
+      {
+        ref: 'c1',
+        component: 'password-input',
+        label: 'Code',
+        value: '[redacted]',
+        visible: true,
+        actions: ['setValue', 'clear', 'setVisible', 'toggleVisible'],
+      },
+    ])
+    coded.unmount()
+
+    const [channels, setChannels] = createStore<{list: string[]}>({list: ['email']})
+    const grouped = mountWithAgent(() => (
+      <CheckboxGroup
+        options={[
+          {value: 'email', label: 'Email'},
+          {value: 'push', label: 'Push'},
+        ]}
+        value={channels.list}
+        onValueChange={(value) => setChannels('list', value)}
+      />
+    ))
+    const groups = () => grouped.agent.snapshot().filter((entry) => entry.component === 'checkbox' && entry.items)
+    expect(groups()).toEqual([
+      {
+        ref: 'c1',
+        component: 'checkbox',
+        value: ['email'],
+        actions: ['setValue', 'setAll'],
+        items: [
+          {value: 'email', label: 'Email'},
+          {value: 'push', label: 'Push'},
+        ],
+      },
+    ])
+    const checkedAll = await grouped.agent.act({steps: [{ref: 'c1', action: 'setAll', args: [true]}]})
+    expect(checkedAll.ok).toBe(true)
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
+    await userEvent.click(page.getByText('Push'))
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).not.toBeChecked()
+    const byLabel = await grouped.agent.act({steps: [{ref: 'c1', action: 'setValue', args: [['Push']]}]})
+    expect(byLabel.ok).toBe(true)
+    await expect.element(page.getByRole('checkbox', {name: 'Email'})).not.toBeChecked()
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
+    grouped.unmount()
+
+    const [picked, setPicked] = createStore<{list: string[]}>({list: []})
+    const seen: boolean[] = []
+    const refusing = mountWithRegistry(() => (
+      <CheckboxPrimitive.Group value={() => picked.list} onValueChange={(value) => setPicked('list', value)}>
+        <CheckboxPrimitive.Root
+          value="sms"
+          onCheckedChange={(_details, change) => {
+            change.cancel()
+            seen.push(change.canceled)
+          }}
+        >
+          <CheckboxPrimitive.Label>SMS</CheckboxPrimitive.Label>
+          <CheckboxPrimitive.HiddenInput />
+        </CheckboxPrimitive.Root>
+        <output>Picked: {picked.list.join(', ') || 'none'}</output>
+      </CheckboxPrimitive.Group>
+    ))
+    await userEvent.click(page.getByText('SMS'))
+    expect(seen).toEqual([true])
+    await expect.element(page.getByRole('status')).toHaveTextContent('Picked: none')
+    refusing.unmount()
+
+    const throwing = mountWithAgent(() => (
+      <Region
+        onValueChange={() => {
+          throw new Error('the region service is down')
+        }}
+      />
+    ))
+    const thrown = await throwing.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
+    expect(thrown.error).toEqual({
+      step: 0,
+      message: 'setValue on Region (c1) didn\'t happen: the app\'s change callback threw "the region service is down".',
+    })
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    throwing.unmount()
 
     const opened: string[] = []
     const popup = mountWithAgent(() => (
