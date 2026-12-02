@@ -401,7 +401,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     jobs: jobsRouter(),
     credential: credentialRouter(),
     integration: integrationRouter(),
-    logs: logsRouter(),
+    logs: logsRouter(deps.settings),
     chat: chatRouter(deps, sessionOs),
     settings: {
       all: os.settings.all.handler(

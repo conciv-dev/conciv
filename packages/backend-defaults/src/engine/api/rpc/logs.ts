@@ -6,10 +6,10 @@ import type {contract} from '@conciv/protocol'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
 import {logAtLevel, type LogLevel as Level} from '../../../util/observability/host-sink.js'
-import {os, type EngineRpcContext} from './mount.js'
+import {os, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
-export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcContext> {
+export function logsRouter(settings: RpcDeps['settings']): ContractedRouter<typeof contract.logs, EngineRpcContext> {
   return {
     level: os.logs.level.handler(
       handlerGen(function* ({signal}) {
@@ -29,7 +29,9 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service
         const store = yield* LogStore.Service
-        yield* levels.set(input.level, input.scope)
+        yield* levels.save(input.level, input.scope)
+        const project = yield* Effect.promise(() => settings.file('project', 'conciv'))
+        yield* Effect.promise(() => project.set('logLevel', input.level))
         return {...(yield* levels.get), dropped: store.dropped()}
       }),
     ),

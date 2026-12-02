@@ -52,9 +52,7 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
   }
   const run = makeRunId()
   const level = options.level ?? 'off'
-  const levels = LogLevel.layer({engine: level, widget: level}).pipe(
-    Layer.merge(LogStore.layer(retention ?? defaultRetention())),
-  )
+  const levels = LogLevel.layer(level).pipe(Layer.merge(LogStore.layer(retention ?? defaultRetention())))
   const local = Layer.unwrap(
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service

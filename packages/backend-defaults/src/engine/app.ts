@@ -59,7 +59,19 @@ import {
 } from '../backend-defaults.js'
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
-import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
+import {
+  Cause,
+  Config,
+  type ConfigProvider,
+  Effect,
+  Exit,
+  Fiber,
+  FiberMap,
+  type Layer,
+  Option,
+  Scope,
+  Stream,
+} from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
@@ -68,6 +80,8 @@ import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
+import {savedLogLevel} from './settings/saved-log-level.js'
+import type {LogLevel as SavedLevel} from '@conciv/types/config-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
@@ -631,6 +645,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     earlyRuntime,
     opts.ids,
   )
+  const followLogLevel = (saved: Stream.Stream<SavedLevel, unknown>) =>
+    LogLevel.Service.use((levels) => levels.follow(saved))
+  await Effect.runPromiseWith(observability.context)(
+    followLogLevel(Stream.take(savedLogLevel(settings, opts.cfg.logLevel, engineLife.signal), 1)),
+  ).catch(failedStart([settings.close]))
+  Effect.runForkWith(observability.context)(
+    followLogLevel(savedLogLevel(settings, opts.cfg.logLevel, engineLife.signal)).pipe(
+      Effect.catch((error) =>
+        engineLife.signal.aborted
+          ? Effect.void
+          : Effect.logError('[core] the saved log level is no longer followed', {error}),
+      ),
+    ),
+  )
   const primitives = makeSessionPrimitives()
   const {stream} = primitives
   const rows: RowScope = {
@@ -741,7 +769,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         if (!answer.allowed) return {refused: answer.message}
       }
       return pluginHost.runPromise(
-        LogLevel.Service.use((levels) => levels.set(input.level, input.scope).pipe(Effect.andThen(levels.get))),
+        LogLevel.Service.use((levels) => levels.override(input.level, input.scope).pipe(Effect.andThen(levels.get))),
       )
     },
     queryLogs: (input) =>
