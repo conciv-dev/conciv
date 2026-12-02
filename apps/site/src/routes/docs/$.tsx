@@ -11,7 +11,7 @@ import {gitConfig} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
-import {DocsHeaderActions, DocsHeaderNav, readDocsMenuLinks} from '@/components/docs-header-nav'
+import {ThemeToggle} from '@/components/landing/theme-toggle'
 import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
@@ -97,14 +97,12 @@ const clientLoader = browserCollections.docs.createClientLoader({
 
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
-  const {_splat = ''} = Route.useParams()
   const base = baseOptions()
   return (
     <DocsLayout
       {...base}
-      nav={{...base.nav, mode: 'top', children: <DocsHeaderNav />}}
-      links={readDocsMenuLinks(_splat)}
-      slots={{themeSwitch: DocsHeaderActions}}
+      nav={{...base.nav, mode: 'top'}}
+      slots={{themeSwitch: ThemeToggle}}
       sidebar={{collapsible: false, className: 'md:border-e', components: {Separator: DocsSidebarSeparator}}}
       tree={pageTree}
     >
