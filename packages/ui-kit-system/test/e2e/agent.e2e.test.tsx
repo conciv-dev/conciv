@@ -17,6 +17,7 @@ import {
   createListCollection,
   EnvironmentProvider,
   PasswordInput,
+  Popover,
   Select,
   Slider,
   Splitter,
@@ -438,6 +439,25 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2')
     await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveFocus()
     secretField.unmount()
+
+    const opened: string[] = []
+    const popup = mountWithAgent(() => (
+      <Popover.Root>
+        <Popover.Trigger onClick={() => opened.push('trigger')}>Open assistant</Popover.Trigger>
+        <Popover.Positioner>
+          <Popover.Content>
+            <Popover.Title>Assistant</Popover.Title>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Popover.Root>
+    ))
+    const assistant = popup.agent.snapshot().find((entry) => entry.component === 'popover')
+    expect(assistant).toEqual(expect.objectContaining({open: false}))
+    const pressed = await popup.agent.act({steps: [{ref: assistant?.ref ?? '', action: 'press'}]})
+    expect(pressed.ok).toBe(true)
+    expect(opened).toEqual(['trigger'])
+    await expect.element(page.getByRole('dialog', {name: 'Assistant'})).toBeVisible()
+    popup.unmount()
 
     const split = mountWithAgent(() => (
       <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>

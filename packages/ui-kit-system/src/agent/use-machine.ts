@@ -271,9 +271,11 @@ function readPart(el: HTMLElement, slot: string): Part {
 
 function readParts({
   owned,
+  owner,
   scope,
   selector,
 }: {
+  owner: string
   owned: readonly {slot: string; id: string | undefined}[]
   scope: Service<MachineSchema>['scope']
   selector: string
@@ -282,7 +284,11 @@ function readParts({
     const el = id === undefined ? null : scope.getById(id)
     return isHTMLElement(el) ? [{slot, el}] : []
   })
-  const parts = containers.filter((part, index) => containers.findIndex((each) => each.el === part.el) === index)
+  const ownedBy = [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)].flatMap((el) =>
+    isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : [],
+  )
+  const found = [...containers, ...ownedBy]
+  const parts = found.filter((part, index) => found.findIndex((each) => each.el === part.el) === index)
   const elements = new Set<Element>(parts.map((part) => part.el))
   for (const {el: container} of parts.slice()) {
     for (const el of container.querySelectorAll(selector)) {
@@ -662,6 +668,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
         owned: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
           ownPart,
         ),
+        owner: id,
         scope: service.scope,
         selector,
       })
