@@ -21,7 +21,10 @@ const isPointerEvent = (event: Event): event is PointerEvent => 'pointerType' in
 
 const isMouseEvent = (event: Event): event is MouseEvent => 'button' in event
 
-const isNode = (target: EventTarget | null): target is Node => target !== null && 'nodeType' in target
+const isNode = (target: EventTarget | null | undefined): target is Node =>
+  target !== null && target !== undefined && 'nodeType' in target
+
+const composedTarget = (event: Event) => event.composedPath()[0] ?? event.target
 
 function createModality({root}: {root: Document | ShadowRoot}) {
   const document = isDocument(root) ? root : root.ownerDocument
@@ -38,13 +41,16 @@ function createModality({root}: {root: Document | ShadowRoot}) {
   let keyTarget: Node | null = null
   const forgetKeyTarget = () => (keyTarget = null)
   let cause: ChangeSource | undefined
+  const clickTargets = new WeakMap<Event, EventTarget | null>()
+  const noteClick = (event: MouseEvent) => clickTargets.set(event, composedTarget(event))
   let disposed = false
 
   function noteKey(event: KeyboardEvent) {
     if (event.key !== 'Enter' && event.key !== ' ') {
       return
     }
-    keyTarget = isNode(event.target) ? event.target : null
+    const target = composedTarget(event)
+    keyTarget = isNode(target) ? target : null
     setTimeout(forgetKeyTarget)
   }
 
@@ -87,6 +93,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.addEventListener('keyup', noteKey, true)
     document.addEventListener('pointerdown', notePress, true)
     document.addEventListener('touchstart', notePress, {capture: true, passive: true})
+    document.addEventListener('click', noteClick, true)
     window.addEventListener('blur', noteBlur)
   }
 
@@ -118,7 +125,8 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     if (event.detail > 0) {
       return lastPointer
     }
-    const fromKey = !!keyTarget && isNode(event.target) && keyTarget.contains(event.target)
+    const target = clickTargets.get(event) ?? composedTarget(event)
+    const fromKey = !!keyTarget && isNode(target) && keyTarget.contains(target)
     return fromKey ? 'keyboard' : 'virtual'
   }
 
@@ -259,6 +267,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     document.removeEventListener('keyup', noteKey, true)
     document.removeEventListener('pointerdown', notePress, true)
     document.removeEventListener('touchstart', notePress, {capture: true})
+    document.removeEventListener('click', noteClick, true)
     window.removeEventListener('blur', noteBlur)
   }
 

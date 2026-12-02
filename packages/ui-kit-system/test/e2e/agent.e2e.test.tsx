@@ -1,21 +1,24 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   AgentRegistryProvider,
+  button,
   createAgent,
   createHistory,
   createRegistry,
   describeEntry,
   stageChanges,
+  useMachine,
   type ObservedChange,
 } from '../../src/agent.js'
 import {
   AnchoredListbox,
   CheckboxGroup,
   CheckboxPrimitive,
+  Collapsible,
   createListCollection,
   Editable,
   EnvironmentProvider,
@@ -700,6 +703,39 @@ describe('a kit select reports to the widget registry', () => {
     ))
     await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
     labelled.unmount()
+
+    const pressSources: string[] = []
+    function Probe() {
+      const service = useMachine({
+        machine: button,
+        props: {type: 'button', action: (_event, details) => pressSources.push(details.source)},
+      })
+      const api = createMemo(() => button.connect(service, service.normalize))
+      return <button {...api().getRootProps()}>Probe</button>
+    }
+    const pressing = mountWithRegistry(() => (
+      <>
+        <Probe />
+        <Collapsible.Root>
+          <Collapsible.Trigger>More</Collapsible.Trigger>
+          <Collapsible.Content>Details</Collapsible.Content>
+        </Collapsible.Root>
+      </>
+    ))
+    await userEvent.click(page.getByRole('button', {name: 'Probe'}))
+    await userEvent.keyboard('{Enter}')
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(page.getByRole('button', {name: 'More'})).toHaveAttribute('aria-expanded', 'true')
+    page
+      .getByRole('button', {name: 'Probe'})
+      .element()
+      .dispatchEvent(new MouseEvent('click', {bubbles: true, composed: true}))
+    expect(pressSources).toEqual(['mouse', 'keyboard', 'programmatic'])
+    expect(pressing.changes.filter((change) => change.key === 'open').map((change) => change.source)).toEqual([
+      'keyboard',
+    ])
+    pressing.unmount()
 
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())

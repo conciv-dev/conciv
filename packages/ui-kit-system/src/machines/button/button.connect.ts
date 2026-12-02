@@ -1,6 +1,6 @@
 import {ariaAttr, dataAttr} from '@zag-js/dom-query'
 import type {normalizeProps} from '@zag-js/solid'
-import {clickSource} from '../click-source.js'
+import {useAgentContext} from '../../agent/agent-context.js'
 import {runAction} from '../run-action.js'
 import {parts} from './button.anatomy.js'
 import * as dom from './button.dom.js'
@@ -11,13 +11,14 @@ function connect(service: ButtonService, normalize: typeof normalizeProps): Butt
   const disabled = computed('isDisabled')
   const pending = state.matches('pending')
   const focusable = !!prop('focusableWhenDisabled')
+  const modality = useAgentContext()?.modality
 
   function press(event: ButtonClickEvent) {
     if (computed('isDisabled') || state.matches('pending')) {
       event.preventDefault()
       return
     }
-    const source = context.get('pressSource') ?? clickSource(event)
+    const source = context.get('pressSource') ?? modality?.changeSource('action', event) ?? 'programmatic'
     send({type: 'ERROR.SET', error: undefined})
     runAction((details) => prop('action')?.(event, details), source, {
       pending: (next) => send({type: next ? 'PENDING.START' : 'PENDING.END'}),
