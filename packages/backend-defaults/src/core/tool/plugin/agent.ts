@@ -463,7 +463,7 @@ export const Plugin = {
           Effect.andThen(Ref.get(calls)),
           Effect.flatMap((pending) =>
             Effect.forEach(
-              pending.filter((entry) => entry.tabId === event.data.tabId),
+              pending.filter((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID),
               (entry) =>
                 Deferred.succeed(entry.gone, undefined).pipe(
                   Effect.andThen(Deferred.isDone(entry.stopped)),

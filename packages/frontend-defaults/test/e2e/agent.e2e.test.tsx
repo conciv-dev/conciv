@@ -342,5 +342,31 @@ describe('an agent drives the widget through the engine', () => {
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+
+    await userEvent.click(screen.getByRole('button', {name: 'Back to chat'}))
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
+    const lateShip = unwatched.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
+    const lateAsk = await screen.findByRole('group', {name: 'Permission request'})
+    const [shownTab] = (await host.tabs.list({sessionId: unwatched.id})).tabs
+    expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
+    const reopened = await engine.event('tab.opened', {data: {sessionID: fresh.id, tabId: shownTab?.id}})
+    const left = new AbortController()
+    const staleOpen =
+      shownTab &&
+      host.tabs
+        .open({sessionId: fresh.id, connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal})
+        .catch(() => 'left')
+    await reopened.arrived
+    const staleClose = await engine.event('tab.closed', {data: {sessionID: fresh.id, tabId: shownTab?.id}})
+    left.abort()
+    await staleClose.arrived
+    expect(await staleOpen).toBe('left')
+    await userEvent.click(within(lateAsk).getByRole('button', {name: 'Deny'}))
+    expect(await lateShip).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: `The person said no to "${shipSentence}".`}),
+      }),
+    )
   })
 })
