@@ -30,6 +30,7 @@ import { Route as PanelSessionIdSettingsShortcutsRouteImport } from './routes/pa
 import { Route as PanelSessionIdSettingsAdvancedResetRouteImport } from './routes/panel.$sessionId_.settings.advanced.reset'
 import { Route as PanelSessionIdSettingsPluginsIndexRouteImport } from './routes/panel.$sessionId_.settings.plugins.index'
 import { Route as PanelSessionIdSettingsPluginsPageRouteImport } from './routes/panel.$sessionId_.settings.plugins.$page'
+import { Route as PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125RouteImport } from './routes/panel.$sessionId._chat.at.$messageId.{-$toolCallId}'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -179,6 +180,12 @@ const PanelSessionIdSettingsPluginsPageRoute =
       (d) => d.Route,
     ),
   )
+const PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route =
+  PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125RouteImport.update({
+    id: '/at/$messageId/{-$toolCallId}',
+    path: '/at/$messageId/{-$toolCallId}',
+    getParentRoute: () => PanelSessionIdChatRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -201,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/panel/$sessionId/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId/settings/plugins/': typeof PanelSessionIdSettingsPluginsIndexRoute
+  '/panel/$sessionId/at/$messageId/{-$toolCallId}': typeof PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -220,6 +228,7 @@ export interface FileRoutesByTo {
   '/panel/$sessionId/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId/settings/plugins': typeof PanelSessionIdSettingsPluginsIndexRoute
+  '/panel/$sessionId/at/$messageId/{-$toolCallId}': typeof PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -244,6 +253,7 @@ export interface FileRoutesById {
   '/panel/$sessionId_/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId_/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId_/settings/plugins/': typeof PanelSessionIdSettingsPluginsIndexRoute
+  '/panel/$sessionId/_chat/at/$messageId/{-$toolCallId}': typeof PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId/settings/advanced/reset'
     | '/panel/$sessionId/settings/plugins/$page'
     | '/panel/$sessionId/settings/plugins/'
+    | '/panel/$sessionId/at/$messageId/{-$toolCallId}'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -287,6 +298,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId/settings/advanced/reset'
     | '/panel/$sessionId/settings/plugins/$page'
     | '/panel/$sessionId/settings/plugins'
+    | '/panel/$sessionId/at/$messageId/{-$toolCallId}'
   id:
     | '__root__'
     | '/'
@@ -310,6 +322,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId_/settings/advanced/reset'
     | '/panel/$sessionId_/settings/plugins/$page'
     | '/panel/$sessionId_/settings/plugins/'
+    | '/panel/$sessionId/_chat/at/$messageId/{-$toolCallId}'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -468,6 +481,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PanelSessionIdSettingsPluginsPageRouteImport
       parentRoute: typeof PanelSessionIdSettingsPluginsRoute
     }
+    '/panel/$sessionId/_chat/at/$messageId/{-$toolCallId}': {
+      id: '/panel/$sessionId/_chat/at/$messageId/{-$toolCallId}'
+      path: '/at/$messageId/{-$toolCallId}'
+      fullPath: '/panel/$sessionId/at/$messageId/{-$toolCallId}'
+      preLoaderRoute: typeof PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125RouteImport
+      parentRoute: typeof PanelSessionIdChatRoute
+    }
   }
 }
 
@@ -485,11 +505,14 @@ const PanelSessionIdViewRouteWithChildren =
 interface PanelSessionIdChatRouteChildren {
   PanelSessionIdChatOptionsRoute: typeof PanelSessionIdChatOptionsRoute
   PanelSessionIdChatIndexRoute: typeof PanelSessionIdChatIndexRoute
+  PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route: typeof PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route
 }
 
 const PanelSessionIdChatRouteChildren: PanelSessionIdChatRouteChildren = {
   PanelSessionIdChatOptionsRoute: PanelSessionIdChatOptionsRoute,
   PanelSessionIdChatIndexRoute: PanelSessionIdChatIndexRoute,
+  PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route:
+    PanelSessionIdChatAtMessageIdChar123ToolCallIdChar125Route,
 }
 
 const PanelSessionIdChatRouteWithChildren =

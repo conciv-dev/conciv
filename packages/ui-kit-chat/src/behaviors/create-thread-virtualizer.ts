@@ -9,6 +9,7 @@ import {
   type Accessor,
 } from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
+import {range} from 'es-toolkit'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
@@ -86,6 +87,7 @@ export type ThreadVirtualizer = {
   atEnd: Accessor<boolean>
   nearStart: Accessor<boolean>
   landOnEnd: () => void
+  landOn: (key: string) => boolean
   glideToEnd: () => void
   measureRow: (element: Element) => void
   remeasure: () => void
@@ -114,6 +116,23 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const target = instance.getOffsetForIndex(lastIndex, 'end')
     if (!target) return
     landAt(element, target[0])
+  }
+
+  const landOn = (key: string): boolean => {
+    const index = range(config.count()).findIndex((offset) => config.keyAt(offset) === key)
+    if (index < 0) return false
+    const element = config.scrollElement()
+    if (!element?.isConnected) return false
+    const target = instance.getOffsetForIndex(index, 'start')
+    if (!target) return false
+    instance.cancelScroll()
+    if (readerInput !== 'holding') readerInput = 'touched'
+    writeScroll(target[0], 'auto')
+    landedOffset = undefined
+    instance.scrollOffset = element.scrollTop
+    update()
+    rememberAnchor(element)
+    return true
   }
 
   const returnToEnd = (): void => {
@@ -415,6 +434,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     atEnd: () => edges.atEnd,
     nearStart: () => edges.nearStart,
     landOnEnd: returnToEnd,
+    landOn,
     glideToEnd,
     measureRow: (element) =>
       queueMicrotask(() => {
