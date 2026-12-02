@@ -270,6 +270,7 @@ function createModality({root}: {root: Document | ShadowRoot}) {
     isFocusFromKeyboard,
     modalityOf,
     moveFocus,
+    resolveSource,
     restoreFocus,
     sourceOf,
     trackInput,

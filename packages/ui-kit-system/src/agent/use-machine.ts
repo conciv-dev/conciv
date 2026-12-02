@@ -361,12 +361,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       dispatch({type: 'canceled', key})
       context?.registry.cancel({id, key, source: details.source})
     }
-    const call = () => callback?.(zagDetails, {reason: details.reason, source: details.source, cancel})
-    if (context) {
-      context.modality.withSource(details.source, call)
-    } else {
-      call()
-    }
+    callback?.(zagDetails, {reason: details.reason, source: details.source, cancel})
     if (!state.canceled) {
       dispatch({type: 'settled', key})
     }
@@ -375,11 +370,20 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   function readCause() {
     const event = service.event.current()
     const stamp = readStamp(event)
-    const domEvent = readDomEvent(event) ?? handling.event ?? (isDismissal(event) ? handling.outside : undefined)
-    const reason = stamp?.reason ?? readReason({name, event, domEvent})
+    const dismissal = isDismissal(event)
+    const escaped = dismissal && event.focusVisible === true
+    const outside = dismissal ? handling.outside : undefined
+    if (dismissal) {
+      handling.outside = undefined
+    }
+    const domEvent = readDomEvent(event) ?? (escaped ? undefined : outside)
+    const reason = stamp?.reason ?? (escaped ? 'escape-key' : readReason({name, event, domEvent}))
     const modality = context?.modality
-    const changeSource = () => modality?.changeSource(reason, domEvent) ?? 'programmatic'
-    const source: ChangeSource = stamp ? (modality?.withSource('agent', changeSource) ?? 'agent') : changeSource()
+    const source: ChangeSource = stamp
+      ? 'agent'
+      : escaped
+        ? (modality?.resolveSource(reason, () => 'keyboard') ?? 'keyboard')
+        : (modality?.changeSource(reason, domEvent) ?? 'programmatic')
     if (stamp && stamp.callId !== zagCommitted.callId) {
       zagCommitted.callId = stamp.callId
       zagCommitted.keys.clear()

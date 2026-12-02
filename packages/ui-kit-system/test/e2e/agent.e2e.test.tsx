@@ -120,7 +120,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, and a pick with the keys reports the keyboard", async () => {
+  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -282,5 +282,15 @@ describe('a kit select reports to the widget registry', () => {
       'keyboard',
     ])
     keyed.unmount()
+
+    const escaped = mountWithRegistry(() => <Region />)
+    await userEvent.click(region())
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(escaped.changes.at(-1)).toEqual(
+      expect.objectContaining({key: 'open', value: false, reason: 'escape-key', source: 'keyboard'}),
+    )
+    escaped.unmount()
   })
 })
