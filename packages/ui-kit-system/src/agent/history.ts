@@ -1,4 +1,3 @@
-import {describeEntry} from '@conciv/protocol/ui-agent'
 import type {Agent} from './agent.js'
 import type {GuardedAct} from './guard.js'
 import {
@@ -166,4 +165,4 @@ function createHistory({agent, guarded: act, ...options}: {agent: Agent; guarded
   }
 }
 
-export {createHistory, describeEntry, type HistoryEntry, type HistoryOptions}
+export {createHistory, type HistoryEntry}

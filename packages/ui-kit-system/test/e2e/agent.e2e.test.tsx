@@ -9,11 +9,11 @@ import {
   createAgent,
   createHistory,
   createRegistry,
-  describeEntry,
-  stageChanges,
   useMachine,
   type ObservedChange,
 } from '../../src/agent.js'
+import {stageChanges} from '../../src/agent/stage.js'
+import {describeEntry} from '@conciv/protocol/ui-agent'
 import {
   AnchoredListbox,
   CheckboxGroup,

@@ -2561,4 +2561,4 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
 type Agent = ReturnType<typeof createAgent>['agent']
 
-export {agentTools, createAgent, type ActResult, type Agent, type AgentComponent, type AgentStep}
+export {createAgent, type ActResult, type Agent, type AgentComponent, type AgentStep}
