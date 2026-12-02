@@ -250,7 +250,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -279,6 +279,26 @@ describe('the agent writes in the composer and works across sessions', () => {
       }),
     )
 
+    const beforeShelving = (await engine.requests()).length
+    await engine.reply(TestLLM.text('Shelved'))
+    const typedThenShip = engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+      steps: [
+        {ref: 'Message the conciv agent', action: 'setValue', args: ['Shelve the crates']},
+        {ref: 'Ship the release', action: 'press'},
+      ],
+    })
+    const shelveAsk = await screen.findByRole('group', {name: 'Permission request'})
+    await userEvent.click(within(shelveAsk).getByRole('button', {name: 'Allow once'}))
+    await expect.element(shelveAsk).not.toBeInTheDocument()
+    const shipAsk = await screen.findByRole('group', {name: 'Permission request'})
+    expect(shipAsk).toMatchTextContent(shipSentence)
+    await userEvent.click(page.getByRole('textbox', {name: 'Message the conciv agent'}).last())
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(within(shipAsk).getByRole('button', {name: 'Deny'}))
+    expect(JSON.stringify(await typedThenShip)).toContain('said no')
+    expect(await screen.findByText('Shelved')).toBeVisible()
+    expect(screen.getByRole('article', {name: 'You: Shelve the crates'})).toBeVisible()
+
     const sendSentence = 'Sends this message as you'
     const sending = engine.session.tool('agent_act').call({
       steps: [
@@ -303,7 +323,6 @@ describe('the agent writes in the composer and works across sessions', () => {
       }),
     )
 
-    const beforeShipping = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shipping'))
     const submitting = engine.session
       .tool('agent_act')
@@ -312,7 +331,7 @@ describe('the agent writes in the composer and works across sessions', () => {
     await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
     expect(await submitting).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByText('Shipping')).toBeVisible()
-    expect((await engine.requests())[beforeShipping]?.system.join('\n')).toMatch(/^Agent set Model to /m)
+    expect((await engine.requests())[beforeShelving]?.system.join('\n')).toMatch(/^Agent set Model to /m)
     const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
     expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()
     await engine.reply(TestLLM.text('Welcome'))

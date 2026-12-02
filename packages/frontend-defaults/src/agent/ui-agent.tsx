@@ -25,10 +25,12 @@ type OpenCall = {readonly controller: AbortController; readonly callId: string |
 type UiAgentHostContext = {
   serve: (input: {tabId: string}) => () => void
   ownComposer: (input: {element: Element}) => () => void
-  submitting: () => boolean
+  sending: () => boolean
 }
 
 const UiAgentContext = createContext<UiAgentHostContext>()
+
+export const SENDS_AS_YOU = 'Sends this message as you'
 
 const toJson = (value: unknown) => z.json().parse(JSON.parse(JSON.stringify(value ?? null)))
 
@@ -84,7 +86,7 @@ export function UiAgentHost(props: ParentProps) {
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
   const composers = new Set<Element>()
-  const composing = new Set<string>()
+  const sendingCalls = new Set<string>()
 
   const isOwnComposer = ({parts}: {parts: readonly {el: Element}[]}) =>
     parts.some((part) => [...composers].some((composer) => composer.contains(part.el)))
@@ -108,9 +110,11 @@ export function UiAgentHost(props: ParentProps) {
   }
 
   const onOwnComposer = ({ref}: {ref: string}) =>
-    registry.elementsOf(ref).some((el) => [...composers].some((composer) => composer.contains(el)))
+    registry
+      .elementsOf(ref)
+      .some((el) => [...composers].some((composer) => (composer.closest('form') ?? composer).contains(el)))
 
-  const submitting = () => composing.size > 0
+  const sending = () => sendingCalls.size > 0
 
   const requestFor = (callId: string | undefined) =>
     [...calls].find(([, call]) => callId !== undefined && call.callId === callId)?.[0]
@@ -118,6 +122,7 @@ export function UiAgentHost(props: ParentProps) {
   const {agent, guarded} = createAgent({
     registry: heard,
     allow: async (action, {signal, callId}) => {
+      if (callId !== undefined) sendingCalls.delete(callId)
       const requestId = requestFor(callId)
       if (requestId === undefined) {
         log.warn({
@@ -134,7 +139,7 @@ export function UiAgentHost(props: ParentProps) {
           throw toolErrors.ACT_ENGINE_SILENT({action: action.action, ref: action.ref})
         })
       if (answer.answer === 'yes') {
-        if (callId !== undefined && onOwnComposer({ref: action.ref})) composing.add(callId)
+        if (callId !== undefined && onOwnComposer({ref: action.ref})) sendingCalls.add(callId)
         return true
       }
       if (answer.answer === 'no' && answer.by === 'person') return false
@@ -232,7 +237,7 @@ export function UiAgentHost(props: ParentProps) {
     if (request.type === 'history') return historyOp(request)
     const result = await agent
       .act({steps: request.steps}, {signal, callId: request.callId})
-      .finally(() => composing.delete(request.callId))
+      .finally(() => sendingCalls.delete(request.callId))
     logAct({steps: request.steps, result})
     return result
   }
@@ -314,7 +319,7 @@ export function UiAgentHost(props: ParentProps) {
   })
 
   return (
-    <UiAgentContext.Provider value={{serve, ownComposer, submitting}}>
+    <UiAgentContext.Provider value={{serve, ownComposer, sending}}>
       <AgentRegistryProvider registry={registry}>{props.children}</AgentRegistryProvider>
     </UiAgentContext.Provider>
   )
@@ -334,7 +339,7 @@ export function useOwnComposer() {
   }
 }
 
-export function useAgentSubmitting() {
+export function useAgentSending() {
   const host = useContext(UiAgentContext)
-  return () => host?.submitting() === true
+  return () => host?.sending() === true
 }

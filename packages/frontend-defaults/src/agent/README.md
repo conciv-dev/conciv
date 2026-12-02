@@ -46,9 +46,13 @@ one the shell registers for the session it shows) and replies with `result`. A `
 - The widget's own composer stays in the registry (a snapshot lists it, an act can set or clear it), but what is typed
   in it is not a change: `isOwnComposer` drops it before the engine, the history and the log hear it. The composer
   marks its element with `useOwnComposer`; removing the `isOwnComposer` check turns the changes back on.
-- While an act runs with a step the engine allowed on the own composer, `useAgentSubmitting()` reads true. The pane's
-  send (`pane/chat-pane.tsx` `createSendOrRunCommand`) reads it, and a message sent then carries
-  `{conciv: {origin: 'ui-agent'}}` (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a
-  "Sent by the agent" label, and the engine treats it as typed, so it can title the session.
+- Attribution is per send. When the engine allows a step on the own composer (the composer, its Send control or a
+  starter prompt, all marked `useOwnComposer` and `data-agent-confirm`), that step's call is marked as sending until
+  the act's next step is asked or the act ends; `useAgentSending()` reads it. The composer's submit records the draft
+  it sent while that mark holds, and the pane's send (`pane/chat-pane.tsx` `createSendOrRunCommand`) attributes only
+  that draft; a starter press reads the mark directly. A message sent so carries `{conciv: {origin: 'ui-agent'}}`
+  (`UiAgentOriginMetadataSchema`); the thread draws it as a normal prompt row with a "Sent by the agent" label, and the
+  engine treats it as typed, so it can title the session. A person's send while a later step waits for approval is
+  theirs.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.
