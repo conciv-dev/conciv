@@ -452,6 +452,27 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2!')
     secretField.unmount()
 
+    const [code, setCode] = createStore({value: ''})
+    const coded = mountWithAgent(() => (
+      <PasswordInput aria-label="Code" value={code.value} onValueChange={(value) => setCode('value', value)} />
+    ))
+    const typedCode = await coded.agent.act({steps: [{ref: 'Code', action: 'setValue', args: ['s3cret']}]})
+    expect(typedCode.ok).toBe(true)
+    const shownCode = await coded.agent.act({steps: [{ref: 'Code', action: 'setVisible', args: [true]}]})
+    expect(shownCode.ok).toBe(true)
+    await expect.element(page.getByRole('textbox', {name: 'Code'})).toHaveValue('s3cret')
+    expect(coded.agent.snapshot().filter((entry) => entry.component === 'password-input')).toEqual([
+      {
+        ref: 'c1',
+        component: 'password-input',
+        label: 'Code',
+        value: '[redacted]',
+        visible: true,
+        actions: ['setValue', 'clear', 'setVisible', 'toggleVisible'],
+      },
+    ])
+    coded.unmount()
+
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>

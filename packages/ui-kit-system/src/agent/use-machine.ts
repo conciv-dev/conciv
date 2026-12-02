@@ -102,7 +102,7 @@ type Handling = {event: Event | undefined; outside: Event | undefined}
 
 type RecordingService<Schema extends MachineSchema> = Service<Schema> & {normalize: typeof normalizeProps}
 
-const defaultControlled: readonly string[] = ['open', 'value', 'checked']
+const defaultControlled: readonly string[] = ['open', 'value', 'checked', 'visible']
 
 const fieldFlags: readonly FieldFlag[] = ['disabled', 'readOnly', 'invalid', 'required']
 
