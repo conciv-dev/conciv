@@ -33,6 +33,7 @@ import {jobsRouter} from './jobs.js'
 import {credentialRouter} from './credential.js'
 import {integrationRouter} from './integration.js'
 import {logsRouter} from './logs.js'
+import {runsRouter} from './runs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
@@ -402,6 +403,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     credential: credentialRouter(),
     integration: integrationRouter(),
     logs: logsRouter(),
+    runs: runsRouter(db),
     chat: chatRouter(deps, sessionOs),
     settings: {
       all: os.settings.all.handler(

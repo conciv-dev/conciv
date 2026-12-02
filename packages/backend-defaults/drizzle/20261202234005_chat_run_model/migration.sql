@@ -1,0 +1,1 @@
+ALTER TABLE `chat_runs` ADD `model` text;

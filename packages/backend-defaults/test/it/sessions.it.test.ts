@@ -2,12 +2,13 @@ import {realpathSync, symlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, vi} from 'vitest'
 import {test} from '../utils/engine-test.js'
+import {TestLLM} from '../utils/engine.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 
 describe('sessions', () => {
-  test('the list answers the newest session first, a page at a time', async ({
+  test('the list answers the newest session first, a page at a time, and every run is listed with its model and outcome', async ({
     createEngine,
     connect,
     fakeTimers,
@@ -28,6 +29,54 @@ describe('sessions', () => {
     expect(first.sessions.map((session) => session.id)).toEqual([newest.sessionId, middle.sessionId])
     expect(second.sessions.map((session) => session.id)).toEqual([oldest.sessionId, engine.session.id])
     expect(second.next).toBeNull()
+
+    const other = await engine.newSession()
+    vi.setSystemTime(now + 4_000)
+    await engine.reply(TestLLM.text('First answer'))
+    await engine.session.send('one')
+    vi.setSystemTime(now + 5_000)
+    await engine.reply(TestLLM.failAfter(new Error('the model is down')))
+    await expect(engine.session.send('two')).rejects.toThrow('the model is down')
+    vi.setSystemTime(now + 6_000)
+    await engine.reply(TestLLM.text('Other answer'))
+    await other.send('three')
+    const runs = await client.runs.list({})
+    const narrowed = await client.runs.list({sessionId: engine.session.id})
+    const firstRun = await client.runs.list({limit: 1})
+    const secondRun = await client.runs.list({limit: 1, cursor: firstRun.next ?? undefined})
+    const thirdRun = await client.runs.list({limit: 1, cursor: secondRun.next ?? undefined})
+
+    expect(runs.next).toBeNull()
+    expect(runs.runs).toEqual([
+      expect.objectContaining({
+        sessionId: other.id,
+        model: 'engine',
+        status: 'completed',
+        startedAt: now + 6_000,
+        durationMs: expect.any(Number),
+        usage: expect.objectContaining({inputTokens: expect.any(Number), outputTokens: expect.any(Number)}),
+      }),
+      expect.objectContaining({
+        sessionId: engine.session.id,
+        model: 'engine',
+        status: 'failed',
+        startedAt: now + 5_000,
+        error: expect.stringContaining('the model is down'),
+      }),
+      expect.objectContaining({
+        sessionId: engine.session.id,
+        model: 'engine',
+        status: 'completed',
+        startedAt: now + 4_000,
+        durationMs: expect.any(Number),
+        usage: expect.objectContaining({inputTokens: expect.any(Number), outputTokens: expect.any(Number)}),
+      }),
+    ])
+    expect(narrowed.runs.map((run) => run.startedAt)).toEqual([now + 5_000, now + 4_000])
+    expect([...firstRun.runs, ...secondRun.runs, ...thirdRun.runs].map((run) => run.runId)).toEqual(
+      runs.runs.map((run) => run.runId),
+    )
+    expect(thirdRun.next).toBeNull()
   })
 
   test.concurrent('a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused', async ({

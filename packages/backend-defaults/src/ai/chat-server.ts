@@ -196,8 +196,9 @@ function requestOptions(options: Record<string, unknown> | undefined): Record<st
 
 export type ChatStores = {
   messages: MessageStore & {loadMessage: (threadId: string, messageId: string) => Promise<ModelMessage | null>}
-  runs: RunStore &
+  runs: Omit<RunStore, 'createOrResume'> &
     Required<Pick<RunStore, 'listByThread' | 'listReclaimable'>> & {
+      createOrResume: (input: Parameters<RunStore['createOrResume']>[0] & {model?: string}) => Promise<RunRecord>
       listRunning: () => Promise<RunRecord[]>
       known: (runId: string) => Promise<boolean>
     }
@@ -942,7 +943,12 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           name: 'conciv-run-record',
           setup: (ctx) =>
             inSpan(tracer, 'ChatServer.recordRun', turnAttributes(turn), async () => {
-              await stores.runs.createOrResume({runId: turn.runId, threadId: turn.threadId, startedAt: Date.now()})
+              await stores.runs.createOrResume({
+                runId: turn.runId,
+                threadId: turn.threadId,
+                startedAt: Date.now(),
+                model: plan.adapter.model,
+              })
               await getPendingTurn(ctx, {optional: true})?.snapshot()
             }),
         }),
