@@ -37,9 +37,11 @@ export type DataTableProps<Row extends RowData> = {
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
   onRowClick?: (row: Row) => void
+  dense?: boolean
 }
 
 const ROW_SIZE = 32
+const DENSE_ROW_SIZE = 24
 const TABLE = 'flex flex-col flex-1 min-h-0 text-[0.8125rem] text-chat-text font-chat'
 const HEADER_ROW = 'grid shrink-0 border-b border-chat-line text-chat-text-2'
 const HEADER_CELL = 'min-w-0 px-2 py-1.5 text-left font-medium'
@@ -50,6 +52,7 @@ const BODY = 'flex-1 min-h-0 overflow-y-auto'
 const ROW =
   'grid items-center border-b border-chat-line trans-bg data-[action]:cursor-pointer data-[action]:hover:bg-chat-fill outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
 const CELL = 'min-w-0 px-2 py-1.5 truncate'
+const DENSE_CELL = 'min-w-0 px-1.5 py-0.5 truncate'
 const ARIA_SORT = {asc: 'ascending', desc: 'descending'} as const
 const SORT_MARK = {asc: '↑', desc: '↓'} as const
 
@@ -134,7 +137,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   }
   return (
     <div role="table" aria-label={props.label} aria-rowcount={rows().length + 1} class={TABLE}>
-      <div role="rowgroup">
+      <div role="rowgroup" class={props.dense === true ? 'sr-only' : undefined}>
         <For each={table.getHeaderGroups()}>
           {(group) => (
             <div role="row" class={HEADER_ROW} style={template()}>
@@ -172,7 +175,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
           class={BODY}
           rows={rows()}
           readKey={(row) => row.id}
-          readSize={() => ROW_SIZE}
+          readSize={() => (props.dense === true ? DENSE_ROW_SIZE : ROW_SIZE)}
           onScroller={(scrollToRow) => setLocal('scrollToRow', () => scrollToRow)}
         >
           {(row) => {
@@ -196,7 +199,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
               >
                 <For each={row.getAllCells()}>
                   {(cell) => (
-                    <div role="cell" class={CELL}>
+                    <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
                       <FlexRender cell={cell} />
                     </div>
                   )}
