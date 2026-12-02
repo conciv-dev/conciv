@@ -8,6 +8,59 @@ Reference: ui-sdk (`github.com/vercel-labs/ui`, cloned at `_ref/vercel-ui`, HEAD
 `agent/agent.ts` (4031), `agent/guard.ts` (12), `history/history.ts` (364), `history/stage.ts` (113). Its docs are
 `apps/docs/content/docs/agents/connect-an-agent/*` (`reference.mdx` is the contract this design ports).
 
+## As built (2026-12-02, PR #1317)
+
+This section overrides the sections below wherever they differ. The design was written before the build; the names
+and shapes here are what shipped.
+
+### Names
+
+| Planned (sections 1-3, 8, Decided)                             | Shipped                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineAgent({machine, actions})` + `useAgent({agent, props})` | one hook, `useMachine({machine, props, agent?})` (`ui-kit-system/src/agent/use-machine.ts`). It starts the zag machine, registers it, holds its controlled keys and stamps agent calls. There is no `defineAgent` and no `useAgent`.                                                                                                                                                                                                                                                      |
+| per-component definition object                                | the optional `agent` key, ui-sdk's six fields only: `{actions?, closed?, items?, reveals?, shown?, secret?}`.                                                                                                                                                                                                                                                                                                                                                                             |
+| zag anatomy names reach the agent                              | `agent/primitives.ts` maps zag's names to ui-sdk's (`radio-group` to `radio`, `segment-group` to `segmented-control`, `tags-input` to `token-input`, `pin-input` to `otp-input`, `splitter` to `resizable`, `checkbox-group` to `checkbox`), each component's actions to ui-sdk's verbs, and the keys a component holds where zag's callback names differ (splitter `size` through `onResize`/`onResizeEnd`, password `visible`). `agent/reasons.ts` maps zag events to ui-sdk's reasons. |
+| `buttonAgent`, `inputAgent` exports                            | `@conciv/ui-kit-system/agent` exports `useMachine`, `createAgent`, `createRegistry`, `createHistory`, `AgentRegistryProvider`, `AgentOwnerScope`, `button`, and the types `ActResult`, `AgentComponent`, `AgentStep`, `HistoryEntry`, `ObservedChange`.                                                                                                                                                                                                                                   |
+| new kit machines                                               | `machines/button`, `machines/input` (TextField), `machines/textarea` (reports ui-sdk's `textarea`), `machines/password-field` (secret; setValue, clear, setVisible, toggleVisible), `machines/checkbox-group` (setValue, setAll; closed: true).                                                                                                                                                                                                                                           |
+| programmatic statement                                         | an app's own change to a controlled component reaches the registry with source `programmatic`, as ui-sdk's.                                                                                                                                                                                                                                                                                                                                                                               |
+
+A plugin that is not built-in draws only through `ctx.ui` and does not import `@conciv/ui-kit*`
+(`check-plugin-ui-kit`); the whiteboard pin stays a plain button, out of the agent's reach.
+
+### Deliberate deviations from ui-sdk
+
+Each is a choice, not an oversight; review against ui-sdk should not flag it.
+
+1. A change callback that throws during an agent's step fails the step with the catalog error `ACT_CALLBACK_THREW`
+   (`@conciv/errors`), not the bare thrown message, through `Registry.fail`. Tool errors reach the agent as catalog
+   JSON everywhere.
+2. Modal inertness: zag hides content outside a modal with `aria-hidden` plus `data-aria-hidden`. That attribute is
+   not read as hidden (`agent.ts`, the `:not([data-aria-hidden])` check). An element is inert when it is under `[inert]`
+   or behind a shown `aria-modal="true"` element that is not its own (`isBehindModal`), which gives ui-sdk's behaviour
+   on zag's markup.
+3. History compares a step's before and after values with `sameValue` and then `JSON.stringify`, so a list or object
+   value that is equal in content counts as unchanged.
+4. Input tracking (`agent/modality.ts`) is ui-sdk's module-level modality, installed once per document instead of once
+   per page, so the widget's Picture-in-Picture window is tracked too. It reads each event's real target with
+   `composedPath()[0]` at dispatch, because the widget lives in a shadow root. Its module state is the one approved
+   exception to `conciv/no-module-state`, disabled per declaration line.
+5. The tool trace inside a reply sits in its own agent registry (`ui-kit-chat styled/trace/trace.tsx`), so the agent
+   cannot reach the rows that quote its own calls. ui-sdk has one registry per page and no such rows.
+6. Every step on a `data-agent-confirm` region asks the person, and a step that names a `data-agent-hidden` component is
+   told to ask the person (`permissions.mdx:95`), as ui-sdk. History lives in memory only and is lost on reload, as
+   ui-sdk.
+
+### Engine side
+
+- `agent_snapshot`, `agent_act`, `agent_query`, `agent_history` are the engine's tools (backend-defaults
+  `core/tool/plugin/agent.ts`). `seek` and `undoSource` return the changes they could not restore, and a query with
+  `closed: true` that opens tabs counts those as changes (`reference.mdx:193`).
+- A tool call's origin is `'hub' | 'mcp' | 'chat'` (`Tool.Origin`). The chat agent hears changes made by hub and MCP
+  callers (the conciv CLI, outside agents), never its own.
+- A message the agent sends through the composer carries `metadata.conciv.origin: 'ui-agent'`
+  (`UiAgentOriginMetadataSchema`), and the thread labels it "Sent by the agent".
+- A stopped code-mode child reports tanstack-ai's `ToolResultOutcome` `'cancelled'`.
+
 ## Intent
 
 Every agent can read the widget's own controls and use them the way a person does: Claude in the chat, an outside
