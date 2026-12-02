@@ -5,6 +5,7 @@ import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import type {WidgetLink} from '@conciv/protocol/widget'
 import {
   ConcivApp,
   createBrowserEngine,
@@ -80,7 +81,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
-  const interactive = Promise.withResolvers<void>()
+  const interactive = Promise.withResolvers<WidgetLink>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
   const platform: Platform = {
