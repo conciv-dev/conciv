@@ -178,6 +178,10 @@
       "rules": {"conciv/no-inner-html": "off"}
     },
     {
+      "files": ["apps/site/src/components/mermaid.tsx"],
+      "rules": {"react/no-danger": "off"}
+    },
+    {
       "files": [
         "packages/plugins/page/src/rpc.ts",
         "packages/plugins/page/src/machine.ts",

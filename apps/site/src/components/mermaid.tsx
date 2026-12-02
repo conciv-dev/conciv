@@ -1,10 +1,8 @@
 import {useId, useSyncExternalStore} from 'react'
-import {parse, render} from 'pele'
 import {CodeBlock, Pre} from 'fumadocs-ui/components/codeblock'
+import {render, type RenderResult} from 'pele'
 
 const FRAME = 'not-prose my-6 overflow-x-auto [&_svg]:mx-auto [&_svg]:block xl:docs-breakout'
-
-type Fonts = {fontFamily: string | undefined; fontFamilyMono: string | undefined}
 
 function subscribeToFonts(onChange: () => void) {
   document.fonts.addEventListener('loadingdone', onChange)
@@ -20,30 +18,18 @@ function readServerFont() {
   return undefined
 }
 
-function drawDiagram(chart: string, id: string, fonts: Fonts) {
-  try {
-    const model = parse(chart)
-    const options = {...fonts, linkRel: 'noopener nofollow'}
-    return {
-      wide: render(model, {...options, idPrefix: id}),
-      narrow: render(model, {...options, idPrefix: `${id}narrow`, maxWidth: 320}),
-    }
-  } catch {
-    return undefined
-  }
-}
-
-function DrawnDiagram({svg, className}: {svg: string; className: string}) {
-  // oxlint-disable-next-line react/no-danger
-  return <div className={className} dangerouslySetInnerHTML={{__html: svg}} />
-}
-
 export function Mermaid({chart}: {chart: string}) {
-  const id = useId().replaceAll(/[^\w-]/g, '')
+  const id = useId()
   const fontFamily = useSyncExternalStore(subscribeToFonts, () => readLoadedFont('--font-sans'), readServerFont)
   const fontFamilyMono = useSyncExternalStore(subscribeToFonts, () => readLoadedFont('--font-mono'), readServerFont)
-  const drawn = drawDiagram(chart, id, {fontFamily, fontFamilyMono})
-  if (!drawn) {
+  const options = {fontFamily, fontFamilyMono, linkRel: 'noopener nofollow'}
+
+  let wide: RenderResult
+  let narrow: RenderResult
+  try {
+    wide = render(chart, {...options, idPrefix: id})
+    narrow = render(chart, {...options, idPrefix: `${id}narrow`, maxWidth: 320})
+  } catch {
     return (
       <CodeBlock title="Mermaid">
         <Pre>
@@ -59,13 +45,13 @@ export function Mermaid({chart}: {chart: string}) {
       </CodeBlock>
     )
   }
-  if (drawn.narrow.width >= drawn.wide.width) {
-    return <DrawnDiagram className={FRAME} svg={drawn.wide.svg} />
-  }
+
+  if (narrow.width >= wide.width) return <div className={FRAME} dangerouslySetInnerHTML={{__html: wide.svg}} />
+
   return (
     <div className={`@container ${FRAME}`}>
-      <DrawnDiagram className="@max-xl:hidden" svg={drawn.wide.svg} />
-      <DrawnDiagram className="@xl:hidden" svg={drawn.narrow.svg} />
+      <div className="@max-xl:hidden" dangerouslySetInnerHTML={{__html: wide.svg}} />
+      <div className="@xl:hidden" dangerouslySetInnerHTML={{__html: narrow.svg}} />
     </div>
   )
 }
