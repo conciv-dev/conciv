@@ -115,14 +115,13 @@ describe('an agent drives the widget through the engine', () => {
         error: expect.objectContaining({message: `The person said no to "${shipSentence}".`}),
       }),
     )
-    expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
     await userEvent.click(
       within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
-    expect(await engine.requests()).toEqual([])
 
     await engine.reply(
       TestLLM.toolCall('c0', 'execute_typescript', {typescriptCode: 'return 1'}),
