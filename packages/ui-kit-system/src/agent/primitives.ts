@@ -63,6 +63,7 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   },
   'checkbox-group': {name: 'checkbox'},
   select: {actions: [same('setOpen'), same('setValue'), clear]},
+  editable: {actions: [same('setValue'), clear]},
   listbox: {actions: [same('setValue'), clear, same('selectAll')]},
   combobox: {actions: [same('setOpen'), same('setValue'), clear, {action: 'setQuery', method: 'setInputValue'}]},
 }

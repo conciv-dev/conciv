@@ -17,6 +17,7 @@ import {
   CheckboxGroup,
   CheckboxPrimitive,
   createListCollection,
+  Editable,
   EnvironmentProvider,
   HoverCard,
   PasswordInput,
@@ -647,6 +648,22 @@ describe('a kit select reports to the widget registry', () => {
     expect(noted.ok).toBe(true)
     await expect.element(page.getByRole('textbox', {name: 'Notes'})).toHaveValue('ship it')
     noting.unmount()
+
+    const titled = mountWithAgent(() => (
+      <Editable.Root defaultValue="Draft">
+        <Editable.Label>Title</Editable.Label>
+        <Editable.Area>
+          <Editable.Input />
+          <Editable.Preview />
+        </Editable.Area>
+      </Editable.Root>
+    ))
+    expect(titled.agent.snapshot()).toEqual([
+      expect.objectContaining({component: 'editable', label: 'Title', actions: ['setValue', 'clear']}),
+    ])
+    const titleSubmit = await titled.agent.act({steps: [{ref: 'Title', action: 'submit'}]})
+    expect(titleSubmit.ok).toBe(false)
+    titled.unmount()
 
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())

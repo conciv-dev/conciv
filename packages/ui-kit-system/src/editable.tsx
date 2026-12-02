@@ -13,7 +13,7 @@ type RootProps = Omit<EditableRootProps, 'onValueCommit'> & {
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, editable.props)
-  const service = useMachine({machine: editable, props: machine})
+  const service = useMachine({machine: editable, props: machine, agent: {actions: ['setValue', 'clearValue']}})
   const api = createMemo(() => editable.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
