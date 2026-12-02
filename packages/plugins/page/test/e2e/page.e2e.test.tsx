@@ -791,7 +791,7 @@ describe('the page plugin in the widget', () => {
           <iframe
             title="Plant shop"
             data-demo-app
-            srcdoc={`<title>Plant shop</title><body style="margin: 0"><main style="height: 100vh"><h1>Ferns</h1><button type="button" id="buy" onclick="console.info('Fern added to cart'); this.nextElementSibling.hidden = false">Buy the fern</button><p hidden>In your cart</p></main></body>`}
+            srcdoc={`<title>Plant shop</title><body style="margin: 0"><main style="height: 100vh"><h1>Ferns</h1><button type="button" id="buy" onclick="console.info('Fern added to cart'); this.nextElementSibling.hidden = false">Buy the fern</button><p hidden>In your cart</p></main><script>addEventListener('load', () => setTimeout(() => console.info('Shop ready')))</script></body>`}
           />
         </main>
       ))
@@ -818,7 +818,10 @@ describe('the page plugin in the widget', () => {
       expect(shop.getByText('In your cart')).toBeVisible()
       expect(screen.getByRole('button', {name: 'Buy the cactus'})).toBeVisible()
       expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: [expect.objectContaining({level: 'info', text: 'Fern added to cart'})],
+        entries: [
+          expect.objectContaining({level: 'info', text: 'Shop ready'}),
+          expect.objectContaining({level: 'info', text: 'Fern added to cart'}),
+        ],
       })
       expect(await engine.session.tool('page_screenshot').call({})).toEqual([
         expect.objectContaining({type: 'text', text: expect.stringContaining('"width":300,"height":150')}),
@@ -843,9 +846,8 @@ describe('the page plugin in the widget', () => {
       const reloadedAt = Date.now()
       expect(await engine.session.tool('page_reload').call({})).toEqual({ok: true, initiated: true})
       await reloaded
-      expect(await engine.session.tool('page_click').call({selector: '#buy'})).toEqual({ok: true})
       expect(await engine.session.tool('page_console').call({since: reloadedAt})).toMatchObject({
-        entries: [expect.objectContaining({level: 'info', text: 'Fern added to cart'})],
+        entries: [expect.objectContaining({level: 'info', text: 'Shop ready'})],
       })
     })
 

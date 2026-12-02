@@ -38,6 +38,10 @@ const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
   .catch({})
 
+type PageOptions = z.output<typeof PageOptionsSchema>
+
+const NO_OPTIONS: PageOptions = {}
+
 function loadCards() {
   return import('./cards.js')
 }
@@ -51,6 +55,16 @@ export default Plugin.define({
   beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
+    const parsedOptions = new WeakMap<object, PageOptions>()
+    const pageOptions = (): PageOptions => {
+      const raw = ctx.options
+      if (Object.keys(raw).length === 0) return NO_OPTIONS
+      const known = parsedOptions.get(raw)
+      if (known !== undefined) return known
+      const parsed = PageOptionsSchema.parse(raw)
+      parsedOptions.set(raw, parsed)
+      return parsed
+    }
     void PageToolCard.preload()
     void PageFailedTool.preload()
     void PageSessionCard.preload()
@@ -62,14 +76,14 @@ export default Plugin.define({
     const highlight = makeHighlight({
       opener: {symbolicate, desktop: ctx.desktop},
       toast: (title, variant) => void ctx.toast.show({title, variant}),
-      root: () => PageOptionsSchema.parse(ctx.options).root,
+      root: () => pageOptions().root,
     })
     const {runtime, scope} = createScopedRuntime(Layer.empty)
     const simulator = runtime.runSync(
       makeSimulator({
         session: () => routed()?.id ?? null,
         running: (sessionId) => routed()?.id === sessionId && routed()?.run.status() === 'running',
-        taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
+        taskTimeoutMs: () => pageOptions().taskTimeoutMs,
         log: ctx.log,
         onStop: (sessionId) => {
           const session = routed()
@@ -86,7 +100,7 @@ export default Plugin.define({
       tracker,
       (title) => void ctx.toast.show({title, variant: 'error'}),
       ctx.log,
-      () => PageOptionsSchema.parse(ctx.options).root,
+      () => pageOptions().root,
     )
 
     createKeyed(

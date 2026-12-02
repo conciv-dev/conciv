@@ -1,4 +1,4 @@
-import {Effect, type Scope} from 'effect'
+import {Effect} from 'effect'
 import {frameDocument} from './cursors.js'
 import {pageErrors} from './errors/errors.js'
 
@@ -66,44 +66,22 @@ export const resolvePageRoot = Effect.fnUntraced(function* (selector: string | u
   return yield* Effect.try({try: () => readPageRoot(selector), catch: caught})
 })
 
-function findFrame(selector: string | undefined): Element | null {
-  if (selector === undefined) return null
-  const found = Effect.runSync(
-    Effect.try({try: () => document.querySelector(selector), catch: caught}).pipe(Effect.orElseSucceed(() => null)),
-  )
-  return found !== null && isFrame(found) ? found : null
+export function rootFrame(root: PageRoot): Element | null {
+  return root.document === document ? null : root.window.frameElement
 }
 
-export function watchRootFrame(
-  selector: () => string | undefined,
-  onPage: (frame: Element, view: PageRoot['window']) => void,
-): Effect.Effect<void, never, Scope.Scope> {
-  return Effect.acquireRelease(
-    Effect.sync(() => {
-      const stop = new AbortController()
-      const watched = new WeakSet<Element>()
-      const follow = (frame: Element) => {
-        const view = loadedPage(frame)?.defaultView
-        if (view) onPage(frame, view)
-      }
-      const check = () => {
-        const frame = findFrame(selector())
-        if (frame === null || watched.has(frame)) return
-        watched.add(frame)
-        frame.addEventListener('load', () => follow(frame), {signal: stop.signal})
-        follow(frame)
-      }
-      const observer = new MutationObserver(check)
-      observer.observe(document, {childList: true, subtree: true})
-      check()
-      return {stop, observer}
-    }),
-    ({stop, observer}) =>
-      Effect.sync(() => {
-        observer.disconnect()
-        stop.abort()
-      }),
+export function loadedFrameWindow(frame: Element): PageRoot['window'] | null {
+  return loadedPage(frame)?.defaultView ?? null
+}
+
+function matchesRoot(element: Element, selector: string): boolean {
+  return Effect.runSync(
+    Effect.try({try: () => element.matches(selector), catch: caught}).pipe(Effect.orElseSucceed(() => false)),
   )
+}
+
+export function matchRootFrame(target: EventTarget | null, selector: string): Element | null {
+  return isElement(target) && isFrame(target) && matchesRoot(target, selector) ? target : null
 }
 
 const XHTML = 'http://www.w3.org/1999/xhtml'

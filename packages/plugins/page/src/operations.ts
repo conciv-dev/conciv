@@ -47,12 +47,15 @@ import {
   insideRoot,
   isElement,
   isHtml,
+  loadedFrameWindow,
   readPageRoot,
   resolvePageRoot,
-  watchRootFrame,
+  rootFrame,
+  matchRootFrame,
   type PageRoot,
 } from './page-root.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {makeEventListener} from '@solid-primitives/event-listener'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
 
@@ -776,24 +779,43 @@ export function makePageOperations(
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
-  const buffers = new Map<Document, ConsoleEntry[]>()
+  const buffers = new WeakMap<Document, ConsoleEntry[]>()
   const capture = (view: PageRoot['window'], owner: Scope.Scope): void => {
     buffers.set(view.document, Effect.runSync(consoleBuffer(view).pipe(Scope.provide(owner))))
   }
-  const framePages = new Map<Element, {page: Document; scope: Scope.Closeable}>()
-  const onFramePage = (frame: Element, view: PageRoot['window']): void => {
+  const framePages = new WeakMap<Element, {page: Document; scope: Scope.Closeable}>()
+  const closeFramePage = (frame: Element): void => {
     const previous = framePages.get(frame)
-    if (previous?.page === view.document) return
-    if (previous !== undefined) {
-      buffers.delete(previous.page)
-      Effect.runSync(Scope.close(previous.scope, Exit.void))
-    }
-    const owner = Scope.forkUnsafe(scope)
+    if (previous === undefined) return
+    buffers.delete(previous.page)
+    framePages.delete(frame)
+    Effect.runSync(Scope.close(previous.scope, Exit.void))
+  }
+  const followFrame = (frame: Element): void => {
+    const view = loadedFrameWindow(frame)
+    if (view === null || framePages.get(frame)?.page === view.document) return
+    closeFramePage(frame)
+    const owner = Scope.makeUnsafe()
     capture(view, owner)
     framePages.set(frame, {page: view.document, scope: owner})
   }
-  capture(readPageRoot(undefined).window, scope)
-  Effect.runSync(watchRootFrame(rootSelector, onFramePage).pipe(Scope.provide(scope)))
+  const host = readPageRoot(undefined)
+  capture(host.window, scope)
+  const stopFrameLoads = makeEventListener(
+    host.document,
+    'load',
+    (event) => {
+      const selector = rootSelector()
+      if (selector === undefined) return
+      const frame = matchRootFrame(event.target, selector)
+      if (frame !== null) followFrame(frame)
+    },
+    {capture: true},
+  )
+  const followRootFrame = (root: PageRoot): void => {
+    const frame = rootFrame(root)
+    if (frame !== null) followFrame(frame)
+  }
   const logs = (page: Document): readonly ConsoleEntry[] => buffers.get(page) ?? []
   const snapshots = makeSnapshotLoader(notify)
   const snapdom = cacheImport(() => import('@zumer/snapdom'))
@@ -807,6 +829,7 @@ export function makePageOperations(
     const slot: TargetSlot = {el: null}
     const captures = makeCaptureCollector(action.type, snapshots.loaded, log)
     const rooted = yield* resolvePageRoot(rootSelector()).pipe(
+      Effect.tap((root) => Effect.sync(() => followRootFrame(root))),
       Effect.match({onSuccess: (root): Rooted => ({root}), onFailure: (error): Rooted => ({error})}),
     )
     const call = callCtx(simulator, tracker, command.agentId, refs, rooted, logs, slot, command.queued, signal, () =>
@@ -841,6 +864,11 @@ export function makePageOperations(
 
   function dispose(): void {
     for (const effect of effects) if (effect.enabled()) effect.set(false)
+    stopFrameLoads()
+    const selector = rootSelector()
+    const root = Effect.runSync(Effect.option(Effect.try(() => readPageRoot(selector))))
+    const frame = Option.isSome(root) ? rootFrame(root.value) : null
+    if (frame !== null) closeFramePage(frame)
     Effect.runSync(Scope.close(scope, Exit.void))
   }
 

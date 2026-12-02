@@ -10,7 +10,7 @@ import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
-import {insideRoot, readPageRoot, type PageRoot} from './page-root.js'
+import {insideRoot, readPageRoot, rootFrame, type PageRoot} from './page-root.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
@@ -42,7 +42,7 @@ type Offset = {x: number; y: number}
 type Hit = {target: Element; offset: Offset}
 
 function frameOffset(root: PageRoot): Offset {
-  const frame = root.document === document ? null : root.window.frameElement
+  const frame = rootFrame(root)
   if (frame === null) return {x: 0, y: 0}
   const rect = frame.getBoundingClientRect()
   return {x: rect.left + frame.clientLeft, y: rect.top + frame.clientTop}
