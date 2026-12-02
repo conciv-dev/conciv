@@ -10,7 +10,7 @@ import {
   useRouter,
   type AnyRouter,
 } from '@tanstack/solid-router'
-import {QueryClientProvider, useQuery} from '@conciv/client'
+import {useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings, type TrustStatus} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
@@ -222,28 +222,26 @@ function AppRoot() {
 
   return (
     <EnvironmentProvider value={() => app.environment.rootNode}>
-      <QueryClientProvider client={app.queryClient}>
-        <AppContext.Provider value={value}>
-          <LayersContext.Provider value={value.layers}>
-            <EngineReachabilityContext.Provider value={reachability}>
-              <DialogProvider>
-                <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
-                  <PluginAttachment>
-                    <PluginPanelKeys />
-                    <RootChrome
-                      fab={fab}
-                      activeSession={activeSession}
-                      politeMessage={politeMessage}
-                      assertiveMessage={assertiveMessage}
-                    />
-                    <PluginOverlay />
-                  </PluginAttachment>
-                </PluginRoot>
-              </DialogProvider>
-            </EngineReachabilityContext.Provider>
-          </LayersContext.Provider>
-        </AppContext.Provider>
-      </QueryClientProvider>
+      <AppContext.Provider value={value}>
+        <LayersContext.Provider value={value.layers}>
+          <EngineReachabilityContext.Provider value={reachability}>
+            <DialogProvider>
+              <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
+                <PluginAttachment>
+                  <PluginPanelKeys />
+                  <RootChrome
+                    fab={fab}
+                    activeSession={activeSession}
+                    politeMessage={politeMessage}
+                    assertiveMessage={assertiveMessage}
+                  />
+                  <PluginOverlay />
+                </PluginAttachment>
+              </PluginRoot>
+            </DialogProvider>
+          </EngineReachabilityContext.Provider>
+        </LayersContext.Provider>
+      </AppContext.Provider>
     </EnvironmentProvider>
   )
 }

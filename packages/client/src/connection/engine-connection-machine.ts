@@ -20,7 +20,7 @@ export const defaultEngineConnectionTimings: EngineConnectionTimings = {
   reconnectMinDelayMs: 250,
   reconnectMaxDelayMs: 2000,
   reconnectDelayGrowth: 1.3,
-  openTimeoutMs: 30_000,
+  openTimeoutMs: 5_000,
   callDeadlineMs: 3000,
   connectionLossRetryDelayMs: 250,
   authTimeoutMs: 3000,
@@ -234,4 +234,25 @@ export function transitionConnection(state: ConnectionState, event: ConnectionEv
       disposed: () => dispose(state),
     }),
   )
+}
+
+export type PageEvent = ConnectionEvent | {readonly type: 'page-hidden'} | {readonly type: 'page-visible'}
+
+type PageConnection = {readonly connection: ConnectionState; readonly visible: boolean}
+
+type PageTransition = {readonly state: PageConnection; readonly effects: readonly ConnectionEffect[]}
+
+function onPage(visible: boolean, transition: ConnectionTransition): PageTransition {
+  const effects = visible ? transition.effects : transition.effects.filter((effect) => effect.type !== 'schedule-retry')
+  return {state: {connection: transition.state, visible}, effects}
+}
+
+export function transitionPage(state: PageConnection, event: PageEvent): PageTransition {
+  if (event.type === 'page-hidden')
+    return onPage(false, transitionConnection(state.connection, {type: 'reset-requested'}))
+  if (event.type === 'page-visible' && state.visible) return {state, effects: []}
+  if (event.type === 'page-visible')
+    return onPage(true, transitionConnection(state.connection, {type: 'reset-requested'}))
+  if (event.type === 'retry-due' && !state.visible) return {state, effects: []}
+  return onPage(state.visible, transitionConnection(state.connection, event))
 }
