@@ -50,7 +50,17 @@ export function seededSession(exchanges: readonly number[]): FakeSession {
   }
 }
 
-export function seededSessionWithCalls(exchanges: readonly number[]): FakeSession {
+function tallNotes(index: number): string {
+  return Array.from({length: 40}, (_, line) => `note ${line + 1} for exchange ${index}`).join('\n')
+}
+
+function tallAnswer(index: number): string {
+  const findings = Array.from({length: 20}, (_, item) => `- finding ${item + 1} of exchange ${index}`).join('\n')
+  const code = Array.from({length: 30}, (_, line) => `const step${line + 1} = ${line + 1}`).join('\n')
+  return `## Exchange ${index} findings\n\n${findings}\n\n\`\`\`ts\n${code}\n\`\`\`\n\nclosing line of exchange ${index}`
+}
+
+export function seededSessionWithCalls(exchanges: readonly number[], tall?: number): FakeSession {
   return {
     id: 'ses_seeded',
     title: 'Seeded thread',
@@ -67,9 +77,9 @@ export function seededSessionWithCalls(exchanges: readonly number[]): FakeSessio
             arguments: '{}',
             input: {},
             state: 'complete',
-            output: `notes for exchange ${index}`,
+            output: index === tall ? tallNotes(index) : `notes for exchange ${index}`,
           },
-          {type: 'text', content: `seeded answer ${index}`},
+          {type: 'text', content: index === tall ? tallAnswer(index) : `seeded answer ${index}`},
         ],
       },
     ]),
