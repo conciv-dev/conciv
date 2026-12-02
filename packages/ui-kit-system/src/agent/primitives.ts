@@ -6,9 +6,12 @@ type ActionRow = {
   readonly args?: (args: readonly unknown[], api: Api) => unknown[]
 }
 
+type HeldKey = {readonly key: string; readonly change: `on${string}`; readonly commit?: `on${string}`}
+
 type Primitive = {
   readonly name?: string
   readonly actions?: readonly ActionRow[]
+  readonly held?: readonly HeldKey[]
 }
 
 const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
@@ -55,6 +58,7 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   },
   splitter: {
     name: 'resizable',
+    held: [{key: 'size', change: 'onResize', commit: 'onResizeEnd'}],
     actions: [
       {action: 'setLayout', method: 'setSizes'},
       {action: 'collapse', method: 'collapsePanel', args: byPanelId},
@@ -66,6 +70,10 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   editable: {actions: [same('setValue'), clear]},
   listbox: {actions: [same('setValue'), clear, same('selectAll')]},
   combobox: {actions: [same('setOpen'), same('setValue'), clear, {action: 'setQuery', method: 'setInputValue'}]},
+}
+
+function readPrimitiveHeld(name: string): readonly HeldKey[] {
+  return primitives[name]?.held ?? []
 }
 
 function readPrimitiveName(name: string) {
@@ -96,4 +104,4 @@ function withPrimitiveActions(name: string, api: object): object {
   return Object.fromEntries([...calls, ...Object.entries(own).filter(([key]) => !names.has(key))])
 }
 
-export {readPrimitiveActions, readPrimitiveName, withPrimitiveActions}
+export {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, withPrimitiveActions}

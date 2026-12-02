@@ -164,6 +164,12 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
     HOME: 'step-key',
     END: 'step-key',
   },
+  splitter: {
+    POINTER_DOWN: 'drag',
+    POINTER_MOVE: 'drag',
+    POINTER_UP: 'drag',
+    KEYBOARD_MOVE: 'step-key',
+  },
   'number-input': {
     'INPUT.CHANGE': 'input-change',
     'INPUT.BLUR': 'input-commit',

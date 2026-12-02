@@ -27,7 +27,7 @@ import {
   type HeldEvent,
 } from './held-machine.js'
 import {inputSource, resolveSource, withSource, type ChangeSource} from './modality.js'
-import {readPrimitiveActions, readPrimitiveName, withPrimitiveActions} from './primitives.js'
+import {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, withPrimitiveActions} from './primitives.js'
 import {readReason} from './reasons.js'
 import type {AgentInstance, Part} from './registry-machine.js'
 
@@ -323,14 +323,24 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const has = (prop: string) => propKey(prop) !== undefined
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
-  const keys = defaultControlled.flatMap((key) =>
-    has(key) && has(changeName(key)) ? zag.props.filter((each) => each === key) : [],
+  const heldKeys = readPrimitiveHeld(name)
+  const callbackName = (key: string): CallbackName =>
+    heldKeys.find((each) => each.key === key)?.change ?? changeName(key)
+  const keys = [...defaultControlled, ...heldKeys.map((each) => each.key)].flatMap((key) =>
+    has(key) && has(callbackName(key)) ? zag.props.filter((each) => each === key) : [],
   )
   const propNames: readonly string[] = zag.props
-  const commitName = propNames.find((prop): prop is CallbackName =>
+  const ownCommitName = propNames.find((prop): prop is CallbackName =>
     keys.some((key) => prop === `on${capitalize(key)}ChangeEnd` || prop === `on${capitalize(key)}Commit`),
   )
-  const commits = keys.filter((key) => commitName?.startsWith(`on${capitalize(key)}`))
+  const heldCommit = heldKeys.find(
+    (each) => each.commit !== undefined && keys.some((key) => key === each.key) && has(each.commit),
+  )
+  const commitName = propNames.find((prop): prop is CallbackName => prop === heldCommit?.commit) ?? ownCommitName
+  const commits = keys.filter(
+    (key) =>
+      commitName?.startsWith(`on${capitalize(key)}`) || (heldCommit?.key === key && commitName === heldCommit.commit),
+  )
   const machineDefaults = machine.props?.({
     props: untrack(() => ({...props, id})),
     scope: createScope({getRootNode: () => environment().getDocument()}),
@@ -352,11 +362,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     'dir',
     'getRootNode',
     'id',
-    ...keys.flatMap((key) => zag.props.filter((prop) => prop === changeName(key))),
+    ...keys.flatMap((key) => zag.props.filter((prop) => prop === callbackName(key))),
     ...zag.props.filter((prop) => prop === commitName),
   ])
   const controlledKeys = createMemo(() => keys.filter((key) => props[key] !== undefined))
-  const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
+  const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[callbackName(key)]})))
   const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
   const life = {destroying: false}
   const lastChange = new Map<string, ZagDetails>()
@@ -560,7 +570,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const handlers: Record<CallbackName, ((details: ZagDetails) => void) | undefined> = {}
     for (const key of keys) {
       values[key] = selectHeldValue(held(), key)
-      handlers[changeName(key)] = (details) => requested(key, details)
+      handlers[callbackName(key)] = (details) => requested(key, details)
     }
     if (commitName !== undefined) {
       handlers[commitName] = committing

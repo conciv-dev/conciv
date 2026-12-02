@@ -624,6 +624,11 @@ describe('a kit select reports to the widget registry', () => {
       </Splitter.Root>
     ))
     await expect.element(page.getByText('Editor')).toBeVisible()
+    const laidOut = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: [[50, 50]]}]})
+    expect(laidOut.ok).toBe(true)
+    await userEvent.click(page.getByRole('separator', {name: 'Resize files'}))
+    await userEvent.keyboard('{ArrowRight}')
+    expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual(['size agent', 'size keyboard'])
     split.unmount()
 
     const typing = mountWithRegistry(() => <TextField label="Note" />)
