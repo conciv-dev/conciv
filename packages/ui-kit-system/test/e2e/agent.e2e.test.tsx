@@ -636,7 +636,7 @@ describe('text fields', () => {
 })
 
 describe('buttons report how they were pressed', () => {
-  test('the agent presses a tooltip submit button and its form submits, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source', async () => {
+  test('the agent presses a tooltip submit button and its form submits, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step', async () => {
     const copies: string[] = []
     const marked = mountWithAgent(() => (
       <form
@@ -681,6 +681,21 @@ describe('buttons report how they were pressed', () => {
     expect(agentPressed.ok).toBe(true)
     expect(pressSources.at(-1)).toBe('agent')
     agentPressing.unmount()
+    const failing = mountWithAgent(() => (
+      <Probe
+        onPress={() => {
+          throw new Error('the copy service is down')
+        }}
+      />
+    ))
+    const failed = await failing.agent.act({
+      steps: [
+        {ref: 'Probe', action: 'press'},
+        {ref: 'Probe', action: 'press'},
+      ],
+    })
+    expect(failed.error).toEqual({step: 0, message: expect.stringContaining('its action failed')})
+    failing.unmount()
 
     const frame = document.createElement('iframe')
     frame.title = 'Popped-out widget'
