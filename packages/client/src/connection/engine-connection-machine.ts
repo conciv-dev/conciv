@@ -34,7 +34,6 @@ export type ConnectionState = {
   readonly retries: number
   readonly trust: TrustStatus
   readonly token: string | undefined
-  readonly visible: boolean
   readonly timings: EngineConnectionTimings
 }
 
@@ -56,8 +55,6 @@ export type ConnectionEvent =
   | {readonly type: 'trust-unanswered'}
   | {readonly type: 'unauthorized'; readonly token: string | undefined}
   | {readonly type: 'token-stored'}
-  | {readonly type: 'page-hidden'}
-  | {readonly type: 'page-visible'}
   | {readonly type: 'disposed'}
 
 export type ConnectionEffect =
@@ -89,7 +86,7 @@ export function createConnectionState(
   token: string | undefined,
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
 ): ConnectionState {
-  return {socket: 'closed', attempt: 0, retries: -1, trust: 'checking', token, visible: true, timings}
+  return {socket: 'closed', attempt: 0, retries: -1, trust: 'checking', token, timings}
 }
 
 function unchanged(state: ConnectionState): ConnectionTransition {
@@ -111,7 +108,6 @@ function refusedStatus(token: string | undefined): TrustStatus {
 function connect(state: ConnectionState): ConnectionTransition {
   const retries = state.retries + 1
   const attempt = state.attempt + 1
-  if (!state.visible) return {state: {...state, socket: 'waiting', attempt, retries}, effects: []}
   return {
     state: {...state, socket: 'waiting', attempt, retries},
     effects: [{type: 'schedule-retry', attempt, delayMs: reconnectDelay(retries, state.timings)}],
@@ -203,27 +199,13 @@ function current(state: ConnectionState, attempt: number, ...phases: SocketPhase
 }
 
 function retryDue(state: ConnectionState, attempt: number): ConnectionTransition {
-  if (!state.visible || !current(state, attempt, 'waiting')) return unchanged(state)
+  if (!current(state, attempt, 'waiting')) return unchanged(state)
   return {state: {...state, socket: 'connecting'}, effects: [{type: 'open-socket', attempt}]}
 }
 
 function checkStoredToken(state: ConnectionState): ConnectionTransition {
   if (state.trust === 'trusted') return unchanged(state)
   return {state, effects: [{type: 'check-stored-token'}]}
-}
-
-function hide(state: ConnectionState): ConnectionTransition {
-  const hidden = {...state, visible: false}
-  if (state.socket === 'connecting') return dropAndReconnect(hidden)
-  if (state.socket === 'waiting') return reconnect(hidden)
-  return {state: hidden, effects: []}
-}
-
-function show(state: ConnectionState): ConnectionTransition {
-  if (state.visible) return unchanged(state)
-  const shown = {...state, visible: true}
-  if (state.socket === 'waiting') return reconnect(shown)
-  return {state: shown, effects: []}
 }
 
 function dispose(state: ConnectionState): ConnectionTransition {
@@ -249,9 +231,28 @@ export function transitionConnection(state: ConnectionState, event: ConnectionEv
       unauthorized: (unauthorized) => distrust(state, unauthorized.token),
       'trust-unanswered': () => (state.trust === 'checking' ? withTrust(state, 'unreachable') : unchanged(state)),
       'token-stored': () => checkStoredToken(state),
-      'page-hidden': () => hide(state),
-      'page-visible': () => show(state),
       disposed: () => dispose(state),
     }),
   )
+}
+
+export type PageEvent = ConnectionEvent | {readonly type: 'page-hidden'} | {readonly type: 'page-visible'}
+
+type PageConnection = {readonly connection: ConnectionState; readonly visible: boolean}
+
+type PageTransition = {readonly state: PageConnection; readonly effects: readonly ConnectionEffect[]}
+
+function onPage(visible: boolean, transition: ConnectionTransition): PageTransition {
+  const effects = visible ? transition.effects : transition.effects.filter((effect) => effect.type !== 'schedule-retry')
+  return {state: {connection: transition.state, visible}, effects}
+}
+
+export function transitionPage(state: PageConnection, event: PageEvent): PageTransition {
+  if (event.type === 'page-hidden')
+    return onPage(false, transitionConnection(state.connection, {type: 'reset-requested'}))
+  if (event.type === 'page-visible' && state.visible) return {state, effects: []}
+  if (event.type === 'page-visible')
+    return onPage(true, transitionConnection(state.connection, {type: 'reset-requested'}))
+  if (event.type === 'retry-due' && !state.visible) return {state, effects: []}
+  return onPage(state.visible, transitionConnection(state.connection, event))
 }

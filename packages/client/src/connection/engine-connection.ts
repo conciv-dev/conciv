@@ -52,12 +52,13 @@ import {EvlogError} from 'evlog'
 import {
   createConnectionState,
   defaultEngineConnectionTimings,
-  transitionConnection,
+  transitionPage,
   type ConnectionEffect,
   type ConnectionEvent,
   type ConnectionSignal,
   type ConnectionState,
   type EngineConnectionTimings,
+  type PageEvent,
   type TrustStatus,
 } from './engine-connection-machine.js'
 import {clientErrors, engineErrors} from '@conciv/errors'
@@ -147,7 +148,7 @@ function storedTokens(key: string): Stream.Stream<StorageEvent> {
   )
 }
 
-function pageVisibility(): ConnectionEvent {
+function pageVisibility(): PageEvent {
   return document.hidden ? {type: 'page-hidden'} : {type: 'page-visible'}
 }
 
@@ -273,16 +274,18 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const asking = yield* Ref.make(Option.none<Deferred.Deferred<boolean, unknown>>())
   const transitions = yield* Semaphore.make(1)
   const frames = yield* PubSub.sliding<void>(1)
+  const visible = yield* Ref.make(true)
 
   const current = (): ConnectionState => SubscriptionRef.getUnsafe(state)
   const disposed = (): boolean => current().socket === 'disposed'
 
-  const dispatch = (event: ConnectionEvent): Effect.Effect<void> =>
+  const dispatch = (event: PageEvent): Effect.Effect<void> =>
     transitions.withPermits(1)(
       Effect.gen(function* () {
         const before = yield* SubscriptionRef.get(state)
-        const next = transitionConnection(before, event)
-        if (next.state !== before) yield* SubscriptionRef.set(state, next.state)
+        const next = transitionPage({connection: before, visible: yield* Ref.get(visible)}, event)
+        yield* Ref.set(visible, next.state.visible)
+        if (next.state.connection !== before) yield* SubscriptionRef.set(state, next.state.connection)
         yield* Effect.forEach(next.effects, perform, {discard: true})
       }),
     )
