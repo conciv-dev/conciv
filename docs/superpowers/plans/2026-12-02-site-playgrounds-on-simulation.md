@@ -54,10 +54,26 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
 
 Anything from #1271 (the inline-widget hero, the shell build removal, the transformers/onnx dependency removal) is its own decision for the user, not part of this lane.
 
+## Root cause of today's playground playback (RCA 2026-12-02, evidence in `2026-12-02-playground-rca-evidence.md`)
+
+Fixed in this rewrite, not patched before it (maintainer, 2026-12-02).
+
+- **The reader watches the wrong widget.** Each iframe runs two `ConcivApp`s: the playing one and a "spare" booted for the next loop (`apps/site/src/playground/frame-widgets.ts`). The spare is hidden with `visibility: hidden` on its host, but the open panel has the class `visible` (`frame-defaults/src/shell/panel-placement.ts:11`, needed for its pop-in). A descendant's `visible` overrides the ancestor's `hidden`, so the spare's empty panel paints over the run. That hides loop 1 and the whole hold. It came in with #1258.
+- **4.5 s to start.** The iframe boots only after in-view: hydration and the 600 ms dwell, the iframe document, about 45 shell chunks, the lazy drive chunk, the animation settle, then a full `pace.beat` of 1100 ms before the first prompt. Two demos and the outer docs widget boot at the same moment.
+- **Hold and loop.** A 3800 ms `TAIL_HOLD` timer, then a reset by swapping to the spare widget.
+
+### Required in the rewrite (option B, ruled)
+
+- **One widget per playground.** No spare and no second `ConcivApp`. At the end of a run, the final state (the answer in the panel and the changed app) stays on screen for the hold. Then the reset happens in place: the demo app is reset (`resetPage`) and the panel starts a new session in the same widget, then the script plays again. This is evlog's model (`_ref/evlog/apps/docs/app/composables/useTimedSequence.ts`: one clock, hold = the tail after the last event, reset state in place, nothing remounted).
+- **The first visible step comes about 200 ms after playing starts**, as evlog does, not after a full beat.
+- **Boot before the reader arrives.** Use a wider in-view margin or an idle mount for the first demo, so that coming into view only starts a frame that is already ready. Load the drive plugin eagerly, not as a lazy entry.
+- **Drop the outer "Starting the panel…" placeholder** once the frame is ready.
+- **A site e2e guard:** after playing starts plus one beat, the scripted prompt can be seen in the panel (`getByRole` / text). Nothing checks that today.
+
 ## Playback requirements (maintainer, 2026-12-02, seen on today's site)
 
 The playground today plays badly:
-- **Play is slow to start.** After a click on Play, nothing happens for a while. Play must start the scenario at once, with visible feedback in the same frame (the status changes and the first step begins). If something has to load first, show that it is loading.
+- **Slow to start.** Coming into view (or pressing play), nothing happens for about 4.5 s. Play must start the scenario at once, with visible feedback in the same frame (the status changes and the first step begins). If something has to load first, show that it is loading.
 - **It loops on its own.** At the end it jumps back to the start, sits for a few seconds, then loops again. A finished run stays on its final state, showing what happened, until the reader presses Replay. No auto-restart, and no idle wait before a loop.
 - **It is too fast to follow.** Each step must be readable: text streams at a reading pace, and the app and panel changes hold long enough to see. Pacing comes from the script (per-step durations) at the default 1x, and the speed control only goes faster from there. Check it by watching a full run at 1x: a first-time reader must be able to say what happened at each step.
 
