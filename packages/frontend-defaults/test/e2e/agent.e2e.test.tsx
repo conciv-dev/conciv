@@ -2,7 +2,7 @@ import {describe, expect} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {Plugin, Slot} from '@conciv/frontend-plugin-api'
+import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
@@ -21,6 +21,16 @@ describe('an agent drives the widget through the engine', () => {
               <div data-agent-confirm={shipSentence}>
                 <Button>Ship the release</Button>
               </div>
+            ),
+          })
+          ctx.add(Panel, {
+            id: 'terminal',
+            region: 'pane',
+            list: () => [{id: 'terminal', title: 'Terminal', pinned: true}],
+            render: () => (
+              <ctx.ui.Tooltip value="New terminal">
+                <ctx.ui.IconButton icon="plus" label="New terminal" variant="ghost" size="small" />
+              </ctx.ui.Tooltip>
             ),
           })
         },
@@ -89,6 +99,11 @@ describe('an agent drives the widget through the engine', () => {
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
     expect(await engine.requests()).toEqual([])
 
+    const draft = 'a draft the agent must not hear'
+    const ownComposer = page.getByRole('textbox', {name: 'Message the conciv agent'}).last()
+    await userEvent.type(ownComposer, draft)
+    await expect.element(ownComposer).toHaveTextContent(draft)
+
     await engine.reply(TestLLM.text('Noted'))
     await engine.session.send('What did I change?')
     const requests = await engine.requests()
@@ -96,6 +111,8 @@ describe('an agent drives the widget through the engine', () => {
     expect(requests).toHaveLength(1)
     expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
     expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain(draft)
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain('Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
@@ -113,5 +130,14 @@ describe('an agent drives the widget through the engine', () => {
       }),
     ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+
+    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({label: 'New terminal', offPage: true, section: expect.stringContaining('Terminal')}),
+      ]),
+    )
+    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
+    )
   })
 })

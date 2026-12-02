@@ -23,7 +23,11 @@ one the shell registers for the session it shows) and replies with `result`. A `
 - Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.
-- An act's and a history operation's `callId` stamps every change it makes and every `allow` it asks; the host maps
-  that `callId` back to the engine's request.
+- An act's, a query's and a history operation's `callId` stamps every change it makes and every `allow` it asks; the
+  host maps that `callId` back to the engine's request. A query with `closed: true` opens each closed tab or section
+  through `allow` to read it, then closes it again.
+- The widget's own composer stays in the registry (a snapshot lists it, an act can set or clear it), but what is typed
+  in it is not a change: `isOwnComposer` drops it before the engine, the history and the log hear it. The composer
+  marks its element with `useOwnComposer`; removing the `isOwnComposer` check turns the changes back on.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.

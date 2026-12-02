@@ -19,7 +19,12 @@ type QueryRequest = Extract<AgentRequest, {type: 'query'}>
 
 type OpenCall = {readonly controller: AbortController; readonly callId: string | undefined}
 
-const UiAgentContext = createContext<{serve: (input: {tabId: string}) => () => void}>()
+type UiAgentHostContext = {
+  serve: (input: {tabId: string}) => () => void
+  ownComposer: (input: {element: Element}) => () => void
+}
+
+const UiAgentContext = createContext<UiAgentHostContext>()
 
 const toJson = (value: unknown) => z.json().parse(JSON.parse(JSON.stringify(value ?? null)))
 
@@ -55,12 +60,34 @@ export function UiAgentHost(props: ParentProps) {
   const rpc = useAppData().client.rpc(UiAgent)
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
+  const composers = new Set<Element>()
+
+  const isOwnComposer = ({parts}: {parts: readonly {el: Element}[]}) =>
+    parts.some((part) => [...composers].some((composer) => composer.contains(part.el)))
+
+  const heard: typeof registry = {
+    ...registry,
+    listen: ({listener, live}) =>
+      registry.listen({
+        live,
+        listener: (change, parts) => {
+          if (!isOwnComposer({parts})) listener(change, parts)
+        },
+      }),
+  }
+
+  const ownComposer = ({element}: {element: Element}) => {
+    composers.add(element)
+    return () => {
+      composers.delete(element)
+    }
+  }
 
   const requestFor = (callId: string | undefined) =>
     [...calls].find(([, call]) => callId !== undefined && call.callId === callId)?.[0]
 
   const {agent, guarded} = createAgent({
-    registry,
+    registry: heard,
     allow: async (action, {signal, callId}) => {
       const requestId = requestFor(callId)
       if (requestId === undefined) {
@@ -90,7 +117,7 @@ export function UiAgentHost(props: ParentProps) {
     return null
   }
 
-  const query = async (request: QueryRequest) => {
+  const query = async ({request, signal}: {request: QueryRequest; signal: AbortSignal}) => {
     const input = {
       text: request.text,
       within: request.within,
@@ -98,7 +125,7 @@ export function UiAgentHost(props: ParentProps) {
       closed: request.closed,
       from: request.from,
     }
-    const found = await agent.query(input)
+    const found = await agent.query(input, {signal, callId: request.callId})
     log.info({
       action: 'agent',
       message: 'an agent query ran',
@@ -111,7 +138,7 @@ export function UiAgentHost(props: ParentProps) {
 
   const perform = async ({request, signal}: {request: AgentRequest; signal: AbortSignal}): Promise<unknown> => {
     if (request.type === 'snapshot') return agent.snapshot()
-    if (request.type === 'query') return query(request)
+    if (request.type === 'query') return query({request, signal})
     if (request.type === 'history') return historyOp(request)
     const result = await agent.act({steps: request.steps}, {signal, callId: request.callId})
     logAct({steps: request.steps, result})
@@ -130,7 +157,7 @@ export function UiAgentHost(props: ParentProps) {
     const controller = new AbortController()
     calls.set(requestId, {
       controller,
-      callId: request.type === 'act' || request.type === 'history' ? request.callId : undefined,
+      callId: request.type === 'snapshot' ? undefined : request.callId,
     })
     const outcome = await outcomeFor({request, signal: controller.signal})
     calls.delete(requestId)
@@ -170,7 +197,7 @@ export function UiAgentHost(props: ParentProps) {
     }
   }
 
-  const stopLogging = registry.listen({listener: (change) => logChange({change})})
+  const stopLogging = heard.listen({listener: (change) => logChange({change})})
 
   onCleanup(() => {
     stopLogging()
@@ -181,7 +208,7 @@ export function UiAgentHost(props: ParentProps) {
   })
 
   return (
-    <UiAgentContext.Provider value={{serve}}>
+    <UiAgentContext.Provider value={{serve, ownComposer}}>
       <AgentRegistryProvider registry={registry}>{props.children}</AgentRegistryProvider>
     </UiAgentContext.Provider>
   )
@@ -192,4 +219,11 @@ export function UiAgentTab() {
   const tabId = usePluginAttachment().browserTab.id
   if (host) onCleanup(host.serve({tabId}))
   return null
+}
+
+export function useOwnComposer() {
+  const host = useContext(UiAgentContext)
+  return ({element}: {element: Element}) => {
+    if (host) onCleanup(host.ownComposer({element}))
+  }
 }

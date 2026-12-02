@@ -3,6 +3,7 @@ import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
 import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
+import {useOwnComposer} from '../agent/ui-agent.js'
 
 export type SelectionOffsets = {start: number; end: number}
 
@@ -19,7 +20,7 @@ export type ComposerTriggerSources = {
   mention: RichTextFieldTriggerSource
 }
 
-export type ComposerInputAdapterProps = {
+type ComposerInputAdapterProps = {
   placeholder: string
   inputLabel: string
   editableClass?: string
@@ -35,6 +36,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   const composer = useComposer()
   const context = useComposerContext()
   const handlers = useComposerHandlers()
+  const ownComposer = useOwnComposer()
   let wrapper: HTMLDivElement | undefined
   const submit = () => wrapper?.closest('form')?.requestSubmit()
   const cancelOnEscape = (event: KeyboardEvent) => {
@@ -65,6 +67,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   }
   const bind = (element: HTMLDivElement) => {
     wrapper = element
+    ownComposer({element})
     makeEventListener(element, 'keydown', cancelOnEscape)
   }
   return (
