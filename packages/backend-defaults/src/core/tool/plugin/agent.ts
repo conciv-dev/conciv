@@ -3,6 +3,7 @@ import * as Permission from '@conciv/backend-app-api/core/permission'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {
   AgentRequestSchema,
+  COMPOSER_LABEL,
   agentTools,
   describeEntry,
   UiAgent,
@@ -76,6 +77,23 @@ const readRequest = ({
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
+
+const isComposer = (change: ObservedChange) => change.component === 'editor' && change.label === COMPOSER_LABEL
+
+const joins = (last: ObservedChange, next: ObservedChange) =>
+  last.ref === next.ref &&
+  last.key === next.key &&
+  last.source === next.source &&
+  last.reason === next.reason &&
+  next.reason !== 'item-press' &&
+  next.reason !== 'imperative'
+
+const coalesce = (changes: readonly HeardChange[]) =>
+  changes.reduce<readonly HeardChange[]>((kept, next) => {
+    const last = kept.at(-1)
+    if (last === undefined || !joins(last.change, next.change)) return [...kept, next]
+    return [...kept.slice(0, -1), {...last, change: {...last.change, value: next.change.value}}]
+  }, [])
 
 const describeChanges = (changes: readonly HeardChange[]) =>
   changes.map(({change}) => describeEntry({...change, label: change.label ?? change.ref})).join('\n')
@@ -282,8 +300,9 @@ export const Plugin = {
         changes.filter((entry) => entry.sessionId === event.sessionId),
         changes.filter((entry) => entry.sessionId !== event.sessionId),
       ]).pipe(
-        Effect.map((taken) => {
-          if (taken.length > 0) event.messages.push({role: 'user', content: describeChanges(taken)})
+        Effect.map((taken) => coalesce(taken.filter((entry) => !isComposer(entry.change)))),
+        Effect.map((told) => {
+          if (told.length > 0) event.messages.push({role: 'user', content: describeChanges(told)})
         }),
       ),
     )

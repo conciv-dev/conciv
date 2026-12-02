@@ -2,6 +2,8 @@ import {z} from 'zod'
 import {BrowserTabId} from './schema/browser-tab.js'
 import {define as defineRpc} from './schema/rpc.js'
 
+export const COMPOSER_LABEL = 'Message the conciv agent'
+
 export const ChangeSourceSchema = z.enum(['mouse', 'touch', 'pen', 'keyboard', 'virtual', 'programmatic', 'agent'])
 export type ChangeSource = z.infer<typeof ChangeSourceSchema>
 
