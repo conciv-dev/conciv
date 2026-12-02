@@ -69,6 +69,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     'class',
     'aria-label',
   ])
+  let suggestionsContent: HTMLElement | undefined
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
@@ -85,6 +86,10 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     readOnly: readOnly(),
     invalid: local.invalid ?? field?.().invalid,
     translations: {deleteTagTriggerLabel: (value) => `Remove ${value}`},
+    onInteractOutside: (event) => {
+      if (suggestionsContent === undefined) return
+      if (event.detail.originalEvent.composedPath().includes(suggestionsContent)) event.preventDefault()
+    },
   }))
   const inputProps = {
     class: INPUT,
@@ -146,6 +151,9 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
           onSuggestionSelect={local.onSuggestionSelect}
           disabled={disabled()}
           readOnly={readOnly()}
+          contentRef={(element) => {
+            suggestionsContent = element
+          }}
         >
           {control(() => (
             <ArkCombobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />
@@ -165,6 +173,7 @@ type SuggestionsProps = {
   onSuggestionSelect: ((value: string) => void) | undefined
   disabled: boolean | undefined
   readOnly: boolean | undefined
+  contentRef: (element: HTMLElement) => void
   children: JSX.Element
 }
 
@@ -196,7 +205,10 @@ function Suggestions(props: SuggestionsProps): JSX.Element {
     <Combobox.RootProvider value={combobox}>
       {props.children}
       <Combobox.Positioner>
-        <Combobox.Content class={`${CONTENT}  ${props.loading || props.empty !== undefined ? '' : HIDE_WHEN_EMPTY}`}>
+        <Combobox.Content
+          ref={props.contentRef}
+          class={`${CONTENT}  ${props.loading || props.empty !== undefined ? '' : HIDE_WHEN_EMPTY}`}
+        >
           <Combobox.Empty class={SUGGESTIONS_EMPTY}>
             <Show when={props.loading} fallback={props.empty}>
               <Loader.Root size="sm" bare translations={{value: () => LOADING_LABEL}}>
