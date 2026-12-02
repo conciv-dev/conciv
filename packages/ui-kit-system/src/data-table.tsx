@@ -52,7 +52,8 @@ export type DataTableProps<Row extends RowData> = {
 const ROW_SIZE = 32
 const DENSE_ROW_SIZE = 24
 const TABLE = 'flex flex-col flex-1 min-h-0 text-[0.8125rem] text-chat-text font-chat'
-const HEADER_ROW = 'grid shrink-0 border-b border-chat-line text-chat-text-2'
+const HEADER_GROUP = 'shrink-0 overflow-hidden [scrollbar-gutter:stable]'
+const HEADER_ROW = 'grid min-w-min border-b border-chat-line text-chat-text-2'
 const HEADER_CELL = 'relative flex items-center gap-1 min-w-0 px-2 py-1.5 text-left font-medium'
 const DENSE_HEADER_CELL = 'relative flex items-center gap-1 min-w-0 px-1.5 py-0.5 text-left font-medium'
 const RESIZE_HANDLE =
@@ -61,9 +62,9 @@ const HEADER_LABEL = 'flex-1 min-w-0 truncate'
 const SORT_BUTTON =
   'flex flex-1 items-center gap-1 min-w-0 p-0 border-0 bg-transparent text-left font-medium text-inherit cursor-pointer hover:text-chat-text-hi focus-ring'
 const BODY_GROUP = 'flex flex-col flex-1 min-h-0'
-const BODY = 'flex-1 min-h-0 overflow-y-auto'
+const BODY = 'flex-1 min-h-0 overflow-auto [scrollbar-gutter:stable]'
 const ROW =
-  'grid items-center border-b border-chat-line trans-bg data-[action]:cursor-pointer data-[action]:hover:bg-chat-fill outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
+  'grid min-w-min items-center border-b border-chat-line trans-bg data-[action]:cursor-pointer data-[action]:hover:bg-chat-fill outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
 const CELL = 'min-w-0 px-2 py-1.5 truncate'
 const DENSE_CELL = 'min-w-0 px-1.5 py-0.5 truncate'
 const ARIA_SORT = {asc: 'ascending', desc: 'descending'} as const
@@ -85,6 +86,16 @@ type DataTableState = {
   active: number
   pending: number | undefined
   scrollToRow: ((index: number) => void) | undefined
+}
+
+function readMinWidth<Row extends RowData>(column: Column<DataTableFeatures, Row>): number {
+  return column.columnDef.minSize ?? MIN_COLUMN_WIDTH
+}
+
+function followScroll(event: Event, target: Element | null | undefined): void {
+  if (!(event.target instanceof Element) || target === null || target === undefined) return
+  if (target.scrollLeft === event.target.scrollLeft) return
+  target.scrollLeft = event.target.scrollLeft
 }
 
 function readAriaSort(direction: false | SortDirection): 'ascending' | 'descending' | 'none' {
@@ -135,14 +146,11 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   const template = (): JSX.CSSProperties => ({
     'grid-template-columns': table
       .getAllLeafColumns()
-      .map((column) => (isSized(column) ? `${column.getSize()}px` : 'minmax(0, 1fr)'))
+      .map((column) => (isSized(column) ? `${column.getSize()}px` : `minmax(${readMinWidth(column)}px, 1fr)`))
       .join(' '),
   })
   const resizeTo = (column: Column<DataTableFeatures, Row>, width: number): void => {
-    const clamped = Math.min(
-      Math.max(width, column.columnDef.minSize ?? MIN_COLUMN_WIDTH),
-      column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
-    )
+    const clamped = Math.min(Math.max(width, readMinWidth(column)), column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER)
     table.setColumnSizing((sizing) => ({...sizing, [column.id]: Math.round(clamped)}))
   }
   const fixWidth = (column: Column<DataTableFeatures, Row>, handle: HTMLElement): number => {
@@ -165,6 +173,8 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
     event.preventDefault()
     resizeTo(header.column, fixWidth(header.column, event.currentTarget) + step)
   }
+  let headerGroup: HTMLDivElement | undefined
+  let bodyGroup: HTMLDivElement | undefined
   const openRow = (row: Row): void => props.onRowClick?.(row)
   const rows = () => table.getRowModel().rows
   const positions = createMemo(() => new Map(rows().map((row, index) => [row.id, index])))
@@ -194,7 +204,14 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   }
   return (
     <div role="table" aria-label={props.label} aria-rowcount={rows().length + 1} class={TABLE}>
-      <div role="rowgroup">
+      <div
+        role="rowgroup"
+        class={HEADER_GROUP}
+        ref={(element) => {
+          headerGroup = element
+        }}
+        onScroll={(event) => followScroll(event, bodyGroup?.firstElementChild)}
+      >
         <For each={table.getHeaderGroups()}>
           {(group) => (
             <div role="row" class={HEADER_ROW} style={template()}>
@@ -237,7 +254,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
                           aria-orientation="vertical"
                           aria-labelledby={`${resizeLabelId} ${labelId}`}
                           aria-valuenow={isSized(header.column) ? header.column.getSize() : undefined}
-                          aria-valuemin={header.column.columnDef.minSize ?? MIN_COLUMN_WIDTH}
+                          aria-valuemin={readMinWidth(header.column)}
                           tabIndex={0}
                           class={RESIZE_HANDLE}
                           onMouseDown={(event) => startResize(header, event)}
@@ -257,7 +274,14 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
           )}
         </For>
       </div>
-      <div role="rowgroup" class={BODY_GROUP}>
+      <div
+        role="rowgroup"
+        class={BODY_GROUP}
+        ref={(element) => {
+          bodyGroup = element
+        }}
+        on:scroll={{capture: true, handleEvent: (event) => followScroll(event, headerGroup)}}
+      >
         <VirtualList
           class={BODY}
           rows={rows()}

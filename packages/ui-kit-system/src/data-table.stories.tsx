@@ -160,5 +160,13 @@ export const Resizable: Story = {
 
     await userEvent.keyboard('{ArrowLeft}')
     await expect(canvas.getByText('Duration width 136')).toBeVisible()
+
+    await userEvent.keyboard('{ArrowRight}'.repeat(10))
+    await expect(canvas.getByText('Duration width 296')).toBeVisible()
+    await userEvent.tab({shift: true})
+    await expect(within(table).getByRole('button', {name: 'Duration'})).toHaveFocus()
+    await userEvent.tab()
+    await expect(handle).toHaveFocus()
+    await expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users2000 ms')
   },
 }
