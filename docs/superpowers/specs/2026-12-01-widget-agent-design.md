@@ -39,7 +39,8 @@ Each is a choice, not an oversight; review against ui-sdk should not flag it.
    or behind a shown `aria-modal="true"` element that is not its own (`isBehindModal`), which gives ui-sdk's behaviour
    on zag's markup.
 3. History compares a step's before and after values with `sameValue` and then `JSON.stringify`, so a list or object
-   value that is equal in content counts as unchanged.
+   value that is equal in content counts as unchanged. This is ui-sdk's own comparison (`history/history.ts:71`), not a
+   deviation; it is listed here only because earlier reviews took it for one.
 4. Input tracking (`agent/modality.ts`) is ui-sdk's module-level modality, installed once per document instead of once
    per page, so the widget's Picture-in-Picture window is tracked too. It reads each event's real target with
    `composedPath()[0]` at dispatch, because the widget lives in a shadow root. Its module state is the one approved
