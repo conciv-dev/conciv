@@ -250,7 +250,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; the agent searches the session picker and opens a session from it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -373,9 +373,26 @@ describe('the agent writes in the composer and works across sessions', () => {
     expect(await screen.findByText('Auditing')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
-    await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
-    await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
-    await userEvent.click(await screen.findByRole('option', {name: /^Unwatched/}))
+    expect(await fresh.tool('agent_act').call({steps: [{ref: 'Session options', action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(
+      await fresh
+        .tool('agent_act')
+        .call({steps: [{ref: 'Session: Audit the shelf', action: 'setQuery', args: ['Shelve the crates']}]}),
+    ).toEqual(expect.objectContaining({ok: true}))
+    expect(
+      await fresh.tool('agent_act').call({
+        steps: [
+          {ref: 'Session: Audit the shelf', action: 'setOpen', args: [true]},
+          {ref: 'Clear search', action: 'press'},
+        ],
+      }),
+    ).toEqual(expect.objectContaining({ok: true}))
+    const switched = await fresh
+      .tool('agent_act')
+      .failure({steps: [{ref: 'Search sessions', action: 'setValue', args: [[unwatched.id]]}]})
+    expect(switched.message).toContain('The conciv widget showing this session closed before it answered.')
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
     const notOwn = await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})
     expect(JSON.parse(notOwn.message)).toEqual(
