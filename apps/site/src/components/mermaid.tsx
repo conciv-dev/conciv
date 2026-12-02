@@ -25,7 +25,7 @@ function drawDiagram(chart: string, id: string, fonts: Fonts) {
     const model = parse(chart)
     const options = {...fonts, linkRel: 'noopener nofollow'}
     return {
-      wide: render(model, {...options, idPrefix: `${id}wide`}),
+      wide: render(model, {...options, idPrefix: id}),
       narrow: render(model, {...options, idPrefix: `${id}narrow`, maxWidth: 320}),
     }
   } catch {
