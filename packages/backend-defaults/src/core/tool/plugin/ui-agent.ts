@@ -20,8 +20,6 @@ import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema,
 
 const ASK_TIMEOUT = Duration.minutes(5)
 
-const OWN_CALLS = 256
-
 const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
@@ -335,7 +333,7 @@ export const Plugin = {
       })
 
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
-      Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId].slice(-OWN_CALLS)))
+      Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
     const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       Effect.gen(function* () {
