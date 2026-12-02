@@ -403,8 +403,9 @@ task are consecutive steps of the journey, not separate tests.
   - `allow` runs `Permission.Service.assert({sessionId: <the pending call's session>, action: 'agent.act', resources: [label ?? ref], metadata: {confirm}, ...})`
     inside the permission cards' settling scope (`engine/runtime/permission-cards.ts:214`), `Effect.timeout` 5
     minutes; a `confirm` step uses `fallback: 'ask'` and no `save`, and its card title is the confirm sentence
-    (`permission-cards.ts:158-177`). A default allow rule for `agent.act` ships with the engine's default permissions,
-    so unmarked steps run without a card, as ui-sdk's default.
+    (`permission-cards.ts:158-177`). No `agent.act` rule is added: the default agent's `{action: '*', resource: '*', effect: 'allow'}` already runs
+    unmarked steps without a card, as ui-sdk's default, and an explicit `agent.act` allow would stop `fallback: 'ask'`
+    from asking for a confirm step (`fallbackRules` applies only under a `*` rule).
   - `changed` puts ui-sdk's `describeEntry` wording into the tab's session with `Session.Service.synthetic`
     (`engine/runtime/plugin-sessions.ts:167`) as `{delivery: 'queue', resume: false}`, merging changes that arrive in
     one burst into one message, and skips a change whose `callId` belongs to a call from that same session.
