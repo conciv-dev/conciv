@@ -1,5 +1,5 @@
 import {describe, expect, it, test} from 'vitest'
-import {page} from 'vitest/browser'
+import {page, userEvent as browserInput} from 'vitest/browser'
 import {fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
@@ -75,8 +75,7 @@ describe('sending with the keyboard', () => {
 })
 
 describe('stopping with Escape', () => {
-  test('Escape in the composer stops a reply that is still working, does nothing while it stops, then closes the panel', async () => {
-    const user = userEvent.setup({delay: null})
+  test('Escape in the composer stops a reply that is still working, does nothing while it stops, closes an open slash list first, then closes the panel', async () => {
     const stopHeld = Promise.withResolvers<void>()
     const engine = composerEngine({
       handlers: {
@@ -94,16 +93,16 @@ describe('stopping with Escape', () => {
     await mountShell({engine})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
-    await user.type(input, 'Take your time')
+    await browserInput.type(input, 'Take your time')
     expect(input).toHaveFocus()
-    await user.keyboard('{Enter}')
+    await browserInput.keyboard('{Enter}')
     await gate.started
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
     expect(input).toHaveFocus()
-    await user.keyboard('{Escape}')
+    await browserInput.keyboard('{Escape}')
 
     expect(await screen.findByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    await user.keyboard('{Escape}')
+    await browserInput.keyboard('{Escape}')
     stopHeld.resolve()
 
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
@@ -111,7 +110,14 @@ describe('stopping with Escape', () => {
     expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
-    await user.keyboard('{Escape}')
+    await browserInput.keyboard('/')
+    expect(await screen.findByRole('option', {name: '/deploy'})).toBeVisible()
+    await browserInput.keyboard('{Escape}')
+    await expect.element(page.getByRole('option', {name: '/deploy'})).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
+
+    await browserInput.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })

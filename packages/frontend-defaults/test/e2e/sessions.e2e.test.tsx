@@ -609,12 +609,19 @@ describe('quick pane context usage', () => {
 })
 
 describe('rename a session', () => {
-  test('the user hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
+  test('the user cancels a rename with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await mountShell({engine})
 
     expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Rename session'}))
+    await expect.element(page.getByRole('textbox', {name: 'Session title'})).toHaveFocus()
+    await browserInput.keyboard('Draft{Escape}')
+    await expect.element(page.getByRole('textbox', {name: 'Session title'})).not.toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'New session, session options'})).toBeVisible()
+    expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
+
     await user.click(screen.getByRole('button', {name: 'Rename session'}))
     const titleField = await screen.findByRole('textbox', {name: 'Session title'})
     expect(titleField).toHaveValue('New session')
