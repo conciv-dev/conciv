@@ -84,7 +84,7 @@ function GeneralSettings(): JSX.Element {
               {(field) => (
                 <field.SelectField
                   label="Log level"
-                  hint="What the engine and the widget keep in the Insights tab and conciv logs."
+                  hint="What the engine and the widget record. Read it with conciv logs."
                   options={LOG_LEVELS}
                 />
               )}

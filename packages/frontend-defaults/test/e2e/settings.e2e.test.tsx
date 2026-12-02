@@ -215,7 +215,7 @@ describe('the general settings change the panel', () => {
 
     const logLevel = screen.getByRole('combobox', {name: 'Log level'})
     expect(logLevel).toHaveTextContent('Off')
-    expect(screen.getByText('What the engine and the widget keep in the Insights tab and conciv logs.')).toBeVisible()
+    expect(screen.getByText('What the engine and the widget record. Read it with conciv logs.')).toBeVisible()
     await user.click(logLevel)
     await user.click(await screen.findByRole('option', {name: 'Info'}))
     await expect
