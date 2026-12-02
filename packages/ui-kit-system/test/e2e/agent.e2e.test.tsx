@@ -26,6 +26,7 @@ import {
   Splitter,
   Tabs,
   TagsInput,
+  TextArea,
   TextField,
 } from '../../src/ui-kit-system.js'
 
@@ -637,6 +638,15 @@ describe('a kit select reports to the widget registry', () => {
       .slice(typedSources.length)
     expect(clipboardSources).toEqual(['mouse', 'mouse'])
     typing.unmount()
+
+    const noting = mountWithAgent(() => <TextArea aria-label="Notes" />)
+    expect(noting.agent.snapshot()).toEqual([
+      {ref: 'c1', component: 'textarea', label: 'Notes', value: '', actions: ['setValue', 'clear']},
+    ])
+    const noted = await noting.agent.act({steps: [{ref: 'Notes', action: 'setValue', args: ['ship it']}]})
+    expect(noted.ok).toBe(true)
+    await expect.element(page.getByRole('textbox', {name: 'Notes'})).toHaveValue('ship it')
+    noting.unmount()
 
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
