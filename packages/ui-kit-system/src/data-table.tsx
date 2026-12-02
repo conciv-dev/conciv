@@ -1,7 +1,8 @@
-import {createMemo, For, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
+  columnResizingFeature,
   columnSizingFeature,
   createTable,
   FlexRender,
@@ -12,7 +13,10 @@ import {
   sortFn_datetime,
   sortFn_text,
   tableFeatures,
+  type Column,
   type ColumnDef,
+  type ColumnSizingState,
+  type Header,
   type RowData,
   type SortDirection,
   type SortingState,
@@ -21,6 +25,7 @@ import {
 import {VirtualList} from './virtual-list.js'
 
 const FEATURES = tableFeatures({
+  columnResizingFeature,
   columnSizingFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
@@ -29,6 +34,7 @@ const FEATURES = tableFeatures({
 
 export type DataTableFeatures = typeof FEATURES
 export type DataTableColumn<Row extends RowData> = ColumnDef<DataTableFeatures, Row>
+export type DataTableColumnSizing = ColumnSizingState
 
 export type DataTableProps<Row extends RowData> = {
   rows: readonly Row[]
@@ -36,6 +42,8 @@ export type DataTableProps<Row extends RowData> = {
   label: string
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
+  columnSizing?: DataTableColumnSizing
+  onColumnSizingChange?: (sizing: DataTableColumnSizing) => void
   onRowClick?: (row: Row) => void
   dense?: boolean
   headerMenu?: (columnId: string) => JSX.Element
@@ -45,8 +53,10 @@ const ROW_SIZE = 32
 const DENSE_ROW_SIZE = 24
 const TABLE = 'flex flex-col flex-1 min-h-0 text-[0.8125rem] text-chat-text font-chat'
 const HEADER_ROW = 'grid shrink-0 border-b border-chat-line text-chat-text-2'
-const HEADER_CELL = 'flex items-center gap-1 min-w-0 px-2 py-1.5 text-left font-medium'
-const DENSE_HEADER_CELL = 'flex items-center gap-1 min-w-0 px-1.5 py-0.5 text-left font-medium'
+const HEADER_CELL = 'relative flex items-center gap-1 min-w-0 px-2 py-1.5 text-left font-medium'
+const DENSE_HEADER_CELL = 'relative flex items-center gap-1 min-w-0 px-1.5 py-0.5 text-left font-medium'
+const RESIZE_HANDLE =
+  'absolute top-0 right-0 h-full w-1 cursor-col-resize touch-none select-none outline-none trans-bg hover:bg-chat-accent focus-visible:bg-chat-accent'
 const HEADER_LABEL = 'flex-1 min-w-0 truncate'
 const SORT_BUTTON =
   'flex flex-1 items-center gap-1 min-w-0 p-0 border-0 bg-transparent text-left font-medium text-inherit cursor-pointer hover:text-chat-text-hi focus-ring'
@@ -66,9 +76,12 @@ const NAVIGATION: Record<string, (index: number, last: number) => number> = {
   End: (_index, last) => last,
 }
 const FIRST_BODY_ROW_INDEX = 2
+const RESIZE_STEP: Record<string, number> = {ArrowLeft: -16, ArrowRight: 16}
+const MIN_COLUMN_WIDTH = 48
 
 type DataTableState = {
   sorting: SortingState
+  columnSizing: DataTableColumnSizing
   active: number
   pending: number | undefined
   scrollToRow: ((index: number) => void) | undefined
@@ -82,11 +95,13 @@ function readAriaSort(direction: false | SortDirection): 'ascending' | 'descendi
 export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.Element {
   const [local, setLocal] = createStore<DataTableState>({
     sorting: [],
+    columnSizing: {},
     active: 0,
     pending: undefined,
     scrollToRow: undefined,
   })
   const sorting = (): SortingState => props.sorting ?? local.sorting
+  const columnSizing = (): DataTableColumnSizing => props.columnSizing ?? local.columnSizing
   const table = createTable({
     features: FEATURES,
     get columns() {
@@ -99,18 +114,57 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
       get sorting() {
         return sorting()
       },
+      get columnSizing() {
+        return columnSizing()
+      },
     },
+    columnResizeMode: 'onChange',
     onSortingChange: (updater: Updater<SortingState>) => {
       const next = functionalUpdate(updater, sorting())
       setLocal('sorting', next)
       props.onSortingChange?.(next)
     },
+    onColumnSizingChange: (updater: Updater<DataTableColumnSizing>) => {
+      const next = functionalUpdate(updater, columnSizing())
+      setLocal('columnSizing', next)
+      props.onColumnSizingChange?.(next)
+    },
   })
+  const isSized = (column: Column<DataTableFeatures, Row>): boolean =>
+    column.id in columnSizing() || column.columnDef.size !== undefined
   const template = (): JSX.CSSProperties => ({
-    'grid-template-columns': props.columns
-      .map((column) => (column.size === undefined ? 'minmax(0, 1fr)' : `${column.size}px`))
+    'grid-template-columns': table
+      .getAllLeafColumns()
+      .map((column) => (isSized(column) ? `${column.getSize()}px` : 'minmax(0, 1fr)'))
       .join(' '),
   })
+  const resizeTo = (column: Column<DataTableFeatures, Row>, width: number): void => {
+    const clamped = Math.min(
+      Math.max(width, column.columnDef.minSize ?? MIN_COLUMN_WIDTH),
+      column.columnDef.maxSize ?? Number.MAX_SAFE_INTEGER,
+    )
+    table.setColumnSizing((sizing) => ({...sizing, [column.id]: Math.round(clamped)}))
+  }
+  const fixWidth = (column: Column<DataTableFeatures, Row>, handle: HTMLElement): number => {
+    if (isSized(column)) return column.getSize()
+    const width = handle.parentElement?.getBoundingClientRect().width ?? column.getSize()
+    resizeTo(column, width)
+    return column.getSize()
+  }
+  const startResize = (header: Header<DataTableFeatures, Row>, event: MouseEvent | TouchEvent): void => {
+    if (!(event.currentTarget instanceof HTMLElement)) return
+    fixWidth(header.column, event.currentTarget)
+    header.getResizeHandler(event.currentTarget.ownerDocument)(event)
+  }
+  const resizeWithKeys = (
+    header: Header<DataTableFeatures, Row>,
+    event: KeyboardEvent & {currentTarget: HTMLElement},
+  ): void => {
+    const step = RESIZE_STEP[event.key]
+    if (step === undefined) return
+    event.preventDefault()
+    resizeTo(header.column, fixWidth(header.column, event.currentTarget) + step)
+  }
   const openRow = (row: Row): void => props.onRowClick?.(row)
   const rows = () => table.getRowModel().rows
   const positions = createMemo(() => new Map(rows().map((row, index) => [row.id, index])))
@@ -147,21 +201,25 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
               <For each={group.headers}>
                 {(header) => {
                   const direction = () => header.column.getIsSorted()
+                  const labelId = createUniqueId()
+                  const resizeLabelId = createUniqueId()
                   return (
                     <div
                       role="columnheader"
+                      aria-labelledby={labelId}
                       class={props.dense === true ? DENSE_HEADER_CELL : HEADER_CELL}
                       aria-sort={header.column.getCanSort() ? readAriaSort(direction()) : undefined}
                     >
                       <Show
                         when={header.column.getCanSort()}
                         fallback={
-                          <span class={HEADER_LABEL}>
+                          <span id={labelId} class={HEADER_LABEL}>
                             <FlexRender header={header} />
                           </span>
                         }
                       >
                         <button
+                          id={labelId}
                           type="button"
                           class={SORT_BUTTON}
                           onClick={(event) => header.column.getToggleSortingHandler()?.(event)}
@@ -173,6 +231,24 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
                         </button>
                       </Show>
                       {props.headerMenu?.(header.column.id)}
+                      <Show when={header.column.getCanResize()}>
+                        <div
+                          role="separator"
+                          aria-orientation="vertical"
+                          aria-labelledby={`${resizeLabelId} ${labelId}`}
+                          aria-valuenow={isSized(header.column) ? header.column.getSize() : undefined}
+                          aria-valuemin={header.column.columnDef.minSize ?? MIN_COLUMN_WIDTH}
+                          tabIndex={0}
+                          class={RESIZE_HANDLE}
+                          onMouseDown={(event) => startResize(header, event)}
+                          onTouchStart={(event) => startResize(header, event)}
+                          onKeyDown={(event) => resizeWithKeys(header, event)}
+                        >
+                          <span id={resizeLabelId} hidden>
+                            Resize
+                          </span>
+                        </div>
+                      </Show>
                     </div>
                   )
                 }}

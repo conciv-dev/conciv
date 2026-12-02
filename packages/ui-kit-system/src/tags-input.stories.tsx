@@ -111,6 +111,7 @@ function CelSearch() {
           delimiter={null}
           suggestions={suggestTerms(state.text)}
           suggestionsNote={readSuggestionsNote(state.text)}
+          suggestionsEmpty="No matches in this range"
           onSuggestionSelect={(text) => setState('text', text)}
           placeholder='level == "error"'
         />
@@ -140,10 +141,30 @@ export const Cel: Story = {
     await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
     await expect(page.getByText('Values of plugin in range')).toBeVisible()
     await expect(page.queryByRole('option', {name: /"tanstack"/})).toBeNull()
+    await userEvent.type(search, 'x')
+    await expect(await page.findByText('No matches in this range')).toBeVisible()
+    await userEvent.keyboard('{Backspace}')
+    await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(search).toHaveValue('plugin == "test-runner"'))
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner"')).toBeVisible()
     await expect(search).toHaveFocus()
+  },
+}
+
+export const LoadingSuggestions: Story = {
+  render: () => (
+    <div class={STACK}>
+      <FieldShell label="Search">
+        <TagsInput value={[]} suggestions={[]} suggestionsLoading suggestionsEmpty="No matches in this range" />
+      </FieldShell>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.type(within(canvasElement).getByRole('combobox', {name: 'Search'}), 'le')
+    await expect(await page.findByRole('progressbar', {name: 'Loading suggestions'})).toBeVisible()
+    await expect(page.queryByText('No matches in this range')).toBeNull()
   },
 }

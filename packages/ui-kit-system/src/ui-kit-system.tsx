@@ -7,7 +7,13 @@ export {Combobox} from './combobox.js'
 export {Select, createListCollection} from './select.js'
 export {Dialog} from './dialog.js'
 export {Drawer} from './drawer.js'
-export {DataTable, type DataTableColumn, type DataTableFeatures, type DataTableProps} from './data-table.js'
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableColumnSizing,
+  type DataTableFeatures,
+  type DataTableProps,
+} from './data-table.js'
 export {activeElementIn, isDocument, isShadowRoot} from './realm.js'
 export {PinInput, type PinInputControls, type PinInputProps} from './pin-input.js'
 export {ZoomableImage} from './zoomable-image.js'
@@ -64,6 +70,7 @@ export {Toast, ToastGroup, createToaster, type ToasterInstance} from './toast.js
 export {Avatar} from './avatar.js'
 export {Callout, type CalloutTone} from './callout.js'
 export {RelativeTime} from './relative-time.js'
+export {DateTime, type DateTimeProps} from './date-time.js'
 export {ByteSize} from './byte-size.js'
 export {Tabs, TabsPrimitive} from './tabs.js'
 export {Switch} from './switch.js'

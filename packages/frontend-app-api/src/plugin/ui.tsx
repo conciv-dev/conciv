@@ -26,12 +26,14 @@ import {isPlainObject} from 'es-toolkit'
 import {
   Avatar,
   Button,
+  ByteSize,
   Callout,
   ClipboardCopyButton,
   Collapsible,
   Combobox,
   createListCollection,
   DataTable,
+  DateTime,
   Dialog,
   Drawer,
   Format,
@@ -557,10 +559,12 @@ export const ui = OpaqueUi.createInstance('v1', {
   },
   HoverCard,
   VirtualJsonTree,
+  ByteSize,
   Format: {
     Number: Format.Number,
     RelativeTime: Format.RelativeTime,
     Time: Format.Time,
+    DateTime,
   },
 })
 
