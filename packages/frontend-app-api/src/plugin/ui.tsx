@@ -39,6 +39,7 @@ import {
   Menu,
   Popover,
   RelativeTime,
+  SegmentGroup,
   Select,
   StatusDot,
   Switch,
@@ -513,6 +514,15 @@ export const ui = OpaqueUi.createInstance('v1', {
     CloseTrigger: Drawer.CloseTrigger,
   },
   DataTable,
+  SegmentGroup: {
+    Root: SegmentGroup.Root,
+    Label: SegmentGroup.Label,
+    Indicator: SegmentGroup.Indicator,
+    Item: SegmentGroup.Item,
+    ItemText: SegmentGroup.ItemText,
+    ItemControl: SegmentGroup.ItemControl,
+    ItemHiddenInput: SegmentGroup.ItemHiddenInput,
+  },
 })
 
 function treeable(value: unknown): object | undefined {

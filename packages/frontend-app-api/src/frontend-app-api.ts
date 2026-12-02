@@ -1,7 +1,7 @@
 import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
-import type {DataTableColumn, DataTableProps, Drawer} from '@conciv/ui-kit-system'
+import type {DataTableColumn, DataTableProps, Drawer, SegmentGroup} from '@conciv/ui-kit-system'
 import {
   Registry,
   type IconName,
@@ -77,6 +77,24 @@ export interface InternalDrawer {
   CloseTrigger(props: InternalDrawerCloseTriggerProps): JSX.Element
 }
 
+export type InternalSegmentGroupRootProps = ComponentProps<typeof SegmentGroup.Root>
+export type InternalSegmentGroupLabelProps = ComponentProps<typeof SegmentGroup.Label>
+export type InternalSegmentGroupIndicatorProps = ComponentProps<typeof SegmentGroup.Indicator>
+export type InternalSegmentGroupItemProps = ComponentProps<typeof SegmentGroup.Item>
+export type InternalSegmentGroupItemTextProps = ComponentProps<typeof SegmentGroup.ItemText>
+export type InternalSegmentGroupItemControlProps = ComponentProps<typeof SegmentGroup.ItemControl>
+export type InternalSegmentGroupItemHiddenInputProps = ComponentProps<typeof SegmentGroup.ItemHiddenInput>
+
+export interface InternalSegmentGroup {
+  Root(props: InternalSegmentGroupRootProps): JSX.Element
+  Label(props: InternalSegmentGroupLabelProps): JSX.Element
+  Indicator(props: InternalSegmentGroupIndicatorProps): JSX.Element
+  Item(props: InternalSegmentGroupItemProps): JSX.Element
+  ItemText(props: InternalSegmentGroupItemTextProps): JSX.Element
+  ItemControl(props: InternalSegmentGroupItemControlProps): JSX.Element
+  ItemHiddenInput(props: InternalSegmentGroupItemHiddenInputProps): JSX.Element
+}
+
 export type InternalDataTableColumn<Row extends object> = DataTableColumn<Row>
 
 export type InternalDataTableProps<Row extends object> = DataTableProps<Row>
@@ -109,6 +127,7 @@ interface InternalUiMembers {
   Collapsible(props: InternalCollapsibleProps): JSX.Element
   readonly Drawer: InternalDrawer
   DataTable<Row extends object>(props: InternalDataTableProps<Row>): JSX.Element
+  readonly SegmentGroup: InternalSegmentGroup
 }
 
 type OpaqueUiShape = {
