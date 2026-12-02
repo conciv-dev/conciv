@@ -255,7 +255,12 @@ describe('opening the chat at a message or tool call', () => {
   function targetEngine() {
     return shellEngine(
       createFakeEngine({
-        sessions: [seededSessionWithCalls(Array.from({length: 150}, (_, offset) => offset + 1))],
+        sessions: [
+          seededSessionWithCalls(
+            Array.from({length: 150}, (_, offset) => offset + 1),
+            150,
+          ),
+        ],
         handlers: {
           sessions: {resolve: ({id}) => ({sessionId: SessionId.parse(id === 'past-seeded' ? 'ses_seeded' : id)})},
         },
@@ -267,12 +272,29 @@ describe('opening the chat at a message or tool call', () => {
     {via: 'its session id', address: '/panel/ses_seeded/at/seeded-question-12?open=true'},
     {via: 'an old session id that resolves to it', address: '/panel/past-seeded/at/seeded-question-12?open=true'},
   ])(
-    'a link through $via to an early message of a long session pages back to that message and marks it, a link to a tool call opens and marks that card, and leaving the link clears the mark',
+    'a link to the tall last turn of a long session keeps that turn in view once its rows settle with the replies above it drawn, a link through $via to an early message pages back to that message and marks it, a link to a tool call opens and marks that card, and leaving the link clears the mark',
     async ({address}) => {
       await page.viewport(1280, 500)
-      const history = createMemoryHistory({initialEntries: [address]})
+      const history = createMemoryHistory({
+        initialEntries: ['/panel/ses_seeded/at/seeded-answer-150/seeded-call-150?open=true'],
+      })
       await mountShell({engine: targetEngine(), history})
 
+      const lastReply = page.getByRole('article', {name: 'Reply to: seeded exchange 150'})
+      await expect.element(lastReply).toHaveAttribute('aria-current', 'location')
+      await expect.element(lastReply.getByText(/note 40 for exchange 150/)).toBeInTheDocument()
+      const closingLine = lastReply.getByText('closing line of exchange 150')
+      await expect.element(closingLine).toBeInTheDocument()
+      await expect.element(closingLine).not.toBeInViewport()
+      const landedCall = lastReply
+        .getByRole('listitem')
+        .filter({has: page.getByRole('button', {name: /Called read_notes/})})
+      await expect.element(landedCall).toHaveAttribute('aria-current', 'location')
+      await expect.element(landedCall).toBeInViewport()
+      const replyAbove = page.getByRole('article', {name: 'Reply to: seeded exchange 149'})
+      await expect.element(replyAbove.getByText('seeded answer 149')).toBeInTheDocument()
+
+      history.push(address)
       const asked = page.getByRole('article', {name: 'You: seeded exchange 12'})
       await expect.element(asked).toBeInViewport()
       await expect.element(asked).toHaveAttribute('aria-current', 'location')

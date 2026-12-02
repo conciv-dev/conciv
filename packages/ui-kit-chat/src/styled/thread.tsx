@@ -78,9 +78,8 @@ import {
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 import {primeHighlightWorkerPool} from '@conciv/solid-diffs'
-import {HighlightedText, Markdown, preloadMarkdownRenderer, warmHighlighter} from './markdown.js'
-import {PlainTextFallbackContext} from './markdown-context.js'
-import {preloadCodeViews} from '../tools/styled/code-block.js'
+import {HighlightedText, Markdown, ThreadRendererProvider, warmHighlighter} from './markdown.js'
+import {ThreadCodeViewsProvider} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
 import {Trace, type TraceBranch, type TraceItem} from './trace/trace.js'
@@ -627,14 +626,14 @@ function warmHighlightBackends(): void {
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {
-  preloadMarkdownRenderer()
-  preloadCodeViews()
   onMount(warmHighlightBackends)
   return (
     <ThreadPrimitive.Root
       class={`flex flex-col h-full min-h-0 [color:var(--chat-text)] [font-family:var(--chat-font)] ${props.class ?? ''}`}
     >
-      <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
+      <ThreadRendererProvider>
+        <ThreadCodeViewsProvider>{props.children}</ThreadCodeViewsProvider>
+      </ThreadRendererProvider>
     </ThreadPrimitive.Root>
   )
 }

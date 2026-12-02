@@ -4,6 +4,7 @@ import {
   createMemo,
   createSignal,
   For,
+  on,
   onCleanup,
   onMount,
   Show,
@@ -12,7 +13,7 @@ import {
   type JSX,
   splitProps,
 } from 'solid-js'
-import {useQuery, type ChatSession, useMutationState, useIsFetching} from '@conciv/client'
+import {useQuery, useQueryClient, type ChatSession, useMutationState, useIsFetching} from '@conciv/client'
 import {z} from 'zod'
 import {useParams, useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
@@ -783,10 +784,17 @@ function ConversationLoading(props: {reopened: boolean; sessionId: string}): JSX
 function useToolCatalog(): ToolCatalogView {
   const appData = useAppData()
   const connected = useConnected()
+  const queryClient = useQueryClient()
   const registryCatalog = useQuery(() => ({...appData.utils.registry.catalog.queryOptions(), enabled: connected()}))
+  const signatures = createMemo(
+    on(
+      () => registryCatalog.dataUpdatedAt,
+      () => queryClient.getQueryData(appData.utils.registry.catalog.queryKey()),
+    ),
+  )
   return {
-    loaded: () => registryCatalog.data !== undefined,
-    meta: (name) => registryCatalog.data?.find((signature) => signature.name === name),
+    loaded: () => signatures() !== undefined,
+    meta: (name) => signatures()?.find((signature) => signature.name === name),
   }
 }
 

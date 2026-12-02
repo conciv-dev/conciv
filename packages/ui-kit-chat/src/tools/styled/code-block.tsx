@@ -1,5 +1,15 @@
-import {createContext, lazy, Show, splitProps, Suspense, useContext, type JSX} from 'solid-js'
-import {PlainTextFallbackContext} from '../../styled/markdown-context.js'
+import {
+  createContext,
+  createResource,
+  Show,
+  splitProps,
+  Suspense,
+  useContext,
+  type ComponentProps,
+  type JSX,
+  type ParentProps,
+  type Resource,
+} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
@@ -20,19 +30,41 @@ function loadCodeDiffView() {
   return import('./code-diff-view.js')
 }
 
-const CodeView = lazy(() => loadCodeDiffView().then((view) => ({default: view.CodeView})))
+type CodeViewsModule = Awaited<ReturnType<typeof loadCodeDiffView>>
 
-const FileDiffView = lazy(() => loadCodeDiffView().then((view) => ({default: view.FileDiffView})))
+const ThreadCodeViewsContext = createContext<Resource<CodeViewsModule>>()
 
-export function preloadCodeViews(): void {
-  void CodeView.preload()
-  void FileDiffView.preload()
+export function ThreadCodeViewsProvider(props: ParentProps): JSX.Element {
+  const [views] = createResource(loadCodeDiffView)
+  return <ThreadCodeViewsContext.Provider value={views}>{props.children}</ThreadCodeViewsContext.Provider>
+}
+
+function useCodeViews(): Resource<CodeViewsModule> {
+  return useContext(ThreadCodeViewsContext) ?? createResource(loadCodeDiffView)[0]
+}
+
+function CodeView(props: ComponentProps<CodeViewsModule['CodeView']>): JSX.Element {
+  const views = useCodeViews()
+  return (
+    <Show when={views()} keyed>
+      {(module) => <module.CodeView {...props} />}
+    </Show>
+  )
+}
+
+function FileDiffView(props: ComponentProps<CodeViewsModule['FileDiffView']>): JSX.Element {
+  const views = useCodeViews()
+  return (
+    <Show when={views()} keyed>
+      {(module) => <module.FileDiffView {...props} />}
+    </Show>
+  )
 }
 
 function PlainCode(props: {class: string; text: string}): JSX.Element {
-  const plainText = useContext(PlainTextFallbackContext)
+  const threadViews = useContext(ThreadCodeViewsContext)
   return (
-    <Show when={plainText}>
+    <Show when={!threadViews}>
       <pre class={`${props.class} whitespace-pre-wrap`}>{props.text}</pre>
     </Show>
   )
