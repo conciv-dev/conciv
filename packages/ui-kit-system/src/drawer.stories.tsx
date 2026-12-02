@@ -1,5 +1,6 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {For} from 'solid-js'
+import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Button} from './button.js'
 import {Drawer} from './drawer.js'
 
@@ -43,4 +44,18 @@ function RequestDetails() {
 
 export const Bottom: Story = {
   render: () => <RequestDetails />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const trigger = canvas.getByRole('button', {name: 'Show request details'})
+
+    await userEvent.click(trigger)
+    const drawer = await page.findByRole('dialog', {name: 'Request details'})
+    await expect(drawer).toBeVisible()
+    await expect(within(drawer).getByRole('button', {name: 'Close'})).toBeVisible()
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(page.queryByRole('dialog', {name: 'Request details'})).toBeNull())
+    await expect(trigger).toHaveFocus()
+  },
 }
