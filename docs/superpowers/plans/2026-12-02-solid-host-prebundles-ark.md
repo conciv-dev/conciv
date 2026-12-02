@@ -20,6 +20,18 @@ Why it happens (verified in `vite-plugin-solid@2.11.14`, `dist/esm/index.mjs:64-
 - **It drops `@ark-ui/solid` from `SOLID_SINGLETONS` without a word**, although the singleton list is what keeps one Ark copy (two copies split the Solid/Ark context, and popovers render at 0,0; see the mount-externals build test).
 - **It adds `vitefu` as a dependency** of `@conciv/unplugin` without approval.
 
+## Correction (2026-12-02, from the implementing agent's measurements)
+
+The cause is not vitefu's `exclude` on our hosts. On `e2e/vite-solid`, the resolved client `optimizeDeps.exclude` is only `['@conciv/app']`, and `@ark-ui/solid` is already dropped from `SOLID_SINGLETONS` there, because it does not resolve from the host root under pnpm.
+
+The real cause is in Vite (`vite@8.3.5`):
+- Under the `solid` condition, Ark and lucide resolve to `.jsx` entries. `OPTIMIZABLE_ENTRY_RE = /\.[cm]?[jt]s$/` makes the scanner skip them, so they are never pre-bundled.
+- Zag is then served raw, because Vite does not discover imports made from raw `node_modules` files.
+
+Adding only `optimizeDeps.extensions: ['.jsx']` and `unplugin-solid/rolldown` brings `e2e/vite-solid` from about 1026 requests to about 590, the React host's level, with 0 raw zag, Ark or lucide files.
+
+So: **step 2 is the fix, and step 3 is dropped.** Step 4 stands: `@ark-ui/solid` stays a singleton on hosts that declare it, where it stays raw unless one-instance is proven. Upstream (step 1) has no fix: nothing in `vite-plugin-solid` 2.11.15–2.11.17, and the 3.x line targets Solid 2.
+
 ## The plan
 
 1. **Upstream first** (standing rule: search upstream before patching):
