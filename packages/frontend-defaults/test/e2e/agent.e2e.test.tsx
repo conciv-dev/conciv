@@ -148,7 +148,7 @@ describe('an agent drives the widget through the engine', () => {
     const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
     const sessionOptions = async () =>
       listed
-        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .parse(await elsewhere.tool('agent_snapshot').call({}))
         .find(
           (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
         )
@@ -158,11 +158,12 @@ describe('an agent drives the widget through the engine', () => {
       TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return [{shelf: 'Second shelf'}]"}),
       TestLLM.text('Shelf found'),
     )
-    await engine.session.send('Find the shelf')
+    await elsewhere.send('Find the shelf')
     expect(await screen.findByText('Shelf found')).toBeVisible()
     expect(await sessionOptions()).toEqual(before)
     const person = personInput.setup()
-    await person.click(page.getByRole('button', {name: 'Rename session'}).last().element())
+    await person.click(page.getByRole('textbox', {name: 'Message the conciv agent'}).first().element())
+    await person.click(page.getByRole('button', {name: 'Rename session'}).first().element())
     const titleField = await screen.findByRole('textbox', {name: 'Session title'})
     await person.clear(titleField)
     await person.type(titleField, 'Shelf audit{Enter}')
@@ -178,7 +179,7 @@ describe('an agent drives the widget through the engine', () => {
       component: 'button',
       label: 'Session options',
     })
-    expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
+    expect(await elsewhere.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
