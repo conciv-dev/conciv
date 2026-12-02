@@ -53,7 +53,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
   }
   return (
     <Show when={permission.pending() || decision() !== undefined}>
-      <li class={REQUEST_ITEM}>
+      <li class={REQUEST_ITEM} data-agent-hidden="">
         <div class={`flex min-w-0 items-start ${TRACE_INDENT}`}>
           <div
             ref={bindKeys}

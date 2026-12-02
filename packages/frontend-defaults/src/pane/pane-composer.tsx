@@ -24,7 +24,7 @@ import {
 import {lockedMessage} from '../shell/engine-lock-messages.js'
 import {useReportFailure} from '../shell/notice-context.js'
 
-export type PaneComposerProps = {
+type PaneComposerProps = {
   draftStorage: WebStorage
   draftWriter?: ComposerDraftWriter
   draftKey: string
@@ -86,6 +86,7 @@ function ComposerSendControl(): JSX.Element {
           class={`${TRAILING_BTN} ${idle() ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
           disabled={blocked()}
           aria-label={sendLabel()}
+          data-agent-confirm="Sends this message as you"
         >
           Send
           <span class={TRAILING_HINT} aria-hidden="true">
