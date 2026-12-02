@@ -15,7 +15,7 @@ function sameAttributes(previous: Record<string, string>, next: Record<string, s
 }
 
 function useEditorAgent({props}: {props: EditorAgentProps}) {
-  const service = useMachine({machine: editor, props})
+  const service = useMachine({machine: editor, props, agent: {actions: ['setValue', 'clear', 'submit']}})
   const api = createMemo(() => editor.connect(service))
   const rootProps = createMemo(() => api().getRootProps(), undefined, {equals: sameAttributes})
   return {api, rootProps}
