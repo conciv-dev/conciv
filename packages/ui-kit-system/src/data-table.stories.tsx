@@ -2,7 +2,10 @@ import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
+import Ellipsis from 'lucide-solid/icons/ellipsis'
+import {Button} from './button.js'
 import {DataTable, type DataTableColumn} from './data-table.js'
+import {Menu} from './menu.js'
 
 const meta: Meta = {title: 'ui-kit-system/DataTable'}
 export default meta
@@ -75,5 +78,51 @@ export const Dense: Story = {
   play: async ({canvasElement}) => {
     const table = within(canvasElement).getByRole('table', {name: 'Requests'})
     await expect(within(table).getByRole('columnheader', {name: 'Duration'})).toBeVisible()
+  },
+}
+
+function RemovableColumns() {
+  const [state, setState] = createStore({columns: COLUMNS})
+  const removeColumn = (columnId: string): void =>
+    setState(
+      'columns',
+      state.columns.filter((column) => !('accessorKey' in column) || column.accessorKey !== columnId),
+    )
+  return (
+    <div class="flex flex-col h-90 w-150">
+      <DataTable
+        label="Requests"
+        rows={REQUESTS}
+        columns={state.columns}
+        headerMenu={(columnId) => (
+          <Menu.Root onSelect={() => removeColumn(columnId)}>
+            <Menu.Trigger
+              asChild={(triggerProps) => (
+                <Button {...triggerProps()} variant="ghost" size="icon-xs" aria-label={`${columnId} column menu`}>
+                  <Ellipsis size={14} />
+                </Button>
+              )}
+            />
+            <Menu.Positioner>
+              <Menu.Content>
+                <Menu.Item value="remove">Remove column</Menu.Item>
+              </Menu.Content>
+            </Menu.Positioner>
+          </Menu.Root>
+        )}
+      />
+    </div>
+  )
+}
+
+export const HeaderMenu: Story = {
+  render: () => <RemovableColumns />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const table = canvas.getByRole('table', {name: 'Requests'})
+    await userEvent.click(within(table).getByRole('button', {name: 'status column menu'}))
+    await userEvent.click(await canvas.findByRole('menuitem', {name: 'Remove column'}))
+    await waitFor(() => expect(within(table).queryByRole('button', {name: 'Status'})).not.toBeInTheDocument())
+    await expect(within(table).getByRole('button', {name: 'Duration'})).toBeVisible()
   },
 }
