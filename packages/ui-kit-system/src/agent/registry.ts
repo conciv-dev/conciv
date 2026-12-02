@@ -30,7 +30,7 @@ const fieldOf = (el: Element) => composedClosest(el, fieldRoot)
 
 const setterOf = (key: string) => `set${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
-const closedPopup = '[data-scope][data-part="content"][hidden]'
+const closedPopup = '[data-scope]:not([data-scope="tabs"], [data-scope="collapsible"])[data-part="content"][hidden]'
 
 function bound(instance: AgentInstance) {
   return inDocumentOrder(instance.parts().filter((part) => part.el.isConnected))
