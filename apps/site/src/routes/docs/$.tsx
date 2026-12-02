@@ -9,7 +9,7 @@ import {source} from '@/lib/source'
 import {slugsToMarkdownPath} from '@/lib/docs-paths'
 import {gitConfig} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
-import {baseOptions} from '@/lib/layout.shared'
+import {baseOptions, readDocsSection} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
 import {ThemeToggle} from '@/components/landing/theme-toggle'
 import {DocsPageActions} from '@/components/docs-page-actions'
@@ -97,7 +97,8 @@ const clientLoader = browserCollections.docs.createClientLoader({
 
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
-  const base = baseOptions()
+  const {_splat = ''} = Route.useParams()
+  const base = baseOptions(readDocsSection(_splat))
   return (
     <DocsLayout
       {...base}

@@ -1,4 +1,4 @@
-import type {BaseLayoutProps} from 'fumadocs-ui/layouts/shared'
+import type {BaseLayoutProps, LinkItemType} from 'fumadocs-ui/layouts/shared'
 import {ConcivLockup} from '@internal/brand-react'
 import {GitHubStarLink} from '@/components/landing/github-star-link'
 import {SoundToggle} from '@/components/landing/sound-toggle'
@@ -12,16 +12,24 @@ const themeSwitchClass = [
   'dark:[&>svg:last-child]:text-fd-accent-foreground',
 ].join(' ')
 
-export function baseOptions(): BaseLayoutProps {
+const sections = [
+  {text: 'Plugins', slug: 'plugins'},
+  {text: 'Comparison', slug: 'comparison'},
+]
+
+export function readDocsSection(splat: string) {
+  return sections.find((section) => section.slug === splat.split('/')[0])?.slug
+}
+
+export function baseOptions(section?: string): BaseLayoutProps {
   return {
     nav: {
       title: <ConcivLockup interactive className="h-6 w-auto" />,
     },
     themeSwitch: {className: themeSwitchClass},
     links: [
-      {text: 'Docs', url: '/docs', active: 'url'},
-      {text: 'Plugins', url: '/docs/plugins', active: 'nested-url'},
-      {text: 'Comparison', url: '/docs/comparison', active: 'nested-url'},
+      {text: 'Docs', url: '/docs', active: section === undefined ? 'nested-url' : 'none'},
+      ...sections.map((item): LinkItemType => ({text: item.text, url: `/docs/${item.slug}`, active: 'nested-url'})),
       {text: 'Changelog', url: `${repoUrl}/releases`, external: true},
       {
         type: 'menu',
