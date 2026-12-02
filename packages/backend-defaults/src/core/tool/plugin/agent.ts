@@ -66,6 +66,8 @@ type Notes = {readonly changes: readonly Kept<ObservedChange>[]; readonly stoppe
 
 const noNotes: Notes = {changes: [], stopped: []}
 
+const callerKey = ({sessionId, origin}: {sessionId: SessionId; origin: Tool.Origin}) => `${origin} ${sessionId}`
+
 const isFields = (input: unknown): input is object => typeof input === 'object' && input !== null
 
 const toolFailure = (message: string) => Effect.fail(Tool.makeError({message}))
@@ -154,7 +156,7 @@ export const Plugin = {
   id: 'conciv.tool.agent',
   effect: Effect.fn('AgentTools.Plugin')(function* (ctx: Context) {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
-    const ownCalls = yield* Ref.make<ReadonlyMap<SessionId, readonly string[]>>(new Map())
+    const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
     const tabs = yield* Ref.make<ReadonlyMap<string, SessionId>>(new Map())
 
@@ -285,7 +287,9 @@ export const Plugin = {
           Effect.gen(function* () {
             const sessionId = yield* sessionForTab(tabId)
             if (Option.isNone(sessionId)) return
-            const own = callId !== undefined && (yield* Ref.get(ownCalls)).get(sessionId.value)?.includes(callId)
+            const own =
+              callId !== undefined &&
+              (yield* Ref.get(ownCalls)).get(callerKey({sessionId: sessionId.value, origin: 'chat'}))?.includes(callId)
             if (own) return
             yield* updateNotes({
               sessionId: sessionId.value,
@@ -330,10 +334,8 @@ export const Plugin = {
         yield* keepStopped(call)
       })
 
-    const remember = ({sessionId, callId}: {sessionId: SessionId; callId: string}) =>
-      Ref.update(ownCalls, (all) =>
-        new Map(all).set(sessionId, [...(all.get(sessionId) ?? []), callId].slice(-OWN_CALLS)),
-      )
+    const remember = ({caller, callId}: {caller: string; callId: string}) =>
+      Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId].slice(-OWN_CALLS)))
 
     const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       Effect.gen(function* () {
@@ -405,8 +407,9 @@ export const Plugin = {
         const invalid = tool === 'act' ? malformed(input) : undefined
         if (invalid !== undefined)
           return yield* catalogFailure(toolErrors.ACT_MALFORMED({explanation: invalid.message}))
-        if (tool !== 'snapshot') yield* remember({sessionId: context.sessionId, callId: context.id})
-        const own = (yield* Ref.get(ownCalls)).get(context.sessionId) ?? []
+        const caller = callerKey(context)
+        if (tool !== 'snapshot') yield* remember({caller, callId: context.id})
+        const own = (yield* Ref.get(ownCalls)).get(caller) ?? []
         const request = yield* readRequest({name: tool, input, callId: context.id, own})
         return yield* run({tool, request, context})
       })
@@ -460,7 +463,7 @@ export const Plugin = {
           Effect.andThen(Ref.get(calls)),
           Effect.flatMap((pending) =>
             Effect.forEach(
-              pending.filter((entry) => entry.tabId === event.data.tabId),
+              pending.filter((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID),
               (entry) =>
                 Deferred.succeed(entry.gone, undefined).pipe(
                   Effect.andThen(Deferred.isDone(entry.stopped)),
@@ -472,6 +475,19 @@ export const Plugin = {
         )
       }),
       Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following browser tabs', cause)),
+      Effect.forkScoped({startImmediately: true}),
+    )
+
+    const forget = (sessionId: SessionId) =>
+      Effect.all([
+        Ref.update(notes, (all) => new Map([...all].filter(([key]) => key !== sessionId))),
+        Ref.update(ownCalls, (all) => new Map([...all].filter(([key]) => !key.endsWith(` ${sessionId}`)))),
+        Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
+      ])
+
+    yield* ctx.event.subscribe({types: ['session.deleted']}).pipe(
+      Stream.runForEach((event) => forget(event.data.sessionID)),
+      Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following deleted sessions', cause)),
       Effect.forkScoped({startImmediately: true}),
     )
 

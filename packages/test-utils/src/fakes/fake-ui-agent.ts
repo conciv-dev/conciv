@@ -8,7 +8,7 @@ export function createUiAgent() {
     },
     allow: (input) => {
       UiAgent.methods.allow.input.parse(input)
-      return true
+      return {answer: 'yes'}
     },
     changed: (input) => {
       UiAgent.methods.changed.input.parse(input)

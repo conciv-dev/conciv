@@ -15,9 +15,10 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import {createEventBusClient, PANEL_PLUGIN_ID, type PanelCommandEventMap} from '@conciv/types/event-bus'
 
 describe('moving around settings', () => {
-  test('settings open on General, then on the last section the user left', async () => {
+  test('settings open on General, then on the last section the user left, also when an agent opens them', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
+    const engine = shellEngine()
+    await mountShell({engine})
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
@@ -31,6 +32,18 @@ describe('moving around settings', () => {
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('link', {name: 'Settings'}))
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+
+    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    const client = createORPCClient<EngineClient>(engine.connect().link)
+    const [sessionId] = await client.tabs.sessions()
+    const [tab] = sessionId === undefined ? [] : (await client.tabs.list({sessionId})).tabs
+    engine.emit('rpc.conciv.ui-agent.call', {
+      requestId: 'agent-opens-settings',
+      tabId: tab?.id,
+      request: {type: 'act', steps: [{ref: 'Settings', action: 'press', args: []}], callId: 'agent-call'},
+    })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
   })
 })
