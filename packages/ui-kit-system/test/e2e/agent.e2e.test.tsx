@@ -16,6 +16,7 @@ import {
   AnchoredListbox,
   createListCollection,
   EnvironmentProvider,
+  HoverCard,
   PasswordInput,
   Popover,
   Select,
@@ -437,7 +438,8 @@ describe('a kit select reports to the widget registry', () => {
     await userEvent.type(page.getByLabelText('Token'), 'hunter2')
     await userEvent.click(page.getByRole('button', {name: /show/i}))
     await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2')
-    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveFocus()
+    await userEvent.keyboard('!')
+    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2!')
     secretField.unmount()
 
     const opened: string[] = []
@@ -458,6 +460,23 @@ describe('a kit select reports to the widget registry', () => {
     expect(opened).toEqual(['trigger'])
     await expect.element(page.getByRole('dialog', {name: 'Assistant'})).toBeVisible()
     popup.unmount()
+
+    const card = mountWithAgent(() => (
+      <HoverCard trigger="Ada" label="Ada's card">
+        Ada Lovelace
+      </HoverCard>
+    ))
+    const ada = card.agent.snapshot().find((entry) => entry.component === 'hover-card')
+    const shown = await card.agent.act(
+      {steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: [true]}]},
+      {callId: 'call-card'},
+    )
+    expect(shown.ok).toBe(true)
+    await expect.element(page.getByRole('group', {name: "Ada's card"})).toBeVisible()
+    expect(card.heard).toContainEqual(
+      expect.objectContaining({key: 'open', value: true, source: 'agent', callId: 'call-card'}),
+    )
+    card.unmount()
 
     const split = mountWithAgent(() => (
       <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>

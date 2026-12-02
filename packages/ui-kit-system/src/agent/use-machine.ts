@@ -401,14 +401,14 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       return body()
     }
     const {callId} = details
-    const run =
+    const wrapped =
       details.source === 'agent'
         ? [...context.registry.read().entries.values()].reduce((inner, entry) => {
             const instance = entry.instance.deref()
             return instance ? () => instance.within({callId, run: inner}) : inner
           }, body)
         : body
-    return context.modality.withSource(details.source, run)
+    return context.modality.withSource(details.source, wrapped)
   }
 
   function callApp({
@@ -487,8 +487,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  function requested(key: PropKey<Schema>, zagDetails: ZagDetails) {
-    const {details, event} = readCause()
+  function requested(
+    key: PropKey<Schema>,
+    zagDetails: ZagDetails,
+    {details, event}: {details: HeldDetails; event: Event | undefined} = readCause(),
+  ) {
     lastChange.set(key, zagDetails)
     const controlled = untrack(controlledKeys).includes(key)
     dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, event, details, controlled})
@@ -571,6 +574,10 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
 
+  const openKey = keys.find((key) => key === 'open')
+
+  const opensAtOnce = (type: unknown) => name === 'hover-card' && type === 'OPEN'
+
   function stampedService(stamp: () => AgentCall | undefined): RecordingService<Schema> {
     return {
       getStatus: service.getStatus,
@@ -578,6 +585,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       context: service.context,
       send: (event) => {
         const agentCall = stamp()
+        if (agentCall?.reason === 'imperative' && openKey !== undefined && opensAtOnce(event.type)) {
+          const details = toHeldDetails({reason: 'imperative', source: 'agent', callId: agentCall.callId})
+          requested(openKey, {open: true}, {details, event: undefined})
+          return
+        }
         const domEvent = handling.event
         service.send({...event, ...(agentCall ? {agentCall} : {}), ...(domEvent ? {domEvent} : {})})
       },
