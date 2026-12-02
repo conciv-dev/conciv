@@ -535,8 +535,8 @@ catalogs:
       specifier: ^8.0.1
       version: 8.0.1
     pele:
-      specifier: ^1.8.0
-      version: 1.8.0
+      specifier: ^1.13.0
+      version: 1.13.0
     picomatch:
       specifier: 4.0.7
       version: 4.0.7
@@ -1021,7 +1021,7 @@ importers:
         version: 0.3.2
       pele:
         specifier: 'catalog:'
-        version: 1.8.0
+        version: 1.13.0
       radix-ui:
         specifier: ^1.8.1
         version: 1.8.1(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -5617,7 +5617,7 @@ importers:
         version: 1.66.0(solid-js@1.9.17)
       pele:
         specifier: 'catalog:'
-        version: 1.8.0
+        version: 1.13.0
       shiki:
         specifier: 'catalog:'
         version: 4.6.0
@@ -18997,6 +18997,10 @@ packages:
   pathval@2.0.1:
     resolution: {integrity: sha512-//nshmD55c46FuFw26xV/xFAaB5HF9Xdap7HJBBnrKdAd6/GxDBaNA1870O79+9ueg61cZLSVc+OaFlfmObYVQ==}
     engines: {node: '>= 14.16'}
+
+  pele@1.13.0:
+    resolution: {integrity: sha512-Ie8UKY9x00MsuR3jO6AzUwzK2Z6MIV3Tf4EDdITiuk8Uaz8K7g0R082WqsqNaSU8DdgkrRvZThzhit83mi/uiw==}
+    engines: {node: '>=20'}
 
   pele@1.8.0:
     resolution: {integrity: sha512-AYmHttE70cwNJVXdfPMCANGivFlmc3bGGpMG0GqH5S5vE3RgtEuLlkqbhRfe94Csv/ZEd1TUbv2dMUHpw4p1Bg==}
@@ -34859,6 +34863,8 @@ snapshots:
   pathe@2.0.3: {}
 
   pathval@2.0.1: {}
+
+  pele@1.13.0: {}
 
   pele@1.8.0: {}
 
