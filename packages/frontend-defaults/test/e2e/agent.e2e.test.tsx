@@ -245,6 +245,15 @@ describe('an agent drives the widget through the engine', () => {
       }),
     )
 
+    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+      steps: [
+        {ref: 'Model: Sonnet 5.5', action: 'press'},
+        {ref: 'Model', action: 'setValue', args: ['Opus 5.5']},
+      ],
+    })
+    expect(outsideAct.isError).toBeUndefined()
+    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
+
     const sendSentence = 'Sends this message as you'
     const sending = engine.session.tool('agent_act').call({
       steps: [
@@ -269,6 +278,7 @@ describe('an agent drives the widget through the engine', () => {
       }),
     )
 
+    const beforeShipping = (await engine.requests()).length
     await engine.reply(TestLLM.text('Shipping'))
     const submitting = engine.session
       .tool('agent_act')
@@ -277,6 +287,7 @@ describe('an agent drives the widget through the engine', () => {
     await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
     expect(await submitting).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByText('Shipping')).toBeVisible()
+    expect((await engine.requests())[beforeShipping]?.system.join('\n')).toMatch(/^Agent set Model to /m)
     const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
     expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()
     await engine.reply(TestLLM.text('Welcome'))
