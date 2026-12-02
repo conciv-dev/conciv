@@ -218,7 +218,7 @@ function OpenInButton({target, text}: {target: (typeof OPEN_IN)[number]; text: s
 
 export function PromptActions({text}: {text: string}) {
   return (
-    <div className="ms-auto flex flex-wrap items-center gap-1.5 sm:shrink-0">
+    <div className="ms-auto flex max-w-full flex-wrap items-center gap-1.5 sm:shrink-0">
       <CopyPromptButton text={text} />
       {OPEN_IN.map((target) => (
         <OpenInButton key={target.name} target={target} text={text} />
@@ -241,7 +241,7 @@ function PromptCard({
   return (
     <div className="not-prose my-6 overflow-hidden rounded-xl border bg-fd-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b py-2 ps-4 pe-3">
-        <span className="text-sm text-fd-muted-foreground">{description}</span>
+        <span className="min-w-0 flex-1 text-sm text-fd-muted-foreground">{description}</span>
         <PromptActions text={text} />
       </div>
       {controls}

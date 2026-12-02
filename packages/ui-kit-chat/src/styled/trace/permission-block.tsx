@@ -43,6 +43,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
       if (!permission.pending()) return
       if (event.key === 'Escape') {
         event.preventDefault()
+        event.stopPropagation()
         permission.reject()
         return
       }

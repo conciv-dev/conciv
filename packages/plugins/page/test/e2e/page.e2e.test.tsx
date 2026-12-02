@@ -456,6 +456,14 @@ describe('the page plugin in the widget', () => {
         .toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Drove an effect')).toBeVisible()
+
+      await user.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
+      await realInput.keyboard('{Escape}')
+      await expect
+        .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
+        .not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+      expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
     })
   })
 
@@ -569,6 +577,13 @@ describe('the page plugin in the widget', () => {
       ))
 
       const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+      await user.click(await screen.findByRole('button', {name: 'Comment on the page'}))
+      await realInput.keyboard('{Escape}')
+      await realInput.click(screen.getByRole('button', {name: 'Buy the fern'}))
+      expect(screen.queryByRole('list', {name: 'Notes'})).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
+      expect(input).toBeVisible()
+
       await user.click(await screen.findByRole('button', {name: 'Comment on the page'}))
       // oxlint-disable-next-line conciv/no-forced-click -- the picker turns page pointer events off while it picks; approved by the maintainer
       await realInput.click(screen.getByRole('button', {name: 'Buy the fern'}), {force: true})

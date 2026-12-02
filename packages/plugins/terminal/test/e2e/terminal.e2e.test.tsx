@@ -11,8 +11,9 @@ import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
 import terminal from '../../src/client.js'
 
 describe('view tabs', () => {
-  test('the user switches from the chat to the built-in Terminal tab and back, and hears each switch, and Escape in the terminal leaves the panel open', async () => {
+  test('the user switches from the chat to the built-in Terminal tab and back, and hears each switch, and Escape in the terminal goes to the pty and leaves the panel open', async () => {
     const user = userEvent.setup()
+    const escapeWritten = Promise.withResolvers<void>()
     const models: ChatModels = {
       models: [{id: 'opus', name: 'Opus 5.5'}],
       defaultModel: 'opus',
@@ -39,7 +40,10 @@ describe('view tabs', () => {
                   await new Promise((resolve) => signal.addEventListener('abort', resolve, {once: true}))
               },
               resize: () => ({ok: true}),
-              write: () => ({ok: true}),
+              write: ({data}) => {
+                if (data.includes('\u001b')) escapeWritten.resolve()
+                return {ok: true}
+              },
               remove: () => ({ok: true}),
             },
           },
@@ -55,7 +59,8 @@ describe('view tabs', () => {
     expect(await screen.findByRole('tabpanel', {name: 'Terminal'})).toBeVisible()
     const terminalInput = await screen.findByRole('textbox', {name: 'Terminal input'})
     await expect.element(terminalInput).toHaveFocus()
-    await user.keyboard('{Escape}')
+    await browserUserEvent.keyboard('{Escape}')
+    await escapeWritten.promise
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await expect
       .element(page.getByRole('status', {name: 'conciv announcements', exact: true}))
