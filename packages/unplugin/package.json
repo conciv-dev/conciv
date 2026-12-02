@@ -90,6 +90,7 @@
     "get-port": "catalog:",
     "launch-editor": "^2.14.2",
     "unplugin": "^3.6.0",
+    "vitefu": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -102,12 +103,14 @@
     "@vitejs/devtools": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
+    "unplugin-solid": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:",
     "webpack": "catalog:"
   },
   "peerDependencies": {
     "next": "^15.3.0 || ^16.0.0",
+    "unplugin-solid": "catalog:",
     "vite": "^6.3.0 || ^7.0.0 || ^8.0.0"
   },
   "peerDependenciesMeta": {
@@ -115,6 +118,9 @@
       "optional": true
     },
     "next": {
+      "optional": true
+    },
+    "unplugin-solid": {
       "optional": true
     }
   },

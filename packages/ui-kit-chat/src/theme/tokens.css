@@ -168,6 +168,19 @@
 .prose-chat .chat-diagram {
   margin-block: calc(var(--chat-space) * 5);
   overflow-x: auto;
+  --pele-bg: var(--chat-bg);
+  --pele-fg: var(--chat-text);
+  --pele-muted: var(--chat-text-2);
+  --pele-line: var(--chat-text-3);
+  --pele-surface: var(--chat-fill-strong);
+  --pele-surface-alt: var(--chat-fill-soft);
+  --pele-border: var(--chat-line-2);
+  --pele-accent: var(--chat-accent);
+  --pele-error: var(--chat-danger);
+  --pele-critical: var(--chat-danger);
+  --pele-font: var(--chat-font);
+  --pele-font-mono: var(--chat-mono);
+  --pele-radius: var(--chat-radius-sm);
 }
 
 .prose-chat .chat-diagram svg {

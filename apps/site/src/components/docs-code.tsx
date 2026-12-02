@@ -1,7 +1,7 @@
 import {createContext, use, type ComponentProps} from 'react'
 import {PopupContent as TwoslashPopupContent, PopupTrigger as TwoslashPopupTrigger} from 'fumadocs-twoslash/ui'
 import {cn} from 'cn'
-import {CodeBlock, Pre} from './fumadocs/codeblock'
+import {CodeBlock, Pre} from 'fumadocs-ui/components/codeblock'
 
 const InPopup = createContext(false)
 

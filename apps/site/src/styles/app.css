@@ -12,13 +12,6 @@
 
 @import '@fontsource-variable/geist';
 
-@font-face {
-  font-family: 'Excalifont';
-  src: url('/fonts/Excalifont-Regular-latin.woff2') format('woff2');
-  font-display: swap;
-  unicode-range: U+20-7E, U+A0-FF, U+2013-2014, U+2018-201E, U+2026;
-}
-
 @custom-variant dark (&:is(.dark *));
 
 html {
@@ -32,6 +25,7 @@ html > body[data-scroll-locked] {
 
 /* --- conciv landing tokens --- */
 :root {
+  --color-fd-idea: var(--color-fd-success);
   --od-paper: oklch(0.985 0.006 75);
   --od-ink: oklch(0.23 0.012 65);
   --od-muted: oklch(0.52 0.014 65);
@@ -386,6 +380,7 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-callout: var(--callout-color);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -419,4 +414,22 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   html {
     @apply font-sans;
   }
+}
+
+.pele {
+  --pele-font: var(--font-sans);
+  --pele-font-mono: var(--font-mono);
+  --pele-bg: var(--color-fd-background);
+  --pele-fg: var(--color-fd-foreground);
+  --pele-muted: var(--color-fd-muted-foreground);
+  --pele-line: var(--color-fd-muted-foreground);
+  --pele-surface: var(--color-fd-card);
+  --pele-surface-alt: var(--color-fd-secondary);
+  --pele-border: var(--color-fd-border);
+  --pele-accent: var(--color-fd-primary);
+  --pele-critical: var(--color-fd-error);
+  --pele-error: var(--color-fd-error);
+  --pele-fg-on-dark: var(--color-fd-primary-foreground);
+  --pele-radius: var(--radius-sm);
+  --pele-series-3: var(--od-pass);
 }

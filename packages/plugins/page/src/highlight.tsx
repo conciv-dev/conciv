@@ -83,7 +83,9 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     window,
     'keydown',
     (event) => {
-      if (event.key === 'Escape') props.onExit()
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      props.onExit()
     },
     true,
   )

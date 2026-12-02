@@ -1,7 +1,8 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, ViteDevServer} from 'vite'
+import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import {crawlFrameworkPkgs} from 'vitefu'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -67,6 +68,52 @@ function dropIncludedFromExcludes(
   const included = new Set(optimizeDeps.include ?? [])
   const managed = new Set(managedIds)
   optimizeDeps.exclude = optimizeDeps.exclude.filter((id) => !(managed.has(id) && included.has(id)))
+}
+
+async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
+  try {
+    const {default: solid} = await import('unplugin-solid/rolldown')
+    return solid()
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
+    log.warn({
+      action: 'unplugin',
+      message:
+        "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
+    })
+    return undefined
+  }
+}
+
+function hasSolidCondition(exports: unknown): boolean {
+  if (typeof exports !== 'object' || exports === null) return false
+  return Object.entries(exports).some(([condition, target]) => condition === 'solid' || hasSolidCondition(target))
+}
+
+function exportsJsx(exports: unknown): boolean {
+  if (typeof exports === 'string') return exports.endsWith('.jsx')
+  return typeof exports === 'object' && exports !== null && Object.values(exports).some(exportsJsx)
+}
+
+async function readPlainJsxPackages(root: string): Promise<string[]> {
+  const {optimizeDeps} = await crawlFrameworkPkgs({
+    root,
+    isBuild: false,
+    isFrameworkPkgByJson: (pkgJson) => exportsJsx(pkgJson.exports) && !hasSolidCondition(pkgJson.exports),
+  })
+  return optimizeDeps.exclude ?? []
+}
+
+type SolidOptimizeDeps = {
+  extensions?: string[]
+  exclude?: string[]
+  rolldownOptions?: {plugins: Rolldown.RolldownPluginOption[]}
+}
+
+async function readSolidOptimizeDeps(root: string): Promise<SolidOptimizeDeps> {
+  const compiler = await importSolidCompiler()
+  if (!compiler) return {}
+  return {extensions: ['.jsx'], exclude: await readPlainJsxPackages(root), rolldownOptions: {plugins: [compiler]}}
 }
 
 const GLOB_SPECIAL = /[\\()[\]{}*?!]/g
@@ -222,14 +269,6 @@ function stopWhenHttpServerCloses(server: ViteDevServer, engine: Engine): Engine
 
 const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
   '@conciv/solid-diffs > @pierre/diffs > lru_map',
-  '@conciv/ui-kit-chat > mermaid > @braintree/sanitize-url',
-  '@conciv/ui-kit-chat > mermaid > cytoscape-cose-bilkent',
-  '@conciv/ui-kit-chat > mermaid > cytoscape-fcose',
-  '@conciv/ui-kit-chat > mermaid > dayjs',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/advancedFormat.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/customParseFormat.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/duration.js',
-  '@conciv/ui-kit-chat > mermaid > dayjs/plugin/isoWeek.js',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/css',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/diff',
   '@conciv/ui-kit-chat > @shikijs/langs-precompiled/go',
@@ -323,6 +362,7 @@ export function makeViteHook(
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
+  let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
   return {
     name: 'conciv',
     apply: 'serve',
@@ -378,11 +418,21 @@ export function makeViteHook(
         },
       }
     },
-    async configEnvironment(name, environmentConfig) {
-      dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
-      if (name !== 'client') return
-      const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      return entries === undefined ? undefined : {optimizeDeps: {entries}}
+    configEnvironment: {
+      order: 'post',
+      async handler(name, environmentConfig, env) {
+        dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
+        if (name !== 'client') return
+        const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
+        const solid = env.mode !== 'test' && (environmentConfig.resolve?.conditions ?? []).includes('solid')
+        if (solid) solidOptimizeDeps ??= readSolidOptimizeDeps(projectRoot)
+        return {
+          optimizeDeps: {
+            ...(entries === undefined ? {} : {entries}),
+            ...(solid ? await solidOptimizeDeps : {}),
+          },
+        }
+      },
     },
     async configResolved(config) {
       testing = config.mode === 'test'

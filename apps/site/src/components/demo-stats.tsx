@@ -38,7 +38,7 @@ export function DemoStats({stats}: {stats: readonly DemoStat[]}) {
   if (stats.length === 0) return null
   return (
     <footer className="@container border-t px-4 py-3 font-mono">
-      <div className="grid grid-cols-2 gap-3 @sm:flex @sm:justify-between">
+      <div className="grid grid-cols-2 gap-3 @sm:grid-flow-col @sm:auto-cols-fr">
         {stats.map((stat, index) => (
           <Stat key={stat.label} label={stat.label} value={stat.value} className={STAT_ALIGN[index]} />
         ))}
