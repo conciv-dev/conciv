@@ -78,7 +78,7 @@ const readRequest = ({
 }): Effect.Effect<AgentRequest, Tool.Error> => {
   const fields = isFields(input) ? input : {}
   const parsed = AgentRequestSchema.safeParse(
-    name === 'act' ? {...fields, type: name, callId} : {...fields, type: name},
+    name === 'act' || name === 'history' ? {...fields, type: name, callId} : {...fields, type: name},
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
@@ -186,7 +186,7 @@ export const Plugin = {
           asks: yield* FiberSet.make<boolean>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
-        if (request.type === 'act')
+        if (request.type === 'act' || request.type === 'history')
           yield* Ref.update(acts, (recent) =>
             [...recent, {callId: request.callId, sessionId: context.sessionId}].slice(-RECENT_CALLS),
           )
