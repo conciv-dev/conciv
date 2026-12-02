@@ -183,9 +183,12 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   const motion = createSwitchMotion()
   const kick = {
     onCheckedChange: (details: SwitchCheckedChangeDetails, change: ChangeDetails) => {
+      machine.onCheckedChange?.(details, change)
+      if (change.canceled) {
+        return
+      }
       const {min, max} = motion.bounds()
       motion.kick(details.checked ? min : max)
-      machine.onCheckedChange?.(details, change)
     },
   }
   const machineProps = mergeProps(machine, kick)
