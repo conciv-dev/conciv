@@ -92,15 +92,18 @@ export function ToolPartRow(props: {
         durationMs={durationMs()}
         tools={() => [...props.entries]}
         ring={props.ring}
+        current={props.current}
       />
     ) : (
-      <ToolCallCard
-        part={props.part}
-        result={props.result}
-        ctx={props.ctx}
-        durationMs={durationMs()}
-        tools={() => [...props.entries]}
-      />
+      <div class={`min-w-0 w-full ${TARGET_CLASS}`} aria-current={currentMark()}>
+        <ToolCallCard
+          part={props.part}
+          result={props.result}
+          ctx={props.ctx}
+          durationMs={durationMs()}
+          tools={() => [...props.entries]}
+        />
+      </div>
     )
   return (
     <Show when={entry() === undefined} fallback={legacy()}>

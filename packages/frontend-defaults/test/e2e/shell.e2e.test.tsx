@@ -252,13 +252,14 @@ describe('a link to a past harness session', () => {
 })
 
 describe('opening the chat at a message or tool call', () => {
-  function targetEngine() {
+  function targetEngine(codeRun?: number) {
     return shellEngine(
       createFakeEngine({
         sessions: [
           seededSessionWithCalls(
             Array.from({length: 150}, (_, offset) => offset + 1),
             150,
+            codeRun,
           ),
         ],
         handlers: {
@@ -346,7 +347,7 @@ describe('opening the chat at a message or tool call', () => {
                     to: 'message',
                     session: {server: props.session.server.id, id: props.session.id},
                     messageId: 'seeded-answer-12',
-                    toolCallId: 'seeded-call-12',
+                    toolCallId: 'seeded-run-12',
                   })
                 }
               >
@@ -358,7 +359,7 @@ describe('opening the chat at a message or tool call', () => {
       },
     })
     const history = createMemoryHistory({initialEntries: ['/panel/ses_seeded/ledger:requests?open=true&status=failed']})
-    await mountShell({engine: targetEngine(), plugins: [{id: 'ledger', plugin: ledger}], history})
+    await mountShell({engine: targetEngine(12), plugins: [{id: 'ledger', plugin: ledger}], history})
 
     const requests = page.getByRole('tabpanel', {name: 'Requests'})
     await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
@@ -374,8 +375,12 @@ describe('opening the chat at a message or tool call', () => {
     await user.click(requests.getByRole('button', {name: 'Go to the call'}).element())
     const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})
     await expect.element(reply).toHaveAttribute('aria-current', 'location')
-    const call = reply.getByRole('listitem').filter({has: page.getByRole('button', {name: /Called read_notes/})})
-    await expect.element(call).toHaveAttribute('aria-current', 'location')
+    const codeRun = reply
+      .getByRole('listitem')
+      .filter({has: page.getByRole('button', {name: /checked the requests of exchange 12/})})
+    await expect.element(codeRun).toHaveAttribute('aria-current', 'location')
+    const notesCall = reply.getByRole('listitem').filter({has: page.getByRole('button', {name: /Called read_notes/})})
+    await expect.element(notesCall).not.toHaveAttribute('aria-current')
   })
 
   test('a link to a message no longer in the chat says so and shows the end of the session', async () => {

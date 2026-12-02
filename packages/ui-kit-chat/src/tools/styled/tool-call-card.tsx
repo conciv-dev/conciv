@@ -69,10 +69,10 @@ function ToolCardView(props: ToolCallCardProps): JSX.Element {
   )
 }
 
-export type ToolTraceRowProps = ToolCallCardProps & {ring?: boolean}
+export type ToolTraceRowProps = ToolCallCardProps & {ring?: boolean; current?: boolean}
 
 export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
-  const [local] = splitProps(props, ['part', 'result', 'ctx', 'tools', 'fallback', 'durationMs', 'ring'])
+  const [local] = splitProps(props, ['part', 'result', 'ctx', 'tools', 'fallback', 'durationMs', 'ring', 'current'])
   const [cardHeader, setCardHeader] = createSignal<{read: () => EmbeddedCardHeader}>()
   const publishHeader: EmbeddedHeaderChannel = (read) => {
     const published = {read}
@@ -125,7 +125,14 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
     </TraceBodyFrame>
   )
   return (
-    <TraceToolRow projection={projection()} ring={local.ring ?? true} body={cardBody} foldable={framed()} tag={tag()} />
+    <TraceToolRow
+      projection={projection()}
+      ring={local.ring ?? true}
+      body={cardBody}
+      foldable={framed()}
+      tag={tag()}
+      current={local.current}
+    />
   )
 }
 

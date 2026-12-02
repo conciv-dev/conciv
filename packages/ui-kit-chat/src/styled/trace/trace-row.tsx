@@ -5,6 +5,7 @@ import type {ToolRowMark, ToolRowProjection} from '../../tools/primitives/tool-r
 import {FOCUS_INSET} from '../classes.js'
 import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {Chip} from '../../tools/styled/chip.js'
+import {TARGET_CLASS} from '../turn-classes.js'
 
 export const TRACE_MICROLABEL =
   'uppercase text-chat-micro leading-none tracking-widest [font-family:var(--chat-mono)] flex-none'
@@ -88,12 +89,17 @@ export function TraceFoldableRow(props: {
   ring?: boolean
   body?: () => JSX.Element
   foldable?: boolean
+  current?: boolean
 }): JSX.Element {
-  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable'])
+  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable', 'current'])
   const foldable = () => local.foldable ?? local.body !== undefined
   const body = createMemo(() => local.body)
   return (
-    <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined}>
+    <li
+      class={`${ROW_ITEM}  ${TARGET_CLASS}`}
+      data-trace-live={local.ring ? '' : undefined}
+      aria-current={local.current ? 'location' : undefined}
+    >
       <Collapsible.Root defaultOpen disabled={!foldable()} class="min-w-0 w-full">
         <Collapsible.Trigger disabled={!foldable()} class={`${ROW}  ${FOLD_ROW}`}>
           {local.line()}
@@ -138,8 +144,9 @@ export function TraceToolRow(props: {
   body?: () => JSX.Element
   foldable?: boolean
   tag?: string
+  current?: boolean
 }): JSX.Element {
-  const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'tag'])
+  const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'tag', 'current'])
   const running = () => local.projection.mark === 'run' && (local.ring ?? true)
   const body = () => local.projection.block ?? local.body
   const metaClass = () => `${META}  ${metaTone(local.projection.mark, local.projection.meta ?? '')}`
@@ -152,5 +159,7 @@ export function TraceToolRow(props: {
       {local.projection.meta ? <TruncatedText class={metaClass()} text={local.projection.meta ?? ''} /> : undefined}
     </>
   )
-  return <TraceFoldableRow line={line} ring={local.ring} body={body()} foldable={local.foldable} />
+  return (
+    <TraceFoldableRow line={line} ring={local.ring} body={body()} foldable={local.foldable} current={local.current} />
+  )
 }

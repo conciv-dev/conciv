@@ -60,7 +60,26 @@ function tallAnswer(index: number): string {
   return `## Exchange ${index} findings\n\n${findings}\n\n\`\`\`ts\n${code}\n\`\`\`\n\nclosing line of exchange ${index}`
 }
 
-export function seededSessionWithCalls(exchanges: readonly number[], tall?: number): FakeSession {
+function codeRunParts(index: number): ChatMessage['parts'] {
+  return [
+    {
+      type: 'tool-call',
+      id: `seeded-run-${index}`,
+      name: 'execute_typescript',
+      arguments: JSON.stringify({typescriptCode: `return 'checked the requests of exchange ${index}'`}),
+      input: {typescriptCode: `return 'checked the requests of exchange ${index}'`},
+      state: 'complete',
+    },
+    {
+      type: 'tool-result',
+      toolCallId: `seeded-run-${index}`,
+      content: JSON.stringify({success: true, result: 'checked', logs: []}),
+      state: 'complete',
+    },
+  ]
+}
+
+export function seededSessionWithCalls(exchanges: readonly number[], tall?: number, codeRun?: number): FakeSession {
   return {
     id: 'ses_seeded',
     title: 'Seeded thread',
@@ -79,6 +98,7 @@ export function seededSessionWithCalls(exchanges: readonly number[], tall?: numb
             state: 'complete',
             output: index === tall ? tallNotes(index) : `notes for exchange ${index}`,
           },
+          ...(index === codeRun ? codeRunParts(index) : []),
           {type: 'text', content: index === tall ? tallAnswer(index) : `seeded answer ${index}`},
         ],
       },
