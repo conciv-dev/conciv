@@ -12,7 +12,15 @@ import {
   stageChanges,
   type ObservedChange,
 } from '../../src/agent.js'
-import {createListCollection, EnvironmentProvider, Select, Slider, Tabs, TextField} from '../../src/ui-kit-system.js'
+import {
+  createListCollection,
+  EnvironmentProvider,
+  Select,
+  Slider,
+  Splitter,
+  Tabs,
+  TextField,
+} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
   type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
@@ -367,6 +375,16 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '20')
     expect(rounds).toEqual([])
     swapped.unmount()
+
+    const split = mountWithAgent(() => (
+      <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>
+        <Splitter.Panel id="files">Files</Splitter.Panel>
+        <Splitter.ResizeTrigger id="files:editor" aria-label="Resize files" />
+        <Splitter.Panel id="editor">Editor</Splitter.Panel>
+      </Splitter.Root>
+    ))
+    await expect.element(page.getByText('Editor')).toBeVisible()
+    split.unmount()
 
     const typing = mountWithRegistry(() => <TextField label="Note" />)
     await userEvent.type(page.getByRole('textbox', {name: 'Note'}), 'ship it')

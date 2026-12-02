@@ -320,7 +320,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   )
   const commits = keys.filter((key) => commitName?.startsWith(`on${capitalize(key)}`))
   const machineDefaults = machine.props?.({
-    props: {},
+    props: untrack(() => ({...props, id})),
     scope: createScope({getRootNode: () => environment().getDocument()}),
   })
   const readDefault = (key: string) => {
