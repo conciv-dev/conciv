@@ -7,7 +7,7 @@ The conciv preferences a user changes on the settings page: their schema, the tw
 ## Interface
 
 - `preferences-schema.ts`: the preferences schema (`colorScheme`, `skin`, `launcher`, `openOnLoad`, `closeOnOutsideClick`, `commandShortcuts`, Devframe's hub user settings shapes; a command missing from `commandShortcuts` keeps its default, an empty list turns it off).
-- `create-preferences.ts`: both scopes of the `conciv` namespace as live `settings.changes` queries, applied with `mergeSettings(project, global)` of `@conciv/client`, and the writes to the selected scope.
+- `create-preferences.ts`: both scopes of the `conciv` namespace as live `settings.changes` queries, applied with `mergeSettings(project, global)` of `@conciv/client`, and the writes to the selected scope; a `logs.level` live query gives `logLevel` the engine's level in force wherever neither scope saves one, so the Log level select never says Off while the engine logs, and picking a level other than the one in force saves it.
 - `preferences-form.tsx`, `form-context.ts`, `setting-fields.tsx`, `settings-ui.tsx`, `setting-note.ts`, `shortcuts-list.tsx`: the TanStack Form form, one per scope, and its fields over the kit controls; every change saves to the form's scope, and a failed save shows on the field.
 - `settings-search-schemas.ts`, `scope-names.ts`, `last-tab.ts`: the layout's `scope` search param (`project` by default, stripped from the URL, or `global`), each scope as a phrase, and the last tab entered (`localStorage` key `conciv:settings-tab`).
 

@@ -89,8 +89,13 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
     connected: options.connected,
     namespace: 'conciv',
   })
-  const stored = createMemo(() => PreferencesSchema.parse(layers.applied()))
-  const global = createMemo(() => PreferencesSchema.parse(layers.shown('global')))
+  const levels = useQuery(
+    () => ({...options.data.utils.logs.level.liveOptions(), enabled: options.connected()}),
+    () => options.queryClient,
+  )
+  const inForce = (): Record<string, unknown> => (levels.isSuccess ? {logLevel: levels.data.engine} : {})
+  const stored = createMemo(() => PreferencesSchema.parse({...inForce(), ...layers.applied()}))
+  const global = createMemo(() => PreferencesSchema.parse({...inForce(), ...layers.shown('global')}))
   const shown = (scope: SettingsScope) => (scope === 'project' ? stored() : global())
   const hostHotkeys = (command: ShortcutCommand): string[] | null =>
     command === 'quickTerminal' ? options.host.quickTerminal.hotkeys : null
@@ -112,7 +117,7 @@ export function createPreferences(options: PreferencesOptions): PreferencesApi {
       command === 'togglePanel' ? undefined : shortcutLockReason(options.host, hostHotkeys(command)),
     write: (scope, key, value) => {
       const store = options.settings[scope]
-      const below = PreferencesSchema.parse(layers.fallthrough(scope))
+      const below = PreferencesSchema.parse({...inForce(), ...layers.fallthrough(scope)})
       if (key === 'commandShortcuts') {
         const own = ownShortcuts(value, below.commandShortcuts)
         return isEqual(own, {}) ? store.delete(key) : store.set(key, own)

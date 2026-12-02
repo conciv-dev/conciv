@@ -236,7 +236,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused, turns the logs on at Info, opens the address of the panel shortcut and finds its row focused, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused showing the level the engine runs at while none is saved, turns the logs off and then on at Info, opens the address of the panel shortcut and finds its row focused, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
     const engine = shellEngine()
@@ -274,11 +274,16 @@ describe('the general settings change the panel', () => {
     const logLevel = screen.getByRole('combobox', {name: 'Log level'})
     expect(logLevel).toHaveTextContent('Off')
     expect(screen.getByText('What the engine and the widget record. Read it with conciv logs.')).toBeVisible()
-    await user.click(logLevel)
+    await otherClient.logs.setLevel({level: 'debug', scope: 'engine'})
+    await expect.poll(() => screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Debug')
+    const savedLevel = async () =>
+      (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
+    await user.click(await screen.findByRole('option', {name: 'Off'}))
+    await expect.poll(savedLevel).toBe('off')
+    await user.click(screen.getByRole('combobox', {name: 'Log level'}))
     await user.click(await screen.findByRole('option', {name: 'Info'}))
-    await expect
-      .poll(async () => (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel)
-      .toBe('info')
+    await expect.poll(savedLevel).toBe('info')
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Info')
 
     await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
