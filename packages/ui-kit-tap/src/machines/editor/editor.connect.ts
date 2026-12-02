@@ -16,11 +16,11 @@ function connect(service: EditorService): EditorApi {
     clear() {
       send({type: 'VALUE.SET', value: ''})
     },
-    typed(next) {
+    typed(next, event) {
       if (refs.get('writing')) {
         return
       }
-      send({type: 'TYPED', value: next})
+      send(event ? {type: 'TYPED', value: next, domEvent: event} : {type: 'TYPED', value: next})
     },
     getRootProps() {
       return {
