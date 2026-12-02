@@ -261,7 +261,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       code: {
         capabilities: toolSet.codeMode.map((tool) => ({name: tool.name, description: tool.description})),
         inventory,
-        run: (code, parentToolCallId, signal) => runner.run(code, emitter(parentToolCallId), signal),
+        run: (code, parentToolCallId, signal) => runner.run(code, emitter(parentToolCallId), parentToolCallId, signal),
         discover: runner.discover,
         declaredCodes: new Set(capabilities.flatMap((capability) => capability.errors.map(({code}) => code))),
       },

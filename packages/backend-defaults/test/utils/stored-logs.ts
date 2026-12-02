@@ -76,7 +76,19 @@ function expectModelCallWithoutMessages(spans: readonly StoredSpan[]) {
   expect(attributes).not.toHaveProperty(['gen_ai.output.messages'])
 }
 
-export function expectOneTurnTrace(spans: readonly StoredSpan[]) {
+const NestedCallSchema = z.object({
+  type: z.literal('tool-call'),
+  id: z.string(),
+  metadata: z.object({parentToolCallId: z.literal('c1')}),
+})
+
+export async function readNestedCallId(rpc: Rpc, sessionId: string): Promise<string | undefined> {
+  const {messages} = await rpc.chat.hydrate({sessionId})
+  const parts = messages.flatMap((message) => message.parts)
+  return parts.flatMap((part) => NestedCallSchema.safeParse(part).data?.id ?? [])[0]
+}
+
+export function expectOneTurnTrace(spans: readonly StoredSpan[], nestedCallId: string | undefined) {
   const inTurn = spansInTurn(spans)
   expect(inTurn.map((span) => span.name)).toEqual(
     expect.arrayContaining([
@@ -92,7 +104,7 @@ export function expectOneTurnTrace(spans: readonly StoredSpan[]) {
   expect(codeModeToolCalls(inTurn)).toEqual(
     expect.arrayContaining([
       ['CodeMode.execute', 'c1'],
-      ['CodeMode.toolCall', 'c1'],
+      ['CodeMode.toolCall', nestedCallId],
     ]),
   )
   expect(inTurn.find((span) => span.name === 'ChatServer.turn')?.outcome).toBe('ok')

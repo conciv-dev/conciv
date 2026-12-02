@@ -13,6 +13,7 @@ import {
   expectOneTurnTrace,
   expectOnlyNotableSpansAtInfo,
   quickRpcLines,
+  readNestedCallId,
   readStoredSpans,
 } from '../utils/stored-logs.js'
 
@@ -223,7 +224,9 @@ describe('spans and runs in the stored logs', () => {
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 
     const spans = await readStoredSpans(rpc)
-    expectOneTurnTrace(spans)
+    const nestedCallId = await readNestedCallId(rpc, engine.session.id)
+    expect(nestedCallId).toMatch(/^call_/)
+    expectOneTurnTrace(spans, nestedCallId)
     await expectOnlyNotableSpansAtInfo(rpc, spans)
     await expectOneCompletedRun(rpc, engine.session.id)
 
