@@ -26,7 +26,7 @@ const RECENT_CALLS = 64
 const options: Tool.Options = {namespace: 'agent', codemode: true}
 
 const HistoryInput = Schema.Union([
-  Schema.Struct({op: Schema.Literal('entries')}),
+  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
   Schema.Struct({
     op: Schema.Literal('seek'),
     to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
@@ -73,7 +73,11 @@ const readRequest = ({
 }): Effect.Effect<AgentRequest, Tool.Error> => {
   const fields = isFields(input) ? input : {}
   const parsed = AgentRequestSchema.safeParse(
-    name === 'snapshot' ? {...fields, type: name} : {...fields, type: name, callId},
+    name === 'history'
+      ? {op: 'entries', ...fields, type: name, callId}
+      : name === 'snapshot'
+        ? {...fields, type: name}
+        : {...fields, type: name, callId},
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
