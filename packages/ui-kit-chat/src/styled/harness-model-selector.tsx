@@ -483,7 +483,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
 
   return (
     <div class={pill() ? 'contents' : PROMPT_SLOT}>
-      <Popover.RootProvider value={props.menu.popover} lazyMount unmountOnExit onExitComplete={props.menu.ask}>
+      <Popover.RootProvider value={props.menu.popover} onExitComplete={props.menu.ask}>
         <Popover.Trigger
           asChild={(triggerProps) => (
             <Button
@@ -540,7 +540,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
                   collection={collection()}
                   value={selected()}
                   defaultHighlightedValue={selected()[0] ?? null}
-                  onSelect={(details) => select(collection().find(details.value))}
+                  onValueChange={(details) => select(details.items[0] ?? null)}
                   loopFocus
                 >
                   <Listbox.Label class="sr-only">{MENU_LABEL}</Listbox.Label>
