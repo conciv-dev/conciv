@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {Show} from 'solid-js'
+import {createMemo, Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
@@ -168,5 +168,48 @@ export const Resizable: Story = {
     await userEvent.tab()
     await expect(handle).toHaveFocus()
     await expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users2000 ms')
+  },
+}
+
+const ROW_COUNT = 5000
+const SHIFT = 50
+
+function buildRequests(swaps: number): Request[] {
+  return Array.from({length: ROW_COUNT}, (_, index) => {
+    const serial = index + swaps * SHIFT
+    return {
+      id: `request-${serial}`,
+      method: METHODS[serial % METHODS.length] ?? 'GET',
+      path: PATHS[serial % PATHS.length] ?? '/',
+      status: serial % 17 === 0 ? 500 : 200,
+      durationMs: (serial * 37) % 1200,
+    }
+  })
+}
+
+function LiveRequests() {
+  const [state, setState] = createStore({swaps: 0})
+  const rows = createMemo(() => buildRequests(state.swaps))
+  return (
+    <div class="flex flex-col gap-2 h-90 w-150">
+      <Button variant="outline" size="sm" class="self-start" onClick={() => setState('swaps', state.swaps + 1)}>
+        Swap rows
+      </Button>
+      <DataTable label="Requests" rows={rows()} columns={COLUMNS} getRowId={(row) => row.id} />
+    </div>
+  )
+}
+
+export const ManyRows: Story = {
+  render: () => <LiveRequests />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const table = canvas.getByRole('table', {name: 'Requests'})
+    await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 1}`)
+    await expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users5000 ms')
+
+    await userEvent.click(canvas.getByRole('button', {name: 'Swap rows'}))
+    await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('PUT/api/users200650 ms'))
+    await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 1}`)
   },
 }

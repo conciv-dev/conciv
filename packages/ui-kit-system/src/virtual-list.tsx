@@ -1,12 +1,12 @@
 import {Show, createMemo, onMount, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {createVirtualizer} from '@tanstack/solid-virtual'
+import {createVirtualizer, type VirtualItem} from '@tanstack/solid-virtual'
 
 export type VirtualListProps<Row> = {
   rows: readonly Row[]
   readSize: (row: Row) => number
   readKey: (row: Row) => string
-  children: (row: Row) => JSX.Element
+  children: (row: Row, index: () => number) => JSX.Element
   more?: boolean
   moreRow?: JSX.Element
   moreRowSize?: number
@@ -32,9 +32,12 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
       }
     },
     getScrollElement: () => scroller ?? null,
-    estimateSize: (index) => {
-      const row = props.rows[index]
-      return row === undefined ? (props.moreRowSize ?? 0) : props.readSize(row)
+    get estimateSize() {
+      const rows = props.rows
+      return (index: number) => {
+        const row = rows[index]
+        return row === undefined ? (props.moreRowSize ?? 0) : props.readSize(row)
+      }
     },
     overscan: OVERSCAN,
     useAnimationFrameWithResizeObserver: true,
@@ -46,6 +49,11 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
     void props.onReachMore?.()?.then(reachMore)
   }
   const items = createMemo(() => virtualizer.getVirtualItems().map(({key, index, start}) => ({key, index, start})))
+  const readRow = (key: VirtualItem['key'], index: number): Row | undefined => {
+    const row = props.rows[index]
+    if (row !== undefined && props.readKey(row) === key) return row
+    return props.rows.find((candidate) => props.readKey(candidate) === key)
+  }
   onMount(() => props.onScroller?.((index) => virtualizer.scrollToIndex(index, {align: 'auto'})))
   return (
     <div
@@ -71,8 +79,8 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
                   transform: `translateY(${item().start}px)`,
                 }}
               >
-                <Show when={props.rows.find((row) => props.readKey(row) === key)} fallback={props.moreRow} keyed>
-                  {(row) => props.children(row)}
+                <Show when={readRow(key, item().index)} fallback={props.moreRow} keyed>
+                  {(row) => props.children(row, () => item().index)}
                 </Show>
               </div>
             )
