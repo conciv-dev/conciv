@@ -35,7 +35,7 @@ type AgentInstance<Api extends object = object> = {
   get(): Record<string, unknown>
   api: (input: {callId?: string}) => Api
   parts(): Bound[]
-  within<Result>(input: {callId: string | undefined; run: () => Result}): Result
+  open(input: {callId: string | undefined}): () => void
   commit?: (input: {key: string; value: unknown; details: Details}) => void
 }
 
@@ -87,6 +87,7 @@ type RegistryState = {
   readonly placeOf: ReadonlyMap<string, readonly string[]>
   readonly leftFrom: ReadonlyMap<string, number>
   readonly canceled: ReadonlyMap<string, string>
+  readonly failed: {readonly error: unknown} | undefined
   readonly uncommitted: ReadonlyMap<symbol, Uncommitted>
   readonly listeners: ReadonlyMap<Listener, boolean>
 }
@@ -136,7 +137,8 @@ type RegistryEvent =
     }
   | {readonly type: 'startedCleared'; readonly token: symbol; readonly key: string}
   | {readonly type: 'canceled'; readonly id: string; readonly key: string; readonly source: ChangeSource}
-  | {readonly type: 'canceledCleared'}
+  | {readonly type: 'stepStarted'}
+  | {readonly type: 'failed'; readonly error: unknown}
   | {
       readonly type: 'stepCommitted'
       readonly entry: Entry | undefined
@@ -185,6 +187,7 @@ function createRegistryState(): RegistryState {
     placeOf: new Map(),
     leftFrom: new Map(),
     canceled: new Map(),
+    failed: undefined,
     uncommitted: new Map(),
     listeners: new Map(),
   }
@@ -457,9 +460,12 @@ function stepCommitted(state: RegistryState, entry: Entry | undefined, current: 
   return step(next, effects)
 }
 
-function canceling(state: RegistryState, event: Extract<RegistryEvent, {type: 'canceled' | 'canceledCleared'}>) {
-  if (event.type === 'canceledCleared') {
-    return step({...state, canceled: new Map()})
+function stepping(state: RegistryState, event: Extract<RegistryEvent, {type: 'canceled' | 'stepStarted' | 'failed'}>) {
+  if (event.type === 'stepStarted') {
+    return step({...state, canceled: new Map(), failed: undefined})
+  }
+  if (event.type === 'failed') {
+    return step(state.failed ? state : {...state, failed: {error: event.error}})
   }
   return step(event.source === 'agent' ? {...state, canceled: setIn(state.canceled, event.id, event.key)} : state)
 }
@@ -503,7 +509,8 @@ function transitionRegistry(state: RegistryState, event: RegistryEvent): Registr
   if (event.type === 'changed') return changed(state, event)
   if (event.type === 'committed') return committed(state, event)
   if (event.type === 'startedCleared') return startedCleared(state, event.token, event.key)
-  if (event.type === 'canceled' || event.type === 'canceledCleared') return canceling(state, event)
+  if (event.type === 'canceled' || event.type === 'stepStarted' || event.type === 'failed')
+    return stepping(state, event)
   if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state)
   if (event.type === 'listened') return step({...state, listeners: setIn(state.listeners, event.listener, event.live)})
   return step({...state, listeners: deleteIn(state.listeners, event.listener)})

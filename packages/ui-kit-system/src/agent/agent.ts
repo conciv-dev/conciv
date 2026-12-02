@@ -414,6 +414,11 @@ function errorText(parts: Bound[], error: unknown) {
   return (part && textOf(part.el)) || error
 }
 
+const sameState = (state: Record<string, unknown>, before: Record<string, unknown>) =>
+  Object.keys(state).every(
+    (key) => Object.is(state[key], before[key]) || JSON.stringify(state[key]) === JSON.stringify(before[key]),
+  )
+
 const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && 'then' in value && isMethod(value.then)
 
@@ -715,6 +720,16 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     return found
   }
 
+  function throwFailed({entry, action, secret}: {entry: Entry; action: string; secret: boolean}) {
+    const thrown = view().failed
+    if (thrown && !secret) {
+      throw thrown.error
+    }
+    if (thrown) {
+      throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
+    }
+  }
+
   const asAgent = <T>(call: () => T) => {
     try {
       return call()
@@ -727,11 +742,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     <T>(call: () => T) =>
     () => {
       const callId = owner.state.caller?.callId
-      const wrapped = [...view().entries.values()].reduce((inner, entry) => {
-        const instance = entry.instance.deref()
-        return instance ? () => instance.within({callId, run: inner}) : inner
-      }, call)
-      return wrapped()
+      const closes = [...view().entries.values()].flatMap((entry) => entry.instance.deref()?.open({callId}) ?? [])
+      try {
+        return call()
+      } finally {
+        closes.forEach((close) => close())
+      }
     }
 
   const placedName = ({entry}: Found) => {
@@ -2015,7 +2031,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const setKey = goal?.key
     const was = setKey ? before[setKey] : undefined
     let result: unknown
-    view().clearCanceled()
+    view().startStep()
     try {
       result = asAgent(run)
     } catch (error) {
@@ -2025,7 +2041,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       // eslint-disable-next-line preserve-caught-error
       throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
     }
-    const refused = view().canceled.get(entry.id)
     const outcome: {rejected?: {error: unknown}; ended: boolean} = {ended: false}
     if (isThenable(result)) {
       result.then(undefined, (error: unknown) => {
@@ -2039,6 +2054,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       result = redact(entry, result)
     }
     await frames()
+    const refused = view().canceled.get(entry.id)
+    throwFailed({entry, action, secret})
     if (!press) {
       const settled = await settle([{instance}])
       outcome.ended = true
@@ -2132,7 +2149,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (!secret && (turnedDown !== undefined || (result === false && moves.test(action)) || stuck)) {
         const still = () => {
           const state = instance.get()
-          return sameEntry(entry) && Object.keys(state).every((key) => Object.is(state[key], before[key]))
+          return sameEntry(entry) && sameState(state, before)
         }
         for (let wait = 0; wait < patience && still() && !callerSignal()?.aborted; wait++) {
           await frames()

@@ -407,6 +407,18 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
     return context.modality.withSource(details.source, run)
   }
 
+  function runCallback(details: HeldDetails, body: () => void) {
+    if (details.source !== 'agent' || !context) {
+      withCause(details, body)
+      return
+    }
+    try {
+      withCause(details, body)
+    } catch (error) {
+      context.registry.fail({error})
+    }
+  }
+
   function callApp({
     key,
     details,
@@ -431,7 +443,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
         return flag.canceled
       },
     }
-    withCause(details, () => callback?.(zagDetails, change))
+    runCallback(details, () => callback?.(zagDetails, change))
     dispatch({type: 'settled', key, canceled: flag.canceled})
   }
 
@@ -474,7 +486,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
       return
     }
     const {stamp, details, event} = readCause()
-    withCause(details, () => untrack(commitCallback)?.(zagDetails, commitDetails(details, event)))
+    runCallback(details, () => untrack(commitCallback)?.(zagDetails, commitDetails(details, event)))
     for (const key of commits) {
       if (stamp) {
         zagCommitted.keys.add(key)
@@ -635,12 +647,10 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
-    within: ({callId, run: body}) => {
+    open: ({callId}) => {
       agentWindow.open = true
       agentWindow.callId = callId
-      try {
-        return body()
-      } finally {
+      return () => {
         agentWindow.open = false
         agentWindow.callId = undefined
       }
