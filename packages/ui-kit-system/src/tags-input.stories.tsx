@@ -74,3 +74,68 @@ export const Keyboard: Story = {
     await expect(canvas.getByRole('textbox', {name: 'Keywords'})).toBeDisabled()
   },
 }
+
+const KEYS = ['level', 'service', 'plugin']
+const VALUES = [
+  {key: 'plugin', value: '"test-runner"', count: 31},
+  {key: 'plugin', value: '"tanstack"', count: 12},
+]
+
+function suggestTerms(text: string) {
+  const term = /^(?<key>\w+) == (?<partial>"[^"]*)$/.exec(text)?.groups
+  if (term) {
+    return VALUES.filter((entry) => entry.key === term.key && entry.value.startsWith(term.partial ?? '')).map(
+      (entry) => ({value: `${entry.key} == ${entry.value}`, label: entry.value, meta: String(entry.count)}),
+    )
+  }
+  if (!/^\w+$/.test(text)) return []
+  return KEYS.filter((key) => key.startsWith(text)).map((key) => ({value: `${key} == "`, label: key}))
+}
+
+function CelSearch() {
+  const [state, setState] = createStore<{terms: string[]; text: string}>({terms: [], text: ''})
+  return (
+    <div class={STACK}>
+      <FieldShell label="Search" description="One CEL term per chip. Press Enter to add it.">
+        <TagsInput
+          value={state.terms}
+          onValueChange={(terms) => setState('terms', terms)}
+          inputValue={state.text}
+          onInputValueChange={(text) => setState('text', text)}
+          delimiter={null}
+          suggestions={suggestTerms(state.text)}
+          onSuggestionSelect={(text) => setState('text', text)}
+          placeholder='level == "error"'
+        />
+      </FieldShell>
+      <p class={NOTE}>Where {state.terms.join(' && ')}</p>
+    </div>
+  )
+}
+
+export const Cel: Story = {
+  render: () => <CelSearch />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const search = canvas.getByRole('combobox', {name: 'Search'})
+
+    await userEvent.click(search)
+    await userEvent.type(search, 'level in [["error", "warn"]{Enter}')
+    await expect(canvas.getByText('level in ["error", "warn"]')).toBeVisible()
+    await expect(canvas.getByText('Where level in ["error", "warn"]')).toBeVisible()
+    await expect(search).toHaveValue('')
+
+    await userEvent.type(search, 'plu')
+    await userEvent.click(await page.findByRole('option', {name: 'plugin'}))
+    await waitFor(() => expect(search).toHaveValue('plugin == "'))
+    await userEvent.type(search, 'te')
+    await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
+    await expect(page.queryByRole('option', {name: /"tanstack"/})).toBeNull()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(search).toHaveValue('plugin == "test-runner"'))
+    await userEvent.keyboard('{Enter}')
+    await expect(canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner"')).toBeVisible()
+    await expect(search).toHaveFocus()
+  },
+}

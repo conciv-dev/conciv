@@ -1,10 +1,12 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
-import {TagsInput as Ark} from '@ark-ui/solid/tags-input'
+import {TagsInput as Ark, useTagsInput, type UseTagsInputReturn} from '@ark-ui/solid/tags-input'
+import {createListCollection, useCombobox} from '@ark-ui/solid/combobox'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Combobox} from './combobox.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -14,10 +16,22 @@ const ITEM_PREVIEW =
   'inline-flex items-center gap-0.5 h-6 ps-2 pe-2 has-[button]:pe-0.5 rounded-chat-chip bg-chat-fill-strong [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-hi data-[highlighted]:border-chat-accent data-[highlighted]:bg-chat-accent-20'
 const INPUT =
   'flex-1 min-w-24 h-6 bg-transparent [border:none] px-1 text-inherit text-[0.8125rem] focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+const CONTENT =
+  'hidden data-[state=open]:flex data-[empty]:!hidden data-[state=open]:anim-combo flex-col gap-0.5 z-[2147483647] min-w-48 max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text [border:1px_solid_var(--chat-line)] shadow-chat-lg p-1 font-chat focus-visible:outline-none'
+const SUGGESTION =
+  'flex items-center justify-between gap-4 min-h-7 py-1 px-2.5 rounded-chat-surface-sm font-chat-mono text-[0.75rem] text-chat-text cursor-pointer select-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text-hi'
+const META = 'font-chat-mono text-[0.6875rem] text-chat-text-3'
+
+type TagsInputSuggestion = {value: string; label: string; meta?: string}
 
 type TagsInputProps = {
   value: string[]
   onValueChange?: (value: string[]) => void
+  inputValue?: string
+  onInputValueChange?: (inputValue: string) => void
+  delimiter?: string | RegExp | null
+  suggestions?: TagsInputSuggestion[]
+  onSuggestionSelect?: (value: string) => void
   placeholder?: string
   max?: number
   disabled?: boolean
@@ -31,6 +45,11 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   const [local] = splitProps(props, [
     'value',
     'onValueChange',
+    'inputValue',
+    'onInputValueChange',
+    'delimiter',
+    'suggestions',
+    'onSuggestionSelect',
     'placeholder',
     'max',
     'disabled',
@@ -42,20 +61,34 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
-  return (
-    <Ark.Root
-      class={`min-w-0 ${local.class ?? ''}`}
-      value={local.value}
-      onValueChange={(details) => local.onValueChange?.(details.value)}
-      delimiter=","
-      addOnPaste
-      blurBehavior="add"
-      max={local.max}
-      disabled={disabled()}
-      readOnly={readOnly()}
-      invalid={local.invalid ?? field?.().invalid}
-      translations={{deleteTagTriggerLabel: (value) => `Remove ${value}`}}
-    >
+  const tagsInput = useTagsInput(() => ({
+    value: local.value,
+    onValueChange: (details) => local.onValueChange?.(details.value),
+    inputValue: local.inputValue,
+    onInputValueChange: (details) => local.onInputValueChange?.(details.inputValue),
+    delimiter: local.delimiter === null ? '' : (local.delimiter ?? ','),
+    addOnPaste: true,
+    blurBehavior: 'add',
+    max: local.max,
+    disabled: disabled(),
+    readOnly: readOnly(),
+    invalid: local.invalid ?? field?.().invalid,
+    translations: {deleteTagTriggerLabel: (value) => `Remove ${value}`},
+  }))
+  const inputProps = {
+    class: INPUT,
+    get placeholder() {
+      return local.placeholder
+    },
+    get 'aria-label'() {
+      return local['aria-label']
+    },
+    get 'aria-labelledby'() {
+      return local['aria-label'] ? undefined : field?.().ids.label
+    },
+  }
+  const control = (input: JSX.Element) => (
+    <Ark.RootProvider value={tagsInput} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (
@@ -80,14 +113,76 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
             </Ark.Item>
           )}
         </For>
-        <Input
-          class={INPUT}
-          placeholder={local.placeholder}
-          aria-label={local['aria-label']}
-          aria-labelledby={local['aria-label'] ? undefined : field?.().ids.label}
-        />
+        {input}
       </Ark.Control>
       <Ark.HiddenInput />
-    </Ark.Root>
+    </Ark.RootProvider>
+  )
+  return (
+    <Show when={local.suggestions} fallback={control(<Input {...inputProps} />)}>
+      {(suggestions) => (
+        <Suggestions
+          tagsInput={tagsInput}
+          suggestions={suggestions()}
+          onSuggestionSelect={local.onSuggestionSelect}
+          disabled={disabled()}
+          readOnly={readOnly()}
+        >
+          {control(<Combobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />)}
+        </Suggestions>
+      )}
+    </Show>
+  )
+}
+
+type SuggestionsProps = {
+  tagsInput: UseTagsInputReturn
+  suggestions: TagsInputSuggestion[]
+  onSuggestionSelect: ((value: string) => void) | undefined
+  disabled: boolean | undefined
+  readOnly: boolean | undefined
+  children: JSX.Element
+}
+
+function Suggestions(props: SuggestionsProps): JSX.Element {
+  const collection = createMemo(() => createListCollection<TagsInputSuggestion>({items: props.suggestions}))
+  const inputId = () => props.tagsInput().getInputProps().id
+  const combobox = useCombobox(() => ({
+    ids: {input: inputId(), control: inputId()},
+    collection: collection(),
+    value: [],
+    inputValue: props.tagsInput().inputValue,
+    allowCustomValue: true,
+    selectionBehavior: 'preserve',
+    inputBehavior: 'autohighlight',
+    disabled: props.disabled,
+    readOnly: props.readOnly,
+    positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 4},
+    onValueChange: (details) => {
+      const [picked] = details.value
+      if (picked === undefined) return
+      if (props.onSuggestionSelect) {
+        props.onSuggestionSelect(picked)
+        return
+      }
+      props.tagsInput().addValue(picked)
+    },
+  }))
+  return (
+    <Combobox.RootProvider value={combobox}>
+      {props.children}
+      <Combobox.Positioner>
+        <Combobox.Content class={CONTENT}>
+          <For each={collection().items}>
+            {(item) => (
+              <Combobox.Item item={item} class={SUGGESTION}>
+                <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                <Show when={item.meta}>{(meta) => <span class={META}>{meta()}</span>}</Show>
+              </Combobox.Item>
+            )}
+          </For>
+        </Combobox.Content>
+      </Combobox.Positioner>
+    </Combobox.RootProvider>
   )
 }
