@@ -1,5 +1,4 @@
 import {describe, expect} from 'vitest'
-import {countBy} from 'es-toolkit'
 import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 
@@ -26,14 +25,14 @@ describe('reading the stored logs', () => {
 
     const ours = {field: 'service', op: '=', value: service} as const
 
-    const minute = (timestamp: string): string => `${timestamp.slice(0, 16)}:00.000Z`
+    const stamp = (index: number) => `2026-12-02T10:0${index < 6 ? 0 : 1}:${10 + index}.000Z`
 
     const engine = await createEngine({logLevel: 'info'})
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     await rpc.logs.write({
       events: events.map((fields, index) => ({
         level: 'info' as const,
-        timestamp: new Date().toISOString(),
+        timestamp: stamp(index),
         service,
         fields: {message: `event ${index}`, ...fields},
       })),
@@ -44,8 +43,9 @@ describe('reading the stored logs', () => {
     expect(all.groups).toEqual([])
     expect(all.next).toBeNull()
     expect(all.events).toHaveLength(12)
-    const timestamps = all.events.map((event) => event.timestamp)
-    expect(timestamps).toEqual(timestamps.toSorted().toReversed())
+    expect(all.events.map((event) => [event.timestamp, event.message])).toEqual(
+      events.map((_, index) => [stamp(index), `event ${index}`]).toReversed(),
+    )
 
     const failing = await rpc.logs.query({filters: [ours, {field: 'status', op: '>=', value: 500}]})
     expect(failing.events.map((event) => event.status).toSorted()).toEqual([500, 503])
@@ -83,18 +83,17 @@ describe('reading the stored logs', () => {
       events: [],
       next: null,
       groups: [
-        {keys: {path: '/a'}, bucket: null, values: [5, 50, 3]},
-        {keys: {path: '/b'}, bucket: null, values: [4, 400, 1]},
-        {keys: {path: '/c'}, bucket: null, values: [3, 7, 2]},
+        {keys: {path: '/a'}, bucket: null, values: [5, 50, 3], other: false},
+        {keys: {path: '/b'}, bucket: null, values: [4, 400, 1], other: false},
+        {keys: {path: '/c'}, bucket: null, values: [3, 7, 2], other: false},
       ],
     })
 
     const perMinute = await rpc.logs.query({filters: [ours], bucket: '1m', measures: [{fn: 'count'}]})
-    expect(perMinute.groups).toEqual(
-      Object.entries(countBy(timestamps, minute))
-        .toSorted(([left], [right]) => left.localeCompare(right))
-        .map(([bucket, count]) => ({keys: {}, bucket, values: [count]})),
-    )
+    expect(perMinute.groups).toEqual([
+      {keys: {}, bucket: '2026-12-02T10:00:00.000Z', values: [6], other: false},
+      {keys: {}, bucket: '2026-12-02T10:01:00.000Z', values: [6], other: false},
+    ])
 
     const busy = await rpc.logs.query({
       filters: [ours],
@@ -104,8 +103,8 @@ describe('reading the stored logs', () => {
       order: {by: 'path', dir: 'asc'},
     })
     expect(busy.groups).toEqual([
-      {keys: {path: '/a'}, bucket: null, values: [5]},
-      {keys: {path: '/b'}, bucket: null, values: [4]},
+      {keys: {path: '/a'}, bucket: null, values: [5], other: false},
+      {keys: {path: '/b'}, bucket: null, values: [4], other: false},
     ])
 
     const topTwo = await rpc.logs.query({
@@ -115,20 +114,14 @@ describe('reading the stored logs', () => {
       measures: [{fn: 'count'}],
       topN: 2,
     })
-    const series = (row: {path: string; timestamp: string}) =>
-      `${minute(row.timestamp)} ${row.path === '/c' ? 'other' : row.path}`
-    const expected = countBy(
-      all.events.map((event) => ({path: event.path ?? '', timestamp: event.timestamp})),
-      series,
+    expect(topTwo.groups).toEqual(
+      expect.arrayContaining([
+        {keys: {path: '/a'}, bucket: '2026-12-02T10:00:00.000Z', values: [5], other: false},
+        {keys: {path: '/b'}, bucket: '2026-12-02T10:00:00.000Z', values: [1], other: false},
+        {keys: {path: '/b'}, bucket: '2026-12-02T10:01:00.000Z', values: [3], other: false},
+        {keys: {path: null}, bucket: '2026-12-02T10:01:00.000Z', values: [3], other: true},
+      ]),
     )
-    expect(
-      Object.fromEntries(
-        topTwo.groups.map((group) => [
-          `${group.bucket} ${group.keys['other'] === true ? 'other' : group.keys['path']}`,
-          group.values[0],
-        ]),
-      ),
-    ).toEqual(expected)
-    expect(topTwo.groups.find((group) => group.keys['other'] === true)?.keys).toEqual({path: null, other: true})
+    expect(topTwo.groups).toHaveLength(4)
   })
 })

@@ -747,8 +747,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
-          const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-          if (engine === 'off' && widget === 'off') return {level: engine, events: []}
+          const {engine} = yield* LogLevel.Service.use((levels) => levels.get)
           const found = yield* LogStore.Service.use((store) => store.query(toolLogsQuery(input)))
           return {level: engine, events: found.events}
         }),

@@ -133,9 +133,10 @@ export const LogsQueryInput = z
 export type LogsQueryInput = z.infer<typeof LogsQueryInput>
 
 export const LogGroup = z.object({
-  keys: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  keys: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
   bucket: z.string().nullable(),
   values: z.array(z.number().nullable()),
+  other: z.boolean(),
 })
 export type LogGroup = z.infer<typeof LogGroup>
 

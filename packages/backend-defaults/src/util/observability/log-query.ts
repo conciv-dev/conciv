@@ -247,8 +247,9 @@ export function readGroup(row: unknown, input: LogsQueryInput): LogGroup {
     groups.map((field, index) => [field, other ? null : KeySchema.parse(fields[`g${index}`])]),
   )
   return {
-    keys: other ? {...keys, other: true} : keys,
+    keys,
     bucket: z.string().nullable().catch(null).parse(fields['b']),
     values: (input.measures ?? []).map((_, index) => ValueSchema.parse(fields[`m${index}`])),
+    other,
   }
 }
