@@ -1,4 +1,4 @@
-import {Effect} from 'effect'
+import {Effect, Option} from 'effect'
 import type {EvlogError} from 'evlog'
 import {frameDocument} from './cursors.js'
 import {isIframe, isShadowRoot} from './elements.js'
@@ -33,7 +33,7 @@ function framePage(frame: HTMLIFrameElement, selector: string): Effect.Effect<Pa
   return Effect.succeed({document: inner, window: view, scope: inner, body: inner.body ?? inner.documentElement})
 }
 
-function rootElement(selector: string): Effect.Effect<Element, EvlogError> {
+function findRoot(selector: string): Effect.Effect<Element, EvlogError> {
   return Effect.try({
     try: () => document.querySelector(selector),
     catch: (thrown) => pageErrors.ROOT_NOT_FOUND({selector, ...causeFrom(thrown)}),
@@ -46,11 +46,17 @@ function rootElement(selector: string): Effect.Effect<Element, EvlogError> {
 
 export function resolvePage(selector: string | undefined): Effect.Effect<Page, EvlogError> {
   if (selector === undefined) return Effect.sync(hostPage)
-  return rootElement(selector).pipe(
+  return findRoot(selector).pipe(
     Effect.flatMap((element) =>
       isIframe(element) ? framePage(element, selector) : Effect.succeed(elementPage(element)),
     ),
   )
+}
+
+export function rootFrame(selector: string | undefined): HTMLIFrameElement[] {
+  if (selector === undefined) return []
+  const found = Effect.runSync(Effect.option(findRoot(selector)))
+  return Option.isSome(found) && isIframe(found.value) ? [found.value] : []
 }
 
 export function insidePage(page: Page, element: Element): boolean {

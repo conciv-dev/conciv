@@ -43,7 +43,8 @@ import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
 import {isElement, isField, isHtml} from './elements.js'
-import {insidePage, resolvePage, type Page} from './page-root.js'
+import {insidePage, resolvePage, rootFrame, type Page} from './page-root.js'
+import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
@@ -779,6 +780,11 @@ export function makePageOperations(
     )
     return (yield* ScopedRef.get(frameConsole)).entries
   })
+
+  const installFrameConsole = () =>
+    void Effect.runFork(resolvePage(root()).pipe(Effect.flatMap(capturedConsole), Effect.ignore))
+  installFrameConsole()
+  createEventListener(rootFrame(root()), 'load', installFrameConsole)
 
   const dispatch = Effect.fnUntraced(function* (command: PageCommand, signal: AbortSignal | undefined) {
     yield* Effect.try({try: () => signal?.throwIfAborted(), catch: toPageFailure})

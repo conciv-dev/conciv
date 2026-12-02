@@ -909,45 +909,61 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the page plugin is configured with a same-origin frame as its root', () => {
-    test('the agent reads the frame address, runs code and logs in the frame, styles it, and reloads it', async ({
+    test('the agent reads the frame address, runs code in the frame, reads what it logs, styles it, inspects it and reloads it', async ({
       createEngine,
     }) => {
+      const user = userEvent.setup()
+      render(() => (
+        <main>
+          <p>Outside the preview</p>
+          <iframe
+            id="preview"
+            sandbox="allow-same-origin allow-scripts"
+            title="Shop preview"
+            srcdoc={[
+              '<title>Fern shop</title><h1>Ferns</h1>',
+              `<button type='button' onclick="console.info('Fern added in the frame')">Buy the fern</button>`,
+              `<script>addEventListener('load', () => setTimeout(() => console.info('Fern shop loaded')))</script>`,
+            ].join('')}
+          />
+        </main>
+      ))
       const engine = await openPage(createEngine, {
         config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
       })
-      render(() => (
-        <iframe
-          id="preview"
-          sandbox="allow-same-origin allow-scripts"
-          title="Shop preview"
-          srcdoc="<title>Fern shop</title><h1>Ferns</h1><button type='button'>Buy the fern</button>"
-        />
-      ))
       const frame = page.frameLocator(page.getByTitle('Shop preview'))
-      await expect.element(frame.getByRole('button', {name: 'Buy the fern'})).toBeVisible()
+      await frame.getByRole('button', {name: 'Buy the fern'}).click()
 
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [expect.objectContaining({level: 'info', text: 'Fern added in the frame'})],
+      })
       expect(await engine.session.tool('page_route').call({})).toMatchObject({href: 'about:srcdoc', title: 'Fern shop'})
       expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
-      expect(
-        await engine.session.tool('page_eval').call({code: "console.info('Fern in the frame'), document.title"}),
-      ).toEqual({
-        result: 'Fern shop',
+      expect(await engine.session.tool('page_eval').call({code: 'document.title'})).toEqual({result: 'Fern shop'})
+
+      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toMatchObject({
+        enabled: true,
       })
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: [expect.objectContaining({level: 'info', text: 'Fern in the frame'})],
+      await frame.getByRole('heading', {name: 'Ferns'}).hover({force: true})
+      await expect.element(page.getByText('<h1>', {exact: true})).toBeVisible()
+      await user.hover(screen.getByText('Outside the preview'))
+      await expect.element(page.getByText('<h1>', {exact: true})).not.toBeInTheDocument()
+      expect(page.getByText('<p>', {exact: true}).query()).toBeNull()
+      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toMatchObject({
+        enabled: false,
       })
+
       expect(await engine.session.tool('page_css').call({text: 'button { display: none }'})).toEqual({ok: true})
       await expect.element(frame.getByText('Buy the fern')).not.toBeVisible()
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
-
       expect(await engine.session.tool('page_settext').call({selector: 'h1', text: 'Sold out'})).toEqual({ok: true})
       await expect.element(frame.getByRole('heading', {name: 'Sold out'})).toBeVisible()
+
       expect(await engine.session.tool('page_reload').call({})).toMatchObject({initiated: true})
-      await expect.element(frame.getByRole('button', {name: 'Buy the fern'})).toBeVisible()
-      await engine.session.tool('page_eval').call({code: "console.warn('Fern after the reload')"})
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: [expect.objectContaining({level: 'warn', text: 'Fern after the reload'})],
-      })
+      await expect.element(frame.getByRole('heading', {name: 'Ferns'})).toBeVisible()
+      await expect
+        .poll(() => engine.session.tool('page_console').call({}))
+        .toMatchObject({entries: [expect.objectContaining({level: 'info', text: 'Fern shop loaded'})]})
     })
   })
 

@@ -2,7 +2,7 @@ import {Effect, Exit} from 'effect'
 import {uniq} from 'es-toolkit'
 import {Show, createMemo, onCleanup, untrack, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {createEventListener} from '@solid-primitives/event-listener'
+import {createEventListener, createEventSignal} from '@solid-primitives/event-listener'
 import {createKeyHold} from '@tanstack/solid-hotkeys'
 import {render} from 'solid-js/web'
 import {Kbd, prefersReducedMotion} from '@conciv/ui-kit-system'
@@ -12,7 +12,7 @@ import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
 import {isHtml} from './elements.js'
-import {insidePage, resolvePage, type Page} from './page-root.js'
+import {insidePage, resolvePage, rootFrame, type Page} from './page-root.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
@@ -76,13 +76,22 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const refs: Refs = {map: new Map(), n: 0}
   const [state, setState] = createStore<{hovered: Hovered | null}>({hovered: null})
   const last = {x: -1, y: -1}
-  const page = () => rootPage(props.root)
-  const views = () => uniq([window, page()?.window ?? window])
+  const frameLoaded = createEventSignal(() => rootFrame(props.root()), 'load')
+  const views = createMemo(() => {
+    frameLoaded()
+    return uniq([window, rootPage(props.root)?.window ?? window])
+  })
+
+  const pointAt = (event: MouseEvent) => {
+    const current = rootPage(props.root)
+    const offset = current === undefined || event.view === window ? {x: 0, y: 0} : frameOffset(current)
+    return {x: event.clientX + offset.x, y: event.clientY + offset.y}
+  }
 
   const resolve = (x: number, y: number) => {
     last.x = x
     last.y = y
-    const current = page()
+    const current = rootPage(props.root)
     const element = current === undefined ? null : elementAt(current, x, y)
     const target = element?.closest(SRC_SELECTOR) ?? element
     if (!current || !target) return setState('hovered', null)
@@ -107,8 +116,16 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     frame.id = requestAnimationFrame(() => resolve(last.x, last.y))
   }
 
-  createEventListener(window, 'pointermove', (event) => resolve(event.clientX, event.clientY), true)
-  createEventListener(window, 'click', (event) => void open(event), true)
+  createEventListener(
+    views,
+    'pointermove',
+    (event) => {
+      const at = pointAt(event)
+      resolve(at.x, at.y)
+    },
+    true,
+  )
+  createEventListener(views, 'click', (event) => void open(event), true)
   createEventListener(
     views,
     'keydown',
