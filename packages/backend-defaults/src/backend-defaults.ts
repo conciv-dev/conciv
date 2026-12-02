@@ -66,7 +66,12 @@ export type CodeTool = {
 export type CodeSandbox = {
   capabilities: {name: string; description: string}[]
   inventory: CodeModeCatalog.Inventory
-  run: (code: string, parentToolCallId: string | null, signal?: AbortSignal) => Promise<unknown>
+  run: (
+    code: string,
+    parentToolCallId: string | null,
+    spanToolCallId: string | null,
+    signal?: AbortSignal,
+  ) => Promise<unknown>
   discover: {description: string; run: (toolNames: string[]) => Promise<unknown>} | null
   declaredCodes: ReadonlySet<string>
 }
@@ -261,7 +266,8 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       code: {
         capabilities: toolSet.codeMode.map((tool) => ({name: tool.name, description: tool.description})),
         inventory,
-        run: (code, parentToolCallId, signal) => runner.run(code, emitter(parentToolCallId), parentToolCallId, signal),
+        run: (code, parentToolCallId, spanToolCallId, signal) =>
+          runner.run(code, emitter(parentToolCallId), spanToolCallId, signal),
         discover: runner.discover,
         declaredCodes: new Set(capabilities.flatMap((capability) => capability.errors.map(({code}) => code))),
       },

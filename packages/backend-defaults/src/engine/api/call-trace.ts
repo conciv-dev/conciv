@@ -13,6 +13,13 @@ const HubOriginSchema = z.object({
   client: z.string().max(64).optional().catch(undefined),
 })
 
+const HarnessCallSchema = z
+  .object({
+    method: z.literal('tools/call'),
+    params: z.object({_meta: z.object({'claudecode/toolUseId': z.string().min(1).max(128)})}),
+  })
+  .transform(({params: {_meta: meta}}) => meta['claudecode/toolUseId'])
+
 type HubOrigin = {client: string | null}
 
 type CallMarker = z.infer<typeof OutsideCallMetadataSchema> | null
@@ -26,7 +33,16 @@ type MirrorSink = {
   runtime: EngineRuntime
 }
 
-export function callTrace(header: (name: string) => string | null, ids: Maker) {
+export async function readHarnessCallId(request: Request): Promise<string | null> {
+  const body: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null)
+  const parsed = HarnessCallSchema.safeParse(body)
+  return parsed.success ? parsed.data : null
+}
+
+export function callTrace(header: (name: string) => string | null, ids: Maker, harnessCallId: string | null) {
   const hub = hubOrigin(header)
   const callId = CallId.make('call_' + ids.ascending())
   const clock = {startedAt: Date.now()}
@@ -35,6 +51,7 @@ export function callTrace(header: (name: string) => string | null, ids: Maker) {
     hub,
     callId,
     mark: (chunk: ChatEvent): ChatEvent => marked(chunk, marker),
+    shownCallId: (run: CallRun): string => (kept(run, marker) ? callId : (harnessCallId ?? callId)),
     start: (run: CallRun, toolName: string, input: unknown): ChatEvent[] => {
       clock.startedAt = Date.now()
       return [

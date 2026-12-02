@@ -35,7 +35,7 @@ import type {ChatPlane, CodeCapability, CodeRunner, CodeSandbox, CodeTool} from 
 import {createMCPServer} from '../../ai.js'
 import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
-import {callTrace} from './call-trace.js'
+import {callTrace, readHarnessCallId} from './call-trace.js'
 import {
   handedOffReply,
   handedOffText,
@@ -189,7 +189,7 @@ async function runExecute(
 ): Promise<CodeExecuteResult> {
   await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
   const raw = await runner
-    .run(typescriptCode, calls.trace.callId, calls.signal)
+    .run(typescriptCode, calls.trace.callId, calls.trace.shownCallId(calls.run), calls.signal)
     .catch((error: unknown) => ({success: false, error: {message: failureText(error)}}))
   const parsed = ExecuteResultSchema.safeParse(raw)
   const result = parsed.success
@@ -445,7 +445,7 @@ const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
   if (loopbackHostAllowlist(c.req.header('host') ?? null).length === 0) return c.text('forbidden host', 403)
   const header = sessionIdFromHeaders(c.req.raw.headers)
   const nativeId = nativeIdFromHeaders(c.req.raw.headers)
-  const trace = callTrace((name) => c.req.raw.headers.get(name), c.var.mcp.ids)
+  const trace = callTrace((name) => c.req.raw.headers.get(name), c.var.mcp.ids, await readHarnessCallId(c.req.raw))
   const scope = await c.var.mcp.resolveSession(header, nativeId)
   const caller = {
     trace,
