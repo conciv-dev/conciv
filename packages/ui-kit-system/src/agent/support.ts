@@ -1,3 +1,5 @@
+import {isElement, isShadowRoot} from '../realm.js'
+
 const latinLetters = 'abcdefghijklmnopqrstuvwxyz'
 const diacritics = /\p{Diacritic}/gu
 const latin = /\p{Script=Latin}/u
@@ -75,14 +77,14 @@ function createFolder(locale?: string) {
   return {locale, fold}
 }
 
+const isText = (node: Node): node is Text => node.nodeType === node.TEXT_NODE
+
 function composedHops(node: Node) {
   const hops = [node]
   let at: Node | null | undefined = node
   while (at) {
     const next: Node | null | undefined =
-      (at instanceof Element || at instanceof Text ? at.assignedSlot : null) ??
-      at.parentNode ??
-      (at instanceof ShadowRoot ? at.host : null)
+      (isElement(at) || isText(at) ? at.assignedSlot : null) ?? at.parentNode ?? (isShadowRoot(at) ? at.host : null)
     if (next && next !== at.parentNode) {
       hops.push(next)
     }
@@ -97,7 +99,7 @@ function composedContains(container: Node, node: Node) {
 
 function composedClosest<T extends Element>(node: Node, selector: string) {
   for (const hop of composedHops(node)) {
-    const found = hop instanceof Element ? hop.closest<T>(selector) : null
+    const found = isElement(hop) ? hop.closest<T>(selector) : null
     if (found) {
       return found
     }

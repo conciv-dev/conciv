@@ -137,6 +137,9 @@ const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<stri
 
 const focusMoves = /^(focus[A-Z]|setInitialFocus$|setFinalFocus$|trapFocus$|restoreFocus|moveFocus)/
 
+const unbounded = (value: unknown) =>
+  typeof value === 'number' && (!Number.isFinite(value) || Math.abs(value) === Number.MAX_SAFE_INTEGER)
+
 const capitalize = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
 const changeName = (key: string): CallbackName => `on${capitalize(key)}Change`
@@ -197,6 +200,18 @@ function recordingNormalizer(handling: Handling): typeof normalizeProps {
   return createNormalizer<PropTypes>((props) => normalizeProps.element(recordEvents(props, handling)))
 }
 
+function toHeldDetails({
+  reason,
+  source,
+  callId,
+}: {
+  reason: string
+  source: ChangeSource
+  callId: string | undefined
+}): HeldDetails {
+  return callId === undefined ? {reason, source} : {reason, source, callId}
+}
+
 function withoutFocus<EventParams extends {event: StampedEvent}, Result>(implementations: {
   readonly [name: string]: (params: EventParams) => Result
 }) {
@@ -252,7 +267,12 @@ function readParts({
     const el = id === undefined ? null : scope.getById(id)
     return isHTMLElement(el) ? [{slot, el}] : []
   })
-  const parts = containers.filter((part, index) => containers.findIndex((each) => each.el === part.el) === index)
+  const owner = scope.id
+  const owners =
+    owner === undefined ? [] : [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)]
+  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : []))
+  const found = [...containers, ...ownedBy]
+  const parts = found.filter((part, index) => found.findIndex((each) => each.el === part.el) === index)
   const elements = new Set<Element>(parts.map((part) => part.el))
   for (const {el: container} of parts.slice()) {
     for (const el of container.querySelectorAll(selector)) {
@@ -295,7 +315,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   )
   const commits = keys.filter((key) => commitName?.startsWith(`on${capitalize(key)}`))
   const machineDefaults = machine.props?.({
-    props: {},
+    props: untrack(() => ({...props, id})),
     scope: createScope({getRootNode: () => environment().getDocument()}),
   })
   const readDefault = (key: string) => {
@@ -321,18 +341,25 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const controlledKeys = createMemo(() => keys.filter((key) => props[key] !== undefined))
   const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
   const commitCallback = createMemo(() => (commitName === undefined ? undefined : props[commitName]))
+  const life = {destroying: false}
+  const changedInPlace = context?.registry.read().changedInPlace ?? new WeakSet<readonly unknown[]>()
   const lastChange = new Map<string, ZagDetails>()
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
   const handling: Handling = {event: undefined, outside: undefined}
   const normalize = recordingNormalizer(handling)
 
-  function dispatch(event: HeldEvent, zagDetails: ZagDetails = {}) {
+  function dispatch(event: HeldEvent) {
     const {state, effects} = transitionHeld(untrack(held), event)
-    setHeld(state)
-    effects.forEach((effect) => run(effect, zagDetails))
+    const synced = effects.find((effect) => effect.type === 'synced')
+    if (synced) {
+      withCause(synced.details, () => setHeld(state))
+    } else {
+      setHeld(state)
+    }
+    effects.forEach(run)
   }
 
-  function run(effect: HeldEffect, zagDetails: ZagDetails) {
+  function run(effect: HeldEffect) {
     if (effect.type === 'report') {
       context?.registry.report({
         id,
@@ -344,27 +371,45 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       return
     }
     if (effect.type === 'store') {
-      dispatch({type: 'propChanged', key: effect.key, value: effect.value})
+      withCause(effect.details, () => dispatch({type: 'stored', key: effect.key, value: effect.value}))
       return
     }
-    callApp({key: effect.key, details: effect.details, zagDetails})
+    if (effect.type === 'cancel') {
+      context?.registry.cancel({id, key: effect.key, source: effect.details.source})
+      return
+    }
+    if (effect.type === 'callApp') {
+      callApp(effect)
+    }
   }
 
-  function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: ZagDetails}) {
+  function withCause<Result>(details: HeldDetails, body: () => Result) {
+    if (!context) {
+      return body()
+    }
+    const {callId} = details
+    const wrapped =
+      details.source === 'agent'
+        ? [...context.registry.read().entries.values()].reduce((inner, entry) => {
+            const instance = entry.instance.deref()
+            return instance ? () => instance.within({callId, run: inner}) : inner
+          }, body)
+        : body
+    return context.modality.withSource(details.source, wrapped)
+  }
+
+  function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: object}) {
     const callback = untrack(changeCallbacks).find((entry) => entry.key === key)?.callback
-    const state = {canceled: false}
-    const cancel = () => {
-      if (state.canceled) {
-        return
-      }
-      state.canceled = true
-      dispatch({type: 'canceled', key})
-      context?.registry.cancel({id, key, source: details.source})
+    const flag = {canceled: false}
+    const change: ChangeDetails = {
+      reason: details.reason,
+      source: details.source,
+      cancel: () => {
+        flag.canceled = true
+      },
     }
-    callback?.(zagDetails, {reason: details.reason, source: details.source, cancel})
-    if (!state.canceled) {
-      dispatch({type: 'settled', key})
-    }
+    withCause(details, () => callback?.(zagDetails, change))
+    dispatch({type: 'settled', key, canceled: flag.canceled})
   }
 
   function readCause() {
@@ -384,40 +429,35 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       : escaped
         ? (modality?.resolveSource(reason, () => 'keyboard') ?? 'keyboard')
         : (modality?.changeSource(reason, domEvent) ?? 'programmatic')
+    noteStamp(stamp)
+    return {stamp, details: toHeldDetails({reason, source, callId: stamp?.callId})}
+  }
+
+  function noteStamp(stamp: AgentCall | undefined) {
     if (stamp && stamp.callId !== zagCommitted.callId) {
       zagCommitted.callId = stamp.callId
       zagCommitted.keys.clear()
     }
-    return {stamp, reason, source}
   }
 
   function committing(zagDetails: ZagDetails) {
-    const {stamp, reason, source} = readCause()
-    untrack(commitCallback)?.(zagDetails)
+    if (life.destroying) {
+      return
+    }
+    const {stamp, details} = readCause()
+    withCause(details, () => untrack(commitCallback)?.(zagDetails))
     for (const key of commits) {
       if (stamp) {
         zagCommitted.keys.add(key)
       }
-      context?.registry.settle({
-        id,
-        key,
-        value: zagDetails[key],
-        details: stamp?.callId === undefined ? {reason, source} : {reason, source, callId: stamp.callId},
-      })
+      context?.registry.settle({id, key, value: zagDetails[key], details})
     }
   }
 
-  function requested(key: PropKey<Schema>, zagDetails: ZagDetails) {
-    const {stamp, reason, source} = readCause()
+  function requested(key: PropKey<Schema>, zagDetails: ZagDetails, {details}: {details: HeldDetails} = readCause()) {
     lastChange.set(key, zagDetails)
-    const value = zagDetails[key]
     const controlled = untrack(controlledKeys).includes(key)
-    dispatch(
-      stamp?.callId === undefined
-        ? {type: 'requested', key, value, zagDetails, reason, source, controlled}
-        : {type: 'requested', key, value, zagDetails, reason, source, controlled, callId: stamp.callId},
-      zagDetails,
-    )
+    dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled, changedInPlace})
   }
 
   for (const key of keys) {
@@ -426,7 +466,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         () => props[key],
         (value) => {
           if (value !== undefined) {
-            dispatch({type: 'propChanged', key, value})
+            dispatch({type: 'propChanged', key, value, changedInPlace})
           }
         },
         {defer: true},
@@ -456,10 +496,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       flags[flag] = fieldContext[flag]
     }
     const ids =
-      wiring?.from === 'field'
-        ? wiring.ids({label: fieldContext.ids.label, control: fieldContext.ids.control})
-        : undefined
-    return {...(ids ? {ids} : {}), ...flags}
+      wiring?.from === 'field' ? wiring.ids({label: fieldContext.ids.label, control: fieldContext.ids.control}) : {}
+    return {ids, ...flags}
   }
 
   const noteOutside = (event: Event) => {
@@ -472,7 +510,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
   }
 
-  const fieldProps = createMemo(() => (wiring?.from === 'fieldset' ? fieldsetProps() : fieldContextProps()))
+  const fieldProps = createMemo(() =>
+    wiring?.from === 'fieldset' ? fieldsetProps() : wiring?.from === 'field' ? fieldContextProps() : {},
+  )
 
   const ownProps = createMemo(() => {
     const values: Partial<Record<PropKey<Schema>, unknown>> = {}
@@ -484,19 +524,22 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     if (commitName !== undefined) {
       handlers[commitName] = committing
     }
-    return {
-      ...values,
-      ...handlers,
-      ...outsideRecorders,
-      id,
-      dir: locale().dir,
-      getRootNode: environment().getRootNode,
-    }
+    const ownDir = props.dir
+    const dir = ownDir === 'ltr' || ownDir === 'rtl' ? ownDir : locale().dir
+    return {...values, ...handlers, ...outsideRecorders, id, dir, getRootNode: environment().getRootNode}
   })
 
   const service = useZagMachine(machine, () => mergeProps(fieldProps, machineView, ownProps))
 
+  onCleanup(() => {
+    life.destroying = true
+  })
+
   const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
+
+  const openKey = keys.find((key) => key === 'open')
+
+  const opensAtOnce = (type: unknown) => name === 'hover-card' && type === 'OPEN'
 
   function stampedService(stamp: () => AgentCall | undefined): RecordingService<Schema> {
     return {
@@ -505,6 +548,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       context: service.context,
       send: (event) => {
         const agentCall = stamp()
+        if (agentCall?.reason === 'imperative' && openKey !== undefined && opensAtOnce(event.type)) {
+          const details = toHeldDetails({reason: 'imperative', source: 'agent', callId: agentCall.callId})
+          requested(openKey, {open: true}, {details})
+          return
+        }
         const domEvent = handling.event
         service.send({...event, ...(agentCall ? {agentCall} : {}), ...(domEvent ? {domEvent} : {})})
       },
@@ -543,7 +591,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       const state: Record<string, unknown> = {}
       for (const key of zag.props) {
         const value: unknown = service.prop(key)
-        if (typeof value !== 'function') {
+        if (typeof value !== 'function' && !unbounded(value)) {
           state[key] = value
         }
       }
@@ -576,11 +624,14 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   }
 
   if (commitName !== undefined) {
-    instance.commit = ({key, value}) => {
-      if (zagCommitted.keys.delete(key)) {
+    instance.commit = ({key, value, details}) => {
+      if (zagCommitted.keys.delete(key) || life.destroying) {
         return
       }
-      untrack(commitCallback)?.(lastChange.get(key) ?? {[key]: value})
+      const holds = new Map(Object.entries(untrack(api)))
+      const shape = Object.keys(lastChange.get(key) ?? {[key]: value})
+      const zagDetails = Object.fromEntries(shape.map((prop) => [prop, holds.get(prop)]))
+      withCause(details, () => untrack(commitCallback)?.(zagDetails))
     }
   }
 

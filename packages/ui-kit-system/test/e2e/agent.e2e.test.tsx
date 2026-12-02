@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {For, type ComponentProps, type JSX} from 'solid-js'
+import {createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   AgentRegistryProvider,
@@ -12,10 +12,25 @@ import {
   stageChanges,
   type ObservedChange,
 } from '../../src/agent.js'
-import {createListCollection, EnvironmentProvider, Select, Tabs, TextField} from '../../src/ui-kit-system.js'
+import {
+  AnchoredListbox,
+  createListCollection,
+  EnvironmentProvider,
+  HoverCard,
+  PasswordInput,
+  Popover,
+  Select,
+  Slider,
+  Splitter,
+  Tabs,
+  TagsInput,
+  TextField,
+} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
   type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
+
+  type SelectApi = Parameters<ComponentProps<typeof Select.Context>['children']>[0]
 
   const regions = createListCollection({
     items: [
@@ -38,6 +53,7 @@ describe('a kit select reports to the widget registry', () => {
     value?: string[]
     defaultValue?: string[]
     onValueChange?: (value: string[], change: ChangeDetails) => void
+    api?: {current?: SelectApi}
   }) {
     const items = () => props.items ?? regions
     return (
@@ -48,6 +64,14 @@ describe('a kit select reports to the widget registry', () => {
         onValueChange={(details, change) => props.onValueChange?.(details.value, change)}
       >
         <Select.Label>{props.label ?? 'Region'}</Select.Label>
+        <Select.Context>
+          {(api) => {
+            if (props.api) {
+              props.api.current = api
+            }
+            return null
+          }}
+        </Select.Context>
         <Select.Control>
           <Select.Trigger>
             <Select.ValueText placeholder={props.placeholder ?? 'Choose a region'} />
@@ -120,7 +144,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
+  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -255,6 +279,207 @@ describe('a kit select reports to the widget registry', () => {
     ])
     history.destroy()
     recorded.unmount()
+
+    const [chosen, setChosen] = createStore({region: 'na'})
+    const following = mountWithRegistry(() => (
+      <Region value={[chosen.region]} onValueChange={(value) => setChosen('region', value[0] ?? '')} />
+    ))
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    setChosen('region', 'na')
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(following.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['eu'], previous: ['na'], source: 'mouse'}),
+    ])
+    following.unmount()
+
+    const again = mountWithRegistry(() => <Region />)
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    await pick('Europe')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(again.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['eu'], previous: [], source: 'mouse'}),
+    ])
+    again.unmount()
+
+    const kept: ChangeDetails[] = []
+    const late = mountWithAgent(() => <Region onValueChange={(_value, change) => kept.push(change)} />)
+    const lateSet = await late.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(lateSet.ok).toBe(true)
+    expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent'})])
+    kept[0]?.cancel()
+    await expect.element(region()).toHaveTextContent('North America')
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    expect(kept.at(-1)).toEqual(expect.objectContaining({source: 'mouse'}))
+    expect(late.heard.filter((change) => change.key === 'value').map((change) => change.value)).toEqual([
+      ['na'],
+      ['eu'],
+    ])
+    late.unmount()
+
+    const plan: {current?: SelectApi} = {}
+    const cascading = mountWithAgent(() => (
+      <>
+        <Region onValueChange={(value) => plan.current?.().setValue(value[0] === 'na' ? ['pro'] : ['free'])} />
+        <Region label="Plan" items={plans} placeholder="Choose a plan" api={plan} />
+      </>
+    ))
+    const cascaded = await cascading.agent.act(
+      {steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]},
+      {callId: 'call-cascade'},
+    )
+    expect(cascaded.ok).toBe(true)
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    expect(cascading.heard.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({label: 'Region', value: ['na'], source: 'agent', callId: 'call-cascade'}),
+      expect.objectContaining({label: 'Plan', value: ['pro'], source: 'agent', callId: 'call-cascade'}),
+    ])
+    cascading.unmount()
+
+    const volume = (props: {id?: string; onValueChange?: () => void; onCommit: (value: number[]) => void}) => (
+      <Slider.Root
+        id={props.id}
+        defaultValue={[20]}
+        onValueChange={() => props.onValueChange?.()}
+        onValueChangeEnd={(details) => props.onCommit(details.value)}
+      >
+        <Slider.Label>Volume</Slider.Label>
+        <Slider.Control>
+          <Slider.Track>
+            <Slider.Range />
+          </Slider.Track>
+          <Slider.Thumb index={0} />
+        </Slider.Control>
+      </Slider.Root>
+    )
+    const committed: number[][] = []
+    const sliding = mountWithAgent(() => volume({onCommit: (value) => committed.push(value)}))
+    const turned = await sliding.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[30]]}]})
+    expect(turned.ok).toBe(true)
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '30')
+    expect(committed).toEqual([[30]])
+    sliding.unmount()
+
+    const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))
+    const toNumber = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [45]}]})
+    expect(toNumber.ok).toBe(true)
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '45')
+    numbered.unmount()
+
+    const [topics, setTopics] = createStore<{list: string[]}>({list: []})
+    const tagged = mountWithAgent(() => (
+      <TagsInput aria-label="Topics" value={topics.list} onValueChange={(value) => setTopics('list', value)} />
+    ))
+    expect(tagged.agent.snapshot()).toEqual([expect.not.objectContaining({max: expect.anything()})])
+    const tagging = await tagged.agent.act({steps: [{ref: 'Topics', action: 'setValue', args: [['react']]}]})
+    expect(tagging.ok).toBe(true)
+    await expect.element(page.getByText('react')).toBeVisible()
+    tagged.unmount()
+
+    const [round, setRound] = createSignal(1)
+    const rounds: number[] = []
+    const swapped = mountWithAgent(() => (
+      <Show when={round()} keyed>
+        {(each) => volume({id: 'volume', onValueChange: () => setRound(2), onCommit: () => rounds.push(each)})}
+      </Show>
+    ))
+    await swapped.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[40]]}]})
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '20')
+    expect(rounds).toEqual([])
+    swapped.unmount()
+
+    const people = createListCollection({
+      items: [
+        {value: 'alice', label: 'Alice'},
+        {value: 'bob', label: 'Bob'},
+      ],
+    })
+    const inserted: string[] = []
+    const mention = mountWithAgent(() => (
+      <AnchoredListbox.Root
+        anchor={{x: 0, y: 0, width: 0, height: 0}}
+        collection={people}
+        onSelect={(value) => inserted.push(value)}
+        onDismiss={() => undefined}
+      >
+        <AnchoredListbox.Label>Mention</AnchoredListbox.Label>
+        <AnchoredListbox.Content>
+          <For each={people.items}>
+            {(item) => (
+              <AnchoredListbox.Item item={item} name={item.label}>
+                <AnchoredListbox.ItemText>{item.label}</AnchoredListbox.ItemText>
+              </AnchoredListbox.Item>
+            )}
+          </For>
+        </AnchoredListbox.Content>
+      </AnchoredListbox.Root>
+    ))
+    expect(mention.agent.snapshot()).toContainEqual(
+      expect.objectContaining({component: 'listbox', label: 'Mention', actions: ['selectValue']}),
+    )
+    const chose = await mention.agent.act({steps: [{ref: 'Mention', action: 'selectValue', args: ['alice']}]})
+    expect(chose.ok).toBe(true)
+    expect(inserted).toEqual(['alice'])
+    mention.unmount()
+
+    const [token, setToken] = createStore({value: ''})
+    const secretField = mountWithRegistry(() => (
+      <PasswordInput aria-label="Token" value={token.value} onValueChange={(value) => setToken('value', value)} />
+    ))
+    await userEvent.type(page.getByLabelText('Token'), 'hunter2')
+    await userEvent.click(page.getByRole('button', {name: /show/i}))
+    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2')
+    await userEvent.keyboard('!')
+    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2!')
+    secretField.unmount()
+
+    const opened: string[] = []
+    const popup = mountWithAgent(() => (
+      <Popover.Root>
+        <Popover.Trigger onClick={() => opened.push('trigger')}>Open assistant</Popover.Trigger>
+        <Popover.Positioner>
+          <Popover.Content>
+            <Popover.Title>Assistant</Popover.Title>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Popover.Root>
+    ))
+    const assistant = popup.agent.snapshot().find((entry) => entry.component === 'popover')
+    expect(assistant).toEqual(expect.objectContaining({open: false}))
+    const pressed = await popup.agent.act({steps: [{ref: assistant?.ref ?? '', action: 'press'}]})
+    expect(pressed.ok).toBe(true)
+    expect(opened).toEqual(['trigger'])
+    await expect.element(page.getByRole('dialog', {name: 'Assistant'})).toBeVisible()
+    popup.unmount()
+
+    const card = mountWithAgent(() => (
+      <HoverCard trigger="Ada" label="Ada's card">
+        Ada Lovelace
+      </HoverCard>
+    ))
+    const ada = card.agent.snapshot().find((entry) => entry.component === 'hover-card')
+    const shown = await card.agent.act(
+      {steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: [true]}]},
+      {callId: 'call-card'},
+    )
+    expect(shown.ok).toBe(true)
+    await expect.element(page.getByRole('group', {name: "Ada's card"})).toBeVisible()
+    expect(card.heard).toContainEqual(
+      expect.objectContaining({key: 'open', value: true, source: 'agent', callId: 'call-card'}),
+    )
+    card.unmount()
+
+    const split = mountWithAgent(() => (
+      <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>
+        <Splitter.Panel id="files">Files</Splitter.Panel>
+        <Splitter.ResizeTrigger id="files:editor" aria-label="Resize files" />
+        <Splitter.Panel id="editor">Editor</Splitter.Panel>
+      </Splitter.Root>
+    ))
+    await expect.element(page.getByText('Editor')).toBeVisible()
+    split.unmount()
 
     const typing = mountWithRegistry(() => <TextField label="Note" />)
     await userEvent.type(page.getByRole('textbox', {name: 'Note'}), 'ship it')
