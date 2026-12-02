@@ -36,12 +36,12 @@ describe('an agent drives the widget through the engine', () => {
 
     const ownTab = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})
     const elsewhereTab = await engine.event('tab.opened', {data: {sessionID: elsewhere.id}})
+    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${elsewhere.id}?open=true`]})
     await mountShell({
       engine: {address: engine.address},
       plugins: [releaseDeskPlugin],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
-    await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${elsewhere.id}?open=true`]})
     expect(await screen.findAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
     await ownTab.arrived
     await elsewhereTab.arrived
@@ -56,7 +56,7 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([expect.objectContaining({label: 'Ship the release'})]),
     )
 
-    const [ownModel] = screen.getAllByRole('button', {name: /^Model: /})
+    const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
     const told = await engine.event('session.inbox.enqueued', {
       data: {sessionID: engine.session.id, item: {type: 'synthetic'}},
     })
