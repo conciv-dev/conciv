@@ -61,7 +61,15 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
   let widget = refuse('NOT_MOUNTED')
-  const client = createORPCClient<WidgetClient>(new DynamicLink(() => widget))
+  const client = createORPCClient<WidgetClient>(new DynamicLink(() => widget), {
+    interceptors: [(options) => options.next({...options, signal: mountSignal(options.signal)})],
+  })
+
+  function mountSignal(signal: AbortSignal | undefined): AbortSignal | undefined {
+    const mounted = abort?.signal
+    if (mounted === undefined) return signal
+    return signal === undefined ? mounted : AbortSignal.any([signal, mounted])
+  }
 
   async function mount(el: HTMLElement): Promise<void> {
     if (typeof document === 'undefined') return
@@ -75,7 +83,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
       'abort',
       () => {
         widget = refuse('UNMOUNTED')
-        ready.reject(widgetCallError('UNMOUNTED'))
+        ready.reject(controller.signal.reason)
       },
       {once: true},
     )
@@ -101,7 +109,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
 
   function unmount(): void {
     if (state === 'unmounted') return
-    abort?.abort()
+    abort?.abort(widgetCallError('UNMOUNTED'))
     teardown?.()
     teardown = undefined
     state = 'unmounted'

@@ -23,7 +23,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('the handle refuses a call before mount, opens the panel on a call made while it mounts, closes and toggles it, a second handle on the page opens only its own panel, it rebinds to another engine once it has that engine token, refuses a call after unmount, and a remount in the same tab reopens its last screen', async ({
+  test('the handle refuses a call before mount, opens the panel on a call made while it mounts, closes and toggles it, a second handle on the page opens only its own panel, it rebinds to another engine once it has that engine token, a rebind still waiting for a token fails when the widget unmounts, refuses a call after unmount, and a remount in the same tab reopens its last screen', async ({
     element,
     other,
     handles,
@@ -73,7 +73,15 @@ describe('the host page drives the widget through its handle', () => {
     await handle.rpc(Panel).open()
     await expect.element(widget.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
 
+    const stuckAsked = Promise.withResolvers<void>()
+    bound.token = () => {
+      stuckAsked.resolve()
+      return Promise.withResolvers<string>().promise
+    }
+    const stuck = handle.rpc(Engine).rebind({apiBase: 'http://127.0.0.1:11'})
+    await stuckAsked.promise
     handle.unmount()
+    await expect(stuck).rejects.toMatchObject({code: 'UNMOUNTED'})
     await expect.element(launcher).not.toBeInTheDocument()
     await expect(handle.rpc(Panel).close()).rejects.toMatchObject({code: 'UNMOUNTED'})
     await handle.mount(element)
