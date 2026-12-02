@@ -62,16 +62,22 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
     'shared',
     'children',
     'ref',
+    'id',
     'type',
     'disabled',
     'onClick',
   ])
-  const id = createUniqueId()
-  const value = `button:${id}`
+  const generated = `button:${createUniqueId()}`
+  const rootId = () => local.id ?? generated
   const buttonMachine = useAgent({
     agent: buttonAgent,
     props: {
-      id,
+      get id() {
+        return rootId()
+      },
+      get ids() {
+        return {root: rootId()}
+      },
       get type() {
         return local.type ?? 'button'
       },
@@ -89,6 +95,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   })
   onMount(() => {
     const shared = local.shared
+    const value = rootId()
     shared.register(value, {
       kind: 'label',
       keepOpenOnClick: local.keepOpenOnClick,
@@ -98,14 +105,14 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   })
   return (
     <Tooltip.Trigger
-      value={value}
+      value={rootId()}
       type="button"
       class={iconButtonClass(local.variant, local.class)}
       {...buttonMachine.api().getRootProps()}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
-        <button {...local.shared.describe(value, triggerProps())} ref={local.ref}>
+        <button {...local.shared.describe(rootId(), triggerProps())} ref={local.ref}>
           {local.children}
         </button>
       )}
@@ -121,15 +128,22 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
     'variant',
     'class',
     'keepOpenOnClick',
+    'id',
     'type',
     'disabled',
     'onClick',
   ])
-  const id = createUniqueId()
+  const generated = `button:${createUniqueId()}`
+  const rootId = () => local.id ?? generated
   const buttonMachine = useAgent({
     agent: buttonAgent,
     props: {
-      id,
+      get id() {
+        return rootId()
+      },
+      get ids() {
+        return {root: rootId()}
+      },
       get type() {
         return local.type ?? 'button'
       },
@@ -147,7 +161,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
   })
   return (
     <Tooltip.Root
-      ids={{trigger: `button:${id}`}}
+      ids={{trigger: rootId()}}
       positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
       closeOnPointerDown={!local.keepOpenOnClick}
       closeOnClick={!local.keepOpenOnClick}

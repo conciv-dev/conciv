@@ -50,6 +50,9 @@ function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
       get id() {
         return machine.id
       },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
       get type() {
         return machine.type ?? 'button'
       },

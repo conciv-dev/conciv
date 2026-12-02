@@ -328,6 +328,9 @@ function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX
       get id() {
         return machine.id
       },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
       get type() {
         return machine.type ?? 'button'
       },
@@ -379,6 +382,9 @@ function Suggestion(props: SuggestionProps): JSX.Element {
     props: {
       get id() {
         return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
       },
       get type() {
         return machine.type ?? 'button'

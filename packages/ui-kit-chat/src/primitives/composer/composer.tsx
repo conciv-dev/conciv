@@ -493,6 +493,9 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
       get id() {
         return local.id
       },
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
       type: 'submit',
       get disabled() {
         return (
@@ -527,6 +530,9 @@ function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
     props: {
       get id() {
         return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
       },
       get type() {
         return machine.type ?? 'button'
@@ -563,6 +569,9 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
     props: {
       get id() {
         return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
       },
       get type() {
         return machine.type ?? 'button'
@@ -675,6 +684,9 @@ function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>):
     props: {
       get id() {
         return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
       },
       get type() {
         return machine.type ?? 'button'
