@@ -58,14 +58,13 @@ window of the same page and observes nothing). Each entry is one event through `
 widget level: a request whose `initiator` is `script`, `link` or `css` (the dev server's own module loads) is `debug`
 unless it failed (`status` 400 or more); every other request and every vital is `info`. A request is `{plugin: 'page',
 message: 'request <path>', kind: 'request', name, url, path, initiator, status, durationMs, transferSize}` (`status` is `null` when the browser gives `0`, as for a
-cross-origin response without `Timing-Allow-Origin`; `url` is the request's URL through `redactedUrl`, and `name` and
-`path` are its pathname, so a secret query or hash value is stored as `[redacted]`) and a vital `{plugin: 'page', message: 'vital <name>', kind: 'vital', name,
+cross-origin response without `Timing-Allow-Origin`) and a vital `{plugin: 'page', message: 'vital <name>', kind: 'vital', name,
 value, rating, target}`. Every command the engine sends carries its `sessionId` and, for a tool's call, its `toolCallId`;
 `answerCommands` tells the machine when each one starts and settles, and a request that started while a call ran,
 or a vital reported while one ran, carries that call's `sessionId` and `toolCallId`. No bodies, no headers, and no
 `fetch` or `XMLHttpRequest` patching.
 
-The `route` operation's `pathname`, `search` and `href`, and each logged request's `url`, `name` and `path`, go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, and puts `[redacted]` in place of secret
+The `route` operation's `pathname`, `search` and `href` go through `redactedUrl` (`redacted-url.ts`), and the plugin contributes it as `BrowserTabUrl`, so the shell redacts the browser tab's `url` with it before the engine stores it. It drops user info, and puts `[redacted]` in place of secret
 query and hash values and secret route params. The same answer reaches the model, outside agents through the hub,
 the terminal and the thread's tool card.
 
