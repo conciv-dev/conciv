@@ -1,4 +1,5 @@
 import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 import {mergeProps} from '@zag-js/solid'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
@@ -129,6 +130,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
     'disabled',
     'onClick',
     'children',
+    'ref',
   ])
   const generated = `button:${createUniqueId()}`
   const rootId = () => local.id ?? generated
@@ -164,7 +166,9 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
         {...rest}
         aria-label={local.tooltip}
         asChild={(triggerProps) => (
-          <button {...mergeProps(api().getRootProps(), triggerProps())}>{local.children}</button>
+          <Dynamic component="button" {...mergeProps(api().getRootProps(), triggerProps())} ref={local.ref}>
+            {local.children}
+          </Dynamic>
         )}
       />
       <Tooltip.Positioner>
