@@ -80,6 +80,17 @@ function eventTimestamp(timestamp: string): Record<string, string> {
   return Number.isNaN(time) ? {} : {timestamp: new Date(time).toISOString()}
 }
 
+function textField(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function clientMessage(fields: Readonly<Record<string, unknown>>): string {
+  const kind = textField(fields.kind)
+  const name = textField(fields.name)
+  if (kind !== undefined && name !== undefined) return `${kind} ${name}`
+  return name ?? textField(fields.plugin) ?? '[client] log event'
+}
+
 function writeClientEvent(event: {
   readonly level: Level
   readonly timestamp: string
@@ -87,7 +98,7 @@ function writeClientEvent(event: {
   readonly fields: Readonly<Record<string, unknown>>
 }) {
   const {message, ...fields} = event.fields
-  return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
+  return logAtLevel(event.level, textField(message) ?? clientMessage(fields)).pipe(
     Effect.annotateLogs({...fields, source: 'client', service: event.service, ...eventTimestamp(event.timestamp)}),
     Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
   )

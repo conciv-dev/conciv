@@ -13,13 +13,18 @@ const TOOL_CALL = 'conciv.tool.call.id'
 const GEN_AI_TOOL_CALL = 'gen_ai.tool.call.id'
 const LOGS_PROCEDURES = Object.keys(contract.logs)
 const UNSTORED_ATTRIBUTES = ['gen_ai.input.messages', 'gen_ai.output.messages']
-const DB_SYSTEM = 'db.system.name'
-const ORPC_SCOPE = '@orpc/opentelemetry'
-const SLOW_RPC_MS = 1000
+const TOOL_NAME = 'conciv.tool.name'
+const MODEL = 'gen_ai.request.model'
+const TURN = 'ChatServer.turn'
+const SLOW_SPAN_MS = 1000
 
 type StoredLevel = 'info' | 'debug'
 
-type Started = {readonly span: ReadableSpan; readonly parentSpanId: string | undefined}
+type Started = {
+  readonly span: ReadableSpan
+  readonly parentSpanId: string | undefined
+  readonly ownToolCall: boolean
+}
 
 const severities = {info: 'Info', debug: 'Debug'} as const satisfies Record<StoredLevel, string>
 
@@ -67,20 +72,24 @@ function optionalField(name: string, value: string | undefined): Record<string, 
   return value === undefined ? {} : {[name]: value}
 }
 
-function isRpcSpan(span: ReadableSpan): boolean {
-  return span.instrumentationScope.name === ORPC_SCOPE
+function isNotable(span: ReadableSpan, ownToolCall: boolean): boolean {
+  return (
+    span.name === TURN ||
+    span.attributes[MODEL] !== undefined ||
+    ownToolCall ||
+    span.attributes[GEN_AI_TOOL_CALL] !== undefined ||
+    span.attributes[TOOL_NAME] !== undefined
+  )
 }
 
-function isDetail(span: ReadableSpan): boolean {
-  return span.attributes[DB_SYSTEM] !== undefined || isRpcSpan(span)
+function kindLevel(started: Started): StoredLevel {
+  return isNotable(started.span, started.ownToolCall) ? 'info' : 'debug'
 }
 
-function spanLevel(span: ReadableSpan, rpcRequest: boolean, rpcFailed: boolean): StoredLevel {
-  if (span.attributes[DB_SYSTEM] !== undefined) return 'debug'
-  if (!isRpcSpan(span)) return 'info'
-  if (!rpcRequest) return 'debug'
-  const failed = rpcFailed || span.status.code === SpanStatusCode.ERROR
-  return failed || toMs(span.duration) >= SLOW_RPC_MS ? 'info' : 'debug'
+function spanLevel(started: Started): StoredLevel {
+  const {span} = started
+  const failed = span.status.code === SpanStatusCode.ERROR
+  return failed || toMs(span.duration) >= SLOW_SPAN_MS ? 'info' : kindLevel(started)
 }
 
 function spanEvent(
@@ -115,13 +124,11 @@ function spanEvent(
 
 export function spanEvents(options: SpanEventsOptions): SpanProcessor {
   const logsRpc = new WeakSet<object>()
-  const rpcRequests = new WeakMap<object, object>()
-  const failedRpcRequests = new WeakSet<object>()
   const started = new WeakMap<object, Started>()
   const nearestStored = (parent: ApiSpan): string | undefined => {
     const known = started.get(parent)
     if (known === undefined) return parent.spanContext().spanId
-    const skipped = isDetail(known.span) && !options.enabled('Debug', 'engine')
+    const skipped = !options.enabled(severities[kindLevel(known)], 'engine')
     return skipped ? known.parentSpanId : known.span.spanContext().spanId
   }
   return {
@@ -131,17 +138,19 @@ export function spanEvents(options: SpanEventsOptions): SpanProcessor {
         logsRpc.add(span)
         return
       }
-      if (isRpcSpan(span)) rpcRequests.set(span, (parent === undefined ? undefined : rpcRequests.get(parent)) ?? span)
-      started.set(span, {span, parentSpanId: parent === undefined ? undefined : nearestStored(parent)})
+      started.set(span, {
+        span,
+        parentSpanId: parent === undefined ? undefined : nearestStored(parent),
+        ownToolCall: readCarried(span.attributes, TOOL_CALL) !== undefined,
+      })
       carryFromParent(span, parent)
     },
     onEnd: (span) => {
-      if (logsRpc.has(span)) return
-      const request = rpcRequests.get(span)
-      if (request !== undefined && span.status.code === SpanStatusCode.ERROR) failedRpcRequests.add(request)
-      const level = spanLevel(span, request === span, failedRpcRequests.has(span))
+      const known = started.get(span)
+      if (logsRpc.has(span) || known === undefined) return
+      const level = spanLevel(known)
       if (!options.enabled(severities[level], 'engine')) return
-      options.drain(spanEvent(span, started.get(span)?.parentSpanId, level, options.environment))
+      options.drain(spanEvent(span, known.parentSpanId, level, options.environment))
     },
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),

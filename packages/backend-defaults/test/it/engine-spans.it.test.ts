@@ -224,15 +224,17 @@ describe('spans and runs in the stored logs', () => {
     return rows.map((row) => schema.parse(JSON.parse(row.data ?? '{}')))
   }
 
-  const RPC_STEPS = ['find_procedure', 'decode_input', 'call_procedure', 'handler']
-
-  function isDetail(span: z.infer<typeof StoredSpanSchema>): boolean {
-    return (
-      span.attributes['db.system.name'] !== undefined ||
-      RPC_STEPS.includes(span.name) ||
-      /^(middleware|validate_input|validate_output)\./.test(span.name)
-    )
-  }
+  const TURN_MODEL_AND_TOOL_SPANS = [
+    'ChatServer.turn',
+    'chat engine',
+    'chat engine #0',
+    'chat engine #1',
+    'execute_tool execute_typescript',
+    'CodeModeJob.execute',
+    'CodeMode.execute',
+    'CodeMode.toolCall',
+    'Tool.execute',
+  ]
 
   const quickRpcLines: LogsQueryInput = {
     filters: [
@@ -243,7 +245,7 @@ describe('spans and runs in the stored logs', () => {
     limit: 2000,
   }
 
-  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, and the SQL, rpc step spans and quick rpc lines wait for debug', async ({
+  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, a client row with no message is named by its kind and name, only the turn, model call, tool call, failed and slow spans are stored at info while every other span and quick rpc line waits for debug, and no logs rpc line is stored', async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/desk']})
@@ -283,9 +285,12 @@ describe('spans and runs in the stored logs', () => {
     expect(iteration?.attributes).toHaveProperty(['gen_ai.request.model'])
     expect(iteration?.attributes).not.toHaveProperty(['gen_ai.input.messages'])
     expect(iteration?.attributes).not.toHaveProperty(['gen_ai.output.messages'])
-    expect(spans.map((span) => span.name)).toContain('Engine.start')
     expect(spans.filter((span) => span.name.startsWith('orpc.logs/') || span.name === 'sql.execute')).toEqual([])
-    expect(spans.filter(isDetail)).toEqual([])
+    const quickAndOk = readData(
+      StoredSpanSchema,
+      stored.events.filter((row) => (row.durationMs ?? 0) < 1000),
+    ).filter((span) => span.outcome === 'ok')
+    expect(new Set(quickAndOk.map((span) => span.name))).toEqual(new Set(TURN_MODEL_AND_TOOL_SPANS))
     expect((await rpc.logs.query(quickRpcLines)).events).toEqual([])
 
     const runs = await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'run'}]})
@@ -295,6 +300,7 @@ describe('spans and runs in the stored logs', () => {
     const [run] = readData(StoredRunSchema, runs.events)
     expect(run?.messageId).toBe(`${run?.runId}-user`)
     expect(run?.outcome).toBe('completed')
+    expect(runs.events[0]?.message).toBe(`completed run ${run?.name}`)
 
     const spanCount = async () =>
       (await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'span'}], measures: [{fn: 'count'}]})).groups[0]
@@ -302,10 +308,19 @@ describe('spans and runs in the stored logs', () => {
     const before = await spanCount()
     for (const index of Array.from({length: 20}, (_, at) => at)) {
       await rpc.logs.write({
-        events: [{level: 'info', timestamp: new Date().toISOString(), service: 'spans-flat', fields: {index}}],
+        events: [
+          {
+            level: 'info',
+            timestamp: new Date().toISOString(),
+            service: 'spans-flat',
+            fields: {kind: 'vital', name: 'LCP', index},
+          },
+        ],
       })
     }
     expect(await spanCount()).toBe(before)
+    const written = await rpc.logs.query({filters: [{field: 'service', op: '=', value: 'spans-flat'}], limit: 50})
+    expect(new Set(written.events.map((event) => event.message))).toEqual(new Set(['vital LCP']))
 
     await rpc.logs.setLevel({level: 'debug', scope: 'all'})
     await engine.reply(TestLLM.text('again'))
@@ -320,5 +335,6 @@ describe('spans and runs in the stored logs', () => {
     expect(detailed.map((span) => span.name)).toEqual(expect.arrayContaining(['call_procedure', 'orpc.chat/send']))
     const lines = await rpc.logs.query(quickRpcLines)
     expect(lines.events.map((line) => [line.message, line.level])).toContainEqual(['rpc chat.send', 'debug'])
+    expect(lines.events.filter((line) => line.message?.startsWith('rpc logs.'))).toEqual([])
   })
 })
