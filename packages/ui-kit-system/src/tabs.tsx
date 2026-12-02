@@ -1,4 +1,6 @@
 import {splitProps, type ComponentProps} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {createElementSize} from '@solid-primitives/resize-observer'
 import {Tabs as Ark} from '@ark-ui/solid/tabs'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -10,7 +12,24 @@ const CONTENT = 'data-[orientation=horizontal]:pt-3 focus-visible:outline-none'
 const INDICATOR =
   'data-[orientation=horizontal]:absolute data-[orientation=horizontal]:bottom-0 data-[orientation=horizontal]:h-0.5 data-[orientation=horizontal]:bg-chat-accent data-[orientation=horizontal]:[width:var(--width)] data-[orientation=horizontal]:[left:var(--left)] data-[orientation=horizontal]:[--transition-duration:240ms] data-[orientation=horizontal]:[--transition-timing-function:var(--chat-ease-expo)] data-[orientation=horizontal]:motion-reduce:[--transition-duration:0ms] data-[orientation=vertical]:rounded-chat-sm data-[orientation=vertical]:bg-chat-fill-strong data-[orientation=vertical]:[left:var(--left)] data-[orientation=vertical]:[top:var(--top)] data-[orientation=vertical]:[width:var(--width)] data-[orientation=vertical]:[height:var(--height)] data-[orientation=vertical]:[--transition-duration:var(--chat-duration-slow)] data-[orientation=vertical]:[--transition-timing-function:var(--chat-ease-expo)] data-[orientation=vertical]:before:content-[""] data-[orientation=vertical]:before:absolute data-[orientation=vertical]:before:start-0 data-[orientation=vertical]:before:top-1.25 data-[orientation=vertical]:before:bottom-1.25 data-[orientation=vertical]:before:w-0.5 data-[orientation=vertical]:before:rounded-chat-pill data-[orientation=vertical]:before:bg-chat-accent'
 
+const RAIL_MIN_WIDTH = 448
+
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
+
+type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'orientation' | 'ref'> & {
+  orientation?: 'horizontal' | 'vertical' | 'responsive'
+}
+
+function Root(props: RootProps) {
+  const [local, rest] = splitProps(props, ['orientation'])
+  const [root, setRoot] = createStore<{element?: HTMLDivElement}>({})
+  const size = createElementSize(() => root.element)
+  const orientation = () => {
+    if (local.orientation !== 'responsive') return local.orientation
+    return (size.width ?? 0) >= RAIL_MIN_WIDTH ? 'vertical' : 'horizontal'
+  }
+  return <Ark.Root {...rest} ref={(element) => setRoot('element', element)} orientation={orientation()} />
+}
 
 function List(props: ComponentProps<typeof Ark.List>) {
   const [local, rest] = splitProps(props, ['class'])
@@ -32,6 +51,6 @@ function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
   return <Ark.Indicator {...rest} class={`${INDICATOR}  ${local.class ?? ''}`} />
 }
 
-export const Tabs = Object.assign({}, Ark, {List, Trigger, Content, Indicator})
+export const Tabs = Object.assign({}, Ark, {Root, List, Trigger, Content, Indicator})
 
 export const TabsPrimitive = Object.assign({}, Ark, {Trigger: NativeTrigger})

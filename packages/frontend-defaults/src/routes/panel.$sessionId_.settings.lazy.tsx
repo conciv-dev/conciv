@@ -17,7 +17,7 @@ import {Route as SettingsRoute} from './panel.$sessionId_.settings'
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const BACK = 'size-8 shrink-0'
 const SCOPE = 'min-h-11 px-1.5'
-const SPLIT = 'flex flex-1 min-h-0 flex-row'
+const SPLIT = 'flex flex-1 min-h-0 flex-row data-[orientation=horizontal]:flex-col'
 const SPACER = 'flex-1 min-h-3'
 const BODY = 'flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto p-3.5 focus-visible:outline-none'
 const TAB_PAGE = 'flex shrink-0 flex-col gap-3.5 anim-rise [&>*]:shrink-0'
@@ -147,7 +147,7 @@ function SettingsLayout(): JSX.Element {
       <Tabs.Root
         class={SPLIT}
         value={current()}
-        orientation="vertical"
+        orientation="responsive"
         onValueChange={(details) => select(details.value)}
       >
         <Tabs.List aria-label="Settings sections">

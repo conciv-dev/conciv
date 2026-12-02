@@ -25,3 +25,45 @@ export const Default: Story = {
     await waitFor(() => expect(c.getByText('The canvas surface.')).toBeVisible())
   },
 }
+
+export const Responsive: Story = {
+  render: () => (
+    <div class="flex flex-col gap-4">
+      <div class="w-80">
+        <Tabs.Root defaultValue="general" orientation="responsive">
+          <Tabs.List aria-label="Narrow sections">
+            <Tabs.Indicator />
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="advanced">Advanced</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value="general">Narrow general.</Tabs.Content>
+          <Tabs.Content value="advanced">Narrow advanced.</Tabs.Content>
+        </Tabs.Root>
+      </div>
+      <div class="w-150">
+        <Tabs.Root defaultValue="general" orientation="responsive" class="flex">
+          <Tabs.List aria-label="Wide sections">
+            <Tabs.Indicator />
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="advanced">Advanced</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value="general">Wide general.</Tabs.Content>
+          <Tabs.Content value="advanced">Wide advanced.</Tabs.Content>
+        </Tabs.Root>
+      </div>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await waitFor(() =>
+      expect(c.getByRole('tablist', {name: 'Narrow sections'})).toHaveAttribute('aria-orientation', 'horizontal'),
+    )
+    await waitFor(() =>
+      expect(c.getByRole('tablist', {name: 'Wide sections'})).toHaveAttribute('aria-orientation', 'vertical'),
+    )
+    const wide = within(c.getByRole('tablist', {name: 'Wide sections'}))
+    await userEvent.click(wide.getByRole('tab', {name: 'General'}))
+    await userEvent.keyboard('{ArrowDown}')
+    await waitFor(() => expect(c.getByText('Wide advanced.')).toBeVisible())
+  },
+}
