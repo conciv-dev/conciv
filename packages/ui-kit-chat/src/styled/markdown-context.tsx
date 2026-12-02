@@ -9,8 +9,6 @@ export type MarkdownProps = {
   highlight?: readonly string[]
 }
 
-export const PlainTextFallbackContext = createContext(true)
-
 export const MarkdownHighlightContext = createContext<readonly string[]>([])
 
 export const MarkdownHighlightProvider = MarkdownHighlightContext.Provider

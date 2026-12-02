@@ -1,5 +1,14 @@
-import {lazy, Suspense, useContext, type JSX} from 'solid-js'
-import {PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
+import {
+  createContext,
+  createResource,
+  Show,
+  Suspense,
+  useContext,
+  type JSX,
+  type ParentProps,
+  type Resource,
+} from 'solid-js'
+import type {MarkdownProps} from './markdown-context.js'
 
 export {
   HighlightedText,
@@ -16,10 +25,13 @@ function loadRenderer() {
   return import('./markdown-renderer.js')
 }
 
-const MarkdownRenderer = lazy(() => loadRenderer().then((renderer) => ({default: renderer.MarkdownRenderer})))
+type RendererModule = Awaited<ReturnType<typeof loadRenderer>>
 
-export function preloadMarkdownRenderer(): void {
-  void MarkdownRenderer.preload()
+const ThreadRendererContext = createContext<Resource<RendererModule>>()
+
+export function ThreadRendererProvider(props: ParentProps): JSX.Element {
+  const [renderer] = createResource(loadRenderer)
+  return <ThreadRendererContext.Provider value={renderer}>{props.children}</ThreadRendererContext.Provider>
 }
 
 export function warmHighlighter(): void {
@@ -27,10 +39,13 @@ export function warmHighlighter(): void {
 }
 
 export function Markdown(props: MarkdownProps): JSX.Element {
-  const plainText = useContext(PlainTextFallbackContext)
+  const threadRenderer = useContext(ThreadRendererContext)
+  const renderer = threadRenderer ?? createResource(loadRenderer)[0]
   return (
-    <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
-      <MarkdownRenderer {...props} />
+    <Suspense fallback={threadRenderer ? undefined : <div class="whitespace-pre-wrap">{props.content}</div>}>
+      <Show when={renderer()} keyed>
+        {(module) => <module.MarkdownRenderer {...props} />}
+      </Show>
     </Suspense>
   )
 }
