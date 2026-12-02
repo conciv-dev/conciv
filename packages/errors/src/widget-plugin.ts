@@ -141,6 +141,11 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     message: 'Session storage requires a session location',
     fix: 'Open the store from a session that has a location.',
   },
+  SEARCH_SCHEMA_REFUSED: {
+    message: ({view}: {view: string}) => `The search schema of ${view} does not read an empty address`,
+    why: 'A tab keeps its state in the address, so its schema must read any address, an empty one included, and at once.',
+    fix: 'Give every field .default() or .optional() and .catch(), and validate synchronously.',
+  },
   NAMED_SERVER_UNAVAILABLE: {
     status: 503,
     message: ({server}: {server: string}) => `Server ${server} is unavailable`,

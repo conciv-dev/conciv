@@ -1,7 +1,15 @@
 import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
-import type {DataTableColumn, DataTableProps, Drawer, SegmentGroup} from '@conciv/ui-kit-system'
+import type {
+  Combobox,
+  createListCollection,
+  DataTableColumn,
+  DataTableProps,
+  Drawer,
+  SegmentGroup,
+  TagsInput,
+} from '@conciv/ui-kit-system'
 import {
   Registry,
   type IconName,
@@ -95,6 +103,27 @@ export interface InternalSegmentGroup {
   ItemHiddenInput(props: InternalSegmentGroupItemHiddenInputProps): JSX.Element
 }
 
+export type InternalTagsInputProps = ComponentProps<typeof TagsInput>
+
+export type InternalCombobox = Pick<
+  typeof Combobox,
+  | 'Root'
+  | 'Label'
+  | 'Control'
+  | 'Input'
+  | 'Trigger'
+  | 'ClearTrigger'
+  | 'Positioner'
+  | 'Content'
+  | 'List'
+  | 'Empty'
+  | 'ItemGroup'
+  | 'ItemGroupLabel'
+  | 'Item'
+  | 'ItemText'
+  | 'ItemIndicator'
+> & {readonly createListCollection: typeof createListCollection}
+
 export type InternalDataTableColumn<Row extends object> = DataTableColumn<Row>
 
 export type InternalDataTableProps<Row extends object> = DataTableProps<Row>
@@ -128,6 +157,8 @@ interface InternalUiMembers {
   readonly Drawer: InternalDrawer
   DataTable<Row extends object>(props: InternalDataTableProps<Row>): JSX.Element
   readonly SegmentGroup: InternalSegmentGroup
+  TagsInput(props: InternalTagsInputProps): JSX.Element
+  readonly Combobox: InternalCombobox
 }
 
 type OpaqueUiShape = {

@@ -1,6 +1,6 @@
 import type {Component, JSX} from 'solid-js'
 import type {AppIconName} from './icon-name.js'
-import {Registry, type PluginIconName} from './core.js'
+import {Registry, type Json, type PluginIconName} from './core.js'
 import type {ComposerNote, SessionRef, MountedSession, SessionScreen} from './host-apis.js'
 
 export type {AppIconName}
@@ -528,6 +528,23 @@ export const Slot = Registry.define<Slot>('slot')
  * ```
  */
 export const Style = Registry.define<string>('style')
+
+export interface QueryPreset {
+  readonly name: string
+  readonly state: Readonly<Record<string, Json>>
+}
+
+/**
+ * The registry of saved queries a plugin offers one click away, such as "Failed requests". `state` is the query as
+ * the reading plugin keeps it in its tab's address (see `Router.search`); a reader shows only the presets its own
+ * schema reads.
+ *
+ * @example
+ * ```ts
+ * ctx.add(QueryPreset, { name: "Failed tests", state: { section: "logs", where: 'plugin == "test-runner" && outcome == "failed"' } })
+ * ```
+ */
+export const QueryPreset = Registry.define<QueryPreset>('query-preset')
 
 export interface ToolProps {
   input: Record<string, unknown>

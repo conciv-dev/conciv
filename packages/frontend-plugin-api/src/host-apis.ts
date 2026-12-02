@@ -511,9 +511,75 @@ export interface Appearance {
   mode(): 'light' | 'dark'
 }
 
+export interface NavigateOptions {
+  readonly replace?: boolean
+}
+
+export interface ViewSearch<T> {
+  /**
+   * The tab's state, read from the address while the tab is the routed view, and the schema's defaults otherwise.
+   * Reactive.
+   *
+   * @example
+   * ```tsx
+   * <p>Showing {filter.value().level}</p>
+   * ```
+   */
+  value(): T
+  /**
+   * Changes the tab's state: the fields given replace those in the current value, and `undefined` drops an optional
+   * field. Shows the tab on the routed session when it is not shown. A field equal to its default leaves the address.
+   *
+   * @param next - The fields to change.
+   * @param options - `replace` rewrites the current history entry instead of adding one.
+   */
+  set(next: Partial<T>, options?: NavigateOptions): void
+}
+
+export type AppAddress = {
+  readonly to: 'message'
+  readonly session: {readonly server: string; readonly id: string}
+  readonly messageId: string
+  readonly toolCallId?: string
+}
+
 export interface Router {
   routing(): boolean
   path(): string
+  /**
+   * The state of one of your plugin's tabs, kept in the address as search parameters: a link to the tab opens it as it
+   * was, a reload keeps it, and Back returns to the state before. The schema reads the address, so it must never fail:
+   * give every field `.default()` or `.optional()`, and `.catch()`. A schema that cannot read an empty address, or that
+   * validates asynchronously, throws here.
+   *
+   * @param tab - Your tab's id, as your `Panel` lists it.
+   * @param schema - An object schema of the tab's search parameters.
+   *
+   * @example
+   * ```ts
+   * const Filter = z.object({ level: z.enum(["all", "error"]).default("all").catch("all") })
+   * const filter = ctx.router.search("main", Filter)
+   * filter.set({ level: "error" })
+   * ```
+   */
+  search<S extends StandardSchemaV1<unknown, object>>(
+    tab: string,
+    schema: S,
+  ): ViewSearch<StandardSchemaV1.InferOutput<S>>
+  /**
+   * Opens a place in the app. Does nothing when the app does not list the session's server.
+   * - `message`: the session's chat at a message, or at a tool call inside it, which shows marked. A message the chat
+   *   no longer holds opens the session's end and says so.
+   *
+   * @param to - The place.
+   * @param options - `replace` rewrites the current history entry instead of adding one.
+   *
+   * @example
+   * ```ts
+   * ctx.router.navigate({ to: "message", session: { server: session.server.id, id: session.id }, messageId, toolCallId })
+   * ```
+   */
+  navigate(to: AppAddress, options?: NavigateOptions): void
 }
 
 export interface Keybinds {

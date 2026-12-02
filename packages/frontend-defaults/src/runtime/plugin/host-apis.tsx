@@ -29,9 +29,11 @@ import type {ComposerContextValue} from '@conciv/ui-kit-chat'
 import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/client'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
 import type {
+  AppAddress,
   AttachedSession,
   Layout,
   MountedSession,
+  NavigateOptions,
   PanelState,
   ServerRef,
   SessionRef,
@@ -93,6 +95,7 @@ import {
   type StoreLoads,
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
+import {createViewSearch, type ViewSearchHost} from '@internal/frontend-app-api/plugin/view-search'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 
 type Attached = {
@@ -109,6 +112,9 @@ type Attached = {
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
   path: Accessor<string>
+  viewSearch: (view: string) => ReturnType<ViewSearchHost['current']>
+  showView: (view: string, next: Parameters<ViewSearchHost['show']>[0], options: NavigateOptions | undefined) => void
+  navigate: (plugin: string, to: AppAddress, options: NavigateOptions | undefined) => void
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
   directory: string
@@ -362,9 +368,18 @@ export function createHostApis() {
 
       return {element: mounted.element, dispose: register(mounted.dispose)}
     },
-    router: () => ({
+    router: (plugin) => ({
       routing: () => current()?.routing() ?? false,
       path: () => current()?.path() ?? '',
+      search: (tab, schema) => {
+        const view = panelKey(plugin, tab)
+
+        return createViewSearch(view, schema, {
+          current: () => current()?.viewSearch(view),
+          show: (next, options) => write((value) => value.showView(view, next, options)),
+        })
+      },
+      navigate: (to, options) => write((value) => value.navigate(plugin, to, options)),
     }),
     keybinds: () => ({
       keybind: () => [],
@@ -497,6 +512,7 @@ export function createPluginAttachment(apis: HostApis) {
   const theme = useHostTheme()
   const router = useRouter()
   const route = useRoutedSessions()
+  const search = useLocation({select: (location) => location.search})
   const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
@@ -692,6 +708,33 @@ export function createPluginAttachment(apis: HostApis) {
     draft,
     routing: useRouterState({select: (value) => value.status === 'pending'}),
     path: useLocation({select: (location) => `${location.pathname}${location.searchStr}`}),
+    viewSearch: (view) => (route().view === view ? search() : undefined),
+    showView(view, next, options) {
+      const shown = untrack(route)
+      const sessionId = shown.routed
+
+      if (sessionId === undefined) return
+      void router
+        .navigate({
+          to: '/panel/$sessionId/$view',
+          params: {sessionId, view},
+          search: (current) => next(shown.view === view ? current : undefined),
+          replace: options?.replace,
+        })
+        .catch((cause: unknown) => log.error({action: 'plugin', message: 'the tab did not open', view, error: cause}))
+    },
+    navigate(plugin, to, options) {
+      if (to.session.server !== engine.id) return
+      void router
+        .navigate({
+          to: '/panel/$sessionId/at/$messageId/{-$toolCallId}',
+          params: {sessionId: to.session.id, messageId: to.messageId, toolCallId: to.toolCallId},
+          replace: options?.replace,
+        })
+        .catch((cause: unknown) =>
+          log.error({action: 'plugin', message: 'the chat did not open at the message', plugin, error: cause}),
+        )
+    },
     servers: () => [engine.id],
     server: (id) => (id === engine.id ? engine : undefined),
     settings(plugin, path) {

@@ -2,6 +2,7 @@ import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {z} from 'zod'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
@@ -290,6 +291,59 @@ describe('opening the chat at a message or tool call', () => {
       await expect.element(call).not.toBeInTheDocument()
     },
   )
+
+  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, Back undoes a change, and its Go to opens the chat at a tool call', async () => {
+    await page.viewport(1280, 500)
+    const user = userEvent.setup()
+    const Requests = z.object({status: z.enum(['all', 'failed']).default('all').catch('all')})
+    const ledger = Plugin.define({
+      setup(ctx) {
+        const filter = ctx.router.search('requests', Requests)
+        ctx.add(Panel, {
+          id: 'requests',
+          region: 'pane',
+          list: () => [{id: 'requests', title: 'Requests', pinned: true}],
+          render: (props) => (
+            <>
+              <p>Showing {filter.value().status} requests</p>
+              <button type="button" onClick={() => filter.set({status: 'all'})}>
+                All requests
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  ctx.router.navigate({
+                    to: 'message',
+                    session: {server: props.session.server.id, id: props.session.id},
+                    messageId: 'seeded-answer-12',
+                    toolCallId: 'seeded-call-12',
+                  })
+                }
+              >
+                Go to the call
+              </button>
+            </>
+          ),
+        })
+      },
+    })
+    const history = createMemoryHistory({initialEntries: ['/panel/ses_seeded/ledger:requests?open=true&status=failed']})
+    await mountShell({engine: targetEngine(), plugins: [{id: 'ledger', plugin: ledger}], history})
+
+    const requests = page.getByRole('tabpanel', {name: 'Requests'})
+    await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+    await user.click(requests.getByRole('button', {name: 'All requests'}).element())
+    await expect.element(requests.getByText('Showing all requests')).toBeVisible()
+    expect(history.location.search).toBe('?open=true')
+    history.back()
+    await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+
+    await user.click(requests.getByRole('button', {name: 'Go to the call'}).element())
+    const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})
+    await expect.element(reply).toHaveAttribute('aria-current', 'location')
+    const call = reply.getByRole('listitem').filter({has: page.getByRole('button', {name: /Called read_notes/})})
+    await expect.element(call).toHaveAttribute('aria-current', 'location')
+  })
 
   test('a link to a message no longer in the chat says so and shows the end of the session', async () => {
     await page.viewport(1280, 500)

@@ -38,6 +38,8 @@ import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
 import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
+import {createViewSearch} from '@internal/frontend-app-api/plugin/view-search'
+import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
 
@@ -68,6 +70,7 @@ type AppState = {
   text: string
   notes: ComposerNote[]
   toasts: {id: number; options: ToastOptions}[]
+  searches: Record<string, Readonly<Record<string, unknown>>>
 }
 
 const SESSION = 'ses_test'
@@ -158,6 +161,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     text: '',
     notes: [],
     toasts: [],
+    searches: {},
   })
   const server = testServer(engine, client)
   const session: MountedSession = {
@@ -253,7 +257,27 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
       document.body.append(element)
       return {element, dispose: register(() => element.remove())}
     },
-    router: () => ({routing: () => false, path: () => '/'}),
+    router: (plugin) => ({
+      routing: () => false,
+      path: () => '/',
+      search: (tab, schema) => {
+        const view = panelKey(plugin, tab)
+
+        return createViewSearch(view, schema, {
+          current: () => state.searches[view],
+          show: (next) => {
+            setState(
+              'searches',
+              produce((searches) => {
+                searches[view] = next(searches[view])
+              }),
+            )
+            openTab(view, session)
+          },
+        })
+      },
+      navigate: () => undefined,
+    }),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
     sessions: () => ({list: () => [session], current: () => session, attached: () => session}),
