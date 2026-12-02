@@ -74,9 +74,9 @@ const readRequest = ({
   const parsed = AgentRequestSchema.safeParse(
     name === 'history'
       ? {op: 'entries', ...fields, type: name, callId}
-      : name === 'snapshot'
-        ? {...fields, type: name}
-        : {...fields, type: name, callId},
+      : name === 'act' || name === 'query'
+        ? {...fields, type: name, callId}
+        : {...fields, type: name},
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
@@ -199,7 +199,7 @@ export const Plugin = {
           asks: yield* FiberSet.make<boolean>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
-        if (request.type === 'act' || request.type === 'history')
+        if (request.type !== 'snapshot')
           yield* Ref.update(acts, (recent) =>
             [...recent, {callId: request.callId, sessionId: context.sessionId}].slice(-RECENT_CALLS),
           )
