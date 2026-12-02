@@ -388,6 +388,8 @@ const PtyOutputItemSchema = z.union([
 ])
 const PTY_WRITE_MAX = 1024 * 1024
 
+export type {LogFilter, LogGroup, LogsQueryInput, LogsQueryOutput} from './schema/logs.js'
+
 export const contract = {
   auth: {
     trust: oc

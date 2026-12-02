@@ -56,9 +56,14 @@ async function followLogs(target: CliTarget, model: QueryModel): Promise<CliOutc
   return {report: 'none', code: 0}
 }
 
+async function readLogs(rpc: EngineClient, model: QueryModel): Promise<unknown> {
+  const filters = model.level === undefined ? [] : [{field: 'level', op: 'in' as const, value: [model.level]}]
+  const {level, events} = await rpc.logs.query({filters, since: model.since, text: model.grep, limit: 200})
+  return {level, events}
+}
+
 function queryLogs(target: CliTarget, model: QueryModel): Promise<CliOutcome> {
-  const level = model.level === undefined ? undefined : [model.level]
-  return runRpc(target, (rpc) => rpc.logs.query({level, since: model.since, text: model.grep, limit: 200}))
+  return runRpc(target, (rpc) => readLogs(rpc, model))
 }
 
 const cleanupCommand = command(

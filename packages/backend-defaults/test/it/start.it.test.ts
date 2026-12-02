@@ -38,14 +38,25 @@ describe('start', () => {
       headers: {authorization: `Bearer ${token}`},
     })
     expect(bearer.status).toBe(401)
-    expect(await makeRpcClient(apiBase, {token}).logs.query({limit: 10})).toEqual({level: 'off', events: []})
+    expect(await makeRpcClient(apiBase, {token}).logs.query({limit: 10})).toEqual({
+      level: 'off',
+      events: [],
+      groups: [],
+      next: null,
+    })
 
     const logged = await createEngine({logLevel: 'info'}, {fs: {filewatcher: true}})
     await logged.restart()
     const after = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
-    expect((await after.logs.query({text: 'watcher started', source: 'engine', limit: 10})).events).toContainEqual(
-      expect.objectContaining({level: 'info', message: 'watcher started'}),
-    )
+    expect(
+      (
+        await after.logs.query({
+          text: 'watcher started',
+          filters: [{field: 'source', op: '=', value: 'engine'}],
+          limit: 10,
+        })
+      ).events,
+    ).toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
   })
 })
 describe('the test engine kit', () => {
