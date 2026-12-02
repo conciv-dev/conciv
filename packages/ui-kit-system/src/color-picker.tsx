@@ -2,7 +2,7 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import * as colorPicker from '@zag-js/color-picker'
-import {useMachine} from './agent/use-machine.js'
+import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
@@ -39,13 +39,16 @@ const HEX = /^#[0-9a-f]{6}$/i
 type ColorPickerProps = {
   value: string
   onValueChange?: (value: string) => void
-  onValueCommit?: (value: string) => void
+  onValueCommit?: (value: string, commit: CommitDetails) => void
   presets?: string[]
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean
   class?: string
 }
+
+const toCommit = ({reason, source, event}: CommitDetails): CommitDetails =>
+  event === undefined ? {reason, source} : {reason, event, source}
 
 const toHex = (details: {value: {toString: (format: 'hex') => string}}): string => details.value.toString('hex')
 
@@ -79,15 +82,15 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
         return invalid()
       },
       positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 6},
-      onValueChange: (details: colorPicker.ValueChangeDetails) => {
+      onValueChange: (details: colorPicker.ValueChangeDetails, change: ChangeDetails) => {
         local.onValueChange?.(toHex(details))
-        if (!api().open) local.onValueCommit?.(toHex(details))
+        if (!api().open) local.onValueCommit?.(toHex(details), toCommit(change))
       },
-      onValueChangeEnd: (details: colorPicker.ValueChangeDetails) => {
-        if (api().open) local.onValueCommit?.(toHex(details))
+      onValueChangeEnd: (details: colorPicker.ValueChangeDetails, commit: CommitDetails) => {
+        if (api().open) local.onValueCommit?.(toHex(details), commit)
       },
-      onOpenChange: (details: colorPicker.OpenChangeDetails) => {
-        if (!details.open) local.onValueCommit?.(api().value.toString('hex'))
+      onOpenChange: (details: colorPicker.OpenChangeDetails, change: ChangeDetails) => {
+        if (!details.open) local.onValueCommit?.(api().value.toString('hex'), toCommit(change))
       },
     },
     agent: {actions: ['setValue']},

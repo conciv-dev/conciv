@@ -144,6 +144,8 @@ describe('a kit select reports to the widget registry', () => {
     }
   }
 
+  type SliderCommit = Parameters<NonNullable<ComponentProps<typeof Slider.Root>['onValueChangeEnd']>>[1]
+
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
   test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
@@ -345,13 +347,13 @@ describe('a kit select reports to the widget registry', () => {
     const volume = (props: {
       id?: string
       onValueChange?: () => void
-      onCommit: (value: number[], commit?: unknown) => void
+      onCommit: (value: number[], commit: SliderCommit) => void
     }) => (
       <Slider.Root
         id={props.id}
         defaultValue={[20]}
         onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details, ...commit: unknown[]) => props.onCommit(details.value, commit[0])}
+        onValueChangeEnd={(details, commit) => props.onCommit(details.value, commit)}
       >
         <Slider.Label>Volume</Slider.Label>
         <Slider.Control>
@@ -363,7 +365,7 @@ describe('a kit select reports to the widget registry', () => {
       </Slider.Root>
     )
     const committed: number[][] = []
-    const commits: unknown[] = []
+    const commits: SliderCommit[] = []
     const sliding = mountWithAgent(() =>
       volume({
         onCommit: (value, commit) => {
@@ -382,6 +384,10 @@ describe('a kit select reports to the widget registry', () => {
     expect(commits).toEqual([
       {reason: 'imperative', source: 'agent'},
       {reason: 'step-key', event: expect.any(KeyboardEvent), source: 'keyboard'},
+    ])
+    expect(commits.map((commit) => `${commit.source} ${commit.reason}`)).toEqual([
+      'agent imperative',
+      'keyboard step-key',
     ])
     sliding.unmount()
 

@@ -1,13 +1,17 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
-import {Editable as Ark} from '@ark-ui/solid/editable'
+import {Editable as Ark, type EditableRootProps} from '@ark-ui/solid/editable'
 import * as editable from '@zag-js/editable'
-import {useMachine} from './agent/use-machine.js'
+import {useMachine, type CommitDetails} from './agent/use-machine.js'
 
 const AREA = 'flex items-center min-w-0'
 const INPUT =
   'min-w-0 w-full bg-chat-fill [border:none] p-0 [font:inherit] [letter-spacing:inherit] [color:inherit] [line-height:inherit] rounded-t-chat-surface-sm outline-none [box-shadow:inset_0_-0.125rem_0_var(--chat-line)] focus-visible:[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]'
 
-function Root(props: ComponentProps<typeof Ark.Root> & {readonly getRootNode?: never}) {
+type RootProps = Omit<EditableRootProps, 'onValueCommit'> & {
+  onValueCommit?: (details: editable.ValueChangeDetails, commit: CommitDetails) => void
+}
+
+function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, editable.props)
   const service = useMachine({machine: editable, props: machine})
   const api = createMemo(() => editable.connect(service, service.normalize))
@@ -30,4 +34,4 @@ function Input(props: Omit<ComponentProps<typeof Ark.Input>, 'onKeyDown'>) {
   )
 }
 
-export const Editable = Object.assign({}, Ark, {Root, Area, Input})
+export const Editable = {...Ark, Root, Area, Input}

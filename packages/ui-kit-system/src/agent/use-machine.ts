@@ -690,4 +690,4 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   return windowService
 }
 
-export {useMachine, type ChangeDetails}
+export {useMachine, type ChangeDetails, type CommitDetails}
