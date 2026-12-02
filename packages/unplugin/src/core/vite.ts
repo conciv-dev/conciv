@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import type {DevEnvironment, Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
@@ -309,6 +309,17 @@ const EMBED_LATE_DISCOVERED_DEPENDENCIES = [
 
 const EMBED_SOLID_RUNTIME = ['solid-js', 'solid-js/web', 'solid-js/store']
 
+function warmAfterCrawl(environment: DevEnvironment, files: readonly string[]): void {
+  void environment.waitForRequestsIdle().then(() =>
+    Promise.all(
+      files.map((file) => {
+        const path = file.split(sep).join(posix.sep)
+        return environment.warmupRequest(`/@fs${path.startsWith('/') ? '' : '/'}${path}`)
+      }),
+    ),
+  )
+}
+
 async function readMountChunk(embedEntry: string): Promise<string[]> {
   try {
     const chunk = /import\(\s*["']\.\/(mount-impl-[\w-]+\.js)["']\s*\)/.exec(await readFile(embedEntry, 'utf8'))?.[1]
@@ -358,6 +369,7 @@ export function makeViteHook(
 
   let managedExcludes: string[] = []
   let widgetFiles: string[] = []
+  let widgetChunks: string[] = []
   let projectRoot = process.cwd()
   let docked = false
   let devServer: ViteDevServer | undefined
@@ -394,13 +406,13 @@ export function makeViteHook(
     },
     async config(userConfig, env) {
       if (env.mode === 'test') return {}
-      const embedFiles =
-        builtins.embedEntry === undefined ? [] : [builtins.embedEntry, ...(await readMountChunk(builtins.embedEntry))]
+      const embedEntry = builtins.embedEntry === undefined ? [] : [builtins.embedEntry]
+      widgetChunks = (await Promise.all(embedEntry.map(readMountChunk))).flat()
       projectRoot = resolve(userConfig.root ?? process.cwd())
-      widgetFiles = env.command === 'serve' ? embedFiles : []
+      widgetFiles = env.command === 'serve' ? [...embedEntry, ...widgetChunks] : []
       const base = await concivSolidConfig({
         root: projectRoot,
-        warmupFiles: embedFiles,
+        warmupFiles: embedEntry,
       })
       base.optimizeDeps.exclude.push('@conciv/app')
       managedExcludes = [...base.optimizeDeps.exclude]
@@ -447,6 +459,9 @@ export function makeViteHook(
       return resolveWidgetModule(id)
     },
     load(id) {
+      if (id === builtins.embedEntry && this.environment.mode === 'dev' && this.environment.name === 'client') {
+        warmAfterCrawl(this.environment, widgetChunks)
+      }
       return loadWidgetModule(id, {apiBase, embedEntry: builtins.embedEntry ?? '@conciv/app', logLevel})
     },
     transform: {
