@@ -46,6 +46,7 @@ export type DataTableProps<Row extends RowData> = {
   onColumnSizingChange?: (sizing: DataTableColumnSizing) => void
   getRowId?: (row: Row) => string
   onRowClick?: (row: Row) => void
+  onRowFocus?: (row: Row) => void
   dense?: boolean
   headerMenu?: (columnId: string) => JSX.Element
 }
@@ -305,7 +306,10 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
                 setLocal('pending', undefined)
                 queueMicrotask(() => element.focus())
               }}
-              onFocus={() => setLocal({active: position(), pending: undefined})}
+              onFocus={() => {
+                setLocal({active: position(), pending: undefined})
+                props.onRowFocus?.(row.original)
+              }}
               onClick={() => openRow(row.original)}
               onKeyDown={(event) => navigate(event, position(), row.original)}
             >

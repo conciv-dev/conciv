@@ -213,3 +213,35 @@ export const ManyRows: Story = {
     await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 1}`)
   },
 }
+
+function FocusedRequest() {
+  const [state, setState] = createStore({focused: ''})
+  return (
+    <div class="flex flex-col gap-2 h-90 w-150">
+      <DataTable
+        label="Requests"
+        rows={REQUESTS}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+        onRowFocus={(row) => setState('focused', `${row.method} ${row.path}`)}
+      />
+      <p class="text-chat-text-2 m-0">Showing {state.focused === '' ? 'nothing' : state.focused}</p>
+    </div>
+  )
+}
+
+export const FollowsFocus: Story = {
+  render: () => <FocusedRequest />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Showing nothing')).toBeVisible()
+    const [, firstRow] = within(canvas.getByRole('table', {name: 'Requests'})).getAllByRole('row')
+    if (firstRow === undefined) throw new Error('The table drew no rows')
+    await userEvent.click(firstRow)
+    await expect(canvas.getByText('Showing GET /api/users')).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}')
+    await expect(canvas.getByText('Showing PUT /api/health')).toBeVisible()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect(canvas.getByText('Showing POST /api/orders')).toBeVisible()
+  },
+}
