@@ -1,4 +1,5 @@
 const ELEMENT_NODE = 1
+const TEXT_NODE = 3
 const DOCUMENT_NODE = 9
 const DOCUMENT_FRAGMENT_NODE = 11
 
@@ -12,6 +13,10 @@ export function isDocument(node: Node | null | undefined): node is Document {
 
 export function isElement(node: Node | null | undefined): node is Element {
   return node !== undefined && node !== null && node.nodeType === ELEMENT_NODE
+}
+
+export function isText(node: Node | null | undefined): node is Text {
+  return node !== undefined && node !== null && node.nodeType === TEXT_NODE
 }
 
 export function isHTMLElement(node: Node | null | undefined): node is HTMLElement {

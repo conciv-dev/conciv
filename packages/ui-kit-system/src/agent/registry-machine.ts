@@ -87,7 +87,7 @@ type RegistryState = {
   readonly placeOf: ReadonlyMap<string, readonly string[]>
   readonly leftFrom: ReadonlyMap<string, number>
   readonly canceled: ReadonlyMap<string, string>
-  readonly uncommitted: ReadonlyMap<string, Uncommitted>
+  readonly uncommitted: ReadonlyMap<symbol, Uncommitted>
   readonly listeners: ReadonlyMap<Listener, boolean>
 }
 
@@ -134,13 +134,13 @@ type RegistryEvent =
       readonly value: unknown
       readonly details: Details
     }
+  | {readonly type: 'startedCleared'; readonly token: symbol; readonly key: string}
   | {readonly type: 'canceled'; readonly id: string; readonly key: string; readonly source: ChangeSource}
   | {readonly type: 'canceledCleared'}
   | {
       readonly type: 'stepCommitted'
-      readonly id: string | undefined
+      readonly entry: Entry | undefined
       readonly state: Record<string, unknown> | undefined
-      readonly changedInPlace: WeakSet<readonly unknown[]>
     }
   | {readonly type: 'listened'; readonly listener: Listener; readonly live: boolean}
   | {readonly type: 'unlistened'; readonly listener: Listener}
@@ -156,6 +156,7 @@ type RegistryEffect =
       readonly live: boolean | undefined
     }
   | {readonly type: 'keepOffPage'; readonly entry: Entry}
+  | {readonly type: 'clearStarted'; readonly token: symbol; readonly key: string}
   | {
       readonly type: 'commit'
       readonly id: string
@@ -378,8 +379,7 @@ function remembered(state: RegistryState, event: Extract<RegistryEvent, {type: '
 }
 
 function changed(state: RegistryState, event: Extract<RegistryEvent, {type: 'changed'}>) {
-  const ref = state.byId.get(event.id)
-  const entry = ref === undefined ? undefined : state.entries.get(ref)
+  const entry = selectRegistryEntry(state, event.id)
   if (!entry) {
     return step(state)
   }
@@ -387,7 +387,11 @@ function changed(state: RegistryState, event: Extract<RegistryEvent, {type: 'cha
   const {source} = details
   const stepped =
     source === 'agent' && entry.commits?.includes(key)
-      ? setIn(state.uncommitted, entry.id, uncommittedStep(state.uncommitted.get(entry.id), key, details, previous))
+      ? setIn(
+          state.uncommitted,
+          entry.token,
+          uncommittedStep(state.uncommitted.get(entry.token), key, details, previous),
+        )
       : state.uncommitted
   const next = {...state, uncommitted: stepped}
   if (!next.listeners.size) {
@@ -406,50 +410,58 @@ function uncommittedStep(changes: Uncommitted | undefined, key: string, details:
 }
 
 function committed(state: RegistryState, event: Extract<RegistryEvent, {type: 'committed'}>) {
-  const ref = state.byId.get(event.id)
-  const entry = ref === undefined ? undefined : state.entries.get(ref)
-  const changes = entry && state.uncommitted.get(entry.id)
-  const next = changes
-    ? {...state, uncommitted: setIn(state.uncommitted, event.id, deleteIn(changes, event.key))}
-    : state
+  const entry = selectRegistryEntry(state, event.id)
+  const changes = entry && state.uncommitted.get(entry.token)
+  const next =
+    entry && changes
+      ? {...state, uncommitted: setIn(state.uncommitted, entry.token, deleteIn(changes, event.key))}
+      : state
   if (!next.listeners.size || !entry?.started.has(event.key)) {
     return step(next)
   }
-  return step(
-    updateEntry(next, entry.ref, (current) => ({...current, started: deleteIn(current.started, event.key)})),
-    [
-      {
-        type: 'notify',
-        ref: entry.ref,
-        key: event.key,
-        value: event.value,
-        previous: entry.started.get(event.key),
-        details: event.details,
-        live: false,
-      },
-    ],
-  )
+  return step(next, [
+    {
+      type: 'notify',
+      ref: entry.ref,
+      key: event.key,
+      value: event.value,
+      previous: entry.started.get(event.key),
+      details: event.details,
+      live: false,
+    },
+    {type: 'clearStarted', token: entry.token, key: event.key},
+  ])
 }
 
-function stepCommitted(
-  state: RegistryState,
-  id: string | undefined,
-  current: Record<string, unknown> | undefined,
-  changedInPlace: WeakSet<readonly unknown[]>,
-) {
-  const changes = id === undefined ? undefined : state.uncommitted.get(id)
+function startedCleared(state: RegistryState, token: symbol, key: string) {
+  const entry = selectEntryByToken(state, token)
+  if (!entry?.started.has(key)) {
+    return step(state)
+  }
+  return step(updateEntry(state, entry.ref, (current) => ({...current, started: deleteIn(current.started, key)})))
+}
+
+function stepCommitted(state: RegistryState, entry: Entry | undefined, current: Record<string, unknown> | undefined) {
+  const changes = entry && state.uncommitted.get(entry.token)
   const next = {...state, uncommitted: new Map()}
-  if (!changes || !current || id === undefined) {
+  if (!changes || !current || !entry) {
     return step(next)
   }
   const effects: RegistryEffect[] = []
   for (const [key, {details, from}] of changes) {
-    if (sameValue(current[key], from, changedInPlace)) {
+    if (sameValue(current[key], from)) {
       continue
     }
-    effects.push({type: 'commit', id, key, value: current[key], details: {...details, source: 'agent'}})
+    effects.push({type: 'commit', id: entry.id, key, value: current[key], details: {...details, source: 'agent'}})
   }
   return step(next, effects)
+}
+
+function canceling(state: RegistryState, event: Extract<RegistryEvent, {type: 'canceled' | 'canceledCleared'}>) {
+  if (event.type === 'canceledCleared') {
+    return step({...state, canceled: new Map()})
+  }
+  return step(event.source === 'agent' ? {...state, canceled: setIn(state.canceled, event.id, event.key)} : state)
 }
 
 function guarded(state: RegistryState, event: Extract<RegistryEvent, {type: 'guarded'}>) {
@@ -490,11 +502,9 @@ function transitionRegistry(state: RegistryState, event: RegistryEvent): Registr
   if (event.type === 'forgotten') return step(pruneOffPage({...state, offPage: deleteIn(state.offPage, event.ref)}))
   if (event.type === 'changed') return changed(state, event)
   if (event.type === 'committed') return committed(state, event)
-  if (event.type === 'canceled') {
-    return step(event.source === 'agent' ? {...state, canceled: setIn(state.canceled, event.id, event.key)} : state)
-  }
-  if (event.type === 'canceledCleared') return step({...state, canceled: new Map()})
-  if (event.type === 'stepCommitted') return stepCommitted(state, event.id, event.state, event.changedInPlace)
+  if (event.type === 'startedCleared') return startedCleared(state, event.token, event.key)
+  if (event.type === 'canceled' || event.type === 'canceledCleared') return canceling(state, event)
+  if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state)
   if (event.type === 'listened') return step({...state, listeners: setIn(state.listeners, event.listener, event.live)})
   return step({...state, listeners: deleteIn(state.listeners, event.listener)})
 }
@@ -506,7 +516,6 @@ function selectRegistryEntry(state: RegistryState, id: string) {
 
 export {
   createRegistryState,
-  retiredLimit,
   selectEntryByToken,
   selectRegistryEntry,
   stateKeys,
@@ -522,5 +531,4 @@ export {
   type Part,
   type RegistryEffect,
   type RegistryEvent,
-  type RegistryState,
 }

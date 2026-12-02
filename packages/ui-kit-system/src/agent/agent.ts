@@ -418,18 +418,39 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
   typeof value === 'object' && value !== null && 'then' in value && isMethod(value.then)
 
 function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Allow; timeout?: number}) {
-  const owner = {state: createAgentState(), folder: createFolder(userLocale())}
+  const owner: {
+    state: ReturnType<typeof createAgentState>
+    folder: ReturnType<typeof createFolder> | undefined
+    watching: boolean
+  } = {
+    state: createAgentState(),
+    folder: undefined,
+    watching: false,
+  }
   const unfound = new WeakMap<Error, string>()
   const guessed = new WeakSet<Error>()
   const unanswered = new WeakSet<Error>()
   const view = () => registry.read()
   const {bound, componentLabel, rowOf, rowElementOf, shownParts, ownParts, stateKeys} = view()
 
-  const rebuildFolder = () => {
-    owner.folder = createFolder(userLocale())
+  const forgetFolder = () => {
+    owner.folder = undefined
   }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('languagechange', rebuildFolder)
+
+  function setMatchLocale(locale?: string) {
+    owner.folder = createFolder(locale ?? userLocale())
+  }
+
+  function userFolder() {
+    if (owner.folder) {
+      return owner.folder
+    }
+    if (!owner.watching && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      owner.watching = true
+      window.addEventListener('languagechange', forgetFolder)
+    }
+    owner.folder = createFolder(userLocale())
+    return owner.folder
   }
 
   function dispatch(event: AgentEvent) {
@@ -448,7 +469,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const callerSignal = () => owner.state.caller?.signal
 
-  const fold = (text: string) => owner.folder.fold(text.replace(/[ßẞ]/g, 'ss'))
+  const fold = (text: string) => userFolder().fold(text.replace(/[ßẞ]/g, 'ss'))
 
   const wordsOf = (text: string) => ` ${fold(text)} `.replace(/[^\p{L}\p{N}]+/gu, ' ')
 
@@ -523,7 +544,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const state = instance.get()
     const api = apiOf(instance)
     const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: []}
-    const label = componentLabel(parts, entry)
+    const label = componentLabel(parts)
     if (label) {
       out.label = label
     }
@@ -2479,9 +2500,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }),
     tools: agentTools,
     registry,
+    setMatchLocale,
     destroy: () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('languagechange', rebuildFolder)
+      if (owner.watching) {
+        owner.watching = false
+        window.removeEventListener('languagechange', forgetFolder)
       }
     },
   }

@@ -1,3 +1,5 @@
+import {isElement, isShadowRoot, isText} from '../realm.js'
+
 const latinLetters = 'abcdefghijklmnopqrstuvwxyz'
 const diacritics = /\p{Diacritic}/gu
 const latin = /\p{Script=Latin}/u
@@ -80,9 +82,7 @@ function composedHops(node: Node) {
   let at: Node | null | undefined = node
   while (at) {
     const next: Node | null | undefined =
-      (at instanceof Element || at instanceof Text ? at.assignedSlot : null) ??
-      at.parentNode ??
-      (at instanceof ShadowRoot ? at.host : null)
+      (isElement(at) || isText(at) ? at.assignedSlot : null) ?? at.parentNode ?? (isShadowRoot(at) ? at.host : null)
     if (next && next !== at.parentNode) {
       hops.push(next)
     }
@@ -97,7 +97,7 @@ function composedContains(container: Node, node: Node) {
 
 function composedClosest<T extends Element>(node: Node, selector: string) {
   for (const hop of composedHops(node)) {
-    const found = hop instanceof Element ? hop.closest<T>(selector) : null
+    const found = isElement(hop) ? hop.closest<T>(selector) : null
     if (found) {
       return found
     }
@@ -174,14 +174,11 @@ function inDocumentOrder<Entry extends {el: HTMLElement}>(entries: Entry[]) {
   return entries.toSorted((a, b) => documentOrder(a.el, b.el))
 }
 
-function sameValue(a: unknown, b: unknown, changedInPlace: WeakSet<readonly unknown[]>) {
+function sameValue(a: unknown, b: unknown) {
   if (Object.is(a, b)) {
     return true
   }
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-    return false
-  }
-  if (changedInPlace.has(a) || changedInPlace.has(b)) {
     return false
   }
   return a.every((item, index) => Object.is(item, b[index]))
