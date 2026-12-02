@@ -5,6 +5,13 @@ Plugins never import it; the shell (`@internal/frontend-defaults`), the test uti
 
 - `src/plugin`: the plugin host: loading plugin bundles, their lifecycle, panels, dialogs, settings pages, stores and
   the one `ctx.ui` (`OpaqueUi.createInstance('v1', ...)` in `src/plugin/ui.tsx`).
+- A contribution's `loader` (a panel, a tool card or error card, a tool group entry) is loaded by the host, never by
+  the plugin: `createParts` in `src/plugin/host.tsx` runs the load as an Effect on the plugin's abort signal, keeps a
+  loaded part per widget and per loader, and keeps no failure, so a retry loads again. `Loaded` in
+  `src/plugin/render.tsx` renders one instance: its own resource, Suspense with the pending component and, when the
+  contribution gives one, the error component with `retry`; without one the error reaches the contribution's crashed
+  card. One instance disposed while it loads never empties another, and once the part is loaded every instance
+  renders at once.
 - `src/persistence`: the widget's stored state and settings storage.
 - `src/frontend-app-api.ts`: the opaque definitions conciv's shell and its own plugins share, so the public SDK exports
   none of them. `OpaqueUi` (made with `createOpaqueType` from `src/opaque.ts`): its public type is the SDK's `Ui`; its

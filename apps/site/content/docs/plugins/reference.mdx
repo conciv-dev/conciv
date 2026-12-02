@@ -224,6 +224,10 @@ What the browser part's `setup` gets as `ctx`:
 - `region`: where the tabs go. It is required, and `'pane'` is the only value.
 - `list`: the tabs to show. It runs again when what it reads changes.
 - `render`: draws a tab's content once.
+- `loader`: loads the tab's component the first time it shows, in place of `render`. Learn more in
+  [Load a part lazily](#load-a-part-lazily).
+- `pendingComponent` and `errorComponent`: with a `loader`, what shows while it loads, and when it fails, with a
+  `retry`.
 - `close`, `closed` and `restore`: run as the user closes a tab, and bring it back.
 - `focus`: runs when one of your tabs is selected.
 - `normalize`, `mobile` and `transient`: how stored tabs are matched, shown on a phone, and kept.
@@ -282,6 +286,8 @@ What `show` returns:
 - `name`: the tool whose calls this card draws.
 - `render`: draws one call.
 - `errorComponent`: draws a failed call.
+- `loader` and `errorLoader`: load those components the first time a call shows, in place of `render` and
+  `errorComponent`.
 
 What `render` gets:
 
@@ -295,9 +301,29 @@ What `render` gets:
 
 ## Load a part lazily
 
-Any `render` above can draw a component made with Solid's `lazy()`, such as
-`render: lazy(() => import('./ticket-card.js'))`. The part loads the first time it shows, and the widget shows its own
-loader until then.
+A panel and a tool card take a `loader` in place of `render`: a function that imports the part and returns its
+component. The widget loads it the first time it shows, shows its own loader until then, and renders every later
+one at once. Do not use Solid's `lazy()` in a plugin.
+
+```tsx
+ctx.add(Panel, {
+  id: 'shelf',
+  region: 'pane',
+  list: () => [shelf],
+  loader: () => import('./shelf.js').then((view) => (props) => <view.Shelf session={props.session} stock={stock} />),
+  pendingComponent: () => <p>Opening the shelf</p>,
+  errorComponent: (props) => <button onClick={() => props.retry()}>The shelf did not load. Retry</button>,
+})
+
+ctx.add(ToolRegistry, {
+  name: 'ticket_read',
+  loader: () => import('./ticket-card.js').then((cards) => cards.TicketCard),
+})
+```
+
+- The component takes the same props `render` gets, and can close over what your setup made, such as `stock` here.
+- `pendingComponent` and `errorComponent` are optional. Without them the widget shows its loader, and its crashed
+  card when the part fails to load, with a Retry that loads it again.
 
 ## Render in any framework
 

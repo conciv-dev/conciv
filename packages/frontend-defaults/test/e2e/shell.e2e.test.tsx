@@ -1,5 +1,5 @@
 import {describe, expect, test, it} from 'vitest'
-import {lazy, type Component} from 'solid-js'
+import type {Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
@@ -453,37 +453,63 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a lazy plugin tab shows the shell loader until its chunk loads and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a plugin tab with a loader shows the shell loader until it loads, a tab left while it loads still loads when the user comes back, a failed load shows the plugin error with a Retry that loads it again or crashes the tab, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
-    const shelfChunk = Promise.withResolvers<{default: Component}>()
-    const brokenChunk = Promise.withResolvers<{default: Component}>()
-    const Shelf = lazy(() => shelfChunk.promise)
-    const Broken = lazy(() => brokenChunk.promise)
+    const shelfChunk = Promise.withResolvers<Component>()
+    const ledgerChunks = [Promise.withResolvers<Component>(), Promise.withResolvers<Component>()]
+    const [ledgerFails, ledgerLoads] = ledgerChunks
+    const brokenChunk = Promise.withResolvers<Component>()
     const shelf = Plugin.define({
       setup(ctx) {
         ctx.add(Panel, {
           id: 'shelf',
           region: 'pane',
           list: () => [{id: 'shelf', title: 'Shelf', pinned: true}],
-          render: () => <Shelf />,
+          loader: () => shelfChunk.promise,
+        })
+        ctx.add(Panel, {
+          id: 'ledger',
+          region: 'pane',
+          list: () => [{id: 'ledger', title: 'Ledger', pinned: true}],
+          loader: () => ledgerChunks.shift()?.promise ?? brokenChunk.promise,
+          pendingComponent: () => <p>Opening the ledger</p>,
+          errorComponent: (props) => (
+            <button type="button" onClick={() => props.retry()}>
+              {props.error.message}. Retry
+            </button>
+          ),
         })
         ctx.add(Panel, {
           id: 'broken',
           region: 'pane',
           list: () => [{id: 'broken', title: 'Broken', pinned: true}],
-          render: () => <Broken />,
+          loader: () => brokenChunk.promise,
         })
       },
     })
     await mountShell({engine, plugins: [{id: 'shelf', plugin: shelf}]})
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
+    expect(await within(screen.getByRole('tabpanel', {name: 'Shelf'})).findByRole('progressbar')).toBeVisible()
+    await user.click(screen.getByRole('tab', {name: 'Ledger'}))
+    expect(await screen.findByText('Opening the ledger')).toBeVisible()
+    await user.click(screen.getByRole('tab', {name: 'Shelf'}))
     const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
     expect(await within(shelfPanel).findByRole('progressbar')).toBeVisible()
-    shelfChunk.resolve({default: () => <p>Three books</p>})
+    shelfChunk.resolve(() => <p>Three books</p>)
     expect(await within(shelfPanel).findByText('Three books')).toBeVisible()
     expect(within(shelfPanel).queryByRole('progressbar')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', {name: 'Ledger'}))
+    ledgerFails?.reject(new Error('the Ledger chunk did not load'))
+    await user.click(await screen.findByRole('button', {name: 'A part of the plugin shelf did not load. Retry'}))
+    expect(await screen.findByText('Opening the ledger')).toBeVisible()
+    ledgerLoads?.resolve(() => <p>Two accounts</p>)
+    expect(await screen.findByText('Two accounts')).toBeVisible()
+    await user.click(screen.getByRole('tab', {name: 'Shelf'}))
+    expect(within(screen.getByRole('tabpanel', {name: 'Shelf'})).getByText('Three books')).toBeVisible()
+
     await user.click(screen.getByRole('tab', {name: 'Broken'}))
     expect(await within(screen.getByRole('tabpanel', {name: 'Broken'})).findByRole('progressbar')).toBeVisible()
     brokenChunk.reject(new Error('the Broken chunk did not load'))

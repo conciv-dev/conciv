@@ -1,5 +1,6 @@
 import {range, uniqBy} from 'es-toolkit'
 import type {ChatPart, ToolCallPart} from '@conciv/types/chat-message-types'
+import type {Loader} from '@conciv/frontend-plugin-api'
 import {
   defaultGrouper,
   isReplyText,
@@ -7,6 +8,7 @@ import {
   stickyGrouper,
   type GroupKey,
   type GroupPath,
+  type GroupRenderProps,
   type Grouper,
 } from '@conciv/ui-kit-chat'
 import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX} from './rpc.js'
@@ -16,6 +18,15 @@ type PageSessionThinkingPart = Extract<ChatPart, {type: 'thinking'}>
 type PageSessionGrouperConfig = {actNames: readonly string[]; toolPrefix: string}
 
 export const PAGE_SESSION_GROUP_KEY: GroupKey = 'group-page-session'
+
+export function loadCards() {
+  return import('./cards.js')
+}
+
+export const pageSessionEntry: {readonly key: GroupKey; readonly loader: Loader<GroupRenderProps>} = {
+  key: PAGE_SESSION_GROUP_KEY,
+  loader: () => loadCards().then((cards) => cards.PageSessionCard),
+}
 
 const PAGE_SESSION_PATH: GroupPath = [PAGE_SESSION_GROUP_KEY]
 

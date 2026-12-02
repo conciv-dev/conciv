@@ -1,30 +1,10 @@
-import {createMemo, ErrorBoundary, lazy, Show, Suspense, type ComponentProps, type JSX} from 'solid-js'
-import {useQueryClient} from '@conciv/client'
+import {createMemo, ErrorBoundary, Show, type JSX} from 'solid-js'
 import {usePlugin, type MountedSession} from '@conciv/frontend-plugin-api'
 import {EvlogError} from 'evlog'
 import {causeFrom, terminalErrors} from './errors/errors.js'
 import type {TerminalState} from './terminal-state.js'
 import {TerminalToolbar} from './terminal-toolbar.js'
-
-type SurfaceModule = typeof import('./terminal-surface.js')
-
-const SURFACE_QUERY_KEY = ['conciv.terminal', 'surface-module']
-
-function TerminalSurface(props: ComponentProps<SurfaceModule['default']>): JSX.Element {
-  const queryClient = useQueryClient()
-  const loaded = queryClient.getQueryData<SurfaceModule>(SURFACE_QUERY_KEY)
-  const Surface =
-    loaded?.default ??
-    lazy(() =>
-      queryClient.fetchQuery({
-        queryKey: SURFACE_QUERY_KEY,
-        queryFn: () => import('./terminal-surface.js'),
-        staleTime: Infinity,
-        gcTime: Infinity,
-      }),
-    )
-  return <Surface {...props} />
-}
+import TerminalSurface from './terminal-surface.js'
 
 function FailureNotice(props: {error: EvlogError; onRetry: () => void}): JSX.Element {
   const ctx = usePlugin()
@@ -82,14 +62,12 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
                     )
                   }}
                 >
-                  <Suspense>
-                    <TerminalSurface
-                      session={props.session}
-                      terminal={props.terminal}
-                      terminalKey={current}
-                      themeHost={themeHost}
-                    />
-                  </Suspense>
+                  <TerminalSurface
+                    session={props.session}
+                    terminal={props.terminal}
+                    terminalKey={current}
+                    themeHost={themeHost}
+                  />
                 </ErrorBoundary>
               )}
             </Show>

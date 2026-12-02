@@ -1,4 +1,5 @@
 import {log} from 'evlog'
+import {Effect} from 'effect'
 import {abort} from './abort'
 import {
   batch,
@@ -17,6 +18,7 @@ import {
   untrack,
   useContext,
   type Accessor,
+  type Component,
   type JSX,
   type Owner,
   type ParentProps,
@@ -35,6 +37,7 @@ import {
   type Dialogs,
   type Link,
   type Links,
+  type Loader,
   type Live,
   type Persisted,
   type PluginOptions,
@@ -820,6 +823,8 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
   const fail = (id: string, cause: unknown) => dispatch({type: 'render.failed', id, cause})
 
+  const parts = createParts((id) => selectPluginInstance(untrack(machine), id)?.context.signal)
+
   createMemo(() => dispatch({type: 'reconcile', definitions: all(), disabled: disabled()}))
 
   createRenderEffect(() => {
@@ -850,11 +855,53 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     failure: (id: string) => selectPluginFailure(machine(), id),
     context: (id: string): Context | undefined => selectPluginInstance(machine(), id)?.context,
     fail,
+    parts,
     preload(session: SessionRef) {
       selectPluginInstances(untrack(machine)).forEach((instance) => instance.preload(session))
     },
     reload: (id: string, next?: Entry) => dispatch({type: 'reload', id, next}),
   }
+}
+
+function createParts(signal: (plugin: string) => AbortSignal | undefined) {
+  const loaded = new WeakMap<Loader<never>, unknown>()
+  const loading = new WeakMap<Loader<never>, Promise<unknown>>()
+
+  const start = (plugin: string, loader: Loader<never>) => {
+    const load = Effect.tryPromise({
+      try: loader,
+      catch: (cause) => widgetPluginErrors.PART_NOT_LOADED({plugin, cause: cause instanceof Error ? cause : undefined}),
+    })
+    const running = Effect.runPromise(load, {signal: signal(plugin)})
+      .then((part) => void loaded.set(loader, part))
+      .finally(() => loading.delete(loader))
+
+    loading.set(loader, running)
+
+    return running
+  }
+
+  const read = <Props extends object>(loader: Loader<Props>): Component<Props> | undefined => {
+    const part = loaded.get(loader)
+
+    return isPart(loader, part) ? part : undefined
+  }
+
+  return {
+    read,
+    load: <Props extends object>(plugin: string, loader: Loader<Props>): Promise<Component<Props>> =>
+      (loading.get(loader) ?? start(plugin, loader)).then(() => {
+        const part = read(loader)
+
+        if (!part) throw widgetPluginErrors.PART_NOT_LOADED({plugin})
+
+        return part
+      }),
+  }
+}
+
+function isPart<Props extends object>(_loader: Loader<Props>, part: unknown): part is Component<Props> {
+  return typeof part === 'function'
 }
 
 function windowStores(definition: Entry) {

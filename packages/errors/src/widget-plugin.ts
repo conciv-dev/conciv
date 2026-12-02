@@ -84,6 +84,11 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
       `A plugin's ./plugin-experimental ${requirer} requires the chunk ${file}, which the engine did not send before it`,
     fix: 'Rebuild the plugin so the engine sends its chunks together.',
   },
+  PART_NOT_LOADED: {
+    message: ({plugin}: {plugin: string}) => `A part of the plugin ${plugin} did not load`,
+    why: 'The browser could not load the code this part of the plugin renders, e.g. the network dropped or the plugin was rebuilt.',
+    fix: 'Press Retry; if it keeps failing, reload the page.',
+  },
   CHUNK_MISSING: {
     message: ({file}: {file: string}) => `The engine answered without the chunk ${file}`,
     fix: 'Rebuild the plugin and reload it.',

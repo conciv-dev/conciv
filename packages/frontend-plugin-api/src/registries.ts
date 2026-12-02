@@ -86,6 +86,23 @@ export type ClosedPanelTab = {
   readonly data?: string
 }
 
+/**
+ * Loads a part's component on first render. The host loads it once per widget, shows the pending component while it
+ * loads and the error component if it fails, and renders every later instance at once. The component takes the slot's
+ * props, and may close over setup state.
+ *
+ * @example
+ * ```tsx
+ * loader: () => import("./view.js").then((view) => (props) => <view.View session={props.session} state={state} />)
+ * ```
+ */
+export type Loader<Props extends object> = () => Promise<Component<Props>>
+
+export interface LoadErrorProps {
+  readonly error: Error
+  retry(): void
+}
+
 export interface MobileView {
   readonly title: string
   readonly order: number
@@ -94,7 +111,7 @@ export interface MobileView {
   readonly cached?: boolean
 }
 
-export interface Panel {
+interface PanelOptions {
   readonly id: string
   readonly region: 'pane'
   readonly transient?: boolean
@@ -120,13 +137,6 @@ export interface Panel {
     readonly screen: SessionScreen
     readonly open: readonly string[]
   }): readonly PanelTab[]
-  /**
-   * Renders a tab's content once; its own reactivity updates it, also when another session is routed. A render that
-   * throws renders nothing and records the error.
-   *
-   * @param props - The tab and session as reactive getters, and the constant owning screen.
-   */
-  render(props: PanelProps): JSX.Element
   /**
    * Runs after the host removes the tab from the strip.
    *
@@ -164,6 +174,36 @@ export interface Panel {
     },
   ): void
 }
+
+type PanelView =
+  | {
+      /**
+       * Renders a tab's content once; its own reactivity updates it, also when another session is routed. A render that
+       * throws renders nothing and records the error.
+       *
+       * @param props - The tab and session as reactive getters, and the constant owning screen.
+       */
+      render(props: PanelProps): JSX.Element
+      readonly loader?: never
+      readonly pendingComponent?: never
+      readonly errorComponent?: never
+    }
+  | {
+      /**
+       * @remarks Loads the tab's component on first render, in place of `render`. The component gets the tab and
+       * session as reactive getters, and the constant owning screen; do not destructure them.
+       */
+      readonly loader: Loader<PanelProps>
+      readonly render?: never
+      /** @remarks Shown while the component loads. Defaults to the host's loader. */
+      readonly pendingComponent?: Component
+      /**
+       * @remarks Shown when the component fails to load; `retry` loads it again. Defaults to the host's crashed card.
+       */
+      readonly errorComponent?: Component<LoadErrorProps>
+    }
+
+export type Panel = PanelOptions & PanelView
 
 export interface SettingEntry {
   readonly id: string
@@ -422,7 +462,7 @@ export const Command = Registry.define<Command>('command')
  *   id: "main",
  *   region: "pane",
  *   list: (input) => (input.open.includes("main") ? [tab] : []),
- *   render: (props) => <View session={props.session} />,
+ *   loader: () => import("./view.js").then((view) => (props) => <view.View session={props.session} />),
  * })
  * ```
  */
@@ -552,22 +592,40 @@ export interface ToolProps {
 
 export type ToolComponent = Component<ToolProps>
 
-export interface ToolRegistry {
-  readonly name: string
-  readonly render?: ToolComponent
-  readonly errorComponent?: ToolComponent
-}
+type ToolView =
+  | {readonly render?: ToolComponent; readonly loader?: never}
+  | {
+      /** @remarks Loads the render on first use, in place of `render`. */
+      readonly loader: Loader<ToolProps>
+      readonly render?: never
+    }
+
+type ToolErrorView =
+  | {readonly errorComponent?: ToolComponent; readonly errorLoader?: never}
+  | {
+      /** @remarks Loads the errorComponent on first use, in place of `errorComponent`. */
+      readonly errorLoader: Loader<ToolProps>
+      readonly errorComponent?: never
+    }
+
+export type ToolRegistry = {readonly name: string} & ToolView & ToolErrorView
 
 /**
  * The registry of tool renders, by tool name. A call to the tool draws the render of the most recently loaded plugin
  * that registered the name; when that plugin unloads, the earlier one draws again. A tool with no render draws the
  * generic card. A call that failed draws the winning entry's errorComponent, or the error card when it has none.
+ * `loader` and `errorLoader` load those components on first use instead.
  *
  * @example
  * ```tsx
  * ctx.add(ToolRegistry, {
  *   name: "page_click",
  *   render: (props) => <BasicTool {...props} icon="mouse-pointer-click" trigger={{title: "Click", subtitle: selector(props.input)}} />,
+ * })
+ * ctx.add(ToolRegistry, {
+ *   name: "page_scroll",
+ *   loader: () => import("./cards.js").then((cards) => cards.ScrollCard),
+ *   errorLoader: () => import("./cards.js").then((cards) => cards.ScrollFailed),
  * })
  * ```
  */

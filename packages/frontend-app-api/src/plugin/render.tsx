@@ -1,6 +1,7 @@
 import {log} from 'evlog'
 import {
   createMemo,
+  createResource,
   ErrorBoundary,
   For,
   getOwner,
@@ -14,7 +15,7 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {render} from 'solid-js/web'
+import {Dynamic, render} from 'solid-js/web'
 import {isShadowRoot} from '@conciv/ui-kit-system'
 import {
   MarkdownProvider,
@@ -29,6 +30,8 @@ import {
   Slot,
   Style,
   type CodeBlockProps,
+  type Loader,
+  type LoadErrorProps,
   type MountedSession,
   type SlotMap,
 } from '@conciv/frontend-plugin-api'
@@ -71,6 +74,45 @@ export function Contribution(props: {
         </PluginArea>
       )}
     </Show>
+  )
+}
+
+export function Loaded<Props extends object>(props: {
+  plugin: string
+  loader: Loader<Props>
+  props: Props
+  pending?: Component
+  error?: Component<LoadErrorProps>
+}): JSX.Element {
+  const host = usePluginHost()
+  const plugin = untrack(() => props.plugin)
+  const loader = untrack(() => props.loader)
+  const [part, {refetch}] = createResource(() => host.parts.read(loader) ?? host.parts.load(plugin, loader))
+  const Pending = untrack(() => props.pending)
+  const Failed = untrack(() => props.error)
+
+  return (
+    <ErrorBoundary
+      fallback={(error: unknown, reset) => {
+        if (!Failed) throw error
+
+        onMount(() => host.fail(plugin, error))
+
+        return (
+          <Failed
+            error={error instanceof Error ? error : widgetPluginErrors.PART_NOT_LOADED({plugin})}
+            retry={() => {
+              void refetch()
+              reset()
+            }}
+          />
+        )
+      }}
+    >
+      <Suspense fallback={Pending ? <Pending /> : <PluginLoader />}>
+        <Dynamic component={part()} {...props.props} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }
 

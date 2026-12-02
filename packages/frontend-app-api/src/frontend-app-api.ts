@@ -1,9 +1,10 @@
 import type {JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
-import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
+import type {GroupEntry, GroupKey, GroupRenderProps, Grouper} from '@conciv/ui-kit-chat'
 import {
   Registry,
   type IconName,
+  type Loader,
   type NoteCard as PublicNoteCard,
   type NoteCardProps,
   type ToolProps,
@@ -113,7 +114,9 @@ export const OpaqueNoteCard: OpaqueType<OpaqueNoteCardShape> = createOpaqueType<
 
 export const NoteCard: PublicNoteCard = OpaqueNoteCard.createInstance('v1', Registry.define('note-card'))
 
+export type ToolGroupEntry = GroupEntry | {readonly key: GroupKey; readonly loader: Loader<GroupRenderProps>}
+
 export interface ToolGroup {
-  readonly entry: GroupEntry
+  readonly entry: ToolGroupEntry
   createGrouper(): Grouper
 }

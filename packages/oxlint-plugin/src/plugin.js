@@ -16,6 +16,7 @@ import noSignalRef from './no-signal-ref.js'
 import noSuppressHydrationWarning from './no-suppress-hydration-warning.js'
 import noTeardownHooks from './no-teardown-hooks.js'
 import playwrightTestInE2e from './playwright-test-in-e2e.js'
+import pluginNoSolidLazy from './plugin-no-solid-lazy.js'
 import pluginViewReadsThroughQuery from './plugin-view-reads-through-query.js'
 import routerIdioms from './router-idioms.js'
 import testFileBudget from './test-file-budget.js'
@@ -271,6 +272,7 @@ export default {
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,
     'no-timers-in-tests': noTimersInTests,
+    'plugin-no-solid-lazy': pluginNoSolidLazy,
     'plugin-view-reads-through-query': pluginViewReadsThroughQuery,
     'router-idioms': routerIdioms,
     'solid-test-render': solidTestRender,

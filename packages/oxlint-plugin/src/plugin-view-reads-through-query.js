@@ -179,7 +179,7 @@ export default {
       tanstackQueryImport:
         "A plugin imports '{{module}}'. Import useQuery, useMutation and useQueryClient from '@conciv/client', which the widget provides to every plugin bundle with its one patched Query copy and query cache; no plugin imports a @tanstack/* Query package.",
       createResource:
-        'A plugin view never uses createResource. An rpc read is `useQuery(() => client.method.queryOptions({input}))`, a lazy import is a Solid `lazy()` component or a query.',
+        "A plugin view never uses createResource. An rpc read is `useQuery(() => client.method.queryOptions({input}))`; a part that loads on first render is the contribution's `loader` (`loader: () => import('./view.js').then((view) => view.View)`), which the host loads and suspends for.",
     },
     schema: [],
   },

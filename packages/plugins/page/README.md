@@ -106,11 +106,11 @@ A page failure is the plugin's own error, a `[page.<code>]` message:
 ## Cards
 
 Each card draws a `BasicTool` row (through `PageTool` in `shared.tsx`) titled with the page operation's own label;
-`cards.tsx` binds the cards to the page tool names and the renderer (`renderer.tsx`) registers one render per name. Every
-card reads its element captures through the plugin's own captures query (`captures.tsx`), keyed exactly as the app
-invalidates it. An errored call never reaches a card: `PageFailedTool` is each name's `errorComponent`.
-`SessionCard` (`session-card.tsx`) is the group entry for `PAGE_SESSION_GROUP_KEY` groups and turns a run of page tool
-calls into steps.
+`cards.tsx` binds the cards to the page tool names and the renderer (`renderer.tsx`) registers one `loader` per name,
+so the host loads `cards.tsx` the first time a card shows. Every card reads its element captures through the plugin's
+own captures query (`captures.tsx`), keyed exactly as the app invalidates it. An errored call never reaches a card:
+`PageFailedTool` is each name's `errorLoader`. `SessionCard` (`session-card.tsx`) is the group entry's `loader` for
+`PAGE_SESSION_GROUP_KEY` groups and turns a run of page tool calls into steps.
 
 ## Invariants
 

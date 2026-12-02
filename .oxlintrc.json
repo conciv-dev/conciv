@@ -362,6 +362,12 @@
       }
     },
     {
+      "files": ["packages/plugins/*/src/**/*.{ts,tsx}"],
+      "rules": {
+        "conciv/plugin-no-solid-lazy": "error"
+      }
+    },
+    {
       "files": ["packages/serve/**"],
       "rules": {
         "no-restricted-imports": "off"

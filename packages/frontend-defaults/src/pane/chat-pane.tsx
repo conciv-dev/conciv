@@ -85,7 +85,7 @@ import {
   SessionStatusSlot,
 } from './plugin-session-parts.js'
 import {createToolRender} from './tool-registry-render.js'
-import {Contribution} from '@internal/frontend-app-api/plugin/render'
+import {Contribution, Loaded} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
@@ -259,7 +259,15 @@ function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Gro
     key: group.entry.key,
     render: (props) => (
       <Contribution plugin={group.plugin} fallback={() => props.children}>
-        {() => group.entry.render(props)}
+        {() => {
+          const entry = group.entry
+
+          return 'loader' in entry ? (
+            <Loaded plugin={group.plugin} loader={entry.loader} props={props} />
+          ) : (
+            entry.render(props)
+          )
+        }}
       </Contribution>
     ),
   }))

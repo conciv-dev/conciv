@@ -1,8 +1,9 @@
-import {createEffect, createMemo, For, mergeProps, on, Show, type Accessor, type JSX} from 'solid-js'
+import {createEffect, createMemo, For, mergeProps, on, Show, untrack, type Accessor, type JSX} from 'solid-js'
 import {
   Panel,
   type MountedSession,
   type PanelFrame,
+  type PanelProps,
   type PanelTab,
   type SessionScreen,
 } from '@conciv/frontend-plugin-api'
@@ -11,7 +12,7 @@ import {createMediaQuery, PHONE_MEDIA_QUERY} from '../lib/media-query'
 import {viewTabId, viewTabPanelId} from '../lib/view-tab-ids'
 import {same} from '../persistence/equality'
 import {usePluginHost} from './host'
-import {Contribution} from './render'
+import {Contribution, Loaded} from './render'
 import {panelKey} from './panel-keys'
 
 type Tabs = Accessor<{
@@ -257,7 +258,9 @@ export function RegionContent(props: {
                   >
                     <Contribution plugin={plugin} crashed={(retry) => props.crashed?.(plugin, retry)}>
                       {() =>
-                        member()!.provider.render(
+                        renderPanel(
+                          plugin,
+                          member()!.provider,
                           panelInput(() => props.view, props.screen, {
                             get tab() {
                               return member()!.tab
@@ -298,7 +301,9 @@ export function RegionContent(props: {
                   >
                     <Contribution plugin={plugin} crashed={(retry) => props.crashed?.(plugin, retry)}>
                       {() =>
-                        entry()!.provider.render(
+                        renderPanel(
+                          plugin,
+                          entry()!.provider,
                           panelInput(() => props.view, props.screen, {
                             get tab() {
                               return entry()!.tab
@@ -315,6 +320,20 @@ export function RegionContent(props: {
         }}
       </Show>
     </>
+  )
+}
+
+function renderPanel(plugin: string, provider: Panel, input: PanelProps): JSX.Element {
+  if (!provider.loader) return untrack(() => provider.render(input))
+
+  return (
+    <Loaded
+      plugin={plugin}
+      loader={provider.loader}
+      props={input}
+      pending={provider.pendingComponent}
+      error={provider.errorComponent}
+    />
   )
 }
 
@@ -357,7 +376,9 @@ export function MobilePanel(props: {
     >
       <Contribution plugin={props.entry.plugin}>
         {() =>
-          props.entry.provider.render(
+          renderPanel(
+            props.entry.plugin,
+            props.entry.provider,
             panelInput(() => props.view, props.screen, {
               get tab() {
                 return props.entry.tab

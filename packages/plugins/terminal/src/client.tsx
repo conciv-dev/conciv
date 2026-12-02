@@ -1,33 +1,9 @@
-import {lazy, type ComponentProps, type JSX} from 'solid-js'
-import {useQueryClient} from '@conciv/client'
 import {Layer} from 'effect'
 import TerminalIcon from 'lucide-solid/icons/terminal'
-import {createScopedRuntime, Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createScopedRuntime, Panel, Plugin, Style, type PanelProps, type PanelTab} from '@conciv/frontend-plugin-api'
 import {terminalDeclarations} from './stores.js'
 import {createTerminalState} from './terminal-state.js'
 import pluginCss from './.generated/css.js'
-
-type PanelModule = typeof import('./terminal-panel.js')
-
-const PANEL_QUERY_KEY = ['conciv.terminal', 'panel-module']
-
-function TerminalPanel(props: ComponentProps<PanelModule['TerminalPanel']>): JSX.Element {
-  const queryClient = useQueryClient()
-  const loaded = queryClient.getQueryData<PanelModule>(PANEL_QUERY_KEY)
-  const LoadedPanel =
-    loaded?.TerminalPanel ??
-    lazy(() =>
-      queryClient
-        .fetchQuery({
-          queryKey: PANEL_QUERY_KEY,
-          queryFn: () => import('./terminal-panel.js'),
-          staleTime: Infinity,
-          gcTime: Infinity,
-        })
-        .then((panel) => ({default: panel.TerminalPanel})),
-    )
-  return <LoadedPanel {...props} />
-}
 
 const TAB_ID = 'terminal'
 
@@ -59,7 +35,10 @@ export default Plugin.define({
         if (known === undefined && input.open.includes(TAB_ID)) return [tab]
         return []
       },
-      render: (props) => <TerminalPanel session={props.session} terminal={terminal} />,
+      loader: () =>
+        import('./terminal-panel.js').then((panel) => (props: PanelProps) => (
+          <panel.TerminalPanel session={props.session} terminal={terminal} />
+        )),
     })
   },
 })

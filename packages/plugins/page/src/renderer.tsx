@@ -1,6 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {onCleanup} from 'solid-js'
+import {onCleanup, type Component} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -10,6 +10,7 @@ import {
   Style,
   ToolRegistry,
   type BaseContext,
+  type ToolProps,
 } from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard} from '@internal/frontend-app-api'
 import {BrowserTabUrl, Page, PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
@@ -19,8 +20,8 @@ import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
-import {PageFailedTool, PageToolCard, preloadCards} from './cards-loader.js'
 import {SessionCaptures} from './captures.js'
+import {loadCards} from './page-session.js'
 import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
@@ -36,6 +37,18 @@ import pluginCss from './.generated/css.js'
 
 const PageOptionsSchema = z.object({taskTimeoutMs: z.number().int().positive().optional()}).catch({})
 
+function loadToolCard(): Promise<Component<ToolProps>> {
+  return loadCards().then((cards) => (props: ToolProps) => (
+    <SessionCaptures sessionID={props.sessionID}>
+      <cards.PageToolCard {...props} />
+    </SessionCaptures>
+  ))
+}
+
+function loadFailedTool(): Promise<Component<ToolProps>> {
+  return loadCards().then((cards) => cards.PageFailedTool)
+}
+
 export default Plugin.define({
   enforce: 'pre',
   beforeRegister: installReactBridge,
@@ -44,7 +57,6 @@ export default Plugin.define({
     const routed = () => ctx.sessions.current()
 
     const queryClient = useQueryClient()
-    void preloadCards(queryClient)
     const symbolicate = symbolicateInSession(routed, queryClient)
 
     const highlight = makeHighlight({
@@ -122,12 +134,8 @@ export default Plugin.define({
     Operations.forEach((operation) =>
       ctx.add(ToolRegistry, {
         name: `${PAGE_TOOL_PREFIX}${operation.name}`,
-        render: (props) => (
-          <SessionCaptures sessionID={props.sessionID}>
-            <PageToolCard {...props} />
-          </SessionCaptures>
-        ),
-        errorComponent: PageFailedTool,
+        loader: loadToolCard,
+        errorLoader: loadFailedTool,
       }),
     )
     const grab = createReactGrab(ctx.log)
