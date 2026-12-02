@@ -1,6 +1,8 @@
 import {describe, expect} from 'vitest'
+import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
+import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
@@ -142,6 +144,41 @@ describe('an agent drives the widget through the engine', () => {
     expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
       expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
+
+    const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
+    const sessionOptions = async () =>
+      listed
+        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .find(
+          (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
+        )
+    const before = await sessionOptions()
+    expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
+    await engine.reply(
+      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return [{shelf: 'Second shelf'}]"}),
+      TestLLM.text('Shelf found'),
+    )
+    await engine.session.send('Find the shelf')
+    expect(await screen.findByText('Shelf found')).toBeVisible()
+    expect(await sessionOptions()).toEqual(before)
+    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+        name: 'Refresh the conversation',
+      }),
+    )
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
 
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),

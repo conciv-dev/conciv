@@ -315,10 +315,10 @@ describe('each session has its own board', () => {
     expect(within(alphaInbox).queryByText('Beta header note')).not.toBeInTheDocument()
     await user.click(within(alphaInbox).getByRole('button', {name: 'Close inbox'}))
 
-    await user.click(await screen.findByRole('button', {name: 'Alpha, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(await screen.findByRole('option', {name: /Beta/}))
-    expect(await screen.findByRole('button', {name: 'Beta, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Beta'})).toBeVisible()
     await user.click(await screen.findByRole('button', {name: /^Comments\s*2/}))
     const betaInbox = await screen.findByRole('complementary', {name: 'Comments inbox'})
     expect(await within(betaInbox).findByText('Beta header note')).toBeVisible()
