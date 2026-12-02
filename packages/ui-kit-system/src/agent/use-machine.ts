@@ -573,14 +573,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
     if (commitName !== undefined) {
       handlers[commitName] = committing
     }
-    return {
-      ...values,
-      ...handlers,
-      ...outsideRecorders,
-      id,
-      dir: locale().dir,
-      getRootNode: environment().getRootNode,
-    }
+    const ownDir = props.dir
+    const dir = ownDir === 'ltr' || ownDir === 'rtl' ? ownDir : locale().dir
+    return {...values, ...handlers, ...outsideRecorders, id, dir, getRootNode: environment().getRootNode}
   })
 
   const service = useZagMachine(machine, () => mergeProps(fieldProps, machineView, ownProps))

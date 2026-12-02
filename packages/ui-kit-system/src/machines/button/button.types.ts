@@ -12,7 +12,6 @@ type ElementIds = {root?: string | undefined}
 interface ButtonProps {
   id?: string | undefined
   ids?: ElementIds | undefined
-  dir?: 'ltr' | 'rtl' | undefined
   getRootNode?: (() => ShadowRoot | Document | Node) | undefined
   disabled?: boolean | undefined
   focusableWhenDisabled?: boolean | undefined

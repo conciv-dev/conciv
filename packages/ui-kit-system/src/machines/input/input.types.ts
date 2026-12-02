@@ -8,7 +8,6 @@ type ElementIds = {root?: string | undefined}
 interface InputProps {
   id?: string | undefined
   ids?: ElementIds | undefined
-  dir?: 'ltr' | 'rtl' | undefined
   getRootNode?: (() => ShadowRoot | Document | Node) | undefined
   value?: string | undefined
   defaultValue?: string | undefined
