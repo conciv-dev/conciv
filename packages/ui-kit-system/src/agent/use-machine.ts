@@ -579,10 +579,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
 
-  const openKey = keys.find((key) => key === 'open')
-
-  const opensAtOnce = (type: unknown) => name === 'hover-card' && type === 'OPEN'
-
   function stampedService(stamp: () => AgentCall | undefined): RecordingService<Schema> {
     return {
       getStatus: service.getStatus,
@@ -590,11 +586,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       context: service.context,
       send: (event) => {
         const agentCall = stamp()
-        if (agentCall?.reason === 'imperative' && openKey !== undefined && opensAtOnce(event.type)) {
-          const details = toHeldDetails({reason: 'imperative', source: 'agent', callId: agentCall.callId})
-          requested(openKey, {open: true}, {details})
-          return
-        }
         const domEvent = handling.event
         service.send({...event, ...(agentCall ? {agentCall} : {}), ...(domEvent ? {domEvent} : {})})
       },
