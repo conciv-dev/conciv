@@ -30,7 +30,9 @@ import {
   ClipboardCopyButton,
   Collapsible,
   createListCollection,
+  DataTable,
   Dialog,
+  Drawer,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -500,6 +502,17 @@ export const ui = OpaqueUi.createInstance('v1', {
       <Collapsible.Content>{props.children}</Collapsible.Content>
     </Collapsible.Root>
   ),
+  Drawer: {
+    Root: Drawer.Root,
+    Portal: Drawer.Portal,
+    Backdrop: Drawer.Backdrop,
+    Positioner: Drawer.Positioner,
+    Content: Drawer.Content,
+    Header: Drawer.Header,
+    Title: Drawer.Title,
+    CloseTrigger: Drawer.CloseTrigger,
+  },
+  DataTable,
 })
 
 function treeable(value: unknown): object | undefined {

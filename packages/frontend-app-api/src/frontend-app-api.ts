@@ -1,6 +1,7 @@
-import type {JSX} from 'solid-js'
+import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
+import type {DataTableColumn, DataTableProps, Drawer} from '@conciv/ui-kit-system'
 import {
   Registry,
   type IconName,
@@ -56,6 +57,30 @@ export interface InternalCollapsibleProps {
   readonly defaultOpen?: boolean
 }
 
+export type InternalDrawerRootProps = ComponentProps<typeof Drawer.Root>
+export type InternalDrawerPortalProps = ComponentProps<typeof Drawer.Portal>
+export type InternalDrawerBackdropProps = ComponentProps<typeof Drawer.Backdrop>
+export type InternalDrawerPositionerProps = ComponentProps<typeof Drawer.Positioner>
+export type InternalDrawerContentProps = ComponentProps<typeof Drawer.Content>
+export type InternalDrawerHeaderProps = ComponentProps<typeof Drawer.Header>
+export type InternalDrawerTitleProps = ComponentProps<typeof Drawer.Title>
+export type InternalDrawerCloseTriggerProps = ComponentProps<typeof Drawer.CloseTrigger>
+
+export interface InternalDrawer {
+  Root(props: InternalDrawerRootProps): JSX.Element
+  Portal(props: InternalDrawerPortalProps): JSX.Element
+  Backdrop(props: InternalDrawerBackdropProps): JSX.Element
+  Positioner(props: InternalDrawerPositionerProps): JSX.Element
+  Content(props: InternalDrawerContentProps): JSX.Element
+  Header(props: InternalDrawerHeaderProps): JSX.Element
+  Title(props: InternalDrawerTitleProps): JSX.Element
+  CloseTrigger(props: InternalDrawerCloseTriggerProps): JSX.Element
+}
+
+export type InternalDataTableColumn<Row extends object> = DataTableColumn<Row>
+
+export type InternalDataTableProps<Row extends object> = DataTableProps<Row>
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -82,6 +107,8 @@ interface InternalUiMembers {
   MentionField(props: InternalMentionFieldProps): JSX.Element
   CopyButton(props: InternalCopyButtonProps): JSX.Element
   Collapsible(props: InternalCollapsibleProps): JSX.Element
+  readonly Drawer: InternalDrawer
+  DataTable<Row extends object>(props: InternalDataTableProps<Row>): JSX.Element
 }
 
 type OpaqueUiShape = {
