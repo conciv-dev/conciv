@@ -1,12 +1,4 @@
-import {
-  Link,
-  Outlet,
-  createLazyFileRoute,
-  useCanGoBack,
-  useMatch,
-  useMatchRoute,
-  useRouter,
-} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import {
@@ -35,6 +27,7 @@ import {
 } from '../app/context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
+import {Link} from '../lib/link.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {ContextSummary} from '../pane/context-tracker.js'
 import {StatusBar, type StatusBarView} from '../pane/status-bar.js'

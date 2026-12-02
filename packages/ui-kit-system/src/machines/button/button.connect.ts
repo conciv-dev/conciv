@@ -46,6 +46,17 @@ function connect(service: ButtonService, normalize: typeof normalizeProps): Butt
       })
       return {...props, type: prop('type'), onClick: press}
     },
+    getAnchorProps() {
+      return normalize.a({
+        ...parts.root.attrs,
+        id: dom.getRootId(scope),
+        dir: prop('dir'),
+        'aria-disabled': ariaAttr(disabled || pending),
+        'aria-busy': ariaAttr(pending),
+        'data-disabled': dataAttr(disabled),
+        'data-pending': dataAttr(pending),
+      })
+    },
   }
 }
 
