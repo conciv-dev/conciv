@@ -330,6 +330,15 @@ built by hand in the plugin.
 - **Capture runs once, in the host page.** Only the plugin instance whose window is the host page observes
   `performance`; the pop-out and other windows do not capture.
 
+- **Who changes the saved level (Omri, 2026-12-02).** Settings and the CLI write the saved `logLevel`. The agent's
+  `set_log_level` tool stays as today: temporary, asks the user first, reset at restart; it never writes the setting.
+  The Settings picker shows no page-data warning: the user choosing there is the consent.
+
+- **Page data in URLs is redacted by evlog (Omri, 2026-12-02).** Request rows keep the full URL; evlog's own `redact`
+  cleans it: the default built-ins plus the opt-ins `apiKeys`, `privateKey`, `urlPassword`, and one `patterns` entry
+  masking the values of query params named `code`, `sig`, `signature`, `key`, `token`, `auth`, `session`, `state`. No
+  hand-written URL scrubbing.
+
 ## Left to the builder
 
 - The exact field names and the span event's shape, within the decided set.
