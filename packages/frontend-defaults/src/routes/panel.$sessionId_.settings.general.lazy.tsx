@@ -89,6 +89,14 @@ function GeneralSettings(): JSX.Element {
                 />
               )}
             </form.AppField>
+            <form.AppField name="logRedact">
+              {(field) => (
+                <field.SwitchField
+                  label="Redact logs"
+                  hint="Masks emails, tokens, card numbers and keys in stored logs."
+                />
+              )}
+            </form.AppField>
           </Group>
           <PluginSettingsSections page="general" section="general" />
           <PluginSettingsSections page="general" />

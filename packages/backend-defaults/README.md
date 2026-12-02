@@ -27,12 +27,16 @@ The engine always has one OpenTelemetry tracer provider (`src/util/observability
 
 Engine logs are off by default. The level is set once at start and can change while the engine runs
 (`src/util/observability/log-level.ts`); a line below it is dropped before it is formatted. At any level other than
-`off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
-redacted in the widget), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
+`off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
 shaped as `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on
 `SQLITE_BUSY`); it also goes to the host's `log.emit` sink when the host gave one (the dev server and `conciv-try`
 print warnings and errors from it), or to stderr when it gave none, and to OTLP when an endpoint is set. An insert that
-still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events older than
+still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events are kept raw unless the `logRedact`
+setting (namespace `conciv`, project then global, then the config `logRedact`, `false` by default; followed while the engine
+runs, as `logLevel` is: `src/engine/settings/saved-log-level.ts`) is on: then each batch, the engine's events and the
+widget's alike, goes through evlog's redaction before the insert (`redactLogEvent` from `@conciv/protocol/log-redact`:
+evlog's built-ins but `email`, which reads a `@scope` path in a Vite deps file as an address, plus an email pattern that
+takes hostname labels only and never starts inside a path). Stored events older than
 `logRetention` (config, `7d` by default, `<n>d`, `<n>h` or `<n>m`) are deleted once at start and then every half of the
 window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with `logs.cleanup`, and the CLI has
 `conciv logs` (`--level`, `--since`, `--grep` in any case, `--where` with a CEL condition whose `contains`, `startsWith` and `endsWith` ignore case and read `%` and `_` as text (SQL `LIKE ... ESCAPE`), `--follow`) and `conciv logs cleanup`. The login code a browser asks for

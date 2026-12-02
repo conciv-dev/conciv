@@ -12,6 +12,7 @@ import {
   type WhereLiteral,
   type WhereOperand,
 } from '@conciv/protocol/log-where'
+import {redactLogEvent} from '@conciv/protocol/log-redact'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
@@ -286,7 +287,20 @@ function kept(level: LogLevel, event: ClientEvent): boolean {
   return level !== 'off' && SEVERITY.indexOf(event.level) >= SEVERITY.indexOf(level)
 }
 
-export function createLogs() {
+async function redacted(event: ClientEvent): Promise<ClientEvent> {
+  const wide = {
+    ...event.fields,
+    level: event.level,
+    timestamp: event.timestamp,
+    service: event.service,
+    environment: 'local',
+  }
+  await redactLogEvent(wide)
+  const {level: _level, timestamp: _timestamp, service: _service, environment: _environment, ...fields} = wide
+  return {...event, fields}
+}
+
+export function createLogs(redacting: () => boolean) {
   const levels: Levels = {engine: 'off', widget: 'off', dropped: 0}
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
@@ -304,8 +318,9 @@ export function createLogs() {
       changes.push({...levels})
       return {...levels}
     },
-    write: (input: {events: readonly ClientEvent[]}) => {
-      const stored = input.events.filter((event) => kept(levels.widget, event)).map(storedRow)
+    write: async (input: {events: readonly ClientEvent[]}) => {
+      const events = input.events.filter((event) => kept(levels.widget, event))
+      const stored = (redacting() ? await Promise.all(events.map(redacted)) : events).map(storedRow)
       rows.push(...stored)
       stored.forEach((row) => inserted.push(row))
       return {ok: true as const}

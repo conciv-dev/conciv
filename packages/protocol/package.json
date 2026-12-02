@@ -137,6 +137,10 @@
       "types": "./dist/log-where.d.ts",
       "import": "./dist/log-where.js"
     },
+    "./log-redact": {
+      "types": "./dist/log-redact.d.ts",
+      "import": "./dist/log-redact.js"
+    },
     "./options": {
       "types": "./dist/options.d.ts",
       "import": "./dist/options.js"

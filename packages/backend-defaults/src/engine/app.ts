@@ -80,7 +80,7 @@ import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
-import {savedLogLevel} from './settings/saved-log-level.js'
+import {savedLogLevel, savedLogRedact} from './settings/saved-log-level.js'
 import type {LogLevel as SavedLevel} from '@conciv/types/config-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
@@ -666,6 +666,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         engineLife.signal.aborted
           ? Effect.void
           : Effect.logError('[core] the saved log level is no longer followed', {error}),
+      ),
+    ),
+  )
+  const followLogRedact = (saved: Stream.Stream<boolean, unknown>) =>
+    LogStore.Service.use((store) => store.followRedact(saved))
+  await Effect.runPromiseWith(observability.context)(
+    followLogRedact(Stream.take(savedLogRedact(settings, opts.cfg.logRedact, engineLife.signal), 1)),
+  ).catch(failedStart([settings.close]))
+  Effect.runForkWith(observability.context)(
+    followLogRedact(savedLogRedact(settings, opts.cfg.logRedact, engineLife.signal)).pipe(
+      Effect.catch((error) =>
+        engineLife.signal.aborted
+          ? Effect.void
+          : Effect.logError('[core] the saved log redaction is no longer followed', {error}),
       ),
     ),
   )
