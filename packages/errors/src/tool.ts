@@ -69,6 +69,20 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     why: 'agent_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
     fix: 'Send the call again in the shape the message names, every step in one call.',
   },
+  ACT_OUTSIDE_CALL: {
+    status: 409,
+    message: ({action, ref}: {action: string; ref: string}) =>
+      `${action} on ${ref} ran outside an agent call, so it didn't run.`,
+    why: 'A widget step runs only inside the agent call that asked for it, so the engine can ask the person about it.',
+    fix: 'Run the step again through agent_act.',
+  },
+  ACT_ENGINE_SILENT: {
+    status: 503,
+    message: ({action, ref}: {action: string; ref: string}) =>
+      `The engine didn't answer about ${action} on ${ref}, so it didn't run.`,
+    why: 'Before a widget step runs, the widget asks the engine whether it may, and that question got no answer.',
+    fix: 'Check that the engine is running and the widget is connected, then run the step again.',
+  },
   HISTORY_SEEK_NOT_OWN: {
     status: 403,
     message: ({to, low, high}: {to: number; low: number; high: number}) =>

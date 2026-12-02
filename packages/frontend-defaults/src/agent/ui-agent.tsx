@@ -117,13 +117,13 @@ export function UiAgentHost(props: ParentProps) {
           message: 'an agent step asked to run outside a call, so it did not',
           ref: action.ref,
         })
-        throw new Error(`${action.action} on ${action.ref} ran outside an agent call, so it didn't run.`)
+        throw toolErrors.ACT_OUTSIDE_CALL({action: action.action, ref: action.ref})
       }
       const answer = await rpc
         .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
         .catch((error: unknown) => {
           if (!signal.aborted) log.warn({action: 'agent', message: 'the engine did not answer an agent step', error})
-          throw new Error(`The engine didn't answer about ${action.action} on ${action.ref}, so it didn't run.`)
+          throw toolErrors.ACT_ENGINE_SILENT({action: action.action, ref: action.ref})
         })
       if (answer.answer === 'yes') return true
       if (answer.answer === 'no' && answer.by === 'person') return false
