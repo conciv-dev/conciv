@@ -384,3 +384,30 @@ describe('the agent writes in the composer and works across sessions', () => {
     expect(await staleOpen).toBe('left')
   })
 })
+
+describe('the agent reaches only the focused quick terminal pane', () => {
+  test("two panes show two sessions, and the agent of the focused one lists only its own pane, never the other pane's draft", async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    const other = await engine.newSession('Other pane')
+    const otherShown = await engine.event('tab.opened', {data: {sessionID: other.id}})
+    await mountShell({
+      engine: {address: engine.address},
+      initialEntries: [`/quick?panes=${other.id},${engine.session.id}&focus=0`],
+    })
+    await otherShown.arrived
+    const [otherComposer, ownComposer] = await screen.findAllByRole('textbox', {name: 'Message the conciv agent'})
+    await userEvent.type(otherComposer ?? screen.getByRole('textbox'), 'Draft of the other pane')
+    const ownShown = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})
+    await userEvent.click(ownComposer ?? screen.getByRole('textbox'))
+    await ownShown.arrived
+
+    const listed = z
+      .array(z.object({label: z.string().optional()}))
+      .parse(await engine.session.tool('agent_snapshot').call({}))
+    expect(JSON.stringify(listed)).not.toContain('Draft of the other pane')
+    expect(listed.filter((component) => component.label === 'Message the conciv agent')).toHaveLength(1)
+    expect(listed.filter((component) => component.label === 'Close pane')).toHaveLength(1)
+  })
+})
