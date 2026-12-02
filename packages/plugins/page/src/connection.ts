@@ -26,10 +26,12 @@ import {
   PAGE_QUEUE_SYNC_MS,
   PageRaisedErrorSchema,
   type PageQueueHandle,
+  type PageQueueProgress,
   type PageQueueResult,
 } from './page-types.js'
 import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
 import {PageQueue} from './queue.js'
+import {waitJobsCall} from '@conciv/protocol/execute-schemas'
 import type {GrabStore} from './grabs.js'
 import {
   Definition,
@@ -175,6 +177,14 @@ function queueJobNotice(jobID: string, result: PageQueueResult) {
 
 function queueJobId(queueId: string) {
   return `pq_${queueId}`
+}
+
+function hubWait(id: string, sessionId: SessionId, origin: Tool.Origin) {
+  return origin === 'hub' ? {job: id, wait: waitJobsCall(id, sessionId)} : {}
+}
+
+function stillPlaying(reached: PageQueueResult | PageQueueProgress, waiting: ReturnType<typeof hubWait>) {
+  return reached.status === 'playing' ? {...reached, ...waiting} : reached
 }
 
 const withLane = <K, A, E>(lanes: RcMap.RcMap<K, Semaphore.Semaphore>, key: K, effect: Effect.Effect<A, E>) =>
@@ -427,7 +437,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
           type: 'page-queue',
           title: 'Queued page actions',
           metadata: {toolCallId: given.toolCallId, origin: given.origin},
-          recovery: {kind: 'page-queue', sessionID: sessionId, queueId: started.queueId},
+          recovery: {kind: 'page-queue', sessionID: sessionId, queueId: started.queueId, origin: given.origin},
           run: Deferred.await(started.done).pipe(Effect.map(queueNotice)),
         })
         if (mode === 'block') {
@@ -454,11 +464,12 @@ export const make = Effect.fn('PageConnection.make')(function* (
             ),
             Effect.forkIn(work),
           )
+        const waiting = hubWait(id, sessionId, given.origin)
         if (mode === 'background') {
-          const handle: PageQueueHandle = {queueId: started.queueId, actions: started.actions}
+          const handle: PageQueueHandle = {queueId: started.queueId, actions: started.actions, ...waiting}
           return handle
         }
-        return yield* queues.wait(sessionId, started.queueId, 0)
+        return stillPlaying(yield* queues.wait(sessionId, started.queueId, 0), waiting)
       }),
     )
   })

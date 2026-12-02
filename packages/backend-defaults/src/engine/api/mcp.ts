@@ -18,15 +18,18 @@ import {
   type CodeExecuteResult,
   type CodeReply,
   type EngineStaleness,
+  type Project,
+  type SessionMeta,
 } from '@conciv/protocol'
+import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {HTTPException} from 'hono/http-exception'
 import {
   CONCIV_CLAUDE_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
   isHarnessSessionId,
   isSessionId,
+  SessionId,
   type HarnessSessionId,
-  type SessionId,
 } from '@conciv/types/chat-types'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
@@ -38,18 +41,19 @@ import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
 import {
   handedOffReply,
-  handedOffText,
   waitedReply,
   WaitJobsInputSchema,
   WAIT_JOBS_DESCRIPTION,
-  WAIT_JOBS_TOOL_NAME,
   type CodeModeJob,
   type CodeModeWait,
 } from '../../code-mode-job.js'
 import {
+  DISCOVER_TOOL_NAME,
   EXECUTE_TOOL_NAME,
   ExecuteInputSchema,
   ExecuteResultSchema,
+  LIST_TABS_TOOL_NAME,
+  WAIT_JOBS_TOOL_NAME,
   type ExecuteResult,
 } from '@conciv/protocol/execute-schemas'
 import {aiErrors, engineErrors} from '@conciv/errors'
@@ -70,9 +74,20 @@ export function nativeIdFromHeaders(headers: Headers): HarnessSessionId | null {
 
 type CodeExecuteError = Extract<CodeExecuteResult, {ok: false}>['error']
 
-const DISCOVER_TOOL_NAME = 'discover_tools'
-
 const DiscoverInputSchema = z.object({toolNames: z.array(z.string())})
+
+const TabInputSchema = SessionId.optional().describe(
+  "The conciv tab this call acts on. List the open tabs with list_tabs, match the user's words against project, branch, root, href, pageTitle and sessionTitle, then pass that tab's id as tab on every execute_typescript, discover_tools and wait_jobs call.",
+)
+
+const TabbedInput = {tab: TabInputSchema}
+
+const ListTabsInputSchema = z.object({
+  tab: SessionId.optional().describe('Only this tab, when it is open on this dev server.'),
+})
+
+const LIST_TABS_DESCRIPTION =
+  'List the open conciv tabs of every running conciv dev server on this machine. conciv tabs are live web pages running the conciv widget. When the user refers to a conciv tab, session or page in words, call list_tabs and match their words against project, branch, root, href, pageTitle and sessionTitle. If exactly one tab matches, use it and tell the user which one you picked (project, branch, URL). If more than one matches, do not guess: ask the user which one, naming the field that differs. Prefer a tab whose state is visible only when the user says "this one" or "the one I have open". If none match, say so and list what is open. Then pass the id of that tab as tab on every execute_typescript, discover_tools and wait_jobs call, and follow the instructions its row carries. When a session has more than one browser tab (browserTabs lists each with its href), calls go to the one focused last, which is the first listed; tell the user which one (href). A call into a tab waits until the user approves it in that tab; one still waiting after 10 seconds answers with its job id, and wait_jobs with that job and the same tab returns its result. If a call says the user denied you access, stop and tell the user, do not retry. If a call says the tab is not open, call list_tabs again. Dev servers that did not answer are listed under unreachable.'
 
 const DECLARED_ERROR_PREFIX = /^((?:[a-z][a-z0-9-]*\.)*[A-Z][A-Z0-9_]+): /
 
@@ -170,7 +185,6 @@ type CallPublisher = {
   trace: CallTrace
   run: {threadId: string; live: boolean}
   signal: AbortSignal
-  children: () => string[]
 }
 
 function replyText(reply: CodeReply): string {
@@ -195,7 +209,7 @@ async function runExecute(
   const result = parsed.success
     ? parsed.data
     : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
-  const typed = typedResult(result, runner.declaredCodes, calls.children())
+  const typed = typedResult(result, runner.declaredCodes)
   await publishResult(calls, codeExecuteReply(typed))
   return typed
 }
@@ -225,6 +239,7 @@ type McpDeps = {
   resolveSession: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
+  tabRows: (tab: SessionId | undefined) => Promise<TabRow[]>
   staleness: () => Promise<EngineStaleness>
   runtime: EngineRuntime
   ids: Maker
@@ -234,9 +249,9 @@ type McpDeps = {
 
 export type McpVars = {mcp: McpDeps}
 
-function gated<Args>(admit: () => Promise<string | null>, run: (args: Args) => Promise<CodeReply>) {
-  return async (args: Args): Promise<CodeReply> => {
-    const refusal = await admit()
+function gated<Args, Result>(admit: (args: Args) => Promise<string | null>, run: (args: Args) => Promise<Result>) {
+  return async (args: Args): Promise<Result | CodeReply> => {
+    const refusal = await admit(args)
     if (refusal === null) return run(args)
     return {content: [{type: 'text', text: refusal}], isError: true}
   }
@@ -246,6 +261,7 @@ type CodeCaller = {
   trace: CallTrace
   outside: boolean
   signal: AbortSignal
+  tab?: SessionId
   admit?: (signal: AbortSignal) => Promise<void>
 }
 
@@ -258,17 +274,13 @@ export type CodeSandboxSession = {
   discover: (toolNames: string[]) => Promise<CodeDiscoverResult>
 }
 
-export type CodeSession = {
+type CodeSession = {
   runner: CodeRunner
   sandbox: CodeSandboxSession | null
   direct: (tool: CodeTool, input: unknown) => Promise<CodeReply>
 }
 
-export async function openCodeSession(
-  deps: McpDeps,
-  scope: SessionScope,
-  caller: CodeCaller,
-): Promise<CodeSession | null> {
+async function openCodeSession(deps: McpDeps, scope: SessionScope, caller: CodeCaller): Promise<CodeSession | null> {
   const hub = caller.trace.hub !== null
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = caller.trace.mirror(run, {
@@ -305,7 +317,6 @@ export async function openCodeSession(
     trace: caller.trace,
     run,
     signal: caller.signal,
-    children: () => [...childStarts.keys()],
   }
   const sandbox = (code: CodeSandbox): CodeSandboxSession => ({
     sandbox: code,
@@ -323,21 +334,12 @@ export async function openCodeSession(
           await caller.admit?.(signal)
           return runExecute(code, typescriptCode, {...calls, signal})
         },
-        outcome: (done) => {
-          const reply = codeExecuteReply(done)
-          return {text: hub ? safeStringify(reply) : replyText(reply), failed: !done.ok}
-        },
-        handedOff: (id) => ({
-          ok: true,
-          result: hub ? handedOffText(id) : handedOffReply(id),
-          logs: [],
-          calls: [caller.trace.callId],
-        }),
+        outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
+        handedOff: (id) => ({ok: true, result: handedOffReply(id, caller.tab), logs: []}),
         stopped: () => ({
           ok: false,
           error: {message: aiErrors.TOOL_STOPPED({name: EXECUTE_TOOL_NAME}).message},
           logs: [],
-          calls: [caller.trace.callId],
         }),
       })
       return {result, reply: codeExecuteReply(result)}
@@ -354,12 +356,27 @@ export async function openCodeSession(
   }
 }
 
-function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>, calls: string[]): CodeExecuteResult {
+function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>): CodeExecuteResult {
   const logs = cappedLogs(result.logs ?? [])
   const files = result.files === undefined ? {} : {files: result.files}
-  if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files, calls}
+  if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files}
   const error = executeError(result, declaredCodes)
-  return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files, calls}
+  return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files}
+}
+
+export async function codeSandboxFor(
+  deps: McpDeps,
+  tab: SessionId | undefined,
+  caller: Omit<CodeCaller, 'outside' | 'tab'>,
+): Promise<CodeSandboxSession> {
+  const scope = await deps.resolveSession(tab ?? null, null)
+  const code = await openCodeSession(deps, scope, {
+    ...caller,
+    outside: caller.trace.hub !== null && tab === undefined,
+    ...(tab === undefined ? {} : {tab}),
+  })
+  if (code === null || code.sandbox === null) throw engineErrors.NO_CODE_MODE()
+  return code.sandbox
 }
 
 function cappedLogs(logs: string[]): string[] {
@@ -368,14 +385,100 @@ function cappedLogs(logs: string[]): string[] {
   return capped === body ? logs : [capped]
 }
 
+type TabState = 'visible' | 'hidden'
+
+export type TabRow = {
+  tab: SessionId
+  project?: string
+  branch?: string
+  root: string
+  href?: string
+  pageTitle?: string
+  state?: TabState
+  sessionTitle: string
+  lastActive: string
+  running: boolean
+  harness: string
+  browserTabs: Array<{id: string; href?: string; pageTitle?: string; state: TabState}>
+  instructions?: string
+}
+
+export type TabReads = {
+  project: () => Promise<Project>
+  sessions: () => Promise<readonly SessionId[]>
+  browserTabs: (sessionId: SessionId) => Promise<BrowserTabList>
+  meta: (sessionId: SessionId) => Promise<SessionMeta | null>
+}
+
+export async function readTabRows(reads: TabReads, tab: SessionId | undefined): Promise<TabRow[]> {
+  const [project, open] = await Promise.all([reads.project(), reads.sessions()])
+  const wanted = tab === undefined ? open : open.filter((sessionId) => sessionId === tab)
+  const rows = await Promise.all(wanted.map((sessionId) => readTabRow(reads, project, sessionId)))
+  return rows.flat()
+}
+
+async function readTabRow(reads: TabReads, project: Project, sessionId: SessionId): Promise<TabRow[]> {
+  const [meta, state] = await Promise.all([reads.meta(sessionId), reads.browserTabs(sessionId)])
+  if (meta === null || meta.hidden) return []
+  const browserTabs = state.tabs.map((browserTab) => ({
+    id: browserTab.id,
+    href: browserTab.url,
+    pageTitle: browserTab.title,
+    state: browserTab.visible ? ('visible' as const) : ('hidden' as const),
+  }))
+  const [first] = browserTabs
+  return [
+    {
+      tab: sessionId,
+      ...(project.name === null ? {} : {project: project.name}),
+      ...(project.branch === null ? {} : {branch: project.branch}),
+      root: project.root,
+      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle, state: first.state}),
+      sessionTitle: meta.title,
+      lastActive: new Date(meta.updatedAt).toISOString(),
+      running: meta.running,
+      harness: meta.harnessKind,
+      browserTabs,
+      ...(project.instructions === null ? {} : {instructions: project.instructions}),
+    },
+  ]
+}
+
+type TabbedArgs = {tab?: string}
+
+function withTab<Shape extends z.ZodRawShape>(schema: z.ZodObject<Shape>, hub: boolean) {
+  return hub ? schema.extend(TabbedInput) : schema
+}
+
 async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCaller) {
   const origin = caller.trace.hub
-  const admit = async (): Promise<string | null> => {
+  const hub = origin !== null
+  const admitInto = async (into: SessionScope, outside: boolean, signal: AbortSignal): Promise<string | null> => {
     if (origin === null) return null
     const refusal = await deps.hubRefusal(origin.client)
-    if (refusal !== null || caller.outside) return refusal
-    return (await deps.admitOutside(scope, origin.client, caller.signal)) ?? (await deps.hubRefusal(origin.client))
+    if (refusal !== null || outside) return refusal
+    return (await deps.admitOutside(into, origin.client, signal)) ?? (await deps.hubRefusal(origin.client))
   }
+  const admit = async (args: TabbedArgs): Promise<string | null> =>
+    args.tab === undefined
+      ? admitInto(scope, caller.outside, caller.signal)
+      : admitInto(await deps.resolveSession(SessionId.parse(args.tab), null), false, caller.signal)
+  const refuseDisconnected = async (): Promise<string | null> =>
+    origin === null ? null : deps.hubRefusal(origin.client)
+  const listTabs =
+    origin === null
+      ? []
+      : [
+          defineTool({
+            name: LIST_TABS_TOOL_NAME,
+            description: LIST_TABS_DESCRIPTION,
+            inputSchema: ListTabsInputSchema,
+          }).server(
+            gated(refuseDisconnected, async (args) => ({
+              tabs: await deps.tabRows(args.tab === undefined ? undefined : SessionId.parse(args.tab)),
+            })),
+          ),
+        ]
   const code = await openCodeSession(deps, scope, caller)
   if (code === null) {
     deps.runtime.runFork(
@@ -383,10 +486,20 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
         sessionId: scope.id,
       }),
     )
-    return []
+    return listTabs
   }
   const sandbox = code.sandbox
   const discover = code.runner.code?.discover ?? null
+  const tabSandbox = (tab: string, inJob?: (signal: AbortSignal) => Promise<void>) =>
+    codeSandboxFor(deps, SessionId.parse(tab), {
+      trace: caller.trace,
+      signal: caller.signal,
+      ...(inJob === undefined ? {} : {admit: inJob}),
+    })
+  const admittedInJob = (tab: string) => async (signal: AbortSignal) => {
+    const refusal = await admitInto(await deps.resolveSession(SessionId.parse(tab), null), false, signal)
+    if (refusal !== null) throw engineErrors.APPROVAL_DENIED({message: refusal})
+  }
   const discoverTools =
     sandbox === null || discover === null
       ? []
@@ -394,8 +507,13 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
           defineTool({
             name: DISCOVER_TOOL_NAME,
             description: discover.description,
-            inputSchema: DiscoverInputSchema,
-          }).server(gated(admit, async (args) => codeDiscoverReply(await sandbox.discover(args.toolNames)))),
+            inputSchema: withTab(DiscoverInputSchema, hub),
+          }).server(
+            gated(admit, async (args: {toolNames: string[]} & TabbedArgs) => {
+              const target = args.tab === undefined ? sandbox : await tabSandbox(args.tab)
+              return codeDiscoverReply(await target.discover(args.toolNames))
+            }),
+          ),
         ]
   const directTools = code.runner.direct.map((tool) =>
     defineTool({name: tool.name, description: tool.description, inputSchema: tool.inputSchema}).server(
@@ -409,19 +527,21 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
           defineTool({
             name: EXECUTE_TOOL_NAME,
             description: (await sandbox.describe()).execute,
-            inputSchema: ExecuteInputSchema,
-          }).server(
-            gated(admit, async (args) => {
-              try {
-                return (await sandbox.execute(args.typescriptCode)).reply
-              } catch (error) {
-                deps.runtime.runFork(
-                  Effect.logError('[mcp] a tool failed outside the sandbox', {tool: EXECUTE_TOOL_NAME, error}),
-                )
-                throw error
-              }
-            }),
-          ),
+            inputSchema: withTab(ExecuteInputSchema, hub),
+          }).server(async (args: {typescriptCode: string} & TabbedArgs) => {
+            try {
+              if (args.tab !== undefined)
+                return (await (await tabSandbox(args.tab, admittedInJob(args.tab))).execute(args.typescriptCode)).reply
+              const refusal = await admit(args)
+              if (refusal !== null) return {content: [{type: 'text', text: refusal}], isError: true}
+              return (await sandbox.execute(args.typescriptCode)).reply
+            } catch (error) {
+              deps.runtime.runFork(
+                Effect.logError('[mcp] a tool failed outside the sandbox', {tool: EXECUTE_TOOL_NAME, error}),
+              )
+              throw error
+            }
+          }),
         ]
   const waitTools =
     sandbox === null
@@ -430,15 +550,19 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
           defineTool({
             name: WAIT_JOBS_TOOL_NAME,
             description: WAIT_JOBS_DESCRIPTION,
-            inputSchema: WaitJobsInputSchema,
+            inputSchema: withTab(WaitJobsInputSchema, hub),
           }).server(
-            gated(admit, async (args) => {
-              const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, args.jobs)))
-              return {content: [{type: 'text', text: safeStringify(waited)}]}
+            gated(refuseDisconnected, async (args: {jobs?: string[]} & TabbedArgs) => {
+              const waited = await deps.codeModeWait(
+                args.tab === undefined ? scope.id : SessionId.parse(args.tab),
+                args.jobs,
+                hub ? 'hub' : 'chat',
+              )
+              return {content: [{type: 'text', text: safeStringify(cappedValue(waitedReply(waited)))}]}
             }),
           ),
         ]
-  return [...discoverTools, ...directTools, ...executeTools, ...waitTools]
+  return [...listTabs, ...discoverTools, ...directTools, ...executeTools, ...waitTools]
 }
 
 const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {

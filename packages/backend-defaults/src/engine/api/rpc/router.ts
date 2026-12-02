@@ -47,7 +47,7 @@ import {
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace} from '../call-trace.js'
-import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
+import {codeSandboxFor, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
@@ -290,16 +290,11 @@ async function resolveCodeSession(
   call: CodeCall,
 ): Promise<CodeSandboxSession> {
   const trace = callTrace((header) => rpcHeader(call.context, header), deps.code.ids)
-  const scope =
-    sessionId === undefined ? await deps.code.resolveSession(null, null) : deps.runtime.forSession(sessionId)
-  const code = await openCodeSession(deps.code, scope, {
+  return codeSandboxFor(deps.code, sessionId, {
     trace,
-    outside: trace.hub !== null && sessionId === undefined,
     signal: call.signal,
-    admit: call.admit,
+    ...(call.admit === undefined ? {} : {admit: call.admit}),
   })
-  if (code === null || code.sandbox === null) throw engineErrors.NO_CODE_MODE()
-  return code.sandbox
 }
 
 function eventStream(

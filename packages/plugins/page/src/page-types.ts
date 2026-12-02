@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
+import {WaitJobsCallSchema} from '@conciv/protocol/execute-schemas'
 
 export const PAGE_QUEUE_SYNC_MS = CODE_MODE_TIMEOUT_MS - 30_000
 export const PAGE_QUEUE_MAX_ACTIONS = 50
@@ -53,7 +54,12 @@ export const PageQueueResultSchema = z.object({
 })
 export type PageQueueResult = z.infer<typeof PageQueueResultSchema>
 
-export const PageQueueHandleSchema = z.object({queueId: z.string(), actions: z.number().int()})
+const HubWait = {
+  job: z.string().optional().describe('the job id, for an outside agent: wait_jobs reads its result'),
+  wait: WaitJobsCallSchema.optional(),
+}
+
+export const PageQueueHandleSchema = z.object({queueId: z.string(), actions: z.number().int(), ...HubWait})
 export type PageQueueHandle = z.infer<typeof PageQueueHandleSchema>
 
 export const PageQueueProgressSchema = z.object({
@@ -61,5 +67,6 @@ export const PageQueueProgressSchema = z.object({
   status: z.literal('playing'),
   done: z.number().int(),
   of: z.number().int(),
+  ...HubWait,
 })
 export type PageQueueProgress = z.infer<typeof PageQueueProgressSchema>

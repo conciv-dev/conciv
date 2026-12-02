@@ -15,7 +15,12 @@ export type JobInfo = {
   readonly notificationID?: string
 }
 
-export type JobRecovery = {readonly kind: 'page-queue'; readonly sessionID: SessionId; readonly queueId: string}
+export type JobRecovery = {
+  readonly kind: 'page-queue'
+  readonly sessionID: SessionId
+  readonly queueId: string
+  readonly origin?: 'chat' | 'hub'
+}
 
 export type JobWaitInput = {readonly id: string; readonly timeout?: number}
 

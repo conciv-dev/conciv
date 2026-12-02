@@ -11,18 +11,7 @@ export function jobsRouter(): ContractedRouter<typeof contract.jobs, EngineRpcCo
     list: os.jobs.list.handler(
       handlerGen(function* ({input}) {
         const jobs = yield* Job.Service
-        const owned = (yield* jobs.backgroundJobs).filter((item) => item.sessionID === input.sessionId)
-        const called = input.toolCallIds
-        if (called === undefined) return {data: owned}
-        const data = yield* Effect.filter(owned, (item) =>
-          jobs.get(item.id).pipe(
-            Effect.map((info) => {
-              const toolCallId = info?.metadata?.toolCallId
-              return typeof toolCallId === 'string' && called.includes(toolCallId)
-            }),
-          ),
-        )
-        return {data}
+        return {data: (yield* jobs.backgroundJobs).filter((item) => item.sessionID === input.sessionId)}
       }),
     ),
     wait: os.jobs.wait.handler(

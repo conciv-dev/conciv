@@ -20,8 +20,18 @@ const subagent = {
   description: Schema.String,
 }
 
-const CodeMode = Schema.Struct({kind: Schema.Literal('codemode'), sessionID: SessionId, jobID: Schema.String})
-const PageQueue = Schema.Struct({kind: Schema.Literal('page-queue'), sessionID: SessionId, queueId: Schema.String})
+const CodeMode = Schema.Struct({
+  kind: Schema.Literal('codemode'),
+  sessionID: SessionId,
+  jobID: Schema.String,
+  origin: Schema.optionalKey(Schema.Literals(['chat', 'hub'])),
+})
+const PageQueue = Schema.Struct({
+  kind: Schema.Literal('page-queue'),
+  sessionID: SessionId,
+  queueId: Schema.String,
+  origin: Schema.optionalKey(Schema.Literals(['chat', 'hub'])),
+})
 const OutstandingItem = Schema.Union([
   Shell,
   Image,

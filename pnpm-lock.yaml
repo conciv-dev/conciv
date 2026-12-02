@@ -2527,6 +2527,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -3998,6 +4001,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../../vitest-config
+      '@modelcontextprotocol/sdk':
+        specifier: 'catalog:'
+        version: 1.32.2(@cfworker/json-schema@4.1.1)(zod@4.6.7)
       '@solidjs/testing-library':
         specifier: 'catalog:'
         version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)

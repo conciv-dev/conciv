@@ -4,10 +4,9 @@ import type {SessionId} from '@conciv/types/chat-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {Session} from '@conciv/backend-app-api'
+import {waitJobsCall} from '@conciv/protocol/execute-schemas'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
-
-export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
 
 export const WAIT_JOBS_MS = 20_000
 
@@ -25,9 +24,13 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
-export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
-
 export type CodeModeOrigin = 'chat' | 'hub'
+
+export type CodeModeWait = (
+  sessionID: SessionId,
+  ids: readonly string[] | undefined,
+  origin: CodeModeOrigin,
+) => Promise<WaitedJob[]>
 
 export type CodeModeOutcome = {text: string; failed: boolean}
 
@@ -44,15 +47,15 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-export function handedOffReply(id: string) {
-  return {job: id, status: 'running', wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [id]}}}
+export function handedOffReply(id: string, tab?: SessionId) {
+  return {job: id, status: 'running', wait: waitJobsCall(id, tab)}
 }
 
 export function waitedReply(waited: readonly WaitedJob[]) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job.id]}}}
+        ? {job: job.id, status: job.status, wait: waitJobsCall(job.id, undefined)}
         : {
             job: job.id,
             status: job.status,
@@ -61,10 +64,6 @@ export function waitedReply(waited: readonly WaitedJob[]) {
           },
     ),
   }
-}
-
-export function handedOffText(id: string): string {
-  return `Script ${id} is still running, likely waiting for the user to approve it in the tab. Its result is not lost: call wait_jobs with the same tab to get it.`
 }
 
 function notice(job: Job.Info) {
@@ -113,10 +112,15 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
+  origin: CodeModeOrigin,
 ) {
   const jobs = yield* Job.Service
   const owned = (yield* jobs.pendingBackground).flatMap((row) =>
-    row.recovery.kind === 'codemode' && row.recovery.sessionID === sessionID ? [row.id] : [],
+    (row.recovery.kind === 'codemode' || (row.recovery.kind === 'page-queue' && origin === 'hub')) &&
+    row.recovery.sessionID === sessionID &&
+    (row.recovery.origin ?? 'chat') === origin
+      ? [row.id]
+      : [],
   )
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
   const waited = yield* Effect.forEach(asked, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
@@ -165,7 +169,7 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           type: 'codemode',
           title: 'Code Mode script',
           metadata: {toolCallId: input.callId, origin: input.origin},
-          recovery: {kind: 'codemode', sessionID, jobID: id},
+          recovery: {kind: 'codemode', sessionID, jobID: id, origin: input.origin},
           run,
           cancel: Deferred.interrupt(result).pipe(Effect.asVoid),
         })

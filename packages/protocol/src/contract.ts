@@ -51,8 +51,6 @@ const SessionIdInput = z.object({sessionId: SessionId})
 
 const JobId = z.string().min(1).max(256)
 
-const JobListInput = SessionIdInput.extend({toolCallIds: z.array(z.string().min(1).max(256)).max(256).optional()})
-
 const JobWaitInput = z.object({ids: z.array(JobId).min(1).max(256), waitMs: z.number().int().min(0).max(30_000)})
 
 const JobList = EffectSchema.toStandardSchemaV1(EffectSchema.Struct({data: EffectSchema.Array(Job.Info)}))
@@ -240,7 +238,6 @@ const CodeSessionInput = z.object({sessionId: SessionId.optional()})
 const CodeDelivery = {
   logs: z.array(z.string()),
   files: z.array(ChatContentPartSchema).optional(),
-  calls: z.array(z.string()).describe('the tool call ids of the capability calls this run made'),
 }
 
 export const CodeExecuteResultSchema = z.discriminatedUnion('ok', [
@@ -449,7 +446,7 @@ export const contract = {
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
   jobs: {
-    list: oc.input(JobListInput).output(JobList),
+    list: oc.input(SessionIdInput).output(JobList),
     wait: oc.input(JobWaitInput).output(JobWaited),
   },
   settings: {

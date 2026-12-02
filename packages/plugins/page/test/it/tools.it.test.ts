@@ -3,9 +3,11 @@ import {test as it} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {TestLLM} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import page from '../../src/page.js'
-import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB, widgetClient} from '../utils/page-attachment.js'
+import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB} from '../utils/page-attachment.js'
 
 describe('with no page open, the agent is offered no page tools', () => {
   it('leaves the page tools and the page skill out of the request and out of reach of a call and of the terminal, and a grabbed element reaches the model with its picture', async ({
@@ -150,15 +152,35 @@ describe('the agent reads the page in code mode', () => {
       },
       () => ({value: {ok: true}, files: []}),
     ])
-    await engine
+    const handed = await engine
       .outside({tab: engine.session.id})
       .call('page_queue_async', {actions: [{tool: 'page_click', selector: '#buy'}]})
     await outsideAnswered
-    const widget = widgetClient(engine)
-    expect(await widget.jobs.wait({ids: [`pq_${outsideQueue.id}`], waitMs: 30_000})).toMatchObject({
-      data: [{status: 'completed', output: expect.stringContaining('finished: 1 played, 0 failed')}],
+    const outsideJob = `pq_${outsideQueue.id}`
+    expect(handed.content).toContainEqual({
+      type: 'text',
+      text: expect.stringContaining(
+        JSON.stringify({
+          job: outsideJob,
+          wait: {tool: 'wait_jobs', input: {jobs: [outsideJob], tab: engine.session.id}},
+        }).slice(1, -1),
+      ),
     })
-    expect(await widget.jobs.wait({ids: [`pq_${outsideQueue.id}`], waitMs: 0})).toEqual({data: []})
+    const hub = new Client({name: 'tools-it', version: '0.0.0'})
+    await hub.connect(
+      new StreamableHTTPClientTransport(
+        new URL(`${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`),
+        {requestInit: {headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'}}},
+      ),
+    )
+    const waitInput = {jobs: [outsideJob], tab: engine.session.id}
+    expect(await hub.callTool({name: 'wait_jobs', arguments: waitInput})).toMatchObject({
+      content: [{type: 'text', text: expect.stringMatching(/"status":"completed".*finished: 1 played, 0 failed/)}],
+    })
+    expect(await hub.callTool({name: 'wait_jobs', arguments: waitInput})).toMatchObject({
+      content: [{type: 'text', text: '{"jobs":[]}'}],
+    })
+    await hub.close()
 
     const bravo = await engine.newSession('Bravo')
     const switched = new AbortController()

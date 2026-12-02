@@ -1,7 +1,22 @@
 import {z} from 'zod'
-import {ChatContentPartSchema} from '@conciv/types/chat-types'
+import {ChatContentPartSchema, SessionId} from '@conciv/types/chat-types'
 
 export const EXECUTE_TOOL_NAME = 'execute_typescript'
+
+export const DISCOVER_TOOL_NAME = 'discover_tools'
+
+export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
+
+export const LIST_TABS_TOOL_NAME = 'list_tabs'
+
+export const WaitJobsCallSchema = z.object({
+  tool: z.literal(WAIT_JOBS_TOOL_NAME),
+  input: z.object({jobs: z.array(z.string()), tab: SessionId.optional()}),
+})
+
+export function waitJobsCall(job: string, tab: SessionId | undefined): z.infer<typeof WaitJobsCallSchema> {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job], ...(tab === undefined ? {} : {tab})}}
+}
 
 export const ExecuteInputSchema = z.object({
   typescriptCode: z
