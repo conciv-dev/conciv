@@ -29,7 +29,7 @@ export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 
-export const ANSWER_CONTENT_CLASS = 'min-w-0 text-chat-body leading-relaxed text-chat-text'
+export const ANSWER_CONTENT_CLASS = 'flex-1 min-w-0 text-chat-body leading-relaxed text-chat-text'
 
 export const ANSWER_CONTENT_SETTLED_CLASS =
-  'min-w-0 text-chat-body leading-relaxed [text-wrap:pretty] text-chat-body-settled'
+  'flex-1 min-w-0 text-chat-body leading-relaxed [text-wrap:pretty] text-chat-body-settled'

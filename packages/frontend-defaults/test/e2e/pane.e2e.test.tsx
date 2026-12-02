@@ -28,15 +28,22 @@ describe('a reply with a diagram', () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(
-      FakeLLM.text(
-        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```ts\nconst total = 1 + 1\n```\n\nOne of them draws.',
+      FakeLLM.partialText(
+        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n',
       ),
     )
+    const streaming = engine.gate()
+    engine.reply(FakeLLM.text('```ts\nconst total = 1 + 1\n```\n\nOne of them draws.'))
     await mountShell({engine})
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Draw both')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
+    await streaming.started
     const reply = await screen.findByRole('article', {name: 'Reply to: Draw both'})
+    expect(await within(reply).findByRole('graphics-document')).toBeVisible()
+    expect(screen.getByText('Responding…')).toBeVisible()
+    streaming.release()
+    expect(await within(reply).findByText('One of them draws.')).toBeVisible()
 
     expect(
       await within(reply).findByText(
