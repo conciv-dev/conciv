@@ -3,13 +3,15 @@ import type {ReadableSpan, Span, SpanProcessor} from '@opentelemetry/sdk-trace-b
 import type {WideEvent} from 'evlog'
 import {omit} from 'es-toolkit'
 import {z} from 'zod'
+import {contract} from '@conciv/protocol'
+import {RPC_PREFIX} from '@conciv/serve/rpc'
 import type {Enabled} from './log-level.js'
 
 const SESSION = 'conciv.session.id'
 const RUN = 'conciv.run.id'
 const TOOL_CALL = 'conciv.tool.call.id'
 const GEN_AI_TOOL_CALL = 'gen_ai.tool.call.id'
-const LOGS_RPC = 'orpc.logs/'
+const LOGS_PROCEDURES = Object.keys(contract.logs)
 const UNSTORED_ATTRIBUTES = ['gen_ai.input.messages', 'gen_ai.output.messages']
 
 const Carried = z.string().min(1).optional().catch(undefined)
@@ -36,6 +38,16 @@ function carryFromParent(span: Span, parent: unknown): void {
   for (const [key, value] of Object.entries(inherited)) {
     if (value !== undefined && readCarried(span.attributes, key) === undefined) span.setAttribute(key, value)
   }
+}
+
+function isLogsRpc(name: string): boolean {
+  const [method = '', pathname = ''] = name.split(' ')
+  const request = /^[A-Z]+$/.test(method)
+  return LOGS_PROCEDURES.some(
+    (procedure) =>
+      name === `orpc.logs/${procedure}` ||
+      (request && (pathname === `/logs/${procedure}` || pathname.endsWith(`${RPC_PREFIX}/logs/${procedure}`))),
+  )
 }
 
 function toMs(time: HrTime): number {
@@ -76,7 +88,7 @@ export function spanEvents(options: SpanEventsOptions): SpanProcessor {
   return {
     onStart: (span, parentContext) => {
       const parent = trace.getSpan(parentContext)
-      if (span.name.startsWith(LOGS_RPC) || (parent !== undefined && logsRpc.has(parent))) {
+      if (isLogsRpc(span.name) || (parent !== undefined && logsRpc.has(parent))) {
         logsRpc.add(span)
         return
       }
