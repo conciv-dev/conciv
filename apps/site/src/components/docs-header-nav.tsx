@@ -22,12 +22,25 @@ const more = [
   {text: 'llms-full.txt', url: '/llms-full.txt'},
 ]
 
-export const docsMenuLinks: LinkItemType[] = [
-  {type: 'custom', on: 'menu', children: <QuickstartDialog className="mt-2 w-full" />},
-  {text: 'Docs', url: '/docs', active: 'nested-url', on: 'menu'},
-  {text: 'Changelog', url: changelogUrl, external: true, on: 'menu'},
-  {type: 'menu', on: 'menu', text: 'More', items: more.map((item) => ({...item, external: true}))},
-]
+function isInSection(splat: string) {
+  const currentSection = splat.split('/')[0]
+  return sections.some((section) => section.link.params._splat === currentSection)
+}
+
+export function readDocsMenuLinks(splat: string): LinkItemType[] {
+  return [
+    {type: 'custom', on: 'menu', children: <QuickstartDialog className="mt-2 w-full" />},
+    {text: 'Docs', url: '/docs', active: isInSection(splat) ? 'none' : 'nested-url', on: 'menu'},
+    ...sections.map((section): LinkItemType => ({
+      text: section.text,
+      url: `/docs/${section.link.params._splat}`,
+      active: 'nested-url',
+      on: 'menu',
+    })),
+    {text: 'Changelog', url: changelogUrl, external: true, on: 'menu'},
+    {type: 'menu', on: 'menu', text: 'More', items: more.map((item) => ({...item, external: true}))},
+  ]
+}
 
 const linkClass =
   'relative inline-flex h-14 items-center text-sm whitespace-nowrap text-fd-muted-foreground transition-colors hover:text-fd-foreground data-[status=active]:text-fd-primary data-[status=active]:after:absolute data-[status=active]:after:inset-x-0 data-[status=active]:after:bottom-0 data-[status=active]:after:h-0.5 data-[status=active]:after:bg-fd-primary'
@@ -58,8 +71,7 @@ function MoreMenu() {
 
 export function DocsHeaderNav() {
   const {_splat = ''} = useParams({strict: false})
-  const currentSection = _splat.split('/')[0]
-  const inSection = sections.some((item) => item.link.params._splat === currentSection)
+  const inSection = isInSection(_splat)
   return (
     <nav aria-label="Docs sections" className="flex items-center gap-6 ps-8 max-lg:hidden">
       <Link {...docs} data-status={inSection ? undefined : 'active'} className={linkClass}>

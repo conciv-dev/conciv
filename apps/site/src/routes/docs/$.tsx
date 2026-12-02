@@ -11,7 +11,7 @@ import {gitConfig} from '@/lib/shared'
 import {DocsLayout} from 'fumadocs-ui/layouts/notebook'
 import {baseOptions} from '@/lib/layout.shared'
 import {DocsSidebarSeparator} from '@/components/docs-sidebar-separator'
-import {DocsHeaderActions, DocsHeaderNav, docsMenuLinks} from '@/components/docs-header-nav'
+import {DocsHeaderActions, DocsHeaderNav, readDocsMenuLinks} from '@/components/docs-header-nav'
 import {DocsPageActions} from '@/components/docs-page-actions'
 import {buildDocsHead} from '@/lib/docs-head'
 import {useMDXComponents} from '@/components/mdx'
@@ -48,8 +48,7 @@ const serverLoader = createServerFn({
 
 function readCrumb({name, url}: BreadcrumbItem): {name: string; url: string}[] {
   if (url === undefined) return []
-  if (typeof name !== 'string') throw new Error(`The docs breadcrumb item at ${url} has a name that is not text`)
-  return [{name, url}]
+  return [{name: typeof name === 'string' ? name : (url.split('/').findLast(Boolean) ?? url), url}]
 }
 
 const clientLoader = browserCollections.docs.createClientLoader({
@@ -98,12 +97,13 @@ const clientLoader = browserCollections.docs.createClientLoader({
 
 function Page() {
   const {path, pageTree, markdownUrl} = useFumadocsLoader(Route.useLoaderData())
+  const {_splat = ''} = Route.useParams()
   const base = baseOptions()
   return (
     <DocsLayout
       {...base}
       nav={{...base.nav, mode: 'top', children: <DocsHeaderNav />}}
-      links={docsMenuLinks}
+      links={readDocsMenuLinks(_splat)}
       slots={{themeSwitch: DocsHeaderActions}}
       sidebar={{collapsible: false, className: 'md:border-e', components: {Separator: DocsSidebarSeparator}}}
       tree={pageTree}
