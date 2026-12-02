@@ -1,8 +1,8 @@
-import {SpanStatusCode, trace, type Attributes, type HrTime, type Span as ApiSpan} from '@opentelemetry/api'
+import {SpanStatusCode, trace, type HrTime, type Span as ApiSpan} from '@opentelemetry/api'
 import type {ReadableSpan, Span, SpanProcessor} from '@opentelemetry/sdk-trace-base'
 import type {WideEvent} from 'evlog'
 import {omit} from 'es-toolkit'
-import {z} from 'zod'
+import {Predicate} from 'effect'
 import {contract} from '@conciv/protocol'
 import {RPC_PREFIX} from '@conciv/serve/rpc'
 import type {Enabled} from './log-level.js'
@@ -28,11 +28,7 @@ type Started = {
 
 const severities = {info: 'Info', debug: 'Debug'} as const satisfies Record<StoredLevel, string>
 
-const Carried = z.string().min(1).optional().catch(undefined)
-
-const InheritedSchema = z.object({
-  attributes: z.object({[SESSION]: Carried, [RUN]: Carried, [TOOL_CALL]: Carried}),
-})
+const CARRIED = [SESSION, RUN, TOOL_CALL]
 
 export type SpanEventsOptions = {
   readonly drain: (event: WideEvent) => void
@@ -40,20 +36,27 @@ export type SpanEventsOptions = {
   readonly environment: string
 }
 
-function readCarried(attributes: Attributes, key: string): string | undefined {
-  return Carried.parse(attributes[key])
+function readCarried(attributes: Readonly<Record<string, unknown>>, key: string): string | undefined {
+  const value = attributes[key]
+  return typeof value === 'string' && value !== '' ? value : undefined
 }
 
-function carryFromParent(span: Span, parent: unknown): string | undefined {
+function readParentAttributes(parent: ApiSpan | undefined): Readonly<Record<string, unknown>> {
+  if (parent === undefined || !('attributes' in parent) || !Predicate.isObject(parent.attributes)) return {}
+  return parent.attributes
+}
+
+function carryFromParent(span: Span, parent: ApiSpan | undefined): string | undefined {
   const toolCall = readCarried(span.attributes, GEN_AI_TOOL_CALL)
   if (toolCall !== undefined && readCarried(span.attributes, TOOL_CALL) === undefined)
     span.setAttribute(TOOL_CALL, toolCall)
   const ownToolCall = readCarried(span.attributes, TOOL_CALL)
-  const inherited = InheritedSchema.safeParse(parent).data?.attributes ?? {}
-  for (const [key, value] of Object.entries(inherited)) {
+  const inherited = readParentAttributes(parent)
+  for (const key of CARRIED) {
+    const value = readCarried(inherited, key)
     if (value !== undefined && readCarried(span.attributes, key) === undefined) span.setAttribute(key, value)
   }
-  return ownToolCall === undefined ? inherited[TOOL_CALL] : undefined
+  return ownToolCall === undefined ? readCarried(inherited, TOOL_CALL) : undefined
 }
 
 function isLogsRpc(name: string): boolean {
@@ -133,6 +136,7 @@ function spanEvent(
 export function spanEvents(options: SpanEventsOptions): SpanProcessor {
   const logsRpc = new WeakSet<object>()
   const started = new WeakMap<object, Started>()
+  const storedSeverities = Object.values(severities)
   const nearestStored = (parent: ApiSpan): string | undefined => {
     const known = started.get(parent)
     if (known === undefined) return parent.spanContext().spanId
@@ -141,6 +145,7 @@ export function spanEvents(options: SpanEventsOptions): SpanProcessor {
   }
   return {
     onStart: (span, parentContext) => {
+      if (!storedSeverities.some((severity) => options.enabled(severity, 'engine'))) return
       const parent = trace.getSpan(parentContext)
       if (isLogsRpc(span.name) || (parent !== undefined && logsRpc.has(parent))) {
         logsRpc.add(span)
