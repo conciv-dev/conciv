@@ -96,8 +96,9 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {createViewSearch, type ViewSearchHost} from '@internal/frontend-app-api/plugin/view-search'
+import {createViewPage, listPages, type ViewPageHost} from '@internal/frontend-app-api/plugin/view-page'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-import {panelSessionSearchSchema, sessionPickerSearchSchema} from '../../lib/session-search-schemas'
+import {APP_SEARCH_KEYS, readViewAddress} from '../../shell/view-address'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -115,6 +116,8 @@ type Attached = {
   path: Accessor<string>
   viewSearch: (view: string) => ReturnType<ViewSearchHost['current']>
   showView: (view: string, next: Parameters<ViewSearchHost['show']>[0], options: NavigateOptions | undefined) => void
+  viewPage: (view: string) => ReturnType<ViewPageHost['current']>
+  showPage: (view: string, ...rest: Parameters<ViewPageHost['show']>) => void
   navigate: (plugin: string, to: AppAddress, options: NavigateOptions | undefined) => void
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
@@ -165,6 +168,7 @@ export function createHostApis() {
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
   const attached = createMemo(() => selectAttached(attachState()))
   const memory = new Map<string, ReturnType<Storage['memory']>>()
+  const pageLists = new Map<string, () => readonly string[]>()
   const current = () => attached()
   const located = createLocatedWrites()
   const appData = useAppData()
@@ -369,16 +373,29 @@ export function createHostApis() {
 
       return {element: mounted.element, dispose: register(mounted.dispose)}
     },
-    router: (plugin) => ({
+    router: (plugin, _owner, _context, register) => ({
       routing: () => current()?.routing() ?? false,
       path: () => current()?.path() ?? '',
       search: (tab, schema) => {
         const view = panelKey(plugin, tab)
 
         return createViewSearch(view, schema, {
-          reserved: [...Object.keys(sessionPickerSearchSchema.shape), ...Object.keys(panelSessionSearchSchema.shape)],
+          reserved: APP_SEARCH_KEYS,
           current: () => current()?.viewSearch(view),
           show: (next, options) => write((value) => value.showView(view, next, options)),
+        })
+      },
+      pages: (tab, pages) => {
+        const view = panelKey(plugin, tab)
+
+        pageLists.set(view, pages)
+        register(() => {
+          if (pageLists.get(view) === pages) pageLists.delete(view)
+        })
+
+        return createViewPage(view, pages, {
+          current: () => current()?.viewPage(view),
+          show: (page, options) => write((value) => value.showPage(view, page, options)),
         })
       },
       navigate: (to, options) => write((value) => value.navigate(plugin, to, options)),
@@ -474,6 +491,11 @@ export function createHostApis() {
     unavailableClient: (): ConcivClient => unavailable,
     queryClient: useAppQueryClient(),
     whenMounted: (run: () => void) => write(() => run()),
+    pages: (view: string): readonly string[] => {
+      const pages = pageLists.get(view)
+
+      return pages ? listPages(pages) : []
+    },
     attach(value: Attached) {
       dispatchAttach({type: 'attach', attached: value})
       const attempt = selectAttachAttempt(untrack(attachState))
@@ -494,13 +516,13 @@ function useRoutedSessions() {
   return createMemo(() => {
     const id = params().sessionId
 
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
+    if (id !== undefined) return {shown: [id], routed: id, view: params().view, page: params().page, quick: false}
     const panes = search().panes
 
-    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
+    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, page: undefined, quick: false}
     const shown = quickPaneIds({panes, focus: search().focus ?? 0})
 
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
+    return {shown, routed: shown[search().focus ?? 0], view: undefined, page: undefined, quick: true}
   })
 }
 
@@ -634,8 +656,29 @@ export function createPluginAttachment(apis: HostApis) {
     return shown === key ? 'visible' : 'closed'
   }
 
-  const show = (key: string, session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}})
+  const showAt = (
+    sessionId: string,
+    view: string,
+    address: {
+      readonly page: string | undefined
+      readonly search: (current: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+    },
+    options: NavigateOptions | undefined,
+  ) =>
+    void router
+      .navigate({
+        to: '/panel/$sessionId/$view/{-$page}',
+        params: {sessionId, view, page: address.page},
+        search: address.search,
+        replace: options?.replace,
+      })
+      .catch((cause: unknown) => log.error({action: 'plugin', message: 'the tab did not open', view, error: cause}))
+
+  const show = (key: string, session: SessionRef) => {
+    const remembered = readViewAddress(session.id, key)
+
+    showAt(session.id, key, {page: remembered?.page, search: () => remembered?.search ?? {}}, undefined)
+  }
 
   const chat = (session: SessionRef) => void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
 
@@ -716,14 +759,21 @@ export function createPluginAttachment(apis: HostApis) {
       const sessionId = shown.routed
 
       if (sessionId === undefined) return
-      void router
-        .navigate({
-          to: '/panel/$sessionId/$view',
-          params: {sessionId, view},
-          search: (current) => next(shown.view === view ? current : undefined),
-          replace: options?.replace,
-        })
-        .catch((cause: unknown) => log.error({action: 'plugin', message: 'the tab did not open', view, error: cause}))
+      if (shown.view === view) return showAt(sessionId, view, {page: shown.page, search: next}, options)
+      const remembered = readViewAddress(sessionId, view)
+
+      showAt(sessionId, view, {page: remembered?.page, search: () => next(remembered?.search)}, options)
+    },
+    viewPage: (view) => (route().view === view ? route().page : undefined),
+    showPage(view, page, options) {
+      const shown = untrack(route)
+      const sessionId = shown.routed
+
+      if (sessionId === undefined) return
+      const kept = (current: Readonly<Record<string, unknown>>) =>
+        shown.view === view ? current : (readViewAddress(sessionId, view)?.search ?? {})
+
+      showAt(sessionId, view, {page, search: options?.search === 'clear' ? () => ({}) : kept}, options)
     },
     navigate(plugin, to, options) {
       if (to.session.server !== engine.id) return
@@ -791,6 +841,7 @@ export function createPluginAttachment(apis: HostApis) {
   return {
     engine,
     browserTab,
+    pages: apis.pages,
     root: () => (project.isSuccess ? project.data?.root : undefined),
     attach: (directory: string) => {
       const detach = apis.attach({...mounted, directory})

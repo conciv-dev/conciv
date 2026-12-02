@@ -32,6 +32,7 @@
     "./plugin/panels": "./src/plugin/panels.tsx",
     "./plugin/stores": "./src/plugin/stores.ts",
     "./plugin/ui": "./src/plugin/ui.tsx",
+    "./plugin/view-page": "./src/plugin/view-page.ts",
     "./plugin/view-search": "./src/plugin/view-search.ts",
     "./plugin/bundle-source": "./src/plugin/bundle-source.ts",
     "./plugin/plugins": "./src/plugin/plugins.tsx",

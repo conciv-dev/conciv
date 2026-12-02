@@ -39,6 +39,7 @@ import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/rend
 import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {createViewSearch} from '@internal/frontend-app-api/plugin/view-search'
+import {createViewPage} from '@internal/frontend-app-api/plugin/view-page'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {testKitErrors} from '@conciv/errors'
@@ -71,6 +72,7 @@ type AppState = {
   notes: ComposerNote[]
   toasts: {id: number; options: ToastOptions}[]
   searches: Record<string, Readonly<Record<string, unknown>>>
+  pages: Record<string, string>
 }
 
 const SESSION = 'ses_test'
@@ -162,6 +164,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     notes: [],
     toasts: [],
     searches: {},
+    pages: {},
   })
   const server = testServer(engine, client)
   const session: MountedSession = {
@@ -271,6 +274,22 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
               'searches',
               produce((searches) => {
                 searches[view] = next(searches[view])
+              }),
+            )
+            openTab(view, session)
+          },
+        })
+      },
+      pages: (tab, pages) => {
+        const view = panelKey(plugin, tab)
+
+        return createViewPage(view, pages, {
+          current: () => state.pages[view],
+          show: (page, options) => {
+            setState(
+              produce((draft) => {
+                draft.pages[view] = page
+                if (options?.search === 'clear') delete draft.searches[view]
               }),
             )
             openTab(view, session)

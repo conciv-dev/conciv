@@ -61,6 +61,10 @@ export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
 
 type PanelKeyLookup = (input: {readonly sessionId: string; readonly key: string}) => PanelKeyStatus
 
+type PanelPagesLookup = (key: string) => readonly string[] | undefined
+
+type PanelLookup = {readonly status: PanelKeyLookup; readonly pages: PanelPagesLookup}
+
 export type ConcivRouterContext = {
   rpc: EngineClient
   environment: ConcivEnvironment
@@ -82,8 +86,9 @@ export type ConcivRouterContext = {
   notifyInteractive: () => void
   login?: EngineLogin
   pluginPanels: {
-    bind: (lookup: PanelKeyLookup) => () => void
+    bind: (lookup: PanelLookup) => () => void
     status: PanelKeyLookup
+    pages: PanelPagesLookup
   }
   localPersistence: LocalPersistence
 }
@@ -136,7 +141,7 @@ function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): vo
 }
 
 function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
-  const bound: {lookup?: PanelKeyLookup} = {}
+  const bound: {lookup?: PanelLookup} = {}
 
   return {
     bind(lookup) {
@@ -146,7 +151,8 @@ function createPluginPanels(): ConcivRouterContext['pluginPanels'] {
         if (bound.lookup === lookup) bound.lookup = undefined
       }
     },
-    status: (input) => bound.lookup?.(input) ?? 'pending',
+    status: (input) => bound.lookup?.status(input) ?? 'pending',
+    pages: (key) => bound.lookup?.pages(key),
   }
 }
 

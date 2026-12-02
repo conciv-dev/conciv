@@ -315,13 +315,14 @@ describe('opening the chat at a message or tool call', () => {
     },
   )
 
-  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, and its Go to opens the chat at a tool call', async () => {
+  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, its pages keep the filter and come back as left, Back walks them, and its Go to opens the chat at a tool call', async () => {
     await page.viewport(1280, 500)
     const user = userEvent.setup()
     const Requests = z.object({status: z.enum(['all', 'failed']).default('all').catch('all')})
     const ledger = Plugin.define({
       setup(ctx) {
         const filter = ctx.router.search('requests', Requests)
+        const section = ctx.router.pages('requests', () => ['recent', 'slowest'])
         ctx.add(QueryPreset, {name: 'Failed requests', state: {status: 'failed'}})
         ctx.add(Panel, {
           id: 'requests',
@@ -330,6 +331,10 @@ describe('opening the chat at a message or tool call', () => {
           render: (props) => (
             <>
               <p>Showing {filter.value().status} requests</p>
+              <p>On the {section.value()} page</p>
+              <button type="button" onClick={() => section.set('slowest')}>
+                Slowest requests
+              </button>
               <button type="button" onClick={() => filter.set({status: 'all'})}>
                 All requests
               </button>
@@ -371,6 +376,21 @@ describe('opening the chat at a message or tool call', () => {
     expect(Object.fromEntries(new URLSearchParams(history.location.search))).toEqual({open: 'true', status: 'failed'})
     history.back()
     await expect.element(requests.getByText('Showing all requests')).toBeVisible()
+    await expect.element(requests.getByText('On the recent page')).toBeVisible()
+
+    await user.click(requests.getByRole('button', {name: 'Failed requests from ledger'}).element())
+    await user.click(requests.getByRole('button', {name: 'Slowest requests'}).element())
+    await expect.element(requests.getByText('On the slowest page')).toBeVisible()
+    await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+    expect(decodeURIComponent(history.location.pathname)).toBe('/panel/ses_seeded/ledger:requests/slowest')
+    await user.click(page.getByRole('tab', {name: 'Chat'}).element())
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await user.click(page.getByRole('tab', {name: 'Requests'}).element())
+    await expect.element(requests.getByText('On the slowest page')).toBeVisible()
+    await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+    history.back()
+    await expect.element(requests.getByText('On the recent page')).toBeVisible()
+    await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
 
     await user.click(requests.getByRole('button', {name: 'Go to the call'}).element())
     const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})

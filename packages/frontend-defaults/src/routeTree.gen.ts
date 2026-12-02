@@ -19,7 +19,7 @@ import { Route as PipSessionIdRouteImport } from './routes/pip.$sessionId'
 import { Route as PanelSessionIdViewRouteImport } from './routes/panel.$sessionId.$view'
 import { Route as PanelSessionIdChatRouteImport } from './routes/panel.$sessionId._chat'
 import { Route as PanelSessionIdSettingsRouteImport } from './routes/panel.$sessionId_.settings'
-import { Route as PanelSessionIdViewOptionsRouteImport } from './routes/panel.$sessionId.$view.options'
+import { Route as PanelSessionIdViewChar123PageChar125RouteImport } from './routes/panel.$sessionId.$view.{-$page}'
 import { Route as PanelSessionIdChatIndexRouteImport } from './routes/panel.$sessionId._chat.index'
 import { Route as PanelSessionIdChatOptionsRouteImport } from './routes/panel.$sessionId._chat.options'
 import { Route as PanelSessionIdSettingsIndexRouteImport } from './routes/panel.$sessionId_.settings.index'
@@ -27,6 +27,7 @@ import { Route as PanelSessionIdSettingsAdvancedRouteImport } from './routes/pan
 import { Route as PanelSessionIdSettingsGeneralRouteImport } from './routes/panel.$sessionId_.settings.general'
 import { Route as PanelSessionIdSettingsPluginsRouteImport } from './routes/panel.$sessionId_.settings.plugins'
 import { Route as PanelSessionIdSettingsShortcutsRouteImport } from './routes/panel.$sessionId_.settings.shortcuts'
+import { Route as PanelSessionIdViewChar123PageChar125OptionsRouteImport } from './routes/panel.$sessionId.$view.{-$page}.options'
 import { Route as PanelSessionIdSettingsAdvancedResetRouteImport } from './routes/panel.$sessionId_.settings.advanced.reset'
 import { Route as PanelSessionIdSettingsPluginsIndexRouteImport } from './routes/panel.$sessionId_.settings.plugins.index'
 import { Route as PanelSessionIdSettingsPluginsPageRouteImport } from './routes/panel.$sessionId_.settings.plugins.$page'
@@ -91,10 +92,10 @@ const PanelSessionIdSettingsRoute = PanelSessionIdSettingsRouteImport.update({
 } as any).lazy(() =>
   import('./routes/panel.$sessionId_.settings.lazy').then((d) => d.Route),
 )
-const PanelSessionIdViewOptionsRoute =
-  PanelSessionIdViewOptionsRouteImport.update({
-    id: '/options',
-    path: '/options',
+const PanelSessionIdViewChar123PageChar125Route =
+  PanelSessionIdViewChar123PageChar125RouteImport.update({
+    id: '/{-$page}',
+    path: '/{-$page}',
     getParentRoute: () => PanelSessionIdViewRoute,
   } as any)
 const PanelSessionIdChatIndexRoute = PanelSessionIdChatIndexRouteImport.update({
@@ -150,6 +151,12 @@ const PanelSessionIdSettingsShortcutsRoute =
       (d) => d.Route,
     ),
   )
+const PanelSessionIdViewChar123PageChar125OptionsRoute =
+  PanelSessionIdViewChar123PageChar125OptionsRouteImport.update({
+    id: '/options',
+    path: '/options',
+    getParentRoute: () => PanelSessionIdViewChar123PageChar125Route,
+  } as any)
 const PanelSessionIdSettingsAdvancedResetRoute =
   PanelSessionIdSettingsAdvancedResetRouteImport.update({
     id: '/reset',
@@ -197,7 +204,7 @@ export interface FileRoutesByFullPath {
   '/pip/$sessionId': typeof PipSessionIdRoute
   '/panel/$sessionId/$view': typeof PanelSessionIdViewRouteWithChildren
   '/panel/$sessionId/settings': typeof PanelSessionIdSettingsRouteWithChildren
-  '/panel/$sessionId/$view/options': typeof PanelSessionIdViewOptionsRoute
+  '/panel/$sessionId/$view/{-$page}': typeof PanelSessionIdViewChar123PageChar125RouteWithChildren
   '/panel/$sessionId/options': typeof PanelSessionIdChatOptionsRoute
   '/panel/$sessionId/settings/advanced': typeof PanelSessionIdSettingsAdvancedRouteWithChildren
   '/panel/$sessionId/settings/general': typeof PanelSessionIdSettingsGeneralRoute
@@ -205,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/panel/$sessionId/settings/shortcuts': typeof PanelSessionIdSettingsShortcutsRoute
   '/panel/$sessionId/': typeof PanelSessionIdChatIndexRoute
   '/panel/$sessionId/settings/': typeof PanelSessionIdSettingsIndexRoute
+  '/panel/$sessionId/$view/{-$page}/options': typeof PanelSessionIdViewChar123PageChar125OptionsRoute
   '/panel/$sessionId/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId/settings/plugins/': typeof PanelSessionIdSettingsPluginsIndexRoute
@@ -219,12 +227,13 @@ export interface FileRoutesByTo {
   '/panel/latest': typeof PanelLatestRoute
   '/pip/$sessionId': typeof PipSessionIdRoute
   '/panel/$sessionId/$view': typeof PanelSessionIdViewRouteWithChildren
-  '/panel/$sessionId/$view/options': typeof PanelSessionIdViewOptionsRoute
+  '/panel/$sessionId/$view/{-$page}': typeof PanelSessionIdViewChar123PageChar125RouteWithChildren
   '/panel/$sessionId/options': typeof PanelSessionIdChatOptionsRoute
   '/panel/$sessionId/settings/advanced': typeof PanelSessionIdSettingsAdvancedRouteWithChildren
   '/panel/$sessionId/settings/general': typeof PanelSessionIdSettingsGeneralRoute
   '/panel/$sessionId/settings/shortcuts': typeof PanelSessionIdSettingsShortcutsRoute
   '/panel/$sessionId/settings': typeof PanelSessionIdSettingsIndexRoute
+  '/panel/$sessionId/$view/{-$page}/options': typeof PanelSessionIdViewChar123PageChar125OptionsRoute
   '/panel/$sessionId/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId/settings/plugins': typeof PanelSessionIdSettingsPluginsIndexRoute
@@ -242,7 +251,7 @@ export interface FileRoutesById {
   '/panel/$sessionId/$view': typeof PanelSessionIdViewRouteWithChildren
   '/panel/$sessionId/_chat': typeof PanelSessionIdChatRouteWithChildren
   '/panel/$sessionId_/settings': typeof PanelSessionIdSettingsRouteWithChildren
-  '/panel/$sessionId/$view/options': typeof PanelSessionIdViewOptionsRoute
+  '/panel/$sessionId/$view/{-$page}': typeof PanelSessionIdViewChar123PageChar125RouteWithChildren
   '/panel/$sessionId/_chat/options': typeof PanelSessionIdChatOptionsRoute
   '/panel/$sessionId_/settings/advanced': typeof PanelSessionIdSettingsAdvancedRouteWithChildren
   '/panel/$sessionId_/settings/general': typeof PanelSessionIdSettingsGeneralRoute
@@ -250,6 +259,7 @@ export interface FileRoutesById {
   '/panel/$sessionId_/settings/shortcuts': typeof PanelSessionIdSettingsShortcutsRoute
   '/panel/$sessionId/_chat/': typeof PanelSessionIdChatIndexRoute
   '/panel/$sessionId_/settings/': typeof PanelSessionIdSettingsIndexRoute
+  '/panel/$sessionId/$view/{-$page}/options': typeof PanelSessionIdViewChar123PageChar125OptionsRoute
   '/panel/$sessionId_/settings/advanced/reset': typeof PanelSessionIdSettingsAdvancedResetRoute
   '/panel/$sessionId_/settings/plugins/$page': typeof PanelSessionIdSettingsPluginsPageRoute
   '/panel/$sessionId_/settings/plugins/': typeof PanelSessionIdSettingsPluginsIndexRoute
@@ -267,7 +277,7 @@ export interface FileRouteTypes {
     | '/pip/$sessionId'
     | '/panel/$sessionId/$view'
     | '/panel/$sessionId/settings'
-    | '/panel/$sessionId/$view/options'
+    | '/panel/$sessionId/$view/{-$page}'
     | '/panel/$sessionId/options'
     | '/panel/$sessionId/settings/advanced'
     | '/panel/$sessionId/settings/general'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId/settings/shortcuts'
     | '/panel/$sessionId/'
     | '/panel/$sessionId/settings/'
+    | '/panel/$sessionId/$view/{-$page}/options'
     | '/panel/$sessionId/settings/advanced/reset'
     | '/panel/$sessionId/settings/plugins/$page'
     | '/panel/$sessionId/settings/plugins/'
@@ -289,12 +300,13 @@ export interface FileRouteTypes {
     | '/panel/latest'
     | '/pip/$sessionId'
     | '/panel/$sessionId/$view'
-    | '/panel/$sessionId/$view/options'
+    | '/panel/$sessionId/$view/{-$page}'
     | '/panel/$sessionId/options'
     | '/panel/$sessionId/settings/advanced'
     | '/panel/$sessionId/settings/general'
     | '/panel/$sessionId/settings/shortcuts'
     | '/panel/$sessionId/settings'
+    | '/panel/$sessionId/$view/{-$page}/options'
     | '/panel/$sessionId/settings/advanced/reset'
     | '/panel/$sessionId/settings/plugins/$page'
     | '/panel/$sessionId/settings/plugins'
@@ -311,7 +323,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId/$view'
     | '/panel/$sessionId/_chat'
     | '/panel/$sessionId_/settings'
-    | '/panel/$sessionId/$view/options'
+    | '/panel/$sessionId/$view/{-$page}'
     | '/panel/$sessionId/_chat/options'
     | '/panel/$sessionId_/settings/advanced'
     | '/panel/$sessionId_/settings/general'
@@ -319,6 +331,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId_/settings/shortcuts'
     | '/panel/$sessionId/_chat/'
     | '/panel/$sessionId_/settings/'
+    | '/panel/$sessionId/$view/{-$page}/options'
     | '/panel/$sessionId_/settings/advanced/reset'
     | '/panel/$sessionId_/settings/plugins/$page'
     | '/panel/$sessionId_/settings/plugins/'
@@ -404,11 +417,11 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PanelSessionIdSettingsRouteImport
       parentRoute: typeof PanelRoute
     }
-    '/panel/$sessionId/$view/options': {
-      id: '/panel/$sessionId/$view/options'
-      path: '/options'
-      fullPath: '/panel/$sessionId/$view/options'
-      preLoaderRoute: typeof PanelSessionIdViewOptionsRouteImport
+    '/panel/$sessionId/$view/{-$page}': {
+      id: '/panel/$sessionId/$view/{-$page}'
+      path: '/{-$page}'
+      fullPath: '/panel/$sessionId/$view/{-$page}'
+      preLoaderRoute: typeof PanelSessionIdViewChar123PageChar125RouteImport
       parentRoute: typeof PanelSessionIdViewRoute
     }
     '/panel/$sessionId/_chat/': {
@@ -460,6 +473,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PanelSessionIdSettingsShortcutsRouteImport
       parentRoute: typeof PanelSessionIdSettingsRoute
     }
+    '/panel/$sessionId/$view/{-$page}/options': {
+      id: '/panel/$sessionId/$view/{-$page}/options'
+      path: '/options'
+      fullPath: '/panel/$sessionId/$view/{-$page}/options'
+      preLoaderRoute: typeof PanelSessionIdViewChar123PageChar125OptionsRouteImport
+      parentRoute: typeof PanelSessionIdViewChar123PageChar125Route
+    }
     '/panel/$sessionId_/settings/advanced/reset': {
       id: '/panel/$sessionId_/settings/advanced/reset'
       path: '/reset'
@@ -491,12 +511,28 @@ declare module '@tanstack/solid-router' {
   }
 }
 
+interface PanelSessionIdViewChar123PageChar125RouteChildren {
+  PanelSessionIdViewChar123PageChar125OptionsRoute: typeof PanelSessionIdViewChar123PageChar125OptionsRoute
+}
+
+const PanelSessionIdViewChar123PageChar125RouteChildren: PanelSessionIdViewChar123PageChar125RouteChildren =
+  {
+    PanelSessionIdViewChar123PageChar125OptionsRoute:
+      PanelSessionIdViewChar123PageChar125OptionsRoute,
+  }
+
+const PanelSessionIdViewChar123PageChar125RouteWithChildren =
+  PanelSessionIdViewChar123PageChar125Route._addFileChildren(
+    PanelSessionIdViewChar123PageChar125RouteChildren,
+  )
+
 interface PanelSessionIdViewRouteChildren {
-  PanelSessionIdViewOptionsRoute: typeof PanelSessionIdViewOptionsRoute
+  PanelSessionIdViewChar123PageChar125Route: typeof PanelSessionIdViewChar123PageChar125RouteWithChildren
 }
 
 const PanelSessionIdViewRouteChildren: PanelSessionIdViewRouteChildren = {
-  PanelSessionIdViewOptionsRoute: PanelSessionIdViewOptionsRoute,
+  PanelSessionIdViewChar123PageChar125Route:
+    PanelSessionIdViewChar123PageChar125RouteWithChildren,
 }
 
 const PanelSessionIdViewRouteWithChildren =

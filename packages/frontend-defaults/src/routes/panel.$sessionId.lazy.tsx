@@ -46,6 +46,7 @@ import {useStartSession} from '../app/start-session.js'
 import {openPipTarget} from '../shell/pip.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
+import {readViewAddress} from '../shell/view-address.js'
 
 const RAIL =
   'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-5 pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
@@ -257,8 +258,17 @@ function PanelSession(): JSX.Element {
 
   const showChat = () =>
     void router.navigate({to: '/panel/$sessionId', params: {sessionId: params().sessionId}, replace: true})
-  const showView = (view: string) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: params().sessionId, view}, replace: true})
+  const showView = (view: string) => {
+    const sessionId = params().sessionId
+    const remembered = readViewAddress(sessionId, view)
+
+    void router.navigate({
+      to: '/panel/$sessionId/$view/{-$page}',
+      params: {sessionId, view, page: remembered?.page},
+      search: remembered?.search ?? {},
+      replace: true,
+    })
+  }
 
   const switchView = (next: string) => {
     if (next === activeView()) return
@@ -444,8 +454,13 @@ function useSessionMenu(sessionId: () => string): {
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({from: '/panel/$sessionId/$view', shouldThrow: false, select: (match) => match.params.view})
+  const page = useMatch({
+    from: '/panel/$sessionId/$view/{-$page}',
+    shouldThrow: false,
+    select: (match) => match.params.page,
+  })
   const chatOptionsMatch = matchRoute({to: '/panel/$sessionId/options', includeSearch: false})
-  const viewOptionsMatch = matchRoute({to: '/panel/$sessionId/$view/options', includeSearch: false})
+  const viewOptionsMatch = matchRoute({to: '/panel/$sessionId/$view/{-$page}/options', includeSearch: false})
   const open = () => [chatOptionsMatch(), viewOptionsMatch()].some(Boolean)
   const openedInApp = () => open() && canGoBack() && router.state.location.state.sessionMenuOpened === true
   const show = () => {
@@ -460,8 +475,8 @@ function useSessionMenu(sessionId: () => string): {
       return
     }
     void router.navigate({
-      to: '/panel/$sessionId/$view/options',
-      params: {sessionId: sessionId(), view: activeView},
+      to: '/panel/$sessionId/$view/{-$page}/options',
+      params: {sessionId: sessionId(), view: activeView, page: page()},
       search: true,
       state: {sessionMenuOpened: true},
     })
@@ -474,8 +489,8 @@ function useSessionMenu(sessionId: () => string): {
       return
     }
     void router.navigate({
-      to: '/panel/$sessionId/$view',
-      params: {sessionId: sessionId(), view: activeView},
+      to: '/panel/$sessionId/$view/{-$page}',
+      params: {sessionId: sessionId(), view: activeView, page: page()},
       search: true,
       replace: true,
     })

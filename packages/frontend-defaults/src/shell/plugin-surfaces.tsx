@@ -183,22 +183,26 @@ export function PluginPanelKeys() {
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
 
-  onCleanup(
-    panels.bind(({sessionId, key}) =>
-      untrack(() => {
-        if (!host.ready() || known() === 'pending') return 'pending'
+  const pending = () => !host.ready() || known() === 'pending'
 
-        return routedKeyStatus({
-          providers: providers(),
-          sessionId,
-          key,
-          view: attachment.current(),
-          screen: attachment.shownScreen(),
-          phone: phone(),
-          mobile,
-        })
-      }),
-    ),
+  onCleanup(
+    panels.bind({
+      status: ({sessionId, key}) =>
+        untrack(() => {
+          if (pending()) return 'pending'
+
+          return routedKeyStatus({
+            providers: providers(),
+            sessionId,
+            key,
+            view: attachment.current(),
+            screen: attachment.shownScreen(),
+            phone: phone(),
+            mobile,
+          })
+        }),
+      pages: (key) => untrack(() => (pending() ? undefined : attachment.pages(key))),
+    }),
   )
 
   return null

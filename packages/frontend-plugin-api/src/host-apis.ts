@@ -536,6 +536,32 @@ export interface ViewSearch<T> {
   set(next: Partial<T>, options?: NavigateOptions): void
 }
 
+export interface ViewPageOptions extends NavigateOptions {
+  readonly search?: 'keep' | 'clear'
+}
+
+export interface ViewPage<P extends string> {
+  /**
+   * The tab's page, read from the address while the tab is the routed view, and the first listed page otherwise.
+   * `undefined` while the list is empty. Reactive.
+   *
+   * @example
+   * ```tsx
+   * <Show when={section.value() === "runs"}><Runs /></Show>
+   * ```
+   */
+  value(): P | undefined
+  /**
+   * Shows a page of the tab and adds a history entry, so Back returns to the page before. Shows the tab on the routed
+   * session when it is not shown.
+   *
+   * @param page - One of the listed pages.
+   * @param options - `replace` rewrites the current history entry instead of adding one; `search: "clear"` leaves the
+   * tab's search parameters behind, which otherwise carry over to the new page.
+   */
+  set(page: P, options?: ViewPageOptions): void
+}
+
 export type AppAddress = {
   readonly to: 'message'
   readonly session: {readonly server: string; readonly id: string}
@@ -566,6 +592,22 @@ export interface Router {
     tab: string,
     schema: S,
   ): ViewSearch<StandardSchemaV1.InferOutput<S>>
+  /**
+   * The pages of one of your plugin's tabs, each a path segment of the tab's address, as Settings has its sections.
+   * The tab opens at its first page; an address that names a page not in the list opens the first page instead.
+   * Leaving the tab and opening it again comes back at the page and search it was left at. `options` is the app's
+   * own segment and is never a page.
+   *
+   * @param tab - Your tab's id, as your `Panel` lists it.
+   * @param pages - The page ids, in order. Read again whenever the address is checked, so the list may change.
+   *
+   * @example
+   * ```ts
+   * const section = ctx.router.pages("main", () => ["overview", "runs", ...loggedPlugins()])
+   * section.set("runs")
+   * ```
+   */
+  pages<P extends string>(tab: string, pages: () => readonly P[]): ViewPage<P>
   /**
    * Opens a place in the app. Does nothing when the app does not list the session's server.
    * - `message`: the session's chat at a message, or at a tool call inside it, which shows marked. A message the chat

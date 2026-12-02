@@ -152,6 +152,12 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     why: "A tab's search fields sit in the address beside the app's own, so a field with the same name would read and overwrite the app's.",
     fix: 'Rename the field.',
   },
+  PAGE_RESERVED: {
+    message: ({view, page}: {view: string; page: string}) =>
+      `The page ${page} of ${view} is a segment the app keeps in the address itself`,
+    why: "A tab's pages sit in the address beside the app's own segments, so a page with the same name would open the app's screen instead.",
+    fix: 'Rename the page.',
+  },
   NAMED_SERVER_UNAVAILABLE: {
     status: 503,
     message: ({server}: {server: string}) => `Server ${server} is unavailable`,
