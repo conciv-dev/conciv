@@ -9,13 +9,14 @@ const BACKDROP =
   'fixed inset-0 z-[2147483646] [background:var(--chat-backdrop)] data-[state=open]:anim-backdrop-in data-[state=closed]:anim-backdrop-out'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
 const CONTENT =
-  'relative w-full max-h-[70dvh] flex flex-col min-h-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border border-chat-line shadow-chat-lg px-4 pb-4 focus-visible:outline-none trans-drawer data-[state=open]:anim-drawer-in data-[state=closed]:anim-drawer-out after:content-[""] after:absolute after:bg-inherit after:pointer-events-none data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:border-b-0 data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:border-t-0 data-[swipe-direction=up]:[--drawer-enter-y:-100%] data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=left]:max-h-none data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:border-l-0 data-[swipe-direction=left]:[--drawer-enter-x:-100%] data-[swipe-direction=left]:[--drawer-enter-y:0] data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=right]:max-h-none data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:border-r-0 data-[swipe-direction=right]:[--drawer-enter-x:100%] data-[swipe-direction=right]:[--drawer-enter-y:0] data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12'
-const BODY = 'flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-y-contain'
+  'relative w-full max-h-[70dvh] flex flex-col min-h-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer data-[state=open]:anim-drawer-in data-[state=closed]:anim-drawer-out after:content-[""] after:absolute after:bg-inherit after:pointer-events-none data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:border-b-0 data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:border-t-0 data-[swipe-direction=up]:[--drawer-enter-y:-100%] data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=left]:max-h-none data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:border-l-0 data-[swipe-direction=left]:[--drawer-enter-x:-100%] data-[swipe-direction=left]:[--drawer-enter-y:0] data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=right]:max-h-none data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:border-r-0 data-[swipe-direction=right]:[--drawer-enter-x:100%] data-[swipe-direction=right]:[--drawer-enter-y:0] data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12'
+const BODY = 'flex flex-col flex-1 min-h-0 px-4 pt-1 pb-4 overflow-y-auto overscroll-y-contain'
 const GRABBER =
-  'group flex items-center justify-center shrink-0 w-full py-5 cursor-grab active:cursor-grabbing touch-none select-none'
+  'group flex items-center justify-center shrink-0 w-full pt-5 pb-4 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-full bg-chat-fill-strong trans-bg group-hover:bg-chat-text-3'
-const TITLE = 'text-chat-text-hi text-sm font-semibold m-0 min-w-0'
-const CLOSE = 'absolute top-12 right-4'
+const HEADER = 'shrink-0 flex items-center gap-2'
+const TITLE = 'text-chat-text-hi text-sm font-semibold m-0 flex-1 min-w-0'
+const CLOSE = 'shrink-0'
 
 function Root(props: ComponentProps<typeof Ark.Root>): JSX.Element {
   return <Ark.Root {...props} />
@@ -53,6 +54,11 @@ function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   )
 }
 
+function Header(props: ComponentProps<'div'>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <div {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+}
+
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
   return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
@@ -81,6 +87,7 @@ export const Drawer = Object.assign({}, Ark, {
   Content,
   Grabber,
   GrabberIndicator,
+  Header,
   Title,
   CloseTrigger,
 })
