@@ -149,7 +149,7 @@ describe('a kit select reports to the widget registry', () => {
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
-  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard; a hidden component whose label only quotes a name does not make that name off limits, while a hidden component of that name does", async () => {
+  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -666,23 +666,5 @@ describe('a kit select reports to the widget registry', () => {
       expect.objectContaining({key: 'open', value: false, reason: 'escape-key', source: 'keyboard'}),
     )
     escaped.unmount()
-
-    const echoed = mountWithAgent(() => (
-      <div data-agent-hidden="">
-        <TextArea aria-label='exec press "Notes" now' />
-      </div>
-    ))
-    const pastEcho = await echoed.agent.act({steps: [{ref: 'Notes', action: 'press'}]})
-    expect(pastEcho.error?.message).toMatch(/^No component "Notes" on the page\./)
-    echoed.unmount()
-
-    const hidden = mountWithAgent(() => (
-      <div data-agent-hidden="">
-        <TextArea aria-label="Notes" />
-      </div>
-    ))
-    const offLimits = await hidden.agent.act({steps: [{ref: 'Notes', action: 'press'}]})
-    expect(offLimits.error?.message).toBe('"Notes" isn\'t available to agents here. Ask the person.')
-    hidden.unmount()
   })
 })

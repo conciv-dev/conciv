@@ -864,9 +864,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       (entry) =>
         entry.offLimits &&
         (fold(entry.label ?? '') === needle ||
-          (words.trim() &&
-            words.includes(wordsOf(entry.label ?? '')) &&
-            wordsOf(`${entry.label ?? ''} ${entry.row ?? ''}`).includes(words))),
+          (words.trim() && wordsOf(`${entry.label ?? ''} ${entry.row ?? ''}`).includes(words))),
     )
     if (offLimits) {
       throw new Error(`"${ref}" isn't available to agents here. Ask the person.`)
