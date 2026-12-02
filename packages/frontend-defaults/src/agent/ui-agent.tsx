@@ -1,6 +1,7 @@
 import {EvlogError, log} from 'evlog'
 import {toolErrors} from '@conciv/errors'
 import {z} from 'zod'
+import {Effect, Semaphore} from 'effect'
 import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
 import {
   AgentRegistryProvider,
@@ -167,7 +168,7 @@ export function UiAgentHost(props: ParentProps) {
   }
   const history = createHistory({agent: {...agent, registry: tracked}, guarded})
 
-  const historyOp = async (request: HistoryRequest) => {
+  const historyStep = async (request: HistoryRequest) => {
     log.info({action: 'agent', message: `history ${request.op}`, op: request.op})
     const own = new Set(request.own)
     const owns = (entry: HistoryEntry) => {
@@ -196,6 +197,15 @@ export function UiAgentHost(props: ParentProps) {
     callsOfEntry.clear()
     return null
   }
+
+  const historyTurn = Effect.runSync(Semaphore.make(1))
+
+  const historyOp = (request: HistoryRequest) =>
+    request.op === 'entries'
+      ? historyStep(request)
+      : Effect.runPromise(
+          historyTurn.withPermits(1)(Effect.tryPromise({try: () => historyStep(request), catch: (error) => error})),
+        )
 
   const query = async ({request, signal}: {request: QueryRequest; signal: AbortSignal}) => {
     const input = {
