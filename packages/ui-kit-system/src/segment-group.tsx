@@ -12,9 +12,9 @@ const INDICATOR =
 const ITEM =
   'relative inline-flex items-center justify-center gap-1.5 rounded-chat-surface-sm font-chat text-chat-text-3 whitespace-nowrap cursor-pointer select-none trans-color-bg hover:text-chat-text-2 data-[state=checked]:text-chat-text-hi data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem] data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
 const ITEM_SIZE: Record<SegmentGroupSize | 'default', string> = {
-  xs: 'text-[0.6875rem] leading-4 py-0.75 px-2',
-  sm: 'text-[0.75rem] leading-5 py-0.75 px-2.5',
-  md: 'text-[0.8125rem] leading-5 py-1.25 px-3',
+  xs: 'text-[0.6875rem] leading-4 py-0.25 px-2',
+  sm: 'text-[0.75rem] leading-5 py-0.25 px-2.5',
+  md: 'text-[0.8125rem] leading-5 py-0.75 px-3',
   default: 'min-h-8 py-1 px-3 text-[0.8125rem]',
 }
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
