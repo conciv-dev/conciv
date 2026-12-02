@@ -14,6 +14,7 @@ import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {mergeProps as mergeHandlers} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
+import * as textarea from './machines/textarea/textarea.js'
 import {applyAutosize, observeAutosize} from './autosize.js'
 import {INPUT_FRAME} from './input-frame.js'
 
@@ -128,7 +129,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
   ])
   const field = useFieldContext()
   const service = useMachine({
-    machine: input,
+    machine: textarea,
     props: {
       get ids() {
         return local.id === undefined ? undefined : {root: local.id}
@@ -148,7 +149,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'clear']},
   })
-  const api = createMemo(() => input.connect(service, service.normalize))
+  const api = createMemo(() => textarea.connect(service, service.normalize))
   let el: HTMLTextAreaElement | undefined
   let lastHeight = 0
   const grow = () => {

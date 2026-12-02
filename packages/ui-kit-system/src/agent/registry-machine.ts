@@ -87,6 +87,7 @@ type RegistryState = {
   readonly placeOf: ReadonlyMap<string, readonly string[]>
   readonly leftFrom: ReadonlyMap<string, number>
   readonly canceled: ReadonlyMap<string, string>
+  readonly failed: ReadonlyMap<string, unknown>
   readonly uncommitted: ReadonlyMap<symbol, Uncommitted>
   readonly listeners: ReadonlyMap<Listener, boolean>
 }
@@ -137,6 +138,7 @@ type RegistryEvent =
   | {readonly type: 'startedCleared'; readonly token: symbol; readonly key: string}
   | {readonly type: 'canceled'; readonly id: string; readonly key: string; readonly source: ChangeSource}
   | {readonly type: 'canceledCleared'}
+  | {readonly type: 'failed'; readonly id: string; readonly error: unknown}
   | {
       readonly type: 'stepCommitted'
       readonly changedInPlace: WeakSet<readonly unknown[]>
@@ -186,6 +188,7 @@ function createRegistryState(): RegistryState {
     placeOf: new Map(),
     leftFrom: new Map(),
     canceled: new Map(),
+    failed: new Map(),
     uncommitted: new Map(),
     listeners: new Map(),
   }
@@ -463,9 +466,15 @@ function stepCommitted(
   return step(next, effects)
 }
 
-function canceling(state: RegistryState, event: Extract<RegistryEvent, {type: 'canceled' | 'canceledCleared'}>) {
+function canceling(
+  state: RegistryState,
+  event: Extract<RegistryEvent, {type: 'canceled' | 'canceledCleared' | 'failed'}>,
+) {
   if (event.type === 'canceledCleared') {
-    return step({...state, canceled: new Map()})
+    return step({...state, canceled: new Map(), failed: new Map()})
+  }
+  if (event.type === 'failed') {
+    return step({...state, failed: setIn(state.failed, event.id, event.error)})
   }
   return step(event.source === 'agent' ? {...state, canceled: setIn(state.canceled, event.id, event.key)} : state)
 }
@@ -509,7 +518,8 @@ function transitionRegistry(state: RegistryState, event: RegistryEvent): Registr
   if (event.type === 'changed') return changed(state, event)
   if (event.type === 'committed') return committed(state, event)
   if (event.type === 'startedCleared') return startedCleared(state, event.token, event.key)
-  if (event.type === 'canceled' || event.type === 'canceledCleared') return canceling(state, event)
+  if (event.type === 'canceled' || event.type === 'canceledCleared' || event.type === 'failed')
+    return canceling(state, event)
   if (event.type === 'stepCommitted') return stepCommitted(state, event.entry, event.state, event.changedInPlace)
   if (event.type === 'listened') return step({...state, listeners: setIn(state.listeners, event.listener, event.live)})
   return step({...state, listeners: deleteIn(state.listeners, event.listener)})

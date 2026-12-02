@@ -53,6 +53,7 @@
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
+    "@conciv/errors": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@solid-primitives/clipboard": "^1.6.6",
     "@solid-primitives/event-listener": "catalog:",
@@ -96,7 +97,6 @@
     "lucide-solid": "catalog:"
   },
   "devDependencies": {
-    "@conciv/errors": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",

@@ -46,8 +46,10 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   }
   const toggle = {
     onCheckedChange: (details: CheckboxCheckedChangeDetails, change: ChangeDetails) => {
-      item()?.onCheckedChange()
       machine.onCheckedChange?.(details, change)
+      if (!change.canceled) {
+        item()?.onCheckedChange()
+      }
     },
   }
   const machineProps = mergeProps(fromGroup, machine, toggle)

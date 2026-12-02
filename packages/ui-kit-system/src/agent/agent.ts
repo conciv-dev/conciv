@@ -1,3 +1,4 @@
+import {toolErrors} from '@conciv/errors'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {
@@ -2069,6 +2070,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       result = redact(entry, result)
     }
     await frames()
+    if (view().failed.has(entry.id)) {
+      throw toolErrors.ACT_CALLBACK_THREW({
+        action,
+        ref: `${entry.label ?? entry.component} (${entry.ref})`,
+        error: failure(view().failed.get(entry.id)),
+      })
+    }
     const refused = view().canceled.get(entry.id)
     if (!press) {
       const settled = await settle([{instance}])

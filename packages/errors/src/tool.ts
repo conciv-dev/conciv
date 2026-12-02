@@ -69,6 +69,13 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     why: 'agent_act takes { "steps": [{ "ref": "…", "action": "…", "args": […] }] }, and this call has another shape.',
     fix: 'Send the call again in the shape the message names, every step in one call.',
   },
+  ACT_CALLBACK_THREW: {
+    status: 500,
+    message: ({action, ref, error}: {action: string; ref: string; error: string}) =>
+      `${action} on ${ref} didn't happen: the app's change callback threw "${error}".`,
+    why: "The page's own code that runs when this component changes threw an error, so the app kept the value it had.",
+    fix: 'Tell the person what the app said, then try another value or another way, or leave this step to them.',
+  },
   ACT_OUTSIDE_CALL: {
     status: 409,
     message: ({action, ref}: {action: string; ref: string}) =>

@@ -25,6 +25,8 @@ type Reason =
   | 'paste'
   | 'eye-dropper-pick'
   | 'reset'
+  | 'toggle-press'
+  | 'form-submit'
   | 'imperative'
 
 type Read = Reason | ((input: {event: ZagEvent; domEvent: Event | undefined}) => Reason)
@@ -226,6 +228,12 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
   },
   editable: {'VALUE.SET': ({event}) => (event.src === 'input.change' ? 'input-change' : 'imperative')},
   input: typed,
+  textarea: typed,
+  'password-input': {
+    ...typed,
+    'TRIGGER.CLICK': 'toggle-press',
+    HIDE: ({event}) => (event.src === 'form-submit' ? 'form-submit' : 'reset'),
+  },
   editor: typed,
 }
 
