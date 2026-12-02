@@ -26,7 +26,7 @@ import {
   type HeldEffect,
   type HeldEvent,
 } from './held-machine.js'
-import type {ChangeSource} from './modality.js'
+import {inputSource, resolveSource, withSource, type ChangeSource} from './modality.js'
 import {readPrimitiveActions, readPrimitiveName, withPrimitiveActions} from './primitives.js'
 import {readReason} from './reasons.js'
 import type {AgentInstance, Part} from './registry-machine.js'
@@ -363,6 +363,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const zagCommitted: {callId: string | undefined; keys: Set<string>} = {callId: undefined, keys: new Set()}
   const handling: Handling = {event: undefined, outside: undefined, cause: undefined}
   const normalize = recordingNormalizer(handling)
+  const changeSource = inputSource()
 
   function dispatch(event: HeldEvent) {
     const {state, effects} = transitionHeld(untrack(held), event)
@@ -401,7 +402,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   function withCause<Result>(details: HeldDetails, body: () => Result) {
     if (!context) {
-      return body()
+      return withSource(details.source, body)
     }
     const {callId} = details
     const wrapped =
@@ -411,7 +412,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
             return instance ? () => instance.within({callId, run: inner}) : inner
           }, body)
         : body
-    return context.modality.withSource(details.source, wrapped)
+    return withSource(details.source, wrapped)
   }
 
   function callApp({key, details, zagDetails}: {key: string; details: HeldDetails; zagDetails: object}) {
@@ -450,12 +451,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     }
     const domEvent = readDomEvent(event) ?? (escaped ? undefined : outside)
     const reason = stamp?.reason ?? (escaped ? 'escape-key' : readReason({name, event, domEvent}))
-    const modality = context?.modality
     const source: ChangeSource = stamp
       ? 'agent'
       : escaped
-        ? (modality?.resolveSource(reason, () => 'keyboard') ?? 'keyboard')
-        : (modality?.changeSource(reason, domEvent) ?? 'programmatic')
+        ? resolveSource(reason, () => 'keyboard')
+        : changeSource(reason, domEvent)
     noteStamp(stamp)
     return {
       stamp,

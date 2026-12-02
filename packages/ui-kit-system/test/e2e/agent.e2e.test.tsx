@@ -787,6 +787,32 @@ describe('a kit select reports to the widget registry', () => {
     stopFirst()
     unmountShared()
 
+    const leftWidget = mountWithRegistry(() => <Region label="Left" />)
+    const innerChanges: ObservedChange[] = []
+    const inner = createRegistry()
+    const stopInner = inner.listen({listener: (change) => innerChanges.push(change)})
+    const rightWidget = mountWithRegistry(() => (
+      <>
+        <Region label="Right" />
+        <AgentRegistryProvider registry={inner}>
+          <Region label="Inner" />
+        </AgentRegistryProvider>
+      </>
+    ))
+    await pick('Europe', 'Left')
+    await userEvent.click(page.getByRole('combobox', {name: 'Right'}))
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(page.getByRole('combobox', {name: 'Right'})).toHaveAttribute('aria-expanded', 'false')
+    await pick('North America', 'Inner')
+    const valueSources = (changes: ObservedChange[]) =>
+      changes.filter((change) => change.key === 'value').map((change) => change.source)
+    expect(valueSources(leftWidget.changes)).toEqual(['mouse'])
+    expect(valueSources(rightWidget.changes)).toEqual(['keyboard'])
+    expect(valueSources(innerChanges)).toEqual(['mouse'])
+    stopInner()
+    rightWidget.unmount()
+    leftWidget.unmount()
+
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await userEvent.keyboard('{ArrowDown}{Enter}')
