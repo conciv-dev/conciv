@@ -86,6 +86,8 @@ The core PR is done only when every line is true and was checked by the orchestr
       (same output), on the new query.
 - [ ] The log level is a setting in Settings (General), stored in the `conciv` settings namespace as `logLevel`;
       project beats global; the engine applies it at start and on change; `logs.setLevel` and the CLI write it.
+- [ ] One evlog `redact` config (all eleven built-ins plus the query-param pattern) applies to engine and widget events
+      in every environment; a stored span whose attribute holds `?token=abc&page=2` reads `?token=[REDACTED]&page=2`.
 - [ ] Storing spans does not feed itself: with logging on and no run, the span count stays flat.
 - [ ] `median`, `p95`, `p99` are computed with window functions, so they work on the engine's Node floor (22.19).
 - [ ] With no OTLP endpoint, the engine has a tracer, and a run's spans (Effect and OpenTelemetry, chat plane included)
@@ -298,7 +300,9 @@ The core PR is done only when every line is true and was checked by the orchestr
       Also: after 20 log batches with the level at `info` and no run in progress, the count of `kind:'span'` rows stops
       growing (no `sql.execute` span from the store's own writes, no `logs.*` rpc span is stored).
 - [ ] **Step 2: Run**, FAIL. **Step 3: Implement.** The processor buffers nothing itself; it calls `drain` on `onEnd`
-      and drops spans of the `logs.*` rpc procedures. The log store wraps its own insert, query, attributes and cleanup in
+      and drops spans of the `logs.*` rpc procedures; it emits each span through evlog (so the shared redaction runs), never
+      writes the store directly. Add the shared redact config (spec "One evlog redaction") to the engine's evlog layer and
+      the widget's `initLogger`. The log store wraps its own insert, query, attributes and cleanup in
       `Effect.withTracerEnabled(false)`.
 - [ ] **Step 4: Run** both files, PASS. **Step 5: Commit** `feat(backend-defaults): spans and runs are stored as
   log events`.
