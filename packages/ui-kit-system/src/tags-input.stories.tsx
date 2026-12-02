@@ -92,6 +92,12 @@ function suggestTerms(text: string) {
   return KEYS.filter((key) => key.startsWith(text)).map((key) => ({value: `${key} == "`, label: key}))
 }
 
+function readSuggestionsNote(text: string): string {
+  const key = /^(?<key>\w+) == "/.exec(text)?.groups?.key
+  if (key === undefined) return 'Keys in range'
+  return `Values of ${key} in range`
+}
+
 function CelSearch() {
   const [state, setState] = createStore<{terms: string[]; text: string}>({terms: [], text: ''})
   return (
@@ -104,6 +110,7 @@ function CelSearch() {
           onInputValueChange={(text) => setState('text', text)}
           delimiter={null}
           suggestions={suggestTerms(state.text)}
+          suggestionsNote={readSuggestionsNote(state.text)}
           onSuggestionSelect={(text) => setState('text', text)}
           placeholder='level == "error"'
         />
@@ -131,6 +138,7 @@ export const Cel: Story = {
     await waitFor(() => expect(search).toHaveValue('plugin == "'))
     await userEvent.type(search, 'te')
     await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
+    await expect(page.getByText('Values of plugin in range')).toBeVisible()
     await expect(page.queryByRole('option', {name: /"tanstack"/})).toBeNull()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(search).toHaveValue('plugin == "test-runner"'))

@@ -21,6 +21,7 @@ const CONTENT =
 const SUGGESTION =
   'flex items-center justify-between gap-4 min-h-7 py-1 px-2.5 rounded-chat-surface-sm font-chat-mono text-[0.75rem] text-chat-text cursor-pointer select-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text-hi'
 const META = 'font-chat-mono text-[0.6875rem] text-chat-text-3'
+const SUGGESTIONS_NOTE = 'py-1 px-2.5 text-[0.6875rem] text-chat-text-3'
 
 type TagsInputSuggestion = {value: string; label: string; meta?: string}
 
@@ -31,6 +32,7 @@ type TagsInputProps = {
   onInputValueChange?: (inputValue: string) => void
   delimiter?: string | RegExp | null
   suggestions?: TagsInputSuggestion[]
+  suggestionsNote?: string
   onSuggestionSelect?: (value: string) => void
   placeholder?: string
   max?: number
@@ -49,6 +51,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     'onInputValueChange',
     'delimiter',
     'suggestions',
+    'suggestionsNote',
     'onSuggestionSelect',
     'placeholder',
     'max',
@@ -124,6 +127,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
         <Suggestions
           tagsInput={tagsInput}
           suggestions={suggestions()}
+          note={local.suggestionsNote}
           onSuggestionSelect={local.onSuggestionSelect}
           disabled={disabled()}
           readOnly={readOnly()}
@@ -138,6 +142,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
 type SuggestionsProps = {
   tagsInput: UseTagsInputReturn
   suggestions: TagsInputSuggestion[]
+  note: string | undefined
   onSuggestionSelect: ((value: string) => void) | undefined
   disabled: boolean | undefined
   readOnly: boolean | undefined
@@ -181,6 +186,13 @@ function Suggestions(props: SuggestionsProps): JSX.Element {
               </Combobox.Item>
             )}
           </For>
+          <Show when={props.note}>
+            {(note) => (
+              <div aria-hidden="true" class={SUGGESTIONS_NOTE}>
+                {note()}
+              </div>
+            )}
+          </Show>
         </Combobox.Content>
       </Combobox.Positioner>
     </Combobox.RootProvider>
