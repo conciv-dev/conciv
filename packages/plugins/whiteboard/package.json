@@ -69,7 +69,6 @@
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/harness": "workspace:*",
     "@conciv/plugin-page": "workspace:*",
-    "@conciv/ui-kit-system": "workspace:^",
     "@conciv/unplugin": "workspace:*",
     "@excalidraw/excalidraw": "catalog:",
     "@excalidraw/mermaid-to-excalidraw": "catalog:",

@@ -10,7 +10,6 @@ import * as pluginApiGrab from '@conciv/frontend-plugin-api/grab'
 import * as protocolRpc from '@conciv/protocol/schema/rpc'
 import * as errors from '@conciv/errors'
 import * as client from '@conciv/client'
-import * as uiKitAgent from '@conciv/ui-kit-system/agent'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import type {PluginModule, Entry} from '@conciv/frontend-plugin-api/host'
 import type {PluginChunk} from './installed'
@@ -29,7 +28,6 @@ const modules = {
   '@conciv/client': client,
   '@conciv/frontend-plugin-api/page': pluginApiPage,
   '@conciv/frontend-plugin-api/grab': pluginApiGrab,
-  '@conciv/ui-kit-system/agent': uiKitAgent,
 } satisfies Record<PluginModule, object>
 
 const chunkFile = /^\.\/([\w.-]+\.cjs)$/
