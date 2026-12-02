@@ -26,12 +26,13 @@ export const SCROLL_END_THRESHOLD_PX = 1
 const NEAR_START_VIEWPORTS = 3
 const GLIDE_VIEWPORTS = 2
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
+const KEYS_TOWARD_START = ['Home', 'PageUp', 'ArrowUp']
 
 type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-anchor'; offset: number}
 
 type Landing = {on: 'end'; offset: number} | {on: 'turn'; key: string; offset: number}
 
-type ReaderInput = 'untouched' | 'holding' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
+type ReaderInput = 'untouched' | 'holding' | 'keying' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
 
 type OffsetRecovery =
   | {phase: 'viewport-attached'}
@@ -186,7 +187,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const stillOnTheLanding = (element: HTMLElement): boolean =>
-    landed !== undefined && Math.abs(element.scrollTop - landed.offset) < 1
+    landed !== undefined &&
+    Math.abs(element.scrollTop - Math.min(landed.offset, element.scrollHeight - element.clientHeight)) < 1
 
   const landedTurnKey = (element: HTMLElement): string | undefined => {
     const current = landed
@@ -224,6 +226,17 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const noteReaderInput = (): void => {
     instance.cancelScroll()
     if (readerInput !== 'holding') readerInput = 'touched'
+  }
+  const readerScrolling = (): boolean => readerInput === 'holding' || readerInput === 'keying'
+  const noteKey = (event: KeyboardEvent): void => {
+    noteReaderInput()
+    const element = config.scrollElement()
+    if (!element || readerInput === 'holding' || !keyScrollsTowardStart(event, element)) return
+    readerInput = 'keying'
+    landed = undefined
+  }
+  const keyScrollSettled = (): void => {
+    if (readerInput === 'keying') readerInput = 'touched'
   }
   const noteWheel = (event: WheelEvent): void => {
     noteReaderInput()
@@ -264,7 +277,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const settleLanding = (element: HTMLElement): void => {
     if (landedTurnKey(element) !== undefined) return
-    if (readerInput !== 'holding' && liveAtEnd()) takeLanding(element)
+    if (!readerScrolling() && liveAtEnd()) takeLanding(element)
     if (!stillOnTheLanding(element)) releaseOrReland()
   }
 
@@ -325,6 +338,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const instance = new Virtualizer(resolveOptions())
   instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
+    if (readerInput === 'keying') return false
     const offset = instance.scrollOffset ?? 0
     return item.end <= offset || (item.start < offset && !instance.itemSizeCache.has(item.key))
   }
@@ -342,7 +356,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const followingReader = (): boolean => {
     const element = config.scrollElement()
     if (element === undefined) return true
-    if (landedTurnKey(element) !== undefined) return false
+    if (readerInput === 'keying' || landedTurnKey(element) !== undefined) return false
     return liveAtEnd() || readerInput === 'aiming-at-end' || (landed?.on === 'end' && stillOnTheLanding(element))
   }
 
@@ -361,7 +375,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const onViewportResized = (): void => {
     const element = config.scrollElement()
-    if (!element?.isConnected || readerInput === 'holding' || !stillOnTheLanding(element)) {
+    if (!element?.isConnected || readerScrolling() || !stillOnTheLanding(element)) {
       syncAtEnd()
       return
     }
@@ -407,7 +421,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       makeEventListener(element, 'pointerdown', holdViewport, {passive: true})
       makeEventListener(element, 'wheel', noteWheel, {passive: true})
       makeEventListener(element, 'touchmove', noteReaderInput, {passive: true})
-      makeEventListener(element, 'keydown', noteReaderInput, {passive: true})
+      makeEventListener(element, 'keydown', noteKey, {passive: true})
+      makeEventListener(element, 'scrollend', keyScrollSettled, {passive: true})
       makeEventListener(element.ownerDocument, 'pointerup', releaseViewport, {passive: true})
       makeEventListener(element.ownerDocument, 'pointercancel', releaseViewport, {passive: true})
     }
@@ -499,6 +514,16 @@ function wheelReachesEnd(event: WheelEvent, thread: HTMLElement): boolean {
   if (distance <= 0 || distance < remainingBelow(thread)) return false
   const path = event.composedPath()
   return !path.slice(0, path.indexOf(thread)).some(takesDownwardWheel)
+}
+
+function keyScrollsTowardStart(event: KeyboardEvent, thread: HTMLElement): boolean {
+  if (event.defaultPrevented || event.altKey || event.metaKey) return false
+  if (!KEYS_TOWARD_START.includes(event.key) || thread.scrollTop <= 0) return false
+  const origin = event.composedPath()[0]
+  return !(
+    origin instanceof HTMLElement &&
+    (origin.isContentEditable || origin instanceof HTMLInputElement || origin instanceof HTMLTextAreaElement)
+  )
 }
 
 function wheelPixels(event: WheelEvent, thread: HTMLElement): number {
