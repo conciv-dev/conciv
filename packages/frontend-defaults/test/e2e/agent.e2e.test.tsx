@@ -54,7 +54,8 @@ describe('an agent drives the widget through the engine', () => {
       plugins: [releaseDeskPlugin],
       initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
-    expect(await screen.findAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
+    await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'}).nth(1)).toBeVisible()
+    expect(screen.getAllByRole('textbox', {name: 'Message the conciv agent'})).toHaveLength(2)
     await ownTab.arrived
     await elsewhereTab.arrived
 
