@@ -77,7 +77,6 @@ export function RecorderPanel(props: {
   const recording = useQuery(() => ({
     ...recorder().window.queryOptions({input: {clientId: props.clientId}}),
     retry: false,
-    gcTime: 0,
     refetchOnWindowFocus: false,
   }))
   const retry = (): void => void recording.refetch()

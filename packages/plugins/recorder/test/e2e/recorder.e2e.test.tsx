@@ -48,6 +48,11 @@ describe('the user records the page and sends it to the agent', () => {
 
     expect(await screen.findByText('Screen recording')).toBeVisible()
     expect(within(screen.getByRole('list', {name: 'Notes'})).getByText('Screen recording')).toBeVisible()
+    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({label: 'Send to agent', offPage: true, section: expect.stringContaining('Recorder')}),
+      ]),
+    )
     const input = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(input, 'What did I do on the page?')
     expect(input).toHaveFocus()
