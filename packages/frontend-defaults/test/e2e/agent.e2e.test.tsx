@@ -1,13 +1,15 @@
 import {describe, expect} from 'vitest'
+import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
+import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, and a no to its submit comes back; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, and a no to its submit comes back; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -172,8 +174,43 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
 
+    const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
+    const sessionOptions = async () =>
+      listed
+        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .find(
+          (listedComponent) => listedComponent.component === 'button' && listedComponent.label === 'Session options',
+        )
+    const before = await sessionOptions()
+    expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
     await engine.reply(
-      TestLLM.toolCall('c2', 'execute_typescript', {
+      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return [{shelf: 'Second shelf'}]"}),
+      TestLLM.text('Shelf found'),
+    )
+    await engine.session.send('Find the shelf')
+    expect(await screen.findByText('Shelf found')).toBeVisible()
+    expect(await sessionOptions()).toEqual(before)
+    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    await host.sessions.rename({sessionId: engine.session.id, title: 'Shelf audit'})
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+        name: 'Refresh the conversation',
+      }),
+    )
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
+
+    await engine.reply(
+      TestLLM.toolCall('c3', 'execute_typescript', {
         typescriptCode: "return await external_agent_act({steps: [{ref: 'Ship the release', action: 'press'}]})",
       }),
     )
@@ -227,10 +264,10 @@ describe('an agent drives the widget through the engine', () => {
       }),
     )
 
-    await userEvent.click(page.getByRole('button', {name: /, session options$/}).last())
+    await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
     await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
     await userEvent.click(await screen.findByRole('option', {name: /^Unwatched/}))
-    expect(await screen.findByRole('button', {name: 'Unwatched, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
     const notOwn = await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})
     expect(JSON.parse(notOwn.message)).toEqual(
       expect.objectContaining({

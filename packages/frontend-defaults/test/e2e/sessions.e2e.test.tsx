@@ -22,7 +22,7 @@ describe('find and switch sessions', () => {
 
     const shown = await browserTabsOnceCounted(engine, beta, 1)
     expect(shown.tabs.map((tab) => tab.title)).toEqual([document.title])
-    await user.click(await screen.findByRole('button', {name: 'Beta, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     expect(await screen.findByText('Today')).toBeVisible()
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()
@@ -47,20 +47,20 @@ describe('find and switch sessions', () => {
 
     await user.click(await screen.findByRole('option', {name: /^Alpha, Edited/}))
     expect(await screen.findByText('Switched to Alpha')).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'Alpha, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'})).toBeVisible()
     expect(await screen.findByText(`On session ${alpha}`)).toBeVisible()
     await expect.element(page.getByText(`On session ${beta}`)).not.toBeInTheDocument()
     const moved = await browserTabsOnceCounted(engine, alpha, 1)
     expect(moved.tabs.map((tab) => tab.id)).toEqual(shown.tabs.map((tab) => tab.id))
     await expect(browserTabsOnceCounted(engine, beta, 0)).resolves.toEqual({tabs: [], focusedTabId: null})
 
-    await user.click(screen.getByRole('button', {name: 'Alpha, session options'}))
+    await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'New session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
 
     await addSession(engine, 'Gamma')
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /^Gamma, Edited/})).toBeVisible()
   })
@@ -80,15 +80,15 @@ describe('a run in the list', () => {
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     await gate.started
 
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /, Edited .* · alpha, running$/})).toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'New session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
     await titleSentSession(engine, 'Keep going')
-    expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'New session, session options'}))
+    await user.click(screen.getByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /^Keep going, Edited .* · alpha, running$/})).toBeVisible()
     const search = screen.getByRole('combobox', {name: 'Search sessions'})
@@ -118,7 +118,7 @@ describe('paging the list', () => {
     const engine = shellEngine(createFakeEngine({sessions: rows}))
     await mountShell({engine})
 
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /^Session 31, Edited/})).toBeVisible()
 
@@ -160,12 +160,12 @@ describe('preview a session', () => {
     expect(await screen.findByText('conciv replied.')).toBeVisible()
     await titleSentSession(engine, 'Show me the plan')
 
-    await user.click(await screen.findByRole('button', {name: 'Show me the plan, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Show me the plan'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Show me the plan'}))
     await user.click(await screen.findByRole('button', {name: 'New session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
 
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     await user.click(await screen.findByRole('combobox', {name: 'Search sessions'}))
     await user.keyboard('{ArrowDown}')
@@ -207,7 +207,7 @@ describe('preview a session that has no messages', () => {
     await addSession(engine, 'Beta')
     await mountShell({engine})
 
-    await user.click(await screen.findByRole('button', {name: 'Beta, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()
     const search = screen.getByRole('combobox', {name: 'Search sessions'})
@@ -233,7 +233,7 @@ describe('past sessions the CLI started', () => {
     const engine = shellEngine(createFakeEngine(pastSessions()))
     await mountShell({engine, initialEntries: ['/panel/latest?open=true&sessionSearch=checkout&allProjects=true']})
 
-    await user.click(await screen.findByRole('button', {name: 'Alpha, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     expect(await screen.findByRole('combobox', {name: 'Search sessions'})).toHaveValue('checkout')
     expect(await screen.findByRole('switch', {name: 'All projects', checked: true})).toBeVisible()
@@ -325,7 +325,7 @@ describe('a long past session in the preview', () => {
     )
     await mountShell({engine})
 
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /^Plan the migration, Edited/})).toBeVisible()
     const search = screen.getByRole('combobox', {name: 'Search sessions'})
@@ -357,7 +357,7 @@ describe('open the chat', () => {
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
 
-    expect(await screen.findByRole('button', {name: 'Newest, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Newest'})).toBeVisible()
   })
 })
 
@@ -614,7 +614,7 @@ describe('rename a session', () => {
     const engine = shellEngine()
     await mountShell({engine})
 
-    expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Rename session'}))
     const titleField = await screen.findByRole('textbox', {name: 'Session title'})
     expect(titleField).toHaveValue('New session')
@@ -623,7 +623,7 @@ describe('rename a session', () => {
     await user.type(titleField, `${'a'.repeat(121)}{Enter}`)
 
     expect(await screen.findByText('Rename failed')).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
 
     await user.click(await screen.findByRole('button', {name: 'Rename session'}))
     const retryField = await screen.findByRole('textbox', {name: 'Session title'})
@@ -633,10 +633,12 @@ describe('rename a session', () => {
     await user.type(retryField, 'Release notes{Enter}')
 
     expect(await screen.findByText('Renamed to Release notes')).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'Release notes, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Release notes'})).toBeVisible()
 
     await renameFromElsewhere(engine, 'Release notes', 'Renamed in the other browser')
-    expect(await screen.findByRole('button', {name: 'Renamed in the other browser, session options'})).toBeVisible()
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Renamed in the other browser'}),
+    ).toBeVisible()
   })
 })
 

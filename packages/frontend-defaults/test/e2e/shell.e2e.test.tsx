@@ -244,7 +244,9 @@ describe('a link to a past harness session', () => {
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     expect(await screen.findByText('why does login fail')).toBeVisible()
-    expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
+    ).not.toBeInTheDocument()
   })
 })
 
@@ -270,14 +272,16 @@ describe('opening and closing the panel', () => {
     await expect.element(toggled).not.toBeVisible()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
-    await user.click(await screen.findByRole('button', {name: 'New session, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
     await expect.element(await screen.findByRole('button', {name: 'Session: New session'})).toHaveFocus()
     await user.keyboard('{Escape}')
     const layered = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(layered).toBeVisible()
     await expect.element(page.getByRole('dialog', {name: 'Session options', exact: true})).not.toBeInTheDocument()
-    await expect.element(screen.getByRole('button', {name: 'New session, session options'})).toHaveFocus()
+    await expect
+      .element(screen.getByRole('button', {name: 'Session options', description: 'New session'}))
+      .toHaveFocus()
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(layered).not.toBeVisible()
@@ -305,7 +309,7 @@ describe('where the app opens', () => {
     await mountShell({engine, initialEntries: [address]})
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'Plan the release, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
   })
 
   test('the address of a session this engine never saw opens that session empty, not the newest one, and a rebind to another engine waits for its token and leaves for that engine’s session', async () => {
@@ -330,8 +334,10 @@ describe('where the app opens', () => {
     })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    expect(await screen.findByRole('button', {name: 'New session, session options'})).toBeVisible()
-    expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+    expect(
+      screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
+    ).not.toBeInTheDocument()
 
     const work: Promise<unknown>[] = []
     window.dispatchEvent(
@@ -345,7 +351,9 @@ describe('where the app opens', () => {
     )
     secondToken.resolve('second-token')
     await rebinding
-    await user.click(await screen.findByRole('button', {name: 'Work on the second engine, session options'}))
+    await user.click(
+      await screen.findByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
+    )
     await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
     await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
     expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
