@@ -10,7 +10,7 @@ import {
   type JSX,
 } from 'solid-js'
 import {Field, useFieldContext} from '@ark-ui/solid/field'
-import {mergeProps as mergeHandlers, normalizeProps} from '@zag-js/solid'
+import {mergeProps as mergeHandlers} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
 import {applyAutosize, observeAutosize} from './autosize.js'
@@ -64,7 +64,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'clear']},
   })
-  const api = createMemo(() => input.connect(service, normalizeProps))
+  const api = createMemo(() => input.connect(service, service.normalize))
   const frame = (): JSX.Element => (
     <div class={INPUT_FRAME}>
       <Show when={local.addonStart}>{(addon) => <span class={ADDON}>{addon()}</span>}</Show>
@@ -142,7 +142,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'clear']},
   })
-  const api = createMemo(() => input.connect(service, normalizeProps))
+  const api = createMemo(() => input.connect(service, service.normalize))
   let el: HTMLTextAreaElement | undefined
   let lastHeight = 0
   const grow = () => {

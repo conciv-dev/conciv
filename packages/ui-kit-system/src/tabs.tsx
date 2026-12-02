@@ -1,7 +1,6 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
 import * as tabs from '@zag-js/tabs'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -23,7 +22,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     props: machine,
     agent: {actions: ['setValue'], closed: true, reveals: true},
   })
-  const api = createMemo(() => tabs.connect(service, normalizeProps))
+  const api = createMemo(() => tabs.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

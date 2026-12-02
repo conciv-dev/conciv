@@ -3166,9 +3166,6 @@ importers:
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.17)
-      '@zag-js/solid':
-        specifier: 1.47.0
-        version: 1.47.0(solid-js@1.9.17)
       dom-accessibility-api:
         specifier: 'catalog:'
         version: 0.6.3
@@ -4579,9 +4576,6 @@ importers:
       '@takumi-rs/helpers':
         specifier: 'catalog:'
         version: 2.20.0(preact@11.1.0)(react@19.3.1)
-      '@zag-js/solid':
-        specifier: 1.47.0
-        version: 1.47.0(solid-js@1.9.17)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -5612,9 +5606,6 @@ importers:
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.17)
-      '@zag-js/solid':
-        specifier: 1.47.0
-        version: 1.47.0(solid-js@1.9.17)
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -5878,6 +5869,9 @@ importers:
       '@zag-js/tags-input':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/types':
+        specifier: 1.47.0
+        version: 1.47.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -6042,9 +6036,6 @@ importers:
       '@xterm/xterm':
         specifier: ^6.0.0
         version: 6.0.0
-      '@zag-js/solid':
-        specifier: 1.47.0
-        version: 1.47.0(solid-js@1.9.17)
     devDependencies:
       '@internal/tsconfig':
         specifier: workspace:*

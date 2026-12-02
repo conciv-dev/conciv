@@ -10,7 +10,6 @@ import {
   type ParentProps,
   type ValidComponent,
 } from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {createStore} from 'solid-js/store'
 import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
 import {Dynamic} from 'solid-js/web'
@@ -509,7 +508,7 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
       action: (event) => runClick({handler: local.onClick, event}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} {...rest} />
 }
 
@@ -545,7 +544,7 @@ function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
       action: (event) => runClick({handler: machine.onClick, event, fallback: cancel}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} aria-label="Stop" {...rest} />
 }
 
@@ -585,7 +584,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => input?.click()}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
@@ -701,7 +700,7 @@ function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>):
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => context.setQuote(null)}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} aria-label="Dismiss quote" {...rest} />
 }
 

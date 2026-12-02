@@ -7,7 +7,6 @@ import {
 } from '@ark-ui/solid/checkbox'
 import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -53,7 +52,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   }
   const machineProps = mergeProps(fromGroup, machine, toggle)
   const service = useMachine({machine: checkbox, props: machineProps, agent: {actions: ['setChecked']}})
-  const api = createMemo(() => checkbox.connect(service, normalizeProps))
+  const api = createMemo(() => checkbox.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

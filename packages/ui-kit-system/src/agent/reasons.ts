@@ -27,28 +27,28 @@ type Reason =
   | 'reset'
   | 'imperative'
 
-type Read = Reason | ((input: {event: ZagEvent; inputEvent: Event | undefined}) => Reason)
+type Read = Reason | ((input: {event: ZagEvent; domEvent: Event | undefined}) => Reason)
 
-function dismissal({inputEvent}: {inputEvent: Event | undefined}): Reason {
-  if (!inputEvent) {
+function dismissal({domEvent}: {domEvent: Event | undefined}): Reason {
+  if (!domEvent) {
     return 'focus-out'
   }
-  if (inputEvent.type.startsWith('key')) {
+  if (domEvent.type.startsWith('key')) {
     return 'escape-key'
   }
-  return /^(pointer|mouse|touch|click)/.test(inputEvent.type) ? 'outside-press' : 'focus-out'
+  return /^(pointer|mouse|touch|click)/.test(domEvent.type) ? 'outside-press' : 'focus-out'
 }
 
-const closing = ({event, inputEvent}: {event: ZagEvent; inputEvent: Event | undefined}): Reason =>
-  event.src === 'interact-outside' ? dismissal({inputEvent}) : 'close-press'
+const closing = ({event, domEvent}: {event: ZagEvent; domEvent: Event | undefined}): Reason =>
+  event.src === 'interact-outside' ? dismissal({domEvent}) : 'close-press'
 
 const trusted =
   (reason: Reason) =>
   ({event}: {event: ZagEvent}): Reason =>
     event.isTrusted === true ? reason : 'imperative'
 
-const radioPress = ({event, inputEvent}: {event: ZagEvent; inputEvent: Event | undefined}): Reason =>
-  event.isTrusted !== true ? 'imperative' : inputEvent?.type.startsWith('key') ? 'list-navigation' : 'item-press'
+const radioPress = ({event, domEvent}: {event: ZagEvent; domEvent: Event | undefined}): Reason =>
+  event.isTrusted !== true ? 'imperative' : domEvent?.type.startsWith('key') ? 'list-navigation' : 'item-press'
 
 const stepPress = ({event}: {event: ZagEvent}): Reason =>
   event.hint === 'decrement' ? 'decrement-press' : 'increment-press'
@@ -80,7 +80,7 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
     CLOSE_DELAY: 'trigger-hover',
     TRIGGER_FOCUS: 'trigger-focus',
     TRIGGER_BLUR: 'focus-out',
-    CLOSE: ({event, inputEvent}) => (event.src === 'interact-outside' ? dismissal({inputEvent}) : 'imperative'),
+    CLOSE: ({event, domEvent}) => (event.src === 'interact-outside' ? dismissal({domEvent}) : 'imperative'),
   },
   menu: {
     TRIGGER_CLICK: 'trigger-press',
@@ -117,7 +117,7 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
     'ITEM.CLICK': 'item-press',
     'CLEAR.CLICK': 'clear-press',
     'TRIGGER.BLUR': 'focus-out',
-    CLOSE: ({event, inputEvent}) => (event.src === 'interact-outside' ? dismissal({inputEvent}) : 'imperative'),
+    CLOSE: ({event, domEvent}) => (event.src === 'interact-outside' ? dismissal({domEvent}) : 'imperative'),
   },
   combobox: {
     'INPUT.CHANGE': 'input-change',
@@ -232,11 +232,11 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
 function readReason({
   name,
   event,
-  inputEvent,
+  domEvent,
 }: {
   name: string
   event: ZagEvent & {readonly previousEvent?: ZagEvent | undefined}
-  inputEvent: Event | undefined
+  domEvent: Event | undefined
 }): Reason {
   const table = reasons[name]
   const read = (each: ZagEvent | undefined): Reason | undefined => {
@@ -245,7 +245,7 @@ function readReason({
       return undefined
     }
     const found = table?.[type]
-    return typeof found === 'function' ? found({event: each, inputEvent}) : found
+    return typeof found === 'function' ? found({event: each, domEvent}) : found
   }
   return read(event) ?? read(event.previousEvent) ?? 'imperative'
 }

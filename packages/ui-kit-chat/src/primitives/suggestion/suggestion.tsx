@@ -1,5 +1,4 @@
 import {createMemo, createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
@@ -65,7 +64,7 @@ function Trigger(props: TriggerProps): JSX.Element {
       action: activate,
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} {...rest} />
 }
 

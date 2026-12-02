@@ -1,5 +1,4 @@
 import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
@@ -94,7 +93,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       },
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   onMount(() => {
     const shared = local.shared
     const value = rootId()
@@ -161,7 +160,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       },
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <Tooltip.Root
       ids={{trigger: rootId()}}

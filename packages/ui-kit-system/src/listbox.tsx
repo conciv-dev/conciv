@@ -6,7 +6,6 @@ import {
   type ListboxValueChangeDetails,
 } from '@ark-ui/solid/listbox'
 import * as listbox from '@zag-js/listbox'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -26,7 +25,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
     props: machine,
     agent: {actions: ['setValue', 'clearValue', 'selectAll'], closed: true},
   })
-  const api = createMemo(() => listbox.connect(service, normalizeProps))
+  const api = createMemo(() => listbox.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
