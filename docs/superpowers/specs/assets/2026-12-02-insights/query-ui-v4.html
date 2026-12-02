@@ -1,305 +1,1101 @@
-<!DOCTYPE html>
+<!doctype html>
 <html>
-<head>
-<meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --panel:#17161a;--ground:#0a0a0b;--sunken:rgba(0,0,0,.35);
-    --text:#d8d2ce;--hi:#f0ebe8;--t2:#a29c9c;--t3:#7d787d;
-    --fill:rgba(255,255,255,.05);--fill2:rgba(255,255,255,.1);
-    --line:#272428;--line-soft:#232025;--line2:#322e33;
-    --accent:#c9857f;--accent08:color-mix(in oklch,#c9857f 10%,transparent);--accent20:color-mix(in oklch,#c9857f 22%,transparent);
-    --danger:#d98070;--ok:#6fbf8b;--warn:#c9a86a;--agent:oklch(.79 .13 188);
-    --sans:'Source Sans 3',system-ui,sans-serif;--disp:'Archivo',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:#0c0b0d;color:var(--text);font:14px/1.4 var(--sans);padding:28px 32px 60px}
-  h1{font:600 22px var(--disp);color:var(--hi);margin:0 0 4px;letter-spacing:-.01em}
-  .sub{color:var(--t2);margin:0 0 24px;max-width:980px}
-  .grid{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
-  .opt{display:flex;flex-direction:column;gap:12px;cursor:pointer;width:452px}
-  .opt .cap{display:flex;gap:10px;align-items:baseline}
-  .opt .cap b{font:600 13px var(--disp);color:var(--on,#14100f);background:var(--accent);border-radius:3px;padding:1px 7px}
-  .opt .cap span{font:600 16px var(--disp);color:var(--hi)}
-  .opt p{margin:0;color:var(--t2);font-size:13px;min-height:54px}
-  .opt.selected .panel{outline:2px solid var(--accent);outline-offset:3px}
+  <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --panel: #17161a;
+        --ground: #0a0a0b;
+        --sunken: rgba(0, 0, 0, 0.35);
+        --text: #d8d2ce;
+        --hi: #f0ebe8;
+        --t2: #a29c9c;
+        --t3: #7d787d;
+        --fill: rgba(255, 255, 255, 0.05);
+        --fill2: rgba(255, 255, 255, 0.1);
+        --line: #272428;
+        --line-soft: #232025;
+        --line2: #322e33;
+        --accent: #c9857f;
+        --accent08: color-mix(in oklch, #c9857f 10%, transparent);
+        --accent20: color-mix(in oklch, #c9857f 22%, transparent);
+        --danger: #d98070;
+        --ok: #6fbf8b;
+        --warn: #c9a86a;
+        --agent: oklch(0.79 0.13 188);
+        --sans: 'Source Sans 3', system-ui, sans-serif;
+        --disp: 'Archivo', system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0c0b0d;
+        color: var(--text);
+        font: 14px/1.4 var(--sans);
+        padding: 28px 32px 60px;
+      }
+      h1 {
+        font: 600 22px var(--disp);
+        color: var(--hi);
+        margin: 0 0 4px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--t2);
+        margin: 0 0 24px;
+        max-width: 980px;
+      }
+      .grid {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .opt {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        cursor: pointer;
+        width: 452px;
+      }
+      .opt .cap {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .opt .cap b {
+        font: 600 13px var(--disp);
+        color: var(--on, #14100f);
+        background: var(--accent);
+        border-radius: 3px;
+        padding: 1px 7px;
+      }
+      .opt .cap span {
+        font: 600 16px var(--disp);
+        color: var(--hi);
+      }
+      .opt p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 13px;
+        min-height: 54px;
+      }
+      .opt.selected .panel {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
 
-  .panel{width:452px;height:760px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 16px 44px rgba(0,0,0,.6);font-size:13px}
-  .top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line-soft)}
-  .top .title{font:600 14px var(--disp);color:var(--hi);margin-right:auto;display:flex;align-items:center;gap:7px}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 20%,transparent)}
-  .seg{display:flex;background:var(--sunken);border:1px solid var(--line);border-radius:6px;padding:2px}
-  .seg i{font-style:normal;font-size:11.5px;padding:2px 7px;border-radius:4px;color:var(--t2)}
-  .seg i.on{background:var(--fill2);color:var(--hi)}
-  .sel{font-size:12px;color:var(--t2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;display:flex;gap:6px;align-items:center}
-  .sel:after{content:'';width:5px;height:5px;border-right:1.5px solid var(--t3);border-bottom:1.5px solid var(--t3);transform:rotate(45deg) translateY(-2px)}
-  .body{flex:1;overflow:hidden;padding:12px;display:flex;flex-direction:column;gap:10px}
-  .lbl{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--t3);font-weight:600}
-  .num{font-variant-numeric:tabular-nums}
-  .mono{font-family:var(--mono);font-size:11.5px}
-  .card{background:var(--fill);border:1px solid var(--line-soft);border-radius:8px;padding:10px 11px}
-  .card .hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
-  .card .hd .t{font-weight:600;color:var(--hi);font-size:13px}
-  .card .hd .m{font-size:11.5px;color:var(--t3)}
+      .panel {
+        width: 452px;
+        height: 760px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+        font-size: 13px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .top .title {
+        font: 600 14px var(--disp);
+        color: var(--hi);
+        margin-right: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--ok) 20%, transparent);
+      }
+      .seg {
+        display: flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .seg i {
+        font-style: normal;
+        font-size: 11.5px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        color: var(--t2);
+      }
+      .seg i.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .sel {
+        font-size: 12px;
+        color: var(--t2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .sel:after {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-right: 1.5px solid var(--t3);
+        border-bottom: 1.5px solid var(--t3);
+        transform: rotate(45deg) translateY(-2px);
+      }
+      .body {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .lbl {
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--t3);
+        font-weight: 600;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .card {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 10px 11px;
+      }
+      .card .hd {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 6px;
+      }
+      .card .hd .t {
+        font-weight: 600;
+        color: var(--hi);
+        font-size: 13px;
+      }
+      .card .hd .m {
+        font-size: 11.5px;
+        color: var(--t3);
+      }
 
-  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .kpi{background:var(--fill);border:1px solid var(--line-soft);border-radius:8px;padding:8px 9px 6px;position:relative;overflow:hidden}
-  .kpi .v{font:600 19px var(--disp);color:var(--hi);letter-spacing:-.01em}
-  .kpi .d{font-size:11px;color:var(--t3)}
-  .kpi .d.up{color:var(--danger)} .kpi .d.good{color:var(--ok)}
-  .kpi svg{position:absolute;right:6px;bottom:6px;opacity:.9}
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .kpi {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 8px 9px 6px;
+        position: relative;
+        overflow: hidden;
+      }
+      .kpi .v {
+        font: 600 19px var(--disp);
+        color: var(--hi);
+        letter-spacing: -0.01em;
+      }
+      .kpi .d {
+        font-size: 11px;
+        color: var(--t3);
+      }
+      .kpi .d.up {
+        color: var(--danger);
+      }
+      .kpi .d.good {
+        color: var(--ok);
+      }
+      .kpi svg {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        opacity: 0.9;
+      }
 
-  .vit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-  .meter{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--ok) 0 45%,var(--warn) 45% 75%,var(--danger) 75%);position:relative;margin-top:6px;opacity:.85}
-  .meter i{position:absolute;top:-3px;width:2px;height:10px;background:var(--hi);border-radius:1px}
+      .vit {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .meter {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--ok) 0 45%, var(--warn) 45% 75%, var(--danger) 75%);
+        position: relative;
+        margin-top: 6px;
+        opacity: 0.85;
+      }
+      .meter i {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 10px;
+        background: var(--hi);
+        border-radius: 1px;
+      }
 
-  table{width:100%;border-collapse:collapse}
-  td{padding:4px 0;border-top:1px solid var(--line-soft);font-size:12.5px}
-  tr:first-child td{border-top:0}
-  td.r{text-align:right}
-  .bar{height:5px;border-radius:3px;background:var(--accent20);overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
-  .err{color:var(--danger)} .okc{color:var(--ok)} .warnc{color:var(--warn)}
-  .pill{font-size:10.5px;border-radius:999px;padding:0 6px;border:1px solid var(--line2);color:var(--t2)}
-  .pill.err{border-color:color-mix(in oklch,var(--danger) 42%,transparent);color:var(--danger)}
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td {
+        padding: 4px 0;
+        border-top: 1px solid var(--line-soft);
+        font-size: 12.5px;
+      }
+      tr:first-child td {
+        border-top: 0;
+      }
+      td.r {
+        text-align: right;
+      }
+      .bar {
+        height: 5px;
+        border-radius: 3px;
+        background: var(--accent20);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 3px;
+      }
+      .err {
+        color: var(--danger);
+      }
+      .okc {
+        color: var(--ok);
+      }
+      .warnc {
+        color: var(--warn);
+      }
+      .pill {
+        font-size: 10.5px;
+        border-radius: 999px;
+        padding: 0 6px;
+        border: 1px solid var(--line2);
+        color: var(--t2);
+      }
+      .pill.err {
+        border-color: color-mix(in oklch, var(--danger) 42%, transparent);
+        color: var(--danger);
+      }
 
-  /* flame */
-  .flame{position:relative}
-  .fr{position:relative;height:17px;margin-bottom:2px}
-  .fb{position:absolute;top:0;height:17px;border-radius:3px;font:500 10.5px/17px var(--mono);padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#120f10}
-  .c1{background:#c9857f}.c2{background:#d6a086}.c3{background:#c9a86a}.c4{background:#b3b07a}.c5{background:#8fb39a}.c6{background:oklch(.79 .13 188)}.cE{background:#d98070;box-shadow:inset 0 0 0 1px #fff3}
-  .ruler{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--t3);border-bottom:1px solid var(--line-soft);padding-bottom:3px;margin-bottom:5px}
+      /* flame */
+      .flame {
+        position: relative;
+      }
+      .fr {
+        position: relative;
+        height: 17px;
+        margin-bottom: 2px;
+      }
+      .fb {
+        position: absolute;
+        top: 0;
+        height: 17px;
+        border-radius: 3px;
+        font: 500 10.5px/17px var(--mono);
+        padding: 0 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: #120f10;
+      }
+      .c1 {
+        background: #c9857f;
+      }
+      .c2 {
+        background: #d6a086;
+      }
+      .c3 {
+        background: #c9a86a;
+      }
+      .c4 {
+        background: #b3b07a;
+      }
+      .c5 {
+        background: #8fb39a;
+      }
+      .c6 {
+        background: oklch(0.79 0.13 188);
+      }
+      .cE {
+        background: #d98070;
+        box-shadow: inset 0 0 0 1px #fff3;
+      }
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        font: 10px var(--mono);
+        color: var(--t3);
+        border-bottom: 1px solid var(--line-soft);
+        padding-bottom: 3px;
+        margin-bottom: 5px;
+      }
 
-  /* timeline */
-  .lanes{display:flex;flex-direction:column;gap:0;border:1px solid var(--line-soft);border-radius:8px;overflow:hidden;background:var(--sunken)}
-  .lane{display:grid;grid-template-columns:70px 1fr;border-top:1px solid var(--line-soft);min-height:24px}
-  .lane:first-child{border-top:0}
-  .lane .n{font-size:11px;color:var(--t2);padding:5px 8px;border-right:1px solid var(--line-soft);background:var(--panel)}
-  .lane .tr{position:relative;padding:4px 0}
-  .mk{position:absolute;border-radius:2px}
-  .cursor{position:absolute;top:0;bottom:0;width:1px;background:var(--hi);opacity:.5}
-  .kv{display:grid;grid-template-columns:86px 1fr;gap:3px 10px;font-size:12px}
-  .kv span:nth-child(odd){color:var(--t3)}
+      /* timeline */
+      .lanes {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--sunken);
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 70px 1fr;
+        border-top: 1px solid var(--line-soft);
+        min-height: 24px;
+      }
+      .lane:first-child {
+        border-top: 0;
+      }
+      .lane .n {
+        font-size: 11px;
+        color: var(--t2);
+        padding: 5px 8px;
+        border-right: 1px solid var(--line-soft);
+        background: var(--panel);
+      }
+      .lane .tr {
+        position: relative;
+        padding: 4px 0;
+      }
+      .mk {
+        position: absolute;
+        border-radius: 2px;
+      }
+      .cursor {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--hi);
+        opacity: 0.5;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 86px 1fr;
+        gap: 3px 10px;
+        font-size: 12px;
+      }
+      .kv span:nth-child(odd) {
+        color: var(--t3);
+      }
 
-  /* rail */
-  .split{display:flex;flex:1;overflow:hidden}
-  .rail{width:118px;border-right:1px solid var(--line-soft);padding:10px 6px;display:flex;flex-direction:column;gap:1px;background:var(--sunken)}
-  .rail a{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:5px;color:var(--t2);font-size:12.5px;text-decoration:none}
-  .rail a.on{background:var(--accent08);color:var(--hi);box-shadow:inset 2px 0 0 var(--accent)}
-  .rail a em{font-style:normal;font-size:10.5px;color:var(--t3)}
-  .rail a em.err{color:var(--danger)}
-  .rail .lbl{padding:12px 8px 4px}
-  .search{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--t3);font-size:12px;background:var(--sunken)}
-</style>
-</head>
-<body>
-<style>
-  .opt{width:452px;cursor:default}
-  .ib{width:24px;height:24px;border-radius:5px;display:grid;place-items:center;color:var(--t2)}
-  .ib.on{background:var(--fill2);color:var(--hi)}
-  .crumb{font-size:12px;color:var(--t3);display:flex;gap:6px;align-items:center}
-  .crumb b{color:var(--hi);font-weight:600}
-  .q{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid var(--line2);border-radius:6px;padding:4px 6px;background:var(--sunken);font-size:12px;min-height:30px}
-  .chip{display:inline-flex;align-items:center;gap:3px;border-radius:4px;background:var(--fill2);padding:1px 6px;font:11px var(--mono);color:var(--hi)}
-  .chip i{font-style:normal;color:var(--t3)}
-  .chip.neg{box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--danger) 45%,transparent)}
-  .caret{width:1px;height:14px;background:var(--hi);animation:blink 1s steps(1) infinite}
-  @keyframes blink{50%{opacity:0}}
-  .tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .ctl{font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:2px 7px;color:var(--t2);display:flex;gap:5px;align-items:center}
-  .ctl b{color:var(--hi);font-weight:600;font-family:var(--mono);font-size:11px}
-  .live{display:flex;gap:5px;align-items:center;font-size:11.5px;color:var(--ok)}
-  .live:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in oklch,var(--ok) 25%,transparent)}
-  .lg{display:grid;grid-template-columns:52px 34px 1fr;gap:6px;padding:3px 4px;border-top:1px solid var(--line-soft);font-size:12px;align-items:baseline}
-  .lg .ts{font:10.5px var(--mono);color:var(--t3)}
-  .lv{font:600 9.5px var(--mono);text-transform:uppercase;border-radius:3px;padding:0 4px;text-align:center}
-  .lv.e{color:var(--danger);background:color-mix(in oklch,var(--danger) 14%,transparent)}
-  .lv.w{color:var(--warn);background:color-mix(in oklch,var(--warn) 14%,transparent)}
-  .lv.i{color:var(--t2);background:var(--fill)}
-  .lg.sel{background:var(--accent08);box-shadow:inset 2px 0 0 var(--accent)}
-  .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .msg em{font-style:normal;color:var(--t3);font-family:var(--mono);font-size:10.5px}
-  .legend{display:flex;flex-wrap:wrap;gap:4px 10px;font:10.5px var(--mono);color:var(--t2)}
-  .legend span{display:flex;align-items:center;gap:4px}
-  .legend span:before{content:'';width:8px;height:3px;border-radius:2px;background:var(--c)}
-  .gt td{font-size:12px}
-  .gt th{font:600 10px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--t3);text-align:left;padding:4px 0}
-  .gt th.r{text-align:right}
-  .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:baseline}
-  .drawer{border-top:1px solid var(--line);background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -10px 30px rgba(0,0,0,.45)}
-  .handle{width:36px;height:4px;border-radius:2px;background:var(--line2);align-self:center;margin-top:-4px}
-  .attrs{display:flex;flex-direction:column;font-size:12px}
-  .at{display:grid;grid-template-columns:96px 1fr auto;gap:8px;padding:3px 4px;border-radius:4px;align-items:center}
-  .at span:first-child{color:var(--t3);font-family:var(--mono);font-size:11px}
-  .at .v{font-family:var(--mono);font-size:11px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .at.hov{background:var(--fill2)}
-  .acts{display:flex;gap:2px}
-  .acts i{font-style:normal;font-size:10.5px;color:var(--t2);border:1px solid var(--line2);border-radius:4px;padding:0 5px;background:var(--panel)}
-  .menu{position:absolute;right:16px;width:178px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;box-shadow:0 16px 44px rgba(0,0,0,.6);padding:4px;font-size:12px;z-index:3}
-  .menu div{padding:4px 8px;border-radius:5px;display:flex;justify-content:space-between;color:var(--text)}
-  .menu div.h{background:var(--fill2);color:var(--hi)}
-  .menu kbd{font:10px var(--mono);color:var(--t3)}
-  .btn{font:600 12px var(--sans);border-radius:6px;padding:5px 10px;display:inline-flex;gap:6px;align-items:center}
-  .btn.pri{background:var(--accent);color:#14100f}
-  .btn.sec{border:1px solid var(--line2);color:var(--text)}
-  .mode{display:flex;background:var(--sunken);border:1px solid var(--line);border-radius:6px;padding:2px}
-  .mode i{font-style:normal;font-size:11.5px;padding:2px 8px;border-radius:4px;color:var(--t2)}
-  .mode i.on{background:var(--fill2);color:var(--hi)}
-</style>
+      /* rail */
+      .split {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+      .rail {
+        width: 118px;
+        border-right: 1px solid var(--line-soft);
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: var(--sunken);
+      }
+      .rail a {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 8px;
+        border-radius: 5px;
+        color: var(--t2);
+        font-size: 12.5px;
+        text-decoration: none;
+      }
+      .rail a.on {
+        background: var(--accent08);
+        color: var(--hi);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .rail a em {
+        font-style: normal;
+        font-size: 10.5px;
+        color: var(--t3);
+      }
+      .rail a em.err {
+        color: var(--danger);
+      }
+      .rail .lbl {
+        padding: 12px 8px 4px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+        color: var(--t3);
+        font-size: 12px;
+        background: var(--sunken);
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .opt {
+        width: 452px;
+        cursor: default;
+      }
+      .ib {
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        display: grid;
+        place-items: center;
+        color: var(--t2);
+      }
+      .ib.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .crumb {
+        font-size: 12px;
+        color: var(--t3);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .crumb b {
+        color: var(--hi);
+        font-weight: 600;
+      }
+      .q {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        padding: 4px 6px;
+        background: var(--sunken);
+        font-size: 12px;
+        min-height: 30px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        border-radius: 4px;
+        background: var(--fill2);
+        padding: 1px 6px;
+        font: 11px var(--mono);
+        color: var(--hi);
+      }
+      .chip i {
+        font-style: normal;
+        color: var(--t3);
+      }
+      .chip.neg {
+        box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--danger) 45%, transparent);
+      }
+      .caret {
+        width: 1px;
+        height: 14px;
+        background: var(--hi);
+        animation: blink 1s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      .tb {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .ctl {
+        font-size: 11.5px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 2px 7px;
+        color: var(--t2);
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .ctl b {
+        color: var(--hi);
+        font-weight: 600;
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .live {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        font-size: 11.5px;
+        color: var(--ok);
+      }
+      .live:before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--ok) 25%, transparent);
+      }
+      .lg {
+        display: grid;
+        grid-template-columns: 52px 34px 1fr;
+        gap: 6px;
+        padding: 3px 4px;
+        border-top: 1px solid var(--line-soft);
+        font-size: 12px;
+        align-items: baseline;
+      }
+      .lg .ts {
+        font: 10.5px var(--mono);
+        color: var(--t3);
+      }
+      .lv {
+        font: 600 9.5px var(--mono);
+        text-transform: uppercase;
+        border-radius: 3px;
+        padding: 0 4px;
+        text-align: center;
+      }
+      .lv.e {
+        color: var(--danger);
+        background: color-mix(in oklch, var(--danger) 14%, transparent);
+      }
+      .lv.w {
+        color: var(--warn);
+        background: color-mix(in oklch, var(--warn) 14%, transparent);
+      }
+      .lv.i {
+        color: var(--t2);
+        background: var(--fill);
+      }
+      .lg.sel {
+        background: var(--accent08);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .msg {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .msg em {
+        font-style: normal;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 10.5px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        font: 10.5px var(--mono);
+        color: var(--t2);
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend span:before {
+        content: '';
+        width: 8px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .gt td {
+        font-size: 12px;
+      }
+      .gt th {
+        font: 600 10px var(--sans);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--t3);
+        text-align: left;
+        padding: 4px 0;
+      }
+      .gt th.r {
+        text-align: right;
+      }
+      .sw {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-right: 6px;
+        vertical-align: baseline;
+      }
+      .drawer {
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+      }
+      .handle {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line2);
+        align-self: center;
+        margin-top: -4px;
+      }
+      .attrs {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+      }
+      .at {
+        display: grid;
+        grid-template-columns: 96px 1fr auto;
+        gap: 8px;
+        padding: 3px 4px;
+        border-radius: 4px;
+        align-items: center;
+      }
+      .at span:first-child {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .at .v {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--hi);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .at.hov {
+        background: var(--fill2);
+      }
+      .acts {
+        display: flex;
+        gap: 2px;
+      }
+      .acts i {
+        font-style: normal;
+        font-size: 10.5px;
+        color: var(--t2);
+        border: 1px solid var(--line2);
+        border-radius: 4px;
+        padding: 0 5px;
+        background: var(--panel);
+      }
+      .menu {
+        position: absolute;
+        right: 16px;
+        width: 178px;
+        background: var(--panel);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+        padding: 4px;
+        font-size: 12px;
+        z-index: 3;
+      }
+      .menu div {
+        padding: 4px 8px;
+        border-radius: 5px;
+        display: flex;
+        justify-content: space-between;
+        color: var(--text);
+      }
+      .menu div.h {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .menu kbd {
+        font: 10px var(--mono);
+        color: var(--t3);
+      }
+      .btn {
+        font: 600 12px var(--sans);
+        border-radius: 6px;
+        padding: 5px 10px;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .btn.pri {
+        background: var(--accent);
+        color: #14100f;
+      }
+      .btn.sec {
+        border: 1px solid var(--line2);
+        color: var(--text);
+      }
+      .mode {
+        display: flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .mode i {
+        font-style: normal;
+        font-size: 11.5px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        color: var(--t2);
+      }
+      .mode i.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+    </style>
 
-<h1>Insights: query toolbar, two modes, attribute actions (ideas from Sentry Explore)</h1>
-<p class="sub">1: Logs as raw rows, live. 2: Network grouped: the top 5 paths by p95 over time, filtered on a measure. 3: Clicking a row opens the drawer; each attribute can be added as a filter, excluded, grouped by or added as a column, next to Go to. All of it is one query to the engine (filters, group by, measures, buckets, top N, having).</p>
+    <h1>Insights: query toolbar, two modes, attribute actions (ideas from Sentry Explore)</h1>
+    <p class="sub">
+      1: Logs as raw rows, live. 2: Network grouped: the top 5 paths by p95 over time, filtered on a measure. 3:
+      Clicking a row opens the drawer; each attribute can be added as a filter, excluded, grouped by or added as a
+      column, next to Go to. All of it is one query to the engine (filters, group by, measures, buckets, top N, having).
+    </p>
 
-<div class="grid">
-
-<!-- ============ 1 Logs · samples · live ============ -->
-<div class="opt">
-  <div class="cap"><b>1</b><span>Logs · rows · live</span></div>
-  <div class="panel">
-    <div class="top">
-      <div class="ib"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
-      <div class="title"><span class="dot"></span>Insights <span class="crumb">/ <b>Logs</b></span></div>
-      <div class="live">Live</div>
-      <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i></div>
-    </div>
-    <div class="body" style="gap:8px">
-      <div class="q">
-        <span class="chip"><i>level</i> in <b style="font-weight:500">error, warn</b></span>
-        <span class="chip neg"><i>service</i> != conciv-widget</span>
-        <span style="color:var(--t3);font-family:var(--mono);font-size:11px">sess</span><span class="caret"></span>
-      </div>
-      <div style="position:relative;margin-top:-6px">
-        <div class="menu" style="left:150px;right:auto;top:2px">
-          <div class="h"><span class="mono">sessionId</span><kbd>412</kbd></div>
-          <div><span class="mono">session.title</span><kbd>412</kbd></div>
-          <div style="color:var(--t3);font-size:10.5px">keys found in data · logs.attributes</div>
+    <div class="grid">
+      <!-- ============ 1 Logs · samples · live ============ -->
+      <div class="opt">
+        <div class="cap"><b>1</b><span>Logs · rows · live</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Logs</b></span>
+            </div>
+            <div class="live">Live</div>
+            <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i></div>
+          </div>
+          <div class="body" style="gap: 8px">
+            <div class="q">
+              <span class="chip"><i>level</i> in <b style="font-weight: 500">error, warn</b></span>
+              <span class="chip neg"><i>service</i> != conciv-widget</span>
+              <span style="color: var(--t3); font-family: var(--mono); font-size: 11px">sess</span
+              ><span class="caret"></span>
+            </div>
+            <div style="position: relative; margin-top: -6px">
+              <div class="menu" style="left: 150px; right: auto; top: 2px">
+                <div class="h"><span class="mono">sessionId</span><kbd>412</kbd></div>
+                <div><span class="mono">session.title</span><kbd>412</kbd></div>
+                <div style="color: var(--t3); font-size: 10.5px">keys found in data · logs.attributes</div>
+              </div>
+            </div>
+            <div class="tb">
+              <div class="mode"><i class="on">Rows</i><i>Grouped</i></div>
+              <div class="ctl">chart <b>count()</b> by <b>level</b></div>
+              <div class="ctl" style="margin-left: auto">sort <b>timestamp ↓</b></div>
+            </div>
+            <div class="card" style="padding: 6px 8px">
+              <svg width="404" height="54" viewBox="0 0 404 54">
+                <g fill="#d98070">
+                  <rect x="4" y="40" width="10" height="10" rx="1" />
+                  <rect x="34" y="44" width="10" height="6" rx="1" />
+                  <rect x="64" y="22" width="10" height="28" rx="1" />
+                  <rect x="124" y="42" width="10" height="8" rx="1" />
+                  <rect x="214" y="30" width="10" height="20" rx="1" />
+                  <rect x="244" y="12" width="10" height="38" rx="1" />
+                  <rect x="334" y="40" width="10" height="10" rx="1" />
+                </g>
+                <g fill="#c9a86a">
+                  <rect x="4" y="30" width="10" height="10" rx="1" />
+                  <rect x="94" y="38" width="10" height="12" rx="1" />
+                  <rect x="154" y="36" width="10" height="14" rx="1" />
+                  <rect x="184" y="42" width="10" height="8" rx="1" />
+                  <rect x="244" y="4" width="10" height="8" rx="1" />
+                  <rect x="274" y="40" width="10" height="10" rx="1" />
+                  <rect x="364" y="36" width="10" height="14" rx="1" />
+                  <rect x="394" y="44" width="10" height="6" rx="1" />
+                </g>
+              </svg>
+              <div class="legend">
+                <span style="--c: #d98070">error 14</span><span style="--c: #c9a86a">warn 22</span>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column">
+              <div class="lg">
+                <span class="ts">14:52:08</span><span class="lv e">err</span
+                ><span class="msg">getUser threw "no session cookie" <em>tanstack · fix login bug</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:52:08</span><span class="lv w">warn</span
+                ><span class="msg">page.click retried: element moved <em>page</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:51:40</span><span class="lv e">err</span
+                ><span class="msg">POST /_server/getUser 500 <em>network</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:49:12</span><span class="lv w">warn</span
+                ><span class="msg">INP 280 ms on button "Save" <em>vitals</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:47:55</span><span class="lv w">warn</span
+                ><span class="msg">transcript sync slow: 1.8 s <em>engine</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:44:03</span><span class="lv e">err</span
+                ><span class="msg">test cart.spec.ts › checkout failed <em>test-runner</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:41:20</span><span class="lv w">warn</span
+                ><span class="msg">rrweb flush over budget: 210 kB <em>recorder</em></span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:39:02</span><span class="lv i">info</span
+                ><span class="msg" style="color: var(--t3)">36 rows · newest first · scroll for more</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="tb">
-        <div class="mode"><i class="on">Rows</i><i>Grouped</i></div>
-        <div class="ctl">chart <b>count()</b> by <b>level</b></div>
-        <div class="ctl" style="margin-left:auto">sort <b>timestamp ↓</b></div>
-      </div>
-      <div class="card" style="padding:6px 8px">
-        <svg width="404" height="54" viewBox="0 0 404 54">
-          <g fill="#d98070">
-            <rect x="4" y="40" width="10" height="10" rx="1"/><rect x="34" y="44" width="10" height="6" rx="1"/><rect x="64" y="22" width="10" height="28" rx="1"/><rect x="124" y="42" width="10" height="8" rx="1"/><rect x="214" y="30" width="10" height="20" rx="1"/><rect x="244" y="12" width="10" height="38" rx="1"/><rect x="334" y="40" width="10" height="10" rx="1"/></g>
-          <g fill="#c9a86a">
-            <rect x="4" y="30" width="10" height="10" rx="1"/><rect x="94" y="38" width="10" height="12" rx="1"/><rect x="154" y="36" width="10" height="14" rx="1"/><rect x="184" y="42" width="10" height="8" rx="1"/><rect x="244" y="4" width="10" height="8" rx="1"/><rect x="274" y="40" width="10" height="10" rx="1"/><rect x="364" y="36" width="10" height="14" rx="1"/><rect x="394" y="44" width="10" height="6" rx="1"/></g>
-        </svg>
-        <div class="legend"><span style="--c:#d98070">error 14</span><span style="--c:#c9a86a">warn 22</span></div>
-      </div>
-      <div style="display:flex;flex-direction:column">
-        <div class="lg"><span class="ts">14:52:08</span><span class="lv e">err</span><span class="msg">getUser threw "no session cookie" <em>tanstack · fix login bug</em></span></div>
-        <div class="lg"><span class="ts">14:52:08</span><span class="lv w">warn</span><span class="msg">page.click retried: element moved <em>page</em></span></div>
-        <div class="lg"><span class="ts">14:51:40</span><span class="lv e">err</span><span class="msg">POST /_server/getUser 500 <em>network</em></span></div>
-        <div class="lg"><span class="ts">14:49:12</span><span class="lv w">warn</span><span class="msg">INP 280 ms on button "Save" <em>vitals</em></span></div>
-        <div class="lg"><span class="ts">14:47:55</span><span class="lv w">warn</span><span class="msg">transcript sync slow: 1.8 s <em>engine</em></span></div>
-        <div class="lg"><span class="ts">14:44:03</span><span class="lv e">err</span><span class="msg">test cart.spec.ts › checkout failed <em>test-runner</em></span></div>
-        <div class="lg"><span class="ts">14:41:20</span><span class="lv w">warn</span><span class="msg">rrweb flush over budget: 210 kB <em>recorder</em></span></div>
-        <div class="lg"><span class="ts">14:39:02</span><span class="lv i">info</span><span class="msg" style="color:var(--t3)">36 rows · newest first · scroll for more</span></div>
-      </div>
-    </div>
-  </div>
-</div>
 
-<!-- ============ 2 Network · grouped · top 5 ============ -->
-<div class="opt">
-  <div class="cap"><b>2</b><span>Network · grouped · top 5 over time</span></div>
-  <div class="panel">
-    <div class="top">
-      <div class="ib"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
-      <div class="title"><span class="dot"></span>Insights <span class="crumb">/ <b>Network</b></span></div>
-      <div class="seg"><i>1h</i><i class="on">24h</i><i>7d</i></div>
-    </div>
-    <div class="body" style="gap:8px">
-      <div class="q">
-        <span class="chip"><i>kind</i> = request</span>
-        <span class="chip"><i>initiator</i> in fetch, xhr</span>
-        <span class="chip"><i>count()</i> &gt; 5</span>
-      </div>
-      <div class="tb">
-        <div class="mode"><i>Rows</i><i class="on">Grouped</i></div>
-        <div class="ctl">group <b>path</b></div>
-        <div class="ctl">chart <b>p95(durationMs)</b></div>
-        <div class="ctl">top <b>5</b></div>
-        <div class="ctl">every <b>1h</b></div>
-      </div>
-      <div class="card" style="padding:8px">
-        <svg width="404" height="118" viewBox="0 0 404 118">
-          <g stroke="#232025"><line x1="0" y1="20" x2="404" y2="20"/><line x1="0" y1="55" x2="404" y2="55"/><line x1="0" y1="90" x2="404" y2="90"/></g>
-          <g font-family="JetBrains Mono" font-size="8.5" fill="#7d787d"><text x="380" y="17">800</text><text x="380" y="52">400</text><text x="388" y="87">0</text></g>
-          <polyline fill="none" stroke="#d98070" stroke-width="1.8" points="0,70 34,66 68,60 102,40 136,28 170,34 204,22 238,30 272,26 306,44 340,38 374,30"/>
-          <polyline fill="none" stroke="#c9857f" stroke-width="1.6" points="0,74 34,72 68,70 102,66 136,64 170,60 204,62 238,58 272,56 306,58 340,54 374,52"/>
-          <polyline fill="none" stroke="#c9a86a" stroke-width="1.6" points="0,82 34,80 68,78 102,80 136,76 170,78 204,74 238,76 272,78 306,72 340,74 374,76"/>
-          <polyline fill="none" stroke="#8fb39a" stroke-width="1.6" points="0,86 34,85 68,86 102,84 136,85 170,84 204,86 238,83 272,84 306,85 340,84 374,85"/>
-          <polyline fill="none" stroke="oklch(.79 .13 188)" stroke-width="1.6" points="0,88 34,87 68,88 102,88 136,87 170,88 204,87 238,88 272,88 306,87 340,88 374,87"/>
-          <g font-family="JetBrains Mono" font-size="8.5" fill="#7d787d"><text x="0" y="112">yesterday 15:00</text><text x="160" y="112">03:00</text><text x="340" y="112">now</text></g>
-        </svg>
-      </div>
-      <table class="gt num">
-        <tr><th>path</th><th class="r">count</th><th class="r">p95</th><th class="r">errors</th></tr>
-        <tr><td class="mono"><span class="sw" style="background:#d98070"></span>/_server/getUser</td><td class="r">214</td><td class="r err">780 ms</td><td class="r err">31</td></tr>
-        <tr><td class="mono"><span class="sw" style="background:#c9857f"></span>/api/users</td><td class="r">380</td><td class="r">410 ms</td><td class="r">0</td></tr>
-        <tr><td class="mono"><span class="sw" style="background:#c9a86a"></span>/api/posts</td><td class="r">96</td><td class="r">220 ms</td><td class="r">2</td></tr>
-        <tr><td class="mono"><span class="sw" style="background:#8fb39a"></span>/_server/listPosts</td><td class="r">152</td><td class="r">92 ms</td><td class="r">0</td></tr>
-        <tr><td class="mono"><span class="sw" style="background:oklch(.79 .13 188)"></span>/api/session</td><td class="r">440</td><td class="r">40 ms</td><td class="r">0</td></tr>
-        <tr><td style="color:var(--t3)">other (18 paths)</td><td class="r" style="color:var(--t3)">2,118</td><td class="r" style="color:var(--t3)">31 ms</td><td class="r" style="color:var(--t3)">0</td></tr>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- ============ 3 Drawer with attribute actions ============ -->
-<div class="opt">
-  <div class="cap"><b>3</b><span>Clicked a row · attributes + actions</span></div>
-  <div class="panel">
-    <div class="top">
-      <div class="ib"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></div>
-      <div class="title"><span class="dot"></span>Insights <span class="crumb">/ <b>Logs</b></span></div>
-      <div class="live">Live</div>
-    </div>
-    <div class="body" style="gap:0;opacity:.55">
-      <div class="lg"><span class="ts">14:52:08</span><span class="lv e">err</span><span class="msg">getUser threw "no session cookie"</span></div>
-      <div class="lg"><span class="ts">14:52:08</span><span class="lv w">warn</span><span class="msg">page.click retried: element moved</span></div>
-      <div class="lg sel"><span class="ts">14:51:40</span><span class="lv e">err</span><span class="msg">POST /_server/getUser 500</span></div>
-      <div class="lg"><span class="ts">14:49:12</span><span class="lv w">warn</span><span class="msg">INP 280 ms on button "Save"</span></div>
-    </div>
-    <div class="drawer" style="position:relative">
-      <div class="handle"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span style="display:flex;gap:8px;align-items:center"><span class="lv e">err</span><span class="mono" style="color:var(--hi)">POST /_server/getUser</span><span class="pill err">500</span></span>
-        <span class="ib">✕</span>
-      </div>
-      <div class="attrs">
-        <div class="at"><span>timestamp</span><span class="v">14:51:40.212</span><span></span></div>
-        <div class="at"><span>kind</span><span class="v">request</span><span></span></div>
-        <div class="at hov"><span>path</span><span class="v">/_server/getUser</span><span class="acts"><i>＋ filter</i><i>− exclude</i><i>⋯</i></span></div>
-        <div class="menu" style="top:104px">
-          <div class="h">Filter to this value <kbd>＋</kbd></div>
-          <div>Exclude this value <kbd>−</kbd></div>
-          <div>Group by path</div>
-          <div>Add as column</div>
-          <div>Copy value</div>
+      <!-- ============ 2 Network · grouped · top 5 ============ -->
+      <div class="opt">
+        <div class="cap"><b>2</b><span>Network · grouped · top 5 over time</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Network</b></span>
+            </div>
+            <div class="seg"><i>1h</i><i class="on">24h</i><i>7d</i></div>
+          </div>
+          <div class="body" style="gap: 8px">
+            <div class="q">
+              <span class="chip"><i>kind</i> = request</span>
+              <span class="chip"><i>initiator</i> in fetch, xhr</span>
+              <span class="chip"><i>count()</i> &gt; 5</span>
+            </div>
+            <div class="tb">
+              <div class="mode"><i>Rows</i><i class="on">Grouped</i></div>
+              <div class="ctl">group <b>path</b></div>
+              <div class="ctl">chart <b>p95(durationMs)</b></div>
+              <div class="ctl">top <b>5</b></div>
+              <div class="ctl">every <b>1h</b></div>
+            </div>
+            <div class="card" style="padding: 8px">
+              <svg width="404" height="118" viewBox="0 0 404 118">
+                <g stroke="#232025">
+                  <line x1="0" y1="20" x2="404" y2="20" />
+                  <line x1="0" y1="55" x2="404" y2="55" />
+                  <line x1="0" y1="90" x2="404" y2="90" />
+                </g>
+                <g font-family="JetBrains Mono" font-size="8.5" fill="#7d787d">
+                  <text x="380" y="17">800</text>
+                  <text x="380" y="52">400</text>
+                  <text x="388" y="87">0</text>
+                </g>
+                <polyline
+                  fill="none"
+                  stroke="#d98070"
+                  stroke-width="1.8"
+                  points="0,70 34,66 68,60 102,40 136,28 170,34 204,22 238,30 272,26 306,44 340,38 374,30"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#c9857f"
+                  stroke-width="1.6"
+                  points="0,74 34,72 68,70 102,66 136,64 170,60 204,62 238,58 272,56 306,58 340,54 374,52"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#c9a86a"
+                  stroke-width="1.6"
+                  points="0,82 34,80 68,78 102,80 136,76 170,78 204,74 238,76 272,78 306,72 340,74 374,76"
+                />
+                <polyline
+                  fill="none"
+                  stroke="#8fb39a"
+                  stroke-width="1.6"
+                  points="0,86 34,85 68,86 102,84 136,85 170,84 204,86 238,83 272,84 306,85 340,84 374,85"
+                />
+                <polyline
+                  fill="none"
+                  stroke="oklch(.79 .13 188)"
+                  stroke-width="1.6"
+                  points="0,88 34,87 68,88 102,88 136,87 170,88 204,87 238,88 272,88 306,87 340,88 374,87"
+                />
+                <g font-family="JetBrains Mono" font-size="8.5" fill="#7d787d">
+                  <text x="0" y="112">yesterday 15:00</text>
+                  <text x="160" y="112">03:00</text>
+                  <text x="340" y="112">now</text>
+                </g>
+              </svg>
+            </div>
+            <table class="gt num">
+              <tr>
+                <th>path</th>
+                <th class="r">count</th>
+                <th class="r">p95</th>
+                <th class="r">errors</th>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: #d98070"></span>/_server/getUser</td>
+                <td class="r">214</td>
+                <td class="r err">780 ms</td>
+                <td class="r err">31</td>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: #c9857f"></span>/api/users</td>
+                <td class="r">380</td>
+                <td class="r">410 ms</td>
+                <td class="r">0</td>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: #c9a86a"></span>/api/posts</td>
+                <td class="r">96</td>
+                <td class="r">220 ms</td>
+                <td class="r">2</td>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: #8fb39a"></span>/_server/listPosts</td>
+                <td class="r">152</td>
+                <td class="r">92 ms</td>
+                <td class="r">0</td>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: oklch(0.79 0.13 188)"></span>/api/session</td>
+                <td class="r">440</td>
+                <td class="r">40 ms</td>
+                <td class="r">0</td>
+              </tr>
+              <tr>
+                <td style="color: var(--t3)">other (18 paths)</td>
+                <td class="r" style="color: var(--t3)">2,118</td>
+                <td class="r" style="color: var(--t3)">31 ms</td>
+                <td class="r" style="color: var(--t3)">0</td>
+              </tr>
+            </table>
+          </div>
         </div>
-        <div class="at"><span>status</span><span class="v err">500</span><span></span></div>
-        <div class="at"><span>durationMs</span><span class="v">410</span><span></span></div>
-        <div class="at"><span>initiator</span><span class="v">fetch</span><span></span></div>
-        <div class="at"><span>sessionId</span><span class="v">fix login bug</span><span></span></div>
-        <div class="at"><span>toolCallId</span><span class="v" style="color:var(--agent)">page.click("Sign in")</span><span></span></div>
-        <div class="at"><span>traceId</span><span class="v">4bf9…a1c2 · 212 spans</span><span></span></div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <span class="btn pri">Go to ↗</span>
-        <span class="btn sec">Open trace</span>
-        <span class="btn sec">Copy as JSON</span>
+
+      <!-- ============ 3 Drawer with attribute actions ============ -->
+      <div class="opt">
+        <div class="cap"><b>3</b><span>Clicked a row · attributes + actions</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Logs</b></span>
+            </div>
+            <div class="live">Live</div>
+          </div>
+          <div class="body" style="gap: 0; opacity: 0.55">
+            <div class="lg">
+              <span class="ts">14:52:08</span><span class="lv e">err</span
+              ><span class="msg">getUser threw "no session cookie"</span>
+            </div>
+            <div class="lg">
+              <span class="ts">14:52:08</span><span class="lv w">warn</span
+              ><span class="msg">page.click retried: element moved</span>
+            </div>
+            <div class="lg sel">
+              <span class="ts">14:51:40</span><span class="lv e">err</span
+              ><span class="msg">POST /_server/getUser 500</span>
+            </div>
+            <div class="lg">
+              <span class="ts">14:49:12</span><span class="lv w">warn</span
+              ><span class="msg">INP 280 ms on button "Save"</span>
+            </div>
+          </div>
+          <div class="drawer" style="position: relative">
+            <div class="handle"></div>
+            <div style="display: flex; justify-content: space-between; align-items: center">
+              <span style="display: flex; gap: 8px; align-items: center"
+                ><span class="lv e">err</span><span class="mono" style="color: var(--hi)">POST /_server/getUser</span
+                ><span class="pill err">500</span></span
+              >
+              <span class="ib">✕</span>
+            </div>
+            <div class="attrs">
+              <div class="at"><span>timestamp</span><span class="v">14:51:40.212</span><span></span></div>
+              <div class="at"><span>kind</span><span class="v">request</span><span></span></div>
+              <div class="at hov">
+                <span>path</span><span class="v">/_server/getUser</span
+                ><span class="acts"><i>＋ filter</i><i>− exclude</i><i>⋯</i></span>
+              </div>
+              <div class="menu" style="top: 104px">
+                <div class="h">Filter to this value <kbd>＋</kbd></div>
+                <div>Exclude this value <kbd>−</kbd></div>
+                <div>Group by path</div>
+                <div>Add as column</div>
+                <div>Copy value</div>
+              </div>
+              <div class="at"><span>status</span><span class="v err">500</span><span></span></div>
+              <div class="at"><span>durationMs</span><span class="v">410</span><span></span></div>
+              <div class="at"><span>initiator</span><span class="v">fetch</span><span></span></div>
+              <div class="at"><span>sessionId</span><span class="v">fix login bug</span><span></span></div>
+              <div class="at">
+                <span>toolCallId</span><span class="v" style="color: var(--agent)">page.click("Sign in")</span
+                ><span></span>
+              </div>
+              <div class="at"><span>traceId</span><span class="v">4bf9…a1c2 · 212 spans</span><span></span></div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <span class="btn pri">Go to ↗</span>
+              <span class="btn sec">Open trace</span>
+              <span class="btn sec">Copy as JSON</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-</div>
-
-</div>
-</body>
+  </body>
 </html>
