@@ -13,6 +13,7 @@ export const pluginWindowModules = [
   '@conciv/client',
   '@conciv/frontend-plugin-api/page',
   '@conciv/frontend-plugin-api/grab',
+  '@conciv/ui-kit-system/agent',
 ] as const
 
 export type PluginModule = (typeof pluginSharedModules)[number] | (typeof pluginWindowModules)[number]

@@ -1,6 +1,7 @@
 import {For, onCleanup, Show, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {usePlugin} from '@conciv/frontend-plugin-api'
+import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
 import {sceneToScreen} from './coords.js'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
@@ -100,6 +101,10 @@ export function PinsLayer(): JSX.Element {
                 return sceneToScreen(view(), scene.x, scene.y)
               }
               onCleanup(() => model.registerPin(pin.cid, undefined))
+              const pinButton = useAgent({
+                agent: buttonAgent,
+                props: {type: 'button', action: (event) => event.detail === 0 && model.toggleThread(pin.cid)},
+              })
               return (
                 <div
                   class="left-0 top-0 absolute"
@@ -107,7 +112,7 @@ export function PinsLayer(): JSX.Element {
                 >
                   <ui.Tooltip value={label()}>
                     <button
-                      type="button"
+                      {...pinButton.api().getRootProps()}
                       ref={(button) => model.registerPin(pin.cid, button)}
                       aria-label={label()}
                       class={tag() ? PIN_TAGGED : PIN}
@@ -115,7 +120,6 @@ export function PinsLayer(): JSX.Element {
                       onPointerMove={(event) => drag.follow(view(), pin, event)}
                       onPointerUp={(event) => drag.drop(pin, comment(), event)}
                       onPointerCancel={(event) => drag.abandon(pin, event)}
-                      onClick={(event) => event.detail === 0 && model.toggleThread(pin.cid)}
                       onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
                     >
                       <span class={`${PIN_MARK}  ${STATUS_FILL[status()]}`}>

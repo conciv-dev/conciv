@@ -4610,6 +4610,9 @@ importers:
       '@conciv/plugin-page':
         specifier: workspace:*
         version: link:../page
+      '@conciv/ui-kit-system':
+        specifier: workspace:^
+        version: link:../../ui-kit-system
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../../unplugin
