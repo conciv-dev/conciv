@@ -39,10 +39,10 @@ export type ObservedChange = z.infer<typeof ObservedChangeSchema>
 const history = z.literal('history')
 
 const AgentHistoryRequestSchema = z.discriminatedUnion('op', [
-  z.strictObject({type: history, op: z.literal('entries')}),
-  z.strictObject({type: history, op: z.literal('seek'), to: z.int().min(0)}),
-  z.strictObject({type: history, op: z.literal('undoSource'), source: z.string()}),
-  z.strictObject({type: history, op: z.literal('clear')}),
+  z.strictObject({type: history, op: z.literal('entries'), callId: z.string()}),
+  z.strictObject({type: history, op: z.literal('seek'), to: z.int().min(0), callId: z.string()}),
+  z.strictObject({type: history, op: z.literal('undoSource'), source: z.string(), callId: z.string()}),
+  z.strictObject({type: history, op: z.literal('clear'), callId: z.string()}),
 ])
 
 export const AgentRequestSchema = z.discriminatedUnion('type', [
