@@ -224,18 +224,11 @@ type BuildFrame = {
   nodeKey: string
   indices: number[]
   children: GroupNode[]
-  nextChildIndex: number
   claimed: Set<string>
 }
 
 function makeFrame(key: GroupKey, nodeKey: string): BuildFrame {
-  return {key, nodeKey, indices: [], children: [], nextChildIndex: 0, claimed: new Set()}
-}
-
-function makeChildNodeKey(parent: BuildFrame): string {
-  const index = parent.nextChildIndex
-  parent.nextChildIndex = index + 1
-  return parent.nodeKey === '' ? String(index) : `${parent.nodeKey}.${index}`
+  return {key, nodeKey, indices: [], children: [], claimed: new Set()}
 }
 
 function claimIdKey(frame: BuildFrame, id: string | undefined): string | undefined {
@@ -269,12 +262,11 @@ function commonDepth(stack: ReadonlyArray<BuildFrame>, path: GroupPath): number 
   return common
 }
 
-function openPath(stack: BuildFrame[], path: GroupPath): void {
+function openPath(stack: BuildFrame[], path: GroupPath, firstIndex: number): void {
   while (stack.length - 1 < path.length) {
-    const parent = stack.at(-1)
     const key = path[stack.length - 1]
-    if (!parent || key === undefined) return
-    stack.push(makeFrame(key, makeChildNodeKey(parent)))
+    if (key === undefined) return
+    stack.push(makeFrame(key, `${key}:${firstIndex}`))
   }
 }
 
@@ -288,10 +280,10 @@ export function buildGroupTree(
     if (path === null || path === undefined) return
     const common = commonDepth(stack, path)
     while (stack.length - 1 > common) closeTop(stack, partIds)
-    openPath(stack, path)
+    openPath(stack, path, index)
     const top = stack.at(-1)
     if (!top) return
-    top.children.push({type: 'part', index, nodeKey: makeChildNodeKey(top), idKey: claimIdKey(top, partIds?.[index])})
+    top.children.push({type: 'part', index, nodeKey: String(index), idKey: claimIdKey(top, partIds?.[index])})
     for (const frame of stack.slice(1)) frame.indices.push(index)
   })
   while (stack.length > 1) closeTop(stack, partIds)
@@ -349,14 +341,31 @@ export function stickyGrouper(grouper: Grouper): Grouper {
 
 export function shareGroupNodes(previous: readonly GroupNode[], next: readonly GroupNode[]): readonly GroupNode[] {
   const byIdentity = keyBy(previous, groupNodeIdentity)
-  const shared = next.map((node) => sharedNode(byIdentity[groupNodeIdentity(node)], node))
+  const shared = keepGroupKeys(previous, next).map((node) => sharedNode(byIdentity[groupNodeIdentity(node)], node))
   return shared.length === previous.length && shared.every((node, index) => node === previous[index])
     ? previous
     : shared
 }
 
+function keepGroupKeys(previous: readonly GroupNode[], next: readonly GroupNode[]): readonly GroupNode[] {
+  const claimed = new Set<string>()
+  return next.map((node) => {
+    if (node.type !== 'group') return node
+    const kept = previous.find(
+      (before) =>
+        before.type === 'group' &&
+        before.key === node.key &&
+        !claimed.has(before.nodeKey) &&
+        before.indices.some((index) => node.indices.includes(index)),
+    )
+    if (!kept) return node
+    claimed.add(kept.nodeKey)
+    return kept.nodeKey === node.nodeKey ? node : {...node, nodeKey: kept.nodeKey}
+  })
+}
+
 function sharedNode(previous: GroupNode | undefined, next: GroupNode): GroupNode {
-  if (previous === undefined || previous.idKey !== next.idKey) return next
+  if (previous === undefined) return next
   if (previous.type === 'group' && next.type === 'group' && previous.key === next.key)
     return sharedGroup(previous, next)
   return isEqual(previous, next) ? previous : next
@@ -364,7 +373,9 @@ function sharedNode(previous: GroupNode | undefined, next: GroupNode): GroupNode
 
 function sharedGroup(previous: GroupNodeGroup, next: GroupNodeGroup): GroupNodeGroup {
   const children = shareGroupNodes(previous.children, next.children)
-  return children === previous.children && isEqual(previous.indices, next.indices) ? previous : {...next, children}
+  const same =
+    children === previous.children && previous.idKey === next.idKey && isEqual(previous.indices, next.indices)
+  return same ? previous : {...next, children}
 }
 
 export function groupNodeIdentity(node: GroupNode): string {
