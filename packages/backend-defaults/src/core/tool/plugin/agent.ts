@@ -12,8 +12,7 @@ import {
   type ObservedChange,
 } from '@conciv/protocol/ui-agent'
 import type {SessionId} from '@conciv/types/chat-types'
-import {groupBy} from 'es-toolkit'
-import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Queue, Ref, Schema, Stream} from 'effect'
+import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema, Stream} from 'effect'
 
 const NO_WIDGET = 'No conciv widget shows this session. Open the widget on this session, then call again.'
 
@@ -24,10 +23,6 @@ const WIDGET_SILENT = 'The conciv widget showing this session did not answer.'
 const ASK_TIMEOUT = Duration.minutes(5)
 
 const REPLY_TIMEOUT = Duration.seconds(30)
-
-const BURST = Duration.millis(100)
-
-const BURST_SIZE = 64
 
 const RECENT_CALLS = 64
 
@@ -91,7 +86,7 @@ export const Plugin = {
   effect: Effect.fn('AgentTools.Plugin')(function* (ctx: Context) {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const acts = yield* Ref.make<readonly ActCall[]>([])
-    const changes = yield* Queue.unbounded<HeardChange>()
+    const heard = yield* Ref.make<readonly HeardChange[]>([])
 
     const findCall = (requestId: string) =>
       Ref.get(calls).pipe(Effect.map((pending) => pending.find((call) => call.requestId === requestId)))
@@ -147,7 +142,7 @@ export const Plugin = {
             if (Option.isNone(sessionId)) return
             const own = (yield* Ref.get(acts)).some((act) => act.callId === callId && act.sessionId === sessionId.value)
             if (own) return
-            yield* Queue.offer(changes, {sessionId: sessionId.value, change})
+            yield* Ref.update(heard, (changes) => [...changes, {sessionId: sessionId.value, change}])
           }),
       })
       .pipe(Effect.orDie)
@@ -280,22 +275,15 @@ export const Plugin = {
       Effect.forkScoped({startImmediately: true}),
     )
 
-    yield* Stream.fromQueue(changes).pipe(
-      Stream.groupedWithin(BURST_SIZE, BURST),
-      Stream.runForEach((burst) =>
-        Effect.forEach(
-          Object.entries(groupBy(burst, (heard) => heard.sessionId)),
-          ([, heard]) => {
-            const [first] = heard
-            if (first === undefined) return Effect.void
-            return ctx.session
-              .synthetic({sessionID: first.sessionId, text: describeChanges(heard), delivery: 'queue', resume: false})
-              .pipe(Effect.catchCause((cause) => Effect.logWarning('[agent] a widget change was not told', cause)))
-          },
-          {discard: true},
-        ),
+    yield* ctx.session.hook('context', (event) =>
+      Ref.modify(heard, (changes) => [
+        changes.filter((entry) => entry.sessionId === event.sessionId),
+        changes.filter((entry) => entry.sessionId !== event.sessionId),
+      ]).pipe(
+        Effect.map((taken) => {
+          if (taken.length > 0) event.messages.push({role: 'user', content: describeChanges(taken)})
+        }),
       ),
-      Effect.forkScoped({startImmediately: true}),
     )
   }),
 }

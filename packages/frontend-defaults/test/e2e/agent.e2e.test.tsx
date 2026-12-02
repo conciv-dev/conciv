@@ -1,7 +1,7 @@
 import {describe, expect} from 'vitest'
 import {userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
-import {test} from '@conciv/backend-test-utils'
+import {test, TestLLM} from '@conciv/backend-test-utils'
 import {Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
@@ -57,10 +57,6 @@ describe('an agent drives the widget through the engine', () => {
     )
 
     const ownModel = screen.getAllByRole('button', {name: /^Model: /}).at(-1)
-    const told = await engine.event('session.inbox.enqueued', {
-      data: {sessionID: engine.session.id, item: {type: 'synthetic'}},
-    })
-
     const acted = await engine.session.tool('agent_act').call({
       steps: [
         {ref: 'Model: Opus 5.5', action: 'press'},
@@ -90,17 +86,15 @@ describe('an agent drives the widget through the engine', () => {
     await userEvent.click(
       within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
     )
-    const {data} = await told.arrived
-
-    expect(data).toEqual(
-      expect.objectContaining({
-        item: expect.objectContaining({
-          delivery: 'queue',
-          payload: expect.objectContaining({text: expect.stringContaining('You set Model to')}),
-        }),
-      }),
-    )
-    expect(JSON.stringify(data)).not.toContain('Agent set')
+    expect(await screen.findByRole('button', {name: 'Model: Opus 5.5'})).toBe(ownModel)
     expect(await engine.requests()).toEqual([])
+
+    await engine.reply(TestLLM.text('Noted'))
+    await engine.session.send('What did I change?')
+    const requests = await engine.requests()
+
+    expect(requests).toHaveLength(1)
+    expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
   })
 })
