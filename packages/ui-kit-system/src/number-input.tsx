@@ -1,11 +1,12 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {useLocaleContext} from '@ark-ui/solid/locale'
 import {NumberInput as Ark} from '@ark-ui/solid/number-input'
 import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
-import {defineAgent, useAgent} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine} from './agent/use-machine.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -35,19 +36,6 @@ type NumberInputProps = {
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 
-const agent = defineAgent({
-  name: 'number-input',
-  anatomy: numberInput.anatomy,
-  machine: numberInput.machine,
-  connect: numberInput.connect,
-  actions: ['setValue', 'increment', 'decrement'],
-  commits: ['value'],
-  commit: 'onValueCommit',
-  props: numberInput.props,
-  state: (api: numberInput.Api) => ({value: Number.isNaN(api.valueAsNumber) ? null : api.valueAsNumber}),
-  fieldIds: (ids) => ({label: ids.label, input: ids.control}),
-})
-
 const PAGE_KEYS: Partial<Record<string, number>> = {PageUp: 1, PageDown: -1}
 
 const clampStep = (options: {value: number; min: number | undefined; max: number | undefined}): number =>
@@ -76,8 +64,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   const readOnly = () => local.readOnly ?? field?.().readOnly
   const steppable = () => !disabled() && !readOnly()
   const largeStep = () => (local.step ?? 1) * 10
-  const numberInputAgent = useAgent({
-    agent,
+  const service = useMachine({
+    machine: numberInput,
     props: {
       get value() {
         return local.value === undefined ? '' : String(local.value)
@@ -115,9 +103,11 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       formatOptions: {useGrouping: false, maximumFractionDigits: 6},
       translations: {valueText: (value) => (local.unit ? `${value} ${local.unit}` : value)},
     },
+    agent: {actions: ['setValue', 'increment', 'decrement']},
   })
+  const numberInputApi = createMemo(() => numberInput.connect(service, normalizeProps))
   return (
-    <Ark.RootProvider value={numberInputAgent.api} class={`${ROOT}  ${local.class ?? 'w-36'}`}>
+    <Ark.RootProvider value={numberInputApi} class={`${ROOT}  ${local.class ?? 'w-36'}`}>
       <Ark.Control class={CONTROL}>
         <Ark.Context>
           {(api) => (

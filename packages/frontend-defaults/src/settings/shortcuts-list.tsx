@@ -1,4 +1,5 @@
-import {For, Show, useContext, type JSX} from 'solid-js'
+import {createMemo, For, Show, useContext, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {createStore} from 'solid-js/store'
 import type {AnyFieldApi} from '@tanstack/solid-form'
 import {createHotkeyRecorder, formatForDisplay, normalizeHotkey} from '@tanstack/solid-hotkeys'
@@ -6,7 +7,7 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {usePreferences} from '../app/context.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
@@ -60,18 +61,20 @@ function readOverrides(field: AnyFieldApi): Preferences['commandShortcuts'] {
 }
 
 function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
-  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onClear()}})
+  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onClear()}})
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
-    <button {...buttonMachine.api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
+    <button {...api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
       <X class="size-3" aria-hidden="true" />
     </button>
   )
 }
 
 function SaveButton(props: {onSave: () => void}): JSX.Element {
-  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onSave()}})
+  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onSave()}})
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
-    <button {...buttonMachine.api().getRootProps()} class={WARN_ACTION}>
+    <button {...api().getRootProps()} class={WARN_ACTION}>
       Save
     </button>
   )
@@ -115,8 +118,8 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     setState('draft', null)
     name?.focus()
   }
-  const nameButton = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       type: 'button',
       get disabled() {
@@ -125,6 +128,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
       action: () => (recording() ? cancel() : recorder.startRecording()),
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   const onKeyDown = (event: KeyboardEvent) => {
     if (!recording() || event.key !== 'Escape') return
     event.stopPropagation()
@@ -134,7 +138,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
     <>
       <div class={ROW} data-recording={recording() ? '' : undefined} onKeyDown={onKeyDown}>
         <button
-          {...nameButton.api().getRootProps()}
+          {...api().getRootProps()}
           ref={(element) => {
             name = element
           }}

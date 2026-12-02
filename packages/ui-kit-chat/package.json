@@ -80,6 +80,7 @@
     "@solid-primitives/timer": "catalog:",
     "@tanstack/pacer": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
+    "@zag-js/solid": "1.47.0",
     "class-variance-authority": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",

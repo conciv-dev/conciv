@@ -1,23 +1,14 @@
-import type {JSX} from 'solid-js'
+import {createMemo, type JSX} from 'solid-js'
 import {HoverCard as Ark} from '@ark-ui/solid/hover-card'
 import * as hoverCard from '@zag-js/hover-card'
-import {defineAgent, useAgent} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const CONTENT =
   'hidden data-[state=open]:block data-[state=open]:anim-combo z-[2147483647] w-60 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-[0.75rem] font-chat focus-visible:outline-none'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
-
-const agent = defineAgent({
-  name: 'hover-card',
-  machine: hoverCard.machine,
-  connect: hoverCard.connect,
-  anatomy: hoverCard.anatomy,
-  actions: ['setOpen'],
-  defaults: {open: false},
-  props: hoverCard.props,
-})
 
 export function HoverCard(props: {
   trigger: JSX.Element
@@ -29,8 +20,8 @@ export function HoverCard(props: {
   class?: string
   label?: string
 }): JSX.Element {
-  const hoverCardAgent = useAgent({
-    agent,
+  const service = useMachine({
+    machine: hoverCard,
     props: {
       get openDelay() {
         return props.openDelay ?? 0
@@ -42,9 +33,11 @@ export function HoverCard(props: {
         return {strategy: 'fixed', placement: 'bottom-start', gutter: props.sideOffset ?? 6}
       },
     },
+    agent: {actions: ['setOpen']},
   })
+  const api = createMemo(() => hoverCard.connect(service, normalizeProps))
   return (
-    <Ark.RootProvider value={hoverCardAgent.api}>
+    <Ark.RootProvider value={api}>
       <Trigger class={props.triggerClass} aria-label={props.label}>
         {props.trigger}
       </Trigger>

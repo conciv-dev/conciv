@@ -1,10 +1,11 @@
-import {createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
-import {useAgent} from './agent/define-agent.js'
-import {buttonAgent} from './machines/button/button.agent.js'
+import {useMachine} from './agent/use-machine.js'
+import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
@@ -69,8 +70,8 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   ])
   const generated = `button:${createUniqueId()}`
   const rootId = () => local.id ?? generated
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return rootId()
@@ -93,6 +94,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       },
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   onMount(() => {
     const shared = local.shared
     const value = rootId()
@@ -108,7 +110,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       value={rootId()}
       type="button"
       class={iconButtonClass(local.variant, local.class)}
-      {...buttonMachine.api().getRootProps()}
+      {...api().getRootProps()}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
@@ -135,8 +137,8 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
   ])
   const generated = `button:${createUniqueId()}`
   const rootId = () => local.id ?? generated
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return rootId()
@@ -159,6 +161,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       },
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
     <Tooltip.Root
       ids={{trigger: rootId()}}
@@ -169,7 +172,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       <Tooltip.Trigger
         type="button"
         class={iconButtonClass(local.variant, local.class)}
-        {...buttonMachine.api().getRootProps()}
+        {...api().getRootProps()}
         {...rest}
         aria-label={local.tooltip}
       />

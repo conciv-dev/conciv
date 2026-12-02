@@ -10,12 +10,13 @@ import {
   type ParentProps,
   type ValidComponent,
 } from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {createStore} from 'solid-js/store'
 import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
 import {Dynamic} from 'solid-js/web'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import type {WebStorage} from '@conciv/storage-history'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
@@ -487,8 +488,8 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const [local, rest] = splitProps(props, ['disabled', 'id', 'type', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return local.id
@@ -508,7 +509,8 @@ function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
       action: (event) => runClick({handler: local.onClick, event}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 function Cancel(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
@@ -525,8 +527,8 @@ function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
   const handlers = useComposerHandlers()
   const cancel = () => (handlers.onCancel ? handlers.onCancel() : composer.cancel())
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -543,7 +545,8 @@ function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
       action: (event) => runClick({handler: machine.onClick, event, fallback: cancel}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} aria-label="Stop" {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} aria-label="Stop" {...rest} />
 }
 
 type AddAttachmentProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {multiple?: boolean; accept?: string}
@@ -564,8 +567,8 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
   const context = useComposerContext()
   const [local, machine, rest] = splitProps(props, ['multiple', 'accept', 'disabled'], ['id', 'type', 'onClick'])
   let input: HTMLInputElement | undefined
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -582,6 +585,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => input?.click()}),
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
@@ -600,7 +604,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
         accept={attachmentAccept(local.accept, context.attachmentAdapter())}
         onChange={(event) => void onPick(event)}
       />
-      <button {...buttonMachine.api().getRootProps()} aria-label="Add attachment" {...rest} />
+      <button {...api().getRootProps()} aria-label="Add attachment" {...rest} />
     </>
   )
 }
@@ -679,8 +683,8 @@ function QuoteDismiss(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
 function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const context = useComposerContext()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -697,7 +701,8 @@ function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>):
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => context.setQuote(null)}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} aria-label="Dismiss quote" {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} aria-label="Dismiss quote" {...rest} />
 }
 
 const Dictate = createActionButton('Dictate', () => {

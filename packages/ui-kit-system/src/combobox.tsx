@@ -1,4 +1,4 @@
-import {splitProps} from 'solid-js'
+import {createMemo, splitProps} from 'solid-js'
 import {
   Combobox as Ark,
   type CollectionItem,
@@ -7,20 +7,9 @@ import {
   type ComboboxValueChangeDetails,
 } from '@ark-ui/solid/combobox'
 import * as combobox from '@zag-js/combobox'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-
-const agent = defineAgent({
-  name: 'combobox',
-  anatomy: combobox.anatomy,
-  machine: combobox.machine,
-  connect: combobox.connect,
-  actions: ['setOpen', 'setValue', 'clearValue', 'setInputValue'],
-  closed: true,
-  defaults: {open: false},
-  props: combobox.props,
-  fieldIds: (ids) => ({label: ids.label, input: ids.control}),
-})
 
 type RootProps<Item extends CollectionItem> = ComboboxRootComponentProps<
   Item,
@@ -32,8 +21,16 @@ type RootProps<Item extends CollectionItem> = ComboboxRootComponentProps<
 
 function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, combobox.props)
-  const comboboxAgent = useAgent({agent, props: machine})
-  return <Ark.RootProvider value={comboboxAgent.api} {...rest} />
+  const service = useMachine({
+    machine: combobox,
+    props: machine,
+    agent: {
+      actions: ['setOpen', 'setValue', 'clearValue', 'setInputValue'],
+      closed: true,
+    },
+  })
+  const api = createMemo(() => combobox.connect(service, normalizeProps))
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 export const Combobox = {

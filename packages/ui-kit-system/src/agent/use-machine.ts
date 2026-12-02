@@ -7,14 +7,14 @@ import {
   onCleanup,
   splitProps,
   untrack,
-  type Accessor,
 } from 'solid-js'
-import {mergeProps, normalizeProps, useMachine} from '@zag-js/solid'
+import {mergeProps, normalizeProps, useMachine as useZagMachine} from '@zag-js/solid'
+import type {AnatomyPart} from '@zag-js/anatomy'
 import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {useFieldContext} from '@ark-ui/solid/field'
+import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {useLocaleContext} from '@ark-ui/solid/locale'
-import {log} from 'evlog'
 import {isHTMLElement} from '../realm.js'
 import {useAgentContext} from './agent-context.js'
 import {
@@ -26,7 +26,7 @@ import {
   type HeldEvent,
 } from './held-machine.js'
 import {resolveSource, type ChangeSource} from './modality.js'
-import type {AgentDefinition, AgentInstance, Part} from './registry-machine.js'
+import type {AgentInstance, Part} from './registry-machine.js'
 
 type MethodName<Api> = {
   [Key in keyof Api]: Api[Key] extends (...args: never[]) => unknown ? Key : never
@@ -54,8 +54,6 @@ type AgentProps<Props> = {
   readonly getRootNode?: unknown
 }
 
-type FieldIds = {label: string | undefined; control: string | undefined}
-
 type FieldFlag = 'disabled' | 'readOnly' | 'invalid' | 'required'
 
 type PartIds = {id?: string | undefined; 'data-part'?: string | undefined}
@@ -69,18 +67,25 @@ type AgentApi = {
   getTextareaProps?: PartProps
 }
 
-type Agent<Schema extends MachineSchema, Api extends object> = AgentDefinition<Api, Partial<Schema['props']>> & {
-  name: string
-  anatomy: {build: () => Record<string, {selector: string}>}
-  machine: Machine<Schema>
-  connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
-  actions: readonly MethodName<Api>[]
-  props: readonly PropKey<Schema>[]
-  commit?: Extract<PropKey<Schema>, CallbackName>
-  defaults?: {readonly [Key in PropKey<Schema>]?: Schema['props'][Key]}
-  state?: (api: Api) => Record<string, unknown>
-  fieldIds?: (ids: FieldIds) => Record<string, string | undefined>
+type AgentPackage<Schema extends MachineSchema, Api extends object> = {
+  readonly machine: Machine<Schema>
+  readonly connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
+  readonly anatomy: {build: () => Record<string, AnatomyPart>}
+  readonly props: readonly PropKey<Schema>[]
 }
+
+type AgentKey<Api> = {
+  readonly actions?: readonly MethodName<Api>[]
+  readonly closed?: boolean
+  readonly items?: (api: Api) => unknown
+  readonly reveals?: boolean
+  readonly shown?: (state: Record<string, unknown>) => boolean
+  readonly secret?: boolean
+}
+
+type FieldWiring =
+  | {readonly from: 'field'; readonly ids: (ids: {label: string; control: string}) => Record<string, string>}
+  | {readonly from: 'fieldset'}
 
 type AgentCall = {readonly callId: string | undefined}
 
@@ -93,6 +98,36 @@ type ZagDetails = {readonly [key: string]: unknown}
 const defaultControlled: readonly string[] = ['open', 'value', 'checked']
 
 const fieldFlags: readonly FieldFlag[] = ['disabled', 'readOnly', 'invalid', 'required']
+
+const fieldsetFlags: readonly ('disabled' | 'invalid')[] = ['disabled', 'invalid']
+
+const labelAndInput: FieldWiring = {from: 'field', ids: (ids) => ({label: ids.label, input: ids.control})}
+
+const labelAndHiddenInput: FieldWiring = {from: 'field', ids: (ids) => ({label: ids.label, hiddenInput: ids.control})}
+
+const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
+  checkbox: labelAndHiddenInput,
+  switch: labelAndHiddenInput,
+  'pin-input': labelAndHiddenInput,
+  'tags-input': labelAndHiddenInput,
+  combobox: labelAndInput,
+  'number-input': labelAndInput,
+  'color-picker': labelAndInput,
+  editable: labelAndInput,
+  select: {from: 'field', ids: (ids) => ({label: ids.label, hiddenSelect: ids.control})},
+  'password-input': {from: 'field', ids: (ids) => ({input: ids.control})},
+  input: {from: 'field', ids: (ids) => ({root: ids.control})},
+  'radio-group': {from: 'fieldset'},
+}
+
+const numberState = (api: object): Record<string, unknown> => {
+  const valueAsNumber = new Map(Object.entries(api)).get('valueAsNumber')
+  return typeof valueAsNumber === 'number' ? {value: Number.isNaN(valueAsNumber) ? null : valueAsNumber} : {}
+}
+
+const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<string, unknown>>>> = {
+  'number-input': numberState,
+}
 
 const focusMoves = /^(focus[A-Z]|setInitialFocus$|setFinalFocus$|trapFocus$|restoreFocus|moveFocus)/
 
@@ -127,14 +162,13 @@ function skipFocus<Schema extends MachineSchema>(
   }
 }
 
-function defineAgent<Schema extends MachineSchema, Api extends object>(
-  definition: Agent<Schema, Api>,
-): Agent<Schema, Api> {
-  const implementations = definition.machine.implementations
-  const machine: Machine<Schema> = implementations
-    ? {...definition.machine, implementations: skipFocus(implementations)}
-    : definition.machine
-  return {...definition, machine}
+function readName(anatomy: {build: () => Record<string, AnatomyPart>}) {
+  return Object.values(anatomy.build())[0]?.attrs['data-scope'] ?? ''
+}
+
+function withFocusSkipped<Schema extends MachineSchema>(machine: Machine<Schema>): Machine<Schema> {
+  const implementations = machine.implementations
+  return implementations ? {...machine, implementations: skipFocus(implementations)} : machine
 }
 
 function ownPart(read: PartProps | undefined) {
@@ -173,55 +207,58 @@ function readParts({
   return parts.map(({slot, el}) => readPart(el, slot))
 }
 
-function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
-  agent,
+function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
+  machine: zag,
   props,
+  agent: agentKey,
 }: {
-  agent: Agent<Schema, Api>
+  machine: AgentPackage<Schema, Api>
   props: AgentProps<Schema['props']>
-}): {api: Accessor<Api>; service: Service<Schema>} {
+  agent?: AgentKey<Api>
+}): Service<Schema> {
+  const name = readName(zag.anatomy)
+  const wiring = fieldWiring[name]
+  const machine = withFocusSkipped(zag.machine)
   const locale = useLocaleContext()
   const environment = useEnvironmentContext()
   const field = useFieldContext()
+  const fieldset = useFieldsetContext()
   const context = useAgentContext()
-  const propKey = (name: string) => agent.props.find((key) => key === name)
-  const has = (name: string) => propKey(name) !== undefined
+  const propKey = (prop: string) => zag.props.find((key) => key === prop)
+  const has = (prop: string) => propKey(prop) !== undefined
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
-  const keys = (agent.controlled ?? defaultControlled).flatMap((name) => agent.props.filter((key) => key === name))
-  const machineDefaults = agent.machine.props?.({
+  const keys = defaultControlled.flatMap((key) =>
+    has(key) && has(changeName(key)) ? zag.props.filter((each) => each === key) : [],
+  )
+  const propNames: readonly string[] = zag.props
+  const commitName = propNames.find((prop): prop is CallbackName =>
+    keys.some((key) => prop === `on${capitalize(key)}ChangeEnd` || prop === `on${capitalize(key)}Commit`),
+  )
+  const commits = keys.filter((key) => commitName?.startsWith(`on${capitalize(key)}`))
+  const machineDefaults = machine.props?.({
     props: {},
     scope: createScope({getRootNode: () => environment().getDocument()}),
   })
   const readDefault = (key: string) => {
-    const name = propKey(`default${capitalize(key)}`)
-    return name === undefined ? undefined : props[name]
+    const defaultName = propKey(`default${capitalize(key)}`)
+    return defaultName === undefined ? undefined : props[defaultName]
   }
   const fallback = (key: PropKey<Schema>) => {
-    const name = propKey(`default${capitalize(key)}`)
-    return (name === undefined ? undefined : machineDefaults?.[name]) ?? machineDefaults?.[key] ?? agent.defaults?.[key]
+    const defaultName = propKey(`default${capitalize(key)}`)
+    return (defaultName === undefined ? undefined : machineDefaults?.[defaultName]) ?? machineDefaults?.[key]
   }
-  const initial = (name: string) => {
-    const key = propKey(name)
-    const value = key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
-    if (value === undefined && import.meta.env?.DEV) {
-      log.warn({
-        action: 'agent',
-        message: `${agent.name} has no default for its controlled ${name}, so it starts undefined.`,
-        component: agent.name,
-        key: name,
-      })
-    }
-    return value
+  const initial = (prop: string) => {
+    const key = propKey(prop)
+    return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
-  const commitName: CallbackName | undefined = agent.commit
   const [, machineView] = splitProps(props, [
     'dir',
     'getRootNode',
     'id',
-    ...keys.flatMap((key) => agent.props.filter((name) => name === changeName(key))),
-    ...agent.props.filter((name) => name === commitName),
+    ...keys.flatMap((key) => zag.props.filter((prop) => prop === changeName(key))),
+    ...zag.props.filter((prop) => prop === commitName),
   ])
   const controlledKeys = createMemo(() => keys.filter((key) => props[key] !== undefined))
   const changeCallbacks = createMemo(() => keys.map((key) => ({key, callback: props[changeName(key)]})))
@@ -291,7 +328,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
   function committing(zagDetails: ZagDetails) {
     const {stamp, reason, source} = readCause()
     untrack(commitCallback)?.(zagDetails)
-    for (const key of agent.commits ?? []) {
+    for (const key of commits) {
       if (stamp) {
         zagCommitted.keys.add(key)
       }
@@ -331,15 +368,35 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     )
   }
 
-  const fieldProps = createMemo(() => {
-    const fieldContext = field?.()
-    const ids = fieldContext && agent.fieldIds?.({label: fieldContext.ids.label, control: fieldContext.ids.control})
-    const flags: Partial<Record<FieldFlag, boolean>> = {}
-    for (const flag of fieldContext ? fieldFlags.filter(has) : []) {
-      flags[flag] = fieldContext?.[flag]
+  function fieldsetProps() {
+    const fieldsetContext = fieldset?.()
+    if (!fieldsetContext) {
+      return {}
     }
+    const flags: Partial<Record<FieldFlag, boolean>> = {}
+    for (const flag of fieldsetFlags.filter(has)) {
+      flags[flag] = fieldsetContext[flag]
+    }
+    return {ids: {label: fieldsetContext.ids.legend}, ...flags}
+  }
+
+  function fieldContextProps() {
+    const fieldContext = field?.()
+    if (!fieldContext) {
+      return {}
+    }
+    const flags: Partial<Record<FieldFlag, boolean>> = {}
+    for (const flag of fieldFlags.filter(has)) {
+      flags[flag] = fieldContext[flag]
+    }
+    const ids =
+      wiring?.from === 'field'
+        ? wiring.ids({label: fieldContext.ids.label, control: fieldContext.ids.control})
+        : undefined
     return {...(ids ? {ids} : {}), ...flags}
-  })
+  }
+
+  const fieldProps = createMemo(() => (wiring?.from === 'fieldset' ? fieldsetProps() : fieldContextProps()))
 
   const ownProps = createMemo(() => {
     const values: Partial<Record<PropKey<Schema>, unknown>> = {}
@@ -354,7 +411,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     return {...values, ...handlers, id, dir: locale().dir, getRootNode: environment().getRootNode}
   })
 
-  const service = useMachine(agent.machine, () => mergeProps(fieldProps, machineView, ownProps))
+  const service = useZagMachine(machine, () => mergeProps(fieldProps, machineView, ownProps))
 
   const agentWindow: {open: boolean; callId: string | undefined} = {open: false, callId: undefined}
 
@@ -381,20 +438,25 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
 
   const windowService = stampedService(() => (agentWindow.open ? {callId: agentWindow.callId} : undefined))
 
-  const api = createMemo(() => agent.connect(windowService, normalizeProps))
+  const api = createMemo(() => zag.connect(windowService, normalizeProps))
 
-  const selector = Object.values(agent.anatomy.build())
+  const started = new Map(Object.entries(untrack(api)))
+  if (keys.some((key) => selectHeldValue(untrack(held), key) === undefined)) {
+    setHeld(createHeldState({keys, initial: (key) => selectHeldValue(untrack(held), key) ?? started.get(key) ?? null}))
+  }
+
+  const selector = Object.values(zag.anatomy.build())
     .map((part) => part.selector)
     .join(', ')
 
   const instance: AgentInstance<Api> = {
     id,
-    name: agent.name,
+    name,
     get: () => {
       const current = api()
       const values = new Map(Object.entries(current))
       const state: Record<string, unknown> = {}
-      for (const key of agent.props) {
+      for (const key of zag.props) {
         const value: unknown = service.prop(key)
         if (typeof value !== 'function') {
           state[key] = value
@@ -403,7 +465,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
       for (const key of keys) {
         state[key] = values.get(key)
       }
-      return {...state, ...agent.state?.(current)}
+      return {...state, ...stateReaders[name]?.(current)}
     },
     within: ({callId, run: body}) => {
       agentWindow.open = true
@@ -415,7 +477,7 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
         agentWindow.callId = undefined
       }
     },
-    api: ({callId}) => agent.connect(agentService(callId), normalizeProps),
+    api: ({callId}) => zag.connect(agentService(callId), normalizeProps),
     parts: () => {
       const current = api()
       return readParts({
@@ -438,11 +500,14 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
   }
 
   if (context) {
-    const kept = {instance, unwatch: context.registry.watch({instance, definition: agent})}
+    const kept = {
+      instance,
+      unwatch: context.registry.watch({instance, definition: {...agentKey, controlled: keys, commits}}),
+    }
     onCleanup(() => kept.unwatch())
   }
 
-  return {api, service}
+  return windowService
 }
 
-export {defineAgent, useAgent, type Agent, type ChangeDetails, type MethodName}
+export {useMachine, type ChangeDetails}

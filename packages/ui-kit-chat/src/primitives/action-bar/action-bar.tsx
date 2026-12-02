@@ -1,6 +1,17 @@
-import {createContext, createSignal, onCleanup, Show, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {
+  createMemo,
+  createContext,
+  createSignal,
+  onCleanup,
+  Show,
+  splitProps,
+  useContext,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useThread} from '../../store/chat-context.js'
@@ -208,8 +219,8 @@ function Copy(props: CopyProps): JSX.Element {
 
 function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {copy: () => void}): JSX.Element {
   const [local, machine, rest] = splitProps(props, ['copy'], ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -226,7 +237,8 @@ function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & 
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => local.copy()}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 export const ActionBar = Object.assign(Root, {

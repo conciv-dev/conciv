@@ -5,21 +5,11 @@ import {
   type CollapsibleRootProps,
 } from '@ark-ui/solid/collapsible'
 import * as collapsible from '@zag-js/collapsible'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 
 const CONTENT =
   'grid grid-rows-[1fr] data-[state=open]:anim-collapse-open data-[state=closed]:anim-collapse-closed data-[state=closed]:invisible data-[state=closed]:[transition:visibility_0s_linear_200ms]'
-
-const agent = defineAgent({
-  name: 'collapsible',
-  anatomy: collapsible.anatomy,
-  machine: collapsible.machine,
-  connect: collapsible.connect,
-  actions: ['setOpen'],
-  reveals: true,
-  defaults: {open: false},
-  props: collapsible.props,
-})
 
 type RootProps = Omit<CollapsibleRootProps, 'onOpenChange'> & {
   onOpenChange?: (details: CollapsibleOpenChangeDetails, change: ChangeDetails) => void
@@ -27,7 +17,8 @@ type RootProps = Omit<CollapsibleRootProps, 'onOpenChange'> & {
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [render, machine, rest] = splitProps(props, ['lazyMount', 'unmountOnExit'], collapsible.props)
-  const {api} = useAgent({agent, props: machine})
+  const service = useMachine({machine: collapsible, props: machine, agent: {actions: ['setOpen'], reveals: true}})
+  const api = createMemo(() => collapsible.connect(service, normalizeProps))
   const visited = createMemo((was: boolean) => was || api().visible, false)
   const presence = createMemo(() => {
     const current = api()

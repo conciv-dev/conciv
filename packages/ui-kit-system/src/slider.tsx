@@ -1,7 +1,8 @@
-import {splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Slider as Ark} from '@ark-ui/solid/slider'
 import * as slider from '@zag-js/slider'
-import {defineAgent, useAgent} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
@@ -14,21 +15,11 @@ const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 
-const agent = defineAgent({
-  name: 'slider',
-  anatomy: slider.anatomy,
-  machine: slider.machine,
-  connect: slider.connect,
-  actions: ['setValue'],
-  commits: ['value'],
-  commit: 'onValueChangeEnd',
-  props: slider.props,
-})
-
 function Root(props: ComponentProps<typeof Ark.Root> & {readonly getRootNode?: never}) {
   const [local, machine, rest] = splitProps(props, ['class'], slider.props)
-  const rootAgent = useAgent({agent, props: machine})
-  return <Ark.RootProvider value={rootAgent.api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+  const service = useMachine({machine: slider, props: machine, agent: {actions: ['setValue']}})
+  const api = createMemo(() => slider.connect(service, normalizeProps))
+  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 
 function Control(props: ComponentProps<typeof Ark.Control>) {

@@ -1,5 +1,6 @@
-import {Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {createMemo, Show, splitProps, type Accessor, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Primitive, type Slottable} from './primitive.js'
 
 export type ActionButtonState = {run: (event: MouseEvent) => void; disabled?: boolean}
@@ -12,8 +13,8 @@ type ActionButtonElementProps = Omit<ButtonBase, 'aria-label'> & {label: string;
 
 function ActionButtonElement(props: ActionButtonElementProps): JSX.Element {
   const [local, machine, rest] = splitProps(props, ['label', 'run'], ['id', 'type', 'disabled'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -30,7 +31,8 @@ function ActionButtonElement(props: ActionButtonElementProps): JSX.Element {
       action: (event) => local.run(event),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} aria-label={local.label} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} aria-label={local.label} {...rest} />
 }
 
 export function createActionButton<TArgs extends Record<string, unknown> = Record<never, never>>(

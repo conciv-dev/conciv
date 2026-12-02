@@ -421,9 +421,10 @@ maintainer's yes.
 
 ## Solid & Ark landmines
 
-- A zag-backed kit component owns its machine through `useAgent` (`@conciv/ui-kit-system/agent`) and renders Ark's
-  `RootProvider` with the api; never Ark's `Root` (it hides the machine) and never zag's `splitProps` (it copies
-  values): split with Solid's `splitProps(props, <zag>.props)`. useAgent reads the app's props only in its owner, never
+- A zag-backed kit component owns its machine through `useMachine({machine: <zag package>, props, agent?})`
+  (`@conciv/ui-kit-system/agent`), builds the api with `<zag package>.connect(service, normalizeProps)` and renders Ark's
+  `RootProvider` with it; never Ark's `Root` (it hides the machine) and never zag's `splitProps` (it copies
+  values): split with Solid's `splitProps(props, <zag>.props)`. useMachine reads the app's props only in its owner, never
   in a handler.
 - zag gates a listbox item's `data-highlighted`/`focused`/`focusVisible` on the listbox itself
   holding DOM focus (`@zag-js/listbox` `listbox.connect.mjs:47`), and marks `highlighted` deprecated

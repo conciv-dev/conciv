@@ -1,4 +1,4 @@
-import {mergeProps, splitProps, type JSX} from 'solid-js'
+import {createMemo, mergeProps, splitProps, type JSX} from 'solid-js'
 import {
   Checkbox as Ark,
   useCheckboxGroupContext,
@@ -7,7 +7,8 @@ import {
 } from '@ark-ui/solid/checkbox'
 import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
@@ -18,17 +19,6 @@ const INDICATOR = 'size-3 data-[state=checked]:anim-presence-in'
 const LABEL = 'text-[0.8125rem] text-chat-text'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
-
-const agent = defineAgent({
-  name: 'checkbox',
-  anatomy: checkbox.anatomy,
-  machine: checkbox.machine,
-  connect: checkbox.connect,
-  actions: ['setChecked'],
-  controlled: ['checked'],
-  props: checkbox.props,
-  fieldIds: (ids) => ({label: ids.label, hiddenInput: ids.control}),
-})
 
 type RootProps = Omit<CheckboxRootProps, 'onCheckedChange'> & {
   onCheckedChange?: (details: CheckboxCheckedChangeDetails, change: ChangeDetails) => void
@@ -62,7 +52,8 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   }
   const machineProps = mergeProps(fromGroup, machine, toggle)
-  const {api} = useAgent({agent, props: machineProps})
+  const service = useMachine({machine: checkbox, props: machineProps, agent: {actions: ['setChecked']}})
+  const api = createMemo(() => checkbox.connect(service, normalizeProps))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

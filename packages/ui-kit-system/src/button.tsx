@@ -1,7 +1,8 @@
-import {splitProps, type JSX} from 'solid-js'
+import {createMemo, splitProps, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {cva} from 'class-variance-authority'
-import {useAgent} from './agent/define-agent.js'
-import {buttonAgent} from './machines/button/button.agent.js'
+import {useMachine} from './agent/use-machine.js'
+import * as zagButton from './machines/button/button.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -52,8 +53,8 @@ export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
   const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: zagButton,
     props: {
       get id() {
         return local.id
@@ -76,9 +77,10 @@ export function Button(
       },
     },
   })
+  const api = createMemo(() => zagButton.connect(service, normalizeProps))
   return (
     <button
-      {...buttonMachine.api().getRootProps()}
+      {...api().getRootProps()}
       class={button({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
     />

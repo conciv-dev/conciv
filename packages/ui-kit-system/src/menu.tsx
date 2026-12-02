@@ -1,7 +1,8 @@
-import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import * as menu from '@zag-js/menu'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
@@ -12,16 +13,6 @@ const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
 const SEPARATOR = 'h-px my-1 border-0 bg-chat-line'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
-
-const agent = defineAgent({
-  name: 'menu',
-  anatomy: menu.anatomy,
-  machine: menu.machine,
-  connect: menu.connect,
-  actions: ['setOpen'],
-  defaults: {open: false},
-  props: menu.props,
-})
 
 type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
   onOpenChange?: (details: MenuOpenChangeDetails, change: ChangeDetails) => void
@@ -34,8 +25,9 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
       return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, fitViewport: true, ...machine.positioning}
     },
   })
-  const menuAgent = useAgent({agent, props: machineProps})
-  return <Ark.RootProvider value={{api: menuAgent.api, service: menuAgent.service}} {...rest} />
+  const service = useMachine({machine: menu, props: machineProps, agent: {actions: ['setOpen']}})
+  const api = createMemo(() => menu.connect(service, normalizeProps))
+  return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {

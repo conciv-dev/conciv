@@ -1,5 +1,6 @@
-import {createSignal, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {createMemo, createSignal, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer} from '../../store/chat-context.js'
@@ -40,8 +41,8 @@ function Quote(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element 
     const text = document.getSelection()?.toString().trim()
     if (text) composer.setText(`> ${text}\n\n`)
   }
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -58,9 +59,10 @@ function Quote(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element 
       action: (event) => runClick({handler: machine.onClick, event, fallback: quote}),
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
     <button
-      {...buttonMachine.api().getRootProps()}
+      {...api().getRootProps()}
       aria-label="Quote selection"
       onMouseDown={(event) => event.preventDefault()}
       {...rest}

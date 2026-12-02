@@ -1,7 +1,8 @@
-import {splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
 import * as tabs from '@zag-js/tabs'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
@@ -11,25 +12,18 @@ const CONTENT = 'pt-3 focus-visible:outline-none'
 const INDICATOR =
   'absolute bottom-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:240ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
-const agent = defineAgent({
-  name: 'tabs',
-  anatomy: tabs.anatomy,
-  machine: tabs.machine,
-  connect: tabs.connect,
-  actions: ['setValue'],
-  closed: true,
-  reveals: true,
-  defaults: {value: null},
-  props: tabs.props,
-})
-
 type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
   onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void
 }
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, tabs.props)
-  const {api} = useAgent({agent, props: machine})
+  const service = useMachine({
+    machine: tabs,
+    props: machine,
+    agent: {actions: ['setValue'], closed: true, reveals: true},
+  })
+  const api = createMemo(() => tabs.connect(service, normalizeProps))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

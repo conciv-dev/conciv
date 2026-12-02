@@ -1,5 +1,6 @@
-import {Show, type JSX} from 'solid-js'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {createMemo, Show, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
 
@@ -13,9 +14,10 @@ const BANNER_BUTTON =
   'py-1.5 px-2.5 rounded-chat-sm border-0 text-[0.6875rem] font-semibold cursor-pointer [background:var(--chat-accent)] [color:var(--chat-on-accent)]'
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
-  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onBackToChat()}})
+  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onBackToChat()}})
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
-    <button {...buttonMachine.api().getRootProps()} class={BANNER_BUTTON}>
+    <button {...api().getRootProps()} class={BANNER_BUTTON}>
       Back to chat
     </button>
   )

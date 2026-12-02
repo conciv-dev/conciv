@@ -1,22 +1,13 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
 import * as tagsInput from '@zag-js/tags-input'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
-
-const agent = defineAgent({
-  name: 'tags-input',
-  anatomy: tagsInput.anatomy,
-  machine: tagsInput.machine,
-  connect: tagsInput.connect,
-  actions: ['setValue', 'addValue', 'clearValue'],
-  props: tagsInput.props,
-  fieldIds: (ids) => ({label: ids.label, hiddenInput: ids.control}),
-})
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -54,8 +45,8 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
-  const tagsAgent = useAgent({
-    agent,
+  const service = useMachine({
+    machine: tagsInput,
     props: {
       onValueChange: (details: TagsInputValueChangeDetails, change: ChangeDetails) =>
         local.onValueChange?.(details.value, change),
@@ -79,9 +70,11 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
       },
       translations: {deleteTagTriggerLabel: (value) => `Remove ${value}`},
     },
+    agent: {actions: ['setValue', 'addValue', 'clearValue']},
   })
+  const api = createMemo(() => tagsInput.connect(service, normalizeProps))
   return (
-    <Ark.RootProvider value={tagsAgent.api} class={`min-w-0 ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (

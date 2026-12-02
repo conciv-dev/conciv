@@ -13,12 +13,13 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useComposer, useThread, type TurnItem} from '../../store/chat-context.js'
@@ -322,8 +323,8 @@ function Unstable_MessageById(props: MessageByIdProps): JSX.Element {
 function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const viewport = useThreadViewport()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -340,9 +341,10 @@ function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX
       action: () => viewport.scrollToBottom(),
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
     <button
-      {...buttonMachine.api().getRootProps()}
+      {...api().getRootProps()}
       aria-label="Scroll to bottom"
       {...rest}
       data-at-bottom={viewport.isAtBottom() ? '' : undefined}
@@ -377,8 +379,8 @@ function Suggestion(props: SuggestionProps): JSX.Element {
     }
     composer.setText(local.prompt)
   }
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -395,7 +397,8 @@ function Suggestion(props: SuggestionProps): JSX.Element {
       action: (event) => runClick({handler: machine.onClick, event, fallback: activate}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 type SuggestionsProps =

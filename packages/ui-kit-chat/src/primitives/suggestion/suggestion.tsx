@@ -1,5 +1,6 @@
-import {createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {createMemo, createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
@@ -46,8 +47,8 @@ function Trigger(props: TriggerProps): JSX.Element {
     }
     composer.setText(suggestion().prompt)
   }
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -64,7 +65,8 @@ function Trigger(props: TriggerProps): JSX.Element {
       action: activate,
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 export const Suggestion = {Title, Description, Trigger}

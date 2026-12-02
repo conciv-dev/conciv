@@ -1,7 +1,8 @@
 import {createMemo, createSignal, Show, splitProps, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {createTimer} from '@solid-primitives/timer'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {MorphLabel} from './morph-label.js'
 import {FOCUS} from './classes.js'
 
@@ -17,9 +18,10 @@ const LABEL = 'text-[12px] leading-[1.5] [font-family:var(--chat-mono)] text-cha
 const STOP = `flex-none self-stretch inline-flex items-center px-1.5 rounded-chat-sm cursor-pointer [background:transparent] [border:none] [font-family:var(--chat-mono)] text-[9.5px] font-bold uppercase tracking-[0.12em] leading-none text-chat-text-3 hover:text-chat-danger trans-color-bg ${FOCUS}`
 
 function StopButton(props: {onStop: () => void}): JSX.Element {
-  const buttonMachine = useAgent({agent: buttonAgent, props: {type: 'button', action: () => props.onStop()}})
+  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onStop()}})
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
-    <button {...buttonMachine.api().getRootProps()} class={STOP} aria-label={STOP_LABEL}>
+    <button {...api().getRootProps()} class={STOP} aria-label={STOP_LABEL}>
       Stop
     </button>
   )

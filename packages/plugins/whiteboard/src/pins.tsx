@@ -1,7 +1,8 @@
-import {For, onCleanup, Show, type JSX} from 'solid-js'
+import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {z} from 'zod'
 import {usePlugin} from '@conciv/frontend-plugin-api'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {sceneToScreen} from './coords.js'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
@@ -101,10 +102,14 @@ export function PinsLayer(): JSX.Element {
                 return sceneToScreen(view(), scene.x, scene.y)
               }
               onCleanup(() => model.registerPin(pin.cid, undefined))
-              const pinButton = useAgent({
-                agent: buttonAgent,
-                props: {type: 'button', action: (event) => event.detail === 0 && model.toggleThread(pin.cid)},
+              const service = useMachine({
+                machine: button,
+                props: {
+                  type: 'button',
+                  action: (event) => event.detail === 0 && model.toggleThread(pin.cid),
+                },
               })
+              const api = createMemo(() => button.connect(service, normalizeProps))
               return (
                 <div
                   class="left-0 top-0 absolute"
@@ -112,8 +117,8 @@ export function PinsLayer(): JSX.Element {
                 >
                   <ui.Tooltip value={label()}>
                     <button
-                      {...pinButton.api().getRootProps()}
-                      ref={(button) => model.registerPin(pin.cid, button)}
+                      {...api().getRootProps()}
+                      ref={(element) => model.registerPin(pin.cid, element)}
                       aria-label={label()}
                       class={tag() ? PIN_TAGGED : PIN}
                       onPointerDown={(event) => drag.grab(view(), pin, event)}

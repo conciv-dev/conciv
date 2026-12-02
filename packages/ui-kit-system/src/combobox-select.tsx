@@ -7,7 +7,7 @@ import {useFilter} from '@ark-ui/solid/locale'
 import Check from 'lucide-solid/icons/check'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import {INPUT_FRAME} from './input-frame.js'
-import type {ChangeDetails} from './agent/define-agent.js'
+import type {ChangeDetails} from './agent/use-machine.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`

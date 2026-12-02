@@ -1,9 +1,10 @@
 import {log} from 'evlog'
-import {Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
+import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
 import {Tooltip, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
 import {useComposerHandlers} from '../primitives/composer/composer-handlers.js'
@@ -72,8 +73,8 @@ export function ComposerAttachment(props: {
 }
 
 function TrailingSend(props: {disabled: boolean}): JSX.Element {
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       type: 'submit',
       get disabled() {
@@ -81,9 +82,10 @@ function TrailingSend(props: {disabled: boolean}): JSX.Element {
       },
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
     <button
-      {...buttonMachine.api().getRootProps()}
+      {...api().getRootProps()}
       class={`${TRAILING_BTN}  ${props.disabled ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
       aria-label={SEND_LABEL}
     >
@@ -96,8 +98,8 @@ function TrailingSend(props: {disabled: boolean}): JSX.Element {
 }
 
 function TrailingStop(props: {onStop: () => void}): JSX.Element {
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       type: 'button',
       action: (event) => {
@@ -106,8 +108,9 @@ function TrailingStop(props: {onStop: () => void}): JSX.Element {
       },
     },
   })
+  const api = createMemo(() => button.connect(service, normalizeProps))
   return (
-    <button {...buttonMachine.api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
+    <button {...api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
       Stop
       <span class={TRAILING_HINT} aria-hidden="true">
         ^C

@@ -1,12 +1,12 @@
-import {createUniqueId, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
 import * as passwordInput from '@zag-js/password-input'
-import {mergeProps as mergeHandlers} from '@zag-js/solid'
+import {mergeProps as mergeHandlers, normalizeProps} from '@zag-js/solid'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
-import {defineAgent, useAgent} from './agent/define-agent.js'
-import {inputAgent} from './machines/input/input.agent.js'
+import {useMachine} from './agent/use-machine.js'
+import * as input from './machines/input/input.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
@@ -16,19 +16,6 @@ const INPUT =
 const ACTIONS = 'flex items-center gap-0.5 shrink-0 px-0.5'
 const ICON = 'size-3.5'
 const BUTTON = 'size-7'
-
-const agent = defineAgent({
-  name: 'password-input',
-  anatomy: passwordInput.anatomy,
-  machine: passwordInput.machine,
-  connect: passwordInput.connect,
-  actions: ['setVisible', 'toggleVisible'],
-  secret: true,
-  props: passwordInput.props,
-  fieldIds: (ids) => ({input: ids.control}),
-})
-
-const secretInputAgent = defineAgent({...inputAgent, secret: true})
 
 type PasswordInputProps = {
   value: string
@@ -60,8 +47,8 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
   const id = createUniqueId()
-  const passwordInputAgent = useAgent({
-    agent,
+  const passwordService = useMachine({
+    machine: passwordInput,
     props: {
       id,
       get disabled() {
@@ -77,9 +64,11 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
       // oxlint-disable-next-line conciv/banned-vocabulary
       ignorePasswordManagers: true,
     },
+    agent: {actions: ['setVisible', 'toggleVisible'], secret: true},
   })
-  const textInput = useAgent({
-    agent: secretInputAgent,
+  const passwordApi = createMemo(() => passwordInput.connect(passwordService, normalizeProps))
+  const inputService = useMachine({
+    machine: input,
     props: {
       get ids() {
         return {root: field?.().ids.control ?? `password-input:${id}:input`}
@@ -95,14 +84,16 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
         return readOnly()
       },
     },
+    agent: {actions: ['setValue', 'clear'], secret: true},
   })
+  const inputApi = createMemo(() => input.connect(inputService, normalizeProps))
   return (
-    <Ark.RootProvider value={passwordInputAgent.api} class={`min-w-0 ${local.class ?? ''}`}>
+    <Ark.RootProvider value={passwordApi} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
           {...mergeHandlers(
-            () => textInput.api().getInputProps(),
+            () => inputApi().getInputProps(),
             () => ({
               placeholder: local.placeholder,
               'aria-label': local['aria-label'],

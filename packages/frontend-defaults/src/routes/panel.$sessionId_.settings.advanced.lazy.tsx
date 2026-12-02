@@ -1,7 +1,8 @@
 import {Link, Outlet, createLazyFileRoute} from '@tanstack/solid-router'
-import {For, type JSX} from 'solid-js'
+import {createMemo, For, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
 import {useMutation} from '@conciv/client'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {useAnnounce, usePreferences} from '../app/context.js'
@@ -31,8 +32,8 @@ function AdvancedSettings(): JSX.Element {
       <Group title="Reset" description="Put one part back to its defaults">
         <For each={RESETS}>
           {(entry) => {
-            const buttonMachine = useAgent({
-              agent: buttonAgent,
+            const service = useMachine({
+              machine: button,
               props: {
                 type: 'button',
                 get disabled() {
@@ -41,9 +42,10 @@ function AdvancedSettings(): JSX.Element {
                 action: () => reset.mutate(entry.keys),
               },
             })
+            const api = createMemo(() => button.connect(service, normalizeProps))
             return (
               <ActionRow label={entry.label} hint={entry.hint}>
-                <button {...buttonMachine.api().getRootProps()} class={BUTTON_WARN}>
+                <button {...api().getRootProps()} class={BUTTON_WARN}>
                   <RotateCcw class="size-3.25" aria-hidden="true" />
                   {entry.action}
                 </button>

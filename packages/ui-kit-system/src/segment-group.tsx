@@ -1,4 +1,4 @@
-import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {
   SegmentGroup as Ark,
   segmentGroupAnatomy,
@@ -6,7 +6,8 @@ import {
   type SegmentGroupValueChangeDetails,
 } from '@ark-ui/solid/segment-group'
 import * as radioGroup from '@zag-js/radio-group'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
@@ -18,16 +19,7 @@ const ITEM =
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
-const agent = defineAgent({
-  name: 'segment-group',
-  anatomy: segmentGroupAnatomy,
-  machine: radioGroup.machine,
-  connect: radioGroup.connect,
-  actions: ['setValue'],
-  closed: true,
-  defaults: {value: null},
-  props: radioGroup.props,
-})
+const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
 
 type RootProps = Omit<SegmentGroupRootProps, 'onValueChange'> & {
   onValueChange?: (details: SegmentGroupValueChangeDetails, change: ChangeDetails) => void
@@ -40,7 +32,8 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
       return machine.orientation ?? 'horizontal'
     },
   })
-  const {api} = useAgent({agent, props: machineProps})
+  const service = useMachine({machine: segmentGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
+  const api = createMemo(() => radioGroup.connect(service, normalizeProps))
   return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 

@@ -1,5 +1,6 @@
-import {createContext, splitProps, useContext, type JSX} from 'solid-js'
-import {buttonAgent, useAgent} from '@conciv/ui-kit-system/agent'
+import {createMemo, createContext, splitProps, useContext, type JSX} from 'solid-js'
+import {normalizeProps} from '@zag-js/solid'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
 import {useComposerContext} from '../composer/composer-context.js'
@@ -44,8 +45,8 @@ function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
   const attachment = useAttachment()
   const composer = useComposerContext()
   const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
-  const buttonMachine = useAgent({
-    agent: buttonAgent,
+  const service = useMachine({
+    machine: button,
     props: {
       get id() {
         return machine.id
@@ -63,7 +64,8 @@ function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
         runClick({handler: machine.onClick, event, fallback: () => void composer.removeAttachment(attachment.id)}),
     },
   })
-  return <button {...buttonMachine.api().getRootProps()} aria-label={`Remove ${attachment.name}`} {...rest} />
+  const api = createMemo(() => button.connect(service, normalizeProps))
+  return <button {...api().getRootProps()} aria-label={`Remove ${attachment.name}`} {...rest} />
 }
 
 export const Attachment = Object.assign(Root, {Root, Name, Thumb, Remove})

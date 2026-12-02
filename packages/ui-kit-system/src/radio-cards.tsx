@@ -1,8 +1,9 @@
-import {createUniqueId, For, mergeProps, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, mergeProps, Show, splitProps, type JSX} from 'solid-js'
 import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
 import {useFieldsetContext, type UseFieldsetContext} from '@ark-ui/solid/fieldset'
 import * as radioGroup from '@zag-js/radio-group'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
@@ -13,17 +14,6 @@ const CONTROL =
 const BODY = 'flex flex-col gap-0.5 min-w-0'
 const TITLE = 'text-[0.8125rem] leading-snug font-medium text-chat-text-hi'
 const DESCRIPTION = 'text-[0.75rem] leading-snug text-chat-text-2'
-
-const agent = defineAgent({
-  name: 'radio-group',
-  anatomy: radioGroup.anatomy,
-  machine: radioGroup.machine,
-  connect: radioGroup.connect,
-  actions: ['setValue'],
-  closed: true,
-  defaults: {value: null},
-  props: radioGroup.props,
-})
 
 type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
   onValueChange?: (details: RadioGroupValueChangeDetails, change: ChangeDetails) => void
@@ -45,7 +35,8 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   }
   const machineProps = mergeProps(fromFieldset, machine)
-  const {api} = useAgent({agent, props: machineProps})
+  const service = useMachine({machine: radioGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
+  const api = createMemo(() => radioGroup.connect(service, normalizeProps))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

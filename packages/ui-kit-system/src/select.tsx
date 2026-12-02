@@ -1,4 +1,4 @@
-import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {
   Select as Ark,
   type CollectionItem,
@@ -7,7 +7,8 @@ import {
   type SelectValueChangeDetails,
 } from '@ark-ui/solid/select'
 import * as select from '@zag-js/select'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const TRIGGER =
@@ -18,18 +19,6 @@ const ITEM =
   'flex items-center justify-between gap-2 min-h-8 py-1.5 px-2.5 rounded-chat-surface-sm text-[0.8125rem] text-chat-text-2 cursor-pointer select-none outline-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[state=checked]:text-chat-accent data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
 const ITEM_GROUP_LABEL = 'py-1.5 px-2.5 text-[0.6875rem] font-chat text-chat-text-3 uppercase tracking-wide'
 const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
-
-const agent = defineAgent({
-  name: 'select',
-  anatomy: select.anatomy,
-  machine: select.machine,
-  connect: select.connect,
-  actions: ['setOpen', 'setValue', 'clearValue'],
-  closed: true,
-  defaults: {open: false},
-  props: select.props,
-  fieldIds: (ids) => ({label: ids.label, hiddenSelect: ids.control}),
-})
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,
@@ -46,8 +35,13 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
       return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...machine.positioning}
     },
   })
-  const selectAgent = useAgent({agent, props: machineProps})
-  return <Ark.RootProvider value={selectAgent.api} {...rest} />
+  const service = useMachine({
+    machine: select,
+    props: machineProps,
+    agent: {actions: ['setOpen', 'setValue', 'clearValue'], closed: true},
+  })
+  const api = createMemo(() => select.connect(service, normalizeProps))
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')

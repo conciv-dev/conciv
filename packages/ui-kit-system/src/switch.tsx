@@ -1,4 +1,13 @@
-import {createContext, createSignal, mergeProps, splitProps, useContext, type ComponentProps, type JSX} from 'solid-js'
+import {
+  createMemo,
+  createContext,
+  createSignal,
+  mergeProps,
+  splitProps,
+  useContext,
+  type ComponentProps,
+  type JSX,
+} from 'solid-js'
 import {
   Switch as Ark,
   useSwitchContext,
@@ -7,7 +16,8 @@ import {
 } from '@ark-ui/solid/switch'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import * as zagSwitch from '@zag-js/switch'
-import {defineAgent, useAgent, type ChangeDetails} from './agent/define-agent.js'
+import {normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
 
@@ -165,17 +175,6 @@ function createSwitchMotion(): SwitchMotion {
   }
 }
 
-const agent = defineAgent({
-  name: 'switch',
-  anatomy: zagSwitch.anatomy,
-  machine: zagSwitch.machine,
-  connect: zagSwitch.connect,
-  actions: ['setChecked'],
-  controlled: ['checked'],
-  props: zagSwitch.props,
-  fieldIds: (ids) => ({label: ids.label, hiddenInput: ids.control}),
-})
-
 type RootProps = Omit<SwitchRootProps, 'onCheckedChange'> & {
   onCheckedChange?: (details: SwitchCheckedChangeDetails, change: ChangeDetails) => void
 }
@@ -191,7 +190,8 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   }
   const machineProps = mergeProps(machine, kick)
-  const {api} = useAgent({agent, props: machineProps})
+  const service = useMachine({machine: zagSwitch, props: machineProps, agent: {actions: ['setChecked']}})
+  const api = createMemo(() => zagSwitch.connect(service, normalizeProps))
   return (
     <SwitchMotionContext.Provider value={motion}>
       <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />

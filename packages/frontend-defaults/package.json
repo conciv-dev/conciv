@@ -53,6 +53,7 @@
     "@tanstack/solid-hotkeys": "catalog:",
     "@tanstack/solid-pacer": "catalog:",
     "@tanstack/solid-router": "catalog:",
+    "@zag-js/solid": "1.47.0",
     "dom-accessibility-api": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
