@@ -223,7 +223,7 @@ fills the store.
 - A new published plugin, `@conciv/plugin-insights` in `packages/plugins/insights` (`turbo gen package --args plugin
   insights ... both`): engine part (the span processor is engine core, not here; the engine part holds nothing unless
   the builder finds a need) and browser part (the tab, page capture).
-- Layout, from the approved mockups (`.superpowers/brainstorm/35788-1796201782/content/sidebar-v3.html`):
+- Layout, from the approved mockups (`docs/superpowers/specs/assets/2026-12-02-insights/sidebar-v3.html`, the reference to match):
   - Header: sidebar toggle, title, time range (15m, 1h, 24h, 7d), session filter. With the sidebar closed the header
     shows the section as a breadcrumb.
   - Sidebar, closeable, remembered: Overview, Runs, Network, Traces, Logs, Vitals, Cost, then a Plugins group with one
@@ -235,7 +235,7 @@ fills the store.
     flame chart), network, vitals, logs, and each plugin.
   - Traces: the aggregated "where time goes" flame graph across runs, then the list of runs.
   - Network, Logs, Vitals, Cost: a chart on top, a table below, and a query toolbar
-    (`.superpowers/brainstorm/35788-1796201782/content/query-ui-v4.html`): filter chips with key suggestions from
+    (`docs/superpowers/specs/assets/2026-12-02-insights/query-ui-v4.html`): filter chips with key suggestions from
     `logs.attributes`; a **Rows / Grouped** mode switch; in Grouped, group by, the charted measure, top N and the
     bucket; sort. Logs has a **Live** toggle that follows `logs.tail`.
   - Plugin sections: generic charts by `kind` (timings as latency charts, counts as bars, errors as a list).
@@ -304,6 +304,31 @@ built by hand in the plugin.
   CSS to the widget's tokens, wrapped in one Solid component.
 - `web-vitals@6.2.3` (approved 2026-12-02).
 - `@ark-ui/solid` Drawer (already in the catalog).
+
+### Second review answers (my calls unless marked)
+
+- **Spans must not feed themselves.** Effect SQL opens a `sql.execute` span per statement, and the log store writes
+  through that client; the `logs.*` rpc opens spans too. Without a guard, storing spans makes more spans forever. The
+  log store runs its own reads and writes with tracing off (`Effect.withTracerEnabled(false)`, in effect 4.1.5), and
+  the span processor drops spans of the `logs.*` rpc procedures. Every other span is stored, SQL included.
+- **Percentiles work on every Node the engine supports.** The engine's packages declare `node >= 22.19.0`, and
+  `median()`/`percentile()` were verified only on Node 26 (SQLite 3.54.1); whether older Node builds include SQLite's
+  percentile extension is unknown. `median`, `p95` and `p99` are therefore computed in SQL with window functions
+  (nearest rank over `row_number()` and `count()` per group), which every SQLite since 3.25 has. No floor change, no
+  JavaScript aggregation.
+- **`$messageId` is the run's starting user message**, the same message the chat's `before` cursor pages by (user
+  messages with a non-null `message_id`). A tool call is found inside the assistant turn that follows it. A run whose
+  starting message has no id (imported native transcripts) has no exact Go to; it opens the session with the callout
+  "This spot is no longer in the chat".
+- **Go to survives the session redirect.** When `/panel/$sessionId` redirects to the resolved session id, it keeps the
+  `at/...` child path.
+- **The mockups are committed** beside this spec, in `docs/superpowers/specs/assets/2026-12-02-insights/`
+  (`sidebar-v3.html`, `query-ui-v4.html`, `flame-compare.html`); they are the layout reference.
+- **Sidebar plugins** are the plugins loaded now (the plugin list) that have events with a `kind` in the window. The
+  host's own failure logs carry `plugin` but no `kind`, so they never create an entry. Each plugin sets `plugin` and
+  `kind` on its events by hand; no host stamping, no plugin API change.
+- **Capture runs once, in the host page.** Only the plugin instance whose window is the host page observes
+  `performance`; the pop-out and other windows do not capture.
 
 ## Left to the builder
 
