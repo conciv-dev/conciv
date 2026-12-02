@@ -66,6 +66,7 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
     ],
   },
   'checkbox-group': {name: 'checkbox'},
+  'password-input': {held: [{key: 'visible', change: 'onVisibleChange'}]},
   select: {actions: [same('setOpen'), same('setValue'), clear]},
   editable: {actions: [same('setValue'), clear]},
   listbox: {actions: [same('setValue'), clear, same('selectAll')]},

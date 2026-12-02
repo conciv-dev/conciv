@@ -496,6 +496,7 @@ describe('a kit select reports to the widget registry', () => {
     const shownCode = await coded.agent.act({steps: [{ref: 'Code', action: 'setVisible', args: [true]}]})
     expect(shownCode.ok).toBe(true)
     await expect.element(page.getByRole('textbox', {name: 'Code'})).toHaveValue('s3cret')
+    expect(coded.heard.map((change) => `${change.key} ${change.source}`)).toEqual(['value agent', 'visible agent'])
     expect(coded.agent.snapshot().filter((entry) => entry.component === 'password-input')).toEqual([
       {
         ref: 'c1',
