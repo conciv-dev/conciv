@@ -1,4 +1,4 @@
-import {For, Show, type JSX} from 'solid-js'
+import {createMemo, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
@@ -51,13 +51,33 @@ const CELL = 'min-w-0 px-2 py-1.5 truncate'
 const ARIA_SORT = {asc: 'ascending', desc: 'descending'} as const
 const SORT_MARK = {asc: '↑', desc: '↓'} as const
 
+const NAVIGATION: Record<string, (index: number, last: number) => number> = {
+  ArrowDown: (index, last) => Math.min(index + 1, last),
+  ArrowUp: (index) => Math.max(index - 1, 0),
+  Home: () => 0,
+  End: (_index, last) => last,
+}
+const FIRST_BODY_ROW_INDEX = 2
+
+type DataTableState = {
+  sorting: SortingState
+  active: number
+  pending: number | undefined
+  scrollToRow: ((index: number) => void) | undefined
+}
+
 function readAriaSort(direction: false | SortDirection): 'ascending' | 'descending' | 'none' {
   if (direction === false) return 'none'
   return ARIA_SORT[direction]
 }
 
 export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.Element {
-  const [local, setLocal] = createStore<{sorting: SortingState}>({sorting: []})
+  const [local, setLocal] = createStore<DataTableState>({
+    sorting: [],
+    active: 0,
+    pending: undefined,
+    scrollToRow: undefined,
+  })
   const sorting = (): SortingState => props.sorting ?? local.sorting
   const table = createTable({
     features: FEATURES,
@@ -82,8 +102,34 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
     'grid-template-columns': `repeat(${props.columns.length}, minmax(0, 1fr))`,
   })
   const openRow = (row: Row): void => props.onRowClick?.(row)
+  const rows = () => table.getRowModel().rows
+  const positions = createMemo(() => new Map(rows().map((row, index) => [row.id, index])))
+  const activeIndex = (): number => Math.min(local.active, Math.max(rows().length - 1, 0))
+  const moveFocus = (from: HTMLElement, index: number): void => {
+    local.scrollToRow?.(index)
+    const target = from
+      .closest('[role=rowgroup]')
+      ?.querySelector<HTMLElement>(`[aria-rowindex="${index + FIRST_BODY_ROW_INDEX}"]`)
+    if (target === null || target === undefined) {
+      setLocal('pending', index)
+      return
+    }
+    target.focus()
+  }
+  const navigate = (event: KeyboardEvent & {currentTarget: HTMLElement}, position: number, row: Row): void => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      openRow(row)
+      return
+    }
+    const move = NAVIGATION[event.key]
+    if (move === undefined) return
+    event.preventDefault()
+    const next = move(position, rows().length - 1)
+    if (next !== position) moveFocus(event.currentTarget, next)
+  }
   return (
-    <div role="table" aria-label={props.label} class={TABLE}>
+    <div role="table" aria-label={props.label} aria-rowcount={rows().length + 1} class={TABLE}>
       <div role="rowgroup">
         <For each={table.getHeaderGroups()}>
           {(group) => (
@@ -98,7 +144,11 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
                       aria-sort={header.column.getCanSort() ? readAriaSort(direction()) : undefined}
                     >
                       <Show when={header.column.getCanSort()} fallback={<FlexRender header={header} />}>
-                        <button type="button" class={SORT_BUTTON} onClick={header.column.getToggleSortingHandler()}>
+                        <button
+                          type="button"
+                          class={SORT_BUTTON}
+                          onClick={(event) => header.column.getToggleSortingHandler()?.(event)}
+                        >
                           <FlexRender header={header} />
                           <Show when={direction()}>
                             {(sorted) => <span aria-hidden="true">{SORT_MARK[sorted()]}</span>}
@@ -114,30 +164,42 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
         </For>
       </div>
       <div role="rowgroup" class={BODY_GROUP}>
-        <VirtualList class={BODY} rows={table.getRowModel().rows} readKey={(row) => row.id} readSize={() => ROW_SIZE}>
-          {(row) => (
-            <div
-              role="row"
-              class={ROW}
-              style={template()}
-              data-action={props.onRowClick === undefined ? undefined : ''}
-              tabIndex={props.onRowClick === undefined ? undefined : 0}
-              onClick={() => openRow(row.original)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault()
-                openRow(row.original)
-              }}
-            >
-              <For each={row.getAllCells()}>
-                {(cell) => (
-                  <div role="cell" class={CELL}>
-                    <FlexRender cell={cell} />
-                  </div>
-                )}
-              </For>
-            </div>
-          )}
+        <VirtualList
+          class={BODY}
+          rows={rows()}
+          readKey={(row) => row.id}
+          readSize={() => ROW_SIZE}
+          onScroller={(scrollToRow) => setLocal('scrollToRow', () => scrollToRow)}
+        >
+          {(row) => {
+            const position = (): number => positions().get(row.id) ?? 0
+            return (
+              <div
+                role="row"
+                aria-rowindex={position() + FIRST_BODY_ROW_INDEX}
+                class={ROW}
+                style={template()}
+                data-action={props.onRowClick === undefined ? undefined : ''}
+                tabIndex={position() === activeIndex() ? 0 : -1}
+                ref={(element) => {
+                  if (local.pending !== position()) return
+                  setLocal('pending', undefined)
+                  queueMicrotask(() => element.focus())
+                }}
+                onFocus={() => setLocal({active: position(), pending: undefined})}
+                onClick={() => openRow(row.original)}
+                onKeyDown={(event) => navigate(event, position(), row.original)}
+              >
+                <For each={row.getAllCells()}>
+                  {(cell) => (
+                    <div role="cell" class={CELL}>
+                      <FlexRender cell={cell} />
+                    </div>
+                  )}
+                </For>
+              </div>
+            )
+          }}
         </VirtualList>
       </div>
     </div>

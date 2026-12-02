@@ -38,7 +38,7 @@ describe('details drawer', () => {
 })
 
 describe('requests table', () => {
-  test('the user sorts the requests by duration, slowest first, and opens the first one from the keyboard', async () => {
+  test('the user sorts the requests by duration, slowest first, tabs into the rows and opens the second one from the keyboard', async () => {
     const user = userEvent.setup()
     const [state, setState] = createStore({opened: ''})
     render(() => (
@@ -65,15 +65,18 @@ describe('requests table', () => {
 
     await user.click(within(duration).getByRole('button', {name: 'Duration'}))
     expect(duration).toHaveAttribute('aria-sort', 'descending')
-    const firstRow = await waitFor(() => {
-      const row = within(table).getAllByRole('row')[1]
-      expect(row).toHaveTextContent('POST /api/orders')
-      return row
+    const [firstRow, secondRow] = await waitFor(() => {
+      const [, first, second] = within(table).getAllByRole('row')
+      expect(first).toHaveTextContent('POST /api/orders')
+      expect(second).toHaveTextContent('GET /api/users')
+      return [first, second]
     })
 
     await user.tab()
     expect(firstRow).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(secondRow).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(screen.getByText('Opened POST /api/orders')).toBeVisible()
+    expect(screen.getByText('Opened GET /api/users')).toBeVisible()
   })
 })
