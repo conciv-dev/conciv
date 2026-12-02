@@ -71,7 +71,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     makeEventListener(element, 'keydown', cancelOnEscape)
   }
   return (
-    <div class="contents" ref={bind}>
+    <div class="contents" ref={bind} data-agent-confirm="Sends this message as you">
       <RichTextField
         class="grow basis-1/3 min-w-0"
         value={composer.text()}

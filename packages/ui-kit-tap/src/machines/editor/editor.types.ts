@@ -14,6 +14,7 @@ interface EditorProps {
   defaultValue?: string | undefined
   onValueChange?: ((details: ValueChangeDetails) => void) | undefined
   getEditor?: (() => Editor | undefined) | undefined
+  onSubmit?: (() => void) | undefined
 }
 
 type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string; domEvent?: Event}
@@ -36,6 +37,7 @@ interface EditorApi {
   filled: boolean
   setValue: (value: string) => void
   clear: () => void
+  submit: () => void
   typed: (value: string, event?: Event) => void
   getRootProps: () => Record<string, string>
 }

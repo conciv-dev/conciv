@@ -7,6 +7,7 @@ const props: (keyof EditorProps)[] = [
   'getRootNode',
   'id',
   'ids',
+  'onSubmit',
   'onValueChange',
   'value',
 ]

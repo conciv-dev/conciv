@@ -28,7 +28,9 @@ one the shell registers for the session it shows) and replies with `result`. A `
 - A call always sends its `result`, a cancelled one included: an act stopped mid-way returns the steps it completed
   and the cancelled step, and the engine gives that to the model on the next turn.
 - The permission cards (`PendingApprovals`, the trace's permission block, the fallback card's approval row) are
-  `data-agent-hidden`, so no agent can answer an ask. Send carries `data-agent-confirm="Sends this message as you"`.
+  `data-agent-hidden`, so no agent can answer an ask. Send, and the wrapper around the composer's editor, carry `data-agent-confirm="Sends this message as you"`: the
+  editor's `submit` (and every other step on it, its trigger menus included) asks the person, as ui-sdk reads marks
+  from ancestors.
 - History is ui-sdk's, unchanged. History calls carry `own`, the calling session's own call ids; the host knows which
   call made each agent entry from the changes it hears (each carries its `callId`) and keeps that map itself. It
   refuses, never trims: `seek` past another session's agent change, `undoSource` when any undoable entry of that

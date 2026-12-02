@@ -88,7 +88,7 @@ export function MentionField(props: {
   const [empty, setEmpty] = createSignal(true)
   const menu = createTriggerMenu()
   const input = createEditorInput()
-  const editorMachine = useEditorAgent({props: {getEditor: () => editor}})
+  const editorMachine = useEditorAgent({props: {getEditor: () => editor, onSubmit: () => submit()}})
 
   const placeholderText = () => empty() && props.placeholder
   const rootClass = () => `w-full relative ${props.class ?? ''}`
