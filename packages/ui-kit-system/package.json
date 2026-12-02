@@ -44,7 +44,8 @@
     "build": "pnpm gen:tokens && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
-    "attw": "attw --pack . --profile esm-only --exclude-entrypoints tokens.css host.css"
+    "attw": "attw --pack . --profile esm-only --exclude-entrypoints tokens.css host.css",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
@@ -56,6 +57,7 @@
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/timer": "catalog:",
     "@tanstack/solid-hotkeys": "catalog:",
+    "@tanstack/solid-table": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
     "@zag-js/json-tree-utils": "^1.47.0",
     "class-variance-authority": "catalog:",
@@ -65,6 +67,9 @@
     "@conciv/errors": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@solidjs/testing-library": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
     "postcss": "catalog:",
@@ -75,9 +80,14 @@
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "solid-js": "^1.9.13"
+  },
+  "conciv": {
+    "testBudget": 2
   }
 }
