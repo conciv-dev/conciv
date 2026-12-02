@@ -32,6 +32,7 @@ html > body[data-scroll-locked] {
 
 /* --- conciv landing tokens --- */
 :root {
+  --color-fd-idea: var(--color-fd-success);
   --od-paper: oklch(0.985 0.006 75);
   --od-ink: oklch(0.23 0.012 65);
   --od-muted: oklch(0.52 0.014 65);
@@ -55,8 +56,8 @@ html > body[data-scroll-locked] {
   --secondary-foreground: var(--od-ink);
   --muted: oklch(0.965 0.008 70);
   --muted-foreground: var(--od-muted);
-  --accent: var(--od-accent-soft);
-  --accent-foreground: var(--od-accent);
+  --accent: var(--muted);
+  --accent-foreground: var(--od-ink);
   --destructive: oklch(0.577 0.245 27.325);
   --border: var(--od-line);
   --input: var(--od-line);
@@ -71,8 +72,8 @@ html > body[data-scroll-locked] {
   --sidebar-foreground: var(--od-ink);
   --sidebar-primary: var(--od-accent);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: var(--od-accent-soft);
-  --sidebar-accent-foreground: var(--od-accent);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--od-line);
   --sidebar-ring: var(--od-accent);
 }
@@ -99,8 +100,8 @@ html > body[data-scroll-locked] {
   --secondary-foreground: var(--od-ink);
   --muted: oklch(0.26 0.008 65);
   --muted-foreground: var(--od-muted);
-  --accent: var(--od-accent-soft);
-  --accent-foreground: var(--od-accent);
+  --accent: var(--muted);
+  --accent-foreground: var(--od-ink);
   --destructive: oklch(0.704 0.191 22.216);
   --border: var(--od-line);
   --input: var(--od-line);
@@ -386,6 +387,8 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-brand-soft: var(--od-accent-soft);
+  --color-callout: var(--callout-color);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);

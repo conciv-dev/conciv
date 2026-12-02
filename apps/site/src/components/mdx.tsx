@@ -5,9 +5,10 @@ import {Step, Steps} from 'fumadocs-ui/components/steps'
 import {TypeTable} from 'fumadocs-ui/components/type-table'
 import {Accordion, Accordions} from 'fumadocs-ui/components/accordion'
 import {ImageZoom} from 'fumadocs-ui/components/image-zoom'
-import {Callout} from './fumadocs/callout'
-import {Tab, Tabs} from './fumadocs/tabs'
-import {CodeBlockTab, CodeBlockTabs, CodeBlockTabsList, CodeBlockTabsTrigger} from './fumadocs/codeblock'
+import {Tab, Tabs} from 'fumadocs-ui/components/tabs'
+import {Callout as FumadocsCallout} from 'fumadocs-ui/components/callout'
+import {cn} from 'cn'
+import type {ComponentProps} from 'react'
 import {CodeBlockPre, PopupContent, PopupTrigger} from './docs-code'
 import {Mermaid} from './mermaid'
 import {Playground} from './playground'
@@ -31,10 +32,15 @@ import {CodeModeJobDemo} from './code-mode-job-demo'
 import {OutsideAgentDemo} from './outside-agent-demo'
 import type {MDXComponents} from 'mdx/types'
 
+function Callout({className, ...props}: ComponentProps<typeof FumadocsCallout>) {
+  return <FumadocsCallout {...props} className={cn('border-callout/40 bg-callout/8', className)} />
+}
+
 function getMDXComponents(components?: MDXComponents) {
   return {
     ...defaultMdxComponents,
     Tabs,
+    Callout,
     Tab,
     ...FilesComponents,
     ...Twoslash,
@@ -47,11 +53,6 @@ function getMDXComponents(components?: MDXComponents) {
     td: DocsTableCell,
     a: DocsLink,
     code: DocsCode,
-    CodeBlockTabs,
-    CodeBlockTabsList,
-    CodeBlockTabsTrigger,
-    CodeBlockTab,
-    Callout,
     Step,
     Steps,
     TypeTable,

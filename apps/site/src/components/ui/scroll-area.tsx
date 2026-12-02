@@ -3,29 +3,16 @@ import {ScrollArea as ScrollAreaPrimitive} from 'radix-ui'
 
 import {cn} from 'cn'
 
-function ScrollArea({
-  className,
-  children,
-  viewport,
-  scrollBar,
-  ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
-  viewport?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>
-  scrollBar?: React.ComponentProps<typeof ScrollBar>
-}) {
+function ScrollArea({className, children, ...props}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
   return (
     <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn('relative', className)} {...props}>
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        {...viewport}
-        className={cn(
-          'size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1',
-          viewport?.className,
-        )}
+        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>
-      <ScrollBar {...scrollBar} />
+      <ScrollBar />
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>
   )
@@ -34,11 +21,8 @@ function ScrollArea({
 function ScrollBar({
   className,
   orientation = 'vertical',
-  thumb,
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar> & {
-  thumb?: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaThumb>
-}) {
+}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
   return (
     <ScrollAreaPrimitive.ScrollAreaScrollbar
       data-slot="scroll-area-scrollbar"
@@ -52,8 +36,7 @@ function ScrollBar({
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         data-slot="scroll-area-thumb"
-        {...thumb}
-        className={cn('relative flex-1 rounded-full bg-border', thumb?.className)}
+        className="relative flex-1 rounded-full bg-border"
       />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   )

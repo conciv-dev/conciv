@@ -1,4 +1,4 @@
-import {docsPageUrl, SITE} from './site-urls'
+import {SITE} from './site-urls'
 import {gitConfig} from './shared'
 import {FAVICON_SVG_URL} from './brand-assets'
 
@@ -48,26 +48,6 @@ function buildBreadcrumbListJsonLd(items: BreadcrumbItem[]) {
       item: item.url,
     })),
   }
-}
-
-function titleCaseSlug(slug: string) {
-  return slug
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-}
-
-export function buildDocsBreadcrumb(splat: string | undefined, pageTitle: string): BreadcrumbItem[] {
-  const slugs = splat && splat.length > 0 ? splat.split('/') : []
-  const items: BreadcrumbItem[] = [{name: 'Docs', url: docsPageUrl(undefined)}]
-
-  slugs.forEach((slug, index) => {
-    const isLast = index === slugs.length - 1
-    const pathSoFar = slugs.slice(0, index + 1).join('/')
-    items.push({name: isLast ? pageTitle : titleCaseSlug(slug), url: docsPageUrl(pathSoFar)})
-  })
-
-  return items
 }
 
 type TechArticleInput = {

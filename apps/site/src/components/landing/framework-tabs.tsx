@@ -128,7 +128,7 @@ function FrameworkSelect() {
                 <img src={snippet.icon} alt="" className="size-[15px]" />
                 {snippet.label}
                 {snippet.soon && (
-                  <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-accent-foreground">
+                  <span className="rounded-full bg-brand-soft px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-primary">
                     soon
                   </span>
                 )}
@@ -171,7 +171,7 @@ function Trigger({snippet}: {snippet: FrameworkSnippet}) {
       />
       <span className="relative z-10">{snippet.label}</span>
       {snippet.soon && (
-        <span className="relative z-10 rounded-full bg-accent px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-accent-foreground">
+        <span className="relative z-10 rounded-full bg-brand-soft px-1.5 py-0.5 font-mono text-[8.5px] font-semibold uppercase tracking-[0.08em] text-primary">
           soon
         </span>
       )}
@@ -378,7 +378,7 @@ function Code() {
               {anchor.caret === true && completion && (
                 <ul className="flex flex-col gap-0.5">
                   {completion.items.map((name) => (
-                    <li key={name} className="rounded px-1.5 py-0.5 first:bg-accent">
+                    <li key={name} className="rounded px-1.5 py-0.5 first:bg-brand-soft">
                       <span className="font-semibold text-primary">{completion.target}</span>
                       <span className="text-muted-foreground">{name.slice(completion.target.length)}</span>
                     </li>
