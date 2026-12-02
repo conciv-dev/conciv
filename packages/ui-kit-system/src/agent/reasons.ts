@@ -228,6 +228,7 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
   },
   editable: {'VALUE.SET': ({event}) => (event.src === 'input.change' ? 'input-change' : 'imperative')},
   input: typed,
+  textarea: typed,
   'password-input': {
     ...typed,
     'TRIGGER.CLICK': 'toggle-press',

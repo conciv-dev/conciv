@@ -126,6 +126,7 @@ const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
   select: {from: 'field', ids: (ids) => ({label: ids.label, hiddenSelect: ids.control})},
   'password-input': {from: 'field', ids: (ids) => ({input: ids.control})},
   input: {from: 'field', ids: (ids) => ({root: ids.control})},
+  textarea: {from: 'field', ids: (ids) => ({root: ids.control})},
   'radio-group': {from: 'fieldset'},
 }
 
@@ -690,4 +691,4 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   return windowService
 }
 
-export {useMachine, type ChangeDetails}
+export {useMachine, type ChangeDetails, type CommitDetails}

@@ -5,7 +5,7 @@ import {NumberInput as Ark} from '@ark-ui/solid/number-input'
 import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
-import {useMachine} from './agent/use-machine.js'
+import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -21,7 +21,7 @@ const STEP =
 type NumberInputProps = {
   value: number | undefined
   onValueChange?: (value: number | undefined) => void
-  onValueCommit?: (value: number | undefined) => void
+  onValueCommit?: (value: number | undefined, commit: CommitDetails) => void
   min?: number
   max?: number
   step?: number
@@ -71,8 +71,8 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
       },
       onValueChange: (details: numberInput.ValueChangeDetails) =>
         local.onValueChange?.(toNumber(details.valueAsNumber)),
-      onValueCommit: (details: numberInput.ValueChangeDetails) =>
-        local.onValueCommit?.(toNumber(details.valueAsNumber)),
+      onValueCommit: (details: numberInput.ValueChangeDetails, commit: CommitDetails) =>
+        local.onValueCommit?.(toNumber(details.valueAsNumber), commit),
       get min() {
         return local.min
       },

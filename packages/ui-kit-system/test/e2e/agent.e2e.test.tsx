@@ -26,6 +26,7 @@ import {
   Splitter,
   Tabs,
   TagsInput,
+  TextArea,
   TextField,
 } from '../../src/ui-kit-system.js'
 
@@ -143,6 +144,8 @@ describe('a kit select reports to the widget registry', () => {
       },
     }
   }
+
+  type SliderCommit = Parameters<NonNullable<ComponentProps<typeof Slider.Root>['onValueChangeEnd']>>[1]
 
   const region = () => page.getByRole('combobox', {name: 'Region'})
 
@@ -345,13 +348,13 @@ describe('a kit select reports to the widget registry', () => {
     const volume = (props: {
       id?: string
       onValueChange?: () => void
-      onCommit: (value: number[], commit?: unknown) => void
+      onCommit: (value: number[], commit: SliderCommit) => void
     }) => (
       <Slider.Root
         id={props.id}
         defaultValue={[20]}
         onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details, ...commit: unknown[]) => props.onCommit(details.value, commit[0])}
+        onValueChangeEnd={(details, commit) => props.onCommit(details.value, commit)}
       >
         <Slider.Label>Volume</Slider.Label>
         <Slider.Control>
@@ -363,7 +366,7 @@ describe('a kit select reports to the widget registry', () => {
       </Slider.Root>
     )
     const committed: number[][] = []
-    const commits: unknown[] = []
+    const commits: SliderCommit[] = []
     const sliding = mountWithAgent(() =>
       volume({
         onCommit: (value, commit) => {
@@ -382,6 +385,10 @@ describe('a kit select reports to the widget registry', () => {
     expect(commits).toEqual([
       {reason: 'imperative', source: 'agent'},
       {reason: 'step-key', event: expect.any(KeyboardEvent), source: 'keyboard'},
+    ])
+    expect(commits.map((commit) => `${commit.source} ${commit.reason}`)).toEqual([
+      'agent imperative',
+      'keyboard step-key',
     ])
     sliding.unmount()
 
@@ -631,6 +638,15 @@ describe('a kit select reports to the widget registry', () => {
       .slice(typedSources.length)
     expect(clipboardSources).toEqual(['mouse', 'mouse'])
     typing.unmount()
+
+    const noting = mountWithAgent(() => <TextArea aria-label="Notes" />)
+    expect(noting.agent.snapshot()).toEqual([
+      {ref: 'c1', component: 'textarea', label: 'Notes', value: '', actions: ['setValue', 'clear']},
+    ])
+    const noted = await noting.agent.act({steps: [{ref: 'Notes', action: 'setValue', args: ['ship it']}]})
+    expect(noted.ok).toBe(true)
+    await expect.element(page.getByRole('textbox', {name: 'Notes'})).toHaveValue('ship it')
+    noting.unmount()
 
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
