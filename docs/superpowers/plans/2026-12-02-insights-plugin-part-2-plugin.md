@@ -6,9 +6,12 @@
 **Goal:** The built-in Insights plugin and its tab, plus the event logging in tanstack, test-runner and recorder, as
 one PR on top of Part 1 merged.
 
-**Architecture:** `@conciv/plugin-insights` is a built-in bundled with the app like `page` (an experimental plugin's
-browser bundle may not import the kits). It captures network and vitals into the widget's evlog pipeline and draws
-the tab with ui-kit-system, TanStack Charts and d3-flame-graph over Part 1's `logs.query` and `logs.attributes`.
+**Architecture:** `@conciv/plugin-insights` is a normal plugin, as the spec says (decided by Omri 2026-12-02): its browser
+part is `src/plugin-experimental.tsx` built by `experimental()`, it is not in `packages/app/src/builtins.ts`, and it
+never imports a `@conciv/ui-kit-*` package. It draws the kit's `Drawer` and `DataTable` through the opaque internal UI,
+`OpaqueUi.toInternal(ctx.ui)` from `@internal/frontend-app-api` (Part 1 adds both to `InternalUiMembers`), as recorder
+and whiteboard use `BasicTool`. The charts (TanStack Charts, d3-flame-graph) are Insights-only and live in the plugin.
+Capture lives in the page plugin (Part 1 Task 8); the tab reads Part 1's `logs.query` and `logs.attributes`.
 
 **Tech Stack:** Solid, `@tanstack/solid-charts` 1.5.0, `d3-flame-graph` 5.0.0, `web-vitals` 6.2.3, ui-kit-system
 (`Drawer`, `DataTable` and the rest), solid-query, UnoCSS preset.
@@ -54,7 +57,7 @@ this PR; a core gap found here goes back to Omri, not into this branch.
 
 The plugin PR is done only when every line is true and was checked by the orchestrator in the real product:
 
-- [ ] `@conciv/plugin-insights` is a built-in listed in `packages/app/src/builtins.ts`; its tab opens from the pane's
+- [ ] `@conciv/plugin-insights` is a normal plugin (experimental bundle, internal UI for Drawer/DataTable, no ui-kit import); its tab opens from the pane's
       status bar.
 - [ ] Page network (Resource Timing) and web vitals (LCP, INP, CLS, FCP, TTFB with attribution) arrive in
       `log_events` from page load on, tagged with the running call when there is one.
@@ -84,7 +87,7 @@ The plugin PR is done only when every line is true and was checked by the orches
   ui-kit-system, TanStack Charts, TanStack Table, d3-flame-graph.
 - No new `.css` file, no arbitrary values where a token exists, no colour outside the tokens (charts and the flame
   graph read token values).
-- No Insights code in core, defaults or app other than the one line registering the built-in; no other plugin's code
+- No Insights code in core, defaults or app; no other plugin's code
   inside Insights; Insights imports no other plugin.
 - No module-level state; no globals; no `globalThis` writes; the capture observers are owned by the plugin's setup and
   disconnected on dispose.
