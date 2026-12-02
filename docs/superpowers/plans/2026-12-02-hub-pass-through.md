@@ -53,3 +53,14 @@ A script still running after 10 s is answered with its job id, and the agent rea
 - One `DISCOVER_TOOL_NAME` in the repo, and code mode's tools registered once.
 - Changesets: `@conciv/cli`, `@conciv/backend-defaults`, `@conciv/home`, `@conciv/harness`.
 - Fallow audit is clean.
+
+## Ruling (maintainer, 2026-12-03): four PRs, not one
+
+#1327 (60 files, 12 commits) was too hard to review. It ships as four stacked PRs, merged in order, each built and gated on its own:
+
+1. **Engine MCP serves the hub's tools.** `execute_typescript`, `discover_tools` and `wait_jobs` take an optional `tab` in one input schema for every caller; `list_tabs` is registered; the `code.*` RPC procedures are deleted.
+2. **Registry row.** `@conciv/home` `engines` gains `mcpUrl` and `hubProtocol` by an add-only migration, written at engine start.
+3. **The hub forwards.** The CLI hub forwards to the engine's MCP (needs 1 and 2).
+4. **Registration and docs.** `@latest` registration, the site and README docs, and the spec.
+
+Also ruled the same day: no hub/chat split of jobs (`wait_jobs` has one path for every caller, no `origin` on job recovery), and no direct `@modelcontextprotocol/client` dependency where TanStack's MCP client and server cover it.
