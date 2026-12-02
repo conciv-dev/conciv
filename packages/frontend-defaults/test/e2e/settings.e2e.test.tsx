@@ -1,4 +1,5 @@
 import {describe, expect, test} from 'vitest'
+import {log} from 'evlog'
 import {screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
@@ -36,7 +37,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged, and reads them again after a reconnect', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -71,6 +72,15 @@ describe('settings for this project and for all projects', () => {
       service: 'conciv-widget',
       message: 'the widget log level is in force',
     })
+    const dependency = '/node_modules/.vite/deps/@conciv_it_n_@conciv_client.js'
+    log.info({kind: 'request', name: dependency})
+    await expect
+      .poll(async () =>
+        (await otherClient.logs.query({filters: [{field: 'kind', op: '=', value: 'request'}], limit: 10})).events.map(
+          (event) => JSON.parse(event.data ?? '{}'),
+        ),
+      )
+      .toEqual([expect.objectContaining({kind: 'request', name: dependency})])
 
     engine.reconnect()
     const afterReconnect = createORPCClient<EngineClient>(engine.connect().link)
