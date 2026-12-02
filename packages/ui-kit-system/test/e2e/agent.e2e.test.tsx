@@ -16,6 +16,7 @@ import {
   AnchoredListbox,
   createListCollection,
   EnvironmentProvider,
+  PasswordInput,
   Select,
   Slider,
   Splitter,
@@ -427,6 +428,16 @@ describe('a kit select reports to the widget registry', () => {
     expect(chose.ok).toBe(true)
     expect(inserted).toEqual(['alice'])
     mention.unmount()
+
+    const [token, setToken] = createStore({value: ''})
+    const secretField = mountWithRegistry(() => (
+      <PasswordInput aria-label="Token" value={token.value} onValueChange={(value) => setToken('value', value)} />
+    ))
+    await userEvent.type(page.getByLabelText('Token'), 'hunter2')
+    await userEvent.click(page.getByRole('button', {name: /show/i}))
+    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveValue('hunter2')
+    await expect.element(page.getByRole('textbox', {name: 'Token'})).toHaveFocus()
+    secretField.unmount()
 
     const split = mountWithAgent(() => (
       <Splitter.Root panels={[{id: 'files'}, {id: 'editor'}]} defaultSize={[30, 70]}>

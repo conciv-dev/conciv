@@ -47,10 +47,14 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
   const id = createUniqueId()
+  const inputId = () => field?.().ids.control ?? `p-input-${id}-input`
   const passwordService = useMachine({
     machine: passwordInput,
     props: {
       id,
+      get ids() {
+        return {input: inputId()}
+      },
       get disabled() {
         return disabled()
       },
@@ -71,7 +75,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
     machine: input,
     props: {
       get ids() {
-        return {root: field?.().ids.control ?? `password-input:${id}:input`}
+        return {root: inputId()}
       },
       get value() {
         return local.value
