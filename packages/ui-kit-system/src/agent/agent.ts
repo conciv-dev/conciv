@@ -1672,6 +1672,14 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const holds = (value: unknown) =>
         [state.value].flat().some((held) => held != null && keyOf(held) === keyOf(value))
       const numeric = typeof state.min === 'number' || typeof state.max === 'number' || typeof state.value === 'number'
+      const holdsText =
+        !numeric &&
+        (typeof state.value === 'string' ||
+          state.value === null ||
+          (Array.isArray(state.value) && state.value.every((held) => typeof held === 'string')))
+      if (action === 'setValue' && typeof args[0] === 'number' && holdsText) {
+        args = [String(args[0]), ...args.slice(1)]
+      }
       if (action === 'setValue' && textFields.includes(entry.component)) {
         const name = `${entry.label ?? entry.component} (${entry.ref})`
         const typed = args[0]
@@ -1707,6 +1715,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes ${count === 1 ? 'a number' : `a list of ${count} numbers, one for each thumb`}.`,
           )
         }
+        args = [list, ...args.slice(1)]
       }
       if (
         action === 'setValue' &&
@@ -2100,8 +2109,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const turnedDown = goal && sameValue(now, goal.value) ? undefined : refused
       const api = apiOf(instance)
       const has = (panel: unknown) => {
-        const ids = instance.get().ids
-        const list = Array.isArray(ids) ? ids : []
+        const panels = instance.get().panels
+        const list: unknown[] = Array.isArray(panels)
+          ? panels.flatMap((each: unknown) => (isRecord(each) && typeof each.id === 'string' ? [each.id] : []))
+          : []
         return typeof panel === 'number'
           ? Number.isInteger(panel) && panel >= 0 && panel < list.length
           : list.includes(panel)

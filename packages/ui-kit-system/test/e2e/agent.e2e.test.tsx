@@ -19,6 +19,7 @@ import {
   Slider,
   Splitter,
   Tabs,
+  TagsInput,
   TextField,
 } from '../../src/ui-kit-system.js'
 
@@ -363,6 +364,22 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '30')
     expect(committed).toEqual([{value: [30], source: 'agent'}])
     sliding.unmount()
+
+    const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))
+    const toNumber = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [45]}]})
+    expect(toNumber.ok).toBe(true)
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '45')
+    numbered.unmount()
+
+    const [topics, setTopics] = createStore<{list: string[]}>({list: []})
+    const tagged = mountWithAgent(() => (
+      <TagsInput aria-label="Topics" value={topics.list} onValueChange={(value) => setTopics('list', value)} />
+    ))
+    expect(tagged.agent.snapshot()).toEqual([expect.not.objectContaining({max: expect.anything()})])
+    const tagging = await tagged.agent.act({steps: [{ref: 'Topics', action: 'setValue', args: [['react']]}]})
+    expect(tagging.ok).toBe(true)
+    await expect.element(page.getByText('react')).toBeVisible()
+    tagged.unmount()
 
     const [round, setRound] = createSignal(1)
     const rounds: number[] = []

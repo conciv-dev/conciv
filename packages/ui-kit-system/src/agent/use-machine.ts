@@ -150,6 +150,9 @@ const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<stri
 
 const focusMoves = /^(focus[A-Z]|setInitialFocus$|setFinalFocus$|trapFocus$|restoreFocus|moveFocus)/
 
+const unbounded = (value: unknown) =>
+  typeof value === 'number' && (!Number.isFinite(value) || Math.abs(value) === Number.MAX_SAFE_INTEGER)
+
 const capitalize = (key: string) => `${key.charAt(0).toUpperCase()}${key.slice(1)}`
 
 const changeName = (key: string): CallbackName => `on${capitalize(key)}Change`
@@ -612,7 +615,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       const state: Record<string, unknown> = {}
       for (const key of zag.props) {
         const value: unknown = service.prop(key)
-        if (typeof value !== 'function') {
+        if (typeof value !== 'function' && !unbounded(value)) {
           state[key] = value
         }
       }
