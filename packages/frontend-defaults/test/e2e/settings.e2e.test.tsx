@@ -37,7 +37,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged, and reads them again after a reconnect', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged, is refused a where the engine cannot run, and reads them again after a reconnect', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -81,6 +81,12 @@ describe('settings for this project and for all projects', () => {
         ),
       )
       .toEqual([expect.objectContaining({kind: 'request', name: dependency})])
+    await expect(
+      otherClient.logs.query({where: 'kind == "request" && name.matches("deps")', limit: 10}),
+    ).rejects.toMatchObject({
+      code: 'LOGS_WHERE',
+      data: {position: 21, end: 41, fix: 'use startsWith, endsWith or contains'},
+    })
 
     engine.reconnect()
     const afterReconnect = createORPCClient<EngineClient>(engine.connect().link)

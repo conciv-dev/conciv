@@ -22,7 +22,8 @@ import {
   readAttributeValues,
   readGroup,
 } from './log-query.js'
-import {compileWhere, makeWhereEnvironment} from './log-where.js'
+import {logsWhereError, makeWhereEnvironment} from '@conciv/protocol/log-where'
+import {compileWhere} from './log-where.js'
 
 export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
 
@@ -153,8 +154,7 @@ function readWhere(environment: Environment, where: string | undefined) {
   if (where === undefined || where.trim().length === 0) return Effect.succeed(undefined)
   const compiled = compileWhere(environment, where)
   if (Result.isSuccess(compiled)) return Effect.succeed<SQL | undefined>(compiled.success)
-  const {detail, fix, position, end} = compiled.failure
-  return Effect.fail(engineErrors.LOGS_WHERE({detail, position, fix, internal: {where: {position, end}}}))
+  return Effect.fail(logsWhereError(compiled.failure))
 }
 
 function readRows(db: ConcivDb, input: LogsQueryInput, where: SQL | undefined) {

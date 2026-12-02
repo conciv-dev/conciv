@@ -1,5 +1,8 @@
-import {Environment} from '@marcbachmann/cel-js'
+import type {Environment, ParseResult} from '@marcbachmann/cel-js'
+import {Result} from 'effect'
 import type {LogLevel} from '@conciv/types/config-types'
+import {contractError, engineContractErrors} from '@conciv/protocol'
+import {logsWhereError, makeWhereEnvironment, parseWhere, validateWhere} from '@conciv/protocol/log-where'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
@@ -121,17 +124,28 @@ function rowContext(row: LogEvent): Record<string, unknown> {
   return {...fields, ...row, data: fields}
 }
 
-function holds(environment: Environment, row: LogEvent, where: string | undefined): boolean {
-  if (where === undefined || where.trim().length === 0) return true
+function readWhere(environment: Environment, where: string | undefined): ParseResult | undefined {
+  if (where === undefined || where.trim().length === 0) return undefined
+  const checked = Result.flatMap(parseWhere(environment, where), (program) =>
+    Result.map(validateWhere(program.ast), () => program),
+  )
+  if (Result.isFailure(checked))
+    throw contractError(logsWhereError(checked.failure), engineContractErrors('LOGS_WHERE'))
+  return checked.success
+}
+
+function holds(program: ParseResult | undefined, row: LogEvent): boolean {
+  if (program === undefined) return true
   try {
-    return environment.parse(where)(rowContext(row)) === true
+    return program(rowContext(row)) === true
   } catch {
     return false
   }
 }
 
-function matches(environment: Environment, row: LogEvent, query: Query): boolean {
-  return inRange(row, query) && hasText(row, query.text) && holds(environment, row, query.where)
+function matcher(environment: Environment, query: Query): (row: LogEvent) => boolean {
+  const program = readWhere(environment, query.where)
+  return (row) => inRange(row, query) && hasText(row, query.text) && holds(program, row)
 }
 
 const ATTRIBUTE_COLUMNS = [
@@ -173,7 +187,7 @@ function topCounts<Value>(values: readonly Value[], limit: number): {value: Valu
 }
 
 function attributes(environment: Environment, rows: readonly LogEvent[], query: AttributesQuery) {
-  const found = rows.filter((row) => matches(environment, row, {...query, text: undefined}))
+  const found = rows.filter(matcher(environment, {...query, text: undefined}))
   if (query.key === undefined) {
     const keys = topCounts(found.flatMap(presentKeys), query.limit)
     return {keys: keys.map(({value, count}) => ({key: value, count})), values: []}
@@ -201,7 +215,7 @@ export function createLogs() {
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
   const rows: LogEvent[] = []
-  const environment = new Environment({unlistedVariablesAreDyn: true, homogeneousAggregateLiterals: false})
+  const environment = makeWhereEnvironment()
   return {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
@@ -223,7 +237,7 @@ export function createLogs() {
     query: (input: Query) => ({
       level: levels.engine,
       events: rows
-        .filter((row) => matches(environment, row, input))
+        .filter(matcher(environment, input))
         .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
         .slice(0, input.limit),
       groups: [],
