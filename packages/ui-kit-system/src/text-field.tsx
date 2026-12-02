@@ -10,6 +10,7 @@ import {
   type JSX,
 } from 'solid-js'
 import {Field, useFieldContext} from '@ark-ui/solid/field'
+import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {mergeProps as mergeHandlers} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
@@ -40,10 +41,11 @@ type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & 
 export function TextField(props: TextFieldProps): JSX.Element {
   const [local, machine, rest] = splitProps(
     props,
-    ['label', 'class', 'addonStart', 'addonEnd', 'action', 'mono', 'size'],
+    ['label', 'class', 'addonStart', 'addonEnd', 'action', 'mono', 'size', 'id'],
     ['value', 'disabled', 'readOnly', 'required'],
   )
   const field = useFieldContext()
+  const fieldset = useFieldsetContext()
   const id = createUniqueId()
   const service = useMachine({
     machine: input,
@@ -53,7 +55,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
         return valueText(machine.value)
       },
       get disabled() {
-        return machine.disabled
+        return machine.disabled ?? fieldset?.().disabled
       },
       get readOnly() {
         return machine.readOnly
@@ -78,7 +80,7 @@ export function TextField(props: TextFieldProps): JSX.Element {
   )
   return (
     <Show when={!field} fallback={<div class={`min-w-0 ${local.class ?? ''}`}>{frame()}</div>}>
-      <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: `input:${id}`}}>
+      <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: local.id ?? `input:${id}`}}>
         <Show when={local.label}>
           <Field.Label class={LABEL}>{local.label}</Field.Label>
         </Show>
@@ -122,11 +124,15 @@ export function TextArea(props: TextAreaProps): JSX.Element {
     'disabled',
     'readOnly',
     'required',
+    'id',
   ])
   const field = useFieldContext()
   const service = useMachine({
     machine: input,
     props: {
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
       get value() {
         return valueText(local.value)
       },
