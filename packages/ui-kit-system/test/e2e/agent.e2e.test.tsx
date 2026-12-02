@@ -15,6 +15,7 @@ import {
 import {
   AnchoredListbox,
   CheckboxGroup,
+  CheckboxPrimitive,
   createListCollection,
   EnvironmentProvider,
   HoverCard,
@@ -309,11 +310,13 @@ describe('a kit select reports to the widget registry', () => {
     const lateSet = await late.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(lateSet.ok).toBe(true)
     expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent'})])
+    expect(kept[0]).not.toHaveProperty('event')
     kept[0]?.cancel()
     await expect.element(region()).toHaveTextContent('North America')
     await pick('Europe')
     await expect.element(region()).toHaveTextContent('Europe')
     expect(kept.at(-1)).toEqual(expect.objectContaining({source: 'mouse'}))
+    expect(kept.at(-1)?.event).toBeInstanceOf(Event)
     expect(late.heard.filter((change) => change.key === 'value').map((change) => change.value)).toEqual([
       ['na'],
       ['eu'],
@@ -339,12 +342,16 @@ describe('a kit select reports to the widget registry', () => {
     ])
     cascading.unmount()
 
-    const volume = (props: {id?: string; onValueChange?: () => void; onCommit: (value: number[]) => void}) => (
+    const volume = (props: {
+      id?: string
+      onValueChange?: () => void
+      onCommit: (value: number[], commit?: unknown) => void
+    }) => (
       <Slider.Root
         id={props.id}
         defaultValue={[20]}
         onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details) => props.onCommit(details.value)}
+        onValueChangeEnd={(details, ...commit: unknown[]) => props.onCommit(details.value, commit[0])}
       >
         <Slider.Label>Volume</Slider.Label>
         <Slider.Control>
@@ -356,11 +363,26 @@ describe('a kit select reports to the widget registry', () => {
       </Slider.Root>
     )
     const committed: number[][] = []
-    const sliding = mountWithAgent(() => volume({onCommit: (value) => committed.push(value)}))
+    const commits: unknown[] = []
+    const sliding = mountWithAgent(() =>
+      volume({
+        onCommit: (value, commit) => {
+          committed.push(value)
+          commits.push(commit)
+        },
+      }),
+    )
     const turned = await sliding.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[30]]}]})
     expect(turned.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '30')
     expect(committed).toEqual([[30]])
+    await userEvent.tab()
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '31')
+    expect(commits).toEqual([
+      {reason: 'imperative', source: 'agent'},
+      {reason: 'step-key', event: expect.any(KeyboardEvent), source: 'keyboard'},
+    ])
     sliding.unmount()
 
     const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))
@@ -508,6 +530,28 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('checkbox', {name: 'Email'})).not.toBeChecked()
     await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
     grouped.unmount()
+
+    const [picked, setPicked] = createStore<{list: string[]}>({list: []})
+    const seen: boolean[] = []
+    const refusing = mountWithRegistry(() => (
+      <CheckboxPrimitive.Group value={() => picked.list} onValueChange={(value) => setPicked('list', value)}>
+        <CheckboxPrimitive.Root
+          value="sms"
+          onCheckedChange={(_details, change) => {
+            change.cancel()
+            seen.push(change.canceled)
+          }}
+        >
+          <CheckboxPrimitive.Label>SMS</CheckboxPrimitive.Label>
+          <CheckboxPrimitive.HiddenInput />
+        </CheckboxPrimitive.Root>
+        <output>Picked: {picked.list.join(', ') || 'none'}</output>
+      </CheckboxPrimitive.Group>
+    ))
+    await userEvent.click(page.getByText('SMS'))
+    expect(seen).toEqual([true])
+    await expect.element(page.getByRole('status')).toHaveTextContent('Picked: none')
+    refusing.unmount()
 
     const opened: string[] = []
     const popup = mountWithAgent(() => (
