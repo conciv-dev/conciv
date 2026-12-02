@@ -437,10 +437,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     owner.folder = undefined
   }
 
-  function setMatchLocale(locale?: string) {
-    owner.folder = createFolder(locale ?? userLocale())
-  }
-
   function userFolder() {
     if (owner.folder) {
       return owner.folder
@@ -2500,7 +2496,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }),
     tools: agentTools,
     registry,
-    setMatchLocale,
     destroy: () => {
       if (owner.watching) {
         owner.watching = false
