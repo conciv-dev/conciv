@@ -766,7 +766,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test('with config rooting the one built-in page plugin at a same-origin frame, the tools fail naming the root until the frame is there, then the page answers in the reply from the frame, and reads, clicks and console stay inside the frame', async ({
+    test('with config rooting the one built-in page plugin at a same-origin frame, the tools fail naming the root until the frame is there, then wait for it to load, answer in the reply from the frame, read, click, log and inspect inside the frame only, and keep logging after the frame reloads', async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
@@ -782,7 +782,6 @@ describe('the page plugin in the widget', () => {
           options: {root: '[data-demo-app]'},
         }),
       ])
-      const loaded = Promise.withResolvers<void>()
       render(() => (
         <main>
           <h1>Docs</h1>
@@ -792,12 +791,11 @@ describe('the page plugin in the widget', () => {
           <iframe
             title="Plant shop"
             data-demo-app
-            onLoad={() => loaded.resolve()}
-            srcdoc={`<title>Plant shop</title><h1>Ferns</h1><button type="button" id="buy" onclick="console.info('Fern added to cart'); this.nextElementSibling.hidden = false">Buy the fern</button><p hidden>In your cart</p>`}
+            srcdoc={`<title>Plant shop</title><body style="margin: 0"><main style="height: 100vh"><h1>Ferns</h1><button type="button" id="buy" onclick="console.info('Fern added to cart'); this.nextElementSibling.hidden = false">Buy the fern</button><p hidden>In your cart</p></main></body>`}
           />
         </main>
       ))
-      await loaded.promise
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
       await engine.reply(pageCall('c1', 'route', {}), TestLLM.text('This is the plant shop'))
 
       const finished = await engine.event('session.execution.succeeded')
@@ -826,6 +824,29 @@ describe('the page plugin in the widget', () => {
         expect.objectContaining({type: 'text', text: expect.stringContaining('"width":300,"height":150')}),
         expect.objectContaining({type: 'image'}),
       ])
+
+      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toEqual({
+        effect: 'highlight',
+        enabled: true,
+      })
+      await realInput.hover(page.getByTitle('Plant shop'), {force: true, position: {x: 150, y: 40}})
+      await expect.element(page.getByText('<h1>', {exact: true})).toBeVisible()
+      await realInput.hover(page.getByRole('button', {name: 'Buy the cactus'}), {force: true})
+      await expect.element(page.getByText('<h1>', {exact: true})).not.toBeInTheDocument()
+      expect(page.getByText('<button>', {exact: true}).query()).toBeNull()
+      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toEqual({
+        effect: 'highlight',
+        enabled: false,
+      })
+
+      const reloaded = new Promise<void>((resolve) => frame.addEventListener('load', () => resolve(), {once: true}))
+      const reloadedAt = Date.now()
+      expect(await engine.session.tool('page_reload').call({})).toEqual({ok: true, initiated: true})
+      await reloaded
+      expect(await engine.session.tool('page_click').call({selector: '#buy'})).toEqual({ok: true})
+      expect(await engine.session.tool('page_console').call({since: reloadedAt})).toMatchObject({
+        entries: [expect.objectContaining({level: 'info', text: 'Fern added to cart'})],
+      })
     })
 
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({

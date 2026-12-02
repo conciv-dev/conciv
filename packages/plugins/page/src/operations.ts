@@ -43,7 +43,15 @@ import {Operations, SHORT_MAX, type Action, type File, type Outcome, type PageCo
 import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
-import {insideRoot, isElement, isHtml, resolvePageRoot, type PageRoot} from './page-root.js'
+import {
+  insideRoot,
+  isElement,
+  isHtml,
+  readPageRoot,
+  resolvePageRoot,
+  watchRootFrame,
+  type PageRoot,
+} from './page-root.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
@@ -611,6 +619,8 @@ function missingTarget(locator: Locator): never {
 
 type TargetSlot = {el: Element | null}
 
+type Rooted = {readonly root: PageRoot} | {readonly error: unknown}
+
 function accepted(call: Call, of: number, signal: AbortSignal | undefined): Answer {
   const queued = call.queued
   if (queued === undefined) badArgs('page_queue plays through the engine queue only')
@@ -625,8 +635,8 @@ function callCtx(
   tracker: Tracker,
   agentId: string,
   refs: Refs,
-  page: () => PageRoot,
-  logs: (view: PageRoot['window']) => ConsoleEntry[],
+  rooted: Rooted,
+  logs: (page: Document) => readonly ConsoleEntry[],
   slot: TargetSlot,
   queued: Queued | undefined,
   signal: AbortSignal | undefined,
@@ -636,8 +646,10 @@ function callCtx(
     if (el !== null) slot.el = el
     return el
   }
-  const resolved: {root?: PageRoot} = {}
-  const root = (): PageRoot => (resolved.root ??= page())
+  const root = (): PageRoot => {
+    if ('error' in rooted) throw rooted.error
+    return rooted.root
+  }
   const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, root()))
   return {
     simulator,
@@ -655,7 +667,7 @@ function callCtx(
     },
     addRef: (el) => addRef(el, refs),
     resetRefs: () => refs.map.clear(),
-    consoleEntries: (since) => logs(root().window).filter((entry) => entry.ts >= (since ?? 0)),
+    consoleEntries: (since) => logs(root().document).filter((entry) => entry.ts >= (since ?? 0)),
   }
 }
 
@@ -764,20 +776,25 @@ export function makePageOperations(
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
-  const buffers = new Map<Window, ConsoleEntry[]>()
-  const logs = (view: PageRoot['window']): ConsoleEntry[] => {
-    const known = buffers.get(view)
-    if (known !== undefined) return known
-    const buffer = Effect.runSync(consoleBuffer(view).pipe(Scope.provide(scope)))
-    buffers.set(view, buffer)
-    return buffer
+  const buffers = new Map<Document, ConsoleEntry[]>()
+  const capture = (view: PageRoot['window'], owner: Scope.Scope): void => {
+    buffers.set(view.document, Effect.runSync(consoleBuffer(view).pipe(Scope.provide(owner))))
   }
-  const page = (): PageRoot => {
-    const root = resolvePageRoot(rootSelector())
-    logs(root.window)
-    return root
+  const framePages = new Map<Element, {page: Document; scope: Scope.Closeable}>()
+  const onFramePage = (frame: Element, view: PageRoot['window']): void => {
+    const previous = framePages.get(frame)
+    if (previous?.page === view.document) return
+    if (previous !== undefined) {
+      buffers.delete(previous.page)
+      Effect.runSync(Scope.close(previous.scope, Exit.void))
+    }
+    const owner = Scope.forkUnsafe(scope)
+    capture(view, owner)
+    framePages.set(frame, {page: view.document, scope: owner})
   }
-  Effect.runSync(Effect.ignore(Effect.try(page)))
+  capture(readPageRoot(undefined).window, scope)
+  Effect.runSync(watchRootFrame(rootSelector, onFramePage).pipe(Scope.provide(scope)))
+  const logs = (page: Document): readonly ConsoleEntry[] => buffers.get(page) ?? []
   const snapshots = makeSnapshotLoader(notify)
   const snapdom = cacheImport(() => import('@zumer/snapdom'))
   void snapshots.warm()
@@ -789,7 +806,10 @@ export function makePageOperations(
     const mode = captureMode(action)
     const slot: TargetSlot = {el: null}
     const captures = makeCaptureCollector(action.type, snapshots.loaded, log)
-    const call = callCtx(simulator, tracker, command.agentId, refs, page, logs, slot, command.queued, signal, () =>
+    const rooted = yield* resolvePageRoot(rootSelector()).pipe(
+      Effect.match({onSuccess: (root): Rooted => ({root}), onFailure: (error): Rooted => ({error})}),
+    )
+    const call = callCtx(simulator, tracker, command.agentId, refs, rooted, logs, slot, command.queued, signal, () =>
       Effect.runPromise(snapdom),
     )
     const answer = yield* Effect.tryPromise({

@@ -10,10 +10,12 @@ import {describe, locate} from './react.js'
 import type {PageEffect} from './operations.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {openSource, type OpenedSource, type SourceOpener} from './open-source.js'
+import {insideRoot, readPageRoot, type PageRoot} from './page-root.js'
 
 export type HighlightOptions = {
   opener: Omit<SourceOpener, 'locate'>
   toast: (title: string, variant: 'success' | 'error') => void
+  root: () => string | undefined
 }
 
 type Hovered = {rect: DOMRect; tag: string; file: string | null; host: Element}
@@ -35,8 +37,35 @@ const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (t
   failed: {variant: 'error', label: () => 'Couldn’t open'},
 }
 
-function elementAt(x: number, y: number): Element | null {
-  return document.elementsFromPoint(x, y).find((element) => !element.closest(CONCIV_UI_SELECTOR)) ?? null
+type Offset = {x: number; y: number}
+
+type Hit = {target: Element; offset: Offset}
+
+function frameOffset(root: PageRoot): Offset {
+  const frame = root.document === document ? null : root.window.frameElement
+  if (frame === null) return {x: 0, y: 0}
+  const rect = frame.getBoundingClientRect()
+  return {x: rect.left + frame.clientLeft, y: rect.top + frame.clientTop}
+}
+
+function readRoot(selector: string | undefined): PageRoot | null {
+  return Effect.runSync(Effect.try(() => readPageRoot(selector)).pipe(Effect.orElseSucceed(() => null)))
+}
+
+function elementAt(selector: string | undefined, x: number, y: number): Hit | null {
+  const root = readRoot(selector)
+  if (root === null) return null
+  const offset = frameOffset(root)
+  const element = root.document
+    .elementsFromPoint(x - offset.x, y - offset.y)
+    .find((candidate) => !candidate.closest(CONCIV_UI_SELECTOR) && insideRoot(root, candidate))
+  if (element === undefined) return null
+  const source = element.closest(SRC_SELECTOR)
+  return {target: source !== null && insideRoot(root, source) ? source : element, offset}
+}
+
+function shifted(rect: DOMRect, offset: Offset): DOMRect {
+  return new DOMRect(rect.x + offset.x, rect.y + offset.y, rect.width, rect.height)
 }
 
 const isEditing = (): boolean => {
@@ -53,11 +82,16 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
   const resolve = (x: number, y: number) => {
     last.x = x
     last.y = y
-    const element = elementAt(x, y)
-    const target = element?.closest(SRC_SELECTOR) ?? element
-    if (!target) return setState('hovered', null)
+    const hit = elementAt(props.root(), x, y)
+    if (!hit) return setState('hovered', null)
+    const {target, offset} = hit
     const {file} = describe(target)
-    setState('hovered', {rect: target.getBoundingClientRect(), tag: target.tagName.toLowerCase(), file, host: target})
+    setState('hovered', {
+      rect: shifted(target.getBoundingClientRect(), offset),
+      tag: target.tagName.toLowerCase(),
+      file,
+      host: target,
+    })
   }
 
   const open = async (event: MouseEvent) => {
@@ -155,7 +189,7 @@ export function makeHighlight(options: HighlightOptions): {
 
     return (
       <Show when={state.driven || inspecting()}>
-        <HighlightInspector opener={options.opener} toast={options.toast} onExit={exit} />
+        <HighlightInspector opener={options.opener} toast={options.toast} root={options.root} onExit={exit} />
       </Show>
     )
   }
