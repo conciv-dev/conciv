@@ -1,4 +1,5 @@
-import {Link, Outlet, createLazyFileRoute} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute} from '@tanstack/solid-router'
+import {Link} from '../lib/link.js'
 import {createMemo, For, type JSX} from 'solid-js'
 import {normalizeProps} from '@zag-js/solid'
 import {useMutation} from '@conciv/client'

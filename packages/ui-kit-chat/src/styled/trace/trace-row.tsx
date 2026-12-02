@@ -147,15 +147,9 @@ export function TraceToolRow(props: {
     <>
       {running() ? <TraceRing /> : <TraceMark mark={local.projection.mark} />}
       <span class={running() ? RUN_LABEL : LABEL}>{local.projection.label}</span>
-      <TruncatedText class={TARGET} text={local.projection.target}>
-        <span data-agent-hidden="">{local.projection.target}</span>
-      </TruncatedText>
+      <TruncatedText class={TARGET} text={local.projection.target} />
       {local.tag ? <Chip kind="pill" compact value={local.tag ?? ''} /> : undefined}
-      {local.projection.meta ? (
-        <TruncatedText class={metaClass()} text={local.projection.meta ?? ''}>
-          <span data-agent-hidden="">{local.projection.meta}</span>
-        </TruncatedText>
-      ) : undefined}
+      {local.projection.meta ? <TruncatedText class={metaClass()} text={local.projection.meta ?? ''} /> : undefined}
     </>
   )
   return <TraceFoldableRow line={line} ring={local.ring} body={body()} foldable={local.foldable} />

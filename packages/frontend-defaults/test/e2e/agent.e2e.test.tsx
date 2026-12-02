@@ -4,12 +4,12 @@ import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import personInput from '@testing-library/user-event'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {Plugin, Slot} from '@conciv/frontend-plugin-api'
+import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result reaches the snapshot or a lookup by name', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -23,6 +23,16 @@ describe('an agent drives the widget through the engine', () => {
               <div data-agent-confirm={shipSentence}>
                 <Button>Ship the release</Button>
               </div>
+            ),
+          })
+          ctx.add(Panel, {
+            id: 'terminal',
+            region: 'pane',
+            list: () => [{id: 'terminal', title: 'Terminal', pinned: true}],
+            render: () => (
+              <ctx.ui.Tooltip value="New terminal">
+                <ctx.ui.IconButton icon="plus" label="New terminal" variant="ghost" size="small" />
+              </ctx.ui.Tooltip>
             ),
           })
         },
@@ -70,6 +80,9 @@ describe('an agent drives the widget through the engine', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     expect(screen.getAllByRole('button', {name: /^Model: /})).toHaveLength(2)
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    expect(await engine.session.tool('agent_history').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({source: 'agent', value: expect.anything()})]),
+    )
 
     const shipped = engine.session.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})
@@ -92,12 +105,15 @@ describe('an agent drives the widget through the engine', () => {
     expect(await engine.requests()).toEqual([])
 
     await engine.reply(TestLLM.text('Noted'))
-    await engine.session.send('What did I change?')
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Noted')).toBeVisible()
     const requests = await engine.requests()
 
     expect(requests).toHaveLength(1)
     expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
     expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain('You set Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
@@ -115,6 +131,18 @@ describe('an agent drives the widget through the engine', () => {
       }),
     ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+    expect(await engine.session.tool('agent_snapshot').call({})).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({label: expect.stringMatching(/\bexec\b|trace/i)})]),
+    )
+
+    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({label: 'New terminal', offPage: true, section: expect.stringContaining('Terminal')}),
+      ]),
+    )
+    expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
+    )
 
     const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
     const sessionOptions = async () =>
@@ -153,5 +181,12 @@ describe('an agent drives the widget through the engine', () => {
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
+    await person.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Session options'})).not.toBeInTheDocument()
+
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
   })
 })

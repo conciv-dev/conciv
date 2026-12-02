@@ -147,6 +147,11 @@
           {
             "name": "@orpc/tanstack-query",
             "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+          },
+          {
+            "name": "@tanstack/solid-router",
+            "importNames": ["Link"],
+            "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
           }
         ],
         "patterns": [

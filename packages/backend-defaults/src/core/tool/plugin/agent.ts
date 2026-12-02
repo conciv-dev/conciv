@@ -25,7 +25,7 @@ const RECENT_CALLS = 64
 const options: Tool.Options = {namespace: 'agent', codemode: true}
 
 const HistoryInput = Schema.Union([
-  Schema.Struct({op: Schema.Literal('entries')}),
+  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
   Schema.Struct({
     op: Schema.Literal('seek'),
     to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
@@ -72,10 +72,29 @@ const readRequest = ({
 }): Effect.Effect<AgentRequest, Tool.Error> => {
   const fields = isFields(input) ? input : {}
   const parsed = AgentRequestSchema.safeParse(
-    name === 'act' || name === 'history' ? {...fields, type: name, callId} : {...fields, type: name},
+    name === 'history'
+      ? {op: 'entries', ...fields, type: name, callId}
+      : name === 'act' || name === 'query'
+        ? {...fields, type: name, callId}
+        : {...fields, type: name},
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
+
+const joins = (last: ObservedChange, next: ObservedChange) =>
+  last.ref === next.ref &&
+  last.key === next.key &&
+  last.source === next.source &&
+  last.reason === next.reason &&
+  next.reason !== 'item-press' &&
+  next.reason !== 'imperative'
+
+const coalesce = (changes: readonly HeardChange[]) =>
+  changes.reduce<readonly HeardChange[]>((kept, next) => {
+    const last = kept.at(-1)
+    if (last === undefined || !joins(last.change, next.change)) return [...kept, next]
+    return [...kept.slice(0, -1), {...last, change: {...last.change, value: next.change.value}}]
+  }, [])
 
 const describeChanges = (changes: readonly HeardChange[]) =>
   changes.map(({change}) => describeEntry({...change, label: change.label ?? change.ref})).join('\n')
@@ -180,7 +199,7 @@ export const Plugin = {
           asks: yield* FiberSet.make<boolean>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
-        if (request.type === 'act' || request.type === 'history')
+        if (request.type !== 'snapshot')
           yield* Ref.update(acts, (recent) =>
             [...recent, {callId: request.callId, sessionId: context.sessionId}].slice(-RECENT_CALLS),
           )
@@ -282,8 +301,9 @@ export const Plugin = {
         changes.filter((entry) => entry.sessionId === event.sessionId),
         changes.filter((entry) => entry.sessionId !== event.sessionId),
       ]).pipe(
-        Effect.map((taken) => {
-          if (taken.length > 0) event.messages.push({role: 'user', content: describeChanges(taken)})
+        Effect.map(coalesce),
+        Effect.map((told) => {
+          if (told.length > 0) event.messages.push({role: 'user', content: describeChanges(told)})
         }),
       ),
     )

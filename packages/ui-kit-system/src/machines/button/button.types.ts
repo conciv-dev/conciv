@@ -51,6 +51,7 @@ interface ButtonApi<T extends PropTypes = PropTypes> {
   error: unknown
   press: () => void
   getRootProps: () => T['button']
+  getAnchorProps: () => T['a']
 }
 
 export type {ButtonActionDetails, ButtonApi, ButtonClickEvent, ButtonEvent, ButtonProps, ButtonSchema, ButtonService}

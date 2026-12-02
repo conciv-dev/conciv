@@ -55,6 +55,7 @@ export const AgentRequestSchema = z.discriminatedUnion('type', [
     kind: z.string().optional(),
     closed: z.boolean().optional(),
     from: z.int().optional(),
+    callId: z.string(),
   }),
   AgentHistoryRequestSchema,
 ])
