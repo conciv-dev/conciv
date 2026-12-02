@@ -56,7 +56,7 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
         return row === undefined ? 'more' : props.readKey(row)
       }
     },
-    getScrollElement: () => scroller ?? null,
+    getScrollElement: () => (scroller?.ownerDocument.defaultView ? scroller : null),
     observeElementRect: observeViewport,
     get estimateSize() {
       const rows = props.rows

@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {createMemo, Show} from 'solid-js'
+import {createMemo, createResource, Show, Suspense} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createTimer} from '@solid-primitives/timer'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
@@ -318,5 +318,45 @@ export const FirstPaint: Story = {
     await userEvent.click(canvas.getByRole('button', {name: 'Show requests'}))
     const table = await canvas.findByRole('table', {name: 'Requests'})
     await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users5000 ms'))
+  },
+}
+
+function LoadingPanel() {
+  const [state, setState] = createStore<{phase: 'loading' | 'loaded'; count: number}>({phase: 'loading', count: 0})
+  const rows = createMemo(() => REQUESTS.slice(0, state.count))
+  const [panel] = createResource(
+    () => state.phase,
+    (phase) => (phase === 'loaded' ? 'Requests loaded' : new Promise<string>(() => undefined)),
+  )
+  return (
+    <div class="flex flex-col gap-2 h-90 w-150">
+      <div class="flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => setState('count', state.count + 1)}>
+          Add request
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setState('phase', 'loaded')}>
+          Finish loading
+        </Button>
+      </div>
+      <Suspense fallback={<p class="text-chat-text-2 m-0">Loading requests</p>}>
+        <p class="text-chat-text-2 m-0">{panel()}</p>
+        <DataTable label="Requests" dense rows={rows()} columns={COLUMNS} getRowId={(row) => row.id} />
+      </Suspense>
+    </div>
+  )
+}
+
+export const FirstRowWhileLoading: Story = {
+  render: () => <LoadingPanel />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByText('Loading requests')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', {name: 'Add request'}))
+    await userEvent.click(canvas.getByRole('button', {name: 'Finish loading'}))
+    const table = await canvas.findByRole('table', {name: 'Requests'})
+    await expect(table).toHaveAttribute('aria-rowcount', '2')
+    await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users5000 ms'))
+    await userEvent.click(canvas.getByRole('button', {name: 'Add request'}))
+    await waitFor(() => expect(within(table).getAllByRole('row')[2]).toHaveTextContent('POST/api/orders20037 ms'))
   },
 }
