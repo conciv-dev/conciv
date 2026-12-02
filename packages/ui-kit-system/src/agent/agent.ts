@@ -2527,12 +2527,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     query: (
       input: {text?: string; within?: string; kind?: string; closed?: boolean; from?: number},
       options?: {signal?: AbortSignal; callId?: string},
-    ) =>
-      askingToo(
-        {signal: options?.signal, callId: options?.callId},
-        () => query(input ?? {}),
-        () => ({error: 'The query was cancelled.'}),
-      ),
+    ) => askingToo({signal: options?.signal, callId: options?.callId}, () => query(input ?? {})),
     subscribe: (listener: (change: ObservedChange) => void) =>
       registry.listen({
         listener: (change, parts) => {
