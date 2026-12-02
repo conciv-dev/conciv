@@ -1,6 +1,7 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {createMemo, Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {createTimer} from '@solid-primitives/timer'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import {Button} from './button.js'
@@ -175,6 +176,7 @@ export const Resizable: Story = {
 
 const ROW_COUNT = 5000
 const SHIFT = 50
+const STREAM_INTERVAL = 100
 
 function buildRequests(swaps: number): Request[] {
   return Array.from({length: ROW_COUNT}, (_, index) => {
@@ -189,15 +191,42 @@ function buildRequests(swaps: number): Request[] {
   })
 }
 
+function insertedRequest(serial: number): Request {
+  return {id: `inserted-${serial}`, method: 'POST', path: '/api/inserted', status: 201, durationMs: serial}
+}
+
 function LiveRequests() {
-  const [state, setState] = createStore({swaps: 0})
-  const rows = createMemo(() => buildRequests(state.swaps))
+  const [state, setState] = createStore({swaps: 0, inserted: 0, streaming: false, opened: ''})
+  const base = createMemo(() => buildRequests(state.swaps))
+  const rows = createMemo(() => {
+    const inserted = state.inserted
+    return [...Array.from({length: inserted}, (_, index) => insertedRequest(inserted - index)), ...base()]
+  })
+  const insert = (): void => {
+    setState('inserted', (count) => count + 1)
+  }
+  createTimer(insert, () => (state.streaming ? STREAM_INTERVAL : false), setInterval)
   return (
     <div class="flex flex-col gap-2 h-90 w-150">
-      <Button variant="outline" size="sm" class="self-start" onClick={() => setState('swaps', state.swaps + 1)}>
-        Swap rows
-      </Button>
-      <DataTable label="Requests" rows={rows()} columns={COLUMNS} getRowId={(row) => row.id} />
+      <div class="flex gap-2">
+        <Button variant="outline" size="sm" onClick={() => setState('swaps', state.swaps + 1)}>
+          Swap rows
+        </Button>
+        <Button variant="outline" size="sm" onMouseDown={(event) => event.preventDefault()} onClick={insert}>
+          Insert row
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => setState('streaming', !state.streaming)}>
+          {state.streaming ? 'Stop inserting' : 'Insert every 100ms'}
+        </Button>
+      </div>
+      <DataTable
+        label="Requests"
+        rows={rows()}
+        columns={COLUMNS}
+        getRowId={(row) => row.id}
+        onRowClick={(row) => setState('opened', `${row.method} ${row.path}`)}
+      />
+      <Show when={state.opened}>{(opened) => <p class="text-chat-text-2 m-0">Opened {opened()}</p>}</Show>
     </div>
   )
 }
@@ -213,6 +242,21 @@ export const ManyRows: Story = {
     await userEvent.click(canvas.getByRole('button', {name: 'Swap rows'}))
     await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('PUT/api/users200650 ms'))
     await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 1}`)
+
+    const [, firstRow, secondRow] = within(table).getAllByRole('row')
+    if (firstRow === undefined || secondRow === undefined) throw new Error('The table drew no rows')
+    await userEvent.click(firstRow)
+    await expect(canvas.getByText('Opened PUT /api/users')).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(secondRow).toHaveFocus()
+
+    await userEvent.click(canvas.getByRole('button', {name: 'Insert row'}))
+    await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('POST/api/inserted2011 ms'))
+    await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 2}`)
+    await expect(within(table).getAllByRole('row')[3]).toBe(secondRow)
+    await expect(secondRow).toHaveFocus()
+    await userEvent.click(secondRow)
+    await expect(canvas.getByText('Opened DELETE /api/orders')).toBeVisible()
   },
 }
 

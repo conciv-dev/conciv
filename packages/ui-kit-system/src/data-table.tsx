@@ -1,4 +1,4 @@
-import {createUniqueId, For, Show, type JSX} from 'solid-js'
+import {createUniqueId, For, Index, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
@@ -85,7 +85,7 @@ const MIN_COLUMN_WIDTH = 48
 type DataTableState = {
   sorting: SortingState
   columnSizing: DataTableColumnSizing
-  active: number
+  active: string | undefined
   pending: number | undefined
   scrollToRow: ((index: number) => void) | undefined
 }
@@ -109,7 +109,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   const [local, setLocal] = createStore<DataTableState>({
     sorting: [],
     columnSizing: {},
-    active: 0,
+    active: undefined,
     pending: undefined,
     scrollToRow: undefined,
   })
@@ -182,7 +182,11 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   let bodyGroup: HTMLDivElement | undefined
   const openRow = (row: Row): void => props.onRowClick?.(row)
   const rows = () => table.getRowModel().rows
-  const activeIndex = (): number => Math.min(local.active, Math.max(rows().length - 1, 0))
+  const activeId = (): string | undefined => {
+    const active = local.active
+    if (active !== undefined && active in table.getRowModel().rowsById) return active
+    return rows()[0]?.id
+  }
   const moveFocus = (from: HTMLElement, index: number): void => {
     local.scrollToRow?.(index)
     const target = from
@@ -300,26 +304,26 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
               class={ROW}
               style={template()}
               data-action={props.onRowClick === undefined ? undefined : ''}
-              tabIndex={position() === activeIndex() ? 0 : -1}
+              tabIndex={row().id === activeId() ? 0 : -1}
               ref={(element) => {
                 if (local.pending !== position()) return
                 setLocal('pending', undefined)
                 queueMicrotask(() => element.focus())
               }}
               onFocus={() => {
-                setLocal({active: position(), pending: undefined})
-                props.onRowFocus?.(row.original)
+                setLocal({active: row().id, pending: undefined})
+                props.onRowFocus?.(row().original)
               }}
-              onClick={() => openRow(row.original)}
-              onKeyDown={(event) => navigate(event, position(), row.original)}
+              onClick={() => openRow(row().original)}
+              onKeyDown={(event) => navigate(event, position(), row().original)}
             >
-              <For each={row.getAllCells()}>
+              <Index each={row().getAllCells()}>
                 {(cell) => (
                   <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
-                    <FlexRender cell={cell} />
+                    <FlexRender cell={cell()} />
                   </div>
                 )}
-              </For>
+              </Index>
             </div>
           )}
         </VirtualList>

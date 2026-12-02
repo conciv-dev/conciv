@@ -94,6 +94,14 @@ function rowKey(row: PickerRow): string {
   return typeof row === 'string' ? row : row.id
 }
 
+function readSession(row: PickerRow): PickerSession | undefined {
+  return typeof row === 'string' ? undefined : row
+}
+
+function readHeading(row: PickerRow): string {
+  return typeof row === 'string' ? row : ''
+}
+
 function readExcerpt(session: PickerSession): string | null {
   return 'excerpt' in session ? session.excerpt : null
 }
@@ -465,13 +473,13 @@ export function SessionSelector(props: {
                   >
                     {(row) => (
                       <Show
-                        when={typeof row === 'string' ? undefined : row}
+                        when={readSession(row())}
                         fallback={
                           <div
                             class="text-[0.6875rem] text-chat-text-3 tracking-[0.02em] font-semibold px-2 pb-0.5 pt-1.5 [text-transform:uppercase]"
                             aria-hidden="true"
                           >
-                            {typeof row === 'string' ? row : ''}
+                            {readHeading(row())}
                           </div>
                         }
                       >

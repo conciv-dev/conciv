@@ -12,7 +12,7 @@ export type VirtualListProps<Row> = {
   rows: readonly Row[]
   readSize: (row: Row) => number
   readKey: (row: Row) => string
-  children: (row: Row, index: () => number) => JSX.Element
+  children: (row: () => Row, index: () => number) => JSX.Element
   more?: boolean
   moreRow?: JSX.Element
   moreRowSize?: number
@@ -105,7 +105,7 @@ export function VirtualList<Row>(props: VirtualListProps<Row>): JSX.Element {
                   transform: `translateY(${item().start}px)`,
                 }}
               >
-                <Show when={readRow(key, item().index)} fallback={props.moreRow} keyed>
+                <Show when={readRow(key, item().index)} fallback={props.moreRow}>
                   {(row) => props.children(row, () => item().index)}
                 </Show>
               </div>
