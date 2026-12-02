@@ -101,9 +101,11 @@ export const tracingLayer = Effect.fnUntraced(function* (
   run: string,
   stored: SpanProcessor,
 ) {
-  const [{layer}, contextHooks, {context}, exported] = yield* Effect.all(
+  const [{layerTracerProvider}, OtelTracer, Resource, contextHooks, {context}, exported] = yield* Effect.all(
     [
       Effect.promise(() => import('@effect/opentelemetry/NodeSdk')),
+      Effect.promise(() => import('@effect/opentelemetry/OtelTracer')),
+      Effect.promise(() => import('@effect/opentelemetry/Resource')),
       Effect.promise(() => import('@opentelemetry/context-async-hooks')),
       Effect.promise(() => import('@opentelemetry/api')),
       exporterProcessors(options),
@@ -115,10 +117,10 @@ export const tracingLayer = Effect.fnUntraced(function* (
   asyncContext.enable()
   context.setGlobalContextManager(asyncContext)
 
-  const tracing = layer(() => ({
-    resource: resource(app, run),
-    spanProcessor: [stored, ...exported],
-  }))
+  const tracing = OtelTracer.layer.pipe(
+    Layer.provideMerge(layerTracerProvider([stored, ...exported])),
+    Layer.provideMerge(Resource.layerFromEnv(Resource.configToAttributes(resource(app, run)))),
+  )
   return Layer.effectContext(
     Effect.acquireRelease(Scope.make(), (scope, exit) => Scope.close(scope, exit).pipe(Effect.ignoreCause)).pipe(
       Effect.flatMap((scope) => Layer.buildWithScope(tracing, scope)),

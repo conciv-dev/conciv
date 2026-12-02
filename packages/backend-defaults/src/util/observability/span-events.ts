@@ -13,6 +13,13 @@ const TOOL_CALL = 'conciv.tool.call.id'
 const GEN_AI_TOOL_CALL = 'gen_ai.tool.call.id'
 const LOGS_PROCEDURES = Object.keys(contract.logs)
 const UNSTORED_ATTRIBUTES = ['gen_ai.input.messages', 'gen_ai.output.messages']
+const DB_SYSTEM = 'db.system.name'
+const ORPC_SCOPE = '@orpc/opentelemetry'
+const SLOW_RPC_MS = 1000
+
+type StoredLevel = 'info' | 'debug'
+
+const severities = {info: 'Info', debug: 'Debug'} as const satisfies Record<StoredLevel, string>
 
 const Carried = z.string().min(1).optional().catch(undefined)
 
@@ -58,12 +65,24 @@ function optionalField(name: string, value: string | undefined): Record<string, 
   return value === undefined ? {} : {[name]: value}
 }
 
-function spanEvent(span: ReadableSpan, environment: string): WideEvent {
+function isRpcSpan(span: ReadableSpan): boolean {
+  return span.instrumentationScope.name === ORPC_SCOPE
+}
+
+function spanLevel(span: ReadableSpan, rpcRequest: boolean, rpcFailed: boolean): StoredLevel {
+  if (span.attributes[DB_SYSTEM] !== undefined) return 'debug'
+  if (!isRpcSpan(span)) return 'info'
+  if (!rpcRequest) return 'debug'
+  const failed = rpcFailed || span.status.code === SpanStatusCode.ERROR
+  return failed || toMs(span.duration) >= SLOW_RPC_MS ? 'info' : 'debug'
+}
+
+function spanEvent(span: ReadableSpan, level: StoredLevel, environment: string): WideEvent {
   const {traceId, spanId} = span.spanContext()
   const startMs = toMs(span.startTime)
   return {
     timestamp: new Date(startMs).toISOString(),
-    level: 'info',
+    level,
     service: 'conciv-engine',
     environment,
     source: 'engine',
@@ -85,6 +104,8 @@ function spanEvent(span: ReadableSpan, environment: string): WideEvent {
 
 export function spanEvents(options: SpanEventsOptions): SpanProcessor {
   const logsRpc = new WeakSet<object>()
+  const rpcRequests = new WeakMap<object, object>()
+  const failedRpcRequests = new WeakSet<object>()
   return {
     onStart: (span, parentContext) => {
       const parent = trace.getSpan(parentContext)
@@ -92,11 +113,16 @@ export function spanEvents(options: SpanEventsOptions): SpanProcessor {
         logsRpc.add(span)
         return
       }
+      if (isRpcSpan(span)) rpcRequests.set(span, (parent === undefined ? undefined : rpcRequests.get(parent)) ?? span)
       carryFromParent(span, parent)
     },
     onEnd: (span) => {
-      if (logsRpc.has(span) || !options.enabled('Info', 'engine')) return
-      options.drain(spanEvent(span, options.environment))
+      if (logsRpc.has(span)) return
+      const request = rpcRequests.get(span)
+      if (request !== undefined && span.status.code === SpanStatusCode.ERROR) failedRpcRequests.add(request)
+      const level = spanLevel(span, request === span, failedRpcRequests.has(span))
+      if (!options.enabled(severities[level], 'engine')) return
+      options.drain(spanEvent(span, level, options.environment))
     },
     forceFlush: () => Promise.resolve(),
     shutdown: () => Promise.resolve(),
