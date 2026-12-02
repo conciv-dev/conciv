@@ -31,7 +31,7 @@ function ActionButtonElement(props: ActionButtonElementProps): JSX.Element {
     },
   })
   const api = createMemo(() => button.connect(service, service.normalize))
-  return <button {...api().getRootProps()} aria-label={local.label} {...rest} />
+  return <Primitive.button {...api().getRootProps()} aria-label={local.label} {...rest} />
 }
 
 export function createActionButton<TArgs extends Record<string, unknown> = Record<never, never>>(
@@ -44,25 +44,12 @@ export function createActionButton<TArgs extends Record<string, unknown> = Recor
     return (
       <Show when={state()}>
         {(active) => (
-          <Show
-            when={rest.as === undefined && rest.render === undefined}
-            fallback={
-              <Primitive.button
-                type="button"
-                aria-label={local['aria-label'] ?? name}
-                disabled={local.disabled || active().disabled}
-                onClick={(event) => active().run(event)}
-                {...rest}
-              />
-            }
-          >
-            <ActionButtonElement
-              {...rest}
-              label={local['aria-label'] ?? name}
-              disabled={local.disabled || active().disabled}
-              run={(event) => active().run(event)}
-            />
-          </Show>
+          <ActionButtonElement
+            {...rest}
+            label={local['aria-label'] ?? name}
+            disabled={local.disabled || active().disabled}
+            run={(event) => active().run(event)}
+          />
         )}
       </Show>
     )
