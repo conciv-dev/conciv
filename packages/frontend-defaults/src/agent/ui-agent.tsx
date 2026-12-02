@@ -251,6 +251,13 @@ export function UiAgentHost(props: ParentProps) {
     calls.delete(requestId)
     await rpc
       .result({requestId, outcome})
+      .catch((error: unknown) =>
+        rpc
+          .result({requestId, outcome: {type: 'failure', message: messageFrom(error)}})
+          .then(() =>
+            log.warn({action: 'agent', message: 'the widget sent a failure for an answer it could not send', error}),
+          ),
+      )
       .catch((error: unknown) => log.warn({action: 'agent', message: 'the widget could not answer the engine', error}))
   }
 
