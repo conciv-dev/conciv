@@ -1,4 +1,4 @@
-import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
+import {createUniqueId, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
@@ -44,7 +44,9 @@ export type DataTableProps<Row extends RowData> = {
   onSortingChange?: (sorting: SortingState) => void
   columnSizing?: DataTableColumnSizing
   onColumnSizingChange?: (sizing: DataTableColumnSizing) => void
+  getRowId?: (row: Row) => string
   onRowClick?: (row: Row) => void
+  onRowFocus?: (row: Row) => void
   dense?: boolean
   headerMenu?: (columnId: string) => JSX.Element
 }
@@ -121,6 +123,9 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
     get data() {
       return props.rows
     },
+    get getRowId() {
+      return props.getRowId
+    },
     state: {
       get sorting() {
         return sorting()
@@ -177,7 +182,6 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   let bodyGroup: HTMLDivElement | undefined
   const openRow = (row: Row): void => props.onRowClick?.(row)
   const rows = () => table.getRowModel().rows
-  const positions = createMemo(() => new Map(rows().map((row, index) => [row.id, index])))
   const activeIndex = (): number => Math.min(local.active, Math.max(rows().length - 1, 0))
   const moveFocus = (from: HTMLElement, index: number): void => {
     local.scrollToRow?.(index)
@@ -289,35 +293,35 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
           readSize={() => (props.dense === true ? DENSE_ROW_SIZE : ROW_SIZE)}
           onScroller={(scrollToRow) => setLocal('scrollToRow', () => scrollToRow)}
         >
-          {(row) => {
-            const position = (): number => positions().get(row.id) ?? 0
-            return (
-              <div
-                role="row"
-                aria-rowindex={position() + FIRST_BODY_ROW_INDEX}
-                class={ROW}
-                style={template()}
-                data-action={props.onRowClick === undefined ? undefined : ''}
-                tabIndex={position() === activeIndex() ? 0 : -1}
-                ref={(element) => {
-                  if (local.pending !== position()) return
-                  setLocal('pending', undefined)
-                  queueMicrotask(() => element.focus())
-                }}
-                onFocus={() => setLocal({active: position(), pending: undefined})}
-                onClick={() => openRow(row.original)}
-                onKeyDown={(event) => navigate(event, position(), row.original)}
-              >
-                <For each={row.getAllCells()}>
-                  {(cell) => (
-                    <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
-                      <FlexRender cell={cell} />
-                    </div>
-                  )}
-                </For>
-              </div>
-            )
-          }}
+          {(row, position) => (
+            <div
+              role="row"
+              aria-rowindex={position() + FIRST_BODY_ROW_INDEX}
+              class={ROW}
+              style={template()}
+              data-action={props.onRowClick === undefined ? undefined : ''}
+              tabIndex={position() === activeIndex() ? 0 : -1}
+              ref={(element) => {
+                if (local.pending !== position()) return
+                setLocal('pending', undefined)
+                queueMicrotask(() => element.focus())
+              }}
+              onFocus={() => {
+                setLocal({active: position(), pending: undefined})
+                props.onRowFocus?.(row.original)
+              }}
+              onClick={() => openRow(row.original)}
+              onKeyDown={(event) => navigate(event, position(), row.original)}
+            >
+              <For each={row.getAllCells()}>
+                {(cell) => (
+                  <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
+                    <FlexRender cell={cell} />
+                  </div>
+                )}
+              </For>
+            </div>
+          )}
         </VirtualList>
       </div>
     </div>

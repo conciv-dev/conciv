@@ -138,18 +138,32 @@ export const Cel: Story = {
     await userEvent.click(await page.findByRole('option', {name: 'plugin'}))
     await waitFor(() => expect(search).toHaveValue('plugin == "'))
     await userEvent.type(search, 'te')
-    await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
+    const testRunner = await page.findByRole('option', {name: /"test-runner"/})
+    await waitFor(() => expect(testRunner).toBeVisible())
     await expect(page.getByText('Values of plugin in range')).toBeVisible()
     await expect(page.queryByRole('option', {name: /"tanstack"/})).toBeNull()
     await userEvent.type(search, 'x')
-    await expect(await page.findByText('No matches in this range')).toBeVisible()
+    const noMatches = await page.findByText('No matches in this range')
+    await waitFor(() => expect(noMatches).toBeVisible())
     await userEvent.keyboard('{Backspace}')
-    await expect(await page.findByRole('option', {name: /"test-runner"/})).toBeVisible()
+    const testRunnerAgain = await page.findByRole('option', {name: /"test-runner"/})
+    await waitFor(() => expect(testRunnerAgain).toBeVisible())
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(search).toHaveValue('plugin == "test-runner"'))
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner"')).toBeVisible()
     await expect(search).toHaveFocus()
+
+    await userEvent.type(search, 'level == "fatal"')
+    await expect(await page.findByRole('listbox')).toHaveTextContent('No matches in this range')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(page.queryByRole('listbox')).toBeNull())
+    await expect(search).toHaveValue('level == "fatal"')
+    await userEvent.keyboard('{Enter}')
+    await expect(
+      canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner" && level == "fatal"'),
+    ).toBeVisible()
+    await expect(search).toHaveValue('')
   },
 }
 

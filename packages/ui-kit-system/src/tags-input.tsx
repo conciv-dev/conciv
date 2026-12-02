@@ -1,7 +1,7 @@
 import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {TagsInput as Ark, useTagsInput, type UseTagsInputReturn} from '@ark-ui/solid/tags-input'
-import {createListCollection, useCombobox} from '@ark-ui/solid/combobox'
+import {Combobox as ArkCombobox, createListCollection, useCombobox} from '@ark-ui/solid/combobox'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
@@ -69,6 +69,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     'class',
     'aria-label',
   ])
+  let suggestionsContent: HTMLElement | undefined
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
@@ -85,6 +86,10 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
     readOnly: readOnly(),
     invalid: local.invalid ?? field?.().invalid,
     translations: {deleteTagTriggerLabel: (value) => `Remove ${value}`},
+    onInteractOutside: (event) => {
+      if (suggestionsContent === undefined) return
+      if (event.detail.originalEvent.composedPath().includes(suggestionsContent)) event.preventDefault()
+    },
   }))
   const inputProps = {
     class: INPUT,
@@ -98,7 +103,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
       return local['aria-label'] ? undefined : field?.().ids.label
     },
   }
-  const control = (input: JSX.Element) => (
+  const control = (input: () => JSX.Element) => (
     <Ark.RootProvider value={tagsInput} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
@@ -124,13 +129,18 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
             </Ark.Item>
           )}
         </For>
-        {input}
+        {input()}
       </Ark.Control>
       <Ark.HiddenInput />
     </Ark.RootProvider>
   )
   return (
-    <Show when={local.suggestions} fallback={control(<Input {...inputProps} />)}>
+    <Show
+      when={local.suggestions}
+      fallback={control(() => (
+        <Input {...inputProps} />
+      ))}
+    >
       {(suggestions) => (
         <Suggestions
           tagsInput={tagsInput}
@@ -141,8 +151,13 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
           onSuggestionSelect={local.onSuggestionSelect}
           disabled={disabled()}
           readOnly={readOnly()}
+          contentRef={(element) => {
+            suggestionsContent = element
+          }}
         >
-          {control(<Combobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />)}
+          {control(() => (
+            <ArkCombobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />
+          ))}
         </Suggestions>
       )}
     </Show>
@@ -158,6 +173,7 @@ type SuggestionsProps = {
   onSuggestionSelect: ((value: string) => void) | undefined
   disabled: boolean | undefined
   readOnly: boolean | undefined
+  contentRef: (element: HTMLElement) => void
   children: JSX.Element
 }
 
@@ -189,7 +205,10 @@ function Suggestions(props: SuggestionsProps): JSX.Element {
     <Combobox.RootProvider value={combobox}>
       {props.children}
       <Combobox.Positioner>
-        <Combobox.Content class={`${CONTENT}  ${props.loading || props.empty !== undefined ? '' : HIDE_WHEN_EMPTY}`}>
+        <Combobox.Content
+          ref={props.contentRef}
+          class={`${CONTENT}  ${props.loading || props.empty !== undefined ? '' : HIDE_WHEN_EMPTY}`}
+        >
           <Combobox.Empty class={SUGGESTIONS_EMPTY}>
             <Show when={props.loading} fallback={props.empty}>
               <Loader.Root size="sm" bare translations={{value: () => LOADING_LABEL}}>

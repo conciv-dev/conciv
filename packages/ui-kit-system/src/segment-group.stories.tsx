@@ -7,6 +7,7 @@ import Sun from 'lucide-solid/icons/sun'
 import {createStore} from 'solid-js/store'
 import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {FieldShell} from './field-shell.js'
+import {Button} from './button.js'
 import {SegmentGroup} from './segment-group.js'
 
 const meta: Meta = {title: 'ui-kit-system/SegmentGroup'}
@@ -240,5 +241,53 @@ export const Keyboard: Story = {
     await userEvent.click(units.getByText('Imperial'))
     await expect(units.getByRole('radio', {name: 'Metric'})).toBeChecked()
     await expect(within(canvas.getByRole('group', {name: 'Layout'})).getByRole('radio', {name: 'Grid'})).toBeDisabled()
+  },
+}
+
+const BUTTON_SIZES = ['xs', 'sm', 'md'] as const
+
+export const Sizes: Story = {
+  render: () => {
+    const [state, setState] = createStore({mode: 'Rows'})
+    return (
+      <div class="flex flex-col gap-3 items-start">
+        <For each={BUTTON_SIZES}>
+          {(size) => (
+            <div class="flex gap-2 items-center">
+              <SegmentGroup.Root
+                size={size}
+                value={state.mode}
+                onValueChange={(details) => setState('mode', details.value ?? 'Rows')}
+                aria-label={`Mode, ${size}`}
+              >
+                <SegmentGroup.Indicator />
+                <For each={['Rows', 'Grouped']}>
+                  {(mode) => (
+                    <SegmentGroup.Item value={mode}>
+                      <SegmentGroup.ItemText>{mode}</SegmentGroup.ItemText>
+                      <SegmentGroup.ItemHiddenInput />
+                    </SegmentGroup.Item>
+                  )}
+                </For>
+              </SegmentGroup.Root>
+              <Button variant="outline" size={size}>
+                Button {size}
+              </Button>
+            </div>
+          )}
+        </For>
+        <div>Mode: {state.mode}</div>
+      </div>
+    )
+  },
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const small = canvas.getByRole('radiogroup', {name: 'Mode, xs'})
+    await expect(within(small).getByRole('radio', {name: 'Rows'})).toBeChecked()
+    await userEvent.click(within(small).getByText('Grouped'))
+    await waitFor(() => expect(canvas.getByText('Mode: Grouped')).toBeVisible())
+    await expect(
+      within(canvas.getByRole('radiogroup', {name: 'Mode, md'})).getByRole('radio', {name: 'Grouped'}),
+    ).toBeChecked()
   },
 }
