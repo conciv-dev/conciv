@@ -1,4 +1,4 @@
-import {Show, children, createUniqueId, type JSX} from 'solid-js'
+import {Show, children, createContext, createUniqueId, onMount, useContext, type JSX} from 'solid-js'
 
 const CARD =
   'flex flex-col rounded-chat-surface-md [border:1px_solid_var(--chat-line)] bg-chat-fill-soft [&>*+*]:[border-block-start:1px_solid_var(--chat-line-soft)]'
@@ -17,6 +17,22 @@ const SECTION_DESCRIPTION = 'm-0 text-[0.71875rem] leading-[1.35] text-chat-text
 const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 px-2 [border-block-end:1px_solid_var(--chat-line-soft)]'
 const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const HEADER_TITLE = 'm-0 font-chat-display text-[0.9375rem] font-semibold text-chat-text-hi leading-[1.25]'
+
+const CONTROL =
+  ':is(a[href],button,input,select,textarea,[tabindex]):not(:disabled,[tabindex="-1"],[aria-hidden="true"])'
+
+export const RequestedSetting = createContext<() => string | undefined>(() => undefined)
+
+export function useRevealSetting(id: () => string | undefined): (row: HTMLElement) => void {
+  const requested = useContext(RequestedSetting)
+  return (row) =>
+    onMount(() => {
+      const wanted = requested()
+      if (wanted === undefined || wanted !== id()) return
+      row.scrollIntoView({block: 'center'})
+      row.querySelector<HTMLElement>(CONTROL)?.focus({preventScroll: true})
+    })
+}
 
 type SettingsHeaderProps = {
   title: JSX.Element
@@ -86,8 +102,9 @@ type ActionRowProps = {
 
 export function ActionRow(props: ActionRowProps): JSX.Element {
   const hint = children(() => props.hint)
+  const reveal = useRevealSetting(() => props.id)
   return (
-    <div class={ROW} data-action={props.id}>
+    <div ref={reveal} class={ROW} data-action={props.id}>
       {props.leading}
       <span class={TEXT}>
         <span class={LABEL}>{props.label}</span>

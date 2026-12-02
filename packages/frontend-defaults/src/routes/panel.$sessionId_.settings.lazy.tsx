@@ -2,7 +2,7 @@ import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
 import ChevronLeft from 'lucide-solid/icons/chevron-left'
-import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
+import {RequestedSetting, SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
 import type {SettingsTabId} from '../settings/last-tab.js'
 import type {SettingsScope} from '@conciv/protocol'
@@ -163,9 +163,11 @@ function SettingsLayout(): JSX.Element {
           <TabTrigger tab={advancedTab} />
         </Tabs.List>
         <Tabs.Content class={BODY} value={current()}>
-          <Show when={current()} keyed>
+          <Show when={`${current()}.${search().setting ?? ''}`} keyed>
             <div class={TAB_PAGE}>
-              <Outlet />
+              <RequestedSetting.Provider value={() => search().setting}>
+                <Outlet />
+              </RequestedSetting.Provider>
             </div>
           </Show>
         </Tabs.Content>

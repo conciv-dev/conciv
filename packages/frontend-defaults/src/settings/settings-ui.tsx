@@ -3,7 +3,7 @@ import {Button, FieldPrimitive as Field, Loader} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
 import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
-import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
+import {HEADLINE, HINT, LABEL, ROW, TEXT, useRevealSetting} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
   'm-0 font-chat-mono text-[0.59375rem] leading-[1.2] font-normal uppercase tracking-[0.14em] text-chat-dim whitespace-nowrap'
@@ -60,12 +60,14 @@ export function SettingRow(props: SettingRowProps): JSX.Element {
   const [local] = splitProps(props, ['label', 'hint', 'lock', 'layout', 'children'])
   const field = useFieldContext<unknown>()
   const readNote = useContext(SettingNote)
+  const reveal = useRevealSetting(() => field().name)
   const error = () => {
     const first = field().state.meta.errors.at(0)
     return first === undefined || first === null ? undefined : String(first)
   }
   return (
     <Field.Root
+      ref={reveal}
       class={local.layout === 'stack' ? STACK : ROW}
       invalid={error() !== undefined}
       readOnly={Boolean(local.lock)}

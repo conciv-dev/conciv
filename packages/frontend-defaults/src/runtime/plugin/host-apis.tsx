@@ -104,7 +104,7 @@ type Attached = {
   layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
     stored(plugin: string, session: SessionRef): readonly string[]
   }
-  settings: (plugin: string, page?: string) => void
+  settings: (plugin: string, path?: string) => void
   draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
@@ -443,7 +443,7 @@ export function createHostApis() {
       state: (key, session) => current()?.layout.state(key, session) ?? 'closed',
       stored: (session) => current()?.layout.stored(plugin, session) ?? [],
       scroll: undefined,
-      settings: (page) => write((value) => value.settings(plugin, page)),
+      settings: (path) => write((value) => value.settings(plugin, path)),
       draft: (input) => write((value) => value.draft(plugin, input)),
     }),
     ui: () => ui,
@@ -694,17 +694,19 @@ export function createPluginAttachment(apis: HostApis) {
     path: useLocation({select: (location) => `${location.pathname}${location.searchStr}`}),
     servers: () => [engine.id],
     server: (id) => (id === engine.id ? engine : undefined),
-    settings(plugin, page) {
+    settings(plugin, path) {
       const sessionId = untrack(route).routed
 
       if (sessionId === undefined) return
-      const requested = page ?? 'general'
+      const [requested = 'general', ...rest] = (path ?? 'general').split('.')
+      const search = {setting: rest.length === 0 ? undefined : rest.join('.')}
       const tab = HostSettingsTab.safeParse(requested)
       const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}})
+        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, search})
         : router.navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId, page: panelKey(plugin, requested)},
+            search,
           })
 
       void navigated.catch((cause: unknown) =>

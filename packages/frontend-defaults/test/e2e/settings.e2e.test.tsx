@@ -197,7 +197,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, turns the logs on at Info, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the log level and finds it focused, turns the logs on at Info, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
     const engine = shellEngine()
@@ -223,6 +223,8 @@ describe('the general settings change the panel', () => {
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
 
+    history.push(`${history.location.pathname}?setting=logLevel`)
+    await expect.poll(() => screen.getByRole('combobox', {name: 'Log level'})).toHaveFocus()
     const logLevel = screen.getByRole('combobox', {name: 'Log level'})
     expect(logLevel).toHaveTextContent('Off')
     expect(screen.getByText('What the engine and the widget record. Read it with conciv logs.')).toBeVisible()

@@ -342,11 +342,21 @@ export interface Layout {
       }
     | undefined
   /**
-   * Opens Settings.
+   * Opens Settings, at a setting when the path names one: the page is shown, the setting scrolled into view and its
+   * control focused. A path that names no setting on the page just opens the page.
    *
-   * @param page - A `SettingsPage` id you contributed, or a host page tab; defaults to `general`.
+   * @param path - A dotted path. Its first segment is the page: a host page tab (`general`, `shortcuts`, `plugins`,
+   *   `advanced`) or a `SettingsPage` id you contributed; defaults to `general`. The rest is the setting on that page: a
+   *   host setting by its preference key (`general.logLevel`, `general.panel.width` when the preference nests), or
+   *   the `id` of a `SettingsRow` you render on the page (`acme.sync` for `<SettingsRow id="sync">` on page `acme`).
+   *   The settings address carries it, so it survives a reload.
+   *
+   * @example
+   * ```ts
+   * ctx.layout.settings("general.logLevel")
+   * ```
    */
-  settings(page?: string): void
+  settings(path?: string): void
   /**
    * Opens a new draft session in a directory on a server with its prompt filled in, for the user to review and send.
    * Does nothing when the app does not list the server.
