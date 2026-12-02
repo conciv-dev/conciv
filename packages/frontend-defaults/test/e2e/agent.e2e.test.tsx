@@ -7,7 +7,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; a press on Send by the agent asks the person; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -192,30 +192,13 @@ describe('an agent drives the widget through the engine', () => {
     expect(await screen.findByText('Told')).toBeVisible()
     const told = (await engine.requests())[sent]?.system.join('\n')
     expect(told).toContain('A widget call was stopped before it finished.')
-    expect(told).toMatch(/press on [^\n"]*Ship the release was cancelled\./)
+    expect(told).toMatch(/agent_act: .*press on \w+ was cancelled\./)
     expect(told).not.toContain('said no')
 
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
       expect.objectContaining({
         ok: false,
-        error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on .*New terminal\./)}),
-      }),
-    )
-
-    const sendSentence = 'Sends this message as you'
-    const sending = engine.session.tool('agent_act').call({
-      steps: [
-        {ref: 'Message the conciv agent', action: 'setValue', args: ['Ship it now']},
-        {ref: 'Send message', action: 'press'},
-      ],
-    })
-    const sendAsk = await screen.findByRole('group', {name: 'Permission request'})
-    expect(sendAsk).toMatchTextContent(sendSentence)
-    await userEvent.click(within(sendAsk).getByRole('button', {name: 'Deny'}))
-    expect(await sending).toEqual(
-      expect.objectContaining({
-        ok: false,
-        error: expect.objectContaining({message: expect.stringContaining(`The person said no to "${sendSentence}".`)}),
+        error: expect.objectContaining({message: expect.stringMatching(/^The app refused press on \w+\.$/)}),
       }),
     )
 

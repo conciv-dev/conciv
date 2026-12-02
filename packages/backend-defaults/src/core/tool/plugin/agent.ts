@@ -207,11 +207,14 @@ export const Plugin = {
           duration: ASK_TIMEOUT,
           orElse: () => Effect.succeed<AgentAllowAnswer>({answer: 'failed', message: unanswered(action)}),
         }),
-        Effect.catch((error) =>
+        Effect.catch((failure) =>
           Effect.succeed(
-            EvlogError.isEvlogError(error)
-              ? refusal({action, error})
-              : {answer: 'failed' as const, message: `Asking about ${action.action} on ${action.ref} failed.`},
+            EvlogError.isEvlogError(failure.error)
+              ? refusal({action, error: failure.error})
+              : {
+                  answer: 'failed' as const,
+                  message: `Asking about ${action.action} on ${action.ref} failed: ${failure.message}`,
+                },
           ),
         ),
         Effect.catchDefect((defect) =>
