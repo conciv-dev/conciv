@@ -141,7 +141,7 @@ function newestFirst(left: Run, right: Run): number {
   return left.id < right.id ? 1 : -1
 }
 
-function pastCursor(run: Run, cursor: string | undefined): boolean {
+function comesAfterCursor(run: Run, cursor: string | undefined): boolean {
   if (cursor === undefined) return true
   const split = cursor.indexOf(':')
   const startedAt = Number(cursor.slice(0, split))
@@ -149,25 +149,25 @@ function pastCursor(run: Run, cursor: string | undefined): boolean {
   return run.startedAt < startedAt || (run.startedAt === startedAt && run.id < runId)
 }
 
-function ofSessionAndStatus(run: Run, query: RunsQuery): boolean {
+function matchesSessionAndStatus(run: Run, query: RunsQuery): boolean {
   return (
     (query.sessionId === undefined || run.sessionId === query.sessionId) &&
     (query.status === undefined || query.status.length === 0 || query.status.includes(runStatus(run)))
   )
 }
 
-function inWindow(run: Run, query: RunsQuery): boolean {
+function startsInWindow(run: Run, query: RunsQuery): boolean {
   return (
     (query.since === undefined || run.startedAt >= query.since) &&
     (query.until === undefined || run.startedAt <= query.until)
   )
 }
 
-function inQuery(run: Run, query: RunsQuery): boolean {
-  return ofSessionAndStatus(run, query) && inWindow(run, query) && pastCursor(run, query.cursor)
+function matchesQuery(run: Run, query: RunsQuery): boolean {
+  return matchesSessionAndStatus(run, query) && startsInWindow(run, query) && comesAfterCursor(run, query.cursor)
 }
 
-function listedRun(run: Run) {
+function toListedRun(run: Run) {
   return {
     runId: run.id,
     sessionId: run.sessionId,
@@ -582,11 +582,11 @@ export function createChat(
     return {ok: true}
   }
   const listRuns = (query: RunsQuery) => {
-    const matching = [...runs.values()].filter((run) => inQuery(run, query)).toSorted(newestFirst)
+    const matching = [...runs.values()].filter((run) => matchesQuery(run, query)).toSorted(newestFirst)
     const page = matching.slice(0, query.limit)
     const last = page.at(-1)
     return {
-      runs: page.map(listedRun),
+      runs: page.map(toListedRun),
       next: matching.length > query.limit && last !== undefined ? `${last.startedAt}:${last.id}` : null,
     }
   }
