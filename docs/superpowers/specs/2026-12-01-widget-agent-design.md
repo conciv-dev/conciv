@@ -299,11 +299,12 @@ registry ← every kit machine made by defineAgent
 - `act` input is ui-sdk's: `{steps: [{ref, action, args}]}`; the result is ui-sdk's `{ok, error?, steps, open?,
   appeared, values}`, with its refusal messages. A session with no widget fails with
   `No conciv widget shows this session. Open the widget on this session, then call again.`
-- Changes into the chat: the widget sends each settled change with `changed`; the engine puts it into the session the
-  tab belongs to with `Session.Service.synthetic` (`engine/runtime/plugin-sessions.ts:167`) as
-  `{delivery: 'queue', resume: false}`, so it waits for the agent's next turn and never starts one
-  (`core/session/synthetic.ts:26-49` defaults to `steer` and wakes the session). Changes that arrive together are
-  merged into one message. A change stamped with an `act` call's `callId` is not put into that call's own session: the
+- Changes into the chat, as ui-sdk's "Observe Changes" (collect outside changes, and before the agent's next turn
+  take them with `splice(0)` into the context sent to the model): the widget sends each settled change with
+  `changed`; the engine plugin keeps each session's changes in a list it owns, and its `ctx.session.hook('context')`
+  (opencode's per-request transform) takes them into that model request's messages in `describeEntry` wording. No
+  inbox row and no `synthetic`: a queued inbox item starts the next turn in opencode (its `queue` delivers after the
+  current work), and a change must never start one. A change stamped with an `act` call's `callId` is not put into that call's own session: the
   agent that made it has it in its `act` result. A person's, the app's (`programmatic`) and another caller's changes
   are put in.
 
@@ -394,7 +395,7 @@ input) through the registry's plain-element path (decided: in from day one).
 - Asking the person: the existing approval card, through the engine's permission service. No `agent.act` rule: the
   default agent's `*` allow already runs unmarked steps, and `data-agent-confirm` steps ask through `fallback: 'ask'`
   (which applies only under a `*` rule); the card's title is the confirm sentence (section 6).
-- Changes reach the chat agent's next turn through the session inbox, except changes the agent made itself: a
+- Changes reach the chat agent's next model request through a `context` hook (not the session inbox), except changes the agent made itself: a
   person's, the app's and another agent's (an outside agent over MCP, the hub or the CLI) are told; each `act` call
   tags its changes with its caller's session, so its own are not echoed back (section 5).
 - The engine half lives in `backend-defaults`, beside chat. No plugin.

@@ -406,9 +406,9 @@ task are consecutive steps of the journey, not separate tests.
     (`permission-cards.ts:158-177`). No `agent.act` rule is added: the default agent's `{action: '*', resource: '*', effect: 'allow'}` already runs
     unmarked steps without a card, as ui-sdk's default, and an explicit `agent.act` allow would stop `fallback: 'ask'`
     from asking for a confirm step (`fallbackRules` applies only under a `*` rule).
-  - `changed` puts ui-sdk's `describeEntry` wording into the tab's session with `Session.Service.synthetic`
-    (`engine/runtime/plugin-sessions.ts:167`) as `{delivery: 'queue', resume: false}`, merging changes that arrive in
-    one burst into one message, and skips a change whose `callId` belongs to a call from that same session.
+  - `changed` keeps the change in the tab's session's list (skipping a change whose `callId` belongs to a call from
+    that same session); `ctx.session.hook('context')` takes the session's list (`splice(0)`) into that model
+    request's messages in ui-sdk's `describeEntry` wording. No `synthetic`, no inbox.
   - `ctx.tool.transform`: `editor.namespace({name: 'agent', description})`; `editor.add` `snapshot`, `act`, `query`
     with ui-sdk's `agentTools` input schemas and descriptions (as Effect `Schema`), and `history`.
   - Logs through the Effect logger: tool, session, duration, ok.
@@ -418,8 +418,8 @@ task are consecutive steps of the journey, not separate tests.
     `createEngine` in browser mode, `renderTestApp({engine})`; `concivToolCall('agent_act', {steps: [{ref: '<the model select label>', action: 'setValue', args: ['<a model label>']}]})`
     returns `ok: true` and the composer shows the model; a second widget on another session is untouched
     (Review Focus 3); a step on a `data-agent-confirm` button shows the approval card titled with the sentence and a
-    denial returns `The person said no to "<sentence>".`; an unmarked step shows no card; a person's change reaches
-    the session inbox as one queued message and starts no turn; the agent's own `act` change does not.
+    denial returns `The person said no to "<sentence>".`; an unmarked step shows no card; a person's change starts no
+    turn and reaches the next model request (after the person's next message); the agent's own `act` change does not.
 - [ ] **Step 2:** Run the engine journey file. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run the engine journey file. Expected: PASS. Check `conciv tools agent --help` lists the four commands against a
