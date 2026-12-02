@@ -250,7 +250,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -346,6 +346,16 @@ describe('the agent writes in the composer and works across sessions', () => {
     await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
     await userEvent.click(await screen.findByRole('option', {name: /^New session/}))
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+    const starterPress = fresh.tool('agent_act').call({steps: [{ref: 'Explain this page', action: 'press'}]})
+    const starterAsk = await screen.findByRole('group', {name: 'Permission request'})
+    expect(starterAsk).toMatchTextContent(sendSentence)
+    await userEvent.click(within(starterAsk).getByRole('button', {name: 'Deny'}))
+    expect(await starterPress).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: `The person said no to "${sendSentence}".`}),
+      }),
+    )
     await engine.reply(TestLLM.text('Auditing'))
     const firstSend = fresh.tool('agent_act').call({
       steps: [
