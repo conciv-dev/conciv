@@ -146,6 +146,12 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     why: 'A tab keeps its state in the address, so its schema must read any address, an empty one included, and at once.',
     fix: 'Give every field .default() or .optional() and .catch(), and validate synchronously.',
   },
+  SEARCH_KEY_RESERVED: {
+    message: ({view, keys}: {view: string; keys: readonly string[]}) =>
+      `The search schema of ${view} names ${keys.join(', ')}, which the app keeps in the address itself`,
+    why: "A tab's search fields sit in the address beside the app's own, so a field with the same name would read and overwrite the app's.",
+    fix: 'Rename the field.',
+  },
   NAMED_SERVER_UNAVAILABLE: {
     status: 503,
     message: ({server}: {server: string}) => `Server ${server} is unavailable`,

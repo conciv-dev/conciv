@@ -532,19 +532,21 @@ export const Style = Registry.define<string>('style')
 export interface QueryPreset {
   readonly name: string
   readonly state: Readonly<Record<string, Json>>
+  readonly plugin: string
 }
 
 /**
  * The registry of saved queries a plugin offers one click away, such as "Failed requests". `state` is the query as
  * the reading plugin keeps it in its tab's address (see `Router.search`); a reader shows only the presets its own
- * schema reads.
+ * schema reads. `plugin` is the id of the plugin that contributed the preset: the host sets it, the contributor
+ * leaves it out.
  *
  * @example
  * ```ts
  * ctx.add(QueryPreset, { name: "Failed tests", state: { section: "logs", where: 'plugin == "test-runner" && outcome == "failed"' } })
  * ```
  */
-export const QueryPreset = Registry.define<QueryPreset>('query-preset')
+export const QueryPreset = Registry.define<QueryPreset, Omit<QueryPreset, 'plugin'>>('query-preset')
 
 export interface ToolProps {
   input: Record<string, unknown>

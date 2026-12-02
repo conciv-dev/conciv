@@ -1,11 +1,7 @@
 import {log} from 'evlog'
 import {createFileRoute, redirect} from '@tanstack/solid-router'
-import {z} from 'zod'
 import {ORPCError} from '@orpc/client'
-
-const panelSessionSearchSchema = z.object({
-  popOut: z.literal('lost').optional().catch(undefined),
-})
+import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 
 export const Route = createFileRoute('/panel/$sessionId')({
   validateSearch: panelSessionSearchSchema,

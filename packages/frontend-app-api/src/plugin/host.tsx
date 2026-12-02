@@ -27,6 +27,7 @@ import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
 import {useDialog} from './dialog-stack'
 import {
   LinkHandler,
+  QueryPreset,
   type BaseContext,
   type Cleanup,
   type Context,
@@ -304,13 +305,13 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
     return memo
   }
 
-  const items = <T,>(registry: Registry<T>) => {
+  const items = <T,>(registry: Registry<T, unknown>) => {
     const memo = memos.get(registry.id) ?? createItems(registry.id)
 
     return memo() as readonly Item<T>[]
   }
 
-  const list = <T,>(registry: Registry<T>) => items(registry).map((item) => item.value)
+  const list = <T,>(registry: Registry<T, unknown>) => items(registry).map((item) => item.value)
 
   const pickLinkHandler = (link: Link) =>
     list(LinkHandler)
@@ -653,13 +654,22 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
       },
       signal: controller.signal,
       log,
-      add<T>(registry: Registry<T>, item: T | (() => T | undefined)) {
+      add<T, C>(registry: Registry<T, C>, item: C | (() => C | undefined)) {
         if (late()) return () => {}
 
+        const owner = getOwner() ?? root
+        const contributed =
+          typeof item === 'function' ? runWithOwner(owner, () => createMemo(item as () => C | undefined)) : () => item
         const read =
-          typeof item === 'function'
-            ? runWithOwner(getOwner() ?? root, () => createMemo(item as () => T | undefined))
-            : () => item
+          registry.id === QueryPreset.id && contributed
+            ? runWithOwner(owner, () =>
+                createMemo(() => {
+                  const value = contributed()
+
+                  return value && {...value, plugin}
+                }),
+              )
+            : contributed
 
         const key = `${plugin}/${++sequence.value}`
 

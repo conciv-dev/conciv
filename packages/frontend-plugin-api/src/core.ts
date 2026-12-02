@@ -19,10 +19,13 @@ export interface App {
 }
 
 declare const brand: unique symbol
+declare const contributed: unique symbol
 
 /**
  * A token kind: a typed list that accepts contributions. The plugin or host that owns the registry decides how to
- * use its items; others `ctx.add` to it. Define one with `Registry.define`.
+ * use its items; others `ctx.add` to it. Define one with `Registry.define`. `T` is an item as `ctx.list` reads it and
+ * `Contributed` one as `ctx.add` takes it; they differ only where the host adds to each item, as it stamps the
+ * contributing plugin on a `QueryPreset`.
  *
  * @example
  * ```ts
@@ -30,10 +33,11 @@ declare const brand: unique symbol
  * ctx.add(Badge, { label: "New" })
  * ```
  */
-export interface Registry<T> {
+export interface Registry<T, Contributed = T> {
   readonly kind: 'registry'
   readonly id: string
   readonly [brand]?: T
+  readonly [contributed]?: Contributed
 }
 
 /**
@@ -157,7 +161,7 @@ export interface BaseContext {
    * ctx.add(Slot, () => (shown() ? chip : undefined))
    * ```
    */
-  add<T>(registry: Registry<T>, item: () => T | undefined): Cleanup
+  add<T, C>(registry: Registry<T, C>, item: () => NoInfer<C> | undefined): Cleanup
   /**
    * Contributes a fixed item to a registry. The host withdraws it with the current owner (a `createKeyed` run or a
    * component), else with the plugin; made after that owner or the plugin ended, it is withdrawn at once. Use the
@@ -172,7 +176,7 @@ export interface BaseContext {
    * ctx.add(Command, { id: "open", title: "Open", run: open })
    * ```
    */
-  add<T>(registry: Registry<T>, item: T): Cleanup
+  add<T, C>(registry: Registry<T, C>, item: NoInfer<C>): Cleanup
   /**
    * The items every plugin contributed to a registry, in contribution order. Reactive. Use it for a registry your
    * plugin owns.
@@ -184,7 +188,7 @@ export interface BaseContext {
    * const badges = () => ctx.list(Badge)
    * ```
    */
-  list<T>(registry: Registry<T>): readonly T[]
+  list<T>(registry: Registry<T, unknown>): readonly T[]
 }
 
 /**
@@ -354,7 +358,7 @@ export const Registry: {
    *
    * @param id - The registry's id; start it with your plugin's id.
    */
-  define<T>(id: string): Registry<T>
+  define<T, Contributed = T>(id: string): Registry<T, Contributed>
 } = {
   define: (id) => ({kind: 'registry', id}),
 }

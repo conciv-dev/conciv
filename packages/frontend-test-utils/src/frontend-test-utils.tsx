@@ -264,6 +264,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
         const view = panelKey(plugin, tab)
 
         return createViewSearch(view, schema, {
+          reserved: [],
           current: () => state.searches[view],
           show: (next) => {
             setState(

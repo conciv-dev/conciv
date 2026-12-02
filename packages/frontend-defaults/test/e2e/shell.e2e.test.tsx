@@ -1,6 +1,6 @@
 import {describe, expect, test, it} from 'vitest'
-import {lazy, type Component} from 'solid-js'
-import {Panel, Plugin} from '@conciv/frontend-plugin-api'
+import {For, lazy, type Component} from 'solid-js'
+import {Panel, Plugin, QueryPreset} from '@conciv/frontend-plugin-api'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
@@ -292,13 +292,14 @@ describe('opening the chat at a message or tool call', () => {
     },
   )
 
-  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, Back undoes a change, and its Go to opens the chat at a tool call', async () => {
+  test('a plugin tab keeps its filter in the address, so the address alone opens it filtered, a preset names the plugin that offers it, Back undoes a change, and its Go to opens the chat at a tool call', async () => {
     await page.viewport(1280, 500)
     const user = userEvent.setup()
     const Requests = z.object({status: z.enum(['all', 'failed']).default('all').catch('all')})
     const ledger = Plugin.define({
       setup(ctx) {
         const filter = ctx.router.search('requests', Requests)
+        ctx.add(QueryPreset, {name: 'Failed requests', state: {status: 'failed'}})
         ctx.add(Panel, {
           id: 'requests',
           region: 'pane',
@@ -309,6 +310,13 @@ describe('opening the chat at a message or tool call', () => {
               <button type="button" onClick={() => filter.set({status: 'all'})}>
                 All requests
               </button>
+              <For each={ctx.list(QueryPreset)}>
+                {(preset) => (
+                  <button type="button" onClick={() => filter.set(Requests.parse(preset.state))}>
+                    {preset.name} from {preset.plugin}
+                  </button>
+                )}
+              </For>
               <button
                 type="button"
                 onClick={() =>
@@ -335,8 +343,11 @@ describe('opening the chat at a message or tool call', () => {
     await user.click(requests.getByRole('button', {name: 'All requests'}).element())
     await expect.element(requests.getByText('Showing all requests')).toBeVisible()
     expect(history.location.search).toBe('?open=true')
-    history.back()
+    await user.click(requests.getByRole('button', {name: 'Failed requests from ledger'}).element())
     await expect.element(requests.getByText('Showing failed requests')).toBeVisible()
+    expect(Object.fromEntries(new URLSearchParams(history.location.search))).toEqual({open: 'true', status: 'failed'})
+    history.back()
+    await expect.element(requests.getByText('Showing all requests')).toBeVisible()
 
     await user.click(requests.getByRole('button', {name: 'Go to the call'}).element())
     const reply = page.getByRole('article', {name: 'Reply to: seeded exchange 12'})

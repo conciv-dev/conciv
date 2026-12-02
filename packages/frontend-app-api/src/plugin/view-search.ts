@@ -6,6 +6,7 @@ import {widgetPluginErrors} from '@conciv/errors'
 type Search = Readonly<Record<string, unknown>>
 
 export type ViewSearchHost = {
+  readonly reserved: readonly string[]
   readonly current: () => Search | undefined
   readonly show: (next: (current: Search | undefined) => Search, options: NavigateOptions | undefined) => void
 }
@@ -26,6 +27,14 @@ export function createViewSearch<S extends StandardSchemaV1<unknown, object>>(
 
   if (empty.issues) throw widgetPluginErrors.SEARCH_SCHEMA_REFUSED({view})
   const defaults = empty.value
+  const probe = validate(Object.fromEntries(host.reserved.map((key) => [key, ''])))
+  const named = new Set([
+    ...Object.keys(defaults),
+    ...(probe.issues ? probe.issues.map((issue) => issueKey(issue.path?.[0])) : Object.keys(probe.value)),
+  ])
+  const keys = host.reserved.filter((key) => named.has(key))
+
+  if (keys.length > 0) throw widgetPluginErrors.SEARCH_KEY_RESERVED({view, keys})
   const defaultFields = new Map(Object.entries(defaults))
   const read = (raw: Search | undefined) => {
     if (raw === undefined) return defaults
@@ -47,4 +56,11 @@ export function createViewSearch<S extends StandardSchemaV1<unknown, object>>(
         options,
       ),
   }
+}
+
+function issueKey(segment: PropertyKey | StandardSchemaV1.PathSegment | undefined) {
+  if (segment === undefined) return undefined
+  if (typeof segment === 'object') return String(segment.key)
+
+  return String(segment)
 }

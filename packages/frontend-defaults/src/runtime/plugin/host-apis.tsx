@@ -97,6 +97,7 @@ import {
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {createViewSearch, type ViewSearchHost} from '@internal/frontend-app-api/plugin/view-search'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {panelSessionSearchSchema, sessionPickerSearchSchema} from '../../lib/session-search-schemas'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -375,6 +376,7 @@ export function createHostApis() {
         const view = panelKey(plugin, tab)
 
         return createViewSearch(view, schema, {
+          reserved: [...Object.keys(sessionPickerSearchSchema.shape), ...Object.keys(panelSessionSearchSchema.shape)],
           current: () => current()?.viewSearch(view),
           show: (next, options) => write((value) => value.showView(view, next, options)),
         })
