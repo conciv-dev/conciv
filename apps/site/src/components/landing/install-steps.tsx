@@ -27,7 +27,7 @@ export function InstallStep({
     >
       <div
         aria-hidden
-        className="od-display text-[44px] font-extrabold leading-[0.9] tracking-[-0.04em] text-brand-soft [-webkit-text-stroke:1.5px_var(--od-accent)] sm:text-[56px]"
+        className="od-display text-[44px] font-extrabold leading-[0.9] tracking-[-0.04em] text-accent [-webkit-text-stroke:1.5px_var(--od-accent)] sm:text-[56px]"
       >
         {number}
       </div>

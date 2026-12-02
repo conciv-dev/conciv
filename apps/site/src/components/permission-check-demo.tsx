@@ -84,7 +84,7 @@ const HEADLINES = ['idle', 'a tool call arrives', 'rules, in order', 'the last m
 
 const EFFECT_BADGE: Record<Effect, {variant: 'outline' | 'destructive'; className?: string}> = {
   allow: {variant: 'outline', className: 'border-(--od-pass)/40 text-(--od-pass)'},
-  ask: {variant: 'outline', className: 'border-transparent bg-brand-soft text-primary'},
+  ask: {variant: 'outline', className: 'border-transparent bg-accent text-accent-foreground'},
   deny: {variant: 'destructive'},
   skipped: {variant: 'outline', className: 'text-muted-foreground'},
   none: {variant: 'outline', className: 'text-muted-foreground'},
