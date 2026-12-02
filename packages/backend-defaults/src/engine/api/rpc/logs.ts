@@ -75,7 +75,7 @@ export function logsRouter(settings: RpcDeps['settings']): ContractedRouter<type
   }
 }
 
-function outsideRequestLog<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
+export function outsideRequestLog<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
   return effect.pipe(Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)))
 }
 

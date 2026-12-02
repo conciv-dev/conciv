@@ -32,7 +32,7 @@ import {tabsRouter} from './tabs.js'
 import {jobsRouter} from './jobs.js'
 import {credentialRouter} from './credential.js'
 import {integrationRouter} from './integration.js'
-import {logsRouter} from './logs.js'
+import {logsRouter, outsideRequestLog} from './logs.js'
 import {readProject} from '../../lib/project.js'
 import {
   admitOutsideCall,
@@ -368,7 +368,7 @@ function pluginExperimentalChunk(input: {id: string; file: string}) {
 
 function pluginCall(input: {rpcId: string; method: string; input?: unknown}) {
   return Plugin.awaitActivation.pipe(
-    Effect.andThen(Rpc.Service.use((rpc) => rpc.call(input.rpcId, input.method, input.input))),
+    Effect.andThen(Rpc.Service.use((rpc) => outsideRequestLog(rpc.call(input.rpcId, input.method, input.input)))),
     Effect.mapError(pluginRpcError),
     Effect.catchDefect((defect) =>
       Effect.logError('rpc call failed', {rpc: input.rpcId, method: input.method, defect}).pipe(
