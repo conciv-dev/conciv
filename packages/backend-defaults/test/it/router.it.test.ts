@@ -127,8 +127,8 @@ describe.concurrent('outside agents', () => {
     expect((await outside.logs.query({text: 'cleanup deleted'})).events).toContainEqual(
       expect.objectContaining({
         source: 'engine',
-        message: 'rpc logs.cleanup',
-        data: expect.stringContaining('[logs] cleanup deleted the logs older than the retention'),
+        message: '[logs] cleanup deleted the logs older than the retention',
+        data: expect.stringContaining('"deleted":0'),
       }),
     )
     expect(await outside.logs.setLevel({level: 'off', scope: 'all'})).toEqual({
@@ -138,7 +138,9 @@ describe.concurrent('outside agents', () => {
     })
     const offWithHistory = await outside.logs.query({text: 'cleanup deleted'})
     expect(offWithHistory.level).toBe('off')
-    expect(offWithHistory.events).toContainEqual(expect.objectContaining({message: 'rpc logs.cleanup'}))
+    expect(offWithHistory.events).toContainEqual(
+      expect.objectContaining({message: '[logs] cleanup deleted the logs older than the retention'}),
+    )
     await levels.return()
   })
 
