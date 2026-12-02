@@ -116,13 +116,13 @@ describe.concurrent('outside agents', () => {
     )
 
     const levels = await outside.logs.level()
-    expect((await levels.next()).value).toEqual({engine: 'off', widget: 'off', dropped: 0})
+    expect((await levels.next()).value).toEqual({engine: 'error', widget: 'error', dropped: 0})
     expect(await outside.logs.setLevel({level: 'debug', scope: 'engine'})).toEqual({
       engine: 'debug',
-      widget: 'off',
+      widget: 'error',
       dropped: 0,
     })
-    expect((await levels.next()).value).toEqual({engine: 'debug', widget: 'off', dropped: 0})
+    expect((await levels.next()).value).toEqual({engine: 'debug', widget: 'error', dropped: 0})
     expect(await outside.logs.cleanup()).toEqual({result: 'success', deleted: 0})
     expect((await outside.logs.query({text: 'cleanup deleted'})).events).toContainEqual(
       expect.objectContaining({

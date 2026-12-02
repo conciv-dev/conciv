@@ -61,7 +61,7 @@ describe('settings for this project and for all projects', () => {
 
     const stored = await otherClient.logs.tail({source: 'client'})
     expect(await otherClient.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
-      engine: 'off',
+      engine: 'error',
       widget: 'debug',
       dropped: 0,
     })

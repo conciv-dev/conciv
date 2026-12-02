@@ -101,7 +101,7 @@ function kept(level: LogLevel, event: ClientEvent): boolean {
 }
 
 export function createLogs() {
-  const levels: Levels = {engine: 'off', widget: 'off', dropped: 0}
+  const levels: Levels = {engine: 'error', widget: 'error', dropped: 0}
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
   const rows: LogEvent[] = []

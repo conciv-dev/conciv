@@ -60,7 +60,7 @@ import {
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
 import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
-import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import {Bus, Database, KV, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
@@ -790,6 +790,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       settings.close,
     ])
   await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
+  await pluginHost
+    .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !opts.cfg.logLevelFromEnv))))
+    .catch(startFailed([]))
   const idleScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   const idleTriggers = await pluginHost
     .runPromise(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))

@@ -32,6 +32,7 @@ export interface ResolvedConcivConfig {
   policies: NonNullable<ConcivConfig['policies']>
   permissions: NonNullable<ConcivConfig['permissions']>
   logLevel: LogLevel
+  logLevelFromEnv: boolean
   logRetention: Retention
   simulate: boolean
 }
@@ -110,7 +111,8 @@ export function resolveConfig(
     plugins: options.plugins ?? [],
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
-    logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel}),
+    logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel ?? 'error'}),
+    logLevelFromEnv: env.CONCIV_LOG_LEVEL !== undefined && env.CONCIV_LOG_LEVEL !== '',
     logRetention: resolveRetention(options.logRetention),
     simulate: env.CONCIV_SIMULATE,
   }
