@@ -50,7 +50,11 @@ describe('the page plugin in the widget', () => {
   const PageRecord = z.looseObject({plugin: z.string(), kind: z.string(), name: z.string()})
 
   async function pageRecords(engine: Awaited<ReturnType<typeof openPage>>, text: string) {
-    const {events} = await widgetClient(engine).logs.query({source: 'client', text, limit: 20})
+    const {events} = await widgetClient(engine).logs.query({
+      filters: [{field: 'source', op: '=', value: 'client'}],
+      text,
+      limit: 20,
+    })
     return events.map((event) => ({
       level: event.level,
       message: event.message,
