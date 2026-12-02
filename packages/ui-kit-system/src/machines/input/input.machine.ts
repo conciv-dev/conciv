@@ -44,12 +44,14 @@ const machine = createMachine<InputSchema>({
       },
     },
     actions: {
-      writeElement({context, scope}) {
+      writeElement({context, event, scope}) {
+        const el = dom.getRootEl(scope)
         dom.writeControl({
-          el: dom.getRootEl(scope),
-          value: context.get('value'),
+          el,
+          value: event.type === 'VALUE.SET' ? event.value : context.get('value'),
           writing: (writing) => context.set('writing', writing),
         })
+        dom.syncControl(el, context.get('value'))
       },
       setValue({context, event}) {
         context.set('value', event.value)

@@ -574,7 +574,7 @@ describe('an agent opens overlays and resizes panels', () => {
 })
 
 describe('text fields', () => {
-  test('the person types, cuts and pastes, the agent fills a textarea, and an editable or a controlled field refuses the agent', async () => {
+  test('the person types, cuts and pastes, the agent fills a textarea and fields whose parent owns the value, and an editable or a field whose parent keeps its value refuses the agent', async () => {
     const typing = mountWithRegistry(() => <TextField label="Note" />)
     await userEvent.type(page.getByRole('textbox', {name: 'Note'}), 'ship it')
     await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('ship it')
@@ -625,8 +625,30 @@ describe('text fields', () => {
     const renamed = await held.agent.act({steps: [{ref: 'Name', action: 'setValue', args: ['Grace']}]})
     expect(renamed.ok).toBe(false)
     await expect.element(page.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
-    expect(heardInput).toEqual([])
+    expect(heardInput).toEqual(['Grace'])
     held.unmount()
+    const [form, setForm] = createStore({name: 'Ada', summary: ''})
+    const owned = mountWithAgent(() => (
+      <>
+        <TextField label="Name" value={form.name} onInput={(event) => setForm('name', event.currentTarget.value)} />
+        <TextArea
+          aria-label="Summary"
+          value={form.summary}
+          onInput={(event) => setForm('summary', event.currentTarget.value)}
+        />
+      </>
+    ))
+    const filled = await owned.agent.act({
+      steps: [
+        {ref: 'Name', action: 'setValue', args: ['Grace']},
+        {ref: 'Summary', action: 'setValue', args: ['Wrote the first program']},
+      ],
+    })
+    expect(filled.ok).toBe(true)
+    expect(form).toEqual({name: 'Grace', summary: 'Wrote the first program'})
+    await expect.element(page.getByRole('textbox', {name: 'Name'})).toHaveValue('Grace')
+    await expect.element(page.getByRole('textbox', {name: 'Summary'})).toHaveValue('Wrote the first program')
+    owned.unmount()
     const labelled = mountWithRegistry(() => (
       <>
         <label for="email">Email</label>
