@@ -1,4 +1,5 @@
 import {describe, expect} from 'vitest'
+import {z} from 'zod'
 import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import {test, TestLLM} from '@conciv/backend-test-utils'
@@ -113,5 +114,24 @@ describe('an agent drives the widget through the engine', () => {
       }),
     ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+
+    const listed = z.array(z.object({ref: z.string(), label: z.string().optional()}))
+    const sessionOptions = async () =>
+      listed
+        .parse(await engine.session.tool('agent_snapshot').call({}))
+        .find((component) => component.label?.endsWith('session options'))
+    const before = await sessionOptions()
+    expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
+    await engine.reply(
+      TestLLM.toolCall('c2', 'execute_typescript', {typescriptCode: "return [{shelf: 'Second shelf'}]"}),
+      TestLLM.text('Shelf found'),
+    )
+    await engine.session.send('Find the shelf')
+    expect(await screen.findByText('Shelf found')).toBeVisible()
+    expect(await sessionOptions()).toEqual(before)
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
   })
 })
