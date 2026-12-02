@@ -1,7 +1,7 @@
 import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {TagsInput as Ark, useTagsInput, type UseTagsInputReturn} from '@ark-ui/solid/tags-input'
-import {createListCollection, useCombobox} from '@ark-ui/solid/combobox'
+import {Combobox as ArkCombobox, createListCollection, useCombobox} from '@ark-ui/solid/combobox'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
@@ -98,7 +98,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
       return local['aria-label'] ? undefined : field?.().ids.label
     },
   }
-  const control = (input: JSX.Element) => (
+  const control = (input: () => JSX.Element) => (
     <Ark.RootProvider value={tagsInput} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
@@ -124,13 +124,18 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
             </Ark.Item>
           )}
         </For>
-        {input}
+        {input()}
       </Ark.Control>
       <Ark.HiddenInput />
     </Ark.RootProvider>
   )
   return (
-    <Show when={local.suggestions} fallback={control(<Input {...inputProps} />)}>
+    <Show
+      when={local.suggestions}
+      fallback={control(() => (
+        <Input {...inputProps} />
+      ))}
+    >
       {(suggestions) => (
         <Suggestions
           tagsInput={tagsInput}
@@ -142,7 +147,9 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
           disabled={disabled()}
           readOnly={readOnly()}
         >
-          {control(<Combobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />)}
+          {control(() => (
+            <ArkCombobox.Input asChild={(comboboxProps) => <Input {...comboboxProps()} {...inputProps} />} />
+          ))}
         </Suggestions>
       )}
     </Show>
