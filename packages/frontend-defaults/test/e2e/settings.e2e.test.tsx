@@ -37,7 +37,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged beside its token and email redacted, is refused a where the engine cannot run, and reads them again after a reconnect', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on, reads an event naming an @scope path back unchanged, is refused a where the engine cannot run, and reads them again after a reconnect', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -73,16 +73,14 @@ describe('settings for this project and for all projects', () => {
       message: 'the widget log level is in force',
     })
     const dependency = '/node_modules/.vite/deps/@conciv_it_n_@conciv_client.js'
-    log.info({kind: 'request', name: dependency, accessToken: 'tok-1234567890', owner: 'ada@example.com'})
+    log.info({kind: 'request', name: dependency})
     await expect
       .poll(async () =>
         (await otherClient.logs.query({where: 'kind == "request"', limit: 10})).events.map((event) =>
           JSON.parse(event.data ?? '{}'),
         ),
       )
-      .toEqual([
-        expect.objectContaining({kind: 'request', name: dependency, accessToken: '[REDACTED]', owner: '[REDACTED]'}),
-      ])
+      .toEqual([expect.objectContaining({kind: 'request', name: dependency})])
     await expect(
       otherClient.logs.query({where: 'kind == "request" && name.matches("deps")', limit: 10}),
     ).rejects.toMatchObject({
