@@ -152,6 +152,24 @@ function readDiagramType(code: string): DiagramType | null {
 
 type Drawing = {svg: string | undefined; failed: boolean}
 
+type DiagramFonts = {fontFamily: string | undefined; fontFamilyMono: string | undefined}
+
+function readDiagramFonts(element: HTMLElement): DiagramFonts {
+  const style = getComputedStyle(element)
+  return {
+    fontFamily: style.getPropertyValue('--pele-font').trim() || undefined,
+    fontFamilyMono: style.getPropertyValue('--pele-font-mono').trim() || undefined,
+  }
+}
+
+function loadDiagramFonts(fonts: DiagramFonts): Promise<DiagramFonts> {
+  const families = [fonts.fontFamily, fonts.fontFamilyMono].filter((family) => family !== undefined)
+  return Promise.all(families.map((family) => document.fonts.load(`1em ${family}`))).then(
+    () => fonts,
+    () => fonts,
+  )
+}
+
 function parseDiagram(svg: string): Element | null {
   const parsed = new DOMParser().parseFromString(svg, 'text/html').body.firstElementChild
   return parsed && document.importNode(parsed, true)
@@ -163,17 +181,26 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
   const [frame, setFrame] = createSignal<HTMLElement>()
   const size = createElementSize(frame)
   const [loaded] = createResource(() => readDiagramType(props.code), load)
+  const declaredFonts = createMemo(
+    () => {
+      const element = frame()
+      return element && size.width ? readDiagramFonts(element) : undefined
+    },
+    undefined,
+    {
+      equals: (previous, next) =>
+        previous?.fontFamily === next?.fontFamily && previous?.fontFamilyMono === next?.fontFamilyMono,
+    },
+  )
+  const [fonts] = createResource(declaredFonts, loadDiagramFonts)
   const drawing = createMemo<Drawing>(
     (previous) => {
-      if (loaded.state !== 'ready') return {svg: previous.svg, failed: true}
-      const element = frame()
-      const fonts = element ? getComputedStyle(element) : undefined
+      if (loaded.state !== 'ready' || fonts.state !== 'ready') return {svg: previous.svg, failed: true}
       try {
         const {svg} = render(props.code, {
+          ...fonts(),
           idPrefix,
           maxWidth: size.width || undefined,
-          fontFamily: fonts?.getPropertyValue('--pele-font').trim() || undefined,
-          fontFamilyMono: fonts?.getPropertyValue('--pele-font-mono').trim() || undefined,
           linkRel: 'noopener nofollow',
         })
         return {svg, failed: false}
@@ -189,7 +216,7 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
     if (svg !== undefined && (streaming() || !failed)) return parseDiagram(svg)
     return null
   })
-  const busy = () => streaming() || loaded.loading
+  const busy = () => streaming() || loaded.loading || fonts.loading
   return (
     <div ref={setFrame} class="chat-diagram">
       <Show
