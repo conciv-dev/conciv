@@ -421,6 +421,10 @@ maintainer's yes.
 
 ## Solid & Ark landmines
 
+- A zag-backed kit component owns its machine through `useAgent` (`@conciv/ui-kit-system/agent`) and renders Ark's
+  `RootProvider` with the api; never Ark's `Root` (it hides the machine) and never zag's `splitProps` (it copies
+  values): split with Solid's `splitProps(props, <zag>.props)`. useAgent reads the app's props only in its owner, never
+  in a handler.
 - zag gates a listbox item's `data-highlighted`/`focused`/`focusVisible` on the listbox itself
   holding DOM focus (`@zag-js/listbox` `listbox.connect.mjs:47`), and marks `highlighted` deprecated
   in its own source. Under virtual focus (the editor keeps focus, listbox content is not a tab stop)

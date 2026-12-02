@@ -225,12 +225,12 @@ Shape edits. The ported code reads ui-sdk's own shapes in known places; each is 
 lists every site with its file:line:
 
 - DOM conventions: `data-slot="<component>-<part>"` becomes zag's `data-scope="<component>" data-part="<part>"`
-  (`registry.ts:284` `closedPopup`, `agent.ts:445`, and every `slot === "..."` comparison: zag part names are camelCase,
-  `clearTrigger`, `itemText`).
+  (`registry.ts:284` `closedPopup`, `agent.ts:445`, and every `slot === "..."` comparison: zag's `data-part` values are kebab-case,
+  `clear-trigger`, `item-text`). A part's slot is the part the instance bound the element as (its own part getter's
+  `data-part`), never the attribute on the element, which an `asChild` parent can overwrite.
 - Values: zag's select, combobox, listbox, tags-input and slider hold a list even when single. ui-sdk already handles
   list-holding components (`agent.ts` L2670, a single value becomes a list of one); the sites that branch on
-  "holds a list" (`agent.ts:2401` and the like) read the component's `multiple` state key instead of
-  `Array.isArray(value)`.
+  "holds a list" keep ui-sdk's literal `Array.isArray(state.value)` (decided in review: no `multiple` substitute).
 - Items: ui-sdk reads item data from `state.items` or `agent.items(api)` (`agent.ts` `fromData` L201-262,
   `disabledItems` L328, `api.internal.isBranch`). Ours read zag's collection, which select, combobox and listbox expose
   as `api.collection` (`@zag-js/collection@1.47.0`): `value` is `getItemValue(item)`, `label` is
@@ -391,12 +391,21 @@ input) through the registry's plain-element path (decided: in from day one).
   `@conciv/ui-kit-system/agent`, with only what another package imports (section 1).
 - An agent's step never takes focus from the chat composer (section 2).
 - Source: ui-sdk's input tracking, ported (section 2); exact, not guessed.
-- Asking the person: the existing approval card, through the engine's permission service, with a default allow rule
-  for `agent.act` so only `data-agent-confirm` steps (or a rule the person adds) ask (section 6).
+- Asking the person: the existing approval card, through the engine's permission service. No `agent.act` rule: the
+  default agent's `*` allow already runs unmarked steps, and `data-agent-confirm` steps ask through `fallback: 'ask'`
+  (which applies only under a `*` rule); the card's title is the confirm sentence (section 6).
 - Changes reach the chat agent's next turn through the session inbox, except changes the agent made itself: a
   person's, the app's and another agent's (an outside agent over MCP, the hub or the CLI) are told; each `act` call
   tags its changes with its caller's session, so its own are not echoed back (section 5).
 - The engine half lives in `backend-defaults`, beside chat. No plugin.
+- The contract is `UiAgent` (`@conciv/protocol/ui-agent`); ui-sdk's `agentTools` and `describeEntry` live there so the
+  engine reads them without Solid. History requests carry a `callId` like `act`.
+- Components are reached as ui-sdk reaches them: a popover only `setOpen`s (no `reveals`), so an agent presses a
+  trigger, then acts on what opened.
+- No `useButtonAgent`: every raw button calls `useAgent({agent: buttonAgent, props})`. Plugins may import
+  `@conciv/ui-kit-system/agent` (the whiteboard pin uses it).
+- Only two journey tests: the kit journey (`ui-kit-system`) and one engine journey on the real engine
+  (`frontend-defaults`).
 
 ## Left to the builder
 
