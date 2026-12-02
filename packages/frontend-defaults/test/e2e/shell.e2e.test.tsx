@@ -286,7 +286,8 @@ describe('opening the chat at a message or tool call', () => {
 
       history.push('/panel/ses_seeded?open=true')
       await expect.element(reply).not.toHaveAttribute('aria-current')
-      await expect.element(call).not.toHaveAttribute('aria-current')
+      await expect.element(reply.getByRole('button', {name: /Show trace/})).toBeVisible()
+      await expect.element(call).not.toBeInTheDocument()
     },
   )
 
