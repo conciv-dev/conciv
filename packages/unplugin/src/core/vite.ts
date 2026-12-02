@@ -69,6 +69,28 @@ function dropIncludedFromExcludes(
   optimizeDeps.exclude = optimizeDeps.exclude.filter((id) => !(managed.has(id) && included.has(id)))
 }
 
+type SolidCompiler = {name: string}
+
+async function importSolidCompiler(): Promise<SolidCompiler | undefined> {
+  try {
+    const {default: solid} = await import('unplugin-solid/rolldown')
+    return solid()
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ERR_MODULE_NOT_FOUND')) throw error
+    log.warn({
+      action: 'unplugin',
+      message:
+        "install unplugin-solid so vite pre-bundles the widget's solid dependencies instead of serving them file by file",
+    })
+    return undefined
+  }
+}
+
+function solidOptimizeDeps(compiler: SolidCompiler | undefined) {
+  if (compiler === undefined) return {}
+  return {extensions: ['.jsx'], rolldownOptions: {plugins: [compiler]}}
+}
+
 const GLOB_SPECIAL = /[\\()[\]{}*?!]/g
 const DEFAULT_SCAN_ENTRIES = ['**/*.html', '!**/__tests__/**', '!**/coverage/**']
 
@@ -315,6 +337,7 @@ export function makeViteHook(
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
+  let solidCompiler: Promise<SolidCompiler | undefined> | undefined
   return {
     name: 'conciv',
     apply: 'serve',
@@ -370,11 +393,21 @@ export function makeViteHook(
         },
       }
     },
-    async configEnvironment(name, environmentConfig) {
-      dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
-      if (name !== 'client') return
-      const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
-      return entries === undefined ? undefined : {optimizeDeps: {entries}}
+    configEnvironment: {
+      order: 'post',
+      async handler(name, environmentConfig, env) {
+        dropIncludedFromExcludes(environmentConfig.optimizeDeps, managedExcludes)
+        if (name !== 'client') return
+        const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
+        const solid = env.mode !== 'test' && (environmentConfig.resolve?.conditions ?? []).includes('solid')
+        if (solid) solidCompiler ??= importSolidCompiler()
+        return {
+          optimizeDeps: {
+            ...(entries === undefined ? {} : {entries}),
+            ...solidOptimizeDeps(solid ? await solidCompiler : undefined),
+          },
+        }
+      },
     },
     async configResolved(config) {
       testing = config.mode === 'test'
