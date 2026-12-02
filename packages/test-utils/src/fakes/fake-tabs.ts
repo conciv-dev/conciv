@@ -20,7 +20,6 @@ type TabsInput = {
 export function createTabs(input: TabsInput) {
   const open = new Map<string, OpenTab>()
   const changes = channel<{version: number}>()
-  const waiting: {readonly sessionId: string; readonly resolve: (tabId: string) => void}[] = []
   const version = {current: 0}
   const changed = (type: string, data: Record<string, unknown>): void => {
     input.publish(type, data)
@@ -60,12 +59,6 @@ export function createTabs(input: TabsInput) {
         tab: request.tab,
       })
       previous?.ended.resolve('replaced')
-      waiting
-        .filter((waiter) => waiter.sessionId === request.sessionId)
-        .forEach((waiter) => {
-          waiting.splice(waiting.indexOf(waiter), 1)
-          waiter.resolve(request.tab.id)
-        })
       const closed = call.signal === undefined ? new Promise<never>(() => undefined) : aborted(call.signal)
       const outcome = await Promise.race([entry.ended.promise, closed.then(() => 'closed' as const)])
       if (open.get(request.tab.id) === entry) {
@@ -96,13 +89,5 @@ export function createTabs(input: TabsInput) {
       open.delete(tabId)
       entry.ended.resolve('closed')
     })
-  const opened = (sessionId: string): Promise<string> => {
-    const shown = list(sessionId).tabs[0]
-    return shown === undefined
-      ? new Promise((resolve) => {
-          waiting.push({sessionId, resolve})
-        })
-      : Promise.resolve(shown.id)
-  }
-  return {handlers, forget, opened}
+  return {handlers, forget}
 }

@@ -80,7 +80,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
-  const uiAgent = createUiAgent(publish)
+  const uiAgent = createUiAgent()
   const plugins = createPlugins(
     {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},
     location,
@@ -188,10 +188,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       access.connections.forEach((made) => made.revoke())
       endLinks(access)
     },
-    browserTab: tabs.opened,
-    agentCall: uiAgent.call,
-    agentResults: uiAgent.results,
-    agentChange: uiAgent.nextChange,
     sent: () => chat.sent(),
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],
