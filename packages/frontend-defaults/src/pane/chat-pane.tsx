@@ -71,6 +71,7 @@ import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent}
 import type {ComposerInputHandle} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
+import {useAgentSubmitting} from '../agent/ui-agent.js'
 import {RunErrorRow, sessionDeleted} from './run-error-row.js'
 import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
@@ -284,20 +285,56 @@ function isNotice(synthetic: SyntheticTag): boolean {
   return !!synthetic.description?.trim() || timelineNoticeRequired(synthetic)
 }
 
+const SENT_BY_AGENT = 'Sent by the agent'
+
 function SyntheticNotice(): JSX.Element {
   const message = useMessage()
+  const synthetic = () =>
+    SyntheticMetadataSchema.safeParse(message.message().messages[0]?.metadata).data?.conciv.synthetic
+  const text = () =>
+    message
+      .message()
+      .parts.flatMap((part) => (part.type === 'text' ? [part.content] : []))
+      .join('\n\n')
   const label = () => {
-    const synthetic = SyntheticMetadataSchema.safeParse(message.message().messages[0]?.metadata).data?.conciv.synthetic
-    if (synthetic === undefined || !isNotice(synthetic)) return undefined
-    return (
-      synthetic.description ??
-      message
-        .message()
-        .parts.flatMap((part) => (part.type === 'text' ? [part.content] : []))
-        .join('\n\n')
-    )
+    const tag = synthetic()
+    if (tag === undefined || !isNotice(tag)) return undefined
+    return tag.description ?? text()
   }
-  return <Show when={label()}>{(text) => <Notice label={text()} />}</Show>
+  return (
+    <Show
+      when={synthetic()?.description === SENT_BY_AGENT}
+      fallback={<Show when={label()}>{(shown) => <Notice label={shown()} />}</Show>}
+    >
+      <div role="article" aria-label={SENT_BY_AGENT} class="flex flex-col gap-1">
+        <Notice label={SENT_BY_AGENT} />
+        <p class="ps-[var(--chat-trace-gutter)] whitespace-pre-wrap [overflow-wrap:anywhere] text-chat-md leading-normal [font-family:var(--chat-mono)] text-chat-prompt">
+          {text()}
+        </p>
+      </div>
+    </Show>
+  )
+}
+
+function createSendOrRunCommand(
+  commands: {runTyped: (content: string) => boolean},
+  addItem: (item: DraftItem) => void,
+  messaging: {onSend: (content: string | SendContent) => Promise<void>},
+): (content: string | SendContent, draft: ComposerDraft) => Promise<void> {
+  const agentSubmitting = useAgentSubmitting()
+  return async (content, draft) => {
+    if (typeof content === 'string' && commands.runTyped(content)) {
+      draft.items.forEach(addItem)
+      return
+    }
+    const prompt = promptWithNotes(content, draft)
+    await messaging.onSend(agentSubmitting() ? sentByAgent(prompt) : prompt)
+  }
+}
+
+function sentByAgent(content: string | SendContent): SendContent {
+  const sent = typeof content === 'string' ? {content} : content
+  return {...sent, metadata: {...sent.metadata, conciv: {synthetic: {description: SENT_BY_AGENT}}}}
 }
 
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
@@ -493,13 +530,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     openModelMenu: () => modelMenu.popover().setOpen(true),
   })
   const addItem = (item: DraftItem) => composerApi.current?.addItem(item)
-  const sendOrRunCommand = async (content: string | SendContent, draft: ComposerDraft): Promise<void> => {
-    if (typeof content === 'string' && commandSources.runTyped(content)) {
-      draft.items.forEach(addItem)
-      return
-    }
-    await messaging.onSend(promptWithNotes(content, draft))
-  }
+  const sendOrRunCommand = createSendOrRunCommand(commandSources, addItem, messaging)
   const insert = (text: string) => {
     inputHandle()?.append(text)
     inputHandle()?.focus()

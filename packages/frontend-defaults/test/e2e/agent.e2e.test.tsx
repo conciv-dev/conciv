@@ -9,7 +9,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, and a no to its submit comes back; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, and a submit the person allows shows as sent by the agent while their own send does not; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -263,6 +263,23 @@ describe('an agent drives the widget through the engine', () => {
         }),
       }),
     )
+
+    await engine.reply(TestLLM.text('Shipping'))
+    const submitting = engine.session
+      .tool('agent_act')
+      .call({steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
+    const submitAsk = await screen.findByRole('group', {name: 'Permission request'})
+    await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
+    expect(await submitting).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByText('Shipping')).toBeVisible()
+    const agentSent = screen.getByRole('article', {name: 'Sent by the agent'})
+    expect(agentSent).toMatchTextContent(/Ship it now/)
+    await engine.reply(TestLLM.text('Noted'))
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Thanks')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Noted')).toBeVisible()
+    expect(screen.getAllByRole('article', {name: 'Sent by the agent'})).toHaveLength(1)
+    expect(screen.getByRole('article', {name: /Thanks/})).toBeVisible()
 
     await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
     await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))

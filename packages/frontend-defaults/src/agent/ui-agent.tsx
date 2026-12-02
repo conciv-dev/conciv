@@ -24,6 +24,7 @@ type OpenCall = {readonly controller: AbortController; readonly callId: string |
 type UiAgentHostContext = {
   serve: (input: {tabId: string}) => () => void
   ownComposer: (input: {element: Element}) => () => void
+  submitting: () => boolean
 }
 
 const UiAgentContext = createContext<UiAgentHostContext>()
@@ -82,6 +83,7 @@ export function UiAgentHost(props: ParentProps) {
   const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
   const composers = new Set<Element>()
+  const composing = new Set<string>()
 
   const isOwnComposer = ({parts}: {parts: readonly {el: Element}[]}) =>
     parts.some((part) => [...composers].some((composer) => composer.contains(part.el)))
@@ -104,6 +106,11 @@ export function UiAgentHost(props: ParentProps) {
     }
   }
 
+  const onOwnComposer = ({ref}: {ref: string}) =>
+    registry.elementsOf(ref).some((el) => [...composers].some((composer) => composer.contains(el)))
+
+  const submitting = () => composing.size > 0
+
   const requestFor = (callId: string | undefined) =>
     [...calls].find(([, call]) => callId !== undefined && call.callId === callId)?.[0]
 
@@ -125,7 +132,10 @@ export function UiAgentHost(props: ParentProps) {
           if (!signal.aborted) log.warn({action: 'agent', message: 'the engine did not answer an agent step', error})
           throw toolErrors.ACT_ENGINE_SILENT({action: action.action, ref: action.ref})
         })
-      if (answer.answer === 'yes') return true
+      if (answer.answer === 'yes') {
+        if (callId !== undefined && onOwnComposer({ref: action.ref})) composing.add(callId)
+        return true
+      }
       if (answer.answer === 'no' && answer.by === 'person') return false
       if (answer.answer === 'no') throw new Error(`The app refused ${action.action} on ${action.ref}.`)
       throw new Error(answer.message)
@@ -209,7 +219,9 @@ export function UiAgentHost(props: ParentProps) {
     if (request.type === 'snapshot') return agent.snapshot()
     if (request.type === 'query') return query({request, signal})
     if (request.type === 'history') return historyOp(request)
-    const result = await agent.act({steps: request.steps}, {signal, callId: request.callId})
+    const result = await agent
+      .act({steps: request.steps}, {signal, callId: request.callId})
+      .finally(() => composing.delete(request.callId))
     logAct({steps: request.steps, result})
     return result
   }
@@ -284,7 +296,7 @@ export function UiAgentHost(props: ParentProps) {
   })
 
   return (
-    <UiAgentContext.Provider value={{serve, ownComposer}}>
+    <UiAgentContext.Provider value={{serve, ownComposer, submitting}}>
       <AgentRegistryProvider registry={registry}>{props.children}</AgentRegistryProvider>
     </UiAgentContext.Provider>
   )
@@ -302,4 +314,9 @@ export function useOwnComposer() {
   return ({element}: {element: Element}) => {
     if (host) onCleanup(host.ownComposer({element}))
   }
+}
+
+export function useAgentSubmitting() {
+  const host = useContext(UiAgentContext)
+  return () => host?.submitting() === true
 }
