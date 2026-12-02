@@ -13,8 +13,12 @@ export {
   type MarkdownProps,
 } from './markdown-context.js'
 
-function loadRenderer() {
-  return import('./markdown-renderer.js')
+type Renderer = typeof import('./markdown-renderer.js')
+
+const loaded: {renderer?: Renderer} = {}
+
+function loadRenderer(): Promise<Renderer> {
+  return import('./markdown-renderer.js').then((renderer) => (loaded.renderer = renderer))
 }
 
 export function preloadMarkdownRenderer(): void {
@@ -27,10 +31,10 @@ export function warmHighlighter(): void {
 
 export function Markdown(props: MarkdownProps): JSX.Element {
   const plainText = useContext(PlainTextFallbackContext)
-  const [renderer] = createResource(loadRenderer)
+  const [renderer] = createResource(() => loaded.renderer ?? loadRenderer())
   return (
     <Suspense fallback={plainText ? <div class="whitespace-pre-wrap">{props.content}</div> : undefined}>
-      <Show when={renderer()}>{(loaded) => <Dynamic component={loaded().MarkdownRenderer} {...props} />}</Show>
+      <Show when={renderer()}>{(ready) => <Dynamic component={ready().MarkdownRenderer} {...props} />}</Show>
     </Suspense>
   )
 }
