@@ -14,7 +14,16 @@ The spec says the hub "never reads tool schemas, tab data or job shapes", and th
   - text-content parsing.
 
   An older hub therefore still breaks when those shapes change, which is the very bug the spec exists to fix.
+
 - **The history is noisy.** `@conciv/init` and `@internal/cli-kit` were added and then reverted on the same branch, and `fix(reference)` lists a package that no longer exists.
+
+## Ruling (maintainer, 2026-12-02): one way to get a long script's result
+
+A script still running after 10 s is answered with its job id, and the agent reads the result with `wait_jobs`. That is the only way, as opencode does it. The hub on main has three ways, and two of them are deleted:
+
+- **Deleted: piggybacking.** The hub watched handed-off jobs itself (`TabEntry.jobs`, `withFinished`, `hub.ts:302-303,429`) and pasted finished results into the reply of the agent's next, unrelated call. Gone from the hub, and not moved to the engine.
+- **Deleted: MCP tasks.** The hub faked the MCP tasks extension over `jobs.wait` (`TasksCapableSchema`, `jobTask`, the 1 s poll, the process-local task `Map`, `withTaskName`). The engine has none, the MCP SDK 2.4.0 has no runtime for them, and the 2026-07-28 wire has no tasks. Gone; no relay for `tasks/*`.
+- **Kept: job id + `wait_jobs`.** A hub-origin call that hands off gets the same structured answer a chat-origin call gets (`{job, status: 'running', wait}` from `code-mode-job.ts`), not the text-only `Script <id> is still running` with `calls: [callId]`. So the hub needs no `jobs.list` lookup from call id to job id. The engine's `wait_jobs` serves both origins on one code path.
 
 ## The plan (the spec's order of work, done to the letter)
 
@@ -29,7 +38,7 @@ The spec says the hub "never reads tool schemas, tab data or job shapes", and th
    - It forwards the call's `arguments` unchanged to the engine that holds the tab, through an MCP client to that row's `mcpUrl`, and returns the engine's result unchanged: content, `_meta`, `isError`.
    - Tool descriptions come from the engine's `tools/list` at connect time. Use one fixed fallback sentence per tool when no engine is running; don't parse richer shapes.
    - `list_tabs` asks every live engine and concatenates their `content` arrays, without parsing tab rows. If the merged answer must be one JSON document, the engine's `list_tabs` returns its rows as structured content and the hub concatenates arrays of `structuredContent.tabs` typed as `unknown[]`, so it only knows "it is an array".
-   - Progress, cancellation (`notifications/cancelled`) and MCP tasks are relayed with the MCP SDK's own forwarding hooks (`onprogress`, request `signal`, the task methods), never by rewriting requests. Read the installed MCP SDK version's docs and source for proxying before writing a relay.
+   - Progress and cancellation (`notifications/cancelled`) are relayed with the MCP SDK's own forwarding hooks (`onprogress`, request `signal`), never by rewriting requests. Read the installed MCP SDK version's docs and source for proxying before writing a relay.
    - **Safety (spec §4):** loopback-only `mcpUrl`; an identity check via `/health` against the row `id` before the first call; a re-send only on `ECONNREFUSED`, or `401` after a restart; a higher `hubProtocol` gets an "unreachable" answer naming both numbers and `npx -y @conciv/cli@latest mcp serve --agent <agent>`.
 5. **Registration:** `npx -y @conciv/cli@latest mcp serve --agent <agent>` (`packages/harness/src/init/hub.ts`, `serve-argv.ts`). Check `--prefer-offline` as the spec says, and record the result in the PR.
 6. **CI contract test** (spec §6), in `packages/cli/test/it/hub.it.test.ts`: the last published `@conciv/cli` hub against this engine, through list tabs, execute into a tab and wait for a job. Plus the `hubProtocol` and non-loopback refusals at the cheapest level, in the owning package.
@@ -39,6 +48,7 @@ The spec says the hub "never reads tool schemas, tab data or job shapes", and th
 
 - `git grep -n "hub-tools\|createHubTools\|hubServer" packages/backend-defaults` is empty.
 - `packages/cli/src/hub.ts` has no zod schema for execute, discover or job shapes beyond `tab`.
+- `git grep -n "withFinished\|jobTask\|TasksCapableSchema\|withTaskName\|tasks/get" packages/cli packages/backend-defaults` is empty, and the hand-off answer has one shape for every origin.
 - One `DISCOVER_TOOL_NAME` in the repo, and code mode's tools registered once.
 - Changesets: `@conciv/cli`, `@conciv/backend-defaults`, `@conciv/home`, `@conciv/harness`.
 - Fallow audit is clean.
