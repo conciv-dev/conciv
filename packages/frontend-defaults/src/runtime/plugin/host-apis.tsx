@@ -96,7 +96,12 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {createViewSearch, type ViewSearchHost} from '@internal/frontend-app-api/plugin/view-search'
-import {createViewPage, listPages, type ViewPageHost} from '@internal/frontend-app-api/plugin/view-page'
+import {
+  createViewPage,
+  listPages,
+  type ViewPageAddress,
+  type ViewPageHost,
+} from '@internal/frontend-app-api/plugin/view-page'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
 import {APP_SEARCH_KEYS, readViewAddress} from '../../shell/view-address'
 
@@ -516,13 +521,27 @@ function useRoutedSessions() {
   return createMemo(() => {
     const id = params().sessionId
 
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, page: params().page, quick: false}
+    if (id !== undefined)
+      return {
+        shown: [id],
+        routed: id,
+        view: params().view,
+        address: {page: params().page, param: params().param},
+        quick: false,
+      }
     const panes = search().panes
 
-    if (panes === undefined) return {shown: [], routed: undefined, view: undefined, page: undefined, quick: false}
+    if (panes === undefined)
+      return {shown: [], routed: undefined, view: undefined, address: {page: undefined, param: undefined}, quick: false}
     const shown = quickPaneIds({panes, focus: search().focus ?? 0})
 
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, page: undefined, quick: true}
+    return {
+      shown,
+      routed: shown[search().focus ?? 0],
+      view: undefined,
+      address: {page: undefined, param: undefined},
+      quick: true,
+    }
   })
 }
 
@@ -659,16 +678,15 @@ export function createPluginAttachment(apis: HostApis) {
   const showAt = (
     sessionId: string,
     view: string,
-    address: {
-      readonly page: string | undefined
+    address: ViewPageAddress & {
       readonly search: (current: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
     },
     options: NavigateOptions | undefined,
   ) =>
     void router
       .navigate({
-        to: '/panel/$sessionId/$view/{-$page}',
-        params: {sessionId, view, page: address.page},
+        to: '/panel/$sessionId/$view/{-$page}/{-$param}',
+        params: {sessionId, view, page: address.page, param: address.param},
         search: address.search,
         replace: options?.replace,
       })
@@ -677,7 +695,12 @@ export function createPluginAttachment(apis: HostApis) {
   const show = (key: string, session: SessionRef) => {
     const remembered = readViewAddress(session.id, key)
 
-    showAt(session.id, key, {page: remembered?.page, search: () => remembered?.search ?? {}}, undefined)
+    showAt(
+      session.id,
+      key,
+      {page: remembered?.page, param: remembered?.param, search: () => remembered?.search ?? {}},
+      undefined,
+    )
   }
 
   const chat = (session: SessionRef) => void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
@@ -759,13 +782,18 @@ export function createPluginAttachment(apis: HostApis) {
       const sessionId = shown.routed
 
       if (sessionId === undefined) return
-      if (shown.view === view) return showAt(sessionId, view, {page: shown.page, search: next}, options)
+      if (shown.view === view) return showAt(sessionId, view, {...shown.address, search: next}, options)
       const remembered = readViewAddress(sessionId, view)
 
-      showAt(sessionId, view, {page: remembered?.page, search: () => next(remembered?.search)}, options)
+      showAt(
+        sessionId,
+        view,
+        {page: remembered?.page, param: remembered?.param, search: () => next(remembered?.search)},
+        options,
+      )
     },
-    viewPage: (view) => (route().view === view ? route().page : undefined),
-    showPage(view, page, options) {
+    viewPage: (view) => (route().view === view ? route().address : undefined),
+    showPage(view, address, options) {
       const shown = untrack(route)
       const sessionId = shown.routed
 
@@ -773,7 +801,7 @@ export function createPluginAttachment(apis: HostApis) {
       const kept = (current: Readonly<Record<string, unknown>>) =>
         shown.view === view ? current : (readViewAddress(sessionId, view)?.search ?? {})
 
-      showAt(sessionId, view, {page, search: options?.search === 'clear' ? () => ({}) : kept}, options)
+      showAt(sessionId, view, {...address, search: options?.search === 'clear' ? () => ({}) : kept}, options)
     },
     navigate(plugin, to, options) {
       if (to.session.server !== engine.id) return
