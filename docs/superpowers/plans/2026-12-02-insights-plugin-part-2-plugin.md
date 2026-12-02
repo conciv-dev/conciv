@@ -6,9 +6,12 @@
 **Goal:** The built-in Insights plugin and its tab, plus the event logging in tanstack, test-runner and recorder, as
 one PR on top of Part 1 merged.
 
-**Architecture:** `@conciv/plugin-insights` is a built-in bundled with the app like `page` (an experimental plugin's
-browser bundle may not import the kits). It captures network and vitals into the widget's evlog pipeline and draws
-the tab with ui-kit-system, TanStack Charts and d3-flame-graph over Part 1's `logs.query` and `logs.attributes`.
+**Architecture:** `@conciv/plugin-insights` is a normal plugin, as the spec says (decided by Omri 2026-12-02): its browser
+part is `src/plugin-experimental.tsx` built by `experimental()`, it is not in `packages/app/src/builtins.ts`, and it
+never imports a `@conciv/ui-kit-*` package. It draws the kit's `Drawer` and `DataTable` through the opaque internal UI,
+`OpaqueUi.toInternal(ctx.ui)` from `@internal/frontend-app-api` (Part 1 adds both to `InternalUiMembers`), as recorder
+and whiteboard use `BasicTool`. The charts (TanStack Charts, d3-flame-graph) are Insights-only and live in the plugin.
+Capture lives in the page plugin (Part 1 Task 8); the tab reads Part 1's `logs.query` and `logs.attributes`.
 
 **Tech Stack:** Solid, `@tanstack/solid-charts` 1.5.0, `d3-flame-graph` 5.0.0, `web-vitals` 6.2.3, ui-kit-system
 (`Drawer`, `DataTable` and the rest), solid-query, UnoCSS preset.
@@ -33,7 +36,7 @@ this PR; a core gap found here goes back to Omri, not into this branch.
   pre-approved), `d3-flame-graph@5.0.0`, `web-vitals@6.2.3`. All through the pnpm catalog. Nothing else.
 - Every subagent: commit locally, do NOT push, do NOT open a PR. Run only the test files the task touches; the
   orchestrator runs package gates once per wave.
-- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status`,
+- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status` (HTTP number only), `outcome` (text result),
   `sessionId`, `messageId`, `toolCallId`, `runId`, `traceId`, `spanId`, `parentSpanId`, `startMs`.
   `kind` is one of `span`, `request`, `vital`, `run`, `timing`, `count`, `error`.
 - Events Insights reads are written at level `info`.
@@ -54,7 +57,7 @@ this PR; a core gap found here goes back to Omri, not into this branch.
 
 The plugin PR is done only when every line is true and was checked by the orchestrator in the real product:
 
-- [ ] `@conciv/plugin-insights` is a built-in listed in `packages/app/src/builtins.ts`; its tab opens from the pane's
+- [ ] `@conciv/plugin-insights` is a normal plugin (experimental bundle, internal UI for Drawer/DataTable, no ui-kit import); its tab opens from the pane's
       status bar.
 - [ ] Page network (Resource Timing) and web vitals (LCP, INP, CLS, FCP, TTFB with attribution) arrive in
       `log_events` from page load on, tagged with the running call when there is one.
@@ -84,7 +87,7 @@ The plugin PR is done only when every line is true and was checked by the orches
   ui-kit-system, TanStack Charts, TanStack Table, d3-flame-graph.
 - No new `.css` file, no arbitrary values where a token exists, no colour outside the tokens (charts and the flame
   graph read token values).
-- No Insights code in core, defaults or app other than the one line registering the built-in; no other plugin's code
+- No Insights code in core, defaults or app; no other plugin's code
   inside Insights; Insights imports no other plugin.
 - No module-level state; no globals; no `globalThis` writes; the capture observers are owned by the plugin's setup and
   disconnected on dispose.
@@ -102,7 +105,7 @@ The plugin PR is done only when every line is true and was checked by the orches
 
 ---
 
-### Task 1: The Insights built-in and page capture
+### Task 1: The Insights built-in (capture now lives in the page plugin, Part 1 Task 8)
 
 **Files:**
 
@@ -169,6 +172,12 @@ The plugin PR is done only when every line is true and was checked by the orches
 - Produces: the `Panel` registration (`ctx.add(Panel, ...)`) titled "Insights"; in-tab section state in the plugin's
   store (`section`, `sidebarOpen`, `range`, `sessionId`), remembered per project. Sidebar plugin entries = loaded
   plugins (the plugin list) that have events with a `kind` in the window.
+
+- Empty and off states (Omri, 2026-12-02): every section with no rows shows a designed empty state (the kit's
+  existing empty-state parts, the section's icon, one line saying what appears here and what produces it). With logging
+  off and no stored rows, the empty state says "Logging is off" with a "Turn on logging" link that opens Settings ›
+  General with the Log level row focused; with logging off and stored rows, the rows show under a `Callout` carrying the
+  same link.
 
 - [ ] **Step 1: Failing test** `describe('the Insights tab')`: the user opens Insights from the status bar and sees
       the Overview heading, KPI tiles for Cost, Errors and p95 request with values from seeded events, the vitals meters

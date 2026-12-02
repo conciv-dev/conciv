@@ -50,6 +50,32 @@ export function seededSession(exchanges: readonly number[]): FakeSession {
   }
 }
 
+export function seededSessionWithCalls(exchanges: readonly number[]): FakeSession {
+  return {
+    id: 'ses_seeded',
+    title: 'Seeded thread',
+    messages: exchanges.flatMap((index): ChatMessage[] => [
+      textMessage(`seeded-question-${index}`, 'user', `seeded exchange ${index}`),
+      {
+        id: `seeded-answer-${index}`,
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-call',
+            id: `seeded-call-${index}`,
+            name: 'read_notes',
+            arguments: '{}',
+            input: {},
+            state: 'complete',
+            output: `notes for exchange ${index}`,
+          },
+          {type: 'text', content: `seeded answer ${index}`},
+        ],
+      },
+    ]),
+  }
+}
+
 export function mentionAgent(name: string, mode: 'subagent' | 'primary', description: string) {
   return {
     id: name,

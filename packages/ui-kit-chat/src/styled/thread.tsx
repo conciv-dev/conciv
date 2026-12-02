@@ -1,6 +1,7 @@
 import {
   createContext,
   createMemo,
+  createSelector,
   mapArray,
   Match,
   onMount,
@@ -72,6 +73,7 @@ import {
   TURN_FRAME_CLASS,
   USER_ROOT_CLASS,
   TURN_LEAD_CLASS,
+  TARGET_CLASS,
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
@@ -94,6 +96,8 @@ export type ThreadComponents = {
 
 export type TurnPrefixSource = {key: string; role: Turn['role']; turn: Accessor<Turn>}
 
+type ThreadTarget = {messageId: string; toolCallId?: string}
+
 export type ThreadRootProps = ParentProps<{class?: string}>
 
 export type ThreadMessagesProps = {
@@ -109,6 +113,7 @@ export type ThreadMessagesProps = {
   groupEntries?: readonly GroupEntry[]
   readOnly?: boolean
   refreshDisabled?: boolean
+  target?: ThreadTarget
 }
 
 const PLAN_LABEL = 'plan'
@@ -201,6 +206,16 @@ function useOutsideAt(): (offset: number) => boolean {
   return (offset) => isOutsideTurn(thread.turns[message.index() + offset]?.turn())
 }
 
+function useTargetedTurn(): () => boolean {
+  const config = useContext(ThreadConfigContext)
+  const message = useMessage()
+  return () => message.message().messages.some((item) => config.isTargetMessage(item.id))
+}
+
+function targetMark(targeted: boolean): 'location' | undefined {
+  return targeted ? 'location' : undefined
+}
+
 function TurnFrame(props: ParentProps): JSX.Element {
   const message = useMessage()
   const outsideAt = useOutsideAt()
@@ -222,7 +237,7 @@ function AssistantTurn(props: {
   const turnParts = message.parts
   const [opened, setOpened] = createStore<Record<string, boolean>>({})
   const disclosure: ToolDisclosure = {
-    open: (partId) => opened[partId],
+    open: (partId) => opened[partId] ?? (config.isTargetToolCall(partId) || undefined),
     setOpen: (partId, open) => setOpened(partId, open),
   }
   const grouping = createMemo(() => props.grouping ?? defaultGrouping(props.entries))
@@ -303,6 +318,7 @@ function AssistantTurn(props: {
                     disclosure={disclosure}
                     sessionID={config.sessionID()}
                     ring={branch.ring}
+                    current={config.isTargetToolCall(callPart().id)}
                     chain
                   />
                 )}
@@ -311,6 +327,7 @@ function AssistantTurn(props: {
         }
       }),
     )
+    const holdsTarget = () => segmentParts().some((part) => config.isTargetToolCall(asToolCall(part)?.id))
     const reasoned = () => segmentParts().some((part) => asThinking(part) !== null)
     const activeCall = () => activeCallInParts(segmentParts(), turnParts.resultFor)
     const summary = () => summaryLine(segmentRollup()) || REASONING_LABEL
@@ -324,7 +341,7 @@ function AssistantTurn(props: {
           summary={summary()}
           compactLine={compactLine()}
           items={items()}
-          folded={folded()}
+          folded={folded() && !holdsTarget()}
           headless={outside()}
           joinsBelow={joinsBelow()}
         />
@@ -377,6 +394,7 @@ function AssistantTurn(props: {
                     renderPending={config.renderPending()}
                     disclosure={disclosure}
                     sessionID={config.sessionID()}
+                    current={config.isTargetToolCall(callId)}
                     chain={false}
                   />
                 )
@@ -416,9 +434,16 @@ function AssistantTurn(props: {
       {(node) => <NodeView node={node()} />}
     </Key>
   )
+  const targeted = useTargetedTurn()
   return (
     <Show when={nodes().length > 0}>
-      <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
+      <Message.Root
+        data-conciv-msg
+        role="article"
+        aria-label={label()}
+        aria-current={targetMark(targeted())}
+        class={`${ASSISTANT_ROOT_CLASS}  ${TARGET_CLASS}`}
+      >
         <NodeListView nodes={nodes()} />
       </Message.Root>
     </Show>
@@ -461,11 +486,17 @@ function UserTurn(): JSX.Element {
   )
   const label = createMemo(() => promptLabel(message.message()))
   const timeLabel = createMemo(() => promptTimeLabel(message.message().messages[0]?.createdAt))
+  const targeted = useTargetedTurn()
   return (
     <TurnFrame>
       <TurnPrefix />
       <Show when={shown()}>
-        <Message.Root role="article" aria-label={label()} class={USER_ROOT_CLASS}>
+        <Message.Root
+          role="article"
+          aria-label={label()}
+          aria-current={targetMark(targeted())}
+          class={`${USER_ROOT_CLASS}  ${TARGET_CLASS}`}
+        >
           <Message.If hasAttachments>
             <div class="flex flex-wrap gap-1 self-end">
               <Message.Attachments components={{Image: AttachmentCard, Document: AttachmentCard}} />
@@ -515,6 +546,8 @@ type ThreadConfig = {
   groupEntries: () => readonly GroupEntry[]
   readOnly: () => boolean
   refreshDisabled: () => boolean
+  isTargetMessage: (messageId: string) => boolean
+  isTargetToolCall: (toolCallId: string | undefined) => boolean
 }
 
 const ThreadConfigContext = createContext<ThreadConfig>({
@@ -531,6 +564,8 @@ const ThreadConfigContext = createContext<ThreadConfig>({
   groupEntries: () => [],
   readOnly: () => false,
   refreshDisabled: () => false,
+  isTargetMessage: () => false,
+  isTargetToolCall: () => false,
 })
 
 function TurnPrefix(): JSX.Element {
@@ -655,6 +690,8 @@ function ThreadMessages(props: ThreadMessagesProps): JSX.Element {
         disabled: () => props.components?.AssistantMessage !== undefined,
       })
     : undefined
+  const isTargetMessage = createSelector(() => props.target?.messageId)
+  const isTargetToolCall = createSelector<string | undefined, string | undefined>(() => props.target?.toolCallId)
   return (
     <ThreadConfigContext.Provider
       value={{
@@ -671,6 +708,8 @@ function ThreadMessages(props: ThreadMessagesProps): JSX.Element {
         groupEntries: () => props.groupEntries ?? [],
         readOnly: () => props.readOnly ?? false,
         refreshDisabled: () => props.refreshDisabled ?? false,
+        isTargetMessage,
+        isTargetToolCall: (toolCallId) => toolCallId !== undefined && isTargetToolCall(toolCallId),
       }}
     >
       <TurnEstimateProvider value={estimator}>

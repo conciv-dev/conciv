@@ -330,6 +330,18 @@ built by hand in the plugin.
 - **Capture runs once, in the host page.** Only the plugin instance whose window is the host page observes
   `performance`; the pop-out and other windows do not capture.
 
+- **Who changes the saved level (Omri, 2026-12-02).** Settings and the CLI write the saved `logLevel`. The agent's
+  `set_log_level` tool stays as today: temporary, asks the user first, reset at restart; it never writes the setting.
+  The Settings picker shows no page-data warning: the user choosing there is the consent.
+
+- **No redaction work (Omri, 2026-12-02).** conciv is a dev tool: the data stays on the developer's machine and the
+  reader already has the real values. Request rows keep the full URL; redaction stays exactly as it is today.
+
+- **`status` vs `outcome` (my call, 2026-12-02).** `status` is the HTTP status number only (it is an integer column).
+  Spans and runs carry their text result as `outcome` (`'ok'|'error'` for spans, the `RunStatus` for runs). Stored spans
+  keep sub-millisecond `durationMs`/`startMs`, and drop `gen_ai.input.messages`/`gen_ai.output.messages` from their
+  stored attributes (the chat history holds them; OTLP keeps them).
+
 ## Left to the builder
 
 - The exact field names and the span event's shape, within the decided set.

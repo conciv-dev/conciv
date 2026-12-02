@@ -289,7 +289,7 @@ async function resolveCodeSession(
   sessionId: SessionId | undefined,
   call: CodeCall,
 ): Promise<CodeSandboxSession> {
-  const trace = callTrace((header) => rpcHeader(call.context, header), deps.code.ids)
+  const trace = callTrace((header) => rpcHeader(call.context, header), deps.code.ids, null)
   const scope =
     sessionId === undefined ? await deps.code.resolveSession(null, null) : deps.runtime.forSession(sessionId)
   const code = await openCodeSession(deps.code, scope, {
@@ -465,7 +465,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
           const assist = deps.assist(context.session.id).find((capability) => capability.name === input.name)
           const plugin = assist === undefined ? yield* pluginSignature(input.name) : undefined
           if (assist === undefined && plugin === undefined) return yield* Effect.fail(engineErrors.UNKNOWN_TOOL())
-          const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids)
+          const trace = callTrace((header) => rpcHeader(context, header), deps.code.ids, null)
           const run =
             assist === undefined
               ? runPluginTool(deps, {

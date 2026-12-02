@@ -18,7 +18,7 @@ export const Route = createFileRoute('/panel/$sessionId')({
         throw error
       })
     if (resolved.sessionId === params.sessionId) return
-    throw redirect({to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}, replace: true})
+    throw redirect({to: '.', params: (current) => ({...current, sessionId: resolved.sessionId}), replace: true})
   },
   loader: async ({context, params}) => {
     await context.queryClient

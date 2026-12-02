@@ -6,12 +6,21 @@ import {safeStringify} from '@conciv/protocol'
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
+import {initContributions} from '@conciv/harness/init/registry'
+import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {EngineRuntime} from '../lib/logging.js'
 
 const HubOriginSchema = z.object({
   origin: z.enum(['hub']).optional().catch(undefined),
   client: z.string().max(64).optional().catch(undefined),
 })
+
+const HarnessCallSchema = z.object({
+  method: z.literal('tools/call'),
+  params: z.object({_meta: z.record(z.string(), z.unknown())}),
+})
+
+const HarnessCallIdSchema = z.string().min(1).max(128)
 
 type HubOrigin = {client: string | null}
 
@@ -26,7 +35,26 @@ type MirrorSink = {
   runtime: EngineRuntime
 }
 
-export function callTrace(header: (name: string) => string | null, ids: Maker) {
+export async function readHarnessCallId(request: Request): Promise<string | null> {
+  const body: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null)
+  const parsed = HarnessCallSchema.safeParse(body)
+  if (!parsed.success) return null
+  const {
+    params: {_meta: meta},
+  } = parsed.data
+  const ids = INIT_HARNESS_IDS.flatMap((harness) => {
+    const key = initContributions[harness].hub?.toolCallIdMetaKey
+    if (key === undefined) return []
+    const id = HarnessCallIdSchema.safeParse(meta[key])
+    return id.success ? [id.data] : []
+  })
+  return ids[0] ?? null
+}
+
+export function callTrace(header: (name: string) => string | null, ids: Maker, harnessCallId: string | null) {
   const hub = hubOrigin(header)
   const callId = CallId.make('call_' + ids.ascending())
   const clock = {startedAt: Date.now()}
@@ -35,6 +63,7 @@ export function callTrace(header: (name: string) => string | null, ids: Maker) {
     hub,
     callId,
     mark: (chunk: ChatEvent): ChatEvent => marked(chunk, marker),
+    shownCallId: (run: CallRun): string => (kept(run, marker) ? callId : (harnessCallId ?? callId)),
     start: (run: CallRun, toolName: string, input: unknown): ChatEvent[] => {
       clock.startedAt = Date.now()
       return [

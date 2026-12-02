@@ -69,10 +69,14 @@ export function logsRouter(settings: RpcDeps['settings']): ContractedRouter<type
     ),
     cleanup: os.logs.cleanup.handler(
       handlerGen(function* () {
-        return yield* LogStore.Service.use((store) => store.cleanup)
+        return yield* LogStore.Service.use((store) => outsideRequestLog(store.cleanup))
       }),
     ),
   }
+}
+
+function outsideRequestLog<A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> {
+  return effect.pipe(Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)))
 }
 
 function eventTimestamp(timestamp: string): Record<string, string> {
@@ -100,6 +104,6 @@ function writeClientEvent(event: {
   const {message, ...fields} = event.fields
   return logAtLevel(event.level, textField(message) ?? clientMessage(fields)).pipe(
     Effect.annotateLogs({...fields, source: 'client', service: event.service, ...eventTimestamp(event.timestamp)}),
-    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
+    outsideRequestLog,
   )
 }

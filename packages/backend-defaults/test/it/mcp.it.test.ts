@@ -1,5 +1,11 @@
 import {describe} from 'vitest'
+import {z} from 'zod'
+import {makeRpcClient} from '@conciv/client'
+import {initContributions} from '@conciv/harness/init/registry'
+import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
+import {TestLLM} from '../utils/engine.js'
+import {readStoredSpans} from '../utils/stored-logs.js'
 import {aiErrors} from '@conciv/errors'
 
 describe.concurrent('agent tools', () => {
@@ -62,15 +68,51 @@ describe.concurrent('agent tools', () => {
     )
   })
 
-  test('a malformed session header is refused', async ({createEngine, expect}) => {
-    const engine = await createEngine({plugins: ['./test/fixtures/plugins/shelf']})
+  test("a malformed session header is refused, and Claude Code's execute_typescript call during a running turn stores its code mode span under the CLI's tool use id", async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/shelf']})
+    const mcp = `${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`
 
-    const refused = await fetch(`${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`, {
+    const refused = await fetch(mcp, {
       method: 'POST',
-      headers: {'conciv-session-id': 'bad', 'content-type': 'application/json'},
+      headers: {[CONCIV_SESSION_HEADER]: 'bad', 'content-type': 'application/json'},
       body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
     })
     expect(refused.status).toBe(400)
     expect(await refused.json()).toEqual({message: 'invalid session id (must be ours)'})
+
+    const toolUseKey = z.string().parse(initContributions.claude.hub?.toolCallIdMetaKey)
+    await engine.reply(TestLLM.text('done'))
+    const gate = await engine.gate()
+    const sent = engine.session.send('Count the poetry shelf')
+    await gate.started
+    const called = await fetch(mcp, {
+      method: 'POST',
+      headers: {
+        [CONCIV_SESSION_HEADER]: engine.session.id,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'execute_typescript',
+          arguments: {typescriptCode: "return await external_shelf_count({shelf: 'poetry'})"},
+          _meta: {[toolUseKey]: 'toolu_1'},
+        },
+      }),
+    })
+    expect(called.status).toBe(200)
+    expect(await called.text()).toContain('poetry')
+    await gate.release()
+    await sent
+    await engine.restart()
+
+    const spans = await readStoredSpans(makeRpcClient(engine.address.apiBase, {token: engine.address.token}))
+    expect(spans.filter((span) => span.name === 'CodeMode.execute').map((span) => span.toolCallId)).toEqual(['toolu_1'])
   })
 })

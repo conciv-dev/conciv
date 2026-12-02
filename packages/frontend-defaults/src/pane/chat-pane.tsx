@@ -14,7 +14,7 @@ import {
 } from 'solid-js'
 import {useQuery, type ChatSession, useMutationState, useIsFetching} from '@conciv/client'
 import {z} from 'zod'
-import {useRouteContext} from '@tanstack/solid-router'
+import {useParams, useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
 import {
   activeToolCall,
@@ -179,12 +179,12 @@ const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 pt-3
 const DEFERRED = 'anim-msg animate-delay-[200ms] animate-fill-mode-backwards'
 const FAILED = 'flex items-center gap-2 text-chat-danger text-[0.75rem]'
 
-function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Element {
+function OlderMessages(props: {sessionId: string; chat: ChatSession; seeking: boolean}): JSX.Element {
   const viewport = useThreadViewport()
   const thread = useThread()
   const pagesKey = () => ['older-messages', props.sessionId]
   const loading = useIsFetching(() => ({queryKey: pagesKey()}))
-  const wanted = () => viewport.isNearTop() && props.chat.hasOlderMessages() && loading() === 0
+  const wanted = () => (viewport.isNearTop() || props.seeking) && props.chat.hasOlderMessages() && loading() === 0
   const oldestId = createMemo(() => thread.turns[0]?.key ?? null)
   const older = useQuery(() => ({
     queryKey: [...pagesKey(), oldestId()],
@@ -213,6 +213,17 @@ function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Eleme
       </Show>
     </>
   )
+}
+
+const TARGET_MISSING = 'This spot is no longer in the chat'
+
+function LandOnTurn(props: {turnKey: string}): JSX.Element {
+  const viewport = useThreadViewport()
+  onMount(() => {
+    if (viewport.landOn(props.turnKey)) return
+    log.warn({action: 'go-to', message: 'the chat could not land on the target', turnKey: props.turnKey})
+  })
+  return <></>
 }
 
 const KEPT_HERE_MESSAGE =
@@ -527,6 +538,18 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const PaneBody = (): JSX.Element => {
     const thread = useThread()
     const lastTurn = () => thread.turns.at(-1)?.turn()
+    const goToTarget = useParams({
+      strict: false,
+      select: (params) =>
+        params.messageId === undefined ? undefined : {messageId: params.messageId, toolCallId: params.toolCallId},
+    })
+    const targetTurnKey = createMemo(() => {
+      const messageId = goToTarget()?.messageId
+      if (messageId === undefined) return undefined
+      return thread.turns.find((item) => item.turn().messages.some((message) => message.id === messageId))?.key
+    })
+    const seekingTarget = () => goToTarget() !== undefined && targetTurnKey() === undefined
+    const targetMissing = () => seekingTarget() && !chat.isHydrating() && !chat.loadFailed() && !chat.hasOlderMessages()
     const asks = createMemo(() => chat.pendingApprovals(), [], {equals: sameEntries})
     createEffect<number>((previous) => {
       const waiting = asks().length
@@ -595,7 +618,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     when={!chat.isHydrating()}
                     fallback={<ConversationLoading reopened={props.opened.reopened} sessionId={sessionId} />}
                   >
-                    <OlderMessages sessionId={sessionId} chat={chat} />
+                    <OlderMessages sessionId={sessionId} chat={chat} seeking={seekingTarget()} />
                     <Show when={!chat.loadFailed()}>
                       <Thread.Welcome>
                         <EmptyState onStarter={sendFromButton} />
@@ -612,7 +635,11 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                       grouping={grouping()}
                       groupEntries={toolGroups.entries}
                       refreshDisabled={!messaging.resendAllowed()}
+                      target={goToTarget()}
                     />
+                    <Show when={targetTurnKey()} keyed>
+                      {(turnKey) => <LandOnTurn turnKey={turnKey} />}
+                    </Show>
                     <Show when={lastTurnStopped()}>
                       <Divider kind="stopped" />
                     </Show>
@@ -661,6 +688,9 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                   </div>
                 </div>
                 <QueueStrip queue={chat.queue()} />
+                <Show when={targetMissing()}>
+                  <StandingNotice tone="warn" message={TARGET_MISSING} />
+                </Show>
                 <DraftUnsavedNotice sessionId={sessionId} retry={draftStorage.retry} keptHere={draftStorage.keptHere} />
                 <Suspense>
                   <PaneComposer

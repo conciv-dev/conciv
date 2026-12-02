@@ -431,6 +431,18 @@ maintainer's yes.
 
 ## Plugin landmines
 
+- How a plugin draws UI. A plugin that is not a built-in (`conciv.builtin` unset) never imports a `@conciv/ui-kit-*`
+  package: `conciv-publish` refuses it (`assertPluginsDrawThroughContextUi`, `PLUGIN_USES_UI_KIT`), because its bundle
+  would carry a second Solid/Ark copy. It draws with what the shell hands it, in two layers:
+  - `ctx.ui` (`Ui` in `frontend-plugin-api/src/host-apis.ts`): the public components every plugin, ours or a user's,
+    may use (buttons, menus, dialog frame, fields, settings rows, ...).
+  - The opaque internal UI, for our own plugins only: `OpaqueUi.toInternal(ctx.ui)` from `@internal/frontend-app-api`
+    gives the members of `InternalUiMembers` (`frontend-app-api/src/frontend-app-api.ts`: `BasicTool`, `Collapsible`,
+    `Json`, ...; implemented in `frontend-app-api/src/plugin/ui.tsx` from the kits). Recorder and whiteboard use it.
+    Other opaque handles follow the same pattern (`OpaqueNoteCard`, `createOpaqueType` in `frontend-app-api/src/opaque.ts`).
+  - A kit component one of our plugins needs is added to `InternalUiMembers` (core, no public API change), not imported
+    by the plugin and not a reason to make the plugin a built-in. It goes into the public `Ui` only when user plugins
+    should have it, which is a plugin-API decision for the maintainer.
 - Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`.
 - Whiteboard (TanStack DB collections): never write to the db inside a collection subscription,
   effect, or render body: it triggers a re-render storm. Writes go in event handlers only.

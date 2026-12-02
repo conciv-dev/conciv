@@ -11,6 +11,7 @@ import {parseInput, resultText} from '../tools/primitives/tool-util.js'
 import {ToolDisplay} from '../tools/styled/tool-display.js'
 import {outsideTag, ToolCallCard, ToolTraceRow} from '../tools/styled/tool-call-card.js'
 import {ROW_ITEM} from './trace/trace-row.js'
+import {TARGET_CLASS} from './turn-classes.js'
 
 export type ToolRender = (name: string) => Pick<ToolRegistry, 'render' | 'errorComponent'> | undefined
 
@@ -48,8 +49,10 @@ export function ToolPartRow(props: {
   disclosure: ToolDisclosure
   sessionID?: string
   ring?: boolean
+  current?: boolean
   chain: boolean
 }): JSX.Element {
+  const currentMark = () => (props.current ? 'location' : undefined)
   const status = () => STATUS[toolStatus(props.part, props.result)]
   const registered = createMemo(() => props.render?.(props.part.name)?.render !== undefined)
   const entry = createMemo(() =>
@@ -101,8 +104,19 @@ export function ToolPartRow(props: {
     )
   return (
     <Show when={entry() === undefined} fallback={legacy()}>
-      <Show when={props.chain} fallback={display()}>
-        <li class={ROW_ITEM} data-trace-live={props.ring ? '' : undefined}>
+      <Show
+        when={props.chain}
+        fallback={
+          <div class={`min-w-0 w-full ${TARGET_CLASS}`} aria-current={currentMark()}>
+            {display()}
+          </div>
+        }
+      >
+        <li
+          class={`${ROW_ITEM}  ${TARGET_CLASS}`}
+          data-trace-live={props.ring ? '' : undefined}
+          aria-current={currentMark()}
+        >
           {display()}
         </li>
       </Show>

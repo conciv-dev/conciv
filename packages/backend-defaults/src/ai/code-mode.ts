@@ -261,11 +261,15 @@ function childCall(
 ): CodeModeTool {
   const execute = tool.execute
   if (!execute) return tool
-  const callTool = runChildCall(tool, execute, secrets, run, ids)
+  const callTool = runChildCall(tool, execute, secrets, run)
   return {
     ...converted,
-    execute: (args, context) =>
-      inSpan(tracer, 'CodeMode.toolCall', {'conciv.tool.name': tool.name}, () => callTool(args, context)),
+    execute: (args, context) => {
+      const callId = CallId.make('call_' + ids.ascending())
+      return inSpan(tracer, 'CodeMode.toolCall', {'conciv.tool.name': tool.name, 'conciv.tool.call.id': callId}, () =>
+        callTool(callId, args, context),
+      )
+    },
   }
 }
 
@@ -274,10 +278,8 @@ function runChildCall(
   execute: NonNullable<CodeModeTool['execute']>,
   secrets: ReadonlyMap<string, string>,
   run: CallParts[],
-  ids: Maker,
 ) {
-  return async (args: unknown, context?: ToolContext): Promise<unknown> => {
-    const callId = CallId.make('call_' + ids.ascending())
+  return async (callId: CallId, args: unknown, context?: ToolContext): Promise<unknown> => {
     const parts: CallParts = {files: [], text: []}
     run.push(parts)
     context?.emitCustomEvent(codeModeCallEvent.name, {callId, function: tool.name, args})

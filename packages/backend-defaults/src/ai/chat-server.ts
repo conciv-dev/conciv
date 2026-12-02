@@ -266,7 +266,7 @@ export type ChatThread = {
 export type CodeDiscovery = {description: string; run: (toolNames: string[]) => Promise<unknown>}
 
 export type CodeRunner = {
-  run: (code: string, emit: CustomEventSink, signal?: AbortSignal) => Promise<unknown>
+  run: (code: string, emit: CustomEventSink, toolCallId: string | null, signal?: AbortSignal) => Promise<unknown>
   discover: CodeDiscovery | null
 }
 
@@ -1009,8 +1009,11 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       const execute = coded.execute.execute
       if (!execute) return null
       return {
-        run: async (code, emit, signal) => {
-          const result: unknown = await execute({typescriptCode: code}, {emitCustomEvent: emit, abortSignal: signal})
+        run: async (code, emit, toolCallId, signal) => {
+          const result: unknown = await execute(
+            {typescriptCode: code},
+            {emitCustomEvent: emit, abortSignal: signal, ...(toolCallId === null ? {} : {toolCallId})},
+          )
           const refusal = readSecretRefusal(result)
           if (refusal !== null) throw aiErrors.SECRET_REFUSED({message: refusal})
           return result
