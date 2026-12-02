@@ -9,7 +9,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, and a no to its submit comes back; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -46,6 +46,7 @@ describe('an agent drives the widget through the engine', () => {
     })
     const elsewhere = await engine.newSession('Elsewhere')
     const unwatched = await engine.newSession('Unwatched')
+    const fresh = await engine.newSession()
 
     expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain(
       'No conciv widget shows this session. Open the widget on this session, then call again.',
@@ -232,6 +233,10 @@ describe('an agent drives the widget through the engine', () => {
     expect(told).toContain('A widget call was stopped before it finished.')
     expect(told).toMatch(/agent_act: .*press on \w+ was cancelled\./)
     expect(told).not.toContain('said no')
+    const stoppedTrace = (await screen.findAllByRole('button', {name: /1 exec · 1 act/})).at(-1)
+    if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
+    expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
 
     expect(await engine.session.tool('agent_act').call({steps: [{ref: 'New terminal', action: 'press'}]})).toEqual(
       expect.objectContaining({
@@ -263,6 +268,46 @@ describe('an agent drives the widget through the engine', () => {
         }),
       }),
     )
+
+    await engine.reply(TestLLM.text('Shipping'))
+    const submitting = engine.session
+      .tool('agent_act')
+      .call({steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
+    const submitAsk = await screen.findByRole('group', {name: 'Permission request'})
+    await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
+    expect(await submitting).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByText('Shipping')).toBeVisible()
+    const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
+    expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()
+    await engine.reply(TestLLM.text('Noted'))
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Thanks')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Noted')).toBeVisible()
+    expect(screen.getAllByRole('article', {name: /^Sent by the agent/})).toHaveLength(1)
+    const ownSent = screen.getByRole('article', {name: 'You: Thanks'})
+    expect(within(ownSent).queryByText('Sent by the agent')).not.toBeInTheDocument()
+
+    await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
+    await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))
+    await userEvent.click(await screen.findByRole('option', {name: /^New session/}))
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+    await engine.reply(TestLLM.text('Auditing'))
+    const firstSend = fresh.tool('agent_act').call({
+      steps: [
+        {ref: 'Message the conciv agent', action: 'setValue', args: ['Audit the shelf']},
+        {ref: 'Message the conciv agent', action: 'submit'},
+      ],
+    })
+    await userEvent.click(
+      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+    )
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    await userEvent.click(
+      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+    )
+    expect(await firstSend).toEqual(expect.objectContaining({ok: true}))
+    expect(await screen.findByText('Auditing')).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
 
     await userEvent.click(page.getByRole('button', {name: 'Session options'}).last())
     await userEvent.click(await screen.findByRole('button', {name: /^Session: /}))

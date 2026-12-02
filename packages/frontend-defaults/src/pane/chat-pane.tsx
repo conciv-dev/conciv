@@ -51,6 +51,7 @@ import {
   type ChatMessage,
   type SendContent,
   type ToolCallPart,
+  UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
 import {useAnnounce, useAppData, useConnected, useLiveSessions, useRpc, useArrivedFromConnect} from '../app/context.js'
@@ -71,6 +72,7 @@ import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent}
 import type {ComposerInputHandle} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
+import {useAgentSubmitting} from '../agent/ui-agent.js'
 import {RunErrorRow, sessionDeleted} from './run-error-row.js'
 import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
@@ -300,6 +302,29 @@ function SyntheticNotice(): JSX.Element {
   return <Show when={label()}>{(text) => <Notice label={text()} />}</Show>
 }
 
+const UI_AGENT_ORIGIN: z.infer<typeof UiAgentOriginMetadataSchema> = {conciv: {origin: 'ui-agent'}}
+
+function createSendOrRunCommand(
+  commands: {runTyped: (content: string) => boolean},
+  addItem: (item: DraftItem) => void,
+  messaging: {onSend: (content: string | SendContent) => Promise<void>},
+): (content: string | SendContent, draft: ComposerDraft) => Promise<void> {
+  const agentSubmitting = useAgentSubmitting()
+  return async (content, draft) => {
+    if (typeof content === 'string' && commands.runTyped(content)) {
+      draft.items.forEach(addItem)
+      return
+    }
+    const prompt = promptWithNotes(content, draft)
+    await messaging.onSend(agentSubmitting() ? sentByAgent(prompt) : prompt)
+  }
+}
+
+function sentByAgent(content: string | SendContent): SendContent {
+  const sent = typeof content === 'string' ? {content} : content
+  return {...sent, metadata: {...sent.metadata, ...UI_AGENT_ORIGIN}}
+}
+
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
@@ -493,13 +518,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     openModelMenu: () => modelMenu.popover().setOpen(true),
   })
   const addItem = (item: DraftItem) => composerApi.current?.addItem(item)
-  const sendOrRunCommand = async (content: string | SendContent, draft: ComposerDraft): Promise<void> => {
-    if (typeof content === 'string' && commandSources.runTyped(content)) {
-      draft.items.forEach(addItem)
-      return
-    }
-    await messaging.onSend(promptWithNotes(content, draft))
-  }
+  const sendOrRunCommand = createSendOrRunCommand(commandSources, addItem, messaging)
   const insert = (text: string) => {
     inputHandle()?.append(text)
     inputHandle()?.focus()
