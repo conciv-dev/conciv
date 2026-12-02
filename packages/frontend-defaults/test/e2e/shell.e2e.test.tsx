@@ -271,7 +271,7 @@ describe('opening the chat at a message or tool call', () => {
     {via: 'its session id', address: '/panel/ses_seeded/at/seeded-question-12?open=true'},
     {via: 'an old session id that resolves to it', address: '/panel/past-seeded/at/seeded-question-12?open=true'},
   ])(
-    'a link to the tall last turn of a long session keeps that turn in view once its rows settle, a link through $via to an early message pages back to that message and marks it, a link to a tool call opens and marks that card, and leaving the link clears the mark',
+    'a link to the tall last turn of a long session keeps that turn in view once its rows settle with the replies above it drawn, a link through $via to an early message pages back to that message and marks it, a link to a tool call opens and marks that card, and leaving the link clears the mark',
     async ({address}) => {
       await page.viewport(1280, 500)
       const history = createMemoryHistory({
@@ -286,6 +286,8 @@ describe('opening the chat at a message or tool call', () => {
       await expect.element(closingLine).toBeInTheDocument()
       await expect.element(closingLine).not.toBeInViewport()
       await expect.element(page.getByRole('article', {name: 'You: seeded exchange 150'})).toBeInViewport()
+      const replyAbove = page.getByRole('article', {name: 'Reply to: seeded exchange 149'})
+      await expect.element(replyAbove.getByText('seeded answer 149')).toBeVisible()
 
       history.push(address)
       const asked = page.getByRole('article', {name: 'You: seeded exchange 12'})
