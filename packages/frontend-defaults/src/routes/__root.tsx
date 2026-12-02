@@ -447,7 +447,6 @@ function RootChrome(props: {
     if (event.key !== 'Escape') return
     const dismissableLayerWasOpen = dismissableLayerOpenAtEscapeCapture
     dismissableLayerOpenAtEscapeCapture = false
-    if (event.defaultPrevented) return
     if (dismissableLayerWasOpen) return
     const settingsRoute = settingsMatch()
     if (settingsRoute) {
