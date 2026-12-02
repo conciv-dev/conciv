@@ -120,6 +120,7 @@ export const HeaderMenu: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
     const table = canvas.getByRole('table', {name: 'Requests'})
+    await expect(within(table).getByRole('columnheader', {name: 'Status'})).toBeVisible()
     await userEvent.click(within(table).getByRole('button', {name: 'status column menu'}))
     await userEvent.click(await canvas.findByRole('menuitem', {name: 'Remove column'}))
     await waitFor(() => expect(within(table).queryByRole('button', {name: 'Status'})).not.toBeInTheDocument())

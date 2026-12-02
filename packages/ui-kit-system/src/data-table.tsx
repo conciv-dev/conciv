@@ -1,4 +1,4 @@
-import {createMemo, For, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
@@ -147,21 +147,24 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
               <For each={group.headers}>
                 {(header) => {
                   const direction = () => header.column.getIsSorted()
+                  const labelId = createUniqueId()
                   return (
                     <div
                       role="columnheader"
+                      aria-labelledby={labelId}
                       class={props.dense === true ? DENSE_HEADER_CELL : HEADER_CELL}
                       aria-sort={header.column.getCanSort() ? readAriaSort(direction()) : undefined}
                     >
                       <Show
                         when={header.column.getCanSort()}
                         fallback={
-                          <span class={HEADER_LABEL}>
+                          <span id={labelId} class={HEADER_LABEL}>
                             <FlexRender header={header} />
                           </span>
                         }
                       >
                         <button
+                          id={labelId}
                           type="button"
                           class={SORT_BUTTON}
                           onClick={(event) => header.column.getToggleSortingHandler()?.(event)}
