@@ -29,6 +29,7 @@ export type Observed =
 
 type Stamped = Observed & {
   readonly plugin: 'page'
+  readonly message: string
   readonly sessionId?: string
   readonly toolCallId?: string
 }
@@ -47,10 +48,12 @@ export type TelemetryEvent =
   | {readonly type: 'observed'; readonly observed: Observed; readonly at: number}
 
 export type TelemetryEffect =
-  | {readonly type: 'write'; readonly event: Stamped}
+  | {readonly type: 'write'; readonly level: WriteLevel; readonly event: Stamped}
   | {readonly type: 'observe'}
   | {readonly type: 'disconnect'}
   | {readonly type: 'load-vitals'}
+
+type WriteLevel = 'info' | 'debug'
 
 type TelemetryTransition = {readonly state: TelemetryState; readonly effects: readonly TelemetryEffect[]}
 
@@ -63,6 +66,18 @@ export const initialTelemetryState: TelemetryState = {
 
 const SETTLED_KEPT = 32
 
+const MODULE_INITIATORS: readonly string[] = ['script', 'link', 'css']
+
+function readLevel(observed: Observed): WriteLevel {
+  if (observed.kind === 'vital') return 'info'
+  if (observed.status !== null && observed.status >= 400) return 'info'
+  return MODULE_INITIATORS.includes(observed.initiator) ? 'debug' : 'info'
+}
+
+function readMessage(observed: Observed): string {
+  return observed.kind === 'request' ? `request ${observed.path}` : `vital ${observed.name}`
+}
+
 function within(call: CallWindow, at: number): boolean {
   return call.startedAt <= at && (call.settledAt === null || at <= call.settledAt)
 }
@@ -74,9 +89,10 @@ function settle(calls: readonly CallWindow[], requestId: string, at: number): re
 }
 
 function stamp(observed: Observed, running: RunningCall | undefined): Stamped {
-  if (running === undefined) return {...observed, plugin: 'page'}
-  if (running.toolCallId === undefined) return {...observed, plugin: 'page', sessionId: running.sessionId}
-  return {...observed, plugin: 'page', sessionId: running.sessionId, toolCallId: running.toolCallId}
+  const labelled: Stamped = {...observed, plugin: 'page', message: readMessage(observed)}
+  if (running === undefined) return labelled
+  if (running.toolCallId === undefined) return {...labelled, sessionId: running.sessionId}
+  return {...labelled, sessionId: running.sessionId, toolCallId: running.toolCallId}
 }
 
 function follow(state: TelemetryState, recording: boolean): TelemetryTransition {
@@ -90,6 +106,7 @@ function observe(state: TelemetryState, observed: Observed, at: number): Telemet
   if (!state.recording) return {state, effects: []}
   const write: TelemetryEffect = {
     type: 'write',
+    level: readLevel(observed),
     event: stamp(
       observed,
       state.calls.findLast((call) => within(call, at)),

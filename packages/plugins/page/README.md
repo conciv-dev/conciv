@@ -54,10 +54,12 @@ Resource Timing `PerformanceObserver` and the `web-vitals` attribution build (lo
 the widget log level, followed through the attached session's `logs.level`, allows `info`: the observer starts
 (buffered, so the page's load is replayed and a request already written is skipped) when it does, disconnects when it
 drops, and both stop when the plugin's scope closes. They run in the host page's window only (the pop-out is a
-window of the same page and observes nothing). Each entry is one `info` event through `ctx.log`: `{plugin: 'page', kind: 'request', name,
-url, path, initiator, status, durationMs, transferSize}` (`status` is `null` when the browser gives `0`, as for a
-cross-origin response without `Timing-Allow-Origin`) or `{plugin: 'page', kind: 'vital', name, value, rating,
-target}`. Every command the engine sends carries its `sessionId` and, for a tool's call, its `toolCallId`;
+window of the same page and observes nothing). Each entry is one event through `ctx.log`, which drops it below the
+widget level: a request whose `initiator` is `script`, `link` or `css` (the dev server's own module loads) is `debug`
+unless it failed (`status` 400 or more); every other request and every vital is `info`. A request is `{plugin: 'page',
+message: 'request <path>', kind: 'request', name, url, path, initiator, status, durationMs, transferSize}` (`status` is `null` when the browser gives `0`, as for a
+cross-origin response without `Timing-Allow-Origin`) and a vital `{plugin: 'page', message: 'vital <name>', kind: 'vital', name,
+value, rating, target}`. Every command the engine sends carries its `sessionId` and, for a tool's call, its `toolCallId`;
 `answerCommands` tells the machine when each one starts and settles, and a request that started while a call ran,
 or a vital reported while one ran, carries that call's `sessionId` and `toolCallId`. No bodies, no headers, and no
 `fetch` or `XMLHttpRequest` patching.

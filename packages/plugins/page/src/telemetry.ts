@@ -98,7 +98,7 @@ export function makeTelemetry(log: BaseContext['log']): Effect.Effect<Telemetry,
     )
 
     const perform = (effect: TelemetryEffect): void => {
-      if (effect.type === 'write') return log.info({...effect.event})
+      if (effect.type === 'write') return log[effect.level]({...effect.event})
       if (effect.type === 'observe') return observe()
       if (effect.type === 'disconnect') return disconnect()
       run(loadVitals)
