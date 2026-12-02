@@ -777,7 +777,7 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test("with a page open the page answers what the agent asks for in the reply, and the page's requests and vitals are logged once each, a request the agent's click started with that call, while a module the page loads stays at debug", async ({
+    test("with a page open the page answers what the agent asks for in the reply, and the page's requests and vitals are logged once each with a secret query value redacted, a request the agent's click started with that call, while a module the page loads stays at debug", async ({
       createEngine,
     }) => {
       const user = userEvent.setup()
@@ -824,10 +824,19 @@ describe('the page plugin in the widget', () => {
       const basketLoaded = new Promise((resolve) => basket.addEventListener('load', resolve, {once: true}))
       document.head.append(basket)
       await basketLoaded
-      await fetch('/fern/tip')
+      await fetch('/fern/tip?coupon=spring&token=fern-secret')
       await expect
         .poll(() => pageRecords(engine, '/fern/tip'))
-        .toEqual([expect.objectContaining({kind: 'request', name: '/fern/tip', sessionId: null})])
+        .toEqual([
+          expect.objectContaining({
+            kind: 'request',
+            name: '/fern/tip',
+            path: '/fern/tip',
+            url: `${location.origin}/fern/tip?coupon=spring&token=%5Bredacted%5D`,
+            sessionId: null,
+          }),
+        ])
+      expect(await pageRecords(engine, 'fern-secret')).toEqual([])
       expect(await pageRecords(engine, 'fern-basket.js')).toEqual([])
       expect((await pageRecords(engine, '/fern/tip'))[0]).not.toHaveProperty('toolCallId')
       await expect

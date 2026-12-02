@@ -3,6 +3,7 @@ import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
 import type {LogLevel} from '@conciv/types/config-types'
 import type {MetricWithAttribution} from 'web-vitals/attribution'
+import {redactedUrl} from './redacted-url.js'
 import {
   initialTelemetryState,
   transitionTelemetry,
@@ -19,11 +20,12 @@ export type Telemetry = {
 }
 
 function readRequest(entry: PerformanceResourceTiming): Observed {
-  const path = URL.parse(entry.name)?.pathname ?? entry.name
+  const url = URL.canParse(entry.name) ? redactedUrl(entry.name) : entry.name
+  const path = URL.parse(url)?.pathname ?? url
   return {
     kind: 'request',
     name: path,
-    url: entry.name,
+    url,
     path,
     initiator: entry.initiatorType,
     status: entry.responseStatus > 0 ? entry.responseStatus : null,
