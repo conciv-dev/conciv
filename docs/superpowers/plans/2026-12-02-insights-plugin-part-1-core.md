@@ -299,9 +299,7 @@ The core PR is done only when every line is true and was checked by the orchestr
       Also: after 20 log batches with the level at `info` and no run in progress, the count of `kind:'span'` rows stops
       growing (no `sql.execute` span from the store's own writes, no `logs.*` rpc span is stored).
 - [ ] **Step 2: Run**, FAIL. **Step 3: Implement.** The processor buffers nothing itself; it calls `drain` on `onEnd`
-      and drops spans of the `logs.*` rpc procedures; it emits each span through evlog (so the shared redaction runs), never
-      writes the store directly. Add the shared redact config (spec "One evlog redaction") to the engine's evlog layer and
-      the widget's `initLogger`. The log store wraps its own insert, query, attributes and cleanup in
+      and drops spans of the `logs.*` rpc procedures. The log store wraps its own insert, query, attributes and cleanup in
       `Effect.withTracerEnabled(false)`.
 - [ ] **Step 4: Run** both files, PASS. **Step 5: Commit** `feat(backend-defaults): spans and runs are stored as
   log events`.
