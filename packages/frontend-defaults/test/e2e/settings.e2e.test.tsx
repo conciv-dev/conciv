@@ -5,8 +5,8 @@ import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
-import {Plugin} from '@conciv/frontend-plugin-api'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {Plugin, SettingsPage} from '@conciv/frontend-plugin-api'
+import {mountShell, shellEngine, type ShellPlugin} from '../utils/mount-shell.js'
 import {localBundle} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
 import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
@@ -163,13 +163,37 @@ describe('plugins in settings', () => {
     expect(screen.getByRole('switch', {name: 'release-train'})).toBeVisible()
   })
 
-  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
+  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General, a plugin that asks twice for a row on its page finds it focused both times and its page told which row, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
     const user = userEvent.setup()
     const tanstack: FakePluginInfo = {
       source: {type: 'package', target: '@conciv/plugin-tanstack'},
       features: {server: true},
       state: {status: 'failed', error: 'Invalid option bundlerWaitMs: expected a number of at least 1, received 0'},
       options: {bundlerWaitMs: 0},
+    }
+    const noteSyncPlugin: ShellPlugin = {
+      id: 'note-sync',
+      plugin: Plugin.define({
+        setup(ctx) {
+          ctx.add(SettingsPage, {
+            id: 'sync',
+            title: 'Sync',
+            render: (input) => (
+              <ctx.ui.SettingsLayout title="Sync">
+                <p>{input.target === undefined ? 'No setting asked for' : `Asked for ${input.target}`}</p>
+                <button type="button" onClick={() => ctx.layout.settings('sync.notes')}>
+                  Show note sync
+                </button>
+                <ctx.ui.SettingsSection title="Notes">
+                  <ctx.ui.SettingsRow id="notes" title="Note sync">
+                    <input type="checkbox" aria-label="Sync notes" />
+                  </ctx.ui.SettingsRow>
+                </ctx.ui.SettingsSection>
+              </ctx.ui.SettingsLayout>
+            ),
+          })
+        },
+      }),
     }
     await mountShell({
       engine: shellEngine(
@@ -178,7 +202,7 @@ describe('plugins in settings', () => {
           bundles: [localBundle('shell-board', shellBoard), localBundle('terminal', terminal), {info: tanstack}],
         }),
       ),
-      plugins: [{id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true}],
+      plugins: [{id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true}, noteSyncPlugin],
       initialEntries: ['/panel/ses_desk/settings/plugins/nowhere?open=true'],
     })
 
@@ -189,6 +213,15 @@ describe('plugins in settings', () => {
     expect(await screen.findByText('Ship to staging first')).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Deploy targets', selected: true})).toBeVisible()
 
+    await user.click(screen.getByRole('tab', {name: 'Sync'}))
+    expect(await screen.findByText('No setting asked for')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Show note sync'}))
+    expect(await screen.findByText('Asked for notes')).toBeVisible()
+    await expect.poll(() => screen.getByRole('checkbox', {name: 'Sync notes'})).toHaveFocus()
+    await user.click(screen.getByRole('button', {name: 'Show note sync'}))
+    await expect.poll(() => screen.getByRole('checkbox', {name: 'Sync notes'})).toHaveFocus()
+    expect(screen.getByText('Asked for notes')).toBeVisible()
+
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))
     expect(await screen.findByText('Not loaded. A built-in plugin already uses this ID.')).toBeVisible()
     expect(await screen.findByText(/bundlerWaitMs/)).toBeVisible()
@@ -197,7 +230,7 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused, turns the logs on at Info, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, hides the launcher and brings it back, opens the address of the colour mode and finds its chosen Dark focused, then the address of the log level and finds it focused, turns the logs on at Info, opens the address of the panel shortcut and finds its row focused, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
     const engine = shellEngine()
@@ -241,6 +274,11 @@ describe('the general settings change the panel', () => {
       .poll(async () => (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel)
       .toBe('info')
     expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Info')
+
+    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
+    expect(await screen.findByRole('button', {name: 'Open or close conciv'})).toBeVisible()
+    openSetting('togglePanel')
+    await expect.poll(() => screen.getByRole('button', {name: 'Open or close conciv'})).toHaveFocus()
 
     render(() => <p>The host page</p>)
     await user.click(screen.getByText('The host page'))
