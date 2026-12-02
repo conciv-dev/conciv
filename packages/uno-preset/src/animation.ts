@@ -22,6 +22,10 @@ export const animation = {
 
     'chat-fade-in-up': '{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}',
     'chat-mark-in': '{from{background-color:transparent;box-shadow:none}}',
+    'chat-drawer-in':
+      '{from{transform:translate3d(var(--drawer-enter-x,0),var(--drawer-enter-y,100%),0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(var(--drawer-enter-x,0),var(--drawer-enter-y,100%),0)}}',
     'chat-zoom-in': '{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}',
   },
 } satisfies Theme['animation']
