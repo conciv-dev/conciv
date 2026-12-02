@@ -26,6 +26,7 @@ import {isPlainObject} from 'es-toolkit'
 import {
   Avatar,
   Button,
+  ByteSize,
   Callout,
   ClipboardCopyButton,
   Collapsible,
@@ -558,6 +559,7 @@ export const ui = OpaqueUi.createInstance('v1', {
   },
   HoverCard,
   VirtualJsonTree,
+  ByteSize,
   Format: {
     Number: Format.Number,
     RelativeTime: Format.RelativeTime,

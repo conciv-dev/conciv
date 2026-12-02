@@ -2,6 +2,7 @@ import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
 import type {
+  ByteSize,
   Combobox,
   createListCollection,
   DataTableColumn,
@@ -143,6 +144,8 @@ export type InternalDataTableProps<Row extends object> = DataTableProps<Row>
 
 export type InternalHoverCardProps = ComponentProps<typeof HoverCard>
 
+export type InternalByteSizeProps = ComponentProps<typeof ByteSize>
+
 export type InternalVirtualJsonTreeProps = VirtualJsonTreeProps
 
 export type InternalFormat = Pick<typeof Format, 'Number' | 'RelativeTime' | 'Time'> & {
@@ -183,6 +186,7 @@ interface InternalUiMembers {
   readonly Combobox: InternalCombobox
   HoverCard(props: InternalHoverCardProps): JSX.Element
   VirtualJsonTree(props: InternalVirtualJsonTreeProps): JSX.Element
+  ByteSize(props: InternalByteSizeProps): JSX.Element
   readonly Format: InternalFormat
 }
 
