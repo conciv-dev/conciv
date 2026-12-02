@@ -9,8 +9,8 @@ import {
   createBrowserEngine,
   openBrowserDraftStore,
   type Platform,
-  type WidgetRouter,
 } from '@internal/frontend-defaults'
+import type {WidgetLink} from '@conciv/protocol/widget'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
@@ -137,7 +137,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-export function mountImpl(init: ConcivInit, el: HTMLElement): {ready: Promise<WidgetRouter>; teardown: () => void} {
+export function mountImpl(init: ConcivInit, el: HTMLElement): {ready: Promise<WidgetLink>; teardown: () => void} {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -150,7 +150,7 @@ export function mountImpl(init: ConcivInit, el: HTMLElement): {ready: Promise<Wi
     timings: init.timings?.engine,
   })
   const servers = untrack(engine.engine).kind === 'servers'
-  const interactive = Promise.withResolvers<WidgetRouter>()
+  const interactive = Promise.withResolvers<WidgetLink>()
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,

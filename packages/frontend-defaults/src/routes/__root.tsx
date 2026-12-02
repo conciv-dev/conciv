@@ -19,7 +19,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import {implement} from '@orpc/server'
 import {widgetContract} from '@conciv/protocol/widget'
-import type {ConcivRouterContext} from '../router.js'
+import {widgetLink, type ConcivRouterContext} from '../router.js'
 import {
   AppContext,
   useConnected,
@@ -402,22 +402,24 @@ function RootChrome(props: {
     makeEventListener(window, 'resize', reportPanelState)
     const widget = implement(widgetContract)
     notifyInteractive(
-      widget.router({
-        panel: {
-          open: widget.panel.open.handler(() => {
-            revealDock()
-            showPanel()
-          }),
-          close: widget.panel.close.handler(() => {
-            if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
-          }),
-          toggle: widget.panel.toggle.handler(() => {
-            if (revealDock()) showPanel()
-            else togglePanel()
-          }),
-        },
-        engine: {rebind: widget.engine.rebind.handler(({input}) => rebind?.(input.apiBase))},
-      }),
+      widgetLink(
+        widget.router({
+          panel: {
+            open: widget.panel.open.handler(() => {
+              revealDock()
+              showPanel()
+            }),
+            close: widget.panel.close.handler(() => {
+              if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
+            }),
+            toggle: widget.panel.toggle.handler(() => {
+              if (revealDock()) showPanel()
+              else togglePanel()
+            }),
+          },
+          engine: {rebind: widget.engine.rebind.handler(({input}) => rebind?.(input.apiBase))},
+        }),
+      ),
     )
   })
 

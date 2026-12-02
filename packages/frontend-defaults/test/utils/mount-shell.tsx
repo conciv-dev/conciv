@@ -2,7 +2,8 @@ import {render} from '@solidjs/testing-library'
 import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createRouterClient} from '@orpc/server'
+import {createORPCClient} from '@orpc/client'
+import type {WidgetClient, WidgetLink} from '@conciv/protocol/widget'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
@@ -16,7 +17,6 @@ import {
   type DraftStore,
   type Platform,
   type PlatformEngine,
-  type WidgetRouter,
 } from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
@@ -124,7 +124,7 @@ function shellEntry(plugin: ShellPlugin): Entry {
 }
 
 export async function mountShell(options: MountShellOptions) {
-  const interactive = Promise.withResolvers<WidgetRouter>()
+  const interactive = Promise.withResolvers<WidgetLink>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
   const binding = shellBinding(options)
@@ -158,7 +158,7 @@ export async function mountShell(options: MountShellOptions) {
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  return createRouterClient(await interactive.promise)
+  return createORPCClient<WidgetClient>(await interactive.promise)
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

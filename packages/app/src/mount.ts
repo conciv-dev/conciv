@@ -1,5 +1,5 @@
 import {initLogger} from 'evlog'
-import {createRouterClient, implement} from '@orpc/server'
+import {createORPCClient} from '@orpc/client'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -7,13 +7,12 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
 import {
   widgetCallError,
-  widgetContract,
   type WidgetClient,
   type WidgetContract,
+  type WidgetLink,
   type WidgetRef,
   type WidgetRpc,
 } from '@conciv/protocol/widget'
-import type {WidgetRouter} from '@internal/frontend-defaults'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
 export {Engine, Panel} from '@conciv/protocol/widget'
@@ -41,7 +40,7 @@ export type ConcivHandle = {
 
 type MountState = 'unmounted' | 'mounting' | 'mounted'
 
-function refuse(code: Parameters<typeof widgetCallError>[0]): Promise<WidgetRouter> {
+function refuse(code: Parameters<typeof widgetCallError>[0]): Promise<WidgetLink> {
   const refused = Promise.reject(widgetCallError(code))
   refused.catch(() => {})
   return refused
@@ -62,7 +61,9 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
   let abort: AbortController | undefined
   let teardown: (() => void) | undefined
   let widget = refuse('NOT_MOUNTED')
-  const client = createRouterClient(implement(widgetContract).lazy(async () => ({default: await widget})))
+  const client = createORPCClient<WidgetClient>({
+    call: async (path, input, options) => (await widget).call(path, input, options),
+  })
 
   async function mount(el: HTMLElement): Promise<void> {
     if (typeof document === 'undefined') return
@@ -70,7 +71,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
     state = 'mounting'
     const controller = new AbortController()
     abort = controller
-    const ready = Promise.withResolvers<WidgetRouter>()
+    const ready = Promise.withResolvers<WidgetLink>()
     ready.promise.catch(() => {})
     controller.signal.addEventListener(
       'abort',

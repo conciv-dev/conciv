@@ -4,7 +4,8 @@ import type {EngineClient} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {AppData} from '../data/app-data.js'
 import type {ConcivSettings} from '../data/settings.js'
-import type {ConcivEnvironment, WidgetRouter} from '../router.js'
+import type {ConcivEnvironment} from '../router.js'
+import type {WidgetLink} from '@conciv/protocol/widget'
 import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
 import type {LiveSessions} from './live-sessions.js'
 import type {WarmSession} from './warm-session.js'
@@ -37,7 +38,7 @@ export type AppContextValue = {
   grabProvider?: GrabProvider
   connectionGeneration: () => number
   apiBase: () => string
-  notifyInteractive: (widget: WidgetRouter) => void
+  notifyInteractive: (widget: WidgetLink) => void
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
   localPersistence: LocalPersistence
@@ -139,7 +140,7 @@ export function useApiBase(): () => string {
   return useAppScope('useApiBase', (app) => app.apiBase)
 }
 
-export function useNotifyInteractive(): (widget: WidgetRouter) => void {
+export function useNotifyInteractive(): (widget: WidgetLink) => void {
   return useAppScope('useNotifyInteractive', (app) => app.notifyInteractive)
 }
 

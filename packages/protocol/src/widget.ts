@@ -1,4 +1,4 @@
-import type {ORPCError} from '@orpc/client'
+import type {ClientLink, InferClientContext, ORPCError} from '@orpc/client'
 import {oc, type ContractRouterClient} from '@orpc/contract'
 import {pick} from 'es-toolkit'
 import {z} from 'zod'
@@ -26,6 +26,8 @@ export const widgetContract = {
 export type WidgetContract = typeof widgetContract
 
 export type WidgetClient = ContractRouterClient<WidgetContract>
+
+export type WidgetLink = ClientLink<InferClientContext<WidgetClient>>
 
 export type WidgetRef<Key extends keyof WidgetContract> = {
   readonly key: Key

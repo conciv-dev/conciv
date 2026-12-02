@@ -10,13 +10,8 @@ import {
 } from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {
-  createConcivRouter,
-  disposeConcivRouter,
-  type ConcivRouterConfig,
-  type ConcivTimings,
-  type WidgetRouter,
-} from './router.js'
+import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import type {WidgetLink} from '@conciv/protocol/widget'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
@@ -32,7 +27,6 @@ export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
-export type {WidgetRouter} from './router.js'
 
 export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
 
@@ -47,7 +41,7 @@ export type Platform = {
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
-  onInteractive?: (widget: WidgetRouter) => void
+  onInteractive?: (widget: WidgetLink) => void
   timings?: ConcivTimings
   draftStore?: (writable: () => boolean) => DraftStore | undefined
 }
