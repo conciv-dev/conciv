@@ -425,4 +425,13 @@ figure.twoslash:has(:focus-visible) .twoslash-hover {
   --pele-surface-alt: var(--color-fd-secondary);
   --pele-border: var(--color-fd-border);
   --pele-accent: var(--color-fd-primary);
+  --pele-critical: var(--color-fd-error);
+  --pele-error: var(--color-fd-error);
+  --pele-fg-on-dark: var(--color-fd-primary-foreground);
+  --pele-radius: var(--radius-sm);
+  --pele-series-1: var(--color-fd-primary);
+  --pele-series-2: var(--color-fd-info);
+  --pele-series-3: var(--od-pass);
+  --pele-series-4: var(--od-run);
+  --pele-series-5: var(--color-fd-muted-foreground);
 }
