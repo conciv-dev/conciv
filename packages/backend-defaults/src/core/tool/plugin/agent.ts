@@ -478,6 +478,19 @@ export const Plugin = {
       Effect.forkScoped({startImmediately: true}),
     )
 
+    const forget = (sessionId: SessionId) =>
+      Effect.all([
+        Ref.update(notes, (all) => new Map([...all].filter(([key]) => key !== sessionId))),
+        Ref.update(ownCalls, (all) => new Map([...all].filter(([key]) => !key.endsWith(` ${sessionId}`)))),
+        Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
+      ])
+
+    yield* ctx.event.subscribe({types: ['session.deleted']}).pipe(
+      Stream.runForEach((event) => forget(event.data.sessionID)),
+      Effect.catchCause((cause) => Effect.logWarning('[agent] stopped following deleted sessions', cause)),
+      Effect.forkScoped({startImmediately: true}),
+    )
+
     yield* ctx.event
       .subscribe({types: ['session.execution.succeeded', 'session.execution.failed', 'session.execution.interrupted']})
       .pipe(
