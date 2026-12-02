@@ -1,4 +1,4 @@
-# Widget handle API on oRPC, and the site runs its dev widget
+# Widget handle `conciv.rpc(Panel)` on Effect, and the site runs its dev widget
 
 Rebuild plan for PR #1315 (`fix/site-dev-widget-rpc`, which replaced #1285). Do not reuse either branch. Its specs (`docs/specs/dev-widget-and-handle-rpc.md`, `docs/specs/widget-rpc.md`) were never pushed.
 
@@ -10,6 +10,7 @@ Rebuild plan for PR #1315 (`fix/site-dev-widget-rpc`, which replaced #1285). Do 
    - `rebind` dispatches a `conciv:rebind` window event.
 
    So two widgets on one page act on each other's commands, and a command sent before the app is listening is retried on a timer. The goal: a call goes to this handle's own widget, waits until it is interactive, and fails clearly when there is no widget.
+
 3. Site: the Try button sets `?try=1`, and `mount-live-widget` opens the panel through the handle. `apps/site/src/lib/panel-commands.ts` goes.
 
 ## Why #1315 is slop
@@ -21,42 +22,54 @@ Rebuild plan for PR #1315 (`fix/site-dev-widget-rpc`, which replaced #1285). Do 
 
 ## The plan
 
-### PR 1: the handle's API is an oRPC contract served by its own widget
+### PR 1: `conciv.rpc(Panel)` on Effect, with no oRPC (replaces #1326, rebuilt from main)
 
-1. **The contract.** `widgetContract` with `panel.open`, `panel.close`, `panel.toggle` (no input, void output) and `engine.rebind` (input: `z.object({apiBase: z.string().min(1)})`). It goes where host-facing contracts live: `@conciv/protocol`, beside `uiContract` in its own file `widget.ts`, if the protocol package is the right home (it is published and wire-shaped). Decide by where `uiContract` sits. One definition; the types come from it.
-2. **The router lives in the app.** `@internal/frontend-defaults` exports a `createWidgetRouter(...)` that `implement(widgetContract)`s each procedure against the shell's own state:
-   - `panel.*` calls what `RootChrome`'s panel-command listeners call today (`openPanel`, `closePanel`, toggle; see `routes/__root.tsx` around the `panelCommands.on(...)` block);
-   - `engine.rebind` calls the body of today's `conciv:rebind` listener in `frontend-defaults.tsx`, `BoundApp`. On `ServersApp`, rebind is a no-op, as today.
+**Why not oRPC.** oRPC is the engine's HTTP API. This call never leaves the page, so the oRPC runtime (handlers, a `MessageChannel`, `RPCHandler`/`RPCLink`/`DynamicLink`, an abort-signal interceptor) added only hacks. #1326 shipped them, and its `.handler(` text in the widget chunk deadlocked TanStack Start in dev (its server-function scan matches `.handler(` in `node_modules` files). #1326 is closed with a link to this section.
 
-   The shell state is reached the Solid way: the router is created where that state is owned, and handed up once through `Platform` as **one** callback that receives the router, with no versioned opaque type. If a context-free hand-up is needed, the router itself is the value.
-3. **Waiting and unmounting.** One oRPC middleware on the router awaits the widget's `interactive` promise (the existing `notifyInteractive` / `ready`) and rejects with `widgetErrors.UNMOUNTED()` once the mount is torn down (an `AbortSignal` from `mountImpl`'s teardown). A call before `mount()` rejects with `widgetErrors.NOT_MOUNTED()`. No Effect `Deferred`/`Scope`/`Fiber` for this; plain promises plus an `AbortSignal` are enough.
-4. **The handle keeps the ruled shape `conciv.rpc(Panel)`** (maintainer, 2026-12-02: the shape is not up for change):
-   - `ConcivHandle = {mount, unmount, rpc}`; usage `await conciv.rpc(Panel).open()`, `await conciv.rpc(Engine).rebind({apiBase})`.
-   - `Panel` and `Engine` are refs exported from `@conciv/app`. Each ref **is** (or wraps) its oRPC contract (`widgetContract.panel`, `widgetContract.engine`): no `methods` name list and no phantom `T`. The type comes from the contract.
-   - `rpc(ref)` returns oRPC's typed client for that ref's contract (`RouterContractClient<typeof ref.contract>`), built by oRPC from the router (`createRouterClient`) for this mount: no `Object.fromEntries(...) as TApi`, no `Reflect.get` dispatch, no casts.
-   - The lazy chunk stays lazy: the client's link waits for the chunk and the router. Use oRPC's own link abstraction (an in-process link over the router once loaded). Check oRPC's docs for one before writing anything.
-5. **Delete:**
-   - the panel-command and rebind parts of `@conciv/types/event-bus` (keep only the report event names and details hosts read: `CONNECTION_CHANGED_EVENT`, `DOCK_REVEAL_EVENT`, `PANEL_TOGGLED_EVENT`, after a grep);
-   - the `conciv:rebind` `WindowEventMap` augmentation;
-   - `createEventBus`/`createEventBusClient` if nothing else uses them.
+**Rejected after checking the code:**
 
-   Check `packages/unplugin/src/core/widget-module.ts`, which imports event-bus.
+- In-process plugin contracts (`Contract.define` + `ctx.provide`/`ctx.use`): only a plugin can provide (`frontend-app-api/src/plugin/host.tsx:677`, `owns()` :873); the panel is the shell, not a plugin; and the handle cannot reach the host's contracts.
+- Widening the `notifyInteractive` callback: it is copied field by field through four layers (`mount-impl.tsx:165`, `frontend-defaults.tsx:100`, `router.tsx:216`, `__root.tsx:203`), which is the plumbing #1315 was closed for.
+- An Effect runtime with `Layer` services in the shell: the shell has none today (no `Layer`/`ManagedRuntime`/`Context` tag in `frontend-defaults/src` or `app/src`). It only pays off if the shell moves to Effect services in general.
+
+**The design (maintainer, 2026-12-02: Effect for the mount, the small version for the hand-off):**
+
+1. **Types.** One `Panel` and one `Engine` interface in `@conciv/protocol` (`open`/`close`/`toggle`: no input, `Promise<void>`; `rebind({apiBase})`). The refs `Panel`/`Engine` that `rpc` takes are exported from `@conciv/app`. `NOT_MOUNTED` and `UNMOUNTED` go in the `widget` error catalog.
+2. **The handle (`packages/app/src/mount.ts`) on Effect** (installed `effect` 4.1.5; use that version's API names):
+   - Each `mount(el)` is one scoped resource: acquire = load `mount-impl` and render; release = teardown. Unmount closes the scope.
+   - On each mount the handle creates a `Deferred<WidgetApi>`, the box the widget fills, and passes it to `mountImpl`, which puts it on `Platform` as `platform.widget`.
+   - `conciv.rpc(Panel)` returns `Panel`'s methods. Each call awaits the box raced against the mount scope, then calls the widget's function:
+     - before any `mount()`: fails `NOT_MOUNTED`;
+     - while mounting: waits until the widget fills the box;
+     - after `unmount()`: a waiting or running call fails `UNMOUNTED` (the scope's interruption), never hangs.
+   - Deleted from #1326's version: the `let` state, `refuse()` and its pre-rejected promises, `Promise.withResolvers`, the abort listeners and the signal-merging interceptor.
+3. **`Platform` goes into the widget's context whole.** `ConcivApp` passes the `Platform` object once into the router context, instead of copying its fields. `notifyInteractive` and its copies in the router config, router context and app context are deleted; `ready` comes from the box.
+4. **The widget fills the box once.** `RootChrome` exposes ONE panel API (`open`, `close`, `toggle`) that the fab, the hotkeys, the Escape handler and the box all call, so the panel rules exist once. It runs `Deferred.succeed(platform.widget, {panel, engine: {rebind}})` once, when mounted.
+   - `rebind` with no bound engine (servers mode) fails with a catalog error instead of resolving as a silent no-op.
+   - No oRPC handlers, no `MessageChannel`, nothing built inside `onMount` beyond that one call.
+5. **Delete** the window command bus: `createEventBus`/`createEventBusClient`, `PANEL_PLUGIN_ID`, `PanelCommandEventMap` in `@conciv/types/event-bus`, and the `conciv:rebind` event, after a grep. Keep the report events hosts read (`CONNECTION_CHANGED_EVENT`, `DOCK_REVEAL_EVENT`, `PANEL_TOGGLED_EVENT`). Check `packages/unplugin/src/core/widget-module.ts`.
 6. **Callers:**
-   - `@conciv/plugin-ios` `builtins`/`client.tsx` takes the handle's `rpc`;
-   - skills `conciv-debug` and `conciv-setup`;
-   - the READMEs.
-7. **Tests:**
-   - `packages/app/test/e2e/mount.e2e.test.ts`: `rpc.panel.open()` before the app is interactive resolves once the panel is open; a call after `unmount()` rejects with UNMOUNTED; a call before `mount()` rejects with NOT_MOUNTED.
-   - Two handles on one page: opening one leaves the other closed. This is the bug the event bus had.
-   - Fold into the existing mount journey; mind the budget.
-8. **Changeset:** `@conciv/app`, `@conciv/plugin-ios`, `@conciv/types`, and `@conciv/protocol` if it holds the contract. It is a published API change; pre-1.0, no shim.
+   - `@conciv/plugin-ios` takes the handle's `rpc`. Every command is a real Effect step (`Effect.tryPromise` with a catalog error), so `close` finishes before `pick` starts. #1326 wrapped promises in `Effect.sync`, which broke that order.
+   - The site's Try button opens and closes the panel through `rpc(Panel)`, so the site keeps working in this PR. Its "Opening…" state stays.
+   - The skills `conciv-debug` and `conciv-setup`, and the READMEs.
+7. **No Vite warm-up change.** Without oRPC there is no `.handler(` text in the widget, so main's warm-up stays. Prove it: `e2e/tanstack-start` and `e2e/tanstack-start-redact` pass.
+8. **Tests:**
+   - `packages/app/test/e2e/mount.e2e.test.ts`, folded into the existing mount journey (mind the budget):
+     - `open()` right after `mount()`, before the widget is ready, opens the panel once it is;
+     - `NOT_MOUNTED` before `mount()`;
+     - a call waiting at `unmount()` fails `UNMOUNTED`;
+     - two handles on one page: opening one leaves the other closed.
+   - Typecheck and test every dependent of the changed packages with turbo's leading-dots selector (`--filter=...@conciv/app`, `--filter=...@internal/frontend-defaults`, `--filter=...@conciv/protocol`, `--filter=...@conciv/types`), one at a time.
+9. **Changeset:** `@conciv/app`, `@conciv/plugin-ios`, `@conciv/types`, `@conciv/protocol`. It is a published API change; pre-1.0, no shim.
 
 ### PR 2: the site uses it
 
 1. `apps/site/vite.config.ts`: `conciv()`.
-2. `mount-live-widget.ts`: `createConciv({..., apiBase: ''})`. `followTryParam` calls `conciv.rpc.panel.open()`/`close()` on `?try` changes and logs a failure. Delete `panel-commands.ts`, and the `busState`/`Opening…` state in `try-live-button.tsx` and `try-state.ts`.
+2. `mount-live-widget.ts` is rewritten the TanStack way: no `router.subscribe`, no window listeners, no `.then().catch(console.error)`. The `/` route's `loaderDeps: ({search}) => ({try: search.try})` plus `loader` call `conciv.rpc(Panel).open()`/`close()`; the handle lives in the router context; errors go through evlog and the route's error handling. `createConciv({..., apiBase: ''})`. Delete `panel-commands.ts`, and the `busState`/`Opening…` state in `try-live-button.tsx` and `try-state.ts`.
 3. Headless check on the dev site: the landing shows no "Authorize conciv"; Try opens the panel; Back closes it; `?try=1` on load opens it.
 
 ## Rulings
 
 - 2026-12-02: the handle's shape stays `conciv.rpc(Panel)` / `conciv.rpc(Engine)`. Only #1315's implementation was the problem (its casts, the types written twice, the four layers of plumbing), not the shape.
+
+- 2026-12-02 (evening): no oRPC for the handle (oRPC is the engine's backend API). The mount is an Effect scoped resource; the widget fills a `Deferred` box on `platform.widget`; `Platform` goes into the widget's context whole. #1326 is closed.
