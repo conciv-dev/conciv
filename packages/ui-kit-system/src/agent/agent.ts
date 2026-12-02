@@ -2538,7 +2538,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         },
       }),
     tools: agentTools,
-    registry,
+    registry: {read: registry.read, listen: registry.listen},
     destroy: () => {
       if (owner.watching) {
         owner.watching = false
