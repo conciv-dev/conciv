@@ -77,7 +77,7 @@ wording, onto our kit, whose components are zag machines.
 - `defineAgent({machine, actions})` in a kit file is the whole per-component cost. The machine it returns registers
   itself, reports its changes and who caused them, and exposes its listed actions.
 - The four things ui-sdk's agent layer does, ported: `snapshot()`, `act({steps})`, `query(...)`, `subscribe(listener)`;
-  plus `createHistory` (entries, seek, undo by source) and `stageChanges`.
+  plus `createHistory` (entries, seek, undo by source). `stageChanges` is not ported: no package needs it yet.
 - Every agent reaches them through engine tools: `agent_snapshot`, `agent_act`, `agent_query`, `agent_history`.
 - Action names are typed against the component's zag api: a name that is not a method of the api does not compile.
 - Everything the layer does is logged through evlog and lands in the engine's log store.
@@ -208,7 +208,7 @@ function Root(props: SelectRootProps) {
   `@conciv/ui-kit-system/agent`, with exactly: `defineAgent`, `useAgent`, `buttonAgent`, `inputAgent`,
   `AgentRegistryProvider`, `AgentOwnerScope`, `createRegistry`, `createAgent`, `createHistory`, `agentTools`, and the
   types `AgentComponent`, `AgentStep`, `ActResult`, `ObservedChange` (importers: `frontend-defaults`,
-  `frontend-app-api`, `ui-kit-chat`, `ui-kit-tap`). `observe`, `stageChanges`, the machines and every helper stay
+  `frontend-app-api`, `ui-kit-chat`, `ui-kit-tap`). `observe`, the machines and every helper stay
   internal; one is exported later only when a package needs it.
 
 ### 2. How the machine feeds ui-sdk's four hooks (read in `@zag-js/solid@1.47.0` `machine.mjs`, `bindable.mjs`)
