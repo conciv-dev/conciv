@@ -619,7 +619,7 @@ describe('rename a session', () => {
     await expect.element(page.getByRole('textbox', {name: 'Session title'})).toHaveFocus()
     await browserInput.keyboard('Draft{Escape}')
     await expect.element(page.getByRole('textbox', {name: 'Session title'})).not.toBeInTheDocument()
-    expect(screen.getByRole('button', {name: 'New session, session options'})).toBeVisible()
+    expect(screen.getByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Rename session'}))
