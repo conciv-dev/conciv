@@ -107,7 +107,7 @@ function CapabilityCard({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 [background:radial-gradient(ellipse_at_18%_12%,var(--od-accent-soft),transparent_60%)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100"
       />
-      <div className="relative z-10 grid size-10 place-items-center rounded-[10px] bg-brand-soft text-primary">
+      <div className="relative z-10 grid size-10 place-items-center rounded-[10px] bg-accent text-accent-foreground">
         <Icon size={19} />
       </div>
       <div className="relative z-10">
