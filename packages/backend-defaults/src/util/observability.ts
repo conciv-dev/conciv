@@ -8,6 +8,7 @@ import * as LogStore from './observability/log-store.js'
 import * as LogLevel from './observability/log-level.js'
 import * as Logging from './observability/logging.js'
 import * as Otlp from './observability/otlp.js'
+import {spanEvents} from './observability/span-events.js'
 import {makeRunId} from './observability/shared.js'
 import {observabilityErrors} from '@conciv/errors'
 
@@ -52,32 +53,41 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
   }
   const run = makeRunId()
   const level = options.level ?? 'off'
-  const levels = LogLevel.layer({engine: level, widget: level}).pipe(
-    Layer.merge(LogStore.layer(retention ?? defaultRetention())),
-  )
+  const logServices = LogLevel.layer(level).pipe(Layer.merge(LogStore.layer(retention ?? defaultRetention())))
+  const tracing = (exporting: Options | undefined) =>
+    Layer.unwrap(
+      Effect.gen(function* () {
+        const levels = yield* LogLevel.Service
+        const store = yield* LogStore.Service
+        const stored = spanEvents({drain: store.drain, enabled: levels.enabled, environment: app.channel})
+        return yield* Otlp.tracingLayer(exporting, app, run, stored)
+      }),
+    )
   const local = Layer.unwrap(
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
       return Logger.layer(sinks(run, app, emit, levels.enabled, store), {mergeWithExisting: false})
     }),
-  ).pipe(Layer.merge(everyLevel))
+  ).pipe(Layer.merge(everyLevel), Layer.merge(tracing(undefined)))
   const exported = Layer.unwrap(
     Effect.gen(function* () {
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
       const made = [...sinks(run, app, emit, levels.enabled, store), ...Otlp.loggers(options, app, run, levels.enabled)]
-      const logs = Logger.layer(made, {mergeWithExisting: false}).pipe(
+      return Logger.layer(made, {mergeWithExisting: false}).pipe(
         Layer.provide(OtlpSerialization.layerJson),
         Layer.provide(FetchHttpClient.layer),
         Layer.provide(OtlpExporter.layerFlusher),
         Layer.orDie,
         Layer.merge(everyLevel),
       )
-      return Layer.merge(logs, yield* Otlp.tracingLayer(options, app, run))
     }),
-  ).pipe(Layer.catchCause(() => local))
-  return exported.pipe(Layer.provideMerge(levels))
+  ).pipe(
+    Layer.merge(tracing(options)),
+    Layer.catchCause(() => local),
+  )
+  return exported.pipe(Layer.provideMerge(logServices))
 }
 
 export const tracer = Effect.serviceOption(OtelTracer.OtelTracer).pipe(Effect.map(Option.getOrUndefined))

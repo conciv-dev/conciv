@@ -401,18 +401,23 @@ export function codeModeTools({
     ...codeMode.tool,
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) =>
-      inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
-        const run: CallParts[] = []
-        const {execute} = createCodeModeTool({
-          ...config,
-          tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids)),
-        })
-        if (!execute) throw aiErrors.CODE_MODE_UNAVAILABLE()
-        const result = ExecuteResultSchema.parse(await execute(ProgramInputSchema.parse(args), context))
-        const notes = uniq(run.flatMap((parts) => parts.text)).map((content) => ({type: 'text' as const, content}))
-        const files = [...notes, ...run.flatMap((parts) => parts.files)]
-        return files.length === 0 ? result : {...result, files}
-      }),
+      inSpan(
+        tracer,
+        'CodeMode.execute',
+        context?.toolCallId === undefined ? {} : {'conciv.tool.call.id': context.toolCallId},
+        async () => {
+          const run: CallParts[] = []
+          const {execute} = createCodeModeTool({
+            ...config,
+            tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids)),
+          })
+          if (!execute) throw aiErrors.CODE_MODE_UNAVAILABLE()
+          const result = ExecuteResultSchema.parse(await execute(ProgramInputSchema.parse(args), context))
+          const notes = uniq(run.flatMap((parts) => parts.text)).map((content) => ({type: 'text' as const, content}))
+          const files = [...notes, ...run.flatMap((parts) => parts.files)]
+          return files.length === 0 ? result : {...result, files}
+        },
+      ),
   }
   const execute = withResult(asJob(endingCalls(program), job), shapeResult)
   const discover =

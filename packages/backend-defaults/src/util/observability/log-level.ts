@@ -1,13 +1,12 @@
 import {Context, Effect, Layer, Logger, LogLevel as Severity, References, Stream, SubscriptionRef} from 'effect'
 import type {LogLevel} from '@conciv/types/config-types'
-
-export type Levels = {readonly engine: LogLevel; readonly widget: LogLevel}
-
-export type LevelScope = 'engine' | 'widget' | 'all'
+import {createLogLevelState, transitionLogLevel, type LevelScope, type Levels} from './log-level-machine.js'
 
 export interface Interface {
   readonly get: Effect.Effect<Levels>
-  readonly set: (level: LogLevel, scope: LevelScope) => Effect.Effect<void>
+  readonly save: (level: LogLevel, scope: LevelScope) => Effect.Effect<void>
+  readonly override: (level: LogLevel, scope: LevelScope) => Effect.Effect<void>
+  readonly follow: <E>(saved: Stream.Stream<LogLevel, E>) => Effect.Effect<void, E>
   readonly changes: Stream.Stream<Levels>
   readonly enabled: (severity: Severity.LogLevel, side: 'engine' | 'widget') => boolean
 }
@@ -23,22 +22,31 @@ const minimums = {
   trace: 'Trace',
 } as const satisfies Record<LogLevel, Severity.LogLevel>
 
-function apply(levels: Levels, level: LogLevel, scope: LevelScope): Levels {
-  if (scope === 'all') return {engine: level, widget: level}
-  return {...levels, [scope]: level}
+function sameLevels(left: Levels, right: Levels): boolean {
+  return left.engine === right.engine && left.widget === right.widget
 }
 
-export function layer(initial: Levels) {
+export function layer(initial: LogLevel) {
   return Layer.effect(
     Service,
     Effect.gen(function* () {
-      const ref = yield* SubscriptionRef.make(initial)
+      const ref = yield* SubscriptionRef.make(createLogLevelState(initial))
       return Service.of({
-        get: SubscriptionRef.get(ref),
-        set: (level, scope) => SubscriptionRef.update(ref, (levels) => apply(levels, level, scope)),
-        changes: SubscriptionRef.changes(ref),
+        get: Effect.map(SubscriptionRef.get(ref), (state) => state.levels),
+        save: (level, scope) =>
+          SubscriptionRef.update(ref, (state) => transitionLogLevel(state, {type: 'saved', level, scope})),
+        override: (level, scope) =>
+          SubscriptionRef.update(ref, (state) => transitionLogLevel(state, {type: 'overridden', level, scope})),
+        follow: (saved) =>
+          Stream.runForEach(saved, (level) =>
+            SubscriptionRef.update(ref, (state) => transitionLogLevel(state, {type: 'settingChanged', level})),
+          ),
+        changes: SubscriptionRef.changes(ref).pipe(
+          Stream.map((state) => state.levels),
+          Stream.changesWith(sameLevels),
+        ),
         enabled: (severity, side) =>
-          Severity.isGreaterThanOrEqualTo(severity, minimums[SubscriptionRef.getUnsafe(ref)[side]]),
+          Severity.isGreaterThanOrEqualTo(severity, minimums[SubscriptionRef.getUnsafe(ref).levels[side]]),
       })
     }),
   )

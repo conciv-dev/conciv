@@ -32,14 +32,33 @@ type LogEvent = {
   createdAt: string
 }
 
+type Filter = {
+  field: string
+  op: '=' | '!=' | '<' | '<=' | '>' | '>=' | 'in' | 'like' | 'startsWith' | 'exists'
+  value?: string | number | boolean | (string | number)[] | undefined
+}
+
 type Query = {
   since?: string | undefined
   until?: string | undefined
+  text?: string | undefined
+  filters?: readonly Filter[] | undefined
+  limit: number
+}
+
+type AttributesQuery = {
+  since?: string | undefined
+  until?: string | undefined
+  filters?: readonly Filter[] | undefined
+  key?: string | undefined
+  limit: number
+}
+
+type AttributeValue = string | number | boolean | null
+
+type TailQuery = {
   level?: readonly EventLevel[] | undefined
   source?: 'engine' | 'client' | undefined
-  text?: string | undefined
-  sessionId?: string | undefined
-  limit: number
 }
 
 function textField(value: unknown): string | null {
@@ -68,21 +87,10 @@ function storedRow(event: ClientEvent): LogEvent {
   }
 }
 
-function inRange(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
+function inRange(row: LogEvent, query: Query): boolean {
   return (
     (query.since === undefined || row.timestamp >= query.since) &&
     (query.until === undefined || row.timestamp <= query.until)
-  )
-}
-
-function ofLevel(row: LogEvent, levels: Query['level']): boolean {
-  return levels === undefined || levels.length === 0 || levels.some((level) => level === row.level)
-}
-
-function ofOrigin(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return (
-    (query.source === undefined || row.source === query.source) &&
-    (query.sessionId === undefined || row.sessionId === query.sessionId)
   )
 }
 
@@ -90,8 +98,107 @@ function hasText(row: LogEvent, text: string | undefined): boolean {
   return text === undefined || [row.message, row.data].some((field) => field?.includes(text) === true)
 }
 
-function matches(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return inRange(row, query) && ofLevel(row, query.level) && ofOrigin(row, query) && hasText(row, query.text)
+function isColumn(row: LogEvent, field: string): field is keyof LogEvent {
+  return Object.hasOwn(row, field)
+}
+
+function readField(row: LogEvent, field: string): unknown {
+  if (isColumn(row, field)) return row[field]
+  const data: unknown = row.data === null ? null : JSON.parse(row.data)
+  return field
+    .split('.')
+    .reduce<unknown>(
+      (value, key) =>
+        typeof value === 'object' && value !== null && Object.hasOwn(value, key) ? Reflect.get(value, key) : null,
+      data,
+    )
+}
+
+function compare(left: unknown, right: unknown): number {
+  if (typeof left === 'number' && typeof right === 'number') return left - right
+  if (typeof left === 'boolean' || typeof right === 'boolean') return Number(left) - Number(right)
+  return String(left).localeCompare(String(right))
+}
+
+const ORDERS = {
+  '=': (order: number) => order === 0,
+  in: (order: number) => order === 0,
+  '!=': (order: number) => order !== 0,
+  '<': (order: number) => order < 0,
+  '<=': (order: number) => order <= 0,
+  '>': (order: number) => order > 0,
+  '>=': (order: number) => order >= 0,
+}
+
+function passes(row: LogEvent, filter: Filter): boolean {
+  const value = readField(row, filter.field) ?? null
+  const wanted = filter.value
+  if (filter.op === 'exists') return value !== null
+  if (Array.isArray(wanted)) return wanted.some((item) => item === value)
+  if (value === null || wanted === undefined) return false
+  if (filter.op === 'like') return String(value).includes(String(wanted).replaceAll('%', ''))
+  if (filter.op === 'startsWith') return String(value).startsWith(String(wanted))
+  return ORDERS[filter.op](compare(value, wanted))
+}
+
+function matches(row: LogEvent, query: Query): boolean {
+  return inRange(row, query) && hasText(row, query.text) && (query.filters ?? []).every((filter) => passes(row, filter))
+}
+
+const ATTRIBUTE_COLUMNS = [
+  'level',
+  'service',
+  'environment',
+  'message',
+  'method',
+  'path',
+  'status',
+  'durationMs',
+  'requestId',
+  'source',
+  'sessionId',
+  'error',
+] as const
+
+function presentKeys(row: LogEvent): string[] {
+  const data: unknown = row.data === null ? {} : JSON.parse(row.data)
+  const fields = typeof data === 'object' && data !== null ? Object.entries(data) : []
+  return [
+    ...ATTRIBUTE_COLUMNS.filter((column) => row[column] !== null),
+    ...fields.filter(([, value]) => value !== null).map(([key]) => key),
+  ]
+}
+
+function attributeValue(value: unknown): AttributeValue {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (typeof value === 'boolean') return value ? 1 : 0
+  return value === null || value === undefined ? null : JSON.stringify(value)
+}
+
+function topCounts<Value>(values: readonly Value[], limit: number): {value: Value; count: number}[] {
+  const counts = Map.groupBy(values, (value) => value)
+  return [...counts]
+    .map(([value, found]) => ({value, count: found.length}))
+    .toSorted((left, right) => right.count - left.count || compare(left.value, right.value))
+    .slice(0, limit)
+}
+
+function attributes(rows: readonly LogEvent[], query: AttributesQuery) {
+  const found = rows.filter((row) => matches(row, {...query, text: undefined}))
+  if (query.key === undefined) {
+    const keys = topCounts(found.flatMap(presentKeys), query.limit)
+    return {keys: keys.map(({value, count}) => ({key: value, count})), values: []}
+  }
+  const key = query.key
+  const values = found.map((row) => attributeValue(readField(row, key))).filter((value) => value !== null)
+  return {keys: [], values: topCounts(values, query.limit)}
+}
+
+function tailMatches(row: LogEvent, query: TailQuery): boolean {
+  return (
+    (query.level === undefined || query.level.length === 0 || query.level.some((level) => level === row.level)) &&
+    (query.source === undefined || row.source === query.source)
+  )
 }
 
 const SEVERITY: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
@@ -125,16 +232,16 @@ export function createLogs() {
     },
     query: (input: Query) => ({
       level: levels.engine,
-      events:
-        levels.engine === 'off' && levels.widget === 'off'
-          ? []
-          : rows
-              .filter((row) => matches(row, input))
-              .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
-              .slice(0, input.limit),
+      events: rows
+        .filter((row) => matches(row, input))
+        .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
+        .slice(0, input.limit),
+      groups: [],
+      next: null,
     }),
-    tail: async function* (input: Omit<Query, 'limit' | 'since' | 'until' | 'text' | 'sessionId'>, call: Call) {
-      for await (const row of inserted.read(call.signal)) if (matches(row, input)) yield row
+    attributes: (input: AttributesQuery) => attributes(rows, input),
+    tail: async function* (input: TailQuery, call: Call) {
+      for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield row
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }

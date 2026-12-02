@@ -22,7 +22,7 @@ function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): vo
     env: {service: 'conciv-widget'},
     pretty: false,
     silent: true,
-    redact: true,
+    redact: false,
     drain,
   })
 }

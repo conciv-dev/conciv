@@ -294,6 +294,30 @@ async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, run
   if (!login.loggedIn) throw aiErrors.HARNESS_LOGGED_OUT({message: login.message})
 }
 
+type RunEnded = Parameters<TurnHooks['end']>[2]
+
+function logRunEnded(deps: TurnDeps, sessionId: SessionId, {record, messageId}: RunEnded) {
+  return Effect.tryPromise(() => deps.harnessFor(sessionId)).pipe(
+    Effect.map((harness): Record<string, string> => ({name: harness.id})),
+    Effect.catch(() => Effect.succeed<Record<string, string>>({})),
+    Effect.flatMap((harness) =>
+      Effect.logInfo([record.status, 'run', harness.name].filter(Boolean).join(' ')).pipe(
+        Effect.annotateLogs({
+          kind: 'run',
+          runId: record.runId,
+          sessionId,
+          ...(messageId === null ? {} : {messageId}),
+          ...harness,
+          outcome: record.status,
+          startMs: record.startedAt,
+          durationMs: (record.finishedAt ?? Date.now()) - record.startedAt,
+          ...(record.usage === undefined ? {} : {usage: record.usage}),
+        }),
+      ),
+    ),
+  )
+}
+
 export function turnHooks(
   deps: TurnDeps,
   context: {ui: UiChannel; transcripts: TranscriptImporter; codeMode: boolean},
@@ -417,8 +441,9 @@ export function turnHooks(
     },
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
-    end: async (turn, run) => {
+    end: async (turn, run, ended) => {
       const sessionId = SessionId.parse(turn.threadId)
+      deps.runtime.runFork(logRunEnded(deps, sessionId, ended))
       await context.transcripts.settle(sessionId)
       await recordContext(deps, sessionId)
       await deps.sessions.onRunEnd(sessionId, run)

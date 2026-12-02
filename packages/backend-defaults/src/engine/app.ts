@@ -30,7 +30,7 @@ import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {createSessionSearch} from './sessions/session-search.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
-import {exposesPageData} from '../tools/log-level.js'
+import {exposesPageData, toolLogsQuery} from '../tools/log-level.js'
 import {
   type ChatTool,
   type HarnessSessionId,
@@ -59,7 +59,19 @@ import {
 } from '../backend-defaults.js'
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
-import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
+import {
+  Cause,
+  Config,
+  type ConfigProvider,
+  Effect,
+  Exit,
+  Fiber,
+  FiberMap,
+  type Layer,
+  Option,
+  Scope,
+  Stream,
+} from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
@@ -68,6 +80,8 @@ import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
+import {savedLogLevel} from './settings/saved-log-level.js'
+import type {LogLevel as SavedLevel} from '@conciv/types/config-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
@@ -114,7 +128,8 @@ import type {OpenInEditor} from './editor/open.js'
 import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import type {DrainContext, RequestLogger} from 'evlog'
+import type {DrainContext, RequestLogger, WideEvent} from 'evlog'
+import type {TracerProvider} from '@opentelemetry/api'
 import {logAtLevel, type LogOptions} from '../util/observability/host-sink.js'
 import * as LogLevel from '../util/observability/log-level.js'
 import * as LogStore from '../util/observability/log-store.js'
@@ -418,19 +433,28 @@ function composeRoutes(
 }
 
 const RpcEventSchema = z.object({rpc: z.object({method: z.string()})})
+const SLOW_RPC_MS = 1000
+
+function rpcLineLevel(event: WideEvent): WideEvent['level'] {
+  if (event.level !== 'info') return event.level
+  const failed = event.error !== undefined || (typeof event.status === 'number' && event.status >= 400)
+  const slow = (LogStore.parseDurationMs(event) ?? 0) >= SLOW_RPC_MS
+  return failed || slow ? 'info' : 'debug'
+}
 
 function rpcEventDrain(runtime: EngineRuntime): (drained: DrainContext) => void {
   return ({event}) => {
-    const {level, ...fields} = event
+    const {level: _level, ...fields} = event
     const method = RpcEventSchema.safeParse(event).data?.rpc.method ?? 'unknown'
-    runtime.runFork(logAtLevel(level, `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
+    if (method.startsWith('logs.')) return
+    runtime.runFork(logAtLevel(rpcLineLevel(event), `rpc ${method}`).pipe(Effect.annotateLogs(fields)))
   }
 }
 
-function instrumentRpc(tracer: Tracer | undefined): () => void {
-  if (tracer === undefined) return () => undefined
+function instrumentRpc(provider: TracerProvider | undefined): () => void {
+  if (provider === undefined) return () => undefined
   const instrumentation = new ORPCInstrumentation({propagation: false})
-  instrumentation.setTracerProvider({getTracer: () => tracer})
+  instrumentation.setTracerProvider(provider)
   instrumentation.enable()
   return () => instrumentation.disable()
 }
@@ -631,6 +655,20 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     earlyRuntime,
     opts.ids,
   )
+  const followLogLevel = (saved: Stream.Stream<SavedLevel, unknown>) =>
+    LogLevel.Service.use((levels) => levels.follow(saved))
+  await Effect.runPromiseWith(observability.context)(
+    followLogLevel(Stream.take(savedLogLevel(settings, opts.cfg.logLevel, engineLife.signal), 1)),
+  ).catch(failedStart([settings.close]))
+  Effect.runForkWith(observability.context)(
+    followLogLevel(savedLogLevel(settings, opts.cfg.logLevel, engineLife.signal)).pipe(
+      Effect.catch((error) =>
+        engineLife.signal.aborted
+          ? Effect.void
+          : Effect.logError('[core] the saved log level is no longer followed', {error}),
+      ),
+    ),
+  )
   const primitives = makeSessionPrimitives()
   const {stream} = primitives
   const rows: RowScope = {
@@ -741,15 +779,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         if (!answer.allowed) return {refused: answer.message}
       }
       return pluginHost.runPromise(
-        LogLevel.Service.use((levels) => levels.set(input.level, input.scope).pipe(Effect.andThen(levels.get))),
+        LogLevel.Service.use((levels) => levels.override(input.level, input.scope).pipe(Effect.andThen(levels.get))),
       )
     },
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
-          const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-          if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-          return {level: engine, events: yield* LogStore.Service.use((store) => store.query(input))}
+          const {engine} = yield* LogLevel.Service.use((levels) => levels.get)
+          const found = yield* LogStore.Service.use((store) => store.query(toolLogsQuery(input)))
+          return {level: engine, events: found.events}
         }),
       ),
   })
@@ -1030,7 +1068,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       callContext: makeCallContext(pluginHost),
     },
   )
-  const uninstrumentRpc = instrumentRpc(tracer)
+  const uninstrumentRpc = instrumentRpc(observability.tracerProvider)
 
   if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
 
@@ -1053,6 +1091,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeSettings', settings.close),
           disposeStep('closeBrowsers', () => browsers.close()),
           disposeStep('disposePluginHost', () => pluginHost.dispose()),
+          disposeStep('flushLogs', () =>
+            Effect.runPromiseWith(observability.context)(LogStore.Service.use((store) => store.flush)),
+          ),
           disposeStep('closeDatabase', closeDb),
           disposeStep('closeHome', closeHome),
           disposeStep('uninstrumentRpc', uninstrumentRpc),

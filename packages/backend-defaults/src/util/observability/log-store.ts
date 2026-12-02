@@ -1,24 +1,33 @@
-import {and, desc, gte, inArray, like, lt, lte, or, eq, type SQL} from 'drizzle-orm'
+import {getTableColumns, lt, sql} from 'drizzle-orm'
 import {Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
-import type {DrainContext, WideEvent} from 'evlog'
+import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
+import type {LogGroup, LogsAttributesInput, LogsAttributesOutput, LogsQueryInput} from '@conciv/protocol'
+import {engineErrors} from '@conciv/errors'
 import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
+import {
+  attributeKeysSql,
+  attributeValuesSql,
+  decodeCursor,
+  encodeCursor,
+  groupedSql,
+  isGrouped,
+  orderSql,
+  rawQuery,
+  readAttributeKeys,
+  readAttributeValues,
+  readGroup,
+} from './log-query.js'
 
-export type LogRow = typeof logEvents.$inferSelect
+export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
 
-export type EventLevel = WideEvent['level']
-
-export type LogQuery = {
-  readonly since?: string | undefined
-  readonly until?: string | undefined
-  readonly level?: readonly EventLevel[] | undefined
-  readonly source?: 'engine' | 'client' | undefined
-  readonly text?: string | undefined
-  readonly sessionId?: string | undefined
-  readonly limit: number
+export type LogsQueryResult = {
+  readonly events: readonly LogRow[]
+  readonly groups: readonly LogGroup[]
+  readonly next: string | null
 }
 
 export type CleanupResult = {readonly result: 'success' | 'error'; readonly deleted: number}
@@ -26,9 +35,11 @@ export type CleanupResult = {readonly result: 'success' | 'error'; readonly dele
 export interface Interface {
   readonly drain: (event: WideEvent) => void
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
-  readonly query: (input: LogQuery) => Effect.Effect<readonly LogRow[]>
+  readonly query: (input: LogsQueryInput) => Effect.Effect<LogsQueryResult, EvlogError>
+  readonly attributes: (input: LogsAttributesInput) => Effect.Effect<LogsAttributesOutput>
   readonly tail: Stream.Stream<LogRow>
   readonly cleanup: Effect.Effect<CleanupResult>
+  readonly flush: Effect.Effect<void>
   readonly dropped: () => number
 }
 
@@ -55,7 +66,7 @@ function coalesceString(...values: unknown[]): string | null {
   return values.find((value): value is string => typeof value === 'string' && value.length > 0) ?? null
 }
 
-function parseDurationMs(event: WideEvent): number | null {
+export function parseDurationMs(event: WideEvent): number | null {
   if (typeof event.durationMs === 'number') return event.durationMs
   if (typeof event.duration === 'number') return event.duration
   if (typeof event.duration !== 'string') return null
@@ -124,15 +135,55 @@ export function retentionToCron(retention: Retention): string {
   return `0 */${halfHours} * * *`
 }
 
-function queryWhere(input: LogQuery): SQL | undefined {
-  const text = input.text === undefined ? undefined : `%${input.text}%`
-  return and(
-    input.since === undefined ? undefined : gte(logEvents.timestamp, input.since),
-    input.until === undefined ? undefined : lte(logEvents.timestamp, input.until),
-    input.level === undefined || input.level.length === 0 ? undefined : inArray(logEvents.level, [...input.level]),
-    input.source === undefined ? undefined : eq(logEvents.source, input.source),
-    input.sessionId === undefined ? undefined : eq(logEvents.sessionId, input.sessionId),
-    text === undefined ? undefined : or(like(logEvents.message, text), like(logEvents.data, text)),
+const {plugin: _plugin, kind: _kind, traceId: _traceId, ...storedColumns} = getTableColumns(logEvents)
+
+const SortValueSchema = z.union([z.string(), z.number(), z.null()]).catch(null)
+
+function readCursor(input: LogsQueryInput) {
+  if (input.cursor === undefined) return Effect.succeed(undefined)
+  const cursor = decodeCursor(input.cursor)
+  if (cursor === undefined)
+    return Effect.fail(engineErrors.BAD_REQUEST({message: 'the logs cursor is not one a logs.query page returned'}))
+  return Effect.succeed(cursor)
+}
+
+function readRows(db: ConcivDb, input: LogsQueryInput) {
+  return Effect.gen(function* () {
+    const query = rawQuery(input, yield* readCursor(input))
+    const found = yield* db
+      .select({...storedColumns, sortValue: sql<unknown>`${query.sort}`})
+      .from(logEvents)
+      .where(query.where)
+      .orderBy(...orderSql(query))
+      .limit(input.limit + 1)
+      .pipe(Effect.orDie)
+    const page = found.slice(0, input.limit)
+    const last = page.at(-1)
+    const events = page.map(({sortValue: _sortValue, ...row}) => row)
+    const next =
+      found.length > input.limit && last !== undefined
+        ? encodeCursor({value: SortValueSchema.parse(last.sortValue), id: last.id})
+        : null
+    return {events, groups: [], next} satisfies LogsQueryResult
+  })
+}
+
+function readGroups(db: ConcivDb, input: LogsQueryInput) {
+  return db.all(groupedSql(input)).pipe(
+    Effect.orDie,
+    Effect.map((rows) => ({events: [], groups: rows.map((row) => readGroup(row, input)), next: null})),
+  )
+}
+
+function readAttributes(db: ConcivDb, input: LogsAttributesInput) {
+  if (input.key === undefined)
+    return db.all(attributeKeysSql(input)).pipe(
+      Effect.orDie,
+      Effect.map((rows) => ({keys: readAttributeKeys(rows), values: []})),
+    )
+  return db.all(attributeValuesSql(input, input.key)).pipe(
+    Effect.orDie,
+    Effect.map((rows) => ({keys: [], values: readAttributeValues(rows)})),
   )
 }
 
@@ -168,18 +219,19 @@ export function layer(retention: Retention) {
         })
 
       const batches = createDrainPipeline<DrainContext>({
+        batch: {size: 50, intervalMs: 1000},
         onDropped: (events) => {
           counts.dropped += events.length
         },
-      })((batch) => run(store(batch)))
+      })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
-      yield* Effect.addFinalizer(() =>
-        Deferred.isDone(ready).pipe(
-          Effect.flatMap((bound) =>
-            bound ? Effect.promise(() => batches.flush()).pipe(Effect.timeout(FLUSH_WAIT), Effect.ignore) : Effect.void,
-          ),
+      const flush = Deferred.isDone(ready).pipe(
+        Effect.flatMap((bound) =>
+          bound ? Effect.promise(() => batches.flush()).pipe(Effect.timeout(FLUSH_WAIT), Effect.ignore) : Effect.void,
         ),
       )
+
+      yield* Effect.addFinalizer(() => flush)
 
       const cleanup = Effect.gen(function* () {
         const db = yield* Deferred.await(ready)
@@ -196,6 +248,7 @@ export function layer(retention: Retention) {
             Effect.as({result: 'error', deleted: 0} satisfies CleanupResult),
           ),
         ),
+        Effect.withTracerEnabled(false),
       )
 
       yield* cleanup.pipe(
@@ -211,15 +264,17 @@ export function layer(retention: Retention) {
           Effect.gen(function* () {
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
-            return yield* db
-              .select()
-              .from(logEvents)
-              .where(queryWhere(input))
-              .orderBy(desc(logEvents.timestamp))
-              .limit(input.limit)
-          }).pipe(Effect.orDie),
+            return yield* isGrouped(input) ? readGroups(db, input) : readRows(db, input)
+          }).pipe(Effect.withTracerEnabled(false)),
+        attributes: (input) =>
+          Effect.gen(function* () {
+            const db = yield* Deferred.await(ready)
+            yield* Effect.promise(() => batches.flush())
+            return yield* readAttributes(db, input)
+          }).pipe(Effect.withTracerEnabled(false)),
         tail: Stream.fromPubSub(inserted),
         cleanup,
+        flush,
         dropped: () => counts.dropped,
       })
     }),

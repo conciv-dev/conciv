@@ -20,3 +20,43 @@ describe('settings', () => {
     },
   )
 })
+
+describe('the log level setting', () => {
+  test("the saved log level applies at once, the project's beats the global one, an agent's change is temporary, the level survives a restart, and logs.setLevel saves it", async ({
+    createEngine,
+    connect,
+  }) => {
+    const engine = await createEngine()
+    const levels = await connect(engine).logs.level()
+    expect((await levels.next()).value).toEqual({engine: 'off', widget: 'off', dropped: 0})
+
+    await engine.setting({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'info'})
+    expect((await levels.next()).value).toEqual({engine: 'info', widget: 'info', dropped: 0})
+
+    await engine.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
+    expect((await levels.next()).value).toEqual({engine: 'warn', widget: 'warn', dropped: 0})
+
+    expect(await engine.session.tool('set_log_level').call({level: 'debug', scope: 'engine'})).toEqual({
+      engine: 'debug',
+      widget: 'warn',
+    })
+    expect((await levels.next()).value).toEqual({engine: 'debug', widget: 'warn', dropped: 0})
+    expect((await connect(engine).settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({
+      logLevel: 'warn',
+    })
+    await levels.return()
+
+    await engine.restart()
+    const restarted = connect(engine)
+    const afterRestart = await restarted.logs.level()
+    expect((await afterRestart.next()).value).toEqual({engine: 'warn', widget: 'warn', dropped: 0})
+    await afterRestart.return()
+
+    expect(await restarted.logs.setLevel({level: 'debug', scope: 'all'})).toEqual({
+      engine: 'debug',
+      widget: 'debug',
+      dropped: 0,
+    })
+    expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({logLevel: 'debug'})
+  })
+})

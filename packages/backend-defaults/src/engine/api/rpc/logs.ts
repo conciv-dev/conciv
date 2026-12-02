@@ -1,14 +1,15 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
-import {Effect, Stream} from 'effect'
+import {Context, Effect, Stream} from 'effect'
+import {EvlogLogger} from 'evlog/effect'
 import type {contract} from '@conciv/protocol'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
 import {logAtLevel, type LogLevel as Level} from '../../../util/observability/host-sink.js'
-import {os, type EngineRpcContext} from './mount.js'
+import {os, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
-export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcContext> {
+export function logsRouter(settings: RpcDeps['settings']): ContractedRouter<typeof contract.logs, EngineRpcContext> {
   return {
     level: os.logs.level.handler(
       handlerGen(function* ({signal}) {
@@ -28,7 +29,9 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service
         const store = yield* LogStore.Service
-        yield* levels.set(input.level, input.scope)
+        yield* levels.save(input.level, input.scope)
+        const project = yield* Effect.promise(() => settings.file('project', 'conciv'))
+        yield* Effect.promise(() => project.set('logLevel', input.level))
         return {...(yield* levels.get), dropped: store.dropped()}
       }),
     ),
@@ -40,10 +43,14 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     ),
     query: os.logs.query.handler(
       handlerGen(function* ({input}) {
-        const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-        if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-        const events = yield* LogStore.Service.use((store) => store.query(input))
-        return {level: engine, events: [...events]}
+        const {engine} = yield* LogLevel.Service.use((levels) => levels.get)
+        const found = yield* LogStore.Service.use((store) => store.query(input))
+        return {level: engine, events: [...found.events], groups: [...found.groups], next: found.next}
+      }),
+    ),
+    attributes: os.logs.attributes.handler(
+      handlerGen(function* ({input}) {
+        return yield* LogStore.Service.use((store) => store.attributes(input))
       }),
     ),
     tail: os.logs.tail.handler(
@@ -68,6 +75,22 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   }
 }
 
+function eventTimestamp(timestamp: string): Record<string, string> {
+  const time = Date.parse(timestamp)
+  return Number.isNaN(time) ? {} : {timestamp: new Date(time).toISOString()}
+}
+
+function textField(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined
+}
+
+function clientMessage(fields: Readonly<Record<string, unknown>>): string {
+  const kind = textField(fields.kind)
+  const name = textField(fields.name)
+  if (kind !== undefined && name !== undefined) return `${kind} ${name}`
+  return name ?? textField(fields.plugin) ?? '[client] log event'
+}
+
 function writeClientEvent(event: {
   readonly level: Level
   readonly timestamp: string
@@ -75,7 +98,8 @@ function writeClientEvent(event: {
   readonly fields: Readonly<Record<string, unknown>>
 }) {
   const {message, ...fields} = event.fields
-  return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
-    Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),
+  return logAtLevel(event.level, textField(message) ?? clientMessage(fields)).pipe(
+    Effect.annotateLogs({...fields, source: 'client', service: event.service, ...eventTimestamp(event.timestamp)}),
+    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
   )
 }

@@ -185,7 +185,14 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
         return input.handedOff(id)
       }),
     )
-  }).pipe(Effect.withSpan('CodeModeJob.execute'))
+  }).pipe(
+    Effect.withSpan('CodeModeJob.execute', {
+      attributes: {
+        'conciv.session.id': input.sessionID,
+        ...(input.callId === '' ? {} : {'conciv.tool.call.id': input.callId}),
+      },
+    }),
+  )
 }
 
 export const cancelCodeModeJobs = Effect.fn('CodeModeJob.cancelSession')(function* (sessionID: SessionId) {

@@ -1,4 +1,6 @@
 import type {Tracer} from '../../ai.js'
+import type {TracerProvider} from '@opentelemetry/api'
+import {OtelTracerProvider} from '@effect/opentelemetry/OtelTracer'
 import {Global} from '@conciv/backend-app-api'
 import {Observability} from '../../backend-defaults.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
@@ -72,6 +74,7 @@ function observabilityLayer(input: ObservabilityInput) {
 export type EngineObservability = {
   context: Context.Context<Global.Interface | LogLevelInterface | LogStoreInterface>
   tracer: Tracer | undefined
+  tracerProvider: TracerProvider | undefined
   dispose: () => Promise<void>
 }
 
@@ -79,5 +82,8 @@ export async function startObservability(input: ObservabilityInput): Promise<Eng
   const runtime = ManagedRuntime.make(observabilityLayer(input))
   const context = await runtime.context()
   const tracer = await runtime.runPromise(Observability.tracer)
-  return {context, tracer, dispose: () => runtime.dispose()}
+  const tracerProvider = await runtime.runPromise(
+    Effect.serviceOption(OtelTracerProvider).pipe(Effect.map(Option.getOrUndefined)),
+  )
+  return {context, tracer, tracerProvider, dispose: () => runtime.dispose()}
 }

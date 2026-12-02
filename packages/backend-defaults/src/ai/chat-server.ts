@@ -223,11 +223,13 @@ export type TurnPlan = {
   chunk: (chunk: ChatEvent) => Promise<ChatEvent[]>
 }
 
+type RunEnded = {record: RunRecord; messageId: string | null}
+
 export type TurnHooks = {
   admit: (turn: Turn) => Promise<void>
   plan: (turn: Turn, signal: AbortSignal) => Promise<TurnPlan>
   usage: (turn: Turn, usage: TokenUsage) => Promise<void>
-  end: (turn: Turn, run: RunLifecycle) => Promise<void>
+  end: (turn: Turn, run: RunLifecycle, ended: RunEnded) => Promise<void>
   started: (turn: Turn) => void
 }
 
@@ -379,7 +381,8 @@ async function sweepAbandonedRuns(runs: ChatStores['runs'], hooks: TurnHooks): P
   for (const record of await runs.listRunning()) {
     await runs.update(record.runId, {status: 'aborted', finishedAt: now})
     const turn: Turn = {threadId: record.threadId, runId: record.runId, kind: 'chat', delivered: []}
-    await hooks.end(turn, buildLifecycle({...record, status: 'aborted', finishedAt: now}))
+    const ended: RunRecord = {...record, status: 'aborted', finishedAt: now}
+    await hooks.end(turn, buildLifecycle(ended), {record: ended, messageId: null})
   }
 }
 
@@ -390,9 +393,16 @@ type LiveRun = {
   settled: PromiseWithResolvers<void>
   stopping: boolean
   interrupted: ModelMessage[]
+  messageId: string | null
 }
 
 type RunMessages = {full: ModelMessage[]}
+
+function startingMessageId(turn: Turn, messages: Array<ChatMessage | ModelMessage>): string | null {
+  const prompted = messages.findLast((message) => message.role === 'user')?.id
+  if (prompted !== undefined) return prompted
+  return turn.kind === 'chat' ? (turn.delivered.at(-1) ?? null) : null
+}
 
 function isSubagentChunk(chunk: ChatEvent): boolean {
   return 'subagentRunId' in chunk && chunk.subagentRunId !== undefined
@@ -698,8 +708,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     const settle = async (): Promise<void> => {
       try {
         await inSpan(tracer, 'ChatServer.settle', turnAttributes(turn), async () => {
-          const lifecycle = await recordLifecycle(turn.runId)
-          if (lifecycle !== null) await hooks.end(turn, lifecycle)
+          const record = await stores.runs.get(turn.runId)
+          if (record !== null) await hooks.end(turn, buildLifecycle(record), {record, messageId: entry.messageId})
         })
       } catch (error) {
         config.runtime.runFork(Effect.logError('[ai] ending a run failed', {runId: turn.runId, error}))
@@ -832,6 +842,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       settled: Promise.withResolvers(),
       stopping: false,
       interrupted: [],
+      messageId: startingMessageId(turn, messages),
     }
     live.set(turn.runId, entry)
     return streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
