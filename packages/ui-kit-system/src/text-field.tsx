@@ -52,6 +52,9 @@ export function TextField(props: TextFieldProps): JSX.Element {
     machine: input,
     props: {
       id,
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
       get value() {
         return valueText(machine.value)
       },

@@ -692,6 +692,15 @@ describe('a kit select reports to the widget registry', () => {
     expect(copies).toEqual(['copy'])
     marked.unmount()
 
+    const labelled = mountWithRegistry(() => (
+      <>
+        <label for="email">Email</label>
+        <TextField id="email" />
+      </>
+    ))
+    await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
+    labelled.unmount()
+
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await userEvent.keyboard('{ArrowDown}{Enter}')
