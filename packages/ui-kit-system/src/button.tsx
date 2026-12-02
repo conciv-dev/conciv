@@ -51,10 +51,13 @@ const button = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type', 'disabled', 'onClick'])
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick'])
   const buttonMachine = useAgent({
     agent: buttonAgent,
     props: {
+      get id() {
+        return local.id
+      },
       get type() {
         return local.type ?? 'button'
       },
