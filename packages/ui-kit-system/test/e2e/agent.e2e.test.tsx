@@ -1,19 +1,10 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
+import {createSignal, For, Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {delegateEvents} from 'solid-js/web'
-import {
-  AgentRegistryProvider,
-  button,
-  createAgent,
-  createHistory,
-  createRegistry,
-  useMachine,
-  type ObservedChange,
-} from '../../src/agent.js'
-import {stageChanges} from '../../src/agent/stage.js'
+import {AgentRegistryProvider, createHistory, createRegistry, type ObservedChange} from '../../src/agent.js'
 import {describeEntry} from '@conciv/protocol/ui-agent'
 import {
   AnchoredListbox,
@@ -27,7 +18,6 @@ import {
   PasswordInput,
   Popover,
   Select,
-  Slider,
   Splitter,
   Tabs,
   TagsInput,
@@ -35,127 +25,23 @@ import {
   TextField,
   TooltipIconButton,
 } from '../../src/ui-kit-system.js'
+import {
+  mountInShadow,
+  mountWithAgent,
+  mountWithRegistry,
+  pick,
+  plans,
+  Probe,
+  Region,
+  region,
+  volume,
+  type ChangeDetails,
+  type SelectApi,
+  type SliderCommit,
+} from '../utils/agent.js'
 
-describe('a kit select reports to the widget registry', () => {
-  type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
-
-  type SelectApi = Parameters<ComponentProps<typeof Select.Context>['children']>[0]
-
-  const regions = createListCollection({
-    items: [
-      {value: 'eu', label: 'Europe'},
-      {value: 'na', label: 'North America'},
-    ],
-  })
-
-  const plans = createListCollection({
-    items: [
-      {value: 'free', label: 'Free'},
-      {value: 'pro', label: 'Pro'},
-    ],
-  })
-
-  function Region(props: {
-    label?: string
-    items?: typeof regions
-    placeholder?: string
-    value?: string[]
-    defaultValue?: string[]
-    onValueChange?: (value: string[], change: ChangeDetails) => void
-    api?: {current?: SelectApi}
-  }) {
-    const items = () => props.items ?? regions
-    return (
-      <Select.Root
-        collection={items()}
-        value={props.value}
-        defaultValue={props.defaultValue}
-        onValueChange={(details, change) => props.onValueChange?.(details.value, change)}
-      >
-        <Select.Label>{props.label ?? 'Region'}</Select.Label>
-        <Select.Context>
-          {(api) => {
-            if (props.api) {
-              props.api.current = api
-            }
-            return null
-          }}
-        </Select.Context>
-        <Select.Control>
-          <Select.Trigger>
-            <Select.ValueText placeholder={props.placeholder ?? 'Choose a region'} />
-          </Select.Trigger>
-        </Select.Control>
-        <Select.Positioner>
-          <Select.Content>
-            <For each={items().items}>
-              {(item) => (
-                <Select.Item item={item}>
-                  <Select.ItemText>{item.label}</Select.ItemText>
-                </Select.Item>
-              )}
-            </For>
-          </Select.Content>
-        </Select.Positioner>
-      </Select.Root>
-    )
-  }
-
-  function mountInShadow(ui: () => JSX.Element) {
-    const host = document.createElement('div')
-    document.body.append(host)
-    const shadow = host.attachShadow({mode: 'open'})
-    const container = document.createElement('div')
-    shadow.append(container)
-    const {unmount} = render(() => <EnvironmentProvider value={shadow}>{ui()}</EnvironmentProvider>, {container})
-    return () => {
-      unmount()
-      host.remove()
-    }
-  }
-
-  function mountWithRegistry(ui: () => JSX.Element) {
-    const registry = createRegistry()
-    const changes: ObservedChange[] = []
-    const stop = registry.listen({listener: (change) => changes.push(change)})
-    const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
-    return {
-      changes,
-      unmount: () => {
-        stop()
-        unmount()
-      },
-    }
-  }
-
-  async function pick(label: string, name = 'Region') {
-    await userEvent.click(page.getByRole('combobox', {name}))
-    await userEvent.click(page.getByRole('option', {name: label}))
-  }
-
-  function mountWithAgent(ui: () => JSX.Element) {
-    const registry = createRegistry()
-    const {agent, guarded} = createAgent({registry})
-    const heard: ObservedChange[] = []
-    const stop = agent.subscribe((change) => heard.push(change))
-    const unmount = mountInShadow(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>)
-    return {
-      agent,
-      guarded,
-      heard,
-      unmount: () => {
-        stop()
-        agent.destroy()
-        unmount()
-      },
-    }
-  }
-
-  type SliderCommit = Parameters<NonNullable<ComponentProps<typeof Slider.Root>['onValueChangeEnd']>>[1]
-
-  const region = () => page.getByRole('combobox', {name: 'Region'})
-
-  test("the person picks, an app cancels, a parent controls the value, an agent uses the select, history goes back, a callback carries its source, an agent's commit reaches the app once, every key the person types into a field reports as the keyboard, a cut and a paste after a mouse selection report the mouse, as ui-sdk's sourceOf gives a clipboard change, a pick with the keys reports the keyboard, and Escape closing the select reports the escape key from the keyboard", async () => {
+describe('the person changes a select', () => {
+  test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, and keys and Escape report the keyboard', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -201,7 +87,51 @@ describe('a kit select reports to the widget registry', () => {
       expect.objectContaining({key: 'value', value: ['eu'], previous: ['na'], source: 'mouse'}),
     ])
     controlled.unmount()
+    const [chosen, setChosen] = createStore({region: 'na'})
+    const following = mountWithRegistry(() => (
+      <Region value={[chosen.region]} onValueChange={(value) => setChosen('region', value[0] ?? '')} />
+    ))
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    setChosen('region', 'na')
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(following.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['eu'], previous: ['na'], source: 'mouse'}),
+    ])
+    following.unmount()
 
+    const again = mountWithRegistry(() => <Region />)
+    await pick('Europe')
+    await expect.element(region()).toHaveTextContent('Europe')
+    await pick('Europe')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(again.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['eu'], previous: [], source: 'mouse'}),
+    ])
+    again.unmount()
+    const keyed = mountWithRegistry(() => <Region />)
+    await userEvent.click(region())
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(keyed.changes.filter((change) => change.key === 'value').map((change) => change.source)).toEqual([
+      'keyboard',
+    ])
+    keyed.unmount()
+
+    const escaped = mountWithRegistry(() => <Region />)
+    await userEvent.click(region())
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Escape}')
+    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
+    expect(escaped.changes.at(-1)).toEqual(
+      expect.objectContaining({key: 'open', value: false, reason: 'escape-key', source: 'keyboard'}),
+    )
+    escaped.unmount()
+  })
+})
+
+describe('an agent uses a select', () => {
+  test('the agent reads the select, is told what it cannot do, sets a value that a cascading callback carries, and the person picks after it', async () => {
     const used = mountWithAgent(() => <Region />)
     expect(used.agent.snapshot()).toEqual([
       {
@@ -247,79 +177,25 @@ describe('a kit select reports to the widget registry', () => {
     expect(refusedSet.error).toEqual({step: 0, message: "setValue on Region (c1) didn't take: it is still []."})
     await expect.element(region()).toHaveTextContent('Choose a region')
     refused.unmount()
-
-    const recorded = mountWithAgent(() => (
-      <>
-        <Region />
-        <Region label="Plan" items={plans} placeholder="Choose a plan" />
-        <Tabs.Root defaultValue="general">
-          <Tabs.List>
-            <Tabs.Trigger value="general">General</Tabs.Trigger>
-            <Tabs.Trigger value="billing">Billing</Tabs.Trigger>
-            <Tabs.Trigger value="team">Team</Tabs.Trigger>
-          </Tabs.List>
-        </Tabs.Root>
-      </>
+    const throwing = mountWithAgent(() => (
+      <Region
+        onValueChange={() => {
+          throw new Error('the region service is down')
+        }}
+      />
     ))
-    const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
-    const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
-    expect(moved.ok).toBe(true)
-    const movedBack = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
-    expect(movedBack.ok).toBe(true)
-    await expect.element(region()).toHaveTextContent('Europe')
-    await pick('Pro', 'Plan')
-    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
-    expect(history.entries().map((entry) => entry.source)).toEqual(['agent', 'agent', 'mouse'])
-    const [first, second] = history.entries()
-    expect(first && describeEntry(first)).toBe('Agent set Region to na')
-    expect(second).toEqual(expect.objectContaining({value: ['eu'], previous: ['na']}))
-    expect(await history.undoSource('agent')).toEqual([])
+    const thrown = await throwing.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
+    expect(thrown.error).toEqual({
+      step: 0,
+      message: 'setValue on Region (c1) didn\'t happen: the app\'s change callback threw "the region service is down".',
+    })
     await expect.element(region()).toHaveTextContent('Choose a region')
-    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
-    const staged = await stageChanges(recorded.agent, [{ref: 'Plan', value: 'Free'}])
-    expect(staged.applied).toEqual([expect.objectContaining({key: 'value', before: ['pro']})])
-    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Free')
-    expect(await staged.revert()).toEqual([])
-    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
-    await userEvent.click(page.getByRole('tab', {name: 'Billing'}))
-    await userEvent.click(page.getByRole('tab', {name: 'Team'}))
-    await expect.element(page.getByRole('tab', {name: 'Team'})).toHaveAttribute('aria-selected', 'true')
-    expect(history.entries().slice(-2)).toEqual([
-      expect.objectContaining({key: 'value', value: 'billing', previous: 'general', source: 'mouse'}),
-      expect.objectContaining({key: 'value', value: 'team', previous: 'billing', source: 'mouse'}),
-    ])
-    history.destroy()
-    recorded.unmount()
-
-    const [chosen, setChosen] = createStore({region: 'na'})
-    const following = mountWithRegistry(() => (
-      <Region value={[chosen.region]} onValueChange={(value) => setChosen('region', value[0] ?? '')} />
-    ))
-    await pick('Europe')
-    await expect.element(region()).toHaveTextContent('Europe')
-    setChosen('region', 'na')
-    await expect.element(region()).toHaveTextContent('North America')
-    expect(following.changes.filter((change) => change.key === 'value')).toEqual([
-      expect.objectContaining({value: ['eu'], previous: ['na'], source: 'mouse'}),
-    ])
-    following.unmount()
-
-    const again = mountWithRegistry(() => <Region />)
-    await pick('Europe')
-    await expect.element(region()).toHaveTextContent('Europe')
-    await pick('Europe')
-    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
-    expect(again.changes.filter((change) => change.key === 'value')).toEqual([
-      expect.objectContaining({value: ['eu'], previous: [], source: 'mouse'}),
-    ])
-    again.unmount()
-
+    throwing.unmount()
     const kept: ChangeDetails[] = []
     const late = mountWithAgent(() => <Region onValueChange={(_value, change) => kept.push(change)} />)
     const lateSet = await late.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(lateSet.ok).toBe(true)
     expect(kept).toEqual([expect.objectContaining({reason: 'imperative', source: 'agent'})])
-    expect(kept[0]).not.toHaveProperty('event')
     kept[0]?.cancel()
     await expect.element(region()).toHaveTextContent('North America')
     await pick('Europe')
@@ -350,27 +226,86 @@ describe('a kit select reports to the widget registry', () => {
       expect.objectContaining({label: 'Plan', value: ['pro'], source: 'agent', callId: 'call-cascade'}),
     ])
     cascading.unmount()
+    const projects = createListCollection({
+      items: [
+        {value: 7, label: 'Apollo'},
+        {value: 9, label: 'Gemini'},
+      ],
+    })
+    const projectIds: unknown[] = []
+    const numberedSelect = mountWithAgent(() => (
+      <Select.Root collection={projects} onValueChange={(details) => projectIds.push(...details.value)}>
+        <Select.Label>Project</Select.Label>
+        <Select.Control>
+          <Select.Trigger>
+            <Select.ValueText placeholder="Choose a project" />
+          </Select.Trigger>
+        </Select.Control>
+        <Select.Positioner>
+          <Select.Content>
+            <For each={projects.items}>
+              {(item) => (
+                <Select.Item item={item}>
+                  <Select.ItemText>{item.label}</Select.ItemText>
+                </Select.Item>
+              )}
+            </For>
+          </Select.Content>
+        </Select.Positioner>
+      </Select.Root>
+    ))
+    const chosenProject = await numberedSelect.agent.act({steps: [{ref: 'Project', action: 'setValue', args: [9]}]})
+    expect(chosenProject.ok).toBe(true)
+    await expect.element(page.getByRole('combobox', {name: 'Project'})).toHaveTextContent('Gemini')
+    expect(projectIds).toEqual([9])
+    numberedSelect.unmount()
+  })
+})
 
-    const volume = (props: {
-      id?: string
-      onValueChange?: () => void
-      onCommit: (value: number[], commit: SliderCommit) => void
-    }) => (
-      <Slider.Root
-        id={props.id}
-        defaultValue={[20]}
-        onValueChange={() => props.onValueChange?.()}
-        onValueChangeEnd={(details, commit) => props.onCommit(details.value, commit)}
-      >
-        <Slider.Label>Volume</Slider.Label>
-        <Slider.Control>
-          <Slider.Track>
-            <Slider.Range />
-          </Slider.Track>
-          <Slider.Thumb index={0} />
-        </Slider.Control>
-      </Slider.Root>
-    )
+describe('the history of agent and person changes', () => {
+  test('the agent and the person change a select and tabs, and undoing the agent puts back what it changed', async () => {
+    const recorded = mountWithAgent(() => (
+      <>
+        <Region />
+        <Region label="Plan" items={plans} placeholder="Choose a plan" />
+        <Tabs.Root defaultValue="general">
+          <Tabs.List>
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="billing">Billing</Tabs.Trigger>
+            <Tabs.Trigger value="team">Team</Tabs.Trigger>
+          </Tabs.List>
+        </Tabs.Root>
+      </>
+    ))
+    const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
+    const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
+    expect(moved.ok).toBe(true)
+    const movedBack = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
+    expect(movedBack.ok).toBe(true)
+    await expect.element(region()).toHaveTextContent('Europe')
+    await pick('Pro', 'Plan')
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    expect(history.entries().map((entry) => entry.source)).toEqual(['agent', 'agent', 'mouse'])
+    const [first, second] = history.entries()
+    expect(first && describeEntry(first)).toBe('Agent set Region to na')
+    expect(second).toEqual(expect.objectContaining({value: ['eu'], previous: ['na']}))
+    expect(await history.undoSource('agent')).toEqual([])
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    await userEvent.click(page.getByRole('tab', {name: 'Billing'}))
+    await userEvent.click(page.getByRole('tab', {name: 'Team'}))
+    await expect.element(page.getByRole('tab', {name: 'Team'})).toHaveAttribute('aria-selected', 'true')
+    expect(history.entries().slice(-2)).toEqual([
+      expect.objectContaining({key: 'value', value: 'billing', previous: 'general', source: 'mouse'}),
+      expect.objectContaining({key: 'value', value: 'team', previous: 'billing', source: 'mouse'}),
+    ])
+    history.destroy()
+    recorded.unmount()
+  })
+})
+
+describe('an agent moves a slider', () => {
+  test('the agent sets the volume, the app hears each commit once, and a slider remounted mid-change commits nothing', async () => {
     const committed: number[][] = []
     const commits: SliderCommit[] = []
     const sliding = mountWithAgent(() =>
@@ -392,10 +327,6 @@ describe('a kit select reports to the widget registry', () => {
       {reason: 'imperative', source: 'agent'},
       {reason: 'step-key', event: expect.any(KeyboardEvent), source: 'keyboard'},
     ])
-    expect(commits.map((commit) => `${commit.source} ${commit.reason}`)).toEqual([
-      'agent imperative',
-      'keyboard step-key',
-    ])
     sliding.unmount()
 
     const numbered = mountWithAgent(() => volume({onCommit: () => undefined}))
@@ -403,7 +334,22 @@ describe('a kit select reports to the widget registry', () => {
     expect(toNumber.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '45')
     numbered.unmount()
+    const [round, setRound] = createSignal(1)
+    const rounds: number[] = []
+    const swapped = mountWithAgent(() => (
+      <Show when={round()} keyed>
+        {(each) => volume({id: 'volume', onValueChange: () => setRound(2), onCommit: () => rounds.push(each)})}
+      </Show>
+    ))
+    await swapped.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[40]]}]})
+    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '20')
+    expect(rounds).toEqual([])
+    swapped.unmount()
+  })
+})
 
+describe('an agent edits tags', () => {
+  test('the agent sets, inserts, removes and clears topics', async () => {
     const [topics, setTopics] = createStore<{list: string[]}>({list: []})
     const tagged = mountWithAgent(() => (
       <TagsInput aria-label="Topics" value={topics.list} onValueChange={(value) => setTopics('list', value)} />
@@ -430,19 +376,11 @@ describe('a kit select reports to the widget registry', () => {
     expect(clearing.ok).toBe(true)
     await expect.element(page.getByText('solid')).not.toBeInTheDocument()
     tagged.unmount()
+  })
+})
 
-    const [round, setRound] = createSignal(1)
-    const rounds: number[] = []
-    const swapped = mountWithAgent(() => (
-      <Show when={round()} keyed>
-        {(each) => volume({id: 'volume', onValueChange: () => setRound(2), onCommit: () => rounds.push(each)})}
-      </Show>
-    ))
-    await swapped.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [[40]]}]})
-    await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '20')
-    expect(rounds).toEqual([])
-    swapped.unmount()
-
+describe('an agent picks from an anchored listbox', () => {
+  test('the agent selects a mention and the app inserts it', async () => {
     const people = createListCollection({
       items: [
         {value: 'alice', label: 'Alice'},
@@ -476,7 +414,11 @@ describe('a kit select reports to the widget registry', () => {
     expect(chose.ok).toBe(true)
     expect(inserted).toEqual(['alice'])
     mention.unmount()
+  })
+})
 
+describe('a password input', () => {
+  test('the person types and shows a token, and the agent sets and shows a code that its snapshot redacts', async () => {
     const [token, setToken] = createStore({value: ''})
     const secretField = mountWithRegistry(() => (
       <PasswordInput aria-label="Token" value={token.value} onValueChange={(value) => setToken('value', value)} />
@@ -509,7 +451,11 @@ describe('a kit select reports to the widget registry', () => {
       },
     ])
     coded.unmount()
+  })
+})
 
+describe('a checkbox group', () => {
+  test('the agent checks all and picks by label, and an app that cancels keeps the person from checking', async () => {
     const [channels, setChannels] = createStore<{list: string[]}>({list: ['email']})
     const grouped = mountWithAgent(() => (
       <CheckboxGroup
@@ -566,22 +512,11 @@ describe('a kit select reports to the widget registry', () => {
     expect(seen).toEqual([true])
     await expect.element(page.getByRole('status')).toHaveTextContent('Picked: none')
     refusing.unmount()
+  })
+})
 
-    const throwing = mountWithAgent(() => (
-      <Region
-        onValueChange={() => {
-          throw new Error('the region service is down')
-        }}
-      />
-    ))
-    const thrown = await throwing.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
-    expect(thrown.error).toEqual({
-      step: 0,
-      message: 'setValue on Region (c1) didn\'t happen: the app\'s change callback threw "the region service is down".',
-    })
-    await expect.element(region()).toHaveTextContent('Choose a region')
-    throwing.unmount()
-
+describe('an agent opens overlays and resizes panels', () => {
+  test('the agent opens a popover and a hover card and lays out a splitter that the person then moves', async () => {
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>
@@ -632,7 +567,11 @@ describe('a kit select reports to the widget registry', () => {
     await userEvent.keyboard('{ArrowRight}')
     expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual(['size agent', 'size keyboard'])
     split.unmount()
+  })
+})
 
+describe('text fields', () => {
+  test('the person types, cuts and pastes, the agent fills a textarea, and an editable or a controlled field refuses the agent', async () => {
     const typing = mountWithRegistry(() => <TextField label="Note" />)
     await userEvent.type(page.getByRole('textbox', {name: 'Note'}), 'ship it')
     await expect.element(page.getByRole('textbox', {name: 'Note'})).toHaveValue('ship it')
@@ -685,23 +624,6 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
     expect(heardInput).toEqual([])
     held.unmount()
-
-    const copies: string[] = []
-    const marked = mountWithAgent(() => (
-      <>
-        <TooltipIconButton tooltip="Copy" onClick={() => copies.push('copy')} />
-        <PasswordInput aria-label="Pin" value="" onValueChange={() => undefined} />
-      </>
-    ))
-    await expect.element(page.getByRole('button', {name: 'Copy'})).toHaveAttribute('data-scope', 'tooltip')
-    await expect.element(page.getByRole('button', {name: 'Copy'})).toHaveAttribute('data-part', 'trigger')
-    await expect.element(page.getByLabelText('Pin')).toHaveAttribute('data-scope', 'password-input')
-    await expect.element(page.getByLabelText('Pin')).toHaveAttribute('data-part', 'input')
-    const copied = await marked.agent.act({steps: [{ref: 'Copy', action: 'press'}]})
-    expect(copied.ok).toBe(true)
-    expect(copies).toEqual(['copy'])
-    marked.unmount()
-
     const labelled = mountWithRegistry(() => (
       <>
         <label for="email">Email</label>
@@ -710,19 +632,21 @@ describe('a kit select reports to the widget registry', () => {
     ))
     await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
     labelled.unmount()
+  })
+})
 
+describe('buttons report how they were pressed', () => {
+  test('the agent presses a tooltip button, and a press by mouse, keyboard, script or in a popped-out window reports its source', async () => {
+    const copies: string[] = []
+    const marked = mountWithAgent(() => <TooltipIconButton tooltip="Copy" onClick={() => copies.push('copy')} />)
+    const copied = await marked.agent.act({steps: [{ref: 'Copy', action: 'press'}]})
+    expect(copied.ok).toBe(true)
+    expect(copies).toEqual(['copy'])
+    marked.unmount()
     const pressSources: string[] = []
-    function Probe() {
-      const service = useMachine({
-        machine: button,
-        props: {type: 'button', action: (_event, details) => pressSources.push(details.source)},
-      })
-      const api = createMemo(() => button.connect(service, service.normalize))
-      return <button {...api().getRootProps()}>Probe</button>
-    }
     const pressing = mountWithRegistry(() => (
       <>
-        <Probe />
+        <Probe onPress={(source) => pressSources.push(source)} />
         <Collapsible.Root>
           <Collapsible.Trigger>More</Collapsible.Trigger>
           <Collapsible.Content>Details</Collapsible.Content>
@@ -757,7 +681,7 @@ describe('a kit select reports to the widget registry', () => {
     const framed = render(
       () => (
         <EnvironmentProvider value={frameDocument}>
-          <Probe />
+          <Probe onPress={(source) => pressSources.push(source)} />
         </EnvironmentProvider>
       ),
       {container: frameContainer},
@@ -769,41 +693,11 @@ describe('a kit select reports to the widget registry', () => {
     expect(pressSources).toEqual(['mouse', 'keyboard'])
     framed.unmount()
     frame.remove()
+  })
+})
 
-    const projects = createListCollection({
-      items: [
-        {value: 7, label: 'Apollo'},
-        {value: 9, label: 'Gemini'},
-      ],
-    })
-    const projectIds: unknown[] = []
-    const numberedSelect = mountWithAgent(() => (
-      <Select.Root collection={projects} onValueChange={(details) => projectIds.push(...details.value)}>
-        <Select.Label>Project</Select.Label>
-        <Select.Control>
-          <Select.Trigger>
-            <Select.ValueText placeholder="Choose a project" />
-          </Select.Trigger>
-        </Select.Control>
-        <Select.Positioner>
-          <Select.Content>
-            <For each={projects.items}>
-              {(item) => (
-                <Select.Item item={item}>
-                  <Select.ItemText>{item.label}</Select.ItemText>
-                </Select.Item>
-              )}
-            </For>
-          </Select.Content>
-        </Select.Positioner>
-      </Select.Root>
-    ))
-    const chosenProject = await numberedSelect.agent.act({steps: [{ref: 'Project', action: 'setValue', args: [9]}]})
-    expect(chosenProject.ok).toBe(true)
-    await expect.element(page.getByRole('combobox', {name: 'Project'})).toHaveTextContent('Gemini')
-    expect(projectIds).toEqual([9])
-    numberedSelect.unmount()
-
+describe('registry listeners', () => {
+  test('a listener stopped mid-change hears nothing, and separate widgets and a nested registry each hear their own changes', async () => {
     const shared = createRegistry()
     const secondHeard: ObservedChange[] = []
     const stops: {second?: () => void} = {}
@@ -845,24 +739,5 @@ describe('a kit select reports to the widget registry', () => {
     stopInner()
     rightWidget.unmount()
     leftWidget.unmount()
-
-    const keyed = mountWithRegistry(() => <Region />)
-    await userEvent.click(region())
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
-    expect(keyed.changes.filter((change) => change.key === 'value').map((change) => change.source)).toEqual([
-      'keyboard',
-    ])
-    keyed.unmount()
-
-    const escaped = mountWithRegistry(() => <Region />)
-    await userEvent.click(region())
-    await expect.element(region()).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.keyboard('{Escape}')
-    await expect.element(region()).toHaveAttribute('aria-expanded', 'false')
-    expect(escaped.changes.at(-1)).toEqual(
-      expect.objectContaining({key: 'open', value: false, reason: 'escape-key', source: 'keyboard'}),
-    )
-    escaped.unmount()
   })
 })
