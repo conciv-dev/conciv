@@ -72,7 +72,7 @@ const readRequest = ({
 }): Effect.Effect<AgentRequest, Tool.Error> => {
   const fields = isFields(input) ? input : {}
   const parsed = AgentRequestSchema.safeParse(
-    name === 'act' || name === 'history' ? {...fields, type: name, callId} : {...fields, type: name},
+    name === 'snapshot' ? {...fields, type: name} : {...fields, type: name, callId},
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
