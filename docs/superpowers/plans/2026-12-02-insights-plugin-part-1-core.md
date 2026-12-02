@@ -97,13 +97,13 @@ The core PR is done only when every line is true and was checked by the orchestr
       highlights it, expands and highlights the tool call; a missing spot shows the callout; the session redirect
       keeps the path.
 - [ ] ui-kit-system exports `Drawer` (Ark) and `DataTable` (TanStack Table on `VirtualList`), each with a story.
-- [ ] The engine sends `toolCallId` and `sessionId` with every page call, and the `Page` contract exposes the running
-      call to other built-ins.
+- [ ] The page plugin stores page network and web vitals as `plugin:'page'` rows from page load on, stamped with the
+      running page call's `toolCallId`/`sessionId`; once per host page, never from the pop-out.
 - [ ] The CLI's `conciv logs` journeys pass in `packages/cli`'s own tests, unchanged output.
 - [ ] `turbo run test --filter` green for every touched package; `typecheck`; `pnpm lint`; `pnpm format`;
       `pnpm exec fallow audit --changed-since main` shows nothing introduced; a changeset naming `@conciv/app`,
       `@conciv/backend-defaults`, `@conciv/protocol`, `@conciv/cli`, `@conciv/ui-kit-chat`, `@conciv/ui-kit-system`,
-      `@conciv/frontend-plugin-api`, `@conciv/plugin-page`; test budgets raised only with the per-test account in the PR body.
+      `@conciv/plugin-page`; test budgets raised only with the per-test account in the PR body.
 - [ ] The Settings log level row and the Go to landing looked at in Chromium and Firefox, both skins, light and dark.
 
 ## No list
@@ -354,25 +354,37 @@ The core PR is done only when every line is true and was checked by the orchestr
       `descending`, first row the slowest), Enter on a row calls the row action.
 - [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(ui-kit-system): Drawer and DataTable`.
 
-### Task 8: The running page call is known in the tab
+### Task 8: The page plugin captures network and vitals, stamped with the running call
+
+Decided by Omri 2026-12-02: capture lives in the page plugin (it owns the host page and knows the running call); no
+plugin API change, no `Page.running`.
 
 **Files:**
 
-- Modify: `packages/plugins/page/src/rpc.ts:537-545` (`Work` gains `toolCallId` and `sessionId`)
-- Modify: `packages/plugins/page/src/connection.ts:342,371` (send them)
-- Modify: `packages/frontend-plugin-api/src/page.ts` (`Page.running`)
-- Modify: the page plugin's browser side that receives calls (sets and clears the running call)
-- Test: `packages/plugins/page/test/e2e/` existing call journey (extend)
+- Modify: `packages/plugins/page/src/rpc.ts` (`Command` gains `toolCallId` and `sessionId`: the page plugin's own
+  engine-to-browser wire)
+- Modify: `packages/plugins/page/src/connection.ts` (send them; `given.toolCallId` and the session are known there)
+- Create: `packages/plugins/page/src/capture.ts` (+ a `capture-machine.ts` if the capture has states) and wire it in the
+  page plugin's browser setup
+- Modify: `packages/plugins/page/package.json` (`web-vitals` 6.2.3 through the catalog)
+- Test: the page plugin's existing call journey in `packages/plugins/page/test/e2e/` (extend)
 
 **Interfaces:**
 
-- Produces: `Page.running: Accessor<{sessionId: string, toolCallId: string} | undefined>`, set while a call runs in
-  this tab, cleared when it settles.
-- **This is a plugin API addition; it needs Omri's yes before the task starts.**
+- Produces: request events `{plugin:'page', kind:'request', name: path, url, path, initiator, status|null, durationMs,
+  transferSize, sessionId?, toolCallId?}`; vital events `{plugin:'page', kind:'vital', name:
+  'LCP'|'INP'|'CLS'|'FCP'|'TTFB', value, rating, target, sessionId?, toolCallId?}`, written through the widget's evlog
+  `log` at `info`. `status` is `null` when the browser gives `0`. `toolCallId`/`sessionId` are set while a page call
+  runs in this tab (from the delivered `Command`) and absent otherwise.
+- Observers (Resource Timing `PerformanceObserver`, `web-vitals` attribution build by dynamic import) start in setup and
+  stop on dispose; only the instance whose window is the host page captures (never the pop-out).
 
-- [ ] **Step 1: Failing test**: while a scripted page call is held with `engine.gate()`, a reader of `Page.running`
-      sees the call's `toolCallId` and session; after release it is `undefined`.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-page): the tab knows the running call`.
+- [ ] **Step 1: Journey steps** (in the existing page call journey): a host-page `fetch` while a gated page call runs is
+      stored with that call's `toolCallId`; one after it settles has none; a cross-origin image without
+      `Timing-Allow-Origin` has `status: null`; with the panel popped out, one fetch makes one row; an `FCP` vital row
+      exists after load.
+- [ ] **Step 2–4:** implement; orchestrator runs. **Step 5: Commit** `feat(plugin-page): capture page network and web
+  vitals`.
 
 ### Task 9: Core PR close
 

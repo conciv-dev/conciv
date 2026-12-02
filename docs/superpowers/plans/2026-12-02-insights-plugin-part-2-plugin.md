@@ -102,7 +102,7 @@ The plugin PR is done only when every line is true and was checked by the orches
 
 ---
 
-### Task 1: The Insights built-in and page capture
+### Task 1: The Insights built-in (capture now lives in the page plugin, Part 1 Task 8)
 
 **Files:**
 
