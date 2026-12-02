@@ -1,0 +1,1014 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --panel: #17161a;
+        --ground: #0a0a0b;
+        --sunken: rgba(0, 0, 0, 0.35);
+        --text: #d8d2ce;
+        --hi: #f0ebe8;
+        --t2: #a29c9c;
+        --t3: #7d787d;
+        --fill: rgba(255, 255, 255, 0.05);
+        --fill2: rgba(255, 255, 255, 0.1);
+        --line: #272428;
+        --line-soft: #232025;
+        --line2: #322e33;
+        --accent: #c9857f;
+        --accent08: color-mix(in oklch, #c9857f 10%, transparent);
+        --accent20: color-mix(in oklch, #c9857f 22%, transparent);
+        --danger: #d98070;
+        --ok: #6fbf8b;
+        --warn: #c9a86a;
+        --agent: oklch(0.79 0.13 188);
+        --sans: 'Source Sans 3', system-ui, sans-serif;
+        --disp: 'Archivo', system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0c0b0d;
+        color: var(--text);
+        font: 14px/1.4 var(--sans);
+        padding: 28px 32px 60px;
+      }
+      h1 {
+        font: 600 22px var(--disp);
+        color: var(--hi);
+        margin: 0 0 4px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--t2);
+        margin: 0 0 24px;
+        max-width: 980px;
+      }
+      .grid {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .opt {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        cursor: pointer;
+        width: 452px;
+      }
+      .opt .cap {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .opt .cap b {
+        font: 600 13px var(--disp);
+        color: var(--on, #14100f);
+        background: var(--accent);
+        border-radius: 3px;
+        padding: 1px 7px;
+      }
+      .opt .cap span {
+        font: 600 16px var(--disp);
+        color: var(--hi);
+      }
+      .opt p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 13px;
+        min-height: 54px;
+      }
+      .opt.selected .panel {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      .panel {
+        width: 452px;
+        height: 760px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+        font-size: 13px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .top .title {
+        font: 600 14px var(--disp);
+        color: var(--hi);
+        margin-right: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--ok) 20%, transparent);
+      }
+      .seg {
+        display: flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .seg i {
+        font-style: normal;
+        font-size: 11.5px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        color: var(--t2);
+      }
+      .seg i.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .sel {
+        font-size: 12px;
+        color: var(--t2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .sel:after {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-right: 1.5px solid var(--t3);
+        border-bottom: 1.5px solid var(--t3);
+        transform: rotate(45deg) translateY(-2px);
+      }
+      .body {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .lbl {
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--t3);
+        font-weight: 600;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .card {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 10px 11px;
+      }
+      .card .hd {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 6px;
+      }
+      .card .hd .t {
+        font-weight: 600;
+        color: var(--hi);
+        font-size: 13px;
+      }
+      .card .hd .m {
+        font-size: 11.5px;
+        color: var(--t3);
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .kpi {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 8px 9px 6px;
+        position: relative;
+        overflow: hidden;
+      }
+      .kpi .v {
+        font: 600 19px var(--disp);
+        color: var(--hi);
+        letter-spacing: -0.01em;
+      }
+      .kpi .d {
+        font-size: 11px;
+        color: var(--t3);
+      }
+      .kpi .d.up {
+        color: var(--danger);
+      }
+      .kpi .d.good {
+        color: var(--ok);
+      }
+      .kpi svg {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        opacity: 0.9;
+      }
+
+      .vit {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .meter {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--ok) 0 45%, var(--warn) 45% 75%, var(--danger) 75%);
+        position: relative;
+        margin-top: 6px;
+        opacity: 0.85;
+      }
+      .meter i {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 10px;
+        background: var(--hi);
+        border-radius: 1px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td {
+        padding: 4px 0;
+        border-top: 1px solid var(--line-soft);
+        font-size: 12.5px;
+      }
+      tr:first-child td {
+        border-top: 0;
+      }
+      td.r {
+        text-align: right;
+      }
+      .bar {
+        height: 5px;
+        border-radius: 3px;
+        background: var(--accent20);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 3px;
+      }
+      .err {
+        color: var(--danger);
+      }
+      .okc {
+        color: var(--ok);
+      }
+      .warnc {
+        color: var(--warn);
+      }
+      .pill {
+        font-size: 10.5px;
+        border-radius: 999px;
+        padding: 0 6px;
+        border: 1px solid var(--line2);
+        color: var(--t2);
+      }
+      .pill.err {
+        border-color: color-mix(in oklch, var(--danger) 42%, transparent);
+        color: var(--danger);
+      }
+
+      /* flame */
+      .flame {
+        position: relative;
+      }
+      .fr {
+        position: relative;
+        height: 17px;
+        margin-bottom: 2px;
+      }
+      .fb {
+        position: absolute;
+        top: 0;
+        height: 17px;
+        border-radius: 3px;
+        font: 500 10.5px/17px var(--mono);
+        padding: 0 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: #120f10;
+      }
+      .c1 {
+        background: #c9857f;
+      }
+      .c2 {
+        background: #d6a086;
+      }
+      .c3 {
+        background: #c9a86a;
+      }
+      .c4 {
+        background: #b3b07a;
+      }
+      .c5 {
+        background: #8fb39a;
+      }
+      .c6 {
+        background: oklch(0.79 0.13 188);
+      }
+      .cE {
+        background: #d98070;
+        box-shadow: inset 0 0 0 1px #fff3;
+      }
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        font: 10px var(--mono);
+        color: var(--t3);
+        border-bottom: 1px solid var(--line-soft);
+        padding-bottom: 3px;
+        margin-bottom: 5px;
+      }
+
+      /* timeline */
+      .lanes {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--sunken);
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 70px 1fr;
+        border-top: 1px solid var(--line-soft);
+        min-height: 24px;
+      }
+      .lane:first-child {
+        border-top: 0;
+      }
+      .lane .n {
+        font-size: 11px;
+        color: var(--t2);
+        padding: 5px 8px;
+        border-right: 1px solid var(--line-soft);
+        background: var(--panel);
+      }
+      .lane .tr {
+        position: relative;
+        padding: 4px 0;
+      }
+      .mk {
+        position: absolute;
+        border-radius: 2px;
+      }
+      .cursor {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--hi);
+        opacity: 0.5;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 86px 1fr;
+        gap: 3px 10px;
+        font-size: 12px;
+      }
+      .kv span:nth-child(odd) {
+        color: var(--t3);
+      }
+
+      /* rail */
+      .split {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+      .rail {
+        width: 118px;
+        border-right: 1px solid var(--line-soft);
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: var(--sunken);
+      }
+      .rail a {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 8px;
+        border-radius: 5px;
+        color: var(--t2);
+        font-size: 12.5px;
+        text-decoration: none;
+      }
+      .rail a.on {
+        background: var(--accent08);
+        color: var(--hi);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .rail a em {
+        font-style: normal;
+        font-size: 10.5px;
+        color: var(--t3);
+      }
+      .rail a em.err {
+        color: var(--danger);
+      }
+      .rail .lbl {
+        padding: 12px 8px 4px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+        color: var(--t3);
+        font-size: 12px;
+        background: var(--sunken);
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .opt {
+        width: 452px;
+        cursor: default;
+      }
+      .ib {
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        display: grid;
+        place-items: center;
+        color: var(--t2);
+        border: 1px solid transparent;
+      }
+      .ib:hover {
+        background: var(--fill2);
+      }
+      .ib.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .rail a {
+        gap: 6px;
+      }
+      .rail a .l {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .rail svg {
+        flex: none;
+      }
+      .crumb {
+        font-size: 12px;
+        color: var(--t3);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .crumb b {
+        color: var(--hi);
+        font-weight: 600;
+      }
+      .drawer {
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+      }
+      .btn {
+        font: 600 12px var(--sans);
+        border-radius: 6px;
+        padding: 5px 10px;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .btn.pri {
+        background: var(--accent);
+        color: #14100f;
+      }
+      .btn.sec {
+        border: 1px solid var(--line2);
+        color: var(--text);
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--t3);
+      }
+      .hot {
+        outline: 1.5px solid var(--hi);
+        outline-offset: 1px;
+      }
+      .click {
+        position: relative;
+      }
+      .click:after {
+        content: '';
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        width: 5px;
+        height: 5px;
+        border-right: 1.5px solid var(--t3);
+        border-top: 1.5px solid var(--t3);
+        transform: translateY(-50%) rotate(45deg);
+      }
+    </style>
+
+    <h1>Insights: sidebar you can close, Overview as the landing page</h1>
+    <p class="sub">
+      1 and 2 are the same screen with the sidebar open and closed (the button at the top left toggles it, and it stays
+      the way you left it). 3 is what happens when you click anything: every mark, flame block, row or log line opens
+      its details at the bottom, with <b style="color: var(--hi)">Go to</b> opening the chat at that exact spot (<span
+        class="mono"
+        >/panel/s1/at/m42/call_7</span
+      >).
+    </p>
+
+    <div class="grid">
+      <!-- ============ 1: open ============ -->
+      <div class="opt">
+        <div class="cap"><b>1</b><span>Sidebar open · Overview</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib on" title="Close sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title"><span class="dot"></span>Insights</div>
+            <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i></div>
+          </div>
+          <div class="split">
+            <div class="rail">
+              <a class="on"><span class="l">Overview</span></a>
+              <a><span class="l">Runs</span><em class="num">12</em></a>
+              <a><span class="l">Network</span><em class="num">1.2k</em></a>
+              <a><span class="l">Traces</span><em class="num">86</em></a>
+              <a><span class="l">Logs</span><em class="err num">14</em></a>
+              <a><span class="l">Vitals</span></a>
+              <a><span class="l">Cost</span><em class="num">$1.82</em></a>
+              <div class="lbl">Plugins</div>
+              <a><span class="l">tanstack</span><em class="err num">2</em></a>
+              <a><span class="l">test-runner</span></a>
+              <a><span class="l">recorder</span></a>
+            </div>
+            <div class="body" style="padding: 10px; gap: 8px">
+              <div class="kpis" style="grid-template-columns: 1fr 1fr">
+                <div class="kpi">
+                  <div class="lbl">Cost</div>
+                  <div class="v num">$1.82</div>
+                  <div class="d">412k tokens</div>
+                  <svg width="40" height="16">
+                    <polyline fill="none" stroke="#c9857f" stroke-width="1.5" points="0,14 8,12 16,13 24,8 32,9 40,3" />
+                  </svg>
+                </div>
+                <div class="kpi">
+                  <div class="lbl">Errors</div>
+                  <div class="v num err">14</div>
+                  <div class="d up">▲ 9</div>
+                  <svg width="40" height="16">
+                    <polyline
+                      fill="none"
+                      stroke="#d98070"
+                      stroke-width="1.5"
+                      points="0,14 8,13 16,14 24,5 32,12 40,2"
+                    />
+                  </svg>
+                </div>
+              </div>
+              <div class="card" style="padding: 8px">
+                <div class="hd"><span class="t">Requests &amp; errors</span><span class="m num">31 failed</span></div>
+                <svg width="268" height="62" viewBox="0 0 406 92" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#c9857f" stop-opacity=".35" />
+                      <stop offset="1" stop-color="#c9857f" stop-opacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M0,62 C30,58 45,40 70,44 S110,30 135,36 S170,60 200,52 S240,18 265,22 S305,46 330,40 S380,30 406,34 L406,80 L0,80Z"
+                    fill="url(#g1)"
+                  />
+                  <path
+                    d="M0,62 C30,58 45,40 70,44 S110,30 135,36 S170,60 200,52 S240,18 265,22 S305,46 330,40 S380,30 406,34"
+                    fill="none"
+                    stroke="#c9857f"
+                    stroke-width="2"
+                  />
+                  <g fill="#d98070">
+                    <rect x="66" y="66" width="8" height="14" rx="1" />
+                    <rect x="262" y="56" width="8" height="24" rx="1" />
+                    <rect x="330" y="72" width="8" height="8" rx="1" />
+                  </g>
+                </svg>
+              </div>
+              <div class="card" style="padding: 8px">
+                <div class="hd"><span class="t">Web vitals</span><span class="m">p75</span></div>
+                <div class="vit">
+                  <div>
+                    <div class="lbl">LCP</div>
+                    <div class="num okc" style="font: 600 14px var(--disp)">1.9 s</div>
+                    <div class="meter"><i style="left: 32%"></i></div>
+                  </div>
+                  <div>
+                    <div class="lbl">INP</div>
+                    <div class="num warnc" style="font: 600 14px var(--disp)">280</div>
+                    <div class="meter"><i style="left: 58%"></i></div>
+                  </div>
+                  <div>
+                    <div class="lbl">CLS</div>
+                    <div class="num okc" style="font: 600 14px var(--disp)">0.02</div>
+                    <div class="meter"><i style="left: 8%"></i></div>
+                  </div>
+                </div>
+              </div>
+              <div class="card" style="padding: 8px">
+                <div class="hd"><span class="t">Slowest run</span><span class="m num">14.2 s</span></div>
+                <div class="flame">
+                  <div class="fr"><div class="fb c1" style="left: 0; width: 100%">chat.run</div></div>
+                  <div class="fr">
+                    <div class="fb c2" style="left: 0; width: 9%"></div>
+                    <div class="fb c2" style="left: 10%; width: 62%">CodeModeJob</div>
+                    <div class="fb c2" style="left: 73%; width: 27%">sync</div>
+                  </div>
+                  <div class="fr">
+                    <div class="fb c3" style="left: 11%; width: 22%">click</div>
+                    <div class="fb cE" style="left: 34%; width: 18%">getUser</div>
+                    <div class="fb c3" style="left: 53%; width: 18%">snap</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card" style="padding: 8px">
+                <div class="hd"><span class="t">tanstack</span><span class="pill err">2 errors</span></div>
+                <table class="num">
+                  <tr>
+                    <td class="mono">getUser</td>
+                    <td class="r">410 ms</td>
+                  </tr>
+                  <tr>
+                    <td class="mono">listPosts</td>
+                    <td class="r">92 ms</td>
+                  </tr>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 2: closed ============ -->
+      <div class="opt">
+        <div class="cap"><b>2</b><span>Sidebar closed · Overview</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib" title="Open sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Overview</b></span>
+            </div>
+            <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i><i>7d</i></div>
+            <div class="sel">All sessions</div>
+          </div>
+          <div class="body">
+            <div class="kpis">
+              <div class="kpi">
+                <div class="lbl">Cost</div>
+                <div class="v num">$1.82</div>
+                <div class="d">412k tokens</div>
+                <svg width="46" height="18">
+                  <polyline
+                    fill="none"
+                    stroke="#c9857f"
+                    stroke-width="1.5"
+                    points="0,15 8,13 16,14 24,9 32,10 40,5 46,3"
+                  />
+                </svg>
+              </div>
+              <div class="kpi">
+                <div class="lbl">Errors</div>
+                <div class="v num err">14</div>
+                <div class="d up">▲ 9 vs prev</div>
+                <svg width="46" height="18">
+                  <polyline
+                    fill="none"
+                    stroke="#d98070"
+                    stroke-width="1.5"
+                    points="0,16 8,15 16,16 24,6 32,14 40,10 46,2"
+                  />
+                </svg>
+              </div>
+              <div class="kpi">
+                <div class="lbl">p95 request</div>
+                <div class="v num">310<span style="font-size: 12px; color: var(--t3)"> ms</span></div>
+                <div class="d good">▼ 40 ms</div>
+                <svg width="46" height="18">
+                  <polyline
+                    fill="none"
+                    stroke="#6fbf8b"
+                    stroke-width="1.5"
+                    points="0,4 8,6 16,5 24,9 32,8 40,12 46,13"
+                  />
+                </svg>
+              </div>
+            </div>
+            <div class="card">
+              <div class="hd">
+                <span class="t">Requests &amp; errors</span><span class="m num">1,284 req · 31 failed</span>
+              </div>
+              <svg width="406" height="92" viewBox="0 0 406 92">
+                <defs>
+                  <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#c9857f" stop-opacity=".35" />
+                    <stop offset="1" stop-color="#c9857f" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <g stroke="#232025">
+                  <line x1="0" y1="20" x2="406" y2="20" />
+                  <line x1="0" y1="48" x2="406" y2="48" />
+                  <line x1="0" y1="76" x2="406" y2="76" />
+                </g>
+                <path
+                  d="M0,62 C30,58 45,40 70,44 S110,30 135,36 S170,60 200,52 S240,18 265,22 S305,46 330,40 S380,30 406,34 L406,76 L0,76Z"
+                  fill="url(#g2)"
+                />
+                <path
+                  d="M0,62 C30,58 45,40 70,44 S110,30 135,36 S170,60 200,52 S240,18 265,22 S305,46 330,40 S380,30 406,34"
+                  fill="none"
+                  stroke="#c9857f"
+                  stroke-width="1.6"
+                />
+                <g fill="#d98070">
+                  <rect x="66" y="66" width="6" height="10" rx="1" />
+                  <rect x="196" y="70" width="6" height="6" rx="1" />
+                  <rect x="262" y="58" width="6" height="18" rx="1" />
+                  <rect x="268" y="64" width="6" height="12" rx="1" />
+                  <rect x="330" y="71" width="6" height="5" rx="1" />
+                </g>
+                <g font-family="JetBrains Mono" font-size="9" fill="#7d787d">
+                  <text x="0" y="89">14:00</text>
+                  <text x="128" y="89">14:20</text>
+                  <text x="262" y="89">14:40</text>
+                  <text x="378" y="89">now</text>
+                </g>
+              </svg>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="t">Web vitals</span><span class="m">localhost:5173 · p75</span></div>
+              <div class="vit">
+                <div>
+                  <div class="lbl">LCP</div>
+                  <div class="num okc" style="font: 600 15px var(--disp)">1.9 s</div>
+                  <div class="meter"><i style="left: 32%"></i></div>
+                </div>
+                <div>
+                  <div class="lbl">INP</div>
+                  <div class="num warnc" style="font: 600 15px var(--disp)">280 ms</div>
+                  <div class="meter"><i style="left: 58%"></i></div>
+                </div>
+                <div>
+                  <div class="lbl">CLS</div>
+                  <div class="num okc" style="font: 600 15px var(--disp)">0.02</div>
+                  <div class="meter"><i style="left: 8%"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="hd">
+                <span class="t">Slowest agent run</span><span class="m num">fix login bug · 14.2 s</span>
+              </div>
+              <div class="flame">
+                <div class="fr"><div class="fb c1" style="left: 0; width: 100%">chat.run</div></div>
+                <div class="fr">
+                  <div class="fb c2" style="left: 0; width: 9%">hydrate</div>
+                  <div class="fb c2" style="left: 10%; width: 62%">CodeModeJob.execute</div>
+                  <div class="fb c2" style="left: 73%; width: 27%">Transcript.sync</div>
+                </div>
+                <div class="fr">
+                  <div class="fb c3" style="left: 11%; width: 22%">page.click</div>
+                  <div class="fb cE" style="left: 34%; width: 18%">getUser 500</div>
+                  <div class="fb c3" style="left: 53%; width: 18%">page.snapshot</div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="hd">
+                <span class="t">tanstack · server functions</span><span class="pill err">2 errors</span>
+              </div>
+              <table class="num">
+                <tr>
+                  <td class="mono">getUser</td>
+                  <td style="width: 120px">
+                    <div class="bar"><i style="width: 82%"></i></div>
+                  </td>
+                  <td class="r">410 ms</td>
+                </tr>
+                <tr>
+                  <td class="mono">listPosts</td>
+                  <td>
+                    <div class="bar"><i style="width: 22%"></i></div>
+                  </td>
+                  <td class="r">92 ms</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 3: details + Go to ============ -->
+      <div class="opt">
+        <div class="cap"><b>3</b><span>Clicked something · details + Go to</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="ib" title="Open sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </div>
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ Runs / <b>fix login bug</b></span>
+            </div>
+            <div class="sel">14.2 s</div>
+          </div>
+          <div class="body">
+            <div class="ruler">
+              <span>0 s</span><span>3</span><span>6</span><span>9</span><span>12</span><span>14.2</span>
+            </div>
+            <div class="lanes">
+              <div class="lane">
+                <div class="n">agent</div>
+                <div class="tr" style="height: 24px">
+                  <div
+                    class="mk"
+                    style="
+                      left: 0;
+                      width: 100%;
+                      top: 5px;
+                      height: 14px;
+                      background: color-mix(in oklch, var(--agent) 30%, transparent);
+                      border: 1px solid var(--agent);
+                    "
+                  ></div>
+                  <div
+                    class="mk"
+                    style="left: 9%; width: 1.5px; top: 3px; height: 18px; background: var(--agent)"
+                  ></div>
+                  <div
+                    class="mk"
+                    style="left: 33%; width: 1.5px; top: 3px; height: 18px; background: var(--agent)"
+                  ></div>
+                  <div
+                    class="mk"
+                    style="left: 52%; width: 1.5px; top: 3px; height: 18px; background: var(--agent)"
+                  ></div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="n">spans</div>
+                <div class="tr" style="height: 66px">
+                  <div class="flame" style="position: absolute; inset: 4px 0">
+                    <div class="fr"><div class="fb c1" style="left: 0; width: 100%">chat.run</div></div>
+                    <div class="fr">
+                      <div class="fb c2" style="left: 0; width: 9%">hyd…</div>
+                      <div class="fb c2" style="left: 10%; width: 62%">CodeModeJob.execute</div>
+                      <div class="fb c2" style="left: 73%; width: 27%">Transcript.sync</div>
+                    </div>
+                    <div class="fr">
+                      <div class="fb c3" style="left: 11%; width: 22%">page.click</div>
+                      <div class="fb cE hot" style="left: 34%; width: 18%">getUser</div>
+                      <div class="fb c3" style="left: 53%; width: 18%">snapshot</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="n">network</div>
+                <div class="tr" style="height: 44px">
+                  <div class="mk" style="left: 12%; width: 4%; top: 5px; height: 6px; background: var(--ok)"></div>
+                  <div class="mk" style="left: 14%; width: 9%; top: 14px; height: 6px; background: var(--ok)"></div>
+                  <div
+                    class="mk"
+                    style="left: 34%; width: 18%; top: 23px; height: 6px; background: var(--danger)"
+                  ></div>
+                  <div class="mk" style="left: 58%; width: 6%; top: 32px; height: 6px; background: var(--warn)"></div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="n">logs</div>
+                <div class="tr" style="height: 22px">
+                  <div
+                    class="mk"
+                    style="left: 35%; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--danger)"
+                  ></div>
+                  <div
+                    class="mk"
+                    style="left: 37%; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn)"
+                  ></div>
+                  <div
+                    class="mk"
+                    style="left: 60%; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--t3)"
+                  ></div>
+                </div>
+              </div>
+              <div class="lane">
+                <div class="n">tests</div>
+                <div class="tr" style="height: 22px">
+                  <div
+                    class="mk"
+                    style="
+                      left: 74%;
+                      width: 24%;
+                      top: 5px;
+                      height: 12px;
+                      background: color-mix(in oklch, var(--ok) 30%, transparent);
+                      border: 1px solid var(--ok);
+                    "
+                  ></div>
+                </div>
+              </div>
+            </div>
+            <div style="flex: 1"></div>
+          </div>
+          <div class="drawer">
+            <div class="hd" style="display: flex; justify-content: space-between; align-items: center">
+              <span style="display: flex; gap: 8px; align-items: center"
+                ><span class="lbl">span</span><span class="mono" style="color: var(--hi)">getUser</span
+                ><span class="pill err">error</span></span
+              >
+              <span class="ib">✕</span>
+            </div>
+            <div class="kv num">
+              <span>duration</span><span>2.6 s · started 4.8 s into the run</span> <span>parent</span
+              ><span class="mono">CodeModeJob.execute</span> <span>session</span><span>fix login bug</span>
+              <span>tool call</span><span class="mono" style="color: var(--agent)">page.click("Sign in")</span>
+              <span>request</span><span class="mono">POST /_server/getUser · 500</span> <span>error</span
+              ><span class="err">getUser threw "no session cookie"</span> <span>attributes</span
+              ><span class="mono" style="color: var(--t2)">7 more ▸</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center">
+              <span class="btn pri">Go to ↗</span>
+              <span class="btn sec">Copy as JSON</span>
+              <span class="hint" style="margin-left: auto">opens the chat at this tool call</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,268 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Archivo:wght@600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="https://unpkg.com/d3-flame-graph@5.0.0/dist/d3-flamegraph.css" />
+    <style>
+      :root {
+        --panel: #17161a;
+        --text: #d8d2ce;
+        --hi: #f0ebe8;
+        --t2: #a29c9c;
+        --t3: #7d787d;
+        --line: #272428;
+        --fill: rgba(255, 255, 255, 0.05);
+        --accent: #c9857f;
+      }
+      body {
+        margin: 0;
+        background: #0c0b0d;
+        color: var(--text);
+        font:
+          14px/1.4 'Source Sans 3',
+          system-ui;
+        padding: 28px 32px;
+      }
+      h1 {
+        font: 600 22px Archivo;
+        color: var(--hi);
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--t2);
+        margin: 0 0 22px;
+        max-width: 1000px;
+      }
+      .row {
+        display: flex;
+        gap: 28px;
+        flex-wrap: wrap;
+      }
+      .opt {
+        width: 452px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        cursor: pointer;
+      }
+      .cap {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .cap b {
+        font: 600 13px Archivo;
+        color: #14100f;
+        background: var(--accent);
+        border-radius: 3px;
+        padding: 1px 7px;
+      }
+      .cap span {
+        font: 600 16px Archivo;
+        color: var(--hi);
+      }
+      .opt p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 13px;
+        min-height: 58px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        height: 470px;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+      }
+      .hd {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 8px;
+      }
+      .hd .t {
+        font-weight: 600;
+        color: var(--hi);
+      }
+      .hd .m {
+        font-size: 11.5px;
+        color: var(--t3);
+      }
+      #sun {
+        width: 428px;
+        height: 420px;
+      }
+      #flame {
+        width: 428px;
+      }
+      .d3-flame-graph rect {
+        stroke: #17161a;
+        stroke-width: 1px;
+      }
+      .d3-flame-graph-label {
+        font:
+          500 11px 'JetBrains Mono',
+          monospace !important;
+        color: #14100f !important;
+      }
+      .opt.selected .panel {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .err {
+        color: #d98070;
+        font: 12px 'JetBrains Mono';
+      }
+    </style>
+  </head>
+  <body>
+    <h1>"Where time goes": sunburst vs flame graph</h1>
+    <p class="sub">
+      Both are the real libraries, drawn live from the same data: every span from the last hour's runs, added up by name
+      (6m 12s in total). Click a block or ring to zoom into it. Click one of the two to pick it, or answer in the
+      terminal.
+    </p>
+
+    <div class="row">
+      <div class="opt" data-choice="sunburst" onclick="toggleSelect(this)">
+        <div class="cap"><b>a</b><span>TanStack Charts · sunburst</span></div>
+        <p>
+          The center is all runs, and each ring outward is one level deeper. An angle shows a share of the time. It uses
+          the same library as every other chart in the tab.
+        </p>
+        <div class="panel">
+          <div class="hd"><span class="t">Where time goes</span><span class="m">all runs · 1h</span></div>
+          <div id="sun"></div>
+        </div>
+      </div>
+      <div class="opt" data-choice="flamegraph" onclick="toggleSelect(this)">
+        <div class="cap"><b>b</b><span>d3-flame-graph · icicle</span></div>
+        <p>
+          The classic flame graph. The top bar is all runs, each row below is one level deeper, and width is time. Click
+          to zoom; search is built in.
+        </p>
+        <div class="panel">
+          <div class="hd"><span class="t">Where time goes</span><span class="m">all runs · 1h</span></div>
+          <div id="flame"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      const tree = {
+        name: 'all runs',
+        children: [
+          {
+            name: 'CodeModeJob.execute',
+            children: [
+              {name: 'page.snapshot', value: 64, children: [{name: 'rrweb serialize', value: 46}]},
+              {name: 'page.click', value: 38},
+              {name: 'getUser', value: 22},
+              {name: 'page.fill_form', value: 14},
+              {name: 'tanstack.serverFnTrace', value: 9},
+              {name: 'eval', value: 6},
+            ],
+          },
+          {
+            name: 'Transcript.sync',
+            children: [
+              {name: 'read jsonl', value: 52},
+              {name: 'diff', value: 26},
+              {name: 'write rows', value: 12},
+            ],
+          },
+          {
+            name: 'ChatPlane.hydrate',
+            children: [
+              {name: 'query messages', value: 24},
+              {name: 'decode', value: 16},
+            ],
+          },
+          {name: 'ChatPlane.compact', value: 18},
+          {name: 'SessionInbox.admit', value: 9},
+        ],
+      }
+
+      const rows = []
+      function flatten(node, path) {
+        const name = path ? `${path}.${node.name.replaceAll('.', '·')}` : node.name.replaceAll('.', '·')
+        rows.push({name, size: node.children ? null : node.value})
+        if (node.children) {
+          if (node.value)
+            rows.push({name: `${name}.self`, size: node.value - node.children.reduce((s, c) => s + (c.value ?? 0), 0)})
+          node.children.forEach((c) => flatten(c, name))
+        }
+      }
+      flatten(tree, '')
+      for (const r of rows) if (r.size !== null && r.size <= 0) r.size = null
+
+      const palette = ['#c9857f', '#d6a086', '#c9a86a', '#b3b07a', '#8fb39a', '#6fb8b0', '#a58fc0']
+
+      try {
+        const {defineChart, mountChart} = await import('https://esm.sh/@tanstack/charts@1.5.0')
+        const {sunburst} = await import('https://esm.sh/@tanstack/charts@1.5.0/hierarchy/sunburst')
+        const {polar} = await import('https://esm.sh/@tanstack/charts@1.5.0/polar')
+        const {tooltip} = await import('https://esm.sh/@tanstack/charts@1.5.0/tooltip')
+        mountChart(document.getElementById('sun'), {
+          height: 420,
+          initialWidth: 428,
+          ariaLabel: 'Where time goes',
+          definition: defineChart({
+            marks: [
+              polar({
+                radiusRatio: 0.92,
+                startAngle: Math.PI / 2,
+                endAngle: Math.PI / 2 - Math.PI * 2,
+                marks: [
+                  sunburst(rows, {
+                    path: 'name',
+                    delimiter: '.',
+                    value: 'size',
+                    innerRadius: ({radius}) => radius * 0.16,
+                    ringPadding: 2,
+                    color: 'branchId',
+                    stroke: '#17161a',
+                  }),
+                ],
+                scales: {angle: null, radius: null},
+              }),
+            ],
+            scales: {x: null, y: null},
+            color: {range: palette},
+            tooltip,
+          }),
+        })
+      } catch (error) {
+        document.getElementById('sun').innerHTML = `<div class="err">sunburst failed: ${error.message}</div>`
+      }
+
+      try {
+        const fg = await import('https://esm.sh/d3-flame-graph@5.0.0')
+        const {select} = await import('https://esm.sh/d3-selection@3')
+        const make = fg.flamegraph ?? fg.default?.flamegraph ?? fg.default
+        const sum = (n) => n.value ?? n.children.reduce((s, c) => s + sum(c), 0)
+        const withTotals = (n) => ({
+          name: n.name,
+          value: Math.max(sum(n), n.value ?? 0),
+          children: (n.children ?? []).map(withTotals),
+        })
+        const chart = make()
+          .width(428)
+          .cellHeight(20)
+          .minFrameSize(4)
+          .transitionDuration(300)
+          .inverted(true)
+          .selfValue(false)
+          .setColorMapper((d) => palette[d.depth % palette.length])
+        select('#flame').datum(withTotals(tree)).call(chart)
+      } catch (error) {
+        document.getElementById('flame').innerHTML = `<div class="err">flame graph failed: ${error.message}</div>`
+      }
+    </script>
+  </body>
+</html>
