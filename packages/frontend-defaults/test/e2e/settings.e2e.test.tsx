@@ -187,10 +187,12 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, hides the launcher and brings it back, turns the logs on at Info, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
-    await mountShell({engine: shellEngine(), history})
+    const engine = shellEngine()
+    const otherClient = createORPCClient<EngineClient>(engine.connect().link)
+    await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
@@ -210,6 +212,16 @@ describe('the general settings change the panel', () => {
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Mascot'}))
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+
+    const logLevel = screen.getByRole('combobox', {name: 'Log level'})
+    expect(logLevel).toHaveTextContent('Off')
+    expect(screen.getByText('What the engine and the widget keep in the Insights tab and conciv logs.')).toBeVisible()
+    await user.click(logLevel)
+    await user.click(await screen.findByRole('option', {name: 'Info'}))
+    await expect
+      .poll(async () => (await otherClient.settings.all({scope: 'project', namespace: 'conciv'})).value.logLevel)
+      .toBe('info')
+    expect(screen.getByRole('combobox', {name: 'Log level'})).toHaveTextContent('Info')
 
     render(() => <p>The host page</p>)
     await user.click(screen.getByText('The host page'))

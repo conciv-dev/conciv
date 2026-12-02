@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import type {SettingsScope} from '@conciv/protocol'
+import {LogLevelSchema} from '@conciv/types/config-types'
 import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '@conciv/ui-kit-system'
 
 const SkinSchema = z.custom<SkinName>((value) => typeof value === 'string' && isSkinName(value))
@@ -15,6 +16,7 @@ export const PreferencesSchema = z.object({
   openOnLoad: z.boolean().default(false).catch(false),
   closeOnOutsideClick: z.boolean().default(false).catch(false),
   commandShortcuts: z.partialRecord(ShortcutCommandSchema, z.array(z.string())).default({}).catch({}),
+  logLevel: LogLevelSchema.default('off').catch('off'),
 })
 
 export type Preferences = z.infer<typeof PreferencesSchema>
