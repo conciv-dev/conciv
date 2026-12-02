@@ -300,6 +300,7 @@ describe('spans and runs in the stored logs', () => {
     const [run] = readData(StoredRunSchema, runs.events)
     expect(run?.messageId).toBe(`${run?.runId}-user`)
     expect(run?.outcome).toBe('completed')
+    expect(runs.events[0]?.message).toBe(`completed run ${run?.name}`)
 
     const spanCount = async () =>
       (await rpc.logs.query({filters: [{field: 'kind', op: '=', value: 'span'}], measures: [{fn: 'count'}]})).groups[0]

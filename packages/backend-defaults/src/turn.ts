@@ -299,9 +299,9 @@ type RunEnded = Parameters<TurnHooks['end']>[2]
 function logRunEnded(deps: TurnDeps, sessionId: SessionId, {record, messageId}: RunEnded) {
   return Effect.tryPromise(() => deps.harnessFor(sessionId)).pipe(
     Effect.map((harness): Record<string, string> => ({name: harness.id})),
-    Effect.catch(() => Effect.succeed({})),
+    Effect.catch(() => Effect.succeed<Record<string, string>>({})),
     Effect.flatMap((harness) =>
-      Effect.logInfo('[run] a run ended').pipe(
+      Effect.logInfo([record.status, 'run', harness.name].filter(Boolean).join(' ')).pipe(
         Effect.annotateLogs({
           kind: 'run',
           runId: record.runId,
