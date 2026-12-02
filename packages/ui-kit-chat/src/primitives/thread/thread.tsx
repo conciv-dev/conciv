@@ -54,6 +54,7 @@ function Root(props: DivProps): JSX.Element {
         isAtBottom: () => scroller()?.atEnd() ?? true,
         isNearTop: () => scroller()?.nearStart() ?? false,
         scrollToBottom: () => scroller()?.glideToEnd(),
+        landOn: (key) => scroller()?.landOn(key) ?? false,
         sendFromUser: (deliver) => {
           landOnEnd()
           return deliver()
@@ -197,6 +198,7 @@ function VirtualMessages(props: {
       atEnd: virtualizer.atEnd,
       nearStart: virtualizer.nearStart,
       landOnEnd: virtualizer.landOnEnd,
+      landOn: virtualizer.landOn,
       glideToEnd: virtualizer.glideToEnd,
     })
     onCleanup(() => props.viewport.setScroller(undefined))

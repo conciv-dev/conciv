@@ -8,6 +8,7 @@ import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {boardEngine} from '../utils/sample-engines.js'
+import {seededSession} from '../utils/sample-data.js'
 
 describe('the panel size', () => {
   test('the user resizes the panel from the keyboard, and a drag below the floor closes it', async () => {
@@ -245,6 +246,40 @@ describe('a link to a past harness session', () => {
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     expect(await screen.findByText('why does login fail')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Plan the release, session options'})).not.toBeInTheDocument()
+  })
+})
+
+describe('opening the chat at a spot', () => {
+  function spotEngine() {
+    return shellEngine(
+      createFakeEngine({
+        sessions: [seededSession(Array.from({length: 150}, (_, offset) => offset + 1))],
+        handlers: {
+          sessions: {resolve: ({id}) => ({sessionId: SessionId.parse(id === 'past-seeded' ? 'ses_seeded' : id)})},
+        },
+      }),
+    )
+  }
+
+  test.for([
+    {via: 'its session id', address: '/panel/ses_seeded/at/seeded-question-12?open=true'},
+    {via: 'an old session id that resolves to it', address: '/panel/past-seeded/at/seeded-question-12?open=true'},
+  ])(
+    'a link through $via to an early message of a long session pages back to that message and shows it',
+    async ({address}) => {
+      await page.viewport(1280, 500)
+      await mountShell({engine: spotEngine(), initialEntries: [address]})
+
+      await expect.element(page.getByRole('article', {name: 'You: seeded exchange 12'})).toBeInViewport()
+    },
+  )
+
+  test('a link to a message no longer in the chat says so and shows the end of the session', async () => {
+    await page.viewport(1280, 500)
+    await mountShell({engine: spotEngine(), initialEntries: ['/panel/ses_seeded/at/seeded-question-gone?open=true']})
+
+    expect(await screen.findByText('This spot is no longer in the chat')).toBeVisible()
+    await expect.element(page.getByRole('article', {name: 'Reply to: seeded exchange 150'})).toBeInViewport()
   })
 })
 
