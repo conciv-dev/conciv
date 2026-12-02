@@ -2,6 +2,7 @@ import {createMemo, For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   createSortedRowModel,
+  columnSizingFeature,
   createTable,
   FlexRender,
   functionalUpdate,
@@ -20,6 +21,7 @@ import {
 import {VirtualList} from './virtual-list.js'
 
 const FEATURES = tableFeatures({
+  columnSizingFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: {alphanumeric: sortFn_alphanumeric, basic: sortFn_basic, datetime: sortFn_datetime, text: sortFn_text},
@@ -99,7 +101,9 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
     },
   })
   const template = (): JSX.CSSProperties => ({
-    'grid-template-columns': `repeat(${props.columns.length}, minmax(0, 1fr))`,
+    'grid-template-columns': props.columns
+      .map((column) => (column.size === undefined ? 'minmax(0, 1fr)' : `${column.size}px`))
+      .join(' '),
   })
   const openRow = (row: Row): void => props.onRowClick?.(row)
   const rows = () => table.getRowModel().rows
