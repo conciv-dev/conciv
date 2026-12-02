@@ -13,7 +13,8 @@ Site helpers: fumadocs source loader, SEO and JSON-LD, OG image rendering, brand
 - `try-state.ts:shouldAutoOpen`: auto-opens only when not dismissed, no `?try`, no widget present and `widgetOpen`
 - `try-state.ts:readPanelToggle`: only a panel that was open and is now closed counts as a close (it clears `?try`, and dismisses the try session when not connected). The widget also reports `open: false` while it stays closed (the mascot moving, the engine login box open on the closed route); those change nothing
 - `mount-live-widget.ts:mountLiveWidget` and `mount-docs-demo.ts:mountDocsDemo` return a teardown; `live-widget.tsx` runs it from its ref cleanup, so moving between the docs and the rest of the site swaps one widget for the other
-- `mount-live-widget.ts`: `?try=1` appearing opens the panel and disappearing (Back) closes it; closing the panel removes `?try` with a replace navigation
+- `mount-live-widget.ts`: `?try=1` appearing opens the panel and disappearing (Back) closes it; a navigation that keeps `?try=1` (the Try button clicked while `?try` is still set, after a closed login box or while the widget boots) opens it again; closing the panel removes `?try` with a replace navigation
+- `try-state.ts:tryButtonLabel`: the Try button reads `Opening…` (with `aria-busy`) while `?try=1` is set and the widget is not connected yet
 - `og-limits.ts`: OG title is clamped to 70 chars, description to 140
 - `brand-assets.ts:brandAssetUrl`: throws `No brand asset emitted for <path>` for an unknown asset
 - `og-fonts.server.ts:loadOgFonts`: throws when a font asset fetch is not ok

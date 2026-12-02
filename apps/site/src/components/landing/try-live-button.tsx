@@ -1,8 +1,9 @@
 import {useCallback, useSyncExternalStore} from 'react'
 import {type QueryClient, useQueryClient} from '@tanstack/react-query'
-import {Link} from '@tanstack/react-router'
+import {Link, useSearch} from '@tanstack/react-router'
 import {Button} from '@/components/ui/button'
 import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
+import {tryButtonLabel} from '@/lib/try-state'
 
 declare global {
   interface WindowEventMap {
@@ -34,12 +35,14 @@ function useConcivConnected(): boolean {
 
 export function TryLiveButton() {
   const isConnected = useConcivConnected()
+  const tryRequested = useSearch({strict: false, select: (search) => search.try === 1})
+  const pending = tryRequested && !isConnected
   return (
     <div className="mt-6">
-      <Button variant="default" asChild>
+      <Button variant="default" asChild aria-busy={pending}>
         <Link to="/" search={(previous) => ({...previous, try: 1})} resetScroll={false}>
           <span className="size-1.5 rounded-full bg-primary-foreground" aria-hidden />
-          {isConnected ? 'Open agent panel' : 'Try it live'}
+          {tryButtonLabel({connected: isConnected, pending})}
         </Link>
       </Button>
     </div>

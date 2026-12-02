@@ -28,7 +28,7 @@ function widgetRequested(router: RegisteredRouter): boolean {
 function followTryParam(router: RegisteredRouter, started: ReturnType<typeof startWidget>): () => void {
   return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
-    if (isRequested === tryRequested(fromLocation)) return
+    if (!isRequested && !tryRequested(fromLocation)) return
     started
       .then((live) => (isRequested ? live?.panel.open() : live?.panel.close()))
       .catch((error: unknown) => console.error('conciv try panel command failed', error))
