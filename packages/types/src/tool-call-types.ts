@@ -7,7 +7,7 @@ export type ToolRequest = {
   agentId: string
   model: string | null
   toolCallId?: string
-  origin: 'hub' | 'chat'
+  origin: 'hub' | 'mcp' | 'chat'
   signal?: AbortSignal
 }
 

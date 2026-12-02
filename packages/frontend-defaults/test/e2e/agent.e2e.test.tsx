@@ -9,7 +9,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, and the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a change the person makes reaches every request of the next turn as page state while the prompt stays the last message, a change an MCP caller makes reaches it as another agent change, and the chat agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the session options button keeps its ref through a turn, a rename and a refresh, and a press on that ref opens it; while a card waits the agent cannot see its buttons, and Stop sends what the call did to the next turn as cancelled, not as a no, and marks the stopped calls cancelled in the trace; a step the app rules deny reads as the app refusing it; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -124,12 +124,16 @@ describe('an agent drives the widget through the engine', () => {
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
     await engine.reply(
-      TestLLM.toolCall('c0', 'execute_typescript', {typescriptCode: 'return 1'}),
+      TestLLM.toolCall('c0', 'execute_typescript', {
+        typescriptCode:
+          "return await external_agent_act({steps: [{ref: 'Model: Opus 5.5', action: 'press'}, {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']}]})",
+      }),
       TestLLM.text('Noted'),
     )
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByText('Noted')).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     const requests = await engine.requests()
 
     expect(requests).toHaveLength(2)
@@ -138,9 +142,8 @@ describe('an agent drives the widget through the engine', () => {
       expect.stringContaining('You set Model to'),
     ])
     expect(JSON.stringify(requests[0]?.messages.at(-1))).toContain('What did I change?')
-    const heard = requests.flatMap((request) => request.system).join('\n')
-    expect(heard).not.toMatch(/^Agent set /m)
-    expect(heard).not.toContain('You set Message the conciv agent')
+    expect(requests[0]?.system.join('\n')).toMatch(/^Agent set Model to engine:sonnet$/m)
+    expect(requests.flatMap((request) => request.system).join('\n')).not.toContain('You set Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
@@ -148,19 +151,23 @@ describe('an agent drives the widget through the engine', () => {
     )
     await engine.session.send('Find the crate')
     expect(await screen.findByText('Crate found')).toBeVisible()
-    expect((await engine.requests()).slice(2).flatMap((request) => request.system)).not.toEqual(
-      expect.arrayContaining([expect.stringContaining('You set Model to')]),
-    )
+    const crateHeard = (await engine.requests())
+      .slice(2)
+      .flatMap((request) => request.system)
+      .join('\n')
+    expect(crateHeard).not.toContain('You set Model to')
+    expect(crateHeard).not.toMatch(/^Agent set /m)
     expect(JSON.stringify(await engine.session.tool('agent_snapshot').call({}))).not.toContain('Model T crate')
     expect(
       await engine.session.tool('agent_act').call({
         steps: [
-          {ref: 'Model: Opus 5.5', action: 'press'},
-          {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+          {ref: 'Model: Sonnet 5.5', action: 'press'},
+          {ref: 'Model', action: 'setValue', args: ['Opus 5.5']},
         ],
       }),
     ).toEqual(expect.objectContaining({ok: true}))
-    expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
+    expect(screen.getAllByRole('button', {name: 'Model: Opus 5.5'})).toContain(ownModel)
     expect(await engine.session.tool('agent_snapshot').call({})).not.toEqual(
       expect.arrayContaining([expect.objectContaining({label: expect.stringMatching(/\bexec\b|trace/i)})]),
     )
@@ -246,12 +253,12 @@ describe('an agent drives the widget through the engine', () => {
 
     const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
       steps: [
-        {ref: 'Model: Sonnet 5.5', action: 'press'},
-        {ref: 'Model', action: 'setValue', args: ['Opus 5.5']},
+        {ref: 'Model: Opus 5.5', action: 'press'},
+        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
       ],
     })
     expect(outsideAct.isError).toBeUndefined()
-    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
+    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Sonnet 5.5')
 
     const sendSentence = 'Sends this message as you'
     const sending = engine.session.tool('agent_act').call({

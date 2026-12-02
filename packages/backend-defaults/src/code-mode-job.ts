@@ -27,7 +27,7 @@ export type WaitedJob = {id: string; status: Job.Status; output?: string; error?
 
 export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
 
-export type CodeModeOrigin = 'chat' | 'hub'
+export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
 
 export type CodeModeOutcome = {text: string; failed: boolean}
 
@@ -175,7 +175,7 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
         if (Option.isSome(blocked)) return yield* restore(settled).pipe(Effect.onInterrupt(() => jobs.cancel(id)))
         const job = yield* jobs.background(id)
         if (job?.notificationID === undefined) return yield* settled
-        if (input.origin === 'chat')
+        if (input.origin !== 'hub')
           yield* reportInSession(id, sessionID).pipe(
             Effect.catchCause((cause) =>
               Effect.logWarning(`Code Mode script ${id} could not reach its session`, cause),
