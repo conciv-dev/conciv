@@ -1,6 +1,6 @@
 import {log} from 'evlog'
 import {z} from 'zod'
-import {onCleanup, type ParentProps} from 'solid-js'
+import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
 import {
   AgentRegistryProvider,
   createAgent,
@@ -17,7 +17,9 @@ type HistoryRequest = Extract<AgentRequest, {type: 'history'}>
 
 type QueryRequest = Extract<AgentRequest, {type: 'query'}>
 
-type Running = {readonly requestId: string; readonly callId: string | undefined}
+type OpenCall = {readonly controller: AbortController; readonly callId: string | undefined}
+
+const UiAgentContext = createContext<{serve: (input: {tabId: string}) => () => void}>()
 
 const toJson = (value: unknown) => z.json().parse(JSON.parse(JSON.stringify(value ?? null)))
 
@@ -50,19 +52,17 @@ function logAct({steps, result}: {steps: readonly {ref: string; action: string}[
 }
 
 export function UiAgentHost(props: ParentProps) {
-  const client = useAppData().client
-  const rpc = client.rpc(UiAgent)
-  const tabId = usePluginAttachment().browserTab.id
-  const owner: {turn: Promise<unknown>; running: Running | undefined; calls: Map<string, AbortController>} = {
-    turn: Promise.resolve(),
-    running: undefined,
-    calls: new Map(),
-  }
+  const rpc = useAppData().client.rpc(UiAgent)
+  const calls = new Map<string, OpenCall>()
   const registry = createRegistry()
+
+  const requestFor = (callId: string | undefined) =>
+    [...calls].find(([, call]) => callId !== undefined && call.callId === callId)?.[0]
+
   const {agent, guarded} = createAgent({
     registry,
-    allow: async (action, {signal}) => {
-      const requestId = owner.running?.requestId
+    allow: async (action, {signal, callId}) => {
+      const requestId = requestFor(callId)
       if (requestId === undefined) {
         log.warn({
           action: 'agent',
@@ -81,24 +81,11 @@ export function UiAgentHost(props: ParentProps) {
   })
   const history = createHistory({agent, guarded})
 
-  const inTurn = <T,>({requestId, callId, run}: {requestId: string; callId?: string; run: () => Promise<T>}) => {
-    const next = owner.turn.then(async () => {
-      owner.running = {requestId, callId}
-      try {
-        return await run()
-      } finally {
-        owner.running = undefined
-      }
-    })
-    owner.turn = next.catch(() => undefined)
-    return next
-  }
-
   const historyOp = async (request: HistoryRequest) => {
     log.info({action: 'agent', message: `history ${request.op}`, op: request.op})
     if (request.op === 'entries') return history.entries()
-    if (request.op === 'seek') return history.seek(request.to)
-    if (request.op === 'undoSource') return history.undoSource(request.source)
+    if (request.op === 'seek') return history.seek(request.to, {callId: request.callId})
+    if (request.op === 'undoSource') return history.undoSource(request.source, {callId: request.callId})
     history.clear()
     return null
   }
@@ -122,30 +109,16 @@ export function UiAgentHost(props: ParentProps) {
     return found
   }
 
-  const perform = ({
-    requestId,
-    request,
-    signal,
-  }: {
-    requestId: string
-    request: AgentRequest
-    signal: AbortSignal
-  }): Promise<unknown> => {
-    if (request.type === 'snapshot') return Promise.resolve(agent.snapshot())
+  const perform = async ({request, signal}: {request: AgentRequest; signal: AbortSignal}): Promise<unknown> => {
+    if (request.type === 'snapshot') return agent.snapshot()
     if (request.type === 'query') return query(request)
-    if (request.type === 'history') return inTurn({requestId, run: () => historyOp(request)})
-    return inTurn({
-      requestId,
-      callId: request.callId,
-      run: async () => {
-        const result = await agent.act({steps: request.steps}, {signal, callId: request.callId})
-        logAct({steps: request.steps, result})
-        return result
-      },
-    })
+    if (request.type === 'history') return historyOp(request)
+    const result = await agent.act({steps: request.steps}, {signal, callId: request.callId})
+    logAct({steps: request.steps, result})
+    return result
   }
 
-  const outcomeFor = async (input: {requestId: string; request: AgentRequest; signal: AbortSignal}) => {
+  const outcomeFor = async (input: {request: AgentRequest; signal: AbortSignal}) => {
     try {
       return {type: 'success', value: toJson(await perform(input))} satisfies AgentOutcome
     } catch (error) {
@@ -155,51 +128,68 @@ export function UiAgentHost(props: ParentProps) {
 
   const answer = async ({requestId, request}: {requestId: string; request: AgentRequest}) => {
     const controller = new AbortController()
-    owner.calls.set(requestId, controller)
-    const outcome: AgentOutcome = await outcomeFor({requestId, request, signal: controller.signal})
-    owner.calls.delete(requestId)
+    calls.set(requestId, {
+      controller,
+      callId: request.type === 'act' || request.type === 'history' ? request.callId : undefined,
+    })
+    const outcome = await outcomeFor({request, signal: controller.signal})
+    calls.delete(requestId)
     if (controller.signal.aborted) return
     await rpc
       .result({requestId, outcome})
       .catch((error: unknown) => log.warn({action: 'agent', message: 'the widget could not answer the engine', error}))
   }
 
-  const stopCalls = rpc.events.on('call', (event) => {
-    const call = UiAgent.events.call.schema.safeParse(event.data)
-    if (!call.success || call.data.tabId !== tabId) return
-    void answer({requestId: call.data.requestId, request: call.data.request})
-  })
-
-  const stopCancels = rpc.events.on('cancel', (event) => {
-    const cancel = UiAgent.events.cancel.schema.safeParse(event.data)
-    if (!cancel.success || cancel.data.tabId !== tabId) return
-    owner.calls.get(cancel.data.requestId)?.abort()
-  })
-
-  const stopLogging = registry.listen({listener: (change) => logChange({change})})
-
-  const sendChange = async (change: ObservedChange) => {
-    const callId = change.source === 'agent' ? owner.running?.callId : undefined
-    const sent = {tabId, change: {...change, value: toJson(change.value), previous: toJson(change.previous)}}
+  const sendChange = async ({tabId, change}: {tabId: string; change: ObservedChange}) => {
+    const {callId, ...observed} = change
+    const sent = {tabId, change: {...observed, value: toJson(change.value), previous: toJson(change.previous)}}
     await rpc.changed(callId === undefined ? sent : {...sent, callId})
   }
 
-  const stopChanges = agent.subscribe((change) => {
-    sendChange(change).catch((error: unknown) =>
-      log.warn({action: 'agent', message: 'the widget could not send a change to the engine', error}),
-    )
-  })
+  const serve = ({tabId}: {tabId: string}) => {
+    const stopCalls = rpc.events.on('call', (event) => {
+      const call = UiAgent.events.call.schema.safeParse(event.data)
+      if (!call.success || call.data.tabId !== tabId) return
+      void answer({requestId: call.data.requestId, request: call.data.request})
+    })
+    const stopCancels = rpc.events.on('cancel', (event) => {
+      const cancel = UiAgent.events.cancel.schema.safeParse(event.data)
+      if (!cancel.success || cancel.data.tabId !== tabId) return
+      calls.get(cancel.data.requestId)?.controller.abort()
+    })
+    const stopChanges = agent.subscribe((change) => {
+      sendChange({tabId, change}).catch((error: unknown) =>
+        log.warn({action: 'agent', message: 'the widget could not send a change to the engine', error}),
+      )
+    })
+    return () => {
+      stopCalls()
+      stopCancels()
+      stopChanges()
+      calls.forEach((call) => call.controller.abort())
+    }
+  }
+
+  const stopLogging = registry.listen({listener: (change) => logChange({change})})
 
   onCleanup(() => {
-    stopCalls()
-    stopCancels()
-    stopChanges()
     stopLogging()
-    owner.calls.forEach((controller) => controller.abort())
-    owner.calls.clear()
+    calls.forEach((call) => call.controller.abort())
+    calls.clear()
     history.destroy()
     agent.destroy()
   })
 
-  return <AgentRegistryProvider registry={registry}>{props.children}</AgentRegistryProvider>
+  return (
+    <UiAgentContext.Provider value={{serve}}>
+      <AgentRegistryProvider registry={registry}>{props.children}</AgentRegistryProvider>
+    </UiAgentContext.Provider>
+  )
+}
+
+export function UiAgentTab() {
+  const host = useContext(UiAgentContext)
+  const tabId = usePluginAttachment().browserTab.id
+  if (host) onCleanup(host.serve({tabId}))
+  return null
 }

@@ -4,8 +4,12 @@
 
 `UiAgentHost` gives each widget mount its own UI agent: the registry every kit component joins, the agent that reads
 and drives them (`createAgent`), and the history of their changes (`createHistory`). It wraps the plugin host in
-`runtime/plugin/root.tsx`, so the shell's own components and every plugin's views are in the registry; each plugin
+`PluginRoot` (`runtime/plugin/root.tsx`), above the plugin host's `useDialog`, so the shell's own components, every
+plugin's views and the dialogs a plugin opens (rendered under the plugin host's owner) are in the registry. Each plugin
 area marks its components with the plugin id (`AgentOwnerScope` in `frontend-app-api`'s `PluginArea`).
+
+`UiAgentTab`, in `PluginAttachment`, connects the host to the engine for the widget's own browser tab, which the
+attachment creates.
 
 ## Where calls come from
 
@@ -19,6 +23,7 @@ one the shell registers for the session it shows) and replies with `result`. A `
 - Before an act's step runs, the agent asks the engine with `allow`; the engine decides, with its permission cards.
 - Every settled change goes to the engine with `changed`; a change an act made carries that act's `callId`, so the
   engine does not tell the calling session what it already knows.
-- Acts and history operations run one at a time, so a change and an `allow` belong to the call that runs.
+- An act's and a history operation's `callId` stamps every change it makes and every `allow` it asks; the host maps
+  that `callId` back to the engine's request.
 - Each act, query, change and history operation is logged with evlog, `action: 'agent'`; secret values are logged as
   `[redacted]`.
