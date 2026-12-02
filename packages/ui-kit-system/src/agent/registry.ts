@@ -437,6 +437,9 @@ function createRegistry(): Registry {
     if (entry.row) {
       change.row = entry.row
     }
+    if (details.callId !== undefined) {
+      change.callId = details.callId
+    }
     owner.state.listeners.forEach(
       (hearsSteps, listener) => (live ?? hearsSteps) === hearsSteps && listener(change, parts),
     )

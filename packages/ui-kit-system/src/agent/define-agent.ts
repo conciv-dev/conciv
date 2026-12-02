@@ -284,7 +284,12 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
       if (stamp) {
         zagCommitted.keys.add(key)
       }
-      context?.registry.settle({id, key, value: zagDetails[key], details: {reason, source}})
+      context?.registry.settle({
+        id,
+        key,
+        value: zagDetails[key],
+        details: stamp?.callId === undefined ? {reason, source} : {reason, source, callId: stamp.callId},
+      })
     }
   }
 

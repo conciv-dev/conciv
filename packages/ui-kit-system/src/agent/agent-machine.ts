@@ -29,7 +29,10 @@ type AgentAction = {
   confirm?: string
 }
 
-type Allow = (step: AgentAction, context: {signal: AbortSignal}) => boolean | Promise<boolean>
+type Allow = (
+  step: AgentAction,
+  context: {signal: AbortSignal; callId: string | undefined},
+) => boolean | Promise<boolean>
 
 type Found = {entry: Entry; instance: AgentInstance; parts: Bound[]}
 

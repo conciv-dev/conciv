@@ -1519,6 +1519,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const controller = new AbortController()
     const wait = timeout ?? 300_000
     const signal = callerSignal()
+    const callId = owner.state.caller?.callId
     const timer: {id?: ReturnType<typeof setTimeout>} = {}
     const late = new Promise<'late'>((resolve) => {
       timer.id = setTimeout(() => resolve('late'), wait)
@@ -1534,7 +1535,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         if (controller.signal.aborted) {
           return false
         }
-        if (!(await check(stepAction, {signal: controller.signal}))) {
+        if (!(await check(stepAction, {signal: controller.signal, callId}))) {
           return false
         }
       }
@@ -2477,7 +2478,15 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       })
     })
 
-  const guarded: GuardedAct = (steps, guard) => inTurn(() => act({steps}, guard))
+  const guarded: GuardedAct = (steps, guard, callId) =>
+    inTurn(async () => {
+      dispatch({type: 'callStarted', caller: {signal: undefined, callId}})
+      try {
+        return await act({steps}, guard)
+      } finally {
+        dispatch({type: 'callEnded'})
+      }
+    })
 
   const agent = {
     snapshot: (): AgentComponent[] => {

@@ -12,6 +12,7 @@ type ObservedChange = {
   previous: unknown
   reason: string
   source: ChangeSource
+  callId?: string
 }
 
 type Part = {slot: string; key?: string; el: HTMLElement}
@@ -48,7 +49,7 @@ type OffPageComponent = {
   [state: string]: unknown
 }
 
-type Details = {reason: string; source: ChangeSource}
+type Details = {reason: string; source: ChangeSource; callId?: string}
 
 type Entry = {
   readonly ref: string
@@ -446,7 +447,7 @@ function stepCommitted(
     if (sameValue(current[key], from, changedInPlace)) {
       continue
     }
-    effects.push({type: 'commit', id, key, value: current[key], details: {reason: details.reason, source: 'agent'}})
+    effects.push({type: 'commit', id, key, value: current[key], details: {...details, source: 'agent'}})
   }
   return step(next, effects)
 }
