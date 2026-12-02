@@ -3,7 +3,7 @@ import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 
 describe('reading the stored logs', () => {
-  test('rows come newest first, filter on columns and data paths, page without overlap, refuse hostile field names before SQL, and group with measures, buckets, having and top N in SQLite', async ({
+  test('rows come newest first, filter on columns and data paths, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having and top N in SQLite, and suggest the keys and top values to filter on', async ({
     createEngine,
   }) => {
     const service = 'logs-query-journey'
@@ -70,6 +70,7 @@ describe('reading the stored logs', () => {
       await expect(rpc.logs.query({groupBy: [hostile], measures: [{fn: 'count'}]})).rejects.toMatchObject({
         code: 'BAD_REQUEST',
       })
+      await expect(rpc.logs.attributes({key: hostile})).rejects.toMatchObject({code: 'BAD_REQUEST'})
     }
 
     const byPath = await rpc.logs.query({
@@ -123,5 +124,39 @@ describe('reading the stored logs', () => {
       ]),
     )
     expect(topTwo.groups).toHaveLength(4)
+
+    const keys = await rpc.logs.attributes({filters: [ours], limit: 50})
+    expect(keys.values).toEqual([])
+    expect(keys.keys).toEqual(
+      expect.arrayContaining([
+        {key: 'plugin', count: 12},
+        {key: 'kind', count: 12},
+        {key: 'path', count: 12},
+        {key: 'status', count: 9},
+      ]),
+    )
+    const timingKeys = await rpc.logs.attributes({
+      filters: [ours, {field: 'kind', op: '=', value: 'timing'}],
+      limit: 50,
+    })
+    expect(timingKeys.keys).toEqual(expect.arrayContaining([{key: 'plugin', count: 3}]))
+    expect(timingKeys.keys.map((entry) => entry.key)).not.toContain('status')
+
+    const plugins = await rpc.logs.attributes({filters: [ours], key: 'plugin'})
+    expect(plugins).toEqual({
+      keys: [],
+      values: [
+        {value: 'tanstack', count: 8},
+        {value: 'page', count: 4},
+      ],
+    })
+    const failingStatus = await rpc.logs.attributes({
+      filters: [ours, {field: 'status', op: '>=', value: 500}],
+      key: 'status',
+    })
+    expect(failingStatus.values).toEqual([
+      {value: 500, count: 1},
+      {value: 503, count: 1},
+    ])
   })
 })

@@ -1,6 +1,6 @@
 import {and, asc, desc, gte, inArray, like, lte, or, sql, type SQL} from 'drizzle-orm'
 import {z} from 'zod'
-import type {LogFilter, LogGroup, LogsQueryInput} from '@conciv/protocol'
+import type {LogFilter, LogGroup, LogsAttributesInput, LogsAttributesOutput, LogsQueryInput} from '@conciv/protocol'
 import {logEvents} from '../../db/schema.js'
 
 type Measure = NonNullable<LogsQueryInput['measures']>[number]
@@ -65,7 +65,7 @@ function filterSql(filter: LogFilter): SQL {
   return sql`${target} ${sql.raw(COMPARISONS[op])} ${bindable(value)}`
 }
 
-function whereSql(input: LogsQueryInput): SQL | undefined {
+function whereSql(input: Pick<LogsQueryInput, 'since' | 'until' | 'text' | 'filters'>): SQL | undefined {
   const text = input.text === undefined ? undefined : `%${input.text}%`
   return and(
     input.since === undefined ? undefined : gte(logEvents.timestamp, input.since),
@@ -252,4 +252,53 @@ export function readGroup(row: unknown, input: LogsQueryInput): LogGroup {
     values: (input.measures ?? []).map((_, index) => ValueSchema.parse(fields[`m${index}`])),
     other,
   }
+}
+
+const ATTRIBUTE_COLUMNS = [
+  'level',
+  'service',
+  'environment',
+  'message',
+  'method',
+  'path',
+  'status',
+  'durationMs',
+  'requestId',
+  'source',
+  'sessionId',
+  'error',
+] as const
+
+function attributesWhereSql(input: LogsAttributesInput, extra: SQL): SQL {
+  const where = and(whereSql(input), extra)
+  return where === undefined ? extra : where
+}
+
+export function attributeKeysSql(input: LogsAttributesInput): SQL {
+  const columns = sql.join(
+    ATTRIBUTE_COLUMNS.map((column) => sql`${column}, ${COLUMNS[column]}`),
+    sql`, `,
+  )
+  const fields = sql`json_patch(json_object(${columns}), coalesce(${logEvents.data}, '{}'))`
+  return sql`select attribute.key as "key", count(*) as "count" from ${logEvents}, json_each(${fields}) as attribute where ${attributesWhereSql(input, sql`attribute.type != 'null'`)} group by "key" order by "count" desc, "key" asc limit ${input.limit}`
+}
+
+export function attributeValuesSql(input: LogsAttributesInput, key: string): SQL {
+  const value = fieldSql(key)
+  return sql`select ${value} as "value", count(*) as "count" from ${logEvents} where ${attributesWhereSql(input, sql`${value} is not null`)} group by "value" order by "count" desc, "value" asc limit ${input.limit}`
+}
+
+const AttributeKeySchema = z.object({key: z.string(), count: z.number()})
+
+const AttributeValueSchema = z.object({
+  value: z.union([z.string(), z.number(), z.boolean(), z.null()]).catch(null),
+  count: z.number(),
+})
+
+export function readAttributeKeys(rows: readonly unknown[]): LogsAttributesOutput['keys'] {
+  return rows.map((row) => AttributeKeySchema.parse(row))
+}
+
+export function readAttributeValues(rows: readonly unknown[]): LogsAttributesOutput['values'] {
+  return rows.map((row) => AttributeValueSchema.parse(row))
 }

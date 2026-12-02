@@ -46,6 +46,16 @@ type Query = {
   limit: number
 }
 
+type AttributesQuery = {
+  since?: string | undefined
+  until?: string | undefined
+  filters?: readonly Filter[] | undefined
+  key?: string | undefined
+  limit: number
+}
+
+type AttributeValue = string | number | boolean | null
+
 type TailQuery = {
   level?: readonly EventLevel[] | undefined
   source?: 'engine' | 'client' | undefined
@@ -135,6 +145,55 @@ function matches(row: LogEvent, query: Query): boolean {
   return inRange(row, query) && hasText(row, query.text) && (query.filters ?? []).every((filter) => passes(row, filter))
 }
 
+const ATTRIBUTE_COLUMNS = [
+  'level',
+  'service',
+  'environment',
+  'message',
+  'method',
+  'path',
+  'status',
+  'durationMs',
+  'requestId',
+  'source',
+  'sessionId',
+  'error',
+] as const
+
+function presentKeys(row: LogEvent): string[] {
+  const data: unknown = row.data === null ? {} : JSON.parse(row.data)
+  const fields = typeof data === 'object' && data !== null ? Object.entries(data) : []
+  return [
+    ...ATTRIBUTE_COLUMNS.filter((column) => row[column] !== null),
+    ...fields.filter(([, value]) => value !== null).map(([key]) => key),
+  ]
+}
+
+function attributeValue(value: unknown): AttributeValue {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (typeof value === 'boolean') return value ? 1 : 0
+  return value === null || value === undefined ? null : JSON.stringify(value)
+}
+
+function topCounts<Value>(values: readonly Value[], limit: number): {value: Value; count: number}[] {
+  const counts = Map.groupBy(values, (value) => value)
+  return [...counts]
+    .map(([value, found]) => ({value, count: found.length}))
+    .toSorted((left, right) => right.count - left.count || compare(left.value, right.value))
+    .slice(0, limit)
+}
+
+function attributes(rows: readonly LogEvent[], query: AttributesQuery) {
+  const found = rows.filter((row) => matches(row, {...query, text: undefined}))
+  if (query.key === undefined) {
+    const keys = topCounts(found.flatMap(presentKeys), query.limit)
+    return {keys: keys.map(({value, count}) => ({key: value, count})), values: []}
+  }
+  const key = query.key
+  const values = found.map((row) => attributeValue(readField(row, key))).filter((value) => value !== null)
+  return {keys: [], values: topCounts(values, query.limit)}
+}
+
 function tailMatches(row: LogEvent, query: TailQuery): boolean {
   return (
     (query.level === undefined || query.level.length === 0 || query.level.some((level) => level === row.level)) &&
@@ -180,6 +239,7 @@ export function createLogs() {
       groups: [],
       next: null,
     }),
+    attributes: (input: AttributesQuery) => attributes(rows, input),
     tail: async function* (input: TailQuery, call: Call) {
       for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield row
     },

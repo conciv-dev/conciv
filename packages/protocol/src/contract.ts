@@ -30,6 +30,8 @@ import {credentialContract, integrationContract} from './integration-contract.js
 import {
   LogEvent,
   LogLevels,
+  LogsAttributesInput,
+  LogsAttributesOutput,
   LogsCleanupOutput,
   LogsQueryInput,
   LogsQueryOutput,
@@ -388,7 +390,14 @@ const PtyOutputItemSchema = z.union([
 ])
 const PTY_WRITE_MAX = 1024 * 1024
 
-export type {LogFilter, LogGroup, LogsQueryInput, LogsQueryOutput} from './schema/logs.js'
+export type {
+  LogFilter,
+  LogGroup,
+  LogsAttributesInput,
+  LogsAttributesOutput,
+  LogsQueryInput,
+  LogsQueryOutput,
+} from './schema/logs.js'
 
 export const contract = {
   auth: {
@@ -579,6 +588,7 @@ export const contract = {
     setLevel: oc.input(SetLogLevelInput).output(LogLevels),
     write: oc.input(LogsWriteInput).output(Ok),
     query: oc.input(LogsQueryInput).output(LogsQueryOutput),
+    attributes: oc.input(LogsAttributesInput).output(LogsAttributesOutput),
     tail: oc.input(LogsTailInput).output(asyncIteratorObject(LogEvent)),
     cleanup: oc.output(LogsCleanupOutput),
   },
