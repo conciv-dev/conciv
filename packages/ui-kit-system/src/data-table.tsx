@@ -45,6 +45,7 @@ const DENSE_ROW_SIZE = 24
 const TABLE = 'flex flex-col flex-1 min-h-0 text-[0.8125rem] text-chat-text font-chat'
 const HEADER_ROW = 'grid shrink-0 border-b border-chat-line text-chat-text-2'
 const HEADER_CELL = 'min-w-0 px-2 py-1.5 text-left font-medium'
+const DENSE_HEADER_CELL = 'min-w-0 px-1.5 py-0.5 text-left font-medium'
 const SORT_BUTTON =
   'flex items-center gap-1 w-full min-w-0 p-0 border-0 bg-transparent text-left font-medium text-inherit cursor-pointer hover:text-chat-text-hi focus-ring'
 const BODY_GROUP = 'flex flex-col flex-1 min-h-0'
@@ -137,7 +138,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
   }
   return (
     <div role="table" aria-label={props.label} aria-rowcount={rows().length + 1} class={TABLE}>
-      <div role="rowgroup" class={props.dense === true ? 'sr-only' : undefined}>
+      <div role="rowgroup">
         <For each={table.getHeaderGroups()}>
           {(group) => (
             <div role="row" class={HEADER_ROW} style={template()}>
@@ -147,7 +148,7 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
                   return (
                     <div
                       role="columnheader"
-                      class={HEADER_CELL}
+                      class={props.dense === true ? DENSE_HEADER_CELL : HEADER_CELL}
                       aria-sort={header.column.getCanSort() ? readAriaSort(direction()) : undefined}
                     >
                       <Show when={header.column.getCanSort()} fallback={<FlexRender header={header} />}>

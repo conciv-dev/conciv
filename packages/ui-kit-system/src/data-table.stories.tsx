@@ -28,12 +28,13 @@ const COLUMNS: DataTableColumn<Request>[] = [
   {accessorKey: 'durationMs', header: 'Duration', cell: (context) => `${context.getValue()} ms`},
 ]
 
-function Requests() {
+function Requests(props: {dense?: boolean}) {
   const [state, setState] = createStore({opened: ''})
   return (
     <div class="flex flex-col gap-2 h-90 w-150">
       <DataTable
         label="Requests"
+        dense={props.dense}
         rows={REQUESTS}
         columns={COLUMNS}
         onRowClick={(row) => setState('opened', `${row.method} ${row.path}`)}
@@ -66,5 +67,13 @@ export const Sortable: Story = {
     await expect(secondRow).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Opened PUT /api/plugins')).toBeVisible()
+  },
+}
+
+export const Dense: Story = {
+  render: () => <Requests dense />,
+  play: async ({canvasElement}) => {
+    const table = within(canvasElement).getByRole('table', {name: 'Requests'})
+    await expect(within(table).getByRole('columnheader', {name: 'Duration'})).toBeVisible()
   },
 }
