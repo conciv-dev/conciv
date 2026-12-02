@@ -22,7 +22,7 @@ describe('settings', () => {
 })
 
 describe('the log level setting', () => {
-  test("the saved log level applies at once, the project's beats the global one, an agent's change is temporary, the level survives a restart, and logs.setLevel saves it", async ({
+  test("the saved log level applies at once, the project's beats the global one, an agent's change is temporary, the level survives a restart, and logs.setLevel saves it for both sides while a one-side setLevel is temporary", async ({
     createEngine,
     connect,
   }) => {
@@ -55,6 +55,13 @@ describe('the log level setting', () => {
     expect(await restarted.logs.setLevel({level: 'debug', scope: 'all'})).toEqual({
       engine: 'debug',
       widget: 'debug',
+      dropped: 0,
+    })
+    expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({logLevel: 'debug'})
+
+    expect(await restarted.logs.setLevel({level: 'trace', scope: 'widget'})).toEqual({
+      engine: 'debug',
+      widget: 'trace',
       dropped: 0,
     })
     expect((await restarted.settings.all({scope: 'project', namespace: 'conciv'})).value).toEqual({logLevel: 'debug'})
