@@ -170,6 +170,12 @@ The plugin PR is done only when every line is true and was checked by the orches
   store (`section`, `sidebarOpen`, `range`, `sessionId`), remembered per project. Sidebar plugin entries = loaded
   plugins (the plugin list) that have events with a `kind` in the window.
 
+- Empty and off states (Omri, 2026-12-02): every section with no rows shows a designed empty state (the kit's
+  existing empty-state parts, the section's icon, one line saying what appears here and what produces it). With logging
+  off and no stored rows, the empty state says "Logging is off" with a "Turn on logging" link that opens Settings ›
+  General with the Log level row focused; with logging off and stored rows, the rows show under a `Callout` carrying the
+  same link.
+
 - [ ] **Step 1: Failing test** `describe('the Insights tab')`: the user opens Insights from the status bar and sees
       the Overview heading, KPI tiles for Cost, Errors and p95 request with values from seeded events, the vitals meters
       and the slowest run; a host failure log with `plugin: 'tanstack'` and no `kind` makes no sidebar entry; closes the
