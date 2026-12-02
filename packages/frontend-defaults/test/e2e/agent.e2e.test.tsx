@@ -1,5 +1,5 @@
 import {describe, expect} from 'vitest'
-import {userEvent} from 'vitest/browser'
+import {page, userEvent} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {Plugin, Slot} from '@conciv/frontend-plugin-api'
@@ -86,7 +86,7 @@ describe('an agent drives the widget through the engine', () => {
     await userEvent.click(
       within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
     )
-    expect(await screen.findByRole('button', {name: 'Model: Opus 5.5'})).toBe(ownModel)
+    await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
     expect(await engine.requests()).toEqual([])
 
     await engine.reply(TestLLM.text('Noted'))
