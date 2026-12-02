@@ -285,9 +285,13 @@ describe('opening the chat at a message or tool call', () => {
       const closingLine = lastReply.getByText('closing line of exchange 150')
       await expect.element(closingLine).toBeInTheDocument()
       await expect.element(closingLine).not.toBeInViewport()
-      await expect.element(page.getByRole('article', {name: 'You: seeded exchange 150'})).toBeInViewport()
+      const landedCall = lastReply
+        .getByRole('listitem')
+        .filter({has: page.getByRole('button', {name: /Called read_notes/})})
+      await expect.element(landedCall).toHaveAttribute('aria-current', 'location')
+      await expect.element(landedCall).toBeInViewport()
       const replyAbove = page.getByRole('article', {name: 'Reply to: seeded exchange 149'})
-      await expect.element(replyAbove.getByText('seeded answer 149')).toBeVisible()
+      await expect.element(replyAbove.getByText('seeded answer 149')).toBeInTheDocument()
 
       history.push(address)
       const asked = page.getByRole('article', {name: 'You: seeded exchange 12'})

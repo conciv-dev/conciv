@@ -30,9 +30,16 @@ const KEYS_TOWARD_START = ['Home', 'PageUp', 'ArrowUp']
 
 type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-anchor'; offset: number}
 
-type Landing = {on: 'end'; offset: number} | {on: 'turn'; key: string; offset: number}
+type Landing = {on: 'end'; offset: number} | {on: 'start'; offset: number} | {on: 'turn'; key: string; offset: number}
 
-type ReaderInput = 'untouched' | 'holding' | 'keying' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
+type ReaderInput =
+  | 'untouched'
+  | 'holding'
+  | 'keying'
+  | 'keying-to-start'
+  | 'touched'
+  | 'aiming-at-end'
+  | 'gliding-to-end'
 
 type OffsetRecovery =
   | {phase: 'viewport-attached'}
@@ -119,6 +126,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     syncAtEnd()
   }
 
+  const landAtStart = (element: HTMLElement): void => {
+    writeScroll(0, 'auto')
+    landed = {on: 'start', offset: element.scrollTop}
+    instance.scrollOffset = element.scrollTop
+    restingAnchor = {mode: 'preserve-reader-anchor', offset: element.scrollTop}
+    syncAtEnd()
+  }
+
   const turnStartOffset = (key: string): number | undefined => {
     const index = range(config.count()).findIndex((offset) => config.keyAt(offset) === key)
     if (index < 0) return undefined
@@ -198,6 +213,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const relandIfStill = (element: HTMLElement): boolean => {
     if (!stillOnTheLanding(element)) return false
+    if (landed?.on === 'start') {
+      landAtStart(element)
+      return true
+    }
     const turnKey = landedTurnKey(element)
     if (turnKey !== undefined) return relandOnTurn(turnKey)
     landOnEnd()
@@ -227,16 +246,19 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     instance.cancelScroll()
     if (readerInput !== 'holding') readerInput = 'touched'
   }
-  const readerScrolling = (): boolean => readerInput === 'holding' || readerInput === 'keying'
+  const keyScrolling = (): boolean => readerInput === 'keying' || readerInput === 'keying-to-start'
+  const readerScrolling = (): boolean => readerInput === 'holding' || keyScrolling()
   const noteKey = (event: KeyboardEvent): void => {
     noteReaderInput()
     const element = config.scrollElement()
     if (!element || readerInput === 'holding' || !keyScrollsTowardStart(event, element)) return
-    readerInput = 'keying'
+    readerInput = event.key === 'Home' ? 'keying-to-start' : 'keying'
     landed = undefined
   }
   const keyScrollSettled = (): void => {
-    if (readerInput === 'keying') readerInput = 'touched'
+    const element = config.scrollElement()
+    if (readerInput === 'keying-to-start' && element?.isConnected && element.scrollTop <= 0) landAtStart(element)
+    if (keyScrolling()) readerInput = 'touched'
   }
   const noteWheel = (event: WheelEvent): void => {
     noteReaderInput()
@@ -338,7 +360,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const instance = new Virtualizer(resolveOptions())
   instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
-    if (readerInput === 'keying') return false
+    if (keyScrolling()) return false
     const offset = instance.scrollOffset ?? 0
     return item.end <= offset || (item.start < offset && !instance.itemSizeCache.has(item.key))
   }
@@ -356,7 +378,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const followingReader = (): boolean => {
     const element = config.scrollElement()
     if (element === undefined) return true
-    if (readerInput === 'keying' || landedTurnKey(element) !== undefined) return false
+    if (keyScrolling() || landedTurnKey(element) !== undefined) return false
     return liveAtEnd() || readerInput === 'aiming-at-end' || (landed?.on === 'end' && stillOnTheLanding(element))
   }
 
@@ -377,6 +399,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     if (!element?.isConnected || readerScrolling() || !stillOnTheLanding(element)) {
       syncAtEnd()
+      return
+    }
+    if (landed?.on === 'start') {
+      landAtStart(element)
       return
     }
     const turnKey = landedTurnKey(element)
