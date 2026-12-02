@@ -65,6 +65,8 @@ export const Sortable: Story = {
     })
 
     await userEvent.tab()
+    await expect(within(duration).getByRole('separator', {name: 'Resize Duration'})).toHaveFocus()
+    await userEvent.tab()
     await expect(firstRow).toHaveFocus()
     await userEvent.keyboard('{ArrowDown}')
     await expect(secondRow).toHaveFocus()
@@ -167,7 +169,7 @@ export const Resizable: Story = {
     await expect(within(table).getByRole('button', {name: 'Duration'})).toHaveFocus()
     await userEvent.tab()
     await expect(handle).toHaveFocus()
-    await expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users2000 ms')
+    await expect(within(table).getAllByRole('row')[1]).toHaveTextContent('GET/api/users5000 ms')
   },
 }
 
