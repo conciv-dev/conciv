@@ -69,10 +69,10 @@ const machine = createMachine<PasswordFieldSchema>({
       },
     },
     actions: {
-      writeElement({context, event, scope}) {
+      writeElement({context, scope}) {
         writeControl({
           el: dom.getInputEl(scope),
-          value: event.value,
+          value: context.get('value'),
           writing: (writing) => context.set('writing', writing),
         })
       },

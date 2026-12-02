@@ -22,7 +22,7 @@ function writeValue(el: TextControl, value: string) {
 }
 
 const valueTransitions = {
-  'VALUE.SET': {guard: 'canWrite', actions: ['writeElement', 'setValue', 'syncElement']},
+  'VALUE.SET': {guard: 'canWrite', actions: ['setValue', 'writeElement']},
   TYPED: {actions: ['setValue', 'revertElement']},
   RESET: {actions: ['setValue', 'syncElement']},
 }

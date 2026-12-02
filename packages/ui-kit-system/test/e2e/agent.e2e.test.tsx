@@ -665,6 +665,16 @@ describe('a kit select reports to the widget registry', () => {
     expect(titleSubmit.ok).toBe(false)
     titled.unmount()
 
+    const heardInput: string[] = []
+    const held = mountWithAgent(() => (
+      <TextField label="Name" value="Ada" onInput={(event) => heardInput.push(event.currentTarget.value)} />
+    ))
+    const renamed = await held.agent.act({steps: [{ref: 'Name', action: 'setValue', args: ['Grace']}]})
+    expect(renamed.ok).toBe(false)
+    await expect.element(page.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
+    expect(heardInput).toEqual([])
+    held.unmount()
+
     const keyed = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await userEvent.keyboard('{ArrowDown}{Enter}')
