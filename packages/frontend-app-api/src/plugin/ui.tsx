@@ -32,6 +32,7 @@ import {
   Combobox,
   createListCollection,
   DataTable,
+  DateTime,
   Dialog,
   Drawer,
   Format,
@@ -561,6 +562,7 @@ export const ui = OpaqueUi.createInstance('v1', {
     Number: Format.Number,
     RelativeTime: Format.RelativeTime,
     Time: Format.Time,
+    DateTime,
   },
 })
 

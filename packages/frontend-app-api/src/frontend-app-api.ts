@@ -6,6 +6,7 @@ import type {
   createListCollection,
   DataTableColumn,
   DataTableProps,
+  DateTimeProps,
   Drawer,
   Format,
   HoverCard,
@@ -144,7 +145,9 @@ export type InternalHoverCardProps = ComponentProps<typeof HoverCard>
 
 export type InternalVirtualJsonTreeProps = VirtualJsonTreeProps
 
-export type InternalFormat = Pick<typeof Format, 'Number' | 'RelativeTime' | 'Time'>
+export type InternalFormat = Pick<typeof Format, 'Number' | 'RelativeTime' | 'Time'> & {
+  DateTime(props: DateTimeProps): JSX.Element
+}
 
 export type MentionItem = {id: string; label: string}
 
