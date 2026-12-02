@@ -12,7 +12,7 @@ import {
   stageChanges,
   type ObservedChange,
 } from '../../src/agent.js'
-import {createListCollection, EnvironmentProvider, Select, TextField} from '../../src/ui-kit-system.js'
+import {createListCollection, EnvironmentProvider, Select, Tabs, TextField} from '../../src/ui-kit-system.js'
 
 describe('a kit select reports to the widget registry', () => {
   type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
@@ -217,6 +217,13 @@ describe('a kit select reports to the widget registry', () => {
       <>
         <Region />
         <Region label="Plan" items={plans} placeholder="Choose a plan" />
+        <Tabs.Root defaultValue="general">
+          <Tabs.List>
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="billing">Billing</Tabs.Trigger>
+            <Tabs.Trigger value="team">Team</Tabs.Trigger>
+          </Tabs.List>
+        </Tabs.Root>
       </>
     ))
     const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
@@ -239,6 +246,13 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Free')
     expect(await staged.revert()).toEqual([])
     await expect.element(page.getByRole('combobox', {name: 'Plan'})).toHaveTextContent('Pro')
+    await userEvent.click(page.getByRole('tab', {name: 'Billing'}))
+    await userEvent.click(page.getByRole('tab', {name: 'Team'}))
+    await expect.element(page.getByRole('tab', {name: 'Team'})).toHaveAttribute('aria-selected', 'true')
+    expect(history.entries().slice(-2)).toEqual([
+      expect.objectContaining({key: 'value', value: 'billing', previous: 'general', source: 'mouse'}),
+      expect.objectContaining({key: 'value', value: 'team', previous: 'billing', source: 'mouse'}),
+    ])
     history.destroy()
     recorded.unmount()
 

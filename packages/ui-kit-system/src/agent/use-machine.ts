@@ -26,6 +26,7 @@ import {
   type HeldEvent,
 } from './held-machine.js'
 import {resolveSource, type ChangeSource} from './modality.js'
+import {readReason} from './reasons.js'
 import type {AgentInstance, Part} from './registry-machine.js'
 
 type MethodName<Api> = {
@@ -310,9 +311,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   function readCause() {
     const event = service.event.current()
     const stamp = readStamp(event)
-    const reason = stamp?.reason ?? (typeof event.type === 'string' && event.type !== '' ? event.type : 'imperative')
     const sourceOf = context?.sourceOf
     const input = context?.inputEvent()
+    const reason = stamp?.reason ?? readReason({name, event, inputEvent: input})
     const source = resolveSource({
       reason,
       eventSource: sourceOf && input ? () => sourceOf(input) : undefined,
