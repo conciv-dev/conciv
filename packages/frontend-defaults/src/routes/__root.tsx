@@ -12,6 +12,7 @@ import {
 } from '@tanstack/solid-router'
 import {QueryClientProvider, useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
+import {MarkdownProvider} from '@conciv/ui-kit-chat'
 import {createClientSettings, type TrustStatus} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
@@ -226,20 +227,22 @@ function AppRoot() {
         <AppContext.Provider value={value}>
           <LayersContext.Provider value={value.layers}>
             <EngineReachabilityContext.Provider value={reachability}>
-              <DialogProvider>
-                <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
-                  <PluginAttachment>
-                    <PluginPanelKeys />
-                    <RootChrome
-                      fab={fab}
-                      activeSession={activeSession}
-                      politeMessage={politeMessage}
-                      assertiveMessage={assertiveMessage}
-                    />
-                    <PluginOverlay />
-                  </PluginAttachment>
-                </PluginRoot>
-              </DialogProvider>
+              <MarkdownProvider>
+                <DialogProvider>
+                  <PluginRoot composed={app.plugins} builtins={app.builtins} servers={app.servers}>
+                    <PluginAttachment>
+                      <PluginPanelKeys />
+                      <RootChrome
+                        fab={fab}
+                        activeSession={activeSession}
+                        politeMessage={politeMessage}
+                        assertiveMessage={assertiveMessage}
+                      />
+                      <PluginOverlay />
+                    </PluginAttachment>
+                  </PluginRoot>
+                </DialogProvider>
+              </MarkdownProvider>
             </EngineReachabilityContext.Provider>
           </LayersContext.Provider>
         </AppContext.Provider>

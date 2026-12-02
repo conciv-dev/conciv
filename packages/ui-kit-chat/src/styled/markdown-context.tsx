@@ -46,10 +46,13 @@ export type MarkdownCodeBlocks = {
   readonly actions: (language: string) => readonly MarkdownCodeAction[]
 }
 
+export type LoadedMarkdownRenderer = {module?: typeof import('./markdown-renderer.js')}
+
 const MarkdownContext = createContext<{
   readonly openLocalFile?: OpenLocalFile
   readonly localFileExists?: LocalFileExists
   readonly codeBlocks?: MarkdownCodeBlocks
+  readonly renderer: LoadedMarkdownRenderer
 }>()
 
 export function MarkdownProvider(
@@ -60,9 +63,11 @@ export function MarkdownProvider(
   }>,
 ): JSX.Element {
   const parent = useMarkdown()
+  const renderer: LoadedMarkdownRenderer = parent?.renderer ?? {}
   return (
     <MarkdownContext.Provider
       value={{
+        renderer,
         get openLocalFile() {
           return props.openLocalFile
         },
