@@ -1,4 +1,4 @@
-import {and, asc, desc, gte, like, lte, or, sql, type SQL} from 'drizzle-orm'
+import {and, asc, desc, gte, lte, or, sql, type SQL, type SQLWrapper} from 'drizzle-orm'
 import {z} from 'zod'
 import type {LogGroup, LogGroupKey, LogsAttributesInput, LogsAttributesOutput, LogsQueryInput} from '@conciv/protocol'
 import {logEvents} from '../../db/schema.js'
@@ -49,12 +49,20 @@ function fieldSql(field: string): SQL {
 
 type Window = Pick<LogsQueryInput, 'since' | 'until' | 'text'>
 
+export function escapeLike(text: string): string {
+  return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`)
+}
+
+export function likeSql(target: SQLWrapper, pattern: string): SQL {
+  return sql`${target} like ${pattern} escape '\\'`
+}
+
 function whereSql(input: Window, where: SQL | undefined): SQL | undefined {
-  const text = input.text === undefined ? undefined : `%${input.text}%`
+  const text = input.text === undefined ? undefined : `%${escapeLike(input.text)}%`
   return and(
     input.since === undefined ? undefined : gte(logEvents.timestamp, input.since),
     input.until === undefined ? undefined : lte(logEvents.timestamp, input.until),
-    text === undefined ? undefined : or(like(logEvents.message, text), like(logEvents.data, text)),
+    text === undefined ? undefined : or(likeSql(logEvents.message, text), likeSql(logEvents.data, text)),
     where,
   )
 }

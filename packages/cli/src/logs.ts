@@ -100,7 +100,7 @@ export const logsRoute = command(
   option(name('since'), description('only events at or after this ISO time'), schema(z.string().optional())),
   option(
     name('grep'),
-    description('only events whose message or fields contain this text'),
+    description('only events whose message or fields contain this text, in any case'),
     schema(z.string().optional()),
   ),
   option(

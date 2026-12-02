@@ -3,7 +3,7 @@ import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 
 describe('reading the stored logs', () => {
-  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having and top N in SQLite, and suggest the keys and top values to filter on', async ({
+  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having and top N in SQLite, and suggest the keys and top values to filter on', async ({
     createEngine,
   }) => {
     const service = 'logs-query-journey'
@@ -55,8 +55,12 @@ describe('reading the stored logs', () => {
     expect(tanstack.events).toHaveLength(8)
     const fineOnB = await rpc.logs.query({where: `${ours} && path.endsWith("b") && !(status == 404) && has(data.kind)`})
     expect(fineOnB.events.map((event) => event.durationMs).toSorted()).toEqual([100, 200, 300])
-    const eitherSlow = await rpc.logs.query({where: `${ours} && (durationMs >= 400 || message.contains("event 9"))`})
+    const eitherSlow = await rpc.logs.query({where: `${ours} && (durationMs >= 400 || message.contains("EVENT 9"))`})
     expect(eitherSlow.events.map((event) => event.message).toSorted()).toEqual(['event 8', 'event 9'])
+    expect((await rpc.logs.query({where: `${ours} && message.contains("event%9")`})).events).toEqual([])
+    const textInAnyCase = await rpc.logs.query({where: ours, text: 'Event 1'})
+    expect(textInAnyCase.events.map((event) => event.message).toSorted()).toEqual(['event 1', 'event 10', 'event 11'])
+    expect((await rpc.logs.query({where: ours, text: 'event_1'})).events).toEqual([])
     for (const injection of [`${ours} && message == "x') or 1=1 --"`, `${ours} && data["a') or 1=1 --"] == 1`]) {
       expect((await rpc.logs.query({where: injection})).events).toEqual([])
     }
