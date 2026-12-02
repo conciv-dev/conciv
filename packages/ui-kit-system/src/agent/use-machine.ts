@@ -376,11 +376,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const domEvent = readDomEvent(event) ?? handling.event ?? (isDismissal(event) ? handling.outside : undefined)
     const reason = stamp?.reason ?? readReason({name, event, domEvent})
     const modality = context?.modality
-    const source: ChangeSource = modality
-      ? modality.withSource(stamp ? 'agent' : undefined, () => modality.changeSource(reason, domEvent))
-      : stamp
-        ? 'agent'
-        : 'programmatic'
+    const changeSource = () => modality?.changeSource(reason, domEvent) ?? 'programmatic'
+    const source: ChangeSource = stamp ? (modality?.withSource('agent', changeSource) ?? 'agent') : changeSource()
     if (stamp && stamp.callId !== zagCommitted.callId) {
       zagCommitted.callId = stamp.callId
       zagCommitted.keys.clear()
