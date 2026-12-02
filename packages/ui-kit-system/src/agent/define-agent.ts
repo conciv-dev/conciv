@@ -58,7 +58,7 @@ type FieldIds = {label: string | undefined; control: string | undefined}
 
 type FieldFlag = 'disabled' | 'readOnly' | 'invalid' | 'required'
 
-type PartIds = {id?: string | undefined}
+type PartIds = {id?: string | undefined; 'data-part'?: string | undefined}
 
 type PartProps = (...args: never[]) => PartIds
 
@@ -137,29 +137,40 @@ function defineAgent<Schema extends MachineSchema, Api extends object>(
   return {...definition, machine}
 }
 
-const partId = (read: PartProps | undefined) => (read && read.length === 0 ? read().id : undefined)
+function ownPart(read: PartProps | undefined) {
+  const props = read && read.length === 0 ? read() : undefined
+  return {slot: props?.['data-part'] ?? '', id: props?.id}
+}
+
+function readPart(el: HTMLElement, slot: string): Part {
+  const key = el.getAttribute('data-value')
+  return key === null ? {slot, el} : {slot, key, el}
+}
 
 function readParts({
-  ids,
+  owned,
   scope,
   selector,
 }: {
-  ids: readonly (string | undefined)[]
+  owned: readonly {slot: string; id: string | undefined}[]
   scope: Service<MachineSchema>['scope']
   selector: string
 }): Part[] {
-  const containers = ids
-    .flatMap((elementId) => (elementId === undefined ? [] : [scope.getById(elementId)]))
-    .filter((el, index, all): el is HTMLElement => isHTMLElement(el) && all.indexOf(el) === index)
-  const found = containers.flatMap((container) => [container, ...Array.from(container.querySelectorAll(selector))])
-  return found
-    .filter((el, index): el is HTMLElement => isHTMLElement(el) && found.indexOf(el) === index)
-    .map((el) => {
-      const key = el.getAttribute('data-value')
-      return key === null
-        ? {slot: el.getAttribute('data-part') ?? '', el}
-        : {slot: el.getAttribute('data-part') ?? '', key, el}
-    })
+  const containers = owned.flatMap(({slot, id}) => {
+    const el = id === undefined ? null : scope.getById(id)
+    return isHTMLElement(el) ? [{slot, el}] : []
+  })
+  const parts = containers.filter((part, index) => containers.findIndex((each) => each.el === part.el) === index)
+  const elements = new Set<Element>(parts.map((part) => part.el))
+  for (const {el: container} of parts.slice()) {
+    for (const el of container.querySelectorAll(selector)) {
+      if (isHTMLElement(el) && !elements.has(el)) {
+        elements.add(el)
+        parts.push({slot: el.getAttribute('data-part') ?? '', el})
+      }
+    }
+  }
+  return parts.map(({slot, el}) => readPart(el, slot))
 }
 
 function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
@@ -408,8 +419,8 @@ function useAgent<Schema extends MachineSchema, Api extends AgentApi>({
     parts: () => {
       const current = api()
       return readParts({
-        ids: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
-          partId,
+        owned: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
+          ownPart,
         ),
         scope: service.scope,
         selector,
