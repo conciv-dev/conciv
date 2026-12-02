@@ -5,7 +5,7 @@ import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
-import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
+import {readLogLevel, type ConcivConfig, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
 import {htmlTags, makeWidgetInject} from './widget-middleware.js'
@@ -346,11 +346,7 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(
-  options: ConcivConfig = {},
-  builtins: Builtins = {},
-  logLevel: LogLevel = 'off',
-): DevToolsPlugin {
+export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}, logLevel?: LogLevel): DevToolsPlugin {
   const engines: Engine[] = []
   const deadlines: (() => void)[] = []
   const shutdown = createShutdownTracker()
@@ -447,7 +443,11 @@ export function makeViteHook(
       return resolveWidgetModule(id)
     },
     load(id) {
-      return loadWidgetModule(id, {apiBase, embedEntry: builtins.embedEntry ?? '@conciv/app', logLevel})
+      return loadWidgetModule(id, {
+        apiBase,
+        embedEntry: builtins.embedEntry ?? '@conciv/app',
+        logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
+      })
     },
     transform: {
       filter: {id: STAMPED_SOURCES},

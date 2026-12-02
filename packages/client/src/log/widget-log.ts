@@ -1,4 +1,5 @@
-import {initLogger, log, type DrainContext} from 'evlog'
+import {startLogger} from '@conciv/errors'
+import {log, type DrainContext} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import type {LogLevel} from '@conciv/types/config-types'
 import type {EngineConnection} from '../connection/engine-connection.js'
@@ -16,9 +17,7 @@ function readEvents(batch: readonly DrainContext[]) {
 }
 
 function applyLevel(level: LogLevel, drain: (context: DrainContext) => void): void {
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-widget'},
     pretty: false,
     silent: true,

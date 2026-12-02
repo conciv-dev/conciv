@@ -2,7 +2,7 @@ import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
 import {Effect, Layer, Logger, Option, References, Result, Schema} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {OtlpExporter, OtlpSerialization} from 'effect/observability'
-import {LogLevelSchema, parseRetention, type Retention} from '@conciv/types/config-types'
+import {LogLevelSchema, parseRetention, readLogLevel, type Retention} from '@conciv/types/config-types'
 import {hostLogger, storeLogger, type LogWriter} from './observability/host-sink.js'
 import * as LogStore from './observability/log-store.js'
 import * as LogLevel from './observability/log-level.js'
@@ -51,7 +51,7 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
     instance: options.instance,
   }
   const run = makeRunId()
-  const level = options.level ?? 'off'
+  const level = readLogLevel({config: options.level})
   const levels = LogLevel.layer({engine: level, widget: level}).pipe(
     Layer.merge(LogStore.layer(retention ?? defaultRetention())),
   )
