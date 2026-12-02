@@ -46,7 +46,7 @@ export function createReactGrab(log: BaseContext['log']): ReactGrab {
   }
 
   const getReactGrabAdapter = (): Promise<ReactGrabAdapter> => {
-    state.adapter ??= loadReactGrab().then((rg) => createAdapter(rg, setPicking, setCancelPick, log))
+    state.adapter ??= loadReactGrab().then((rg) => createAdapter(rg, {picking, setPicking}, setCancelPick, log))
     return state.adapter
   }
 
@@ -142,10 +142,18 @@ export type ReactGrabAdapter = {
 
 async function createAdapter(
   rg: typeof import('react-grab'),
-  setPicking: (active: boolean) => void,
+  {picking, setPicking}: {picking: Accessor<boolean>; setPicking: (active: boolean) => void},
   setCancelPick: (fn: (() => void) | null) => void,
   log: BaseContext['log'],
 ): Promise<ReactGrabAdapter> {
+  const escapes = new AbortController()
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape' && picking()) event.stopPropagation()
+    },
+    {capture: true, signal: escapes.signal},
+  )
   const api = rg.init({telemetry: false})
 
   let sink: GrabSink | null = null
@@ -222,7 +230,10 @@ async function createAdapter(
     },
     deactivate: () => api.deactivate(),
     isActive: () => api.isActive(),
-    dispose: () => api.dispose(),
+    dispose: () => {
+      escapes.abort()
+      api.dispose()
+    },
   }
 }
 
