@@ -23,8 +23,10 @@ function RequestDetails() {
         <Drawer.Backdrop />
         <Drawer.Positioner>
           <Drawer.Content>
-            <Drawer.Title>Request details</Drawer.Title>
-            <Drawer.CloseTrigger />
+            <Drawer.Header>
+              <Drawer.Title>Request details</Drawer.Title>
+              <Drawer.CloseTrigger />
+            </Drawer.Header>
             <dl class="mb-0 mt-3 gap-x-4 gap-y-1 grid grid-cols-[auto_1fr]">
               <For each={FIELDS}>
                 {([name, value]) => (

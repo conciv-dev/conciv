@@ -33,6 +33,14 @@ export const motion = {
     'animate-chat-presence-in animate-duration-[180ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-presence-out':
     'animate-chat-presence-out animate-duration-[120ms] animate-ease-chat animate-fill-mode-both motion-reduce:animate-none',
+  'anim-drawer-in':
+    'animate-chat-drawer-in animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-duration-[0.01ms]',
+  'anim-drawer-out':
+    'animate-chat-drawer-out animate-duration-chat-slow animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
+  'anim-backdrop-in':
+    'animate-fade-in animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-duration-[0.01ms]',
+  'anim-backdrop-out':
+    'animate-fade-out animate-duration-chat-slow animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
   'anim-tab-right':
     'animate-chat-slide-in-right animate-duration-[200ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-tab-left':
@@ -61,6 +69,7 @@ export const motion = {
   'trans-btn':
     '[transition:transform_100ms_var(--chat-ease),background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)]',
   'trans-lift': '[transition:transform_140ms_var(--chat-ease),box-shadow_140ms_var(--chat-ease)]',
+  'trans-drawer': 'transition-transform duration-[500ms] ease-chat-drawer motion-reduce:duration-[0.01ms]',
   'trans-tf150': '[transition:transform_150ms_var(--chat-ease)]',
   'trans-tf160': '[transition:transform_160ms_var(--chat-ease)]',
   'trans-tf-op':
