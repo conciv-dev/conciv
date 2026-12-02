@@ -1,23 +1,43 @@
-# Insights Plugin Implementation Plan
+# Insights, Part 1: Core Changes Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A built-in Insights plugin with its own tab that shows logs, spans, page network, web vitals, run cost and
-plugin events from one SQLite-backed query API, where every item opens a details drawer and a Go to into the chat.
+**Goal:** Every change outside the Insights plugin that the plugin needs, landed and merged first, on its own branch
+and in its own PR, before any Insights plugin code exists.
 
-**Architecture:** Everything shown is an evlog wide event in `log_events`. The engine gains a redesigned
-`logs.query` (filters, group by, buckets, measures, having, top N, cursor) and `logs.attributes`, an always-on
-OpenTelemetry tracer whose finished spans become evlog events, a `run` event per finished run, and a persisted log
-level. The browser side is a built-in plugin (bundled with the app like `page`) that captures network and vitals into
-the widget's evlog pipeline and draws the tab with ui-kit-system, TanStack Charts and d3-flame-graph.
+**Architecture:** The engine gains the redesigned `logs.query` and `logs.attributes`, an always-on tracer whose spans
+and runs become evlog events, and a persisted log level; the shell gains the Go to route and the log level setting;
+the kits gain `Drawer`, `DataTable` and the thread's `landOn`; the page plugin and plugin API carry the running call.
+Each change is useful on its own (the CLI, the agent and the shell use it) and ships with its own tests.
 
-**Tech Stack:** Effect, drizzle on `node:sqlite` 3.54.1, oRPC, evlog, OpenTelemetry (`@effect/opentelemetry`), Solid,
-TanStack Router, `@tanstack/solid-charts` 1.5.0, `@tanstack/solid-table`, `d3-flame-graph` 5.0.0, `web-vitals` 6.2.3,
-Ark UI (`@ark-ui/solid` 5.40), UnoCSS preset.
+**Tech Stack:** Effect, drizzle on `node:sqlite`, oRPC, evlog, OpenTelemetry (`@effect/opentelemetry`), Solid,
+TanStack Router, `@tanstack/solid-table`, Ark UI (`@ark-ui/solid` 5.40), UnoCSS preset.
 
 **Spec:** `docs/superpowers/specs/2026-12-02-insights-plugin-design.md`. Read it with this plan. Layout reference:
 `docs/superpowers/specs/assets/2026-12-02-insights/` (match it).
+
+**Order:** this plan merges first. Part 2 (`2026-12-02-insights-plugin-part-2-plugin.md`) starts from `main` with
+this merged.
+
+## Exactly what changes in core
+
+| Package                       | Change                                                                                                                                                                                                                                                            | Task    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `@conciv/protocol`            | `logs.query` input and output redesigned; new `logs.attributes` procedure in the contract                                                                                                                                                                         | 1, 2    |
+| `@conciv/backend-defaults`    | `log_events` generated columns `plugin`, `kind`, `trace_id` plus indexes and a migration; new `log-query.ts`; `log-store.ts` query, attributes, tracing off for its own work; `rpc/logs.ts` (off-gate removed, `setLevel` writes the setting, attributes handler) | 1, 2, 3 |
+| `@conciv/backend-defaults`    | `log-level.ts` seeded from and following the `conciv` settings `logLevel`; `engine/app.ts` wiring                                                                                                                                                                 | 3       |
+| `@conciv/backend-defaults`    | `otlp.ts` provider always on; new `span-events.ts` processor; `observability.ts` merges tracing in the local layer; span attributes in `ai/spans.ts`, `ai/code-mode.ts`, `backend-defaults.ts`; one `run` event at run end                                        | 5       |
+| `@conciv/cli`                 | `conciv logs` flags mapped onto the new query, output unchanged                                                                                                                                                                                                   | 1       |
+| `@internal/frontend-defaults` | `logLevel` preference; Logs group in General settings; route `panel.$sessionId._chat.at.$messageId.{-$toolCallId}.tsx`; `panel.$sessionId.tsx` redirect keeps the child path; chat pane lands on the target                                                       | 4, 6    |
+| `@conciv/ui-kit-chat`         | `ThreadScroller.landOn(key)` through the virtualizer's one-shot scroll path                                                                                                                                                                                       | 6       |
+| `@conciv/ui-kit-system`       | `Drawer` (Ark) and `DataTable` (`@tanstack/solid-table` on `VirtualList`), exported, with stories                                                                                                                                                                 | 7       |
+| `@conciv/frontend-plugin-api` | `Page.running` on the `Page` contract (**plugin API addition, needs Omri's yes**)                                                                                                                                                                                 | 8       |
+| `@conciv/plugin-page`         | page calls carry `toolCallId` and `sessionId`; the browser side sets and clears `running`                                                                                                                                                                         | 8       |
+| `pnpm-workspace.yaml`         | catalog entry `@tanstack/solid-table`                                                                                                                                                                                                                             | 7       |
+
+Nothing else outside `packages/plugins/insights` changes in Part 2 except the one line in `packages/app/src/builtins.ts`
+and the event logging in tanstack, test-runner and recorder.
 
 ## Global Constraints
 
@@ -45,18 +65,15 @@ Ark UI (`@ark-ui/solid` 5.40), UnoCSS preset.
    into JS); a raw-rows query never returns more than `limit` rows. Test in Task 1.
 2. **Hostile filter fields**: a `field` like `x') OR 1=1 --` or `__proto__` is refused by the schema before SQL;
    values are bound parameters, never spliced. Test in Task 1.
-3. **Logging off with history stored**: the tab shows stored rows plus the notice, never an empty screen. Tests in
-   Task 1 (rpc) and Task 11 (tab).
+3. **Logging off with history stored**: `logs.query` returns stored rows and `level: 'off'`. Test in Task 1.
 4. **Go to an old or deleted spot**: a message beyond the loaded window pages in; a message or session that no longer
-   exists lands on the session with a "This spot is no longer in the chat" callout, not a blank or a thrown error.
-   Test in Task 6.
-5. **Pages the user did not let the agent touch**: network and vitals from a tab with no running tool call carry no
-   `toolCallId`, and a cross-origin resource without `Timing-Allow-Origin` (status and sizes `0`) is shown as
-   "unknown", not as a failure. Test in Task 9.
+   exists lands on the session with a "This spot is no longer in the chat" callout. Test in Task 6.
+5. **The CLI after the redesign**: `conciv logs --grep x --level error --since <iso>` prints the same lines as before.
+   Test in Task 1 (`packages/cli` own test for the logs command).
 
 ## Done checklist
 
-The lane is done only when every line is true and was checked by the orchestrator in the real product:
+The core PR is done only when every line is true and was checked by the orchestrator:
 
 - [ ] `logs.query` answers raw rows (paged by `cursor`) and grouped results (`groupBy`, `bucket`, `measures`,
       `having`, `topN`) from one SQL statement each; the 2000 cap applies to raw rows only.
@@ -82,22 +99,12 @@ The lane is done only when every line is true and was checked by the orchestrato
 - [ ] ui-kit-system exports `Drawer` (Ark) and `DataTable` (TanStack Table on `VirtualList`), each with a story.
 - [ ] The engine sends `toolCallId` and `sessionId` with every page call, and the `Page` contract exposes the running
       call to other built-ins.
-- [ ] `@conciv/plugin-insights` is a built-in listed in `packages/app/src/builtins.ts`; its tab opens from the pane's
-      status bar.
-- [ ] Page network (Resource Timing) and web vitals (LCP, INP, CLS, FCP, TTFB with attribution) arrive in
-      `log_events` from page load on, tagged with the running call when there is one.
-- [ ] The tab: closeable remembered sidebar; Overview lands first; Runs (with the run timeline and per-run flame
-      chart), Network, Traces (aggregated flame graph), Logs (Live), Vitals, Cost, one entry per plugin with events.
-- [ ] Every mark, flame block, row and log line opens the Drawer with all fields, attribute actions (filter, exclude,
-      group by, add column, copy), Go to, Open trace (when it has a trace id), Copy as JSON.
-- [ ] tanstack, test-runner and recorder log their events with the shared fields and appear under Plugins.
-- [ ] Charts, the flame graph, `web-vitals` and the table load lazily: the widget's initial bundle does not grow by
-      more than the Insights entry itself (`pnpm conciv-bundle-size` before and after, numbers in the PR body).
-- [ ] Every new screen looked at by the orchestrator in Chromium and Firefox, conciv and terminal skins, light and
-      dark, sidebar open and closed, empty, loading, error and logging-off states; screenshots kept in the lane notes.
+- [ ] The CLI's `conciv logs` journeys pass in `packages/cli`'s own tests, unchanged output.
 - [ ] `turbo run test --filter` green for every touched package; `typecheck`; `pnpm lint`; `pnpm format`;
-      `pnpm exec fallow audit --changed-since main` shows nothing introduced; a changeset naming `@conciv/app` and
-      `@conciv/plugin-insights`; test budgets raised only with the per-test account in the PR body.
+      `pnpm exec fallow audit --changed-since main` shows nothing introduced; a changeset naming `@conciv/app`,
+      `@conciv/backend-defaults`, `@conciv/protocol`, `@conciv/cli`, `@conciv/ui-kit-chat`, `@conciv/ui-kit-system`,
+      `@conciv/frontend-plugin-api`, `@conciv/plugin-page`; test budgets raised only with the per-test account in the PR body.
+- [ ] The Settings log level row and the Go to landing looked at in Chromium and Firefox, both skins, light and dark.
 
 ## No list
 
@@ -125,6 +132,8 @@ The lane is done only when every line is true and was checked by the orchestrato
 - No host stamping of `plugin` and no plugin API change for it.
 - No sunburst, no ECharts, no `flame-chart-js`, no Grafana or Pyroscope components.
 - No copying code from `_ref/sentry` (FSL-1.1); ideas only.
+
+- No `packages/plugins/insights` in this PR. No Insights UI. No chart, flame graph or web-vitals dependency.
 
 ---
 
@@ -364,129 +373,11 @@ The lane is done only when every line is true and was checked by the orchestrato
       sees the call's `toolCallId` and session; after release it is `undefined`.
 - [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-page): the tab knows the running call`.
 
-### Task 9: The Insights built-in and page capture
+### Task 9: Core PR close
 
-**Files:**
-
-- Create: `packages/plugins/insights/` with `turbo gen package --args plugin insights "The conciv Insights plugin:
-  logs, spans, network, vitals and plugin events in one tab." browser install`, then reshape to a built-in like
-  `page`: `src/builtins.ts`, `src/insights.tsx` (setup), `src/capture.ts`
-- Modify: `packages/app/src/builtins.ts` (add `...insightsBuiltins`), `packages/app/package.json`
-- Test: `packages/plugins/insights/test/e2e/capture.e2e.test.tsx`
-
-**Interfaces:**
-
-- Consumes: `Page.running` (Task 8), evlog `log` (the widget's instance, bundled).
-- Produces: request events `{plugin:'page', kind:'request', name: url path, path, initiator, status|null,
-  durationMs, transferSize, sessionId?, toolCallId?}`; vital events `{plugin:'page', kind:'vital', name:
-  'LCP'|'INP'|'CLS'|'FCP'|'TTFB', value, rating, target (attribution selector), sessionId?, toolCallId?}`.
-  `status` is `null` when the browser gives `0`. Observers start in setup and stop on dispose; `web-vitals` loads by
-  dynamic import. Only the instance whose window is the host page captures; the pop-out window does not.
-
-- [ ] **Step 1: Failing test** (real engine through `createEngine`, `renderTestApp` with the built-in): a `fetch` from
-      the host page lands in `logs.query({filters:[{field:'kind',op:'=',value:'request'}]})` with its path and a
-      numeric `durationMs`; a fetch made while a gated page call runs carries that `toolCallId`; one made after carries
-      none; a cross-origin image without `Timing-Allow-Origin` has `status: null`; with the panel popped out, one fetch makes
-      exactly one row. A click on the host page produces an
-      `INP` or `FCP` vital row.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-insights): capture page network and web
-  vitals`.
-
-### Task 10: Chart, FlameGraph, KpiTile, VitalsMeter
-
-**Files:**
-
-- Create: `packages/plugins/insights/src/charts/chart.tsx`, `flame-graph.tsx`, `kpi-tile.tsx`, `vitals-meter.tsx`,
-  and their stories
-- Modify: `packages/plugins/insights/package.json` (`@tanstack/solid-charts`, `d3-flame-graph`, `web-vitals` via
-  the catalog; add to `pnpm-workspace.yaml` catalog)
-- Test: `packages/plugins/insights/test/e2e/charts.e2e.test.tsx`
-
-**Interfaces:**
-
-- Produces: `Chart(props: {definition: ChartDefinition, label: string, height: number, onSelect?: (datum) => void})`
-  reading token colours and fonts from the host element's computed custom properties once per skin change;
-  `FlameGraph(props: {root: FlameNode, label: string, onSelect: (node: FlameNode) => void})` with
-  `FlameNode = {name: string, value: number, children: FlameNode[], spanIds: string[]}`; `KpiTile(props: {label,
-  value, delta?, trend: number[], tone?: 'ok'|'warn'|'danger'})`; `VitalsMeter(props: {name, value, good: number,
-  poor: number, unit})` with LCP 2500/4000 ms, INP 200/500 ms, CLS 0.1/0.25, FCP 1800/3000 ms, TTFB 800/1800 ms.
-  Each is loaded with `lazy()` from the section that uses it.
-
-- [ ] **Step 1: Failing tests**: a `FlameGraph` labelled "Where time goes" exposes each frame as a button named
-      "<name>, <value> ms" and clicking one calls `onSelect` with it; a `Chart` with `onSelect` exposes its marks to the
-      keyboard and Enter selects; a `VitalsMeter` for INP 280 reads "INP 280 ms, needs improvement".
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-insights): themed charts and flame graph`.
-
-### Task 11: The tab shell and Overview
-
-**Files:**
-
-- Create: `packages/plugins/insights/src/tab/insights-tab.tsx`, `sidebar.tsx`, `header.tsx`, `overview.tsx`,
-  `queries.ts` (solid-query hooks over `logs.query` / `logs.attributes` / `sessions.list`)
-- Test: `packages/plugins/insights/test/e2e/insights-tab.e2e.test.tsx`
-
-**Interfaces:**
-
-- Consumes: Task 1/2 rpc, Task 10 components, Task 7 kit parts.
-- Produces: the `Panel` registration (`ctx.add(Panel, ...)`) titled "Insights"; in-tab section state in the plugin's
-  store (`section`, `sidebarOpen`, `range`, `sessionId`), remembered per project. Sidebar plugin entries = loaded
-  plugins (the plugin list) that have events with a `kind` in the window.
-
-- [ ] **Step 1: Failing test** `describe('the Insights tab')`: the user opens Insights from the status bar and sees
-      the Overview heading, KPI tiles for Cost, Errors and p95 request with values from seeded events, the vitals meters
-      and the slowest run; a host failure log with `plugin: 'tanstack'` and no `kind` makes no sidebar entry; closes the
-      sidebar with "Close sidebar", reloads, and it stays closed; with logging off the
-      callout "Logging is off" with a link "Turn on in Settings" shows above stored data.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-insights): the tab, sidebar and Overview`.
-
-### Task 12: Sections, the drawer and Go to
-
-**Files:**
-
-- Create: `packages/plugins/insights/src/tab/sections/{runs,run-timeline,network,traces,logs,vitals,cost,plugin}.tsx`,
-  `query-toolbar.tsx`, `details-drawer.tsx`
-- Test: `packages/plugins/insights/test/e2e/insights-sections.e2e.test.tsx`
-
-**Interfaces:**
-
-- Consumes: everything above; `Page.running` not needed here.
-- Produces: one query state per section `{mode:'rows'|'grouped', filters, groupBy, measure, topN, bucket, order}`;
-  the drawer's actions: Go to builds `/panel/$sessionId/at/$messageId/{-$toolCallId}` (exact when the item has
-  `toolCallId` and its run's `messageId`; "around here" = the last `run` event in that session starting before the
-  item); Open trace switches to Runs at that trace; attribute actions edit the section's query state.
-
-- [ ] **Step 1: Failing test** `describe('finding the request that failed')`: in Network the user switches to
-      Grouped, groups by path, sees `/_server/getUser` first by p95, clicks it, the drawer "POST /_server/getUser"
-      opens, "Filter to this value" adds the chip `path = /_server/getUser`, "Go to" opens the chat with the tool call
-      `page.click` current. `describe('reading one run')`: Runs, a run, the flame block `getUser` opens the drawer with its
-      parent and tool call. `describe('where time goes')`: Traces shows the flame graph with `CodeModeJob.execute`.
-      `describe('live logs')`: with Live on, a new event appears without reload.
-- [ ] **Step 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(plugin-insights): sections, details and Go to`.
-
-### Task 13: Plugins log their events
-
-**Files:**
-
-- Modify: `packages/plugins/tanstack/src/serverfn-trace.ts` (timing and error events), the build error path in
-  `packages/plugins/tanstack/src`; `packages/plugins/test-runner/src/run.ts` (one `kind:'count'` event per
-  finished test run: `name` the runner, `passed`, `failed`, `durationMs`); `packages/plugins/recorder/src` flush path
-  (`kind:'count'`, bytes, events)
-- Test: each plugin's existing e2e or it journey, one assertion each that the event lands in `logs.query`
-
-**Interfaces:**
-
-- Consumes: the shared field names (Global Constraints). Each event sets `plugin` to the plugin id.
-
-- [ ] **Step 1: Failing assertions** in each plugin's journey. **Step 2–4:** FAIL, implement, PASS.
-- [ ] **Step 5: Commit** per plugin: `feat(plugin-<id>): log events Insights shows`.
-
-### Task 14: Lane close
-
-- [ ] **Step 1:** Changeset naming `@conciv/app`, `@conciv/backend-defaults`, `@conciv/plugin-insights`, and each
-      touched plugin.
+- [ ] **Step 1:** Changeset (packages listed in the Done checklist).
 - [ ] **Step 2:** `pnpm exec fallow audit --changed-since main --format json`: nothing introduced.
-- [ ] **Step 3:** `pnpm conciv-bundle-size` before (main) and after; the widget's initial chunk grows only by the
-      Insights entry.
-- [ ] **Step 4:** Test budgets: list every new test case per package with the existing test checked against it;
-      raise only survivors.
-- [ ] **Step 5:** The orchestrator walks the Done checklist in the real product and keeps the screenshots.
+- [ ] **Step 3:** Test budgets: list every new test case per package with the existing test checked against it; raise
+      only survivors, account in the PR body.
+- [ ] **Step 4:** The orchestrator runs every touched package's gate, walks the Done checklist and the screens.
+- [ ] **Step 5:** Omri opens or asks for the PR; nothing is pushed before that.
