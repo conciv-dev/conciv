@@ -115,11 +115,14 @@ describe('an agent drives the widget through the engine', () => {
     ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
 
-    const listed = z.array(z.object({ref: z.string(), label: z.string().optional()}))
+    const listed = z.array(z.object({ref: z.string(), component: z.string(), label: z.string().optional()}))
     const sessionOptions = async () =>
       listed
         .parse(await engine.session.tool('agent_snapshot').call({}))
-        .find((component) => component.label?.endsWith('session options'))
+        .find(
+          (listedComponent) =>
+            listedComponent.component === 'button' && listedComponent.label?.endsWith('session options'),
+        )
     const before = await sessionOptions()
     expect(before).toEqual(expect.objectContaining({ref: expect.any(String)}))
     await engine.reply(
@@ -129,6 +132,23 @@ describe('an agent drives the widget through the engine', () => {
     await engine.session.send('Find the shelf')
     expect(await screen.findByText('Shelf found')).toBeVisible()
     expect(await sessionOptions()).toEqual(before)
+    await userEvent.click(page.getByRole('button', {name: 'Rename session'}).last())
+    const titleField = await screen.findByRole('textbox', {name: 'Session title'})
+    await userEvent.clear(titleField)
+    await userEvent.type(titleField, 'Shelf audit{Enter}')
+    const renamed = await screen.findByRole('button', {name: 'Shelf audit, session options'})
+    await userEvent.click(renamed)
+    await userEvent.click(
+      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+        name: 'Refresh the conversation',
+      }),
+    )
+    await expect.element(page.getByRole('button', {name: 'Shelf audit, session options'})).toBeVisible()
+    expect(await sessionOptions()).toEqual({
+      ref: before?.ref,
+      component: 'button',
+      label: 'Shelf audit, session options',
+    })
     expect(await engine.session.tool('agent_act').call({steps: [{ref: before?.ref, action: 'press'}]})).toEqual(
       expect.objectContaining({ok: true}),
     )
