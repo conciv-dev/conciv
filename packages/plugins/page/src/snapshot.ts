@@ -1,4 +1,5 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import {isField, isHtml, isInput, isShadowRoot} from './elements.js'
 
 export type Refs = {map: Map<string, WeakRef<Element>>; n: number}
 export type RefAdder = (el: Element) => string
@@ -48,13 +49,13 @@ const INPUT_ROLES: Record<string, string> = {checkbox: 'checkbox', radio: 'radio
 export function readRole(el: Element): string {
   const explicit = el.getAttribute('role')
   if (explicit) return explicit
-  if (el instanceof HTMLInputElement) return INPUT_ROLES[el.type] ?? 'textbox'
+  if (isInput(el)) return INPUT_ROLES[el.type] ?? 'textbox'
   const tag = el.tagName.toLowerCase()
   return Object.hasOwn(ROLE_BY_TAG, tag) ? (ROLE_BY_TAG[tag] ?? tag) : tag
 }
 
 function labelName(el: Element): string | undefined {
-  const label = el instanceof HTMLInputElement ? el.labels?.[0] : undefined
+  const label = isInput(el) ? el.labels?.[0] : undefined
   return label === undefined ? undefined : (label.textContent ?? '').trim()
 }
 
@@ -68,15 +69,15 @@ export function readAccessibleName(el: Element): string {
 }
 
 const isCheckedInput = (el: Element): boolean =>
-  el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') && el.checked
+  isInput(el) && (el.type === 'checkbox' || el.type === 'radio') && el.checked
 
 export const readCheckedState = (el: Element): boolean | undefined =>
-  el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'radio') ? el.checked : undefined
+  isInput(el) && (el.type === 'checkbox' || el.type === 'radio') ? el.checked : undefined
 
 const isDisabled = (el: Element): boolean => 'disabled' in el && Boolean(el.disabled)
 
 const isHidden = (el: Element): boolean =>
-  el instanceof HTMLElement && el.offsetParent === null && getComputedStyle(el).position !== 'fixed'
+  isHtml(el) && el.offsetParent === null && getComputedStyle(el).position !== 'fixed'
 
 function nodeState(el: Element): string[] {
   const state: string[] = []
@@ -105,8 +106,7 @@ export function isSensitiveField(el: Element): boolean {
 }
 
 export function readValue(el: Element): string | undefined {
-  if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement))
-    return undefined
+  if (!isField(el)) return undefined
   return isSensitiveField(el) ? MASKED_VALUE : el.value
 }
 
@@ -142,8 +142,8 @@ export function addRef(el: Element, refs: Refs): string {
 
 export {DOM_CAP}
 
-export function selectDeep(selector: string): Element[] {
-  return [document, ...openShadowRoots(document)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
+export function selectDeep(scope: ParentNode, selector: string): Element[] {
+  return [scope, ...openShadowRoots(scope)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
 }
 
 export function pageShadowRoot(element: Element): ShadowRoot | null {
@@ -154,10 +154,10 @@ export function pageShadowRoot(element: Element): ShadowRoot | null {
 export function isOurs(element: Element): boolean {
   if (element.closest(CONCIV_UI_SELECTOR) !== null) return true
   const root = element.getRootNode()
-  return root instanceof ShadowRoot && isOurs(root.host)
+  return isShadowRoot(root) && isOurs(root.host)
 }
 
-function openShadowRoots(root: Document | ShadowRoot): ShadowRoot[] {
+function openShadowRoots(root: ParentNode): ShadowRoot[] {
   return Array.from(root.querySelectorAll('*')).flatMap((element) => {
     const shadow = pageShadowRoot(element)
     return shadow === null ? [] : [shadow, ...openShadowRoots(shadow)]

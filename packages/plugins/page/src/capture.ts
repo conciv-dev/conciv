@@ -1,6 +1,7 @@
 import {Duration, Effect, Exit} from 'effect'
 import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} from 'rrweb-snapshot'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
+import {isElement, isImage} from './elements.js'
 import {isDangerousTag, neutralizeSubtree} from './element-capture-sanitize.js'
 import type {ElementCapture, ElementCaptureKind, CssBundle, ElementDescriptor} from './element-capture-types.js'
 import {MASKED_VALUE, readAccessibleName, readCheckedState, readRole, readValue} from './snapshot.js'
@@ -116,7 +117,7 @@ function collectImageNodes(node: SerializedNode, found: SerializedElement[]): vo
 
 function inlinableLiveImage(node: SerializedElement, mirror: Mirror): HTMLImageElement | null {
   const live = mirror.getNode(node.id)
-  if (!(live instanceof HTMLImageElement)) return null
+  if (live === null || !isElement(live) || !isImage(live)) return null
   if (live.closest('.conciv-block') !== null) return null
   return live
 }

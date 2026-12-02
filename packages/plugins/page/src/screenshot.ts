@@ -1,5 +1,7 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import type {SnapdomPlugin} from '@zumer/snapdom'
+import type {Page} from './page-root.js'
+import {isElement, isHtml} from './elements.js'
 
 const WEBP_QUALITY = 0.8
 
@@ -13,9 +15,9 @@ export function paintedBackground(element: Element | null): string | undefined {
 
 export type PageScreenshot = {width: number; height: number; warnings?: string[]; data: Uint8Array<ArrayBuffer>}
 
-function readable(selector: string): boolean {
+function readable(page: Page, selector: string): boolean {
   try {
-    document.querySelector(selector)
+    page.document.querySelector(selector)
     return true
   } catch {
     return false
@@ -25,19 +27,21 @@ function readable(selector: string): boolean {
 export async function screenshot(
   input: {exclude?: string[]},
   {snapdom}: typeof import('@zumer/snapdom'),
+  page: Page,
 ): Promise<PageScreenshot> {
   const requested = input.exclude ?? []
   const warnings = requested
-    .filter((selector) => !readable(selector))
+    .filter((selector) => !readable(page, selector))
     .map((selector) => `ignored invalid selector: ${selector}`)
-  const capture = await snapdom(document.documentElement, {
+  const shown = page.scope === page.document ? page.document.documentElement : page.body
+  const capture = await snapdom(shown, {
     clip: 'viewport',
     dpr: 1,
-    exclude: [CONCIV_UI_SELECTOR, ...requested.filter(readable)],
+    exclude: [CONCIV_UI_SELECTOR, ...requested.filter((selector) => readable(page, selector))],
     excludeMode: 'remove',
     embedFonts: true,
     plugins: capturePlugins,
-    backgroundColor: paintedBackground(document.documentElement) ?? paintedBackground(document.body),
+    backgroundColor: paintedBackground(shown) ?? paintedBackground(page.document.body),
   })
   const blob = await capture.toBlob({format: 'webp', quality: WEBP_QUALITY})
   const bitmap = await createImageBitmap(blob)
@@ -51,7 +55,7 @@ const keepBodyMargins: SnapdomPlugin = {
   afterClone: (context) => {
     const root = context.clone
     const body = root?.querySelector(':scope > body')
-    if (!(root instanceof HTMLElement) || !(body instanceof HTMLElement)) return
+    if (!isElement(root) || !isHtml(root) || !isElement(body) || !isHtml(body)) return
     body.style.removeProperty('margin-top')
     body.style.removeProperty('margin-bottom')
     root.style.display = 'flow-root'
@@ -67,15 +71,15 @@ const keepOneLineText: SnapdomPlugin = {
     const pinnedToOneLine = (box: Element): boolean => {
       const source = sources.get(box)
       return (
-        box instanceof HTMLElement &&
+        isHtml(box) &&
         box.style.getPropertyValue('text-wrap-mode') === 'nowrap' &&
-        source instanceof Element &&
+        isElement(source) &&
         getComputedStyle(source).getPropertyValue('text-wrap-mode') !== 'nowrap'
       )
     }
     const carryOneLine = (box: Element, pinned: boolean): void => {
       for (const child of box.children) {
-        if (pinned && child instanceof HTMLElement) child.style.setProperty('text-wrap-mode', 'nowrap')
+        if (pinned && isHtml(child)) child.style.setProperty('text-wrap-mode', 'nowrap')
         carryOneLine(child, pinned || pinnedToOneLine(child))
       }
     }

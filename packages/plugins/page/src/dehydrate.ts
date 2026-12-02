@@ -1,5 +1,6 @@
 import type {DehydrateOptions} from '@conciv/frontend-plugin-api/page'
 import {SECRET_KEY} from '@conciv/types/secret-key'
+import {isElement, isHtml} from './elements.js'
 
 const REACT_ELEMENT = Symbol.for('react.element')
 const REACT_TRANSITIONAL_ELEMENT = Symbol.for('react.transitional.element')
@@ -88,7 +89,7 @@ function scalarPreview(value: unknown, cap: number): unknown {
 }
 
 function domPreview(value: object): string | undefined {
-  if (typeof HTMLElement === 'undefined' || !(value instanceof HTMLElement)) return undefined
+  if (!isElement(value) || !isHtml(value)) return undefined
   const id = value.id ? `#${value.id}` : ''
   return `<${value.tagName.toLowerCase()}${id} />`
 }
