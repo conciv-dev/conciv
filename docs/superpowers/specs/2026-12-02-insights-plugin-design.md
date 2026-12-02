@@ -337,6 +337,11 @@ built by hand in the plugin.
 - **No redaction work (Omri, 2026-12-02).** conciv is a dev tool: the data stays on the developer's machine and the
   reader already has the real values. Request rows keep the full URL; redaction stays exactly as it is today.
 
+- **`status` vs `outcome` (my call, 2026-12-02).** `status` is the HTTP status number only (it is an integer column).
+  Spans and runs carry their text result as `outcome` (`'ok'|'error'` for spans, the `RunStatus` for runs). Stored spans
+  keep sub-millisecond `durationMs`/`startMs`, and drop `gen_ai.input.messages`/`gen_ai.output.messages` from their
+  stored attributes (the chat history holds them; OTLP keeps them).
+
 ## Left to the builder
 
 - The exact field names and the span event's shape, within the decided set.

@@ -53,7 +53,7 @@ and the event logging in tanstack, test-runner and recorder.
   pre-approved), `d3-flame-graph@5.0.0`, `web-vitals@6.2.3`. All through the pnpm catalog. Nothing else.
 - Every subagent: commit locally, do NOT push, do NOT open a PR. Run only the test files the task touches; the
   orchestrator runs package gates once per wave.
-- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status`,
+- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status` (HTTP number only), `outcome` (text result),
   `sessionId`, `messageId`, `toolCallId`, `runId`, `traceId`, `spanId`, `parentSpanId`, `startMs`.
   `kind` is one of `span`, `request`, `vital`, `run`, `timing`, `count`, `error`.
 - Events Insights reads are written at level `info`.
