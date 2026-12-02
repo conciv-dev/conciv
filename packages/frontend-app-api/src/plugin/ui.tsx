@@ -34,6 +34,8 @@ import {
   DataTable,
   Dialog,
   Drawer,
+  Format,
+  HoverCard,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -49,6 +51,7 @@ import {
   TextField,
   Tooltip,
   TruncatedText,
+  VirtualJsonTree,
   type ButtonSize,
   type StatusDotTone,
   type ButtonVariant,
@@ -551,6 +554,13 @@ export const ui = OpaqueUi.createInstance('v1', {
     ItemText: Combobox.ItemText,
     ItemIndicator: Combobox.ItemIndicator,
     createListCollection,
+  },
+  HoverCard,
+  VirtualJsonTree,
+  Format: {
+    Number: Format.Number,
+    RelativeTime: Format.RelativeTime,
+    Time: Format.Time,
   },
 })
 

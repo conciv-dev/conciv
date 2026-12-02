@@ -7,9 +7,12 @@ import type {
   DataTableColumn,
   DataTableProps,
   Drawer,
+  Format,
+  HoverCard,
   SegmentGroup,
   Tabs,
   TagsInput,
+  VirtualJsonTreeProps,
 } from '@conciv/ui-kit-system'
 import {
   Registry,
@@ -137,6 +140,12 @@ export type InternalDataTableColumn<Row extends object> = DataTableColumn<Row>
 
 export type InternalDataTableProps<Row extends object> = DataTableProps<Row>
 
+export type InternalHoverCardProps = ComponentProps<typeof HoverCard>
+
+export type InternalVirtualJsonTreeProps = VirtualJsonTreeProps
+
+export type InternalFormat = Pick<typeof Format, 'Number' | 'RelativeTime' | 'Time'>
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -169,6 +178,9 @@ interface InternalUiMembers {
   readonly Tabs: InternalTabs
   TagsInput(props: InternalTagsInputProps): JSX.Element
   readonly Combobox: InternalCombobox
+  HoverCard(props: InternalHoverCardProps): JSX.Element
+  VirtualJsonTree(props: InternalVirtualJsonTreeProps): JSX.Element
+  readonly Format: InternalFormat
 }
 
 type OpaqueUiShape = {

@@ -46,6 +46,7 @@ export {
 } from './tooltip-icon-button.js'
 export {Highlight} from './highlight.js'
 export {useFormatHotkey, useHotkeys} from './hotkeys.js'
+export {Format} from '@ark-ui/solid/format'
 export {Kbd} from './kbd.js'
 export {Menu} from './menu.js'
 export {
