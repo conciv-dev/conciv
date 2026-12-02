@@ -7,7 +7,7 @@ const meta: Meta = {title: 'ui-kit-chat/styled/Chip'}
 export default meta
 type Story = StoryObj
 
-const TONES = ['neutral', 'accent', 'success', 'danger'] as const
+const TONES = ['neutral', 'accent', 'success', 'warn', 'danger'] as const
 
 function frame(child: JSX.Element): JSX.Element {
   return <div class="p-4 w-[34rem] [background:var(--chat-bg)] [font-family:var(--chat-font)]">{child}</div>

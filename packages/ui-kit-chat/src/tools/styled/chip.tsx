@@ -18,6 +18,7 @@ const chip = cva(
         neutral: '',
         accent: '',
         success: '',
+        warn: '',
         danger: '',
       },
     },
@@ -42,6 +43,12 @@ const chip = cva(
       },
       {
         kind: 'field',
+        tone: 'warn',
+        class:
+          '[background:color-mix(in_oklch,var(--chat-warn)_10%,transparent)] [border:1px_solid_color-mix(in_oklch,var(--chat-warn)_42%,transparent)] [color:var(--chat-warn)]',
+      },
+      {
+        kind: 'field',
         tone: 'danger',
         class:
           '[background:color-mix(in_oklch,var(--chat-danger)_10%,transparent)] [border:1px_solid_var(--chat-danger-line)] [color:var(--chat-danger)]',
@@ -62,6 +69,12 @@ const chip = cva(
         tone: 'success',
         class:
           '[background:var(--chat-sunken)] [border:1px_solid_color-mix(in_srgb,var(--chat-success)_45%,transparent)] [color:var(--chat-success)]',
+      },
+      {
+        kind: 'pill',
+        tone: 'warn',
+        class:
+          '[background:var(--chat-sunken)] [border:1px_solid_color-mix(in_srgb,var(--chat-warn)_45%,transparent)] [color:var(--chat-warn)]',
       },
       {
         kind: 'pill',
@@ -131,7 +144,7 @@ export function Chip(props: {
   name?: string
   value: string
   kind?: 'field' | 'pill'
-  tone?: 'neutral' | 'accent' | 'success' | 'danger'
+  tone?: 'neutral' | 'accent' | 'success' | 'warn' | 'danger'
   compact?: boolean
   tooltip?: string
   class?: string
