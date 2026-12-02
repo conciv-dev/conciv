@@ -2,7 +2,7 @@ import {createMemo, createUniqueId, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
 import * as passwordInput from '@zag-js/password-input'
-import {mergeProps as mergeHandlers, normalizeProps} from '@zag-js/solid'
+import {mergeProps as mergeHandlers} from '@zag-js/solid'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
 import {useMachine} from './agent/use-machine.js'
@@ -66,7 +66,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
     },
     agent: {actions: ['setVisible', 'toggleVisible'], secret: true},
   })
-  const passwordApi = createMemo(() => passwordInput.connect(passwordService, normalizeProps))
+  const passwordApi = createMemo(() => passwordInput.connect(passwordService, passwordService.normalize))
   const inputService = useMachine({
     machine: input,
     props: {
@@ -86,7 +86,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
     },
     agent: {actions: ['setValue', 'clear'], secret: true},
   })
-  const inputApi = createMemo(() => input.connect(inputService, normalizeProps))
+  const inputApi = createMemo(() => input.connect(inputService, inputService.normalize))
   return (
     <Ark.RootProvider value={passwordApi} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={INPUT_FRAME}>

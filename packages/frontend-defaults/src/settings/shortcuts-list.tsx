@@ -1,5 +1,4 @@
 import {createMemo, For, Show, useContext, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {createStore} from 'solid-js/store'
 import type {AnyFieldApi} from '@tanstack/solid-form'
 import {createHotkeyRecorder, formatForDisplay, normalizeHotkey} from '@tanstack/solid-hotkeys'
@@ -62,7 +61,7 @@ function readOverrides(field: AnyFieldApi): Preferences['commandShortcuts'] {
 
 function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onClear()}})
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
       <X class="size-3" aria-hidden="true" />
@@ -72,7 +71,7 @@ function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
 
 function SaveButton(props: {onSave: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onSave()}})
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={WARN_ACTION}>
       Save
@@ -128,7 +127,7 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
       action: () => (recording() ? cancel() : recorder.startRecording()),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   const onKeyDown = (event: KeyboardEvent) => {
     if (!recording() || event.key !== 'Escape') return
     event.stopPropagation()

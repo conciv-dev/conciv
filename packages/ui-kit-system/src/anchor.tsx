@@ -1,5 +1,4 @@
 import {createMemo, splitProps, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import * as zagButton from './machines/button/button.js'
 
@@ -16,6 +15,6 @@ export function Anchor(props: JSX.AnchorHTMLAttributes<HTMLAnchorElement>): JSX.
       },
     },
   })
-  const api = createMemo(() => zagButton.connect(service, normalizeProps))
+  const api = createMemo(() => zagButton.connect(service, service.normalize))
   return <a {...api().getAnchorProps()} {...rest} />
 }

@@ -1,5 +1,4 @@
 import {createMemo, createContext, splitProps, useContext, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
@@ -64,7 +63,7 @@ function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element
         runClick({handler: machine.onClick, event, fallback: () => void composer.removeAttachment(attachment.id)}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} aria-label={`Remove ${attachment.name}`} {...rest} />
 }
 

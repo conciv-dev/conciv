@@ -1,5 +1,4 @@
 import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {z} from 'zod'
 import {usePlugin} from '@conciv/frontend-plugin-api'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
@@ -109,7 +108,7 @@ export function PinsLayer(): JSX.Element {
                   action: (event) => event.detail === 0 && model.toggleThread(pin.cid),
                 },
               })
-              const api = createMemo(() => button.connect(service, normalizeProps))
+              const api = createMemo(() => button.connect(service, service.normalize))
               return (
                 <div
                   class="left-0 top-0 absolute"

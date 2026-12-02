@@ -1,7 +1,6 @@
 import {createMemo, Index, type JSX} from 'solid-js'
 import {PinInput as Ark} from '@ark-ui/solid/pin-input'
 import * as pinInput from '@zag-js/pin-input'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -45,7 +44,7 @@ export function PinInput(props: PinInputProps): JSX.Element {
     props: machineProps,
     agent: {actions: ['setValue', 'clearValue'], secret: true},
   })
-  const api = createMemo(() => pinInput.connect(service, normalizeProps))
+  const api = createMemo(() => pinInput.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={api} class={ROOT}>
       <Ark.Label class={LABEL}>{props.label}</Ark.Label>

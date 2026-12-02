@@ -1,6 +1,5 @@
 import {log} from 'evlog'
 import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
 import {Tooltip, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
@@ -82,7 +81,7 @@ function TrailingSend(props: {disabled: boolean}): JSX.Element {
       },
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button
       {...api().getRootProps()}
@@ -108,7 +107,7 @@ function TrailingStop(props: {onStop: () => void}): JSX.Element {
       },
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
       Stop

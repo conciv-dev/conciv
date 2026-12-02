@@ -16,7 +16,6 @@ import {
 } from '@ark-ui/solid/switch'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import * as zagSwitch from '@zag-js/switch'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
@@ -191,7 +190,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   }
   const machineProps = mergeProps(machine, kick)
   const service = useMachine({machine: zagSwitch, props: machineProps, agent: {actions: ['setChecked']}})
-  const api = createMemo(() => zagSwitch.connect(service, normalizeProps))
+  const api = createMemo(() => zagSwitch.connect(service, service.normalize))
   return (
     <SwitchMotionContext.Provider value={motion}>
       <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />

@@ -1,5 +1,4 @@
 import {createMemo, splitProps, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {cva} from 'class-variance-authority'
 import {useMachine} from './agent/use-machine.js'
 import * as zagButton from './machines/button/button.js'
@@ -77,7 +76,7 @@ export function Button(
       },
     },
   })
-  const api = createMemo(() => zagButton.connect(service, normalizeProps))
+  const api = createMemo(() => zagButton.connect(service, service.normalize))
   return (
     <button
       {...api().getRootProps()}

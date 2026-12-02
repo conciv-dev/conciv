@@ -7,7 +7,6 @@ import {
   type ComboboxValueChangeDetails,
 } from '@ark-ui/solid/combobox'
 import * as combobox from '@zag-js/combobox'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -29,7 +28,7 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
       closed: true,
     },
   })
-  const api = createMemo(() => combobox.connect(service, normalizeProps))
+  const api = createMemo(() => combobox.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

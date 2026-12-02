@@ -1,5 +1,4 @@
 import {createMemo, createSignal, onMount, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -59,7 +58,7 @@ function Quote(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element 
       action: (event) => runClick({handler: machine.onClick, event, fallback: quote}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button
       {...api().getRootProps()}

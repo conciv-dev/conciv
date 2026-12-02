@@ -1,7 +1,6 @@
 import {Outlet, createLazyFileRoute} from '@tanstack/solid-router'
 import {Link} from '../lib/link.js'
 import {createMemo, For, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {useMutation} from '@conciv/client'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
@@ -43,7 +42,7 @@ function AdvancedSettings(): JSX.Element {
                 action: () => reset.mutate(entry.keys),
               },
             })
-            const api = createMemo(() => button.connect(service, normalizeProps))
+            const api = createMemo(() => button.connect(service, service.normalize))
             return (
               <ActionRow label={entry.label} hint={entry.hint}>
                 <button {...api().getRootProps()} class={BUTTON_WARN}>

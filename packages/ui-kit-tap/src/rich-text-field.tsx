@@ -7,6 +7,7 @@ import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
+import {createEditorInput} from './editor-input.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
@@ -197,6 +198,7 @@ export function RichTextField(props: {
   let editorView: EditorView | undefined
   let editorInstance: Editor | undefined
   const menu = createTriggerMenu()
+  const input = createEditorInput()
   const editorMachine = useEditorAgent({
     props: {
       get defaultValue() {
@@ -230,25 +232,36 @@ export function RichTextField(props: {
       element: host,
       content: buildDocument(props.value),
       editorProps: {
+        handleDOMEvents: input.handleDOMEvents,
         handleKeyDown: (editorState, event) => {
-          const history = chordHistoryCommand(event)
-          if (history) return applyHistory(editor, history)
-          if (insideComposition(editorState, event)) return false
-          if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: false})) return true
-          if (backspaceAtStartAction(editorState, event, props.onBackspaceAtStart)) return true
-          return enterAction(editor, event, submitDraft)
+          input.hold(event)
+          try {
+            const history = chordHistoryCommand(event)
+            if (history) return applyHistory(editor, history)
+            if (insideComposition(editorState, event)) return false
+            if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: false})) return true
+            if (backspaceAtStartAction(editorState, event, props.onBackspaceAtStart)) return true
+            return enterAction(editor, event, submitDraft)
+          } finally {
+            input.forget()
+          }
         },
         handlePaste: (_view, event) => {
-          if (props.onPaste?.(event) === true) return true
-          const pasted = clipboardText(event.clipboardData)
-          if (pasted) editor.chain().command(replaceSelectionCommand(pasted)).run()
-          return true
+          input.hold(event)
+          try {
+            if (props.onPaste?.(event) === true) return true
+            const pasted = clipboardText(event.clipboardData)
+            if (pasted) editor.chain().command(replaceSelectionCommand(pasted)).run()
+            return true
+          } finally {
+            input.forget()
+          }
         },
       },
       onUpdate: ({editor: instance}) => {
         const text = projectDocument(instance.state.doc)
         props.onValueChange(text)
-        editorMachine.api().typed(text)
+        editorMachine.api().typed(text, input.take())
       },
       onSelectionUpdate: ({editor: instance}) => {
         const handler = props.onSelectionChange
@@ -276,6 +289,7 @@ export function RichTextField(props: {
     createEffect(() => {
       const value = props.value
       if (value === projectDocument(editor.state.doc)) return
+      input.forget()
       applyExternalValue(editor, value)
     })
 
@@ -288,15 +302,18 @@ export function RichTextField(props: {
       focus: (focusOptions) => focusEditor(editor, focusOptions?.end ? 'end' : editor.state.selection.from),
       clear: () => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.commands.clearContent(true)
       },
       insertText: (text) => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.chain().command(replaceSelectionCommand(text)).run()
         focusEditor(editor)
       },
       appendText: (text) => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.chain().command(appendCommand(text)).run()
       },
       select: (selection) => {
