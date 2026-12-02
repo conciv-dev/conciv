@@ -54,6 +54,15 @@ It is on that branch, not on main. **Bring the spec over as is** (`git show orig
 
 Anything from #1271 (the inline-widget hero, the shell build removal, the transformers/onnx dependency removal) is its own decision for the user, not part of this lane.
 
+## Playback requirements (maintainer, 2026-12-02, seen on today's site)
+
+The playground today plays badly:
+- **Play is slow to start.** After a click on Play, nothing happens for a while. Play must start the scenario at once, with visible feedback in the same frame (the status changes and the first step begins). If something has to load first, show that it is loading.
+- **It loops on its own.** At the end it jumps back to the start, sits for a few seconds, then loops again. A finished run stays on its final state, showing what happened, until the reader presses Replay. No auto-restart, and no idle wait before a loop.
+- **It is too fast to follow.** Each step must be readable: text streams at a reading pace, and the app and panel changes hold long enough to see. Pacing comes from the script (per-step durations) at the default 1x, and the speed control only goes faster from there. Check it by watching a full run at 1x: a first-time reader must be able to say what happened at each step.
+
+Each of these is checked in the step 5 demo and shown to the maintainer as a screen recording, not only screenshots.
+
 ## Done (per PR)
 
 - Changesets for published packages (`@conciv/plugin-page`, `@conciv/simulation`, `@conciv/app`); site-only PRs get `no-changeset`.
