@@ -1,0 +1,1042 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&family=Archivo:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --panel: #17161a;
+        --ground: #0a0a0b;
+        --sunken: rgba(0, 0, 0, 0.35);
+        --text: #d8d2ce;
+        --hi: #f0ebe8;
+        --t2: #a29c9c;
+        --t3: #7d787d;
+        --fill: rgba(255, 255, 255, 0.05);
+        --fill2: rgba(255, 255, 255, 0.1);
+        --line: #272428;
+        --line-soft: #232025;
+        --line2: #322e33;
+        --accent: #c9857f;
+        --accent08: color-mix(in oklch, #c9857f 10%, transparent);
+        --accent20: color-mix(in oklch, #c9857f 22%, transparent);
+        --danger: #d98070;
+        --ok: #6fbf8b;
+        --warn: #c9a86a;
+        --agent: oklch(0.79 0.13 188);
+        --sans: 'Source Sans 3', system-ui, sans-serif;
+        --disp: 'Archivo', system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #0c0b0d;
+        color: var(--text);
+        font: 14px/1.4 var(--sans);
+        padding: 28px 32px 60px;
+      }
+      h1 {
+        font: 600 22px var(--disp);
+        color: var(--hi);
+        margin: 0 0 4px;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--t2);
+        margin: 0 0 24px;
+        max-width: 980px;
+      }
+      .grid {
+        display: flex;
+        gap: 28px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .opt {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        cursor: pointer;
+        width: 452px;
+      }
+      .opt .cap {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+      }
+      .opt .cap b {
+        font: 600 13px var(--disp);
+        color: var(--on, #14100f);
+        background: var(--accent);
+        border-radius: 3px;
+        padding: 1px 7px;
+      }
+      .opt .cap span {
+        font: 600 16px var(--disp);
+        color: var(--hi);
+      }
+      .opt p {
+        margin: 0;
+        color: var(--t2);
+        font-size: 13px;
+        min-height: 54px;
+      }
+      .opt.selected .panel {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      .panel {
+        width: 452px;
+        height: 760px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+        font-size: 13px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .top .title {
+        font: 600 14px var(--disp);
+        color: var(--hi);
+        margin-right: auto;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--ok) 20%, transparent);
+      }
+      .seg {
+        display: flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .seg i {
+        font-style: normal;
+        font-size: 11.5px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        color: var(--t2);
+      }
+      .seg i.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .sel {
+        font-size: 12px;
+        color: var(--t2);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 8px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .sel:after {
+        content: '';
+        width: 5px;
+        height: 5px;
+        border-right: 1.5px solid var(--t3);
+        border-bottom: 1.5px solid var(--t3);
+        transform: rotate(45deg) translateY(-2px);
+      }
+      .body {
+        flex: 1;
+        overflow: hidden;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .lbl {
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--t3);
+        font-weight: 600;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-size: 11.5px;
+      }
+      .card {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 10px 11px;
+      }
+      .card .hd {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 6px;
+      }
+      .card .hd .t {
+        font-weight: 600;
+        color: var(--hi);
+        font-size: 13px;
+      }
+      .card .hd .m {
+        font-size: 11.5px;
+        color: var(--t3);
+      }
+
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .kpi {
+        background: var(--fill);
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        padding: 8px 9px 6px;
+        position: relative;
+        overflow: hidden;
+      }
+      .kpi .v {
+        font: 600 19px var(--disp);
+        color: var(--hi);
+        letter-spacing: -0.01em;
+      }
+      .kpi .d {
+        font-size: 11px;
+        color: var(--t3);
+      }
+      .kpi .d.up {
+        color: var(--danger);
+      }
+      .kpi .d.good {
+        color: var(--ok);
+      }
+      .kpi svg {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        opacity: 0.9;
+      }
+
+      .vit {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .meter {
+        height: 4px;
+        border-radius: 2px;
+        background: linear-gradient(90deg, var(--ok) 0 45%, var(--warn) 45% 75%, var(--danger) 75%);
+        position: relative;
+        margin-top: 6px;
+        opacity: 0.85;
+      }
+      .meter i {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 10px;
+        background: var(--hi);
+        border-radius: 1px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      td {
+        padding: 4px 0;
+        border-top: 1px solid var(--line-soft);
+        font-size: 12.5px;
+      }
+      tr:first-child td {
+        border-top: 0;
+      }
+      td.r {
+        text-align: right;
+      }
+      .bar {
+        height: 5px;
+        border-radius: 3px;
+        background: var(--accent20);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 3px;
+      }
+      .err {
+        color: var(--danger);
+      }
+      .okc {
+        color: var(--ok);
+      }
+      .warnc {
+        color: var(--warn);
+      }
+      .pill {
+        font-size: 10.5px;
+        border-radius: 999px;
+        padding: 0 6px;
+        border: 1px solid var(--line2);
+        color: var(--t2);
+      }
+      .pill.err {
+        border-color: color-mix(in oklch, var(--danger) 42%, transparent);
+        color: var(--danger);
+      }
+
+      /* flame */
+      .flame {
+        position: relative;
+      }
+      .fr {
+        position: relative;
+        height: 17px;
+        margin-bottom: 2px;
+      }
+      .fb {
+        position: absolute;
+        top: 0;
+        height: 17px;
+        border-radius: 3px;
+        font: 500 10.5px/17px var(--mono);
+        padding: 0 5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: #120f10;
+      }
+      .c1 {
+        background: #c9857f;
+      }
+      .c2 {
+        background: #d6a086;
+      }
+      .c3 {
+        background: #c9a86a;
+      }
+      .c4 {
+        background: #b3b07a;
+      }
+      .c5 {
+        background: #8fb39a;
+      }
+      .c6 {
+        background: oklch(0.79 0.13 188);
+      }
+      .cE {
+        background: #d98070;
+        box-shadow: inset 0 0 0 1px #fff3;
+      }
+      .ruler {
+        display: flex;
+        justify-content: space-between;
+        font: 10px var(--mono);
+        color: var(--t3);
+        border-bottom: 1px solid var(--line-soft);
+        padding-bottom: 3px;
+        margin-bottom: 5px;
+      }
+
+      /* timeline */
+      .lanes {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--sunken);
+      }
+      .lane {
+        display: grid;
+        grid-template-columns: 70px 1fr;
+        border-top: 1px solid var(--line-soft);
+        min-height: 24px;
+      }
+      .lane:first-child {
+        border-top: 0;
+      }
+      .lane .n {
+        font-size: 11px;
+        color: var(--t2);
+        padding: 5px 8px;
+        border-right: 1px solid var(--line-soft);
+        background: var(--panel);
+      }
+      .lane .tr {
+        position: relative;
+        padding: 4px 0;
+      }
+      .mk {
+        position: absolute;
+        border-radius: 2px;
+      }
+      .cursor {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background: var(--hi);
+        opacity: 0.5;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 86px 1fr;
+        gap: 3px 10px;
+        font-size: 12px;
+      }
+      .kv span:nth-child(odd) {
+        color: var(--t3);
+      }
+
+      /* rail */
+      .split {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+      .rail {
+        width: 118px;
+        border-right: 1px solid var(--line-soft);
+        padding: 10px 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: var(--sunken);
+      }
+      .rail a {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 8px;
+        border-radius: 5px;
+        color: var(--t2);
+        font-size: 12.5px;
+        text-decoration: none;
+      }
+      .rail a.on {
+        background: var(--accent08);
+        color: var(--hi);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .rail a em {
+        font-style: normal;
+        font-size: 10.5px;
+        color: var(--t3);
+      }
+      .rail a em.err {
+        color: var(--danger);
+      }
+      .rail .lbl {
+        padding: 12px 8px 4px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+        color: var(--t3);
+        font-size: 12px;
+        background: var(--sunken);
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .opt {
+        width: 452px;
+        cursor: default;
+      }
+      .ib {
+        width: 24px;
+        height: 24px;
+        border-radius: 5px;
+        display: grid;
+        place-items: center;
+        color: var(--t2);
+      }
+      .ib.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .crumb {
+        font-size: 12px;
+        color: var(--t3);
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .crumb b {
+        color: var(--hi);
+        font-weight: 600;
+      }
+      .q {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        padding: 4px 6px;
+        background: var(--sunken);
+        font-size: 12px;
+        min-height: 30px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        border-radius: 4px;
+        background: var(--fill2);
+        padding: 1px 6px;
+        font: 11px var(--mono);
+        color: var(--hi);
+      }
+      .chip i {
+        font-style: normal;
+        color: var(--t3);
+      }
+      .chip.neg {
+        box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--danger) 45%, transparent);
+      }
+      .caret {
+        width: 1px;
+        height: 14px;
+        background: var(--hi);
+        animation: blink 1s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      .tb {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .ctl {
+        font-size: 11.5px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 2px 7px;
+        color: var(--t2);
+        display: flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .ctl b {
+        color: var(--hi);
+        font-weight: 600;
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .live {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        font-size: 11.5px;
+        color: var(--ok);
+      }
+      .live:before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 3px color-mix(in oklch, var(--ok) 25%, transparent);
+      }
+      .lg {
+        display: grid;
+        grid-template-columns: 52px 34px 1fr;
+        gap: 6px;
+        padding: 3px 4px;
+        border-top: 1px solid var(--line-soft);
+        font-size: 12px;
+        align-items: baseline;
+      }
+      .lg .ts {
+        font: 10.5px var(--mono);
+        color: var(--t3);
+      }
+      .lv {
+        font: 600 9.5px var(--mono);
+        text-transform: uppercase;
+        border-radius: 3px;
+        padding: 0 4px;
+        text-align: center;
+      }
+      .lv.e {
+        color: var(--danger);
+        background: color-mix(in oklch, var(--danger) 14%, transparent);
+      }
+      .lv.w {
+        color: var(--warn);
+        background: color-mix(in oklch, var(--warn) 14%, transparent);
+      }
+      .lv.i {
+        color: var(--t2);
+        background: var(--fill);
+      }
+      .lg.sel {
+        background: var(--accent08);
+        box-shadow: inset 2px 0 0 var(--accent);
+      }
+      .msg {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .msg em {
+        font-style: normal;
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 10.5px;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        font: 10.5px var(--mono);
+        color: var(--t2);
+      }
+      .legend span {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend span:before {
+        content: '';
+        width: 8px;
+        height: 3px;
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .gt td {
+        font-size: 12px;
+      }
+      .gt th {
+        font: 600 10px var(--sans);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--t3);
+        text-align: left;
+        padding: 4px 0;
+      }
+      .gt th.r {
+        text-align: right;
+      }
+      .sw {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        margin-right: 6px;
+        vertical-align: baseline;
+      }
+      .drawer {
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.45);
+      }
+      .handle {
+        width: 36px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line2);
+        align-self: center;
+        margin-top: -4px;
+      }
+      .attrs {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+      }
+      .at {
+        display: grid;
+        grid-template-columns: 96px 1fr auto;
+        gap: 8px;
+        padding: 3px 4px;
+        border-radius: 4px;
+        align-items: center;
+      }
+      .at span:first-child {
+        color: var(--t3);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .at .v {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--hi);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .at.hov {
+        background: var(--fill2);
+      }
+      .acts {
+        display: flex;
+        gap: 2px;
+      }
+      .acts i {
+        font-style: normal;
+        font-size: 10.5px;
+        color: var(--t2);
+        border: 1px solid var(--line2);
+        border-radius: 4px;
+        padding: 0 5px;
+        background: var(--panel);
+      }
+      .menu {
+        position: absolute;
+        right: 16px;
+        width: 178px;
+        background: var(--panel);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.6);
+        padding: 4px;
+        font-size: 12px;
+        z-index: 3;
+      }
+      .menu div {
+        padding: 4px 8px;
+        border-radius: 5px;
+        display: flex;
+        justify-content: space-between;
+        color: var(--text);
+      }
+      .menu div.h {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .menu kbd {
+        font: 10px var(--mono);
+        color: var(--t3);
+      }
+      .btn {
+        font: 600 12px var(--sans);
+        border-radius: 6px;
+        padding: 5px 10px;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .btn.pri {
+        background: var(--accent);
+        color: #14100f;
+      }
+      .btn.sec {
+        border: 1px solid var(--line2);
+        color: var(--text);
+      }
+      .mode {
+        display: flex;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 2px;
+      }
+      .mode i {
+        font-style: normal;
+        font-size: 11.5px;
+        padding: 2px 8px;
+        border-radius: 4px;
+        color: var(--t2);
+      }
+      .mode i.on {
+        background: var(--fill2);
+        color: var(--hi);
+      }
+      .url {
+        margin-top: 8px;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: var(--t3);
+        background: var(--fill1, #18161a);
+        border: 1px solid var(--line, #2a272c);
+        border-radius: 6px;
+        padding: 5px 8px;
+        overflow-wrap: anywhere;
+      }
+      .url b {
+        color: var(--t1, #cfcacf);
+        font-weight: 500;
+      }
+      .presets {
+        min-width: 250px;
+      }
+      .presets .g {
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--t3);
+        padding: 6px 8px 2px;
+      }
+      .presets .p {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 8px;
+        padding: 5px 8px;
+        border-radius: 4px;
+      }
+      .presets .p.h {
+        background: var(--fill2);
+      }
+      .presets .p small {
+        grid-column: 1 / -1;
+        font-family: var(--mono);
+        font-size: 10px;
+        color: var(--t3);
+      }
+      .presets .sep {
+        border-top: 1px solid var(--line, #2a272c);
+        margin: 4px 0;
+      }
+      .cel {
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+      .cel .k {
+        color: oklch(0.79 0.13 188);
+      }
+      .cel .s {
+        color: #c9a86a;
+      }
+      .errline {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: #d98070;
+      }
+      .arrow {
+        text-align: center;
+        color: var(--t3);
+        font-size: 11px;
+        padding: 2px 0;
+      }
+      .rowhov td {
+        background: var(--fill2);
+      }
+    </style>
+
+    <h1>Insights v5: CEL queries, presets, state in the address</h1>
+    <p class="sub">
+      Revisions decided 2026-12-02. The search box is CEL: each chip is one CEL term, joined by &amp;&amp;, typed with
+      key and value suggestions (Combobox over logs.attributes, TagsInput for the chips). Presets put useful queries one
+      click away. Clicking a group filters to it and switches to Rows. Every piece of state is in the address, so any
+      view is a link and Back works.
+    </p>
+
+    <div class="grid">
+      <!-- ============ 1 Presets ============ -->
+      <div class="opt">
+        <div class="cap"><b>1</b><span>Queries menu · presets</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Network</b></span>
+            </div>
+            <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i></div>
+          </div>
+          <div class="body" style="gap: 8px">
+            <div class="tb">
+              <div class="ctl"><b>Queries ▾</b></div>
+              <div class="mode"><i class="on">Rows</i><i>Grouped</i></div>
+            </div>
+            <div style="position: relative; height: 610px">
+              <div class="menu presets" style="left: 0; right: auto; top: 0">
+                <div class="g">Insights</div>
+                <div class="p h">
+                  <span>Failed requests</span><kbd>12</kbd><small>kind == "request" &amp;&amp; status &gt;= 400</small>
+                </div>
+                <div class="p">
+                  <span>Slow tool calls</span><kbd>4</kbd
+                  ><small>kind == "span" &amp;&amp; has(data.toolCallId) &amp;&amp; durationMs &gt; 1000</small>
+                </div>
+                <div class="p">
+                  <span>Errors in this session</span><kbd>9</kbd
+                  ><small>level in ["error", "fatal"] &amp;&amp; sessionId == $session</small>
+                </div>
+                <div class="p">
+                  <span>Cost per run</span><small>kind == "run" · group harness · sum(usage.cost)</small>
+                </div>
+                <div class="p">
+                  <span>Slowest pages</span><small>kind == "vital" &amp;&amp; name == "LCP" · group url · p75</small>
+                </div>
+                <div class="sep"></div>
+                <div class="g">From plugins</div>
+                <div class="p">
+                  <span>Failed tests</span><kbd>test-runner</kbd
+                  ><small>plugin == "test-runner" &amp;&amp; outcome == "failed"</small>
+                </div>
+                <div class="p">
+                  <span>Recorder flushes over budget</span><kbd>recorder</kbd
+                  ><small>plugin == "recorder" &amp;&amp; bytes &gt; 200000</small>
+                </div>
+                <div class="sep"></div>
+                <div class="g">Saved in this project</div>
+                <div class="p">
+                  <span>getUser 500s</span><small>path == "/_server/getUser" &amp;&amp; status == 500</small>
+                </div>
+                <div class="sep"></div>
+                <div class="p"><span>Save this query…</span></div>
+              </div>
+            </div>
+            <div class="url">
+              /panel/ses_dc95…/insights?<b>section=network</b>&amp;<b>range=1h</b>&amp;<b>mode=rows</b>&amp;<b
+                >where=kind%20%3D%3D%20%22request%22%20%26%26%20status%20%3E%3D%20400</b
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 2 CEL search ============ -->
+      <div class="opt">
+        <div class="cap"><b>2</b><span>CEL search · suggestions · a term it can't run</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Logs</b></span>
+            </div>
+            <div class="live">Live</div>
+            <div class="seg"><i>15m</i><i class="on">1h</i><i>24h</i></div>
+          </div>
+          <div class="body" style="gap: 8px">
+            <div class="q">
+              <span class="chip cel"
+                ><span class="k">level</span> in [<span class="s">"error"</span>, <span class="s">"warn"</span>]</span
+              >
+              <span class="chip neg cel"><span class="k">service</span> != <span class="s">"conciv-widget"</span></span>
+              <span class="cel"><span class="k">plugin</span> == <span class="s">"te</span></span
+              ><span class="caret"></span>
+            </div>
+            <div style="position: relative; height: 92px">
+              <div class="menu" style="left: 170px; right: auto; top: 2px">
+                <div class="h"><span class="mono">"test-runner"</span><kbd>31</kbd></div>
+                <div><span class="mono">"tanstack"</span><kbd>12</kbd></div>
+                <div style="color: var(--t3); font-size: 10.5px">values of plugin · logs.attributes</div>
+              </div>
+            </div>
+            <div class="q">
+              <span class="chip cel"><span class="k">path</span>.matches(<span class="s">"^/api"</span>)</span>
+            </div>
+            <div class="errline">matches() can't run in the store: use startsWith, endsWith or contains · at 5</div>
+            <div class="lbl" style="margin-top: 6px">The same text the agent writes</div>
+            <div class="card cel" style="padding: 8px">
+              conciv logs --where 'level in ["error","warn"] &amp;&amp; plugin == "test-runner"' --since 1h
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 3 Group click ============ -->
+      <div class="opt">
+        <div class="cap"><b>3</b><span>Click a group · filter to it · Rows</span></div>
+        <div class="panel">
+          <div class="top">
+            <div class="title">
+              <span class="dot"></span>Insights <span class="crumb">/ <b>Network</b></span>
+            </div>
+            <div class="seg"><i>1h</i><i class="on">24h</i><i>7d</i></div>
+          </div>
+          <div class="body" style="gap: 8px">
+            <div class="q">
+              <span class="chip cel"><span class="k">kind</span> == <span class="s">"request"</span></span>
+            </div>
+            <div class="tb">
+              <div class="mode"><i>Rows</i><i class="on">Grouped</i></div>
+              <div class="ctl">group <b>path</b></div>
+              <div class="ctl">p95(durationMs)</div>
+            </div>
+            <table class="gt num">
+              <tr>
+                <th>path</th>
+                <th class="r">count</th>
+                <th class="r">p95</th>
+                <th class="r">errors</th>
+              </tr>
+              <tr class="rowhov">
+                <td class="mono"><span class="sw" style="background: #d98070"></span>/_server/getUser</td>
+                <td class="r">214</td>
+                <td class="r err">780 ms</td>
+                <td class="r err">31</td>
+              </tr>
+              <tr>
+                <td class="mono"><span class="sw" style="background: #c9857f"></span>/api/users</td>
+                <td class="r">380</td>
+                <td class="r">410 ms</td>
+                <td class="r">0</td>
+              </tr>
+            </table>
+            <div class="arrow">click ↓</div>
+            <div class="q">
+              <span class="chip cel"><span class="k">kind</span> == <span class="s">"request"</span></span>
+              <span class="chip cel"><span class="k">path</span> == <span class="s">"/_server/getUser"</span></span>
+            </div>
+            <div class="tb">
+              <div class="mode"><i class="on">Rows</i><i>Grouped</i></div>
+            </div>
+            <div style="display: flex; flex-direction: column">
+              <div class="lg">
+                <span class="ts">14:51:40</span><span class="lv e">err</span
+                ><span class="msg">POST /_server/getUser 500 · 410 ms</span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:51:02</span><span class="lv e">err</span
+                ><span class="msg">POST /_server/getUser 500 · 780 ms</span>
+              </div>
+              <div class="lg">
+                <span class="ts">14:48:30</span><span class="lv i">info</span
+                ><span class="msg">POST /_server/getUser 200 · 96 ms</span>
+              </div>
+            </div>
+            <div class="url">
+              …/insights?section=network&amp;range=24h&amp;<b>mode=rows</b>&amp;where=…<b
+                >%26%26%20path%20%3D%3D%20%22%2F_server%2FgetUser%22</b
+              >
+            </div>
+            <div class="lbl">Back returns to the grouped view.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
