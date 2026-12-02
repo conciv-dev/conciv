@@ -604,7 +604,22 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
-  const socketOpen = dispatch({type: 'call-started'}).pipe(Effect.andThen(reopened(undefined)))
+  const socketOpen = dispatch({type: 'call-started'}).pipe(
+    Effect.andThen(
+      SubscriptionRef.changes(state).pipe(
+        Stream.filter(
+          (next) =>
+            next.socket === 'open' || next.socket === 'disposed' || (next.socket === 'waiting' && next.retries > 0),
+        ),
+        Stream.runHead,
+      ),
+    ),
+    Effect.flatMap((reached) =>
+      Option.exists(reached, (next) => next.socket === 'waiting')
+        ? Effect.fail(engineUnreachable(SOCKET_NOT_OPEN_MESSAGE))
+        : Effect.void,
+    ),
+  )
 
   const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
     socketOpen.pipe(
@@ -638,7 +653,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
       Effect.catch((error) =>
-        Effect.logError('[conciv] the dev server did not answer the trust check on its open socket', error).pipe(
+        Effect.logError('[conciv] the dev server could not be reached for the trust check', error).pipe(
           Effect.andThen(dispatch({type: 'trust-unanswered'})),
           Effect.as(false),
         ),

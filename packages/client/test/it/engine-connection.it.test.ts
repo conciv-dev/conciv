@@ -58,7 +58,7 @@ describe('the trust check on a socket that is slow to open', () => {
   )
 
   it.effect(
-    'waits as checking while the socket connects, gives up a stuck connect after 5 s and tries again, turns unreachable only when an open socket gets no answer, and asks again on the next open',
+    'waits as checking while the socket connects, turns unreachable when a stuck connect is given up after 5 s and tries again, and asks again on the next open',
     () =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -73,22 +73,10 @@ describe('the trust check on a socket that is slow to open', () => {
           expect(connection.trust.status()).toBe('checking')
 
           yield* TestClock.adjust(5_000 - defaultEngineConnectionTimings.authTimeoutMs)
-          yield* TestClock.adjust(defaultEngineConnectionTimings.reconnectMinDelayMs)
-          const opened = yield* Effect.promise(() => engine.nextUpgrade().then(engine.acceptUntilTrustAsked))
-          expect(connection.trust.status()).toBe('checking')
-
-          yield* TestClock.adjust(defaultEngineConnectionTimings.authTimeoutMs + 1)
           expect(yield* Effect.promise(() => asked)).toBe(false)
           expect(connection.trust.status()).toBe('unreachable')
 
-          const dropped = Promise.withResolvers<void>()
-          const unsubscribe = connection.subscribeReachability((reachable) => {
-            if (!reachable) dropped.resolve()
-          })
-          opened.terminate()
-          yield* Effect.promise(() => dropped.promise)
-          unsubscribe()
-          yield* TestClock.adjust(defaultEngineConnectionTimings.reconnectMaxDelayMs)
+          yield* TestClock.adjust(defaultEngineConnectionTimings.reconnectMinDelayMs)
           yield* Effect.promise(() => engine.nextUpgrade().then(engine.acceptUntilTrustAsked))
           expect(connection.trust.status()).toBe('unreachable')
         }),
