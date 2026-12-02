@@ -153,6 +153,17 @@ export const Cel: Story = {
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner"')).toBeVisible()
     await expect(search).toHaveFocus()
+
+    await userEvent.type(search, 'level == "fatal"')
+    await expect(await page.findByRole('listbox')).toHaveTextContent('No matches in this range')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(page.queryByRole('listbox')).toBeNull())
+    await expect(search).toHaveValue('level == "fatal"')
+    await userEvent.keyboard('{Enter}')
+    await expect(
+      canvas.getByText('Where level in ["error", "warn"] && plugin == "test-runner" && level == "fatal"'),
+    ).toBeVisible()
+    await expect(search).toHaveValue('')
   },
 }
 
