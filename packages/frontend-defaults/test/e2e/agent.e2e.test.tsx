@@ -349,6 +349,12 @@ describe('an agent drives the widget through the engine', () => {
       expect.objectContaining({ok: true}),
     )
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    expect(await unwatched.tool('agent_snapshot').call({})).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({component: 'switch', label: 'Open on page load'}),
+        expect.objectContaining({component: 'switch', label: 'Close on outside click'}),
+      ]),
+    )
 
     await userEvent.click(screen.getByRole('button', {name: 'Back to chat'}))
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
