@@ -1,0 +1,98 @@
+type Api = Readonly<Record<string, unknown>>
+
+type ActionRow = {
+  readonly action: string
+  readonly method: string
+  readonly args?: (args: readonly unknown[], api: Api) => unknown[]
+}
+
+type Primitive = {
+  readonly name?: string
+  readonly actions?: readonly ActionRow[]
+}
+
+const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function readPanelId(api: Api, panel: unknown) {
+  if (typeof panel !== 'number' || !isMethod(api.getPanels)) {
+    return panel
+  }
+  const panels = api.getPanels()
+  const found: unknown = Array.isArray(panels) ? panels[panel] : undefined
+  return isRecord(found) && typeof found.id === 'string' ? found.id : panel
+}
+
+const byPanelId = ([panel, ...rest]: readonly unknown[], api: Api) => [readPanelId(api, panel), ...rest]
+
+const withoutToken = ([token]: readonly unknown[], api: Api) => [
+  Array.isArray(api.value) ? api.value.filter((value) => value !== token) : [],
+]
+
+const codeCharacters = ([code]: readonly unknown[]) => [typeof code === 'string' ? [...code] : code]
+
+const same = (action: string): ActionRow => ({action, method: action})
+
+const clear: ActionRow = {action: 'clear', method: 'clearValue'}
+
+const primitives: Readonly<Partial<Record<string, Primitive>>> = {
+  'radio-group': {name: 'radio'},
+  'segment-group': {name: 'segmented-control'},
+  'tags-input': {
+    name: 'token-input',
+    actions: [
+      same('setValue'),
+      {action: 'insert', method: 'addValue'},
+      {action: 'removeToken', method: 'setValue', args: withoutToken},
+      clear,
+    ],
+  },
+  'pin-input': {
+    name: 'otp-input',
+    actions: [{action: 'setValue', method: 'setValue', args: codeCharacters}, clear],
+  },
+  splitter: {
+    name: 'resizable',
+    actions: [
+      {action: 'setLayout', method: 'setSizes'},
+      {action: 'collapse', method: 'collapsePanel', args: byPanelId},
+      {action: 'expand', method: 'expandPanel', args: byPanelId},
+    ],
+  },
+  'checkbox-group': {name: 'checkbox'},
+  select: {actions: [same('setOpen'), same('setValue'), clear]},
+  listbox: {actions: [same('setValue'), clear, same('selectAll')]},
+  combobox: {actions: [same('setOpen'), same('setValue'), clear, {action: 'setQuery', method: 'setInputValue'}]},
+}
+
+function readPrimitiveName(name: string) {
+  return primitives[name]?.name ?? name
+}
+
+function readPrimitiveActions(name: string, declared: readonly string[] | undefined) {
+  const rows = primitives[name]?.actions
+  if (!rows || !declared) {
+    return declared
+  }
+  const renamed = rows.filter((row) => declared.includes(row.method)).map((row) => row.action)
+  const kept = declared.filter((method) => !rows.some((row) => row.method === method))
+  return [...renamed, ...kept]
+}
+
+function withPrimitiveActions(name: string, api: object): object {
+  const rows = primitives[name]?.actions
+  if (!rows) {
+    return api
+  }
+  const own: Api = Object.fromEntries(Object.entries(api))
+  const calls = rows.flatMap(({action, method, args}) => {
+    const call = own[method]
+    return isMethod(call) ? [[action, (...given: unknown[]) => call(...(args ? args(given, own) : given))]] : []
+  })
+  const names = new Set(rows.map((row) => row.action))
+  return Object.fromEntries([...calls, ...Object.entries(own).filter(([key]) => !names.has(key))])
+}
+
+export {readPrimitiveActions, readPrimitiveName, withPrimitiveActions}

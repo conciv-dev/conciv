@@ -199,7 +199,7 @@ describe('a kit select reports to the widget registry', () => {
         label: 'Region',
         open: false,
         value: [],
-        actions: ['setOpen', 'setValue', 'clearValue'],
+        actions: ['setOpen', 'setValue', 'clear'],
         items: [
           {value: 'eu', label: 'Europe'},
           {value: 'na', label: 'North America'},
@@ -376,6 +376,23 @@ describe('a kit select reports to the widget registry', () => {
     const tagging = await tagged.agent.act({steps: [{ref: 'Topics', action: 'setValue', args: [['react']]}]})
     expect(tagging.ok).toBe(true)
     await expect.element(page.getByText('react')).toBeVisible()
+    expect(tagged.agent.snapshot()).toContainEqual(
+      expect.objectContaining({
+        component: 'token-input',
+        label: 'Topics',
+        value: ['react'],
+        actions: ['setValue', 'insert', 'removeToken', 'clear'],
+      }),
+    )
+    const inserting = await tagged.agent.act({steps: [{ref: 'Topics', action: 'insert', args: ['solid']}]})
+    expect(inserting.ok).toBe(true)
+    await expect.element(page.getByText('solid')).toBeVisible()
+    const removing = await tagged.agent.act({steps: [{ref: 'Topics', action: 'removeToken', args: ['react']}]})
+    expect(removing.ok).toBe(true)
+    await expect.element(page.getByText('react')).not.toBeInTheDocument()
+    const clearing = await tagged.agent.act({steps: [{ref: 'Topics', action: 'clear'}]})
+    expect(clearing.ok).toBe(true)
+    await expect.element(page.getByText('solid')).not.toBeInTheDocument()
     tagged.unmount()
 
     const [round, setRound] = createSignal(1)

@@ -27,6 +27,7 @@ import {
   type HeldEvent,
 } from './held-machine.js'
 import type {ChangeSource} from './modality.js'
+import {readPrimitiveActions, readPrimitiveName, withPrimitiveActions} from './primitives.js'
 import {readReason} from './reasons.js'
 import type {AgentInstance, Part} from './registry-machine.js'
 
@@ -131,8 +132,15 @@ const numberState = (api: object): Record<string, unknown> => {
   return typeof valueAsNumber === 'number' ? {value: Number.isNaN(valueAsNumber) ? null : valueAsNumber} : {}
 }
 
+const readApiValue = (api: object, key: string): unknown => new Map(Object.entries(api)).get(key)
+
 const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<string, unknown>>>> = {
   'number-input': numberState,
+  'pin-input': (api) => ({value: readApiValue(api, 'valueAsString')}),
+  splitter: (api) => {
+    const getSizes = readApiValue(api, 'getSizes')
+    return typeof getSizes === 'function' ? {layout: getSizes()} : {}
+  },
 }
 
 const focusMoves = /^(focus[A-Z]|setInitialFocus$|setFinalFocus$|trapFocus$|restoreFocus|moveFocus)/
@@ -582,9 +590,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     .map((part) => part.selector)
     .join(', ')
 
-  const instance: AgentInstance<Api> = {
+  const instance: AgentInstance = {
     id,
-    name,
+    name: readPrimitiveName(name),
     get: () => {
       const current = api()
       const values = new Map(Object.entries(current))
@@ -610,7 +618,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         agentWindow.callId = undefined
       }
     },
-    api: ({callId}) => zag.connect(agentService(callId), normalizeProps),
+    api: ({callId}) => withPrimitiveActions(name, zag.connect(agentService(callId), normalizeProps)),
     parts: () => {
       const current = api()
       return readParts({
@@ -638,7 +646,10 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   if (context) {
     const kept = {
       instance,
-      unwatch: context.registry.watch({instance, definition: {...agentKey, controlled: keys, commits}}),
+      unwatch: context.registry.watch({
+        instance,
+        definition: {...agentKey, actions: readPrimitiveActions(name, agentKey?.actions), controlled: keys, commits},
+      }),
     }
     onCleanup(() => kept.unwatch())
   }
