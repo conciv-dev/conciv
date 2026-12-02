@@ -5,6 +5,7 @@ import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
 import {useMachine} from './agent/use-machine.js'
+import {callHandler} from './call-handler.js'
 import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
@@ -85,13 +86,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
       get disabled() {
         return local.disabled
       },
-      action: (event) => {
-        const handler = local.onClick
-        if (typeof handler === 'function') {
-          return handler(event)
-        }
-        return handler?.[0](handler[1], event)
-      },
+      action: (event) => callHandler({handler: local.onClick, event}),
     },
   })
   const api = createMemo(() => button.connect(service, service.normalize))
@@ -151,13 +146,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       get disabled() {
         return local.disabled
       },
-      action: (event) => {
-        const handler = local.onClick
-        if (typeof handler === 'function') {
-          return handler(event)
-        }
-        return handler?.[0](handler[1], event)
-      },
+      action: (event) => callHandler({handler: local.onClick, event}),
     },
   })
   const api = createMemo(() => button.connect(service, service.normalize))

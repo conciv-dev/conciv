@@ -6,7 +6,6 @@ import {
   splitProps,
   useContext,
   type ComponentProps,
-  type JSX,
 } from 'solid-js'
 import {
   Switch as Ark,
@@ -16,6 +15,7 @@ import {
 } from '@ark-ui/solid/switch'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import * as zagSwitch from '@zag-js/switch'
+import {callHandler} from './call-handler.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
@@ -211,20 +211,6 @@ function emptyGrip(): Grip {
     slop: 0,
     swallow: false,
   }
-}
-
-type ControlEvent<E extends Event> = E & {currentTarget: HTMLSpanElement; target: Element}
-
-function callHandler<E extends Event>(options: {
-  handler: JSX.EventHandlerUnion<HTMLSpanElement, E> | undefined
-  event: ControlEvent<E>
-}): void {
-  const {handler, event} = options
-  if (typeof handler === 'function') {
-    handler(event)
-    return
-  }
-  if (handler) handler[0](handler[1], event)
 }
 
 function Control(props: ComponentProps<typeof Ark.Control>) {

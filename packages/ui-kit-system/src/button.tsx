@@ -1,6 +1,7 @@
 import {createMemo, splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {useMachine} from './agent/use-machine.js'
+import {callHandler} from './call-handler.js'
 import * as zagButton from './machines/button/button.js'
 
 export type ButtonVariant =
@@ -67,13 +68,7 @@ export function Button(
       get disabled() {
         return local.disabled
       },
-      action: (event) => {
-        const handler = local.onClick
-        if (typeof handler === 'function') {
-          return handler(event)
-        }
-        return handler?.[0](handler[1], event)
-      },
+      action: (event) => callHandler({handler: local.onClick, event}),
     },
   })
   const api = createMemo(() => zagButton.connect(service, service.normalize))
