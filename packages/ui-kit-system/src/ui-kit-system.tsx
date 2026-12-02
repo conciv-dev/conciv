@@ -7,7 +7,13 @@ export {Combobox} from './combobox.js'
 export {Select, createListCollection} from './select.js'
 export {Dialog} from './dialog.js'
 export {Drawer} from './drawer.js'
-export {DataTable, type DataTableColumn, type DataTableFeatures, type DataTableProps} from './data-table.js'
+export {
+  DataTable,
+  type DataTableColumn,
+  type DataTableColumnSizing,
+  type DataTableFeatures,
+  type DataTableProps,
+} from './data-table.js'
 export {activeElementIn, isDocument, isShadowRoot} from './realm.js'
 export {PinInput, type PinInputControls, type PinInputProps} from './pin-input.js'
 export {ZoomableImage} from './zoomable-image.js'

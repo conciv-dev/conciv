@@ -4,7 +4,7 @@ import {createStore} from 'solid-js/store'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import {Button} from './button.js'
-import {DataTable, type DataTableColumn} from './data-table.js'
+import {DataTable, type DataTableColumn, type DataTableColumnSizing} from './data-table.js'
 import {Menu} from './menu.js'
 
 const meta: Meta = {title: 'ui-kit-system/DataTable'}
@@ -125,5 +125,40 @@ export const HeaderMenu: Story = {
     await userEvent.click(await canvas.findByRole('menuitem', {name: 'Remove column'}))
     await waitFor(() => expect(within(table).queryByRole('button', {name: 'Status'})).not.toBeInTheDocument())
     await expect(within(table).getByRole('button', {name: 'Duration'})).toBeVisible()
+  },
+}
+
+function ResizableColumns() {
+  const [state, setState] = createStore<{sizing: DataTableColumnSizing}>({sizing: {}})
+  return (
+    <div class="flex flex-col gap-2 h-90 w-150">
+      <DataTable
+        label="Requests"
+        rows={REQUESTS}
+        columns={COLUMNS.map((column) => ({...column, size: 120}))}
+        columnSizing={state.sizing}
+        onColumnSizingChange={(sizing) => setState('sizing', sizing)}
+      />
+      <p class="text-chat-text-2 m-0">Duration width {state.sizing.durationMs ?? 'unset'}</p>
+    </div>
+  )
+}
+
+export const Resizable: Story = {
+  render: () => <ResizableColumns />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const table = canvas.getByRole('table', {name: 'Requests'})
+    await expect(within(table).getByRole('columnheader', {name: 'Duration'})).toBeVisible()
+    const handle = within(table).getByRole('separator', {name: 'Resize Duration'})
+    await expect(handle).toHaveAttribute('aria-valuenow', '120')
+
+    handle.focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+    await expect(handle).toHaveAttribute('aria-valuenow', '152')
+    await expect(canvas.getByText('Duration width 152')).toBeVisible()
+
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect(canvas.getByText('Duration width 136')).toBeVisible()
   },
 }
