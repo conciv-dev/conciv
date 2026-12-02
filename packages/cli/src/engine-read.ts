@@ -17,7 +17,7 @@ export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
 export type Silent = Checked['unreachable']
 
-export type TabOpen = {open: boolean; instructions: string | null}
+type TabOpen = {open: boolean; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
@@ -62,7 +62,7 @@ export function silence(silent: Silent): string {
   return silent.map((entry) => `${entry.root} did not answer (${entry.error})`).join('; ')
 }
 
-export function liveEngines(home: string): Promise<Checked> {
+function liveEngines(home: string): Promise<Checked> {
   return homeRead(home, checkEngines(home, {timeoutMs: PROBE_MS}))
 }
 
@@ -72,7 +72,7 @@ export async function runningEngines(home: string): Promise<Checked> {
   throw cliErrors.NO_ENGINE_RUNNING({home})
 }
 
-export function homeRead(home: string, reading: Promise<Checked>): Promise<Checked> {
+function homeRead(home: string, reading: Promise<Checked>): Promise<Checked> {
   return reading.catch((error: unknown) => {
     throw cliErrors.HOME_UNREADABLE({home, reason: errorText(error), ...causeFrom(error)})
   })
@@ -82,7 +82,7 @@ function readState(rpc: EngineClient, sessionId: SessionId, options: Signal): Pr
   return rpc.tabs.list({sessionId}, options)
 }
 
-export function askTab<Row extends {apiBase: string; token: string}>(
+function askTab<Row extends {apiBase: string; token: string}>(
   row: Row,
   tab: SessionId,
   timeoutMs: number,
