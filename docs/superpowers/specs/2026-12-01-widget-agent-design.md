@@ -53,7 +53,7 @@ Each is a choice, not an oversight; review against ui-sdk should not flag it.
 ### Engine side
 
 - `agent_snapshot`, `agent_act`, `agent_query`, `agent_history` are the engine's tools (backend-defaults
-  `core/tool/plugin/agent.ts`). `seek` and `undoSource` return the changes they could not restore, and a query with
+  `core/tool/plugin/ui-agent.ts`). `seek` and `undoSource` return the changes they could not restore, and a query with
   `closed: true` that opens tabs counts those as changes (`reference.mdx:193`).
 - A tool call's origin is `'hub' | 'mcp' | 'chat'` (`Tool.Origin`). The chat agent hears changes made by hub and MCP
   callers (the conciv CLI, outside agents), never its own.
@@ -344,7 +344,7 @@ registry ← every kit machine made by defineAgent
   that tab's session, which is what its consent (`admitOutside`) is checked against (`engine/api/rpc/README.md`, the
   `makeHubAdmission` entry). So the session always picks the widget.
 - The four tools are declared once in the engine's tool registry, by an internal plugin in `backend-defaults`
-  (`core/tool/plugin/agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
+  (`core/tool/plugin/ui-agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
   is the only place agents look tools up, and a tool there reaches chat, MCP, the hub and the CLI with no more code:
   `conciv tools agent act --steps '[...]'` (the CLI groups by the prefix before `_`). Their input schemas and
   descriptions are ui-sdk's `agentTools` (`agent.ts` L3973-4020), verbatim; `agent_history` is ours (entries, seek,

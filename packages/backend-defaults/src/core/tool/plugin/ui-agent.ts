@@ -153,8 +153,8 @@ const refusal = ({action, error}: {action: AgentAction; error: EvlogError}): Age
 }
 
 export const Plugin = {
-  id: 'conciv.tool.agent',
-  effect: Effect.fn('AgentTools.Plugin')(function* (ctx: Context) {
+  id: 'conciv.tool.ui-agent',
+  effect: Effect.fn('UiAgentTools.Plugin')(function* (ctx: Context) {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
