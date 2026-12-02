@@ -8,6 +8,7 @@ import type {
   DataTableProps,
   Drawer,
   SegmentGroup,
+  Tabs,
   TagsInput,
 } from '@conciv/ui-kit-system'
 import {
@@ -103,6 +104,14 @@ export interface InternalSegmentGroup {
   ItemHiddenInput(props: InternalSegmentGroupItemHiddenInputProps): JSX.Element
 }
 
+interface InternalTabs {
+  Root(props: ComponentProps<typeof Tabs.Root>): JSX.Element
+  List(props: ComponentProps<typeof Tabs.List>): JSX.Element
+  Trigger(props: ComponentProps<typeof Tabs.Trigger>): JSX.Element
+  Content(props: ComponentProps<typeof Tabs.Content>): JSX.Element
+  Indicator(props: ComponentProps<typeof Tabs.Indicator>): JSX.Element
+}
+
 export type InternalTagsInputProps = ComponentProps<typeof TagsInput>
 
 export type InternalCombobox = Pick<
@@ -157,6 +166,7 @@ interface InternalUiMembers {
   readonly Drawer: InternalDrawer
   DataTable<Row extends object>(props: InternalDataTableProps<Row>): JSX.Element
   readonly SegmentGroup: InternalSegmentGroup
+  readonly Tabs: InternalTabs
   TagsInput(props: InternalTagsInputProps): JSX.Element
   readonly Combobox: InternalCombobox
 }

@@ -44,6 +44,7 @@ import {
   Select,
   StatusDot,
   Switch,
+  Tabs,
   TagsInput,
   TextField,
   Tooltip,
@@ -524,6 +525,13 @@ export const ui = OpaqueUi.createInstance('v1', {
     ItemText: SegmentGroup.ItemText,
     ItemControl: SegmentGroup.ItemControl,
     ItemHiddenInput: SegmentGroup.ItemHiddenInput,
+  },
+  Tabs: {
+    Root: Tabs.Root,
+    List: Tabs.List,
+    Trigger: Tabs.Trigger,
+    Content: Tabs.Content,
+    Indicator: Tabs.Indicator,
   },
   TagsInput,
   Combobox: {
