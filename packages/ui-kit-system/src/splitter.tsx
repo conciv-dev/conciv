@@ -1,7 +1,6 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Splitter as Ark} from '@ark-ui/solid/splitter'
 import * as splitter from '@zag-js/splitter'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -12,7 +11,7 @@ function Root(props: ComponentProps<typeof Ark.Root> & {readonly getRootNode?: n
     props: machine,
     agent: {actions: ['setSizes', 'collapsePanel', 'expandPanel']},
   })
-  const api = createMemo(() => splitter.connect(service, normalizeProps))
+  const api = createMemo(() => splitter.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

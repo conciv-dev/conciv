@@ -1,7 +1,6 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Editable as Ark} from '@ark-ui/solid/editable'
 import * as editable from '@zag-js/editable'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 
 const AREA = 'flex items-center min-w-0'
@@ -11,7 +10,7 @@ const INPUT =
 function Root(props: ComponentProps<typeof Ark.Root> & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, editable.props)
   const service = useMachine({machine: editable, props: machine})
-  const api = createMemo(() => editable.connect(service, normalizeProps))
+  const api = createMemo(() => editable.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 

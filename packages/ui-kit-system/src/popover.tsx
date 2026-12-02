@@ -6,7 +6,6 @@ import {
   type UsePopoverReturn,
 } from '@ark-ui/solid/popover'
 import * as popover from '@zag-js/popover'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {LIST_PANEL} from './list-panel.js'
 
@@ -31,7 +30,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, popover.props)
   const service = useMachine({machine: popover, props: withPositioning(machine), agent: {actions: ['setOpen']}})
-  const api = createMemo(() => popover.connect(service, normalizeProps))
+  const api = createMemo(() => popover.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
 
@@ -39,7 +38,7 @@ export type PopoverMachine = UsePopoverReturn
 
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   const service = useMachine({machine: popover, props: withPositioning(props), agent: {actions: ['setOpen']}})
-  return createMemo(() => popover.connect(service, normalizeProps))
+  return createMemo(() => popover.connect(service, service.normalize))
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {

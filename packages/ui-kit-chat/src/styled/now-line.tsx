@@ -1,5 +1,4 @@
 import {createMemo, createSignal, Show, splitProps, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {createTimer} from '@solid-primitives/timer'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
@@ -19,7 +18,7 @@ const STOP = `flex-none self-stretch inline-flex items-center px-1.5 rounded-cha
 
 function StopButton(props: {onStop: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onStop()}})
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={STOP} aria-label={STOP_LABEL}>
       Stop

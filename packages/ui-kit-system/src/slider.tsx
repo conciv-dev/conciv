@@ -1,7 +1,6 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Slider as Ark} from '@ark-ui/solid/slider'
 import * as slider from '@zag-js/slider'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -18,7 +17,7 @@ const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 function Root(props: ComponentProps<typeof Ark.Root> & {readonly getRootNode?: never}) {
   const [local, machine, rest] = splitProps(props, ['class'], slider.props)
   const service = useMachine({machine: slider, props: machine, agent: {actions: ['setValue']}})
-  const api = createMemo(() => slider.connect(service, normalizeProps))
+  const api = createMemo(() => slider.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 

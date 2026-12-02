@@ -9,7 +9,6 @@ import {
   type Accessor,
   type JSX,
 } from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
@@ -237,7 +236,7 @@ function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & 
       action: (event) => runClick({handler: machine.onClick, event, fallback: () => local.copy()}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} {...rest} />
 }
 

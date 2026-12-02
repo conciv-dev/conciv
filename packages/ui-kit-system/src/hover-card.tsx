@@ -1,7 +1,6 @@
 import {createMemo, type JSX} from 'solid-js'
 import {HoverCard as Ark} from '@ark-ui/solid/hover-card'
 import * as hoverCard from '@zag-js/hover-card'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -35,7 +34,7 @@ export function HoverCard(props: {
     },
     agent: {actions: ['setOpen']},
   })
-  const api = createMemo(() => hoverCard.connect(service, normalizeProps))
+  const api = createMemo(() => hoverCard.connect(service, service.normalize))
   return (
     <Ark.RootProvider value={api}>
       <Trigger class={props.triggerClass} aria-label={props.label}>

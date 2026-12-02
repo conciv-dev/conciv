@@ -1,5 +1,4 @@
 import {createMemo, Show, splitProps, type Accessor, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Primitive, type Slottable} from './primitive.js'
 
@@ -31,7 +30,7 @@ function ActionButtonElement(props: ActionButtonElementProps): JSX.Element {
       action: (event) => local.run(event),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} aria-label={local.label} {...rest} />
 }
 

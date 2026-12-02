@@ -1,5 +1,4 @@
 import {createMemo, Show, type JSX} from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
@@ -15,7 +14,7 @@ const BANNER_BUTTON =
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onBackToChat()}})
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={BANNER_BUTTON}>
       Back to chat

@@ -56,7 +56,6 @@
     "@conciv/protocol": "workspace:^",
     "@takumi-rs/core": "catalog:",
     "@takumi-rs/helpers": "catalog:",
-    "@zag-js/solid": "1.47.0",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",

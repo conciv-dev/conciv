@@ -13,7 +13,6 @@ import {
   type JSX,
   type ParentProps,
 } from 'solid-js'
-import {normalizeProps} from '@zag-js/solid'
 import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
@@ -341,7 +340,7 @@ function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX
       action: () => viewport.scrollToBottom(),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button
       {...api().getRootProps()}
@@ -397,7 +396,7 @@ function Suggestion(props: SuggestionProps): JSX.Element {
       action: (event) => runClick({handler: machine.onClick, event, fallback: activate}),
     },
   })
-  const api = createMemo(() => button.connect(service, normalizeProps))
+  const api = createMemo(() => button.connect(service, service.normalize))
   return <button {...api().getRootProps()} {...rest} />
 }
 

@@ -6,7 +6,6 @@ import {
   type SegmentGroupValueChangeDetails,
 } from '@ark-ui/solid/segment-group'
 import * as radioGroup from '@zag-js/radio-group'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -33,7 +32,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   })
   const service = useMachine({machine: segmentGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
-  const api = createMemo(() => radioGroup.connect(service, normalizeProps))
+  const api = createMemo(() => radioGroup.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 

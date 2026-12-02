@@ -1,7 +1,6 @@
 import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import * as menu from '@zag-js/menu'
-import {normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
@@ -26,7 +25,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
     },
   })
   const service = useMachine({machine: menu, props: machineProps, agent: {actions: ['setOpen']}})
-  const api = createMemo(() => menu.connect(service, normalizeProps))
+  const api = createMemo(() => menu.connect(service, service.normalize))
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 

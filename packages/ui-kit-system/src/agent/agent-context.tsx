@@ -1,13 +1,12 @@
 import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {isShadowRoot} from '../realm.js'
-import {createModality, type ChangeSource} from './modality.js'
+import {createModality, type Modality} from './modality.js'
 import type {Registry} from './registry.js'
 
 type AgentContextValue = {
   registry: Registry
-  sourceOf: (event?: Event) => ChangeSource
-  inputEvent: () => Event | undefined
+  modality: Modality
   owner?: string
 }
 
@@ -22,8 +21,7 @@ function AgentRegistryProvider(props: ParentProps<{registry: Registry}>) {
     get registry() {
       return props.registry
     },
-    sourceOf: modality.sourceOf,
-    inputEvent: modality.inputEvent,
+    modality,
   }
   return <AgentContext.Provider value={value}>{props.children}</AgentContext.Provider>
 }
@@ -32,8 +30,7 @@ function AgentOwnerScope(props: ParentProps<{owner: string}>) {
   const parent = useContext(AgentContext)
   const value: AgentContextValue | undefined = parent && {
     registry: parent.registry,
-    sourceOf: parent.sourceOf,
-    inputEvent: parent.inputEvent,
+    modality: parent.modality,
     get owner() {
       return props.owner
     },
