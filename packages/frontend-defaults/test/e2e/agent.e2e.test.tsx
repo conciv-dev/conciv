@@ -8,7 +8,7 @@ import {mountShell} from '../utils/mount-shell.js'
 import {releaseDesk, shipSentence, showWidget, startEngine} from '../utils/agent-widget.js'
 
 describe('an agent reaches the widget that shows its session', () => {
-  test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it', async ({
+  test('a session with no widget says so; each widget answers only for its own session and names the plugin a component comes from; the history never holds a control kept from agents; an agent sets the model of its own widget only; a step with a value outside args comes back as the ui-sdk correction; a marked step asks the person even under a rule that allows it, offers no always, and their no comes back; a closed query reads what the other tabs hold; a step the app rules deny reads as the app refusing it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -67,9 +67,13 @@ describe('an agent reaches the widget that shows its session', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     expect(screen.getAllByRole('button', {name: /^Model: /})).toHaveLength(2)
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
-    expect(await engine.session.tool('agent_history').call({})).toEqual(
+    await userEvent.type(screen.getByRole('textbox', {name: 'Signing key'}), 'sk-live-7')
+    await expect.element(page.getByRole('textbox', {name: 'Signing key'})).toHaveValue('sk-live-7')
+    const history = await engine.session.tool('agent_history').call({})
+    expect(history).toEqual(
       expect.arrayContaining([expect.objectContaining({source: 'agent', value: expect.anything()})]),
     )
+    expect(JSON.stringify(history)).not.toContain('sk-live-7')
 
     const shipped = engine.session.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})

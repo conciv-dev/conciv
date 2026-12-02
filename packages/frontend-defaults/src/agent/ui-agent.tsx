@@ -158,6 +158,7 @@ export function UiAgentHost(props: ParentProps) {
       heard.listen({
         live,
         listener: (change, parts) => {
+          if (registry.read().entries.get(change.ref)?.offLimits) return
           const before = lastEntry()
           listener(change, parts)
           noteCall({before, change})
