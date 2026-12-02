@@ -14,6 +14,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
+import {withSource} from './modality.js'
 import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
 import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
@@ -762,7 +763,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const asAgent = <T>(call: () => T) => {
     try {
-      return call()
+      return withSource('agent', call)
     } finally {
       dispatch({type: 'scanCleared'})
     }
