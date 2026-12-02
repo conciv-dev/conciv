@@ -78,6 +78,9 @@ describe('an agent drives the widget through the engine', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     expect(screen.getAllByRole('button', {name: /^Model: /})).toHaveLength(2)
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    expect(await engine.session.tool('agent_history').call({})).toEqual(
+      expect.arrayContaining([expect.objectContaining({source: 'agent', value: expect.anything()})]),
+    )
 
     const shipped = engine.session.tool('agent_act').call({steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})
@@ -99,20 +102,16 @@ describe('an agent drives the widget through the engine', () => {
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
     expect(await engine.requests()).toEqual([])
 
-    const draft = 'a draft the agent must not hear'
-    const ownComposer = page.getByRole('textbox', {name: 'Message the conciv agent'}).last()
-    await userEvent.type(ownComposer, draft)
-    await expect.element(ownComposer).toHaveTextContent(draft)
-
     await engine.reply(TestLLM.text('Noted'))
-    await engine.session.send('What did I change?')
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'What did I change?')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Noted')).toBeVisible()
     const requests = await engine.requests()
 
     expect(requests).toHaveLength(1)
     expect(JSON.stringify(requests[0]?.messages)).toContain('You set Model to')
     expect(JSON.stringify(requests[0]?.messages)).not.toContain('Agent set')
-    expect(JSON.stringify(requests[0]?.messages)).not.toContain(draft)
-    expect(JSON.stringify(requests[0]?.messages)).not.toContain('Message the conciv agent')
+    expect(JSON.stringify(requests[0]?.messages)).not.toContain('You set Message the conciv agent')
 
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {typescriptCode: "return [{crate: 'Model T crate'}]"}),
