@@ -2,6 +2,7 @@ import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
 import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import {crawlFrameworkPkgs} from 'vitefu'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -84,9 +85,35 @@ async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
   }
 }
 
-function solidOptimizeDeps(compiler: Rolldown.RolldownPluginOption) {
+function hasSolidCondition(exports: unknown): boolean {
+  if (typeof exports !== 'object' || exports === null) return false
+  return Object.entries(exports).some(([condition, target]) => condition === 'solid' || hasSolidCondition(target))
+}
+
+function exportsJsx(exports: unknown): boolean {
+  if (typeof exports === 'string') return exports.endsWith('.jsx')
+  return typeof exports === 'object' && exports !== null && Object.values(exports).some(exportsJsx)
+}
+
+async function readPlainJsxPackages(root: string): Promise<string[]> {
+  const {optimizeDeps} = await crawlFrameworkPkgs({
+    root,
+    isBuild: false,
+    isFrameworkPkgByJson: (pkgJson) => exportsJsx(pkgJson.exports) && !hasSolidCondition(pkgJson.exports),
+  })
+  return optimizeDeps.exclude ?? []
+}
+
+type SolidOptimizeDeps = {
+  extensions?: string[]
+  exclude?: string[]
+  rolldownOptions?: {plugins: Rolldown.RolldownPluginOption[]}
+}
+
+async function readSolidOptimizeDeps(root: string): Promise<SolidOptimizeDeps> {
+  const compiler = await importSolidCompiler()
   if (!compiler) return {}
-  return {extensions: ['.jsx'], rolldownOptions: {plugins: [compiler]}}
+  return {extensions: ['.jsx'], exclude: await readPlainJsxPackages(root), rolldownOptions: {plugins: [compiler]}}
 }
 
 const GLOB_SPECIAL = /[\\()[\]{}*?!]/g
@@ -335,7 +362,7 @@ export function makeViteHook(
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
-  let solidCompiler: Promise<Rolldown.RolldownPluginOption> | undefined
+  let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
   return {
     name: 'conciv',
     apply: 'serve',
@@ -398,11 +425,11 @@ export function makeViteHook(
         if (name !== 'client') return
         const entries = await addScanEntries(environmentConfig, projectRoot, widgetFiles)
         const solid = env.mode !== 'test' && (environmentConfig.resolve?.conditions ?? []).includes('solid')
-        if (solid) solidCompiler ??= importSolidCompiler()
+        if (solid) solidOptimizeDeps ??= readSolidOptimizeDeps(projectRoot)
         return {
           optimizeDeps: {
             ...(entries === undefined ? {} : {entries}),
-            ...solidOptimizeDeps(solid ? await solidCompiler : undefined),
+            ...(solid ? await solidOptimizeDeps : {}),
           },
         }
       },
