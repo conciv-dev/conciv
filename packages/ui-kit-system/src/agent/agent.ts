@@ -151,10 +151,7 @@ function fromData(
           item.items.forEach(add)
         }
       } else if (item.type !== 'separator' && (!element || onPage(element))) {
-        push(
-          item.value,
-          typeof item.label === 'string' ? item.label : element ? nameOf(element) || String(item.value) : '',
-        )
+        push(item.value, item.label != null ? String(item.label) : element ? nameOf(element) || String(item.value) : '')
         if (item.disabled === true) {
           disabled?.add(key(item.value))
         }
@@ -196,7 +193,10 @@ function takes(entry: Entry, action: string) {
   if (!declared) {
     return verbs.test(action)
   }
-  return declared.includes(action) || !!synonyms[action]?.some((of) => declared.includes(of))
+  return (
+    declared.includes(action) ||
+    (Object.hasOwn(synonyms, action) && !!synonyms[action]?.some((of) => declared.includes(of)))
+  )
 }
 
 const textFields = ['input', 'textarea', 'password-input']
@@ -211,7 +211,7 @@ const isShown = (el: Element) =>
 
 const reachable = (el: HTMLElement) =>
   isShown(el) ||
-  !!el.closest('[hidden]')?.matches('[data-part="content"]') ||
+  !!el.closest('[hidden]')?.matches('[data-part$="content"]') ||
   (getComputedStyle(el).display === 'contents' && [...el.children].some((child) => isShown(child)))
 
 const isItem = (part: Bound) =>
@@ -432,6 +432,21 @@ function readSteps(input: unknown): AgentStep[] {
 function errorText(parts: Bound[], error: unknown) {
   const part = parts.find((each) => each.el.id === error)
   return (part && textOf(part.el)) || error
+}
+
+function readGoal({action, args, before}: {action: string; args: unknown[]; before: Record<string, unknown>}) {
+  if (/^set[A-Z]/.test(action)) {
+    return {key: `${action.charAt(3).toLowerCase()}${action.slice(4)}`, value: args[0]}
+  }
+  if (args.length) {
+    return undefined
+  }
+  if (action === 'clear' || action === 'clearValue') {
+    return {key: 'value', value: emptyValue(before.value)}
+  }
+  return Object.hasOwn(openAfter, action) && typeof before.open === 'boolean'
+    ? {key: 'open', value: openAfter[action]}
+    : undefined
 }
 
 const sameState = (state: Record<string, unknown>, before: Record<string, unknown>) =>
@@ -1201,7 +1216,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       })
       if (paged) {
         const page = typeof state.page === 'number' ? state.page : undefined
-        const pageCount = typeof state.pageCount === 'number' ? state.pageCount : 1
+        const total = state.pageCount ?? state.totalPages
+        const pageCount = typeof total === 'number' ? total : 1
         return Array.from({length: pageCount}, (_, at) => at + 1)
           .filter((each) => each !== page)
           .map((each) => place(each, `page ${each}`, true))
@@ -1225,7 +1241,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const marked = () => {
       const parts = bound(instance)
       const now = instance.get()
-      const pageCount = typeof now.pageCount === 'number' ? now.pageCount : 0
+      const total = now.pageCount ?? now.totalPages
+      const pageCount = typeof total === 'number' ? total : 0
       const taken = [item.value, ...(swaps ? [now.value, now.page] : [])].map(String)
       const others = new Set(
         [
@@ -1671,7 +1688,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (!actions.includes('press')) {
         throw new Error(`${entry.component} ${entry.ref} has nothing to press now.`)
       }
-      const text = typeof args[0] === 'string' ? args[0] : undefined
+      const text = args[0] === undefined ? undefined : String(args[0])
       press = await pressing(entry, instance, text, () => ask(args, targetsOf(), `press "${text}"`))
       run = asAgentEverywhere(press.click)
     } else {
@@ -1994,10 +2011,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         }
       }
       const runArgs = args
-      run = () => {
-        const call = apiOf(instance)[action]
-        return isMethod(call) ? call(...runArgs) : undefined
-      }
+      run = () => method(...runArgs)
     }
     const changed = () => {
       if (action !== 'setValue' && !action.startsWith('clear')) {
@@ -2039,15 +2053,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     dispatch({type: 'stepped', step: {entry, secret}})
     const failure = (error: unknown) => (secret ? '[redacted]' : messageOf(error))
     const before = instance.get()
-    const goal = press
-      ? undefined
-      : /^set[A-Z]/.test(action)
-        ? {key: `${action.charAt(3).toLowerCase()}${action.slice(4)}`, value: args[0]}
-        : action === 'clear' || action === 'clearValue'
-          ? {key: 'value', value: emptyValue(before.value)}
-          : !args.length && openAfter[action] !== undefined && typeof before.open === 'boolean'
-            ? {key: 'open', value: openAfter[action]}
-            : undefined
+    const goal = press ? undefined : readGoal({action, args, before})
     const setKey = goal?.key
     const was = setKey ? before[setKey] : undefined
     let result: unknown
