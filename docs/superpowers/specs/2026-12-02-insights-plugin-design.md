@@ -167,6 +167,30 @@ charts. It is redesigned so every chart and table is one query that runs entirel
   and aggregate modes, `/events/`, `/events-timeseries/` with top N, `/trace-items/attributes/`, filters on
   aggregates.
 
+### Revisions decided by Omri on 2026-12-02 (supersede what they contradict above)
+
+- Insights is a normal plugin, not a built-in. It draws the kit's Drawer, DataTable, SegmentGroup, TagsInput and
+  Combobox through the opaque internal UI (`OpaqueUi.toInternal(ctx.ui)`), never by importing a ui-kit. Charts stay
+  in the plugin.
+- The right change, not the smallest one.
+- Query filters are CEL. `logs.query` takes `where`, a CEL string the engine parses with `@marcbachmann/cel-js` and
+  compiles to the SQL `WHERE` (comparisons, `&&`, `||`, `!`, `in`, `startsWith`, `endsWith`, `contains`, `has()`,
+  column and `data.*` paths). An expression it cannot compile is refused with its position; nothing is evaluated in
+  memory. The structured `filters` array is removed; filter chips are CEL terms joined by `&&`; the CLI's
+  `--grep`, `--level` and `--since` build CEL too. Grouping, measures (median, p75, p95, p99, ...), buckets, top N
+  and having stay structured, because CEL cannot say them.
+- Span-path grouping: a group key that merges spans by their ancestor names, compiled to a recursive CTE, so the
+  aggregated flame graph comes from SQLite with no cap and no JavaScript merge.
+- All state is in the URL. Plugins get typed search params of their own view (validated like route search, never
+  throwing) and a navigate, through the plugin API. Every piece of Insights state (section, sidebar, range, session,
+  where, group, measures, mode, the open drawer) lives in the address; the project store holds none of it. The same
+  navigate makes Go to real.
+- Clicking a group adds its value to `where` and switches to Rows, as Sentry's Explore does.
+- Presets: useful queries are one click away (see "Query presets" below).
+- Settings open at a setting by a dotted path, `ctx.layout.settings('general.logLevel')`; a repeat call replaces
+  the history entry.
+- Web vitals show p75.
+
 ### Runs (builder check answer, my call)
 
 The engine logs one `run` wide event when a run ends: run id, session id, the message id that started the run,
