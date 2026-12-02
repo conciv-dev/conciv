@@ -23,7 +23,7 @@ type StoredLevel = 'info' | 'debug'
 type Started = {
   readonly span: ReadableSpan
   readonly parentSpanId: string | undefined
-  readonly ownToolCall: boolean
+  readonly inheritedToolCall: string | undefined
 }
 
 const severities = {info: 'Info', debug: 'Debug'} as const satisfies Record<StoredLevel, string>
@@ -44,14 +44,16 @@ function readCarried(attributes: Attributes, key: string): string | undefined {
   return Carried.parse(attributes[key])
 }
 
-function carryFromParent(span: Span, parent: unknown): void {
+function carryFromParent(span: Span, parent: unknown): string | undefined {
   const toolCall = readCarried(span.attributes, GEN_AI_TOOL_CALL)
   if (toolCall !== undefined && readCarried(span.attributes, TOOL_CALL) === undefined)
     span.setAttribute(TOOL_CALL, toolCall)
+  const ownToolCall = readCarried(span.attributes, TOOL_CALL)
   const inherited = InheritedSchema.safeParse(parent).data?.attributes ?? {}
   for (const [key, value] of Object.entries(inherited)) {
     if (value !== undefined && readCarried(span.attributes, key) === undefined) span.setAttribute(key, value)
   }
+  return ownToolCall === undefined ? inherited[TOOL_CALL] : undefined
 }
 
 function isLogsRpc(name: string): boolean {
@@ -72,18 +74,24 @@ function optionalField(name: string, value: string | undefined): Record<string, 
   return value === undefined ? {} : {[name]: value}
 }
 
-function isNotable(span: ReadableSpan, ownToolCall: boolean): boolean {
+function hasOwnToolCall(started: Started): boolean {
+  const toolCall = readCarried(started.span.attributes, TOOL_CALL)
+  return toolCall !== undefined && toolCall !== started.inheritedToolCall
+}
+
+function isNotable(started: Started): boolean {
+  const {span} = started
   return (
     span.name === TURN ||
     span.attributes[MODEL] !== undefined ||
-    ownToolCall ||
+    hasOwnToolCall(started) ||
     span.attributes[GEN_AI_TOOL_CALL] !== undefined ||
     span.attributes[TOOL_NAME] !== undefined
   )
 }
 
 function kindLevel(started: Started): StoredLevel {
-  return isNotable(started.span, started.ownToolCall) ? 'info' : 'debug'
+  return isNotable(started) ? 'info' : 'debug'
 }
 
 function spanLevel(started: Started): StoredLevel {
@@ -141,9 +149,8 @@ export function spanEvents(options: SpanEventsOptions): SpanProcessor {
       started.set(span, {
         span,
         parentSpanId: parent === undefined ? undefined : nearestStored(parent),
-        ownToolCall: readCarried(span.attributes, TOOL_CALL) !== undefined,
+        inheritedToolCall: carryFromParent(span, parent),
       })
-      carryFromParent(span, parent)
     },
     onEnd: (span) => {
       const known = started.get(span)

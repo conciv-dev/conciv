@@ -1,6 +1,7 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {DataTable, type DataTableColumn} from './data-table.js'
 
 const meta: Meta = {title: 'ui-kit-system/DataTable'}
@@ -44,4 +45,26 @@ function Requests() {
 
 export const Sortable: Story = {
   render: () => <Requests />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const table = canvas.getByRole('table', {name: 'Requests'})
+    const duration = within(table).getByRole('columnheader', {name: 'Duration'})
+    await expect(duration).toHaveAttribute('aria-sort', 'none')
+
+    await userEvent.click(within(duration).getByRole('button', {name: 'Duration'}))
+    await expect(duration).toHaveAttribute('aria-sort', 'descending')
+    const [firstRow, secondRow] = await waitFor(() => {
+      const [, first, second] = within(table).getAllByRole('row')
+      expect(first).toHaveTextContent('DELETE/api/health2001199 ms')
+      expect(second).toHaveTextContent('PUT/api/plugins2001198 ms')
+      return [first, second]
+    })
+
+    await userEvent.tab()
+    await expect(firstRow).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect(secondRow).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect(canvas.getByText('Opened PUT /api/plugins')).toBeVisible()
+  },
 }

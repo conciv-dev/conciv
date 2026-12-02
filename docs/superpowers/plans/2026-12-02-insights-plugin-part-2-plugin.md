@@ -33,7 +33,7 @@ this PR; a core gap found here goes back to Omri, not into this branch.
   pre-approved), `d3-flame-graph@5.0.0`, `web-vitals@6.2.3`. All through the pnpm catalog. Nothing else.
 - Every subagent: commit locally, do NOT push, do NOT open a PR. Run only the test files the task touches; the
   orchestrator runs package gates once per wave.
-- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status`,
+- Shared field names on every Insights-visible event (exact): `plugin`, `kind`, `name`, `durationMs`, `status` (HTTP number only), `outcome` (text result),
   `sessionId`, `messageId`, `toolCallId`, `runId`, `traceId`, `spanId`, `parentSpanId`, `startMs`.
   `kind` is one of `span`, `request`, `vital`, `run`, `timing`, `count`, `error`.
 - Events Insights reads are written at level `info`.
@@ -102,7 +102,7 @@ The plugin PR is done only when every line is true and was checked by the orches
 
 ---
 
-### Task 1: The Insights built-in and page capture
+### Task 1: The Insights built-in (capture now lives in the page plugin, Part 1 Task 8)
 
 **Files:**
 
@@ -169,6 +169,12 @@ The plugin PR is done only when every line is true and was checked by the orches
 - Produces: the `Panel` registration (`ctx.add(Panel, ...)`) titled "Insights"; in-tab section state in the plugin's
   store (`section`, `sidebarOpen`, `range`, `sessionId`), remembered per project. Sidebar plugin entries = loaded
   plugins (the plugin list) that have events with a `kind` in the window.
+
+- Empty and off states (Omri, 2026-12-02): every section with no rows shows a designed empty state (the kit's
+  existing empty-state parts, the section's icon, one line saying what appears here and what produces it). With logging
+  off and no stored rows, the empty state says "Logging is off" with a "Turn on logging" link that opens Settings ›
+  General with the Log level row focused; with logging off and stored rows, the rows show under a `Callout` carrying the
+  same link.
 
 - [ ] **Step 1: Failing test** `describe('the Insights tab')`: the user opens Insights from the status bar and sees
       the Overview heading, KPI tiles for Cost, Errors and p95 request with values from seeded events, the vitals meters
