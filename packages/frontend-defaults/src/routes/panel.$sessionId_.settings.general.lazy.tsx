@@ -12,6 +12,15 @@ const COLOR_MODES = [
   {value: 'dark', label: 'Dark'},
 ]
 
+const LOG_LEVELS = [
+  {value: 'off', label: 'Off'},
+  {value: 'error', label: 'Error'},
+  {value: 'warn', label: 'Warn'},
+  {value: 'info', label: 'Info'},
+  {value: 'debug', label: 'Debug'},
+  {value: 'trace', label: 'Trace'},
+]
+
 const WEB_LAUNCHERS = [
   {value: 'mascot', label: 'Mascot'},
   {value: 'hidden', label: 'Hidden'},
@@ -67,6 +76,17 @@ function GeneralSettings(): JSX.Element {
             <form.AppField name="closeOnOutsideClick">
               {(field) => (
                 <field.SwitchField label="Close on outside click" hint="Clicking the page closes the panel." />
+              )}
+            </form.AppField>
+          </Group>
+          <Group title="Logs" description="What conciv records while it runs">
+            <form.AppField name="logLevel">
+              {(field) => (
+                <field.SelectField
+                  label="Log level"
+                  hint="What the engine and the widget record. Read it with conciv logs."
+                  options={LOG_LEVELS}
+                />
               )}
             </form.AppField>
           </Group>
