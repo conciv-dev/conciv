@@ -46,7 +46,6 @@ import {coreToolCards} from '@conciv/ui-kit-chat-tools'
 import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
-import {COMPOSER_LABEL} from '@conciv/protocol/ui-agent'
 import {
   SyntheticMetadataSchema,
   type ChatMessage,
@@ -669,7 +668,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     draftWriter={draftStorage.writer}
                     draftKey={sessionId}
                     placeholder={composerPlaceholder()}
-                    inputLabel={COMPOSER_LABEL}
+                    inputLabel="Message the conciv agent"
                     attachmentAdapter={attachmentAdapter()}
                     notes={<ComposerNotes session={pluginSession.view} onRemoved={() => inputHandle()?.focus()} />}
                     onInputReady={setInputHandle}

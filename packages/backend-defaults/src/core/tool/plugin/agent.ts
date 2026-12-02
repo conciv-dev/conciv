@@ -3,7 +3,6 @@ import * as Permission from '@conciv/backend-app-api/core/permission'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {
   AgentRequestSchema,
-  COMPOSER_LABEL,
   agentTools,
   describeEntry,
   UiAgent,
@@ -81,8 +80,6 @@ const readRequest = ({
   )
   return parsed.success ? Effect.succeed(parsed.data) : toolFailure(parsed.error.message)
 }
-
-const isComposer = (change: ObservedChange) => change.component === 'editor' && change.label === COMPOSER_LABEL
 
 const joins = (last: ObservedChange, next: ObservedChange) =>
   last.ref === next.ref &&
@@ -304,7 +301,7 @@ export const Plugin = {
         changes.filter((entry) => entry.sessionId === event.sessionId),
         changes.filter((entry) => entry.sessionId !== event.sessionId),
       ]).pipe(
-        Effect.map((taken) => coalesce(taken.filter((entry) => !isComposer(entry.change)))),
+        Effect.map(coalesce),
         Effect.map((told) => {
           if (told.length > 0) event.messages.push({role: 'user', content: describeChanges(told)})
         }),
