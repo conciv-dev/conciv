@@ -69,6 +69,7 @@ describe('an agent drives the widget through the engine', () => {
       expect.arrayContaining([
         expect.objectContaining({label: expect.stringMatching(/^Model/)}),
         expect.objectContaining({label: 'Ship the release'}),
+        expect.objectContaining({component: 'tabs', label: 'Session views'}),
       ]),
     )
     expect(await elsewhere.tool('agent_snapshot').call({})).not.toEqual(
