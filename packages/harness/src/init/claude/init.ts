@@ -47,6 +47,7 @@ export const claudeInit: HarnessInit<'claude'> = {
   hub: {
     name: 'Claude',
     shellEnv: 'CLAUDECODE',
+    toolCallIdMetaKey: 'claudecode/toolUseId',
     add: (command, env) => [
       'claude',
       'mcp',

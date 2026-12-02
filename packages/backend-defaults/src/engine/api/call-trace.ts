@@ -6,6 +6,8 @@ import {safeStringify} from '@conciv/protocol'
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
+import {initContributions} from '@conciv/harness/init/registry'
+import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {EngineRuntime} from '../lib/logging.js'
 
 const HubOriginSchema = z.object({
@@ -13,12 +15,12 @@ const HubOriginSchema = z.object({
   client: z.string().max(64).optional().catch(undefined),
 })
 
-const HarnessCallSchema = z
-  .object({
-    method: z.literal('tools/call'),
-    params: z.object({_meta: z.object({'claudecode/toolUseId': z.string().min(1).max(128)})}),
-  })
-  .transform(({params: {_meta: meta}}) => meta['claudecode/toolUseId'])
+const HarnessCallSchema = z.object({
+  method: z.literal('tools/call'),
+  params: z.object({_meta: z.record(z.string(), z.unknown())}),
+})
+
+const HarnessCallIdSchema = z.string().min(1).max(128)
 
 type HubOrigin = {client: string | null}
 
@@ -39,7 +41,17 @@ export async function readHarnessCallId(request: Request): Promise<string | null
     .json()
     .catch(() => null)
   const parsed = HarnessCallSchema.safeParse(body)
-  return parsed.success ? parsed.data : null
+  if (!parsed.success) return null
+  const {
+    params: {_meta: meta},
+  } = parsed.data
+  const ids = INIT_HARNESS_IDS.flatMap((harness) => {
+    const key = initContributions[harness].hub?.toolCallIdMetaKey
+    if (key === undefined) return []
+    const id = HarnessCallIdSchema.safeParse(meta[key])
+    return id.success ? [id.data] : []
+  })
+  return ids[0] ?? null
 }
 
 export function callTrace(header: (name: string) => string | null, ids: Maker, harnessCallId: string | null) {
