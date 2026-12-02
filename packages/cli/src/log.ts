@@ -1,10 +1,8 @@
-import {initLogger} from 'evlog'
+import {startLogger} from '@conciv/errors'
 import type {LogLevel} from '@conciv/types/config-types'
 
 export function startCliLog(level: LogLevel): void {
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-cli'},
     pretty: false,
     silent: true,

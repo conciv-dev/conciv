@@ -1,4 +1,5 @@
-import {initLogger, log} from 'evlog'
+import {startLogger} from '@conciv/errors'
+import {log} from 'evlog'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -37,9 +38,7 @@ type MountState = 'unmounted' | 'mounting' | 'mounted'
 type PanelCommandName = keyof PanelCommandEventMap & string
 
 function startPageLog(level: LogLevel): void {
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-page'},
     _suppressDrainWarning: true,
   })

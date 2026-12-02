@@ -1,11 +1,10 @@
 /// <reference lib="dom" />
-import {initLogger, log} from 'evlog'
+import {startLogger} from '@conciv/errors'
+import {log} from 'evlog'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 
 export function startPageLog(level: LogLevel): void {
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-page'},
     _suppressDrainWarning: true,
   })

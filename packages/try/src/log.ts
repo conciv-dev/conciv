@@ -1,11 +1,9 @@
-import {initLogger} from 'evlog'
+import {startLogger} from '@conciv/errors'
 import {readLogLevel} from '@conciv/types/config-types'
 
 export function startTryLog(): void {
   const level = readLogLevel({env: process.env.CONCIV_LOG_LEVEL})
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-try'},
     pretty: false,
     silent: true,
