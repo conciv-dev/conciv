@@ -52,7 +52,7 @@ session's server is compatible and connected.
 The widget half also logs the host page's network and web vitals (`telemetry.ts`, `telemetry-machine.ts`): a buffered
 Resource Timing `PerformanceObserver` and the `web-vitals` attribution build (loaded on demand) record only while
 the widget log level, followed through the attached session's `logs.level`, allows `info`: the observer starts
-(buffered, so the page's load is replayed and a request already written is skipped) when it does, disconnects when it
+(buffered, so the page's load is replayed and a request already written, known by its URL and start time, is skipped; the last 256 written are remembered, and a replayed request that ended before the newest one forgotten counts as written) when it does, disconnects when it
 drops, and both stop when the plugin's scope closes. They run in the host page's window only (the pop-out is a
 window of the same page and observes nothing). Each entry is one event through `ctx.log`, which drops it below the
 widget level: a request whose `initiator` is `script`, `link` or `css` (the dev server's own module loads) is `debug`
