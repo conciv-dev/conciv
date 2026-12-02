@@ -51,6 +51,24 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     why: 'The dev server failed while it answered.',
     fix: "Read the dev server's output for its error.",
   },
+  WIDGET_MISSING: {
+    status: 409,
+    message: 'No conciv widget shows this session. Open the widget on this session, then call again.',
+    why: "The agent tools act on the widget showing the caller's session, and no browser tab shows it.",
+    fix: 'Open the conciv widget on this session, then call the tool again.',
+  },
+  WIDGET_LEFT: {
+    status: 410,
+    message: 'The conciv widget showing this session closed before it answered.',
+    why: 'The browser tab that took the call closed or navigated away before it sent its answer.',
+    fix: 'Open the conciv widget on this session again, then repeat the call.',
+  },
+  WIDGET_SILENT: {
+    status: 504,
+    message: 'The conciv widget showing this session did not answer.',
+    why: 'The widget took the call but sent no answer in time, and no permission ask was pending.',
+    fix: 'Check that the widget tab is open and responsive, then repeat the call.',
+  },
 })
 
 declare module 'evlog' {

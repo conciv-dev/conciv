@@ -12,13 +12,9 @@ import {
   type ObservedChange,
 } from '@conciv/protocol/ui-agent'
 import type {SessionId} from '@conciv/types/chat-types'
+import {toolErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema, Stream} from 'effect'
-
-const NO_WIDGET = 'No conciv widget shows this session. Open the widget on this session, then call again.'
-
-const WIDGET_LEFT = 'The conciv widget showing this session closed before it answered.'
-
-const WIDGET_SILENT = 'The conciv widget showing this session did not answer.'
 
 const ASK_TIMEOUT = Duration.minutes(5)
 
@@ -61,6 +57,9 @@ type HeardChange = {readonly sessionId: SessionId; readonly change: ObservedChan
 const isFields = (input: unknown): input is object => typeof input === 'object' && input !== null
 
 const toolFailure = (message: string) => Effect.fail(Tool.makeError({message}))
+
+const widgetFailure = (error: EvlogError) =>
+  Effect.fail(Tool.makeError({message: error.message, error, metadata: {code: error.code, fix: error.fix}}))
 
 const readRequest = ({
   name,
@@ -156,7 +155,7 @@ export const Plugin = {
       Effect.sleep(REPLY_TIMEOUT).pipe(
         Effect.andThen(FiberSet.size(call.asks)),
         Effect.repeat({while: (asking) => asking > 0}),
-        Effect.andThen(toolFailure(WIDGET_SILENT)),
+        Effect.andThen(widgetFailure(toolErrors.WIDGET_SILENT())),
       )
 
     const ended = (call: PendingCall) =>
@@ -171,7 +170,7 @@ export const Plugin = {
       Effect.gen(function* () {
         const listed = yield* ctx.browserTabs.list(context.sessionId)
         const tab = listed.tabs.find((entry) => entry.id === listed.focusedTabId) ?? listed.tabs[0]
-        if (tab === undefined) return yield* toolFailure(NO_WIDGET)
+        if (tab === undefined) return yield* widgetFailure(toolErrors.WIDGET_MISSING())
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -188,10 +187,13 @@ export const Plugin = {
         const outcome = yield* Effect.gen(function* () {
           yield* registration.events
             .emit('call', {requestId: call.requestId, tabId: call.tabId, request})
-            .pipe(Effect.catchCause(() => toolFailure(WIDGET_LEFT)))
+            .pipe(Effect.catchCause(() => widgetFailure(toolErrors.WIDGET_LEFT())))
           return yield* Effect.raceFirst(
             Deferred.await(call.reply),
-            Effect.raceFirst(Deferred.await(call.gone).pipe(Effect.andThen(toolFailure(WIDGET_LEFT))), silent(call)),
+            Effect.raceFirst(
+              Deferred.await(call.gone).pipe(Effect.andThen(widgetFailure(toolErrors.WIDGET_LEFT()))),
+              silent(call),
+            ),
           )
         }).pipe(Effect.ensuring(ended(call)))
         if (outcome.type === 'failure') return yield* toolFailure(outcome.message)
