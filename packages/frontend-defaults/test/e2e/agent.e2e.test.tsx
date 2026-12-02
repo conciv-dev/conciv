@@ -7,7 +7,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from '../utils/mount-shell.js'
 
 describe('an agent drives the widget through the engine', () => {
-  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result reaches the snapshot or a lookup by name', async ({
+  test('a session with no widget says so; each widget answers only for its own session; an agent sets the model of its own widget only; a marked step asks the person and their no comes back; a change the person makes waits for the next turn while the agent hears nothing of its own; a program the agent ran shows in the trace but neither its code nor its result nor the trace itself reaches the snapshot or a lookup by name; the agent presses the Settings link and settings open', async ({
     createEngine,
   }) => {
     const shipSentence = 'Ships the release to every customer'
@@ -129,6 +129,9 @@ describe('an agent drives the widget through the engine', () => {
       }),
     ).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
+    expect(await engine.session.tool('agent_snapshot').call({})).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({label: expect.stringMatching(/\bexec\b|trace/i)})]),
+    )
 
     expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
       expect.arrayContaining([
@@ -138,5 +141,10 @@ describe('an agent drives the widget through the engine', () => {
     expect(await engine.session.tool('agent_snapshot').call({})).toEqual(
       expect.arrayContaining([expect.objectContaining({label: 'Message the conciv agent'})]),
     )
+
+    expect(await engine.session.tool('agent_act').call({steps: [{ref: 'Settings', action: 'press'}]})).toEqual(
+      expect.objectContaining({ok: true}),
+    )
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
   })
 })

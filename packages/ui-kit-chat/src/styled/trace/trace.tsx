@@ -69,6 +69,7 @@ export function Trace(props: {
       onOpenChange={(details) => change(details.open)}
       ref={setRootEl}
       class={local.headless ? `${ROOT} pt-px` : ROOT}
+      data-agent-hidden=""
     >
       <TraceRail
         root={rootEl}
