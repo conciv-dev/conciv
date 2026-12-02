@@ -825,7 +825,11 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
 
   const fail = (id: string, cause: unknown) => dispatch({type: 'render.failed', id, cause})
 
-  const parts = createParts((id) => selectPluginInstance(untrack(machine), id)?.context.signal)
+  const parts = createParts(
+    (id) => selectPluginInstance(untrack(machine), id)?.context.signal,
+    (id, cause) => dispatch({type: 'preload.failed', id, cause}),
+    (id) => dispatch({type: 'render.recovered', id}),
+  )
 
   createMemo(() => dispatch({type: 'reconcile', definitions: all(), disabled: disabled()}))
 
@@ -865,9 +869,14 @@ function createHost(input: HostInput, iconRegistry: IconRegistry) {
   }
 }
 
-function createParts(signal: (plugin: string) => AbortSignal | undefined) {
-  const loaded = new WeakMap<() => Promise<unknown>, unknown>()
+function createParts(
+  signal: (plugin: string) => AbortSignal | undefined,
+  preloadFailed: (plugin: string, cause: unknown) => void,
+  recovered: (plugin: string) => void,
+) {
+  const loaded = new WeakMap<() => Promise<unknown>, {readonly part: unknown}>()
   const loading = new WeakMap<() => Promise<unknown>, Promise<void>>()
+  const failed = new WeakSet<() => Promise<unknown>>()
 
   const start = (plugin: string, loader: () => Promise<unknown>, owner = signal(plugin)) => {
     const load = Effect.tryPromise({
@@ -875,7 +884,18 @@ function createParts(signal: (plugin: string) => AbortSignal | undefined) {
       catch: (cause) => widgetPluginErrors.PART_NOT_LOADED({plugin, cause: cause instanceof Error ? cause : undefined}),
     })
     const running = Effect.runPromise(load, {signal: owner})
-      .then((part) => void loaded.set(loader, part))
+      .then(
+        (part) => {
+          loaded.set(loader, {part})
+
+          if (failed.delete(loader)) recovered(plugin)
+        },
+        (cause: unknown) => {
+          failed.add(loader)
+
+          throw cause
+        },
+      )
       .finally(() => loading.delete(loader))
 
     loading.set(loader, running)
@@ -883,32 +903,30 @@ function createParts(signal: (plugin: string) => AbortSignal | undefined) {
     return running
   }
 
-  const read = <Part,>(loader: () => Promise<Part>): Part | undefined => {
-    const part = loaded.get(loader)
+  const read = <Part,>(loader: () => Promise<Part>, check: (part: unknown) => part is Part): Part | undefined => {
+    const box = loaded.get(loader)
 
-    return isPart(loader, part) ? part : undefined
+    return box && check(box.part) ? box.part : undefined
   }
 
   return {
     read,
-    load: <Part,>(plugin: string, loader: () => Promise<Part>): Promise<Part> =>
+    load: <Part,>(plugin: string, loader: () => Promise<Part>, check: (part: unknown) => part is Part): Promise<Part> =>
       (loading.get(loader) ?? start(plugin, loader)).then(() => {
-        const part = read(loader)
+        const part = read(loader, check)
 
         if (part === undefined) throw widgetPluginErrors.PART_NOT_LOADED({plugin})
 
         return part
       }),
-    preload(plugin: string, loader: () => Promise<unknown>, owner?: AbortSignal) {
+    preload(plugin: string, loader: () => Promise<unknown>, owner = signal(plugin)) {
       if (loaded.has(loader) || loading.has(loader)) return
 
-      start(plugin, loader, owner ?? signal(plugin)).catch(() => undefined)
+      start(plugin, loader, owner).catch((cause: unknown) => {
+        if (!owner?.aborted) preloadFailed(plugin, cause)
+      })
     },
   }
-}
-
-function isPart<Part>(_loader: () => Promise<Part>, part: unknown): part is Part {
-  return part !== undefined
 }
 
 function isPreloaded(item: unknown): item is {readonly preload: true; readonly loader: () => Promise<unknown>} {

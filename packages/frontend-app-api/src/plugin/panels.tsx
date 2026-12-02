@@ -12,7 +12,7 @@ import {createMediaQuery, PHONE_MEDIA_QUERY} from '../lib/media-query'
 import {viewTabId, viewTabPanelId} from '../lib/view-tab-ids'
 import {same} from '../persistence/equality'
 import {usePluginHost} from './host'
-import {Contribution, Loaded} from './render'
+import {Contribution, isComponent, Loaded} from './render'
 import {panelKey} from './panel-keys'
 
 type Tabs = Accessor<{
@@ -330,6 +330,7 @@ function renderPanel(plugin: string, provider: Panel, input: PanelProps): JSX.El
     <Loaded
       plugin={plugin}
       loader={provider.loader}
+      check={isComponent<PanelProps>}
       pending={provider.pendingComponent}
       error={provider.errorComponent}
     >

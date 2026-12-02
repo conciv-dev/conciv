@@ -453,7 +453,7 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a plugin tab with a loader shows the shell loader until it loads, a tab left while it loads still loads when the user comes back, a failed load shows the plugin error with a Retry that loads it again or crashes the tab, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a plugin tab with a loader shows the shell loader until it loads, a tab left while it loads still loads when the user comes back, a failed load shows the plugin error with a Retry that loads it again and clears the error from the plugin list, or crashes the tab, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<Component>()
@@ -507,6 +507,11 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     expect(await screen.findByText('Opening the ledger')).toBeVisible()
     ledgerLoads?.resolve(() => <p>Two accounts</p>)
     expect(await screen.findByText('Two accounts')).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
+    expect(await screen.findByRole('switch', {name: 'shelf'})).toBeVisible()
+    expect(screen.queryByText(/A part of the plugin shelf did not load/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Back to chat'}))
     await user.click(screen.getByRole('tab', {name: 'Shelf'}))
     expect(within(screen.getByRole('tabpanel', {name: 'Shelf'})).getByText('Three books')).toBeVisible()
 

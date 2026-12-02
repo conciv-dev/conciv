@@ -31,6 +31,7 @@ import {
   type ComposerDraft,
   defaultGrouper,
   type GroupEntry,
+  type GroupRenderProps,
   type Grouper,
   type Grouping,
   type TurnItem,
@@ -85,7 +86,7 @@ import {
   SessionStatusSlot,
 } from './plugin-session-parts.js'
 import {createToolRender} from './tool-registry-render.js'
-import {Contribution, Loaded} from '@internal/frontend-app-api/plugin/render'
+import {Contribution, isComponent, Loaded} from '@internal/frontend-app-api/plugin/render'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
@@ -268,7 +269,7 @@ function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Gro
           const entry = group.entry
 
           return 'loader' in entry ? (
-            <Loaded plugin={group.plugin} loader={entry.loader}>
+            <Loaded plugin={group.plugin} loader={entry.loader} check={isComponent<GroupRenderProps>}>
               {(Part) => <Part {...props} />}
             </Loaded>
           ) : (

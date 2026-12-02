@@ -7,8 +7,10 @@ Plugins never import it; the shell (`@internal/frontend-defaults`), the test uti
   the one `ctx.ui` (`OpaqueUi.createInstance('v1', ...)` in `src/plugin/ui.tsx`).
 - A contribution's `loader` (a panel, a tool's two cards, a tool group entry) is loaded by the host, never by the
   plugin: `createParts` in `src/plugin/host.tsx` runs the load as an Effect on the plugin's abort signal, keeps a
-  loaded part per widget and per loader, and keeps no failure, so a retry loads again. A contribution with
-  `preload: true` starts its load when it is added (`ctx.add`); a tool group entry, when the chat pane is made. `Loaded` in
+  loaded part per widget and per loader, and keeps no failure, so a retry loads again. When a loader that failed later
+  loads, the plugin's render error is cleared from the plugin list. A contribution with `preload: true` starts its load
+  when it is added (`ctx.add`); a tool group entry, when the chat pane is made. A failed preload goes to the plugin's
+  log, and the first render loads again. `Loaded` in
   `src/plugin/render.tsx` renders one instance: its own resource, Suspense with the pending component and, when the
   contribution gives one, the error component with `retry`; without one the error reaches the contribution's crashed
   card. One instance disposed while it loads never empties another, and once the part is loaded every instance

@@ -76,9 +76,14 @@ export function Contribution(props: {
   )
 }
 
+export function isComponent<Props extends object>(part: unknown): part is Component<Props> {
+  return typeof part === 'function'
+}
+
 export function Loaded<Part>(props: {
   plugin: string
   loader: () => Promise<Part>
+  check: (part: unknown) => part is Part
   children: (part: Part) => JSX.Element
   pending?: Component
   error?: Component<LoadErrorProps>
@@ -86,7 +91,10 @@ export function Loaded<Part>(props: {
   const host = usePluginHost()
   const plugin = untrack(() => props.plugin)
   const loader = untrack(() => props.loader)
-  const [part, {refetch}] = createResource(() => host.parts.read(loader) ?? host.parts.load(plugin, loader))
+  const check = untrack(() => props.check)
+  const [part, {refetch}] = createResource(
+    () => host.parts.read(loader, check) ?? host.parts.load(plugin, loader, check),
+  )
   const Pending = untrack(() => props.pending)
   const Failed = untrack(() => props.error)
 

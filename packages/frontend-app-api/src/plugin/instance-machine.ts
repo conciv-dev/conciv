@@ -4,17 +4,17 @@ import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {EvlogError} from 'evlog'
 import {widgetPluginErrors} from '@conciv/errors'
 
-export type PluginStatus = 'loading' | 'active' | 'failed' | 'disabled'
+type PluginStatus = 'loading' | 'active' | 'failed' | 'disabled'
 
 type FailureText = {readonly error: string; readonly fix: string | undefined}
 
-export type PluginFailure = FailureText & {readonly phase: 'setup' | 'render'}
+type PluginFailure = FailureText & {readonly phase: 'setup' | 'render'}
 
-export type PluginSetup = (ctx: never) => Cleanup | void
+type PluginSetup = (ctx: never) => Cleanup | void
 
 type Listing = {readonly listed: Entry; readonly override: Entry | undefined}
 
-export type PluginEntry<I> =
+type PluginEntry<I> =
   | (Listing & {readonly status: 'waiting'})
   | (Listing & {readonly status: 'disabled'})
   | (Listing & {readonly status: 'loading'; readonly attempt: number})
@@ -34,7 +34,7 @@ export type PluginEntry<I> =
 
 type Running<I> = Extract<PluginEntry<I>, {status: 'loading' | 'preparing' | 'active'}>
 
-export type PluginHostState<I> = {
+type PluginHostState<I> = {
   readonly status: 'configuring' | 'running' | 'disposed'
   readonly issued: number
   readonly registered: readonly string[]
@@ -67,6 +67,8 @@ export type PluginHostEvent<I> =
   | {readonly type: 'failed'; readonly id: string; readonly attempt: number; readonly cause: unknown}
   | {readonly type: 'timeout'; readonly id: string; readonly attempt: number}
   | {readonly type: 'render.failed'; readonly id: string; readonly cause: unknown}
+  | {readonly type: 'render.recovered'; readonly id: string}
+  | {readonly type: 'preload.failed'; readonly id: string; readonly cause: unknown}
   | {readonly type: 'disposed'}
 
 export type PluginHostEffect<I> =
@@ -99,9 +101,36 @@ export type PluginHostEffect<I> =
   | {readonly type: 'forget'; readonly id: string}
   | {readonly type: 'log'; readonly id: string; readonly cause: unknown}
 
-export type PluginHostTransition<I> = {
+type PluginHostTransition<I> = {
   readonly state: PluginHostState<I>
   readonly effects: readonly PluginHostEffect<I>[]
+}
+
+type RenderEvent = Extract<
+  PluginHostEvent<unknown>,
+  {readonly type: 'render.failed' | 'render.recovered' | 'preload.failed'}
+>
+
+function transitionRender<I>(state: PluginHostState<I>, event: RenderEvent): PluginHostTransition<I> {
+  if (event.type === 'preload.failed') return step(state, [{type: 'log', id: event.id, cause: event.cause}])
+
+  const entry = state.plugins[event.id]
+
+  if (event.type === 'render.recovered') {
+    if (entry?.status !== 'active' || entry.renderError === undefined) return step(state)
+
+    return step(put(state, event.id, {...entry, renderError: undefined}))
+  }
+
+  const log = [{type: 'log', id: event.id, cause: event.cause} as const]
+
+  if (entry?.status !== 'active') return step(state, log)
+
+  const error = formatError(event.cause)
+
+  if (isEqual(entry.renderError, error)) return step(state, log)
+
+  return step(put(state, event.id, {...entry, renderError: error}), log)
 }
 
 export function createPluginHostState<I>(): PluginHostState<I> {
@@ -125,17 +154,8 @@ export function transitionPluginHost<I>(state: PluginHostState<I>, event: Plugin
 
   const entry = state.plugins[event.id]
 
-  if (event.type === 'render.failed') {
-    const log = [{type: 'log', id: event.id, cause: event.cause} as const]
-
-    if (entry?.status !== 'active') return step(state, log)
-
-    const error = formatError(event.cause)
-
-    if (isEqual(entry.renderError, error)) return step(state, log)
-
-    return step(put(state, event.id, {...entry, renderError: error}), log)
-  }
+  if (event.type === 'render.failed' || event.type === 'render.recovered' || event.type === 'preload.failed')
+    return transitionRender(state, event)
 
   if (!entry) {
     if (event.type === 'created') return step(state, [{type: 'dispose', instance: event.instance}])
