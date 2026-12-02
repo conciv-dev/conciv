@@ -1,6 +1,6 @@
-import {and, asc, desc, gte, inArray, like, lte, or, sql, type SQL} from 'drizzle-orm'
+import {and, asc, desc, gte, like, lte, or, sql, type SQL} from 'drizzle-orm'
 import {z} from 'zod'
-import type {LogFilter, LogGroup, LogsAttributesInput, LogsAttributesOutput, LogsQueryInput} from '@conciv/protocol'
+import type {LogGroup, LogGroupKey, LogsAttributesInput, LogsAttributesOutput, LogsQueryInput} from '@conciv/protocol'
 import {logEvents} from '../../db/schema.js'
 
 type Measure = NonNullable<LogsQueryInput['measures']>[number]
@@ -39,39 +39,23 @@ function isColumn(field: string): field is keyof typeof COLUMNS {
   return Object.hasOwn(COLUMNS, field)
 }
 
-export function fieldSql(field: string): SQL {
-  if (isColumn(field)) return sql`${COLUMNS[field]}`
-  return sql`json_extract(${logEvents.data}, ${`$.${field}`})`
+export function columnSql(column: string): SQL | undefined {
+  return isColumn(column) ? sql`${COLUMNS[column]}` : undefined
 }
 
-function bindable(value: string | number | boolean): string | number {
-  if (typeof value === 'boolean') return value ? 1 : 0
-  return value
+function fieldSql(field: string): SQL {
+  return columnSql(field) ?? sql`json_extract(${logEvents.data}, ${`$.${field}`})`
 }
 
-function escapeLike(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`)
-}
+type Window = Pick<LogsQueryInput, 'since' | 'until' | 'text'>
 
-function filterSql(filter: LogFilter): SQL {
-  const target = fieldSql(filter.field)
-  const {op, value} = filter
-  if (op === 'exists') return sql`${target} is not null`
-  if (Array.isArray(value)) return inArray(target, value)
-  if (value === undefined) return sql`${target} is not null`
-  if (op === 'like') return sql`${target} like ${bindable(value)}`
-  if (op === 'startsWith') return sql`${target} like ${`${escapeLike(String(value))}%`} escape '\\'`
-  if (op === 'in') return inArray(target, [bindable(value)])
-  return sql`${target} ${sql.raw(COMPARISONS[op])} ${bindable(value)}`
-}
-
-function whereSql(input: Pick<LogsQueryInput, 'since' | 'until' | 'text' | 'filters'>): SQL | undefined {
+function whereSql(input: Window, where: SQL | undefined): SQL | undefined {
   const text = input.text === undefined ? undefined : `%${input.text}%`
   return and(
     input.since === undefined ? undefined : gte(logEvents.timestamp, input.since),
     input.until === undefined ? undefined : lte(logEvents.timestamp, input.until),
     text === undefined ? undefined : or(like(logEvents.message, text), like(logEvents.data, text)),
-    ...(input.filters ?? []).map(filterSql),
+    where,
   )
 }
 
@@ -102,12 +86,12 @@ function afterCursor(expression: SQL, direction: SortDirection, cursor: Cursor):
 
 export type RawQuery = {where: SQL | undefined; sort: SQL; direction: SortDirection}
 
-export function rawQuery(input: LogsQueryInput, cursor: Cursor | undefined): RawQuery {
+export function rawQuery(input: LogsQueryInput, where: SQL | undefined, cursor: Cursor | undefined): RawQuery {
   const by = input.order?.by ?? 'timestamp'
   const sort = fieldSql(by.startsWith('measure:') ? 'timestamp' : by)
   const direction = input.order?.dir ?? 'desc'
   const after = cursor === undefined ? undefined : afterCursor(sort, direction, cursor)
-  return {where: and(whereSql(input), after), sort, direction}
+  return {where: and(whereSql(input, where), after), sort, direction}
 }
 
 export function orderSql(query: RawQuery): SQL[] {
@@ -179,16 +163,38 @@ function aggregatedSql(source: SQL, partition: readonly SQL[], measures: readonl
   return sql`select ${sql.join(columns, sql`, `)} from ${ranked} ${grouping} ${having}`
 }
 
-function baseSql(input: LogsQueryInput, groups: readonly string[], measures: readonly Measure[]): SQL {
+function isSpanPath(key: LogGroupKey): key is {path: 'span'} {
+  return typeof key !== 'string'
+}
+
+function groupKeySql(key: LogGroupKey): SQL {
+  return isSpanPath(key) ? sql`span_tree.path` : fieldSql(key)
+}
+
+const SPAN_DEPTH = 64
+
+function spanTreeSql(condition: SQL | undefined): SQL[] {
+  const traces = sql`select ${logEvents.traceId} from ${logEvents} where ${and(sql`${logEvents.kind} = 'span'`, condition) ?? sql`1`}`
+  const rows = sql`select ${logEvents.id} as id, ${logEvents.traceId} as trace, json_extract(${logEvents.data}, '$.spanId') as span, json_extract(${logEvents.data}, '$.parentSpanId') as parent, json_extract(${logEvents.data}, '$.name') as name from ${logEvents} where ${logEvents.kind} = 'span' and ${logEvents.traceId} in (${traces})`
+  const roots = sql`select id, trace, span, json_array(name) as path from span_rows as child where child.parent is null or not exists (select 1 from span_rows as above where above.trace = child.trace and above.span = child.parent)`
+  const children = sql`select child.id, child.trace, child.span, json_insert(span_tree.path, '$[#]', child.name) from span_rows as child join span_tree on child.trace = span_tree.trace and child.parent = span_tree.span where json_array_length(span_tree.path) < ${sql.raw(String(SPAN_DEPTH))}`
+  return [sql`span_rows as (${rows})`, sql`span_tree(id, trace, span, path) as (${roots} union all ${children})`]
+}
+
+function baseSql(input: LogsQueryInput, where: SQL | undefined, measures: readonly Measure[]): SQL {
+  const groups = input.groupBy ?? []
   const columns = [
-    ...groups.map((field, index) => sql`${fieldSql(field)} as ${name('g', index)}`),
+    ...groups.map((key, index) => sql`${groupKeySql(key)} as ${name('g', index)}`),
     sql`${input.bucket === undefined ? sql`null` : bucketSql(BUCKET_MS[input.bucket])} as b`,
     ...measures.map(
       (measure, index) => sql`${measure.field === undefined ? sql`1` : fieldSql(measure.field)} as ${name('v', index)}`,
     ),
   ]
-  const where = whereSql(input)
-  return sql`select ${sql.join(columns, sql`, `)} from ${logEvents} ${where === undefined ? sql`` : sql`where ${where}`}`
+  const source = groups.some(isSpanPath)
+    ? sql`${logEvents} join span_tree on span_tree.id = ${logEvents.id}`
+    : sql`${logEvents}`
+  const condition = whereSql(input, where)
+  return sql`select ${sql.join(columns, sql`, `)} from ${source} ${condition === undefined ? sql`` : sql`where ${condition}`}`
 }
 
 function foldedSql(groupKeys: readonly SQL[], measures: readonly Measure[]): SQL {
@@ -206,32 +212,38 @@ function foldedSql(groupKeys: readonly SQL[], measures: readonly Measure[]): SQL
   return sql`(select ${sql.join(columns, sql`, `)} from base)`
 }
 
-function groupOrderSql(input: LogsQueryInput, groups: readonly string[]): SQL {
+function groupOrderSql(input: LogsQueryInput): SQL {
   const order = input.order
   if (order === undefined) return sql`order by b asc, m0 desc`
   const direction = sql.raw(order.dir)
   if (order.by.startsWith('measure:'))
     return sql`order by ${name('m', Number(order.by.slice('measure:'.length)))} ${direction}`
-  const groupIndex = groups.indexOf(order.by)
+  const groupIndex = (input.groupBy ?? []).indexOf(order.by)
   return sql`order by ${groupIndex >= 0 ? name('g', groupIndex) : sql`b`} ${direction}`
 }
 
-export function groupedSql(input: LogsQueryInput): SQL {
+function withSql(input: LogsQueryInput, where: SQL | undefined, tables: readonly SQL[]): SQL {
+  const spans = (input.groupBy ?? []).some(isSpanPath)
+  const all = spans ? [...spanTreeSql(whereSql(input, where)), ...tables] : tables
+  return sql`with ${spans ? sql`recursive ` : sql``}${sql.join([...all], sql`, `)}`
+}
+
+export function groupedSql(input: LogsQueryInput, where: SQL | undefined): SQL {
   const groups = input.groupBy ?? []
   const measures = input.measures ?? []
   const groupKeys = groups.map((_, index) => name('g', index))
-  const base = baseSql(input, groups, measures)
-  const order = groupOrderSql(input, groups)
+  const base = sql`base as (${baseSql(input, where, measures)})`
+  const order = groupOrderSql(input)
   const having = havingSql(input, measures)
   if (input.topN === undefined || groupKeys.length === 0) {
     const grouped = aggregatedSql(sql`base`, [...groupKeys, sql`b`], measures, having)
-    return sql`with base as (${base}) select * from (${grouped}) ${order}`
+    return sql`${withSql(input, where, [base])} select * from (${grouped}) ${order}`
   }
   const firstMeasure = measures.slice(0, 1)
   const ranking = aggregatedSql(sql`base`, groupKeys, firstMeasure, sql``)
-  const top = sql`select ${sql.join(groupKeys, sql`, `)} from (${ranking}) order by m0 desc limit ${input.topN}`
+  const top = sql`top as (select ${sql.join(groupKeys, sql`, `)} from (${ranking}) order by m0 desc limit ${input.topN})`
   const grouped = aggregatedSql(foldedSql(groupKeys, measures), [...groupKeys, sql`b`, sql`other`], measures, having)
-  return sql`with base as (${base}), top as (${top}) select * from (${grouped}) ${order}`
+  return sql`${withSql(input, where, [base, top])} select * from (${grouped}) ${order}`
 }
 
 const GroupRowSchema = z.record(z.string(), z.unknown())
@@ -240,16 +252,36 @@ const KeySchema = z.union([z.string(), z.number(), z.null()]).catch(null)
 
 const ValueSchema = z.number().nullable().catch(null)
 
+const SpanNamesSchema = z.array(z.string())
+
+function readSpanPath(value: unknown): string[] | null {
+  if (typeof value !== 'string') return null
+  try {
+    return SpanNamesSchema.safeParse(JSON.parse(value)).data ?? null
+  } catch {
+    return null
+  }
+}
+
+function spanPathColumn(input: LogsQueryInput): string | undefined {
+  const index = (input.groupBy ?? []).findIndex(isSpanPath)
+  return index < 0 ? undefined : `g${index}`
+}
+
 export function readGroup(row: unknown, input: LogsQueryInput): LogGroup {
   const fields = GroupRowSchema.parse(row)
   const groups = input.groupBy ?? []
   const other = fields['other'] === 1
   const keys = Object.fromEntries(
-    groups.map((field, index) => [field, other ? null : KeySchema.parse(fields[`g${index}`])]),
+    groups.flatMap((key, index) =>
+      isSpanPath(key) ? [] : [[key, other ? null : KeySchema.parse(fields[`g${index}`])]],
+    ),
   )
+  const pathColumn = spanPathColumn(input)
   return {
     keys,
     bucket: z.string().nullable().catch(null).parse(fields['b']),
+    path: pathColumn === undefined || other ? null : readSpanPath(fields[pathColumn]),
     values: (input.measures ?? []).map((_, index) => ValueSchema.parse(fields[`m${index}`])),
     other,
   }
@@ -270,23 +302,22 @@ const ATTRIBUTE_COLUMNS = [
   'error',
 ] as const
 
-function attributesWhereSql(input: LogsAttributesInput, extra: SQL): SQL {
-  const where = and(whereSql(input), extra)
-  return where === undefined ? extra : where
+function attributesWhereSql(input: LogsAttributesInput, where: SQL | undefined, extra: SQL): SQL {
+  return and(whereSql(input, where), extra) ?? extra
 }
 
-export function attributeKeysSql(input: LogsAttributesInput): SQL {
+export function attributeKeysSql(input: LogsAttributesInput, where: SQL | undefined): SQL {
   const columns = sql.join(
     ATTRIBUTE_COLUMNS.map((column) => sql`${column}, ${COLUMNS[column]}`),
     sql`, `,
   )
   const fields = sql`json_patch(json_object(${columns}), coalesce(${logEvents.data}, '{}'))`
-  return sql`select attribute.key as "key", count(*) as "count" from ${logEvents}, json_each(${fields}) as attribute where ${attributesWhereSql(input, sql`attribute.type != 'null'`)} group by "key" order by "count" desc, "key" asc limit ${input.limit}`
+  return sql`select attribute.key as "key", count(*) as "count" from ${logEvents}, json_each(${fields}) as attribute where ${attributesWhereSql(input, where, sql`attribute.type != 'null'`)} group by "key" order by "count" desc, "key" asc limit ${input.limit}`
 }
 
-export function attributeValuesSql(input: LogsAttributesInput, key: string): SQL {
+export function attributeValuesSql(input: LogsAttributesInput, where: SQL | undefined, key: string): SQL {
   const value = fieldSql(key)
-  return sql`select ${value} as "value", count(*) as "count" from ${logEvents} where ${attributesWhereSql(input, sql`${value} is not null`)} group by "value" order by "count" desc, "value" asc limit ${input.limit}`
+  return sql`select ${value} as "value", count(*) as "count" from ${logEvents} where ${attributesWhereSql(input, where, sql`${value} is not null`)} group by "value" order by "count" desc, "value" asc limit ${input.limit}`
 }
 
 const AttributeKeySchema = z.object({key: z.string(), count: z.number()})

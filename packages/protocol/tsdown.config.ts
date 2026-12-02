@@ -16,6 +16,7 @@ export default defineConfig({
     'src/schema/session-message.ts',
     'src/schema/session-inbox.ts',
     'src/options.ts',
+    'src/log-where.ts',
     'src/schema/plugin.ts',
     'src/schema/tool.ts',
     'src/schema/session.ts',

@@ -7,6 +7,13 @@ export const engineErrorEntries = {
     why: 'the engine could not read what the caller sent',
     fix: 'check the request against the engine contract and send it again',
   },
+  LOGS_WHERE: {
+    status: 400,
+    message: ({detail, position}: {detail: string; position: number}) =>
+      `the logs where cannot run in the log store, at ${position}: ${detail}`,
+    why: 'the where expression is compiled to SQL, and this part of it has no SQL form',
+    fix: 'use ==, !=, <, <=, >, >=, &&, ||, !, in [...], startsWith, endsWith, contains and has() on columns and data paths',
+  },
   UNAUTHORIZED: {
     status: 401,
     message: 'this connection is not trusted',

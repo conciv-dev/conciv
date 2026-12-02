@@ -59,26 +59,12 @@ export const LogField = z
     message: 'a log field may not name __proto__, prototype or constructor',
   })
 
-const LogScalar = z.union([z.string().max(1024), z.number(), z.boolean()])
+export const LogWhere = z.string().max(4096)
 
-function filterValueFits(op: string, value: unknown): boolean {
-  if (op === 'exists') return value === undefined
-  if (op === 'in') return Array.isArray(value)
-  if (op === 'like' || op === 'startsWith') return typeof value === 'string'
-  return value !== undefined && !Array.isArray(value)
-}
+const SpanPathGroup = z.object({path: z.literal('span')})
 
-export const LogFilter = z
-  .object({
-    field: LogField,
-    op: z.enum(['=', '!=', '<', '<=', '>', '>=', 'in', 'like', 'startsWith', 'exists']),
-    value: z.union([LogScalar, z.array(z.union([z.string().max(1024), z.number()])).max(100)]).optional(),
-  })
-  .refine((filter) => filterValueFits(filter.op, filter.value), {
-    message: 'exists takes no value, in takes a list, like and startsWith take text, the rest take one value',
-    path: ['value'],
-  })
-export type LogFilter = z.infer<typeof LogFilter>
+export const LogGroupKey = z.union([LogField, SpanPathGroup])
+export type LogGroupKey = z.infer<typeof LogGroupKey>
 
 export const LogMeasure = z.object({
   fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p75', 'p95', 'p99']),
@@ -108,8 +94,8 @@ export const LogsQueryInput = z
     since: z.string().max(64).optional(),
     until: z.string().max(64).optional(),
     text: z.string().max(1024).optional(),
-    filters: z.array(LogFilter).max(20).optional(),
-    groupBy: z.array(LogField).max(3).optional(),
+    where: LogWhere.optional(),
+    groupBy: z.array(LogGroupKey).max(3).optional(),
     bucket: LogBucket.optional(),
     measures: z.array(LogMeasure).max(6).optional(),
     having: z.array(LogHaving).max(6).optional(),
@@ -135,6 +121,7 @@ export type LogsQueryInput = z.infer<typeof LogsQueryInput>
 export const LogGroup = z.object({
   keys: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
   bucket: z.string().nullable(),
+  path: z.array(z.string()).nullable(),
   values: z.array(z.number().nullable()),
   other: z.boolean(),
 })
@@ -151,7 +138,7 @@ export type LogsQueryOutput = z.infer<typeof LogsQueryOutput>
 export const LogsAttributesInput = z.object({
   since: z.string().max(64).optional(),
   until: z.string().max(64).optional(),
-  filters: z.array(LogFilter).max(20).optional(),
+  where: LogWhere.optional(),
   key: LogField.optional(),
   limit: z.number().int().min(1).max(50).default(20),
 })

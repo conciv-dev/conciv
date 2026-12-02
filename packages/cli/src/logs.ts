@@ -43,6 +43,7 @@ const QueryModelSchema = z.object({
   level: EventLevelSchema.optional(),
   since: z.string().optional(),
   grep: z.string().optional(),
+  where: z.string().optional(),
   follow: z.boolean(),
 })
 
@@ -56,9 +57,24 @@ async function followLogs(target: CliTarget, model: QueryModel): Promise<CliOutc
   return {report: 'none', code: 0}
 }
 
+function celText(text: string): string {
+  return JSON.stringify(text)
+}
+
+function whereFromFlags(model: Omit<QueryModel, 'follow'>): string | undefined {
+  const terms = [
+    model.where === undefined ? undefined : `(${model.where})`,
+    model.level === undefined ? undefined : `level == ${celText(model.level)}`,
+    model.since === undefined ? undefined : `timestamp >= ${celText(model.since)}`,
+    model.grep === undefined
+      ? undefined
+      : `(message.contains(${celText(model.grep)}) || data.contains(${celText(model.grep)}))`,
+  ].filter((term) => term !== undefined)
+  return terms.length === 0 ? undefined : terms.join(' && ')
+}
+
 async function readLogs(rpc: EngineClient, model: QueryModel): Promise<unknown> {
-  const filters = model.level === undefined ? [] : [{field: 'level', op: 'in' as const, value: [model.level]}]
-  const {level, events} = await rpc.logs.query({filters, since: model.since, text: model.grep, limit: 200})
+  const {level, events} = await rpc.logs.query({where: whereFromFlags(model), limit: 200})
   return {level, events}
 }
 
@@ -81,6 +97,11 @@ export const logsRoute = command(
   option(
     name('grep'),
     description('only events whose message or fields contain this text'),
+    schema(z.string().optional()),
+  ),
+  option(
+    name('where'),
+    description('only events this CEL condition holds for, e.g. \'level in ["error","warn"] && plugin == "tanstack"\''),
     schema(z.string().optional()),
   ),
   toggle(name('follow'), description('print new events as JSON lines as they are stored, until stopped')),

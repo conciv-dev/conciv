@@ -133,6 +133,10 @@
       "types": "./dist/schema/provider.d.ts",
       "import": "./dist/schema/provider.js"
     },
+    "./log-where": {
+      "types": "./dist/log-where.d.ts",
+      "import": "./dist/log-where.js"
+    },
     "./options": {
       "types": "./dist/options.d.ts",
       "import": "./dist/options.js"
@@ -178,6 +182,7 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
+    "@marcbachmann/cel-js": "catalog:",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@standard-schema/spec": "catalog:",

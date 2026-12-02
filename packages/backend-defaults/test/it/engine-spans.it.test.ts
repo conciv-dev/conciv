@@ -12,6 +12,7 @@ import {
   expectOneCompletedRun,
   expectOneTurnTrace,
   expectOnlyNotableSpansAtInfo,
+  expectTurnSpanPaths,
   quickRpcLines,
   readNestedCallId,
   readStoredSpans,
@@ -211,7 +212,7 @@ describe('engine spans', () => {
 })
 
 describe('spans and runs in the stored logs', () => {
-  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, storing them adds no span of its own, a client row with no message is named by its kind and name, only the turn, model call, tool call, failed and slow spans are stored at info while every other span and quick rpc line waits for debug, and no logs rpc line is stored', async ({
+  test('without an OTLP endpoint a turn with a tool call stores its spans in one trace and one run event, groups them by their ancestor path in SQL even when the where keeps only a leaf, storing them adds no span of its own, a client row with no message is named by its kind and name, an info log from a plugin rpc is its own info row with its message, only the turn, model call, tool call, failed and slow spans are stored at info while every other span and quick rpc line waits for debug, and no logs rpc line is stored', async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/desk']})
@@ -229,6 +230,7 @@ describe('spans and runs in the stored logs', () => {
     expectOneTurnTrace(spans, nestedCallId)
     await expectOnlyNotableSpansAtInfo(rpc, spans)
     await expectOneCompletedRun(rpc, engine.session.id)
+    await expectTurnSpanPaths(rpc)
 
     const before = await countStoredSpans(rpc)
     await rpc.logs.write({
@@ -240,10 +242,12 @@ describe('spans and runs in the stored logs', () => {
       })),
     })
     expect(await countStoredSpans(rpc)).toBe(before)
-    const written = await rpc.logs.query({filters: [{field: 'service', op: '=', value: 'spans-flat'}], limit: 50})
+    const written = await rpc.logs.query({where: 'service == "spans-flat"', limit: 50})
     expect(new Set(written.events.map((event) => event.message))).toEqual(new Set(['vital LCP']))
+    await engine.rpc.call('desk', 'note', {text: 'at info'})
 
     await rpc.logs.setLevel({level: 'debug', scope: 'all'})
+    await engine.rpc.call('desk', 'note', {text: 'at debug'})
     await engine.reply(TestLLM.text('again'))
     await engine.session.send('once more')
     await engine.restart()
@@ -252,7 +256,14 @@ describe('spans and runs in the stored logs', () => {
     expect(detailed.some((span) => span.attributes['db.system.name'] !== undefined)).toBe(true)
     expect(detailed.map((span) => span.name)).toEqual(expect.arrayContaining(['call_procedure', 'orpc.chat/send']))
     const lines = await rpc.logs.query(quickRpcLines)
-    expect(lines.events.map((line) => [line.message, line.level])).toContainEqual(['rpc chat.send', 'debug'])
+    expect(lines.events.map((line) => [line.message, line.level])).toEqual(
+      expect.arrayContaining([
+        ['rpc chat.send', 'debug'],
+        ['rpc plugin.invoke', 'debug'],
+      ]),
+    )
+    const noted = await rpc.logs.query({where: 'message == "desk noted at info"', limit: 10})
+    expect(noted.events.map((row) => [row.message, row.level])).toEqual([['desk noted at info', 'info']])
     expect(lines.events.filter((line) => line.message?.startsWith('rpc logs.'))).toEqual([])
   })
 })
