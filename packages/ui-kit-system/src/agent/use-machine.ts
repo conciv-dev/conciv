@@ -140,6 +140,7 @@ const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
   'password-input': {from: 'field', ids: (ids) => ({input: ids.control})},
   input: {from: 'field', ids: (ids) => ({root: ids.control})},
   'radio-group': {from: 'fieldset'},
+  'checkbox-group': {from: 'fieldset'},
 }
 
 const numberState = (api: object): Record<string, unknown> => {
