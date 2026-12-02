@@ -197,6 +197,7 @@ type RegistryView = {
   leftFrom(component: {ref: string}): number | undefined
   entryByToken(token: symbol): Entry | undefined
   canceled: ReadonlyMap<string, string>
+  failed: ReadonlyMap<string, unknown>
   changedInPlace: WeakSet<readonly unknown[]>
   bound: typeof bound
   componentLabel: typeof componentLabel
@@ -220,6 +221,7 @@ type Registry = {
   report(input: {id: string; key: string; value: unknown; previous: unknown; details: Details}): void
   settle(input: {id: string; key: string; value: unknown; details: Details}): void
   cancel(input: {id: string; key: string; source: ChangeSource}): void
+  fail(input: {id: string; error: unknown}): void
   listen(input: {listener: Listener; live?: boolean}): () => void
   elementsOf(ref: string): HTMLElement[]
   read(): RegistryView
@@ -370,6 +372,10 @@ function createRegistry(): Registry {
     dispatch({type: 'canceled', id, key, source})
   }
 
+  function fail({id, error}: {id: string; error: unknown}) {
+    dispatch({type: 'failed', id, error})
+  }
+
   function commitStep(step?: Step) {
     const entry = step && current(step.entry)
     const instance = step?.entry.instance.deref()
@@ -471,6 +477,9 @@ function createRegistry(): Registry {
     get canceled() {
       return owner.state.canceled
     },
+    get failed() {
+      return owner.state.failed
+    },
     placeOf: ({ref}) => owner.state.placeOf.get(ref),
     leftFrom: ({ref}) => owner.state.leftFrom.get(ref),
     entryByToken: (token) => selectEntryByToken(owner.state, token),
@@ -496,7 +505,7 @@ function createRegistry(): Registry {
     return view
   }
 
-  return {watch, report, settle, cancel, listen, elementsOf, read}
+  return {watch, report, settle, cancel, fail, listen, elementsOf, read}
 }
 
 export {

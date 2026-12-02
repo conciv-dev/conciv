@@ -426,8 +426,17 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         return flag.canceled
       },
     }
-    withCause(details, () => callback?.(zagDetails, change))
-    dispatch({type: 'settled', key, canceled: change.canceled})
+    const threw = {failed: false}
+    try {
+      withCause(details, () => callback?.(zagDetails, change))
+    } catch (error) {
+      if (details.source !== 'agent' || !context) {
+        throw error
+      }
+      context.registry.fail({id, error})
+      threw.failed = true
+    }
+    dispatch({type: 'settled', key, canceled: threw.failed || change.canceled})
   }
 
   function readCause() {

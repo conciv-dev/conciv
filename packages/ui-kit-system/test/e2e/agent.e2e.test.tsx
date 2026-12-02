@@ -553,6 +553,21 @@ describe('a kit select reports to the widget registry', () => {
     await expect.element(page.getByRole('status')).toHaveTextContent('Picked: none')
     refusing.unmount()
 
+    const throwing = mountWithAgent(() => (
+      <Region
+        onValueChange={() => {
+          throw new Error('the region service is down')
+        }}
+      />
+    ))
+    const thrown = await throwing.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
+    expect(thrown.error).toEqual({
+      step: 0,
+      message: 'setValue on Region (c1) didn\'t happen: the app\'s change callback threw "the region service is down".',
+    })
+    await expect.element(region()).toHaveTextContent('Choose a region')
+    throwing.unmount()
+
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>
