@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, ViteDevServer} from 'vite'
+import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig, ConcivSettingsInit, LogLevel} from '@conciv/types/config-types'
@@ -69,9 +69,7 @@ function dropIncludedFromExcludes(
   optimizeDeps.exclude = optimizeDeps.exclude.filter((id) => !(managed.has(id) && included.has(id)))
 }
 
-type SolidCompiler = {name: string}
-
-async function importSolidCompiler(): Promise<SolidCompiler | undefined> {
+async function importSolidCompiler(): Promise<Rolldown.RolldownPluginOption> {
   try {
     const {default: solid} = await import('unplugin-solid/rolldown')
     return solid()
@@ -86,8 +84,8 @@ async function importSolidCompiler(): Promise<SolidCompiler | undefined> {
   }
 }
 
-function solidOptimizeDeps(compiler: SolidCompiler | undefined) {
-  if (compiler === undefined) return {}
+function solidOptimizeDeps(compiler: Rolldown.RolldownPluginOption) {
+  if (!compiler) return {}
   return {extensions: ['.jsx'], rolldownOptions: {plugins: [compiler]}}
 }
 
@@ -337,7 +335,7 @@ export function makeViteHook(
   let docked = false
   let devServer: ViteDevServer | undefined
   let testing = false
-  let solidCompiler: Promise<SolidCompiler | undefined> | undefined
+  let solidCompiler: Promise<Rolldown.RolldownPluginOption> | undefined
   return {
     name: 'conciv',
     apply: 'serve',
