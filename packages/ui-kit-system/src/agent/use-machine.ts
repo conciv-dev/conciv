@@ -545,10 +545,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
       flags[flag] = fieldContext[flag]
     }
     const ids =
-      wiring?.from === 'field'
-        ? wiring.ids({label: fieldContext.ids.label, control: fieldContext.ids.control})
-        : undefined
-    return {...(ids ? {ids} : {}), ...flags}
+      wiring?.from === 'field' ? wiring.ids({label: fieldContext.ids.label, control: fieldContext.ids.control}) : {}
+    return {ids, ...flags}
   }
 
   const noteOutside = (event: Event) => {
@@ -561,7 +559,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi, Alias ex
     }
   }
 
-  const fieldProps = createMemo(() => (wiring?.from === 'fieldset' ? fieldsetProps() : fieldContextProps()))
+  const fieldProps = createMemo(() =>
+    wiring?.from === 'fieldset' ? fieldsetProps() : wiring?.from === 'field' ? fieldContextProps() : {},
+  )
 
   const ownProps = createMemo(() => {
     const values: Partial<Record<PropKey<Schema>, unknown>> = {}
