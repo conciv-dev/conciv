@@ -1,14 +1,4 @@
-import {
-  Context,
-  Deferred,
-  Effect,
-  Layer,
-  Logger,
-  LogLevel as Severity,
-  References,
-  Stream,
-  SubscriptionRef,
-} from 'effect'
+import {Context, Effect, Layer, Logger, LogLevel as Severity, Ref, References, Stream, SubscriptionRef} from 'effect'
 import type {KV} from '@conciv/backend-app-api'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 
@@ -45,6 +35,14 @@ function sidesIn(scope: LevelScope): readonly Side[] {
   return scope === 'all' ? sides : [scope]
 }
 
+type Saved = {readonly side: Side; readonly level: LogLevel}
+
+type SaveState = {readonly kv: KV.Interface | undefined; readonly pending: readonly Saved[]}
+
+function save(kv: KV.Interface, chosen: readonly Side[], level: LogLevel) {
+  return Effect.forEach(chosen, (side) => kv.set(savedKey(side), level), {discard: true})
+}
+
 function restored(levels: Levels, side: Side, value: unknown): Levels {
   const parsed = LogLevelSchema.safeParse(value)
   return parsed.success ? {...levels, [side]: parsed.data} : levels
@@ -60,29 +58,42 @@ export function layer(initial: Levels) {
     Service,
     Effect.gen(function* () {
       const ref = yield* SubscriptionRef.make(initial)
-      const saved = yield* Deferred.make<KV.Interface>()
+      const store = yield* Ref.make<SaveState>({kv: undefined, pending: []})
       return Service.of({
         get: SubscriptionRef.get(ref),
         set: (level, scope) =>
           SubscriptionRef.update(ref, (levels) => apply(levels, level, scope)).pipe(
-            Effect.andThen(Deferred.await(saved)),
-            Effect.flatMap((kv) => Effect.forEach(sidesIn(scope), (side) => kv.set(savedKey(side), level))),
-            Effect.asVoid,
+            Effect.andThen(
+              Ref.modify(store, (state): [KV.Interface | undefined, SaveState] =>
+                state.kv === undefined
+                  ? [
+                      undefined,
+                      {...state, pending: [...state.pending, ...sidesIn(scope).map((side) => ({side, level}))]},
+                    ]
+                  : [state.kv, state],
+              ),
+            ),
+            Effect.flatMap((kv) => (kv === undefined ? Effect.void : save(kv, sidesIn(scope), level))),
           ),
         changes: SubscriptionRef.changes(ref),
         enabled: (severity, side) =>
           Severity.isGreaterThanOrEqualTo(severity, minimums[SubscriptionRef.getUnsafe(ref)[side]]),
         bind: (kv, restore) =>
           Effect.gen(function* () {
+            const pending = yield* Ref.modify(store, (state): [readonly Saved[], SaveState] => [
+              state.pending,
+              {kv, pending: []},
+            ])
+            const unset = sides.filter((side) => !pending.some((entry) => entry.side === side))
             if (restore)
-              yield* Effect.forEach(sides, (side) =>
+              yield* Effect.forEach(unset, (side) =>
                 kv
                   .get(savedKey(side))
                   .pipe(
                     Effect.flatMap((value) => SubscriptionRef.update(ref, (levels) => restored(levels, side, value))),
                   ),
               )
-            yield* Deferred.succeed(saved, kv)
+            yield* Effect.forEach(pending, (entry) => kv.set(savedKey(entry.side), entry.level), {discard: true})
           }),
       })
     }),

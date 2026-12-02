@@ -21,7 +21,7 @@ import type {
   HarnessModel,
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
-import type {ResolvedConcivConfig} from './config.js'
+import {LogLevelEnvConfig, type ResolvedConcivConfig} from './config.js'
 import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
 import {EngineId} from './lib/engine-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -272,7 +272,13 @@ const PathConfig = Config.String('PATH').pipe(Config.withDefault(''))
 const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | undefined, runtime: EngineRuntime) {
   const home = yield* readConcivHome(homeDir)
   const env = yield* readProcessEnv
-  return {home, path: yield* PathConfig, env, hub: yield* makeHubInstaller(home, env, runtime)}
+  return {
+    home,
+    path: yield* PathConfig,
+    env,
+    hub: yield* makeHubInstaller(home, env, runtime),
+    logLevelPinned: ((yield* LogLevelEnvConfig) ?? '') !== '',
+  }
 })
 
 async function detectedHarnesses(registry: HarnessRegistry, path: string, cwd: string): Promise<HarnessAdapter[]> {
@@ -791,7 +797,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ])
   await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
   await pluginHost
-    .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !opts.cfg.logLevelFromEnv))))
+    .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !appEnv.logLevelPinned))))
     .catch(startFailed([]))
   const idleScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   const idleTriggers = await pluginHost

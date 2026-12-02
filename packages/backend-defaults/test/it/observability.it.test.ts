@@ -1,10 +1,11 @@
 import {join} from 'node:path'
-import {ConfigProvider} from 'effect'
+import {ConfigProvider, Effect} from 'effect'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {askingToolProvisioner} from '../../src/ai.js'
 import {startObservability} from '../../src/engine/runtime/observability.js'
+import * as LogLevel from '../../src/util/observability/log-level.js'
 import {test} from '../utils/engine-parts.js'
 
 describe('engine spans', () => {
@@ -18,7 +19,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const untraced = await startObservability({
@@ -28,7 +29,11 @@ describe('engine spans', () => {
       engineId: 'spans-untraced-engine',
     })
     const untracedTracer = untraced.tracer
+    const levels = await Effect.runPromiseWith(untraced.context)(
+      LogLevel.Service.use((service) => service.set('debug', 'engine').pipe(Effect.andThen(service.get))),
+    )
     await untraced.dispose()
+    expect(levels).toEqual({engine: 'debug', widget: 'off'})
     expect(untracedTracer).toBeUndefined()
 
     const observability = await startObservability({

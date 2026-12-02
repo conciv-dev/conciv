@@ -32,7 +32,6 @@ export interface ResolvedConcivConfig {
   policies: NonNullable<ConcivConfig['policies']>
   permissions: NonNullable<ConcivConfig['permissions']>
   logLevel: LogLevel
-  logLevelFromEnv: boolean
   logRetention: Retention
   simulate: boolean
 }
@@ -85,12 +84,14 @@ function envValue(name: string): Config.Config<string | undefined> {
   return Config.option(Config.String(name)).pipe(Config.map(Option.getOrUndefined))
 }
 
+export const LogLevelEnvConfig = envValue('CONCIV_LOG_LEVEL')
+
 const EnvFallbacksConfig = Config.all({
   CONCIV_STATE_ROOT: envValue('CONCIV_STATE_ROOT'),
   CONCIV_HARNESS: envValue('CONCIV_HARNESS'),
   CONCIV_SESSION_ID: envValue('CONCIV_SESSION_ID'),
   CONCIV_CLAUDE_SESSION_ID: envValue('CONCIV_CLAUDE_SESSION_ID'),
-  CONCIV_LOG_LEVEL: envValue('CONCIV_LOG_LEVEL'),
+  CONCIV_LOG_LEVEL: LogLevelEnvConfig,
   CONCIV_SIMULATE: Config.Boolean('CONCIV_SIMULATE').pipe(Config.withDefault(false)),
 })
 
@@ -112,7 +113,6 @@ export function resolveConfig(
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
     logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel ?? 'error'}),
-    logLevelFromEnv: env.CONCIV_LOG_LEVEL !== undefined && env.CONCIV_LOG_LEVEL !== '',
     logRetention: resolveRetention(options.logRetention),
     simulate: env.CONCIV_SIMULATE,
   }
