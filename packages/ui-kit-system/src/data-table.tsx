@@ -1,11 +1,13 @@
-import {createUniqueId, For, Index, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, untrack, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {Key} from '@solid-primitives/keyed'
 import {
   createSortedRowModel,
   columnResizingFeature,
   columnSizingFeature,
   createTable,
   FlexRender,
+  flexRender,
   functionalUpdate,
   rowSortingFeature,
   sortFn_alphanumeric,
@@ -13,6 +15,8 @@ import {
   sortFn_datetime,
   sortFn_text,
   tableFeatures,
+  type Cell,
+  type CellContext,
   type Column,
   type ColumnDef,
   type ColumnSizingState,
@@ -98,6 +102,38 @@ function followScroll(event: Event, target: Element | null | undefined): void {
   if (!(event.target instanceof Element) || target === null || target === undefined) return
   if (target.scrollLeft === event.target.scrollLeft) return
   target.scrollLeft = event.target.scrollLeft
+}
+
+function renderCell<Row extends RowData>(cell: Accessor<Cell<DataTableFeatures, Row>>): Accessor<JSX.Element> {
+  const value = createMemo(() => cell().getValue())
+  const template = createMemo(() => cell().column.columnDef.cell)
+  const context: CellContext<DataTableFeatures, Row> = {
+    get cell() {
+      return cell()
+    },
+    get column() {
+      return cell().column
+    },
+    get row() {
+      return cell().row
+    },
+    get table() {
+      return cell().table
+    },
+    get getValue() {
+      const current = cell()
+      return current.getValue.bind(current)
+    },
+    get renderValue() {
+      const current = cell()
+      return current.renderValue.bind(current)
+    },
+  }
+  return createMemo(() => {
+    value()
+    const render = template()
+    return untrack(() => flexRender(render, context))
+  })
 }
 
 function readAriaSort(direction: false | SortDirection): 'ascending' | 'descending' | 'none' {
@@ -317,13 +353,16 @@ export function DataTable<Row extends RowData>(props: DataTableProps<Row>): JSX.
               onClick={() => openRow(row().original)}
               onKeyDown={(event) => navigate(event, position(), row().original)}
             >
-              <Index each={row().getAllCells()}>
-                {(cell) => (
-                  <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
-                    <FlexRender cell={cell()} />
-                  </div>
-                )}
-              </Index>
+              <Key each={row().getAllCells()} by={(cell) => cell.column.id}>
+                {(cell) => {
+                  const content = renderCell(cell)
+                  return (
+                    <div role="cell" class={props.dense === true ? DENSE_CELL : CELL}>
+                      {content()}
+                    </div>
+                  )
+                }}
+              </Key>
             </div>
           )}
         </VirtualList>

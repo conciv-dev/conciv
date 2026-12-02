@@ -249,11 +249,15 @@ export const ManyRows: Story = {
     await expect(canvas.getByText('Opened PUT /api/users')).toBeVisible()
     await userEvent.keyboard('{ArrowDown}')
     await expect(secondRow).toHaveFocus()
+    const duration = within(secondRow).getAllByRole('cell')[3]
+    const durationText = duration?.firstChild
 
     await userEvent.click(canvas.getByRole('button', {name: 'Insert row'}))
     await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('POST/api/inserted2011 ms'))
     await expect(table).toHaveAttribute('aria-rowcount', `${ROW_COUNT + 2}`)
     await expect(within(table).getAllByRole('row')[3]).toBe(secondRow)
+    await expect(within(secondRow).getAllByRole('cell')[3]?.firstChild).toBe(durationText)
+    await expect(durationText?.isConnected).toBe(true)
     await expect(secondRow).toHaveFocus()
     await userEvent.click(secondRow)
     await expect(canvas.getByText('Opened DELETE /api/orders')).toBeVisible()
