@@ -191,6 +191,16 @@ charts. It is redesigned so every chart and table is one query that runs entirel
   the history entry.
 - Web vitals show p75.
 
+### Query presets (decided by Omri 2026-12-02, mockup `assets/2026-12-02-insights/query-ui-v5.html`)
+
+- A Queries menu in the toolbar lists presets in three groups: Insights' own (Failed requests, Slow tool calls,
+  Errors in this session, Cost per run, Slowest pages), presets other plugins contribute, and queries the user saved in
+  this project, then "Save this query…".
+- A preset is a query state: CEL `where`, mode, group, measures, section. Picking one only changes the address.
+- Plugins contribute presets through a registry in the plugin API (core), the same way they contribute other parts.
+- Saved queries are stored per project; saving takes a name.
+- Each preset shows a live count, one count query per preset when the menu opens.
+
 ### Runs (builder check answer, my call)
 
 The engine logs one `run` wide event when a run ends: run id, session id, the message id that started the run,
