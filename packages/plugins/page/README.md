@@ -50,9 +50,11 @@ answers the commands addressed to `session.browserTab.id` (`answerCommands` in `
 session's server is compatible and connected.
 
 The widget half also logs the host page's network and web vitals (`telemetry.ts`, `telemetry-machine.ts`): a buffered
-Resource Timing `PerformanceObserver` and the `web-vitals` attribution build (loaded on demand) start in setup, in
-the host page's window only (the pop-out is a window of the same page and observes nothing), and stop when the
-plugin's scope closes. Each entry is one `info` event through `ctx.log`: `{plugin: 'page', kind: 'request', name,
+Resource Timing `PerformanceObserver` and the `web-vitals` attribution build (loaded on demand) record only while
+the widget log level, followed through the attached session's `logs.level`, allows `info`: the observer starts
+(buffered, so the page's load is replayed and a request already written is skipped) when it does, disconnects when it
+drops, and both stop when the plugin's scope closes. They run in the host page's window only (the pop-out is a
+window of the same page and observes nothing). Each entry is one `info` event through `ctx.log`: `{plugin: 'page', kind: 'request', name,
 url, path, initiator, status, durationMs, transferSize}` (`status` is `null` when the browser gives `0`, as for a
 cross-origin response without `Timing-Allow-Origin`) or `{plugin: 'page', kind: 'vital', name, value, rating,
 target}`. Every command the engine sends carries its `sessionId` and, for a tool's call, its `toolCallId`;

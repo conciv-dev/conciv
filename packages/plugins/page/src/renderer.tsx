@@ -104,7 +104,9 @@ export default Plugin.define({
           }),
         )
 
-        onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
+        const following = Effect.runFork(telemetry.follow(session.server.client))
+
+        onCleanup(() => void Effect.runFork(Fiber.interruptAll([answering, following])))
       },
     )
 

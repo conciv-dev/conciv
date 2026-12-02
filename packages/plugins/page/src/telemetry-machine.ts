@@ -33,18 +33,33 @@ type Stamped = Observed & {
   readonly toolCallId?: string
 }
 
-type TelemetryState = {readonly calls: readonly CallWindow[]}
+type TelemetryState = {
+  readonly calls: readonly CallWindow[]
+  readonly recording: boolean
+  readonly vitals: boolean
+  readonly writtenUntil: number
+}
 
 export type TelemetryEvent =
+  | {readonly type: 'level'; readonly recording: boolean}
   | {readonly type: 'call.started'; readonly call: RunningCall; readonly at: number}
   | {readonly type: 'call.settled'; readonly requestId: string; readonly at: number}
   | {readonly type: 'observed'; readonly observed: Observed; readonly at: number}
 
-type TelemetryEffect = {readonly type: 'write'; readonly event: Stamped}
+export type TelemetryEffect =
+  | {readonly type: 'write'; readonly event: Stamped}
+  | {readonly type: 'observe'}
+  | {readonly type: 'disconnect'}
+  | {readonly type: 'load-vitals'}
 
 type TelemetryTransition = {readonly state: TelemetryState; readonly effects: readonly TelemetryEffect[]}
 
-export const initialTelemetryState: TelemetryState = {calls: []}
+export const initialTelemetryState: TelemetryState = {
+  calls: [],
+  recording: false,
+  vitals: false,
+  writtenUntil: Number.NEGATIVE_INFINITY,
+}
 
 const SETTLED_KEPT = 32
 
@@ -64,13 +79,35 @@ function stamp(observed: Observed, running: RunningCall | undefined): Stamped {
   return {...observed, plugin: 'page', sessionId: running.sessionId, toolCallId: running.toolCallId}
 }
 
+function follow(state: TelemetryState, recording: boolean): TelemetryTransition {
+  if (recording === state.recording) return {state, effects: []}
+  if (!recording) return {state: {...state, recording}, effects: [{type: 'disconnect'}]}
+  const vitals: readonly TelemetryEffect[] = state.vitals ? [] : [{type: 'load-vitals'}]
+  return {state: {...state, recording, vitals: true}, effects: [{type: 'observe'}, ...vitals]}
+}
+
+function observe(state: TelemetryState, observed: Observed, at: number): TelemetryTransition {
+  if (!state.recording) return {state, effects: []}
+  const write: TelemetryEffect = {
+    type: 'write',
+    event: stamp(
+      observed,
+      state.calls.findLast((call) => within(call, at)),
+    ),
+  }
+  if (observed.kind === 'vital') return {state, effects: [write]}
+  const ended = at + observed.durationMs
+  if (ended <= state.writtenUntil) return {state, effects: []}
+  return {state: {...state, writtenUntil: ended}, effects: [write]}
+}
+
 export function transitionTelemetry(state: TelemetryState, event: TelemetryEvent): TelemetryTransition {
+  if (event.type === 'level') return follow(state, event.recording)
   if (event.type === 'call.started') {
     const others = state.calls.filter((call) => call.requestId !== event.call.requestId)
-    return {state: {calls: [...others, {...event.call, startedAt: event.at, settledAt: null}]}, effects: []}
+    return {state: {...state, calls: [...others, {...event.call, startedAt: event.at, settledAt: null}]}, effects: []}
   }
   if (event.type === 'call.settled')
-    return {state: {calls: settle(state.calls, event.requestId, event.at)}, effects: []}
-  const running = state.calls.findLast((call) => within(call, event.at))
-  return {state, effects: [{type: 'write', event: stamp(event.observed, running)}]}
+    return {state: {...state, calls: settle(state.calls, event.requestId, event.at)}, effects: []}
+  return observe(state, event.observed, event.at)
 }
