@@ -211,9 +211,17 @@ function takes(entry: Entry, action: string) {
   )
 }
 
-const textFields = ['input', 'textarea', 'password-input']
+const textFields = ['input', 'textarea', 'password-input', 'editor']
 
 const textOrName = (el: Element) => textOf(el) || nameOf(el)
+
+function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
+  if (Array.isArray(held) && !Array.isArray(given)) {
+    throw toolErrors.ACT_MALFORMED({
+      explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
+    })
+  }
+}
 
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
 
@@ -1732,7 +1740,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const name = `${entry.label ?? entry.component} (${entry.ref})`
         const typed = args[0]
         if (typeof typed !== 'string') {
-          throw new Error(`setValue on ${name} takes text, not ${JSON.stringify(typed) ?? 'nothing'}.`)
+          throw toolErrors.ACT_MALFORMED({
+            explanation: `setValue on ${name} takes text, not ${JSON.stringify(typed) ?? 'nothing'}.`,
+          })
         }
         const control = bound(instance).find((part) => part.el.matches('input, textarea'))?.el
         const most = control && 'maxLength' in control && typeof control.maxLength === 'number' ? control.maxLength : -1
@@ -1800,6 +1810,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         (typeof args[0] === 'string' || (typeof args[0] === 'number' && numbered(entry, instance)))
       ) {
         args = [[args[0]], ...args.slice(1)]
+      }
+      if (action === 'setValue') {
+        refuseUnlisted({entry, held: state.value, given: args[0]})
       }
       const listKey =
         action !== 'setValue' && /^set[A-Z]/.test(action)

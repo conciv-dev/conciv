@@ -246,7 +246,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, and an agent-sent first message titles a fresh session; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -263,6 +263,17 @@ describe('the agent writes in the composer and works across sessions', () => {
     })
     expect(outsideAct.isError).toBeUndefined()
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Sonnet 5.5')
+
+    expect(
+      await engine.session
+        .tool('agent_act')
+        .call({steps: [{ref: 'Message the conciv agent', action: 'setValue', args: [{draft: 'Ship it'}]}]}),
+    ).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({message: expect.stringContaining('takes text, not {"draft":"Ship it"}.')}),
+      }),
+    )
 
     const sendSentence = 'Sends this message as you'
     const sending = engine.session.tool('agent_act').call({

@@ -455,7 +455,7 @@ describe('a password input', () => {
 })
 
 describe('a checkbox group', () => {
-  test('the agent checks all and picks by label, and an app that cancels keeps the person from checking', async () => {
+  test('the agent checks all and picks by label, is told a group takes a list, and an app that cancels keeps the person from checking', async () => {
     const [channels, setChannels] = createStore<{list: string[]}>({list: ['email']})
     const grouped = mountWithAgent(() => (
       <CheckboxGroup
@@ -488,6 +488,9 @@ describe('a checkbox group', () => {
     const byLabel = await grouped.agent.act({steps: [{ref: 'c1', action: 'setValue', args: [['Push']]}]})
     expect(byLabel.ok).toBe(true)
     await expect.element(page.getByRole('checkbox', {name: 'Email'})).not.toBeChecked()
+    await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
+    const emptied = await grouped.agent.act({steps: [{ref: 'c1', action: 'setValue', args: [null]}]})
+    expect(emptied.error).toEqual({step: 0, message: expect.stringContaining('takes a list, not null.')})
     await expect.element(page.getByRole('checkbox', {name: 'Push'})).toBeChecked()
     grouped.unmount()
 
