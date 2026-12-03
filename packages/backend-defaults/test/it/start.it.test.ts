@@ -58,9 +58,9 @@ describe('start', () => {
     await logged.restart()
     const after = makeRpcClient(logged.address.apiBase, {token: logged.address.token})
     expect(await readLevels(after)).toEqual({engine: 'debug', widget: 'info', dropped: 0})
-    expect((await after.logs.query({text: 'watcher started', source: 'engine', limit: 10})).events).toContainEqual(
-      expect.objectContaining({level: 'info', message: 'watcher started'}),
-    )
+    expect(
+      (await after.logs.query({text: 'watcher started', where: 'source == "engine"', limit: 10})).events,
+    ).toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))
     expect(await after.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
       engine: 'debug',
       widget: 'debug',
@@ -82,7 +82,7 @@ describe('start', () => {
         },
       ],
     })
-    const widgetRows = (await after.logs.query({source: 'client', limit: 10})).events
+    const widgetRows = (await after.logs.query({where: 'source == "client"', limit: 10})).events
     expect(widgetRows).toHaveLength(2)
     expect(widgetRows).toEqual(
       expect.arrayContaining([
@@ -100,7 +100,7 @@ describe('start', () => {
         }),
       ]),
     )
-    expect((await after.logs.query({text: 'rpc logs.write', source: 'engine', limit: 10})).events).toEqual([
+    expect((await after.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events).toEqual([
       expect.objectContaining({
         message: 'rpc logs.write',
         data: expect.not.stringMatching(/tool card opened|page fetch failed/),

@@ -77,7 +77,7 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs", async ({
+  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
     createEngine,
     expect,
   }) => {
@@ -136,7 +136,9 @@ describe.concurrent('outside agents', () => {
       widget: 'off',
       dropped: 0,
     })
-    expect(await outside.logs.query({text: 'cleanup deleted'})).toEqual({level: 'off', events: []})
+    const offWithHistory = await outside.logs.query({text: 'cleanup deleted'})
+    expect(offWithHistory.level).toBe('off')
+    expect(offWithHistory.events).toContainEqual(expect.objectContaining({message: 'rpc logs.cleanup'}))
     await levels.return()
   })
 

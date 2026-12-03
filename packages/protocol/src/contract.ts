@@ -41,6 +41,7 @@ import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {engineErrorEntries} from '@conciv/errors'
 
 export {LogEvent, LogsQueryInput, LogsQueryOutput} from './schema/logs.js'
+export type {LogGroup, LogsQuery} from './schema/logs.js'
 export {RunsListInput, RunsListOutput} from './schema/runs.js'
 
 const StreamChunkSchema = z.custom<ChatEvent>((value) => typeof value === 'object' && value !== null)
@@ -586,7 +587,7 @@ export const contract = {
     level: oc.output(asyncIteratorObject(LogLevels)),
     setLevel: oc.input(SetLogLevelInput).output(LogLevels),
     write: oc.input(LogsWriteInput).output(Ok),
-    query: oc.input(LogsQueryInput).output(LogsQueryOutput),
+    query: oc.errors(engineContractErrors('LOGS_WHERE')).input(LogsQueryInput).output(LogsQueryOutput),
     tail: oc.input(LogsTailInput).output(asyncIteratorObject(LogEvent)),
     cleanup: oc.output(LogsCleanupOutput),
   },

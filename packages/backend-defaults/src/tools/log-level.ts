@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
+import type {LogsQuery} from '@conciv/protocol'
 import type {ConcivServerTool, ConcivToolContext} from './types.js'
 
 export const SET_LOG_LEVEL = 'set_log_level'
@@ -34,24 +35,28 @@ export const LOGS_QUERY = 'logs_query'
 const LogsQueryInput = z.object({
   since: z.string().max(64).optional().describe('ISO time; only events at or after it'),
   until: z.string().max(64).optional().describe('ISO time; only events at or before it'),
-  level: z
-    .array(z.enum(['error', 'warn', 'info', 'debug', 'trace', 'fatal']))
-    .max(6)
+  where: z
+    .string()
+    .max(4096)
     .optional()
-    .describe('only these levels'),
-  source: z.enum(['engine', 'client']).optional().describe('engine logs or the widget (client) logs'),
+    .describe(
+      'a CEL condition over the columns (level, source, sessionId, message, path, status, durationMs, plugin, kind, traceId, ...) and data paths (data.name or name), e.g. level in ["error", "fatal"] && source == "client"; it runs as SQL, so only comparisons, &&, ||, !, in [...], startsWith, endsWith, contains and has() work',
+    ),
   text: z.string().max(1024).optional().describe('matches the message and the other fields'),
-  sessionId: z.string().max(256).optional().describe('only the events of this session'),
   limit: z.number().int().min(1).max(2000).default(200),
 })
 
 export type LogsQueryInput = z.infer<typeof LogsQueryInput>
 
+export function toolLogsQuery(input: LogsQueryInput): LogsQuery {
+  return {since: input.since, until: input.until, text: input.text, where: input.where, limit: input.limit}
+}
+
 export function logsQueryTool(ctx: ConcivToolContext): ConcivServerTool {
   return {
     name: LOGS_QUERY,
     description:
-      'Read the conciv engine and widget logs the engine stored, newest first. Answers the engine log level and the events; when the level is off nothing is stored, so raise it with set_log_level first.',
+      'Read the conciv engine and widget logs the engine stored, newest first. Answers the engine log level and the events; the history already stored is readable with logging off, but nothing new is stored until set_log_level raises the level.',
     inputSchema: LogsQueryInput,
     execute: async (input) => ctx.queryLogs(LogsQueryInput.parse(input)),
   }

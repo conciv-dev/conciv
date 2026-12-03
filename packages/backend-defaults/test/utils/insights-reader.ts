@@ -10,13 +10,16 @@ export const insightsReader = fromPromise(
         {
           id: 'insights-reader',
           methods: {
-            errors: {input: z.object({}), output: z.unknown()},
+            errors: {input: z.object({where: z.string()}), output: z.unknown()},
             runs: {input: z.object({}), output: z.unknown()},
           },
           events: {},
         },
         {
-          errors: () => ctx.logs.query({level: ['error'], source: 'client', limit: 5}),
+          errors: ({where}) =>
+            ctx.logs
+              .query({where, limit: 5})
+              .catch((error: unknown) => ({refused: error instanceof Error ? error.message : String(error)})),
           runs: () => ctx.session.runs.list({}),
         },
       )

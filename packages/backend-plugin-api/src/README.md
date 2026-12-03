@@ -16,8 +16,8 @@ conciv widget, written against `@conciv/frontend-plugin-api`). This package hold
 The engine part. `Plugin.define({id, setup})` returns its argument typed; `setup(ctx)` may be async and may return
 a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
 `agent`, `event`, `plugin`, `location`, `options` and `servers` domains. `logs` reads the engine's log store and changes
-nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (no events
-when both levels are `off`), refusing input its schema refuses with `engine.BAD_REQUEST`; `tail` gives every newly
+nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (a CEL `where`,
+groups and pages; a `where` with no SQL form is refused with `engine.LOGS_WHERE`, as the rpc refuses it), refusing input its schema refuses with `engine.BAD_REQUEST`; `tail` gives every newly
 stored event, as `logs.tail` with no filter does; `level` gives the engine and widget levels, the current ones first.
 The engine side is the plugin host's `LogsSource` (`provideLogsSource` in
 `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`). `session.runs.list` takes and answers the

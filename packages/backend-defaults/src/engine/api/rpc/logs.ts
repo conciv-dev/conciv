@@ -66,6 +66,11 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   }
 }
 
+function eventTimestamp(timestamp: string): Record<string, string> {
+  const time = Date.parse(timestamp)
+  return Number.isNaN(time) ? {} : {timestamp: new Date(time).toISOString()}
+}
+
 function writeClientEvent(event: {
   readonly level: Level
   readonly timestamp: string
@@ -74,7 +79,7 @@ function writeClientEvent(event: {
 }) {
   const {message, ...fields} = event.fields
   return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
-    Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),
+    Effect.annotateLogs({...fields, source: 'client', service: event.service, ...eventTimestamp(event.timestamp)}),
     Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
   )
 }
