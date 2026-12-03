@@ -137,7 +137,7 @@ describe('a toolbar tooltip', () => {
 })
 
 describe('notices', () => {
-  test('at most three notices stand at once, an error reads as an alert, a dismissed one makes room, and an action runs', async () => {
+  test('the three newest notices show and older ones wait behind them, an error reads as an alert, a dismissed one brings the next back, and an action runs', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
 
@@ -145,16 +145,16 @@ describe('notices', () => {
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
     await user.click(within(board).getByRole('button', {name: 'Raise four notices'}))
 
-    expect(await screen.findByText('Build started')).toBeVisible()
-    expect(screen.getByText('Watching the src folder')).toBeVisible()
-    expect(screen.getByText('Lint passed')).toBeVisible()
+    await expect.element(page.getByText('Tests queued', {exact: true})).toBeVisible()
+    await expect.element(page.getByText('Lint passed', {exact: true})).toBeVisible()
     const failure = await screen.findByRole('alert', {name: 'Deploy failed'})
-    expect(within(failure).getByText('Deploy failed')).toBeVisible()
-    expect(screen.queryByText('Tests queued')).not.toBeInTheDocument()
+    await expect.element(within(failure).getByText('Deploy failed')).toBeVisible()
+    await expect.element(page.getByText('Build started', {exact: true})).not.toBeVisible()
 
     await user.click(within(failure).getByRole('button', {name: 'Dismiss'}))
-    expect(await screen.findByText('Tests queued')).toBeVisible()
-    expect(screen.queryByText('Deploy failed')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Build started', {exact: true})).toBeVisible()
+    await expect.element(page.getByText('Watching the src folder', {exact: true})).toBeVisible()
+    await expect.element(page.getByText('Deploy failed', {exact: true})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Run tests now'}))
     expect(await within(board).findByText('Tests started')).toBeVisible()
@@ -379,7 +379,7 @@ describe('the engine asks for a restart or an update', () => {
     })
     await mountShell({engine})
 
-    expect(await screen.findByText(STALE)).toBeVisible()
+    await expect.element(page.getByText(STALE, {exact: true})).toBeVisible()
     expect(screen.queryByText(/but the conciv engine is older/)).not.toBeInTheDocument()
   })
 
