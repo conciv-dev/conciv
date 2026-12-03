@@ -3876,9 +3876,6 @@ importers:
 
   packages/plugins/insights:
     dependencies:
-      '@solid-primitives/resize-observer':
-        specifier: 'catalog:'
-        version: 2.2.0(solid-js@1.9.17)
       '@tanstack/charts':
         specifier: 'catalog:'
         version: 1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(svelte@5.57.3(@typescript-eslint/types@8.72.1))

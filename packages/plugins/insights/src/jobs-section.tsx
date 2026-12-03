@@ -1,9 +1,9 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
-import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {formatDuration} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
+import {Table, type Column} from './table.js'
 
 type JobRow = Awaited<ReturnType<ConcivClient['jobs']['list']>>['data'][number]
 
@@ -28,44 +28,39 @@ function jobDuration(job: JobRow): number | undefined {
   return job.time.completed === undefined ? undefined : job.time.completed - job.time.started
 }
 
-const JOB_SHOWN_FROM: ShownFrom = {command: CONTAINER.md, kind: CONTAINER.xl, duration: CONTAINER['2xl']}
-
-function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
+function jobColumns(ui: InternalUi): Column<JobRow>[] {
   return [
-    {id: 'title', header: 'Title', minSize: 120, accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
+    {id: 'title', header: 'Title', cell: (job) => job.title ?? KIND_LABEL[job.kind]},
     {
       id: 'status',
       header: 'Status',
-      size: 96,
-      accessorFn: (job) => STATUS[job.status].label,
-      cell: (context) => (
+      width: 96,
+      cell: (job) => (
         <span class="inline-flex gap-1.5 items-center">
-          <ui.StatusDot tone={STATUS[context.row.original.status].tone} />
-          {STATUS[context.row.original.status].label}
+          <ui.StatusDot tone={STATUS[job.status].tone} />
+          {STATUS[job.status].label}
         </span>
       ),
     },
     {
       id: 'started',
       header: 'Started',
-      size: 96,
-      accessorFn: (job) => job.time.started,
-      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.time.started)} />,
+      width: 96,
+      cell: (job) => <ui.RelativeTime value={new Date(job.time.started)} />,
     },
-    {id: 'kind', header: 'Kind', size: 88, accessorFn: (job) => KIND_LABEL[job.kind]},
+    {id: 'kind', header: 'Kind', width: 88, shownFrom: 'xl', cell: (job) => KIND_LABEL[job.kind]},
     {
       id: 'duration',
       header: 'Duration',
-      size: 80,
-      accessorFn: (job) => jobDuration(job) ?? 0,
-      cell: (context) => <span class="tabular-nums">{formatDuration(jobDuration(context.row.original))}</span>,
+      width: 80,
+      shownFrom: '2xl',
+      cell: (job) => <span class="tabular-nums">{formatDuration(jobDuration(job))}</span>,
     },
     {
       id: 'command',
       header: 'Command',
-      minSize: 120,
-      accessorFn: (job) => (job.kind === 'shell' ? job.command : ''),
-      cell: (context) => <code class="font-chat-mono">{String(context.getValue())}</code>,
+      shownFrom: 'md',
+      cell: (job) => <code class="font-chat-mono">{job.kind === 'shell' ? job.command : ''}</code>,
     },
   ]
 }
@@ -81,15 +76,7 @@ export function JobsSection(props: SectionProps & {sessionId: string}): JSX.Elem
           const rows = createMemo(() => data().data.toSorted((left, right) => right.time.started - left.time.started))
           return (
             <Show when={rows().length > 0} fallback={<Empty>This session has run no jobs.</Empty>}>
-              <FittedTable
-                ui={props.ui}
-                shownFrom={JOB_SHOWN_FROM}
-                label="Jobs"
-                dense
-                rows={rows()}
-                columns={columns()}
-                getRowId={(job) => job.id}
-              />
+              <Table ui={props.ui} label="Jobs" rows={rows()} columns={columns()} />
             </Show>
           )
         }}

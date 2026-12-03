@@ -2,10 +2,10 @@ import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {isPlainObject, uniqBy} from 'es-toolkit'
 import {keepPreviousData, useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
-import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {RANGES, parseData, rangeStart, shortId, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
+import {Table, type Column} from './table.js'
 import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
 
 const SHOWN_MAX = 500
@@ -40,8 +40,6 @@ function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined 
   if (choice === 'all') return undefined
   return choice
 }
-
-const LOG_SHOWN_FROM: ShownFrom = {source: CONTAINER.md, session: CONTAINER.xl}
 
 function isEngineCall(row: LogRow): boolean {
   const data = parseData(row.data)
@@ -111,38 +109,34 @@ function collapseRepeats(rows: readonly LogRow[]): LogEntry[] {
   return entries
 }
 
-function logColumns(ui: InternalUi): InternalDataTableColumn<LogEntry>[] {
+function logColumns(ui: InternalUi): Column<LogEntry>[] {
   return [
     {
       id: 'time',
       header: 'Time',
-      size: 96,
-      accessorFn: (entry) => entry.row.timestamp,
-      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.row.timestamp)} />,
+      width: 96,
+      cell: (entry) => <ui.RelativeTime value={new Date(entry.row.timestamp)} />,
     },
     {
       id: 'level',
       header: 'Level',
-      size: 80,
-      accessorFn: (entry) => entry.row.level,
-      cell: (context) => (
+      width: 80,
+      cell: (entry) => (
         <span class="inline-flex gap-1.5 items-center">
-          <ui.StatusDot tone={LEVEL_TONE[context.row.original.row.level] ?? 'neutral'} />
-          {LEVEL_LABEL[context.row.original.row.level] ?? context.row.original.row.level}
+          <ui.StatusDot tone={LEVEL_TONE[entry.row.level] ?? 'neutral'} />
+          {LEVEL_LABEL[entry.row.level] ?? entry.row.level}
         </span>
       ),
     },
-    {id: 'source', header: 'Source', size: 80, accessorFn: (entry) => sourceLabel(entry.row.source)},
+    {id: 'source', header: 'Source', width: 80, shownFrom: 'md', cell: (entry) => sourceLabel(entry.row.source)},
     {
       id: 'message',
       header: 'Message',
-      minSize: 120,
-      accessorFn: (entry) => readMessage(entry.row),
-      cell: (context) => (
+      cell: (entry) => (
         <>
-          {readMessage(context.row.original.row)}
-          <Show when={context.row.original.count > 1}>
-            <span class="text-chat-text-3">{` ×${context.row.original.count}`}</span>
+          {readMessage(entry.row)}
+          <Show when={entry.count > 1}>
+            <span class="text-chat-text-3">{` ×${entry.count}`}</span>
           </Show>
         </>
       ),
@@ -150,9 +144,9 @@ function logColumns(ui: InternalUi): InternalDataTableColumn<LogEntry>[] {
     {
       id: 'session',
       header: 'Session',
-      size: 120,
-      accessorFn: (entry) => shortId(entry.row.sessionId),
-      cell: (context) => <span class="font-chat-mono">{shortId(context.row.original.row.sessionId)}</span>,
+      width: 120,
+      shownFrom: 'xl',
+      cell: (entry) => <span class="font-chat-mono">{shortId(entry.row.sessionId)}</span>,
     },
   ]
 }
@@ -192,14 +186,11 @@ function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): 
   const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
   return (
     <Show when={shown().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
-      <FittedTable
+      <Table
         ui={props.ui}
-        shownFrom={LOG_SHOWN_FROM}
         label="Logs"
-        dense
         rows={entries()}
         columns={columns()}
-        getRowId={(entry) => entry.row.id}
         onRowClick={(entry) =>
           props.view.set('logs', 'opened', props.view.state.logs.opened === entry.row.id ? undefined : entry.row.id)
         }
