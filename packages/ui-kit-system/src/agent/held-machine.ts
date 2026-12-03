@@ -3,9 +3,11 @@ import {sameValue} from './support.js'
 
 type HeldDetails = {readonly reason: string; readonly source: ChangeSource; readonly callId?: string}
 
+type Shown = {readonly value: unknown; readonly previous: unknown}
+
 type Changing = {
   readonly value: unknown
-  readonly previous: unknown
+  readonly shown: Shown
   readonly details: HeldDetails
   readonly controlled: boolean
   readonly ask: number
@@ -24,6 +26,7 @@ type HeldEvent =
       readonly type: 'requested'
       readonly key: string
       readonly value: unknown
+      readonly shown: Shown
       readonly zagDetails: object
       readonly details: HeldDetails
       readonly controlled: boolean
@@ -67,7 +70,7 @@ function createHeldState({keys, initial}: {keys: readonly string[]; initial: (ke
 }
 
 function requested(state: HeldState, event: Extract<HeldEvent, {type: 'requested'}>): HeldTransition {
-  const {key, value, details, controlled} = event
+  const {key, value, shown, details, controlled} = event
   const outer = state.changing.get(key) ?? []
   const current = outer.at(-1)
   if (current && sameValue(current.value, value)) {
@@ -79,7 +82,7 @@ function requested(state: HeldState, event: Extract<HeldEvent, {type: 'requested
   if (sameValue(previous, value)) {
     return {state: {...state, asked}, effects: []}
   }
-  const changing = new Map(state.changing).set(key, [...outer, {value, previous, details, controlled, ask}])
+  const changing = new Map(state.changing).set(key, [...outer, {value, shown, details, controlled, ask}])
   return {
     state: {...state, asked, changing},
     effects: [{type: 'callApp', key, zagDetails: event.zagDetails, details}],
@@ -99,12 +102,12 @@ function settled(state: HeldState, key: string, canceled: boolean): HeldTransiti
     changing.delete(key)
   }
   const next = {...state, changing}
-  const {value, previous, details, controlled} = change
+  const {value, shown, details, controlled} = change
   if (canceled) {
     return {state: next, effects: [{type: 'cancel', key, details}]}
   }
   const askedInside = state.asked.get(key) !== change.ask
-  const report: HeldEffect = {type: 'report', key, value, previous, details}
+  const report: HeldEffect = {type: 'report', key, value: shown.value, previous: shown.previous, details}
   if (controlled) {
     return {state: {...next, requested: new Map(state.requested).set(key, {value, details})}, effects: [report]}
   }

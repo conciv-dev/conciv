@@ -11,6 +11,7 @@ import {
 import {mergeProps, normalizeProps, useMachine as useZagMachine, type PropTypes} from '@zag-js/solid'
 import {createNormalizer} from '@zag-js/types'
 import type {AnatomyPart} from '@zag-js/anatomy'
+import {parse as parseColor} from '@zag-js/color-picker'
 import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {useFieldContext} from '@ark-ui/solid/field'
@@ -144,6 +145,10 @@ const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<stri
   editor: actionState,
   'number-input': numberState,
   'pin-input': (api) => ({value: readApiValue(api, 'valueAsString')}),
+  'color-picker': (api) => {
+    const text = readApiValue(api, 'valueAsString')
+    return typeof text === 'string' ? {value: parseColor(text).toString('hex')} : {}
+  },
   splitter: (api) => {
     const getSizes = readApiValue(api, 'getSizes')
     return typeof getSizes === 'function' ? {layout: getSizes()} : {}
@@ -361,6 +366,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const key = propKey(prop)
     return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
+  const readShown = (source: object, key: string, raw: unknown) =>
+    new Map(Object.entries({[key]: raw, ...stateReaders[name]?.(source)})).get(key)
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
     'dir',
@@ -495,7 +502,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       if (stamp) {
         zagCommitted.keys.add(key)
       }
-      context?.registry.settle({id, key, value: zagDetails[key], details})
+      context?.registry.settle({id, key, value: readShown(zagDetails, key, zagDetails[key]), details})
     }
   }
 
@@ -509,7 +516,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const outer = handling.cause
     handling.cause = event
     try {
-      dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled})
+      const shown = {
+        value: readShown(zagDetails, key, zagDetails[key]),
+        previous: readShown(untrack(api), key, selectHeldValue(untrack(held), key)),
+      }
+      dispatch({type: 'requested', key, value: zagDetails[key], shown, zagDetails, details, controlled})
     } finally {
       handling.cause = outer
     }

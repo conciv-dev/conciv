@@ -10,12 +10,14 @@ import {
   AnchoredListbox,
   CheckboxGroup,
   CheckboxPrimitive,
+  ColorPicker,
   Collapsible,
   Combobox,
   createListCollection,
   Editable,
   EnvironmentProvider,
   HoverCard,
+  NumberInput,
   PasswordInput,
   Popover,
   Select,
@@ -315,6 +317,45 @@ describe('the history of agent and person changes', () => {
     ])
     history.destroy()
     recorded.unmount()
+  })
+})
+
+describe('a number input and a color picker report what they hold', () => {
+  test('the agent reads a quantity, the person types one and leaves it, the agent sets a color, and both changes carry a number and a hex color as the snapshot shows them', async () => {
+    const [quantity, setQuantity] = createSignal<number | undefined>(3)
+    const [color, setColor] = createSignal('#0ea5e9')
+    const colors: string[] = []
+    const changed = mountWithAgent(() => (
+      <>
+        <NumberInput aria-label="Quantity" value={quantity()} onValueChange={setQuantity} />
+        <ColorPicker
+          value={color()}
+          onValueChange={(next) => {
+            colors.push(next)
+            setColor(next)
+          }}
+        />
+      </>
+    ))
+    expect(changed.agent.snapshot()).toContainEqual(expect.objectContaining({label: 'Quantity', value: 3}))
+    await userEvent.fill(page.getByRole('spinbutton', {name: 'Quantity'}), '5')
+    await expect.element(page.getByRole('spinbutton', {name: 'Quantity'})).toHaveValue('5')
+    await userEvent.tab()
+    expect(changed.heard).toContainEqual(expect.objectContaining({key: 'value', value: 5, previous: 3}))
+    const recolored = await changed.agent.act({steps: [{ref: 'c2', action: 'setValue', args: ['#22c55e']}]})
+    expect(recolored.ok).toBe(true)
+    expect(colors).toEqual(['#22C55E'])
+    expect(changed.heard.at(-1)).toEqual(
+      expect.objectContaining({
+        component: 'color-picker',
+        value: expect.stringMatching(/^#22c55e$/i),
+        previous: expect.stringMatching(/^#0ea5e9$/i),
+      }),
+    )
+    expect(changed.agent.snapshot()).toContainEqual(
+      expect.objectContaining({component: 'color-picker', value: expect.stringMatching(/^#22c55e$/i)}),
+    )
+    changed.unmount()
   })
 })
 
