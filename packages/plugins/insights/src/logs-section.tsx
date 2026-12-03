@@ -1,8 +1,8 @@
 import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
-import {uniqBy} from 'es-toolkit'
+import {isPlainObject, uniqBy} from 'es-toolkit'
 import {useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {RANGES, parseData, rangeStart, shortId, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
@@ -38,6 +38,13 @@ function sourceLabel(source: string | null): string {
 function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined {
   if (choice === 'all') return undefined
   return choice
+}
+
+const LOG_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {source: 'md', session: 'lg'}
+
+function isEngineCall(row: LogRow): boolean {
+  const data = parseData(row.data)
+  return isPlainObject(data) && 'rpc' in data
 }
 
 function levelFilter(levels: readonly EventLevel[]): EventLevel[] | undefined {
@@ -79,7 +86,7 @@ function logColumns(ui: InternalUi): InternalDataTableColumn<LogRow>[] {
       size: 88,
       accessorFn: (row) => row.level,
       cell: (context) => (
-        <span class="flex gap-1.5 items-center">
+        <span class="inline-flex gap-1.5 items-center">
           <ui.StatusDot tone={LEVEL_TONE[context.row.original.level] ?? 'neutral'} />
           {LEVEL_LABEL[context.row.original.level] ?? context.row.original.level}
         </span>
@@ -123,13 +130,17 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
 
 function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): JSX.Element {
   const columns = createMemo(() => logColumns(props.ui))
-  const opened = createMemo(() => props.rows.find((row) => row.id === props.view.state.logs.opened))
+  const shown = createMemo(() =>
+    props.view.state.logs.engineCalls ? props.rows : props.rows.filter((row) => !isEngineCall(row)),
+  )
+  const opened = createMemo(() => shown().find((row) => row.id === props.view.state.logs.opened))
   return (
-    <Show when={props.rows.length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
+    <Show when={shown().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
       <props.ui.DataTable
         label="Logs"
         dense
-        rows={props.rows}
+        rows={shown()}
+        columnShownFrom={(columnId) => LOG_SHOWN_FROM[columnId]}
         columns={columns()}
         getRowId={(row) => row.id}
         onRowClick={(row) =>
@@ -235,15 +246,29 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           value={logs().range}
           onChange={(range) => props.view.set('logs', 'range', range)}
         />
-        <props.ui.TextInput
-          type="search"
-          label="Search logs"
-          placeholder="Search, then Enter"
-          value={logs().draft}
-          onInput={(draft) => props.view.set('logs', 'draft', draft)}
-          onSubmit={(text) => props.view.set('logs', 'text', text.trim())}
-        />
-        <props.ui.Switch label="Live" checked={logs().live} onChange={(live) => props.view.set('logs', 'live', live)} />
+        <span class="flex flex-1 flex-wrap gap-2 min-w-0 items-center">
+          <props.ui.TextInput
+            type="search"
+            label="Search logs"
+            placeholder="Search, then Enter"
+            class="flex-1 min-w-24"
+            value={logs().draft}
+            onInput={(draft) => props.view.set('logs', 'draft', draft)}
+            onSubmit={(text) => props.view.set('logs', 'text', text.trim())}
+          />
+          <span class="flex shrink-0 gap-3 items-center">
+            <props.ui.Switch
+              label="Engine calls"
+              checked={logs().engineCalls}
+              onChange={(engineCalls) => props.view.set('logs', 'engineCalls', engineCalls)}
+            />
+            <props.ui.Switch
+              label="Live"
+              checked={logs().live}
+              onChange={(live) => props.view.set('logs', 'live', live)}
+            />
+          </span>
+        </span>
       </div>
       <Loaded ui={props.ui} what="logs" data={events.data} error={events.error} onRetry={() => void events.refetch()}>
         {(page) => (
