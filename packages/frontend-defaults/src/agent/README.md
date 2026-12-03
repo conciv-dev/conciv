@@ -31,7 +31,9 @@ one the shell registers for the session it shows) and replies with `result`. A `
   `data-agent-hidden`, so no agent can answer an ask. Send, and the wrapper around the composer's editor, carry `data-agent-confirm="Sends this message as you"`: the
   editor's `submit` (and every other step on it, its trigger menus included) asks the person, as ui-sdk reads marks
   from ancestors.
-- History is ui-sdk's, unchanged. History calls carry `own`, the calling session's own call ids; the host knows which
+- History is ui-sdk's, except what it hears: it listens through the widget's `tracked` registry, which drops a change on a
+  component inside `data-agent-hidden` and a change on the widget's own composer, so neither is recorded or undone, as
+  neither reaches any agent. History calls carry `own`, the calling session's own call ids; the host knows which
   call made each agent entry from the changes it hears (each carries its `callId`) and keeps that map itself. It
   refuses, never trims: `seek` past another session's agent change, `undoSource` when any undoable entry of that
   source is another session's agent change, and `clear` when any entry is, each fail with a `toolErrors.HISTORY_*`
