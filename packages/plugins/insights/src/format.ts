@@ -36,7 +36,8 @@ export function formatDuration(ms: number | null | undefined): string {
 
 export function formatCost(usd: number | null | undefined): string {
   if (usd === null || usd === undefined) return ''
-  return `$${usd.toFixed(4)}`
+  if (usd > 0 && usd < 0.0001) return '<$0.0001'
+  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`
 }
 
 export function formatTokens(usage: {inputTokens?: number; outputTokens?: number} | null): string {
