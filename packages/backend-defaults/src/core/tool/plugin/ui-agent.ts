@@ -20,8 +20,6 @@ import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema,
 
 const ASK_TIMEOUT = Duration.minutes(5)
 
-const OWN_CALLS = 256
-
 const HEARD_LIMIT = 100
 
 const STOPPED_LIMIT = 16
@@ -153,8 +151,8 @@ const refusal = ({action, error}: {action: AgentAction; error: EvlogError}): Age
 }
 
 export const Plugin = {
-  id: 'conciv.tool.agent',
-  effect: Effect.fn('AgentTools.Plugin')(function* (ctx: Context) {
+  id: 'conciv.tool.ui-agent',
+  effect: Effect.fn('UiAgentTools.Plugin')(function* (ctx: Context) {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
@@ -335,7 +333,7 @@ export const Plugin = {
       })
 
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
-      Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId].slice(-OWN_CALLS)))
+      Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
     const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
       Effect.gen(function* () {
@@ -450,27 +448,35 @@ export const Plugin = {
       }),
     )
 
+    const leave = (left: (entry: PendingCall) => boolean) =>
+      Ref.get(calls).pipe(
+        Effect.flatMap((pending) =>
+          Effect.forEach(
+            pending.filter(left),
+            (entry) =>
+              Deferred.succeed(entry.gone, undefined).pipe(
+                Effect.andThen(Deferred.isDone(entry.stopped)),
+                Effect.flatMap((stopped) => (stopped ? dropCall(entry) : Effect.void)),
+              ),
+            {discard: true},
+          ),
+        ),
+      )
+
     yield* ctx.event.subscribe({types: ['tab.opened', 'tab.closed']}).pipe(
       Stream.runForEach((event) => {
         if (event.type === 'tab.opened')
-          return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID))
+          return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
+            Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
+          )
         return Ref.update(tabs, (known) => {
           if (known.get(event.data.tabId) !== event.data.sessionID) return known
           const next = new Map(known)
           next.delete(event.data.tabId)
           return next
         }).pipe(
-          Effect.andThen(Ref.get(calls)),
-          Effect.flatMap((pending) =>
-            Effect.forEach(
-              pending.filter((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID),
-              (entry) =>
-                Deferred.succeed(entry.gone, undefined).pipe(
-                  Effect.andThen(Deferred.isDone(entry.stopped)),
-                  Effect.flatMap((stopped) => (stopped ? dropCall(entry) : Effect.void)),
-                ),
-              {discard: true},
-            ),
+          Effect.andThen(
+            leave((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID),
           ),
         )
       }),

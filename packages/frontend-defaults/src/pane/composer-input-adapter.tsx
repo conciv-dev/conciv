@@ -3,7 +3,8 @@ import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
 import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
-import {useOwnComposer} from '../agent/ui-agent.js'
+import {widgetErrors} from '@conciv/errors'
+import {SENDS_AS_YOU, useOwnComposer} from '../agent/ui-agent.js'
 
 export type SelectionOffsets = {start: number; end: number}
 
@@ -30,6 +31,12 @@ type ComposerInputAdapterProps = {
   onReady?: (handle: ComposerInputHandle) => void
   onSelectionChange?: (offsets: SelectionOffsets) => void
   menuBoundary?: () => Element | undefined
+  onSubmitted?: (draft: string) => void
+}
+
+function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType<typeof useComposerContext>): boolean {
+  if (context.sendingAttachments() || composer.isStopping()) return false
+  return composer.canSend() || context.staged() > 0
 }
 
 export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Element {
@@ -38,7 +45,11 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   const handlers = useComposerHandlers()
   const ownComposer = useOwnComposer()
   let wrapper: HTMLDivElement | undefined
-  const submit = () => wrapper?.closest('form')?.requestSubmit()
+  const submit = () => {
+    if (!canSubmit(composer, context)) return Promise.reject(widgetErrors.SEND_SKIPPED())
+    props.onSubmitted?.(composer.text())
+    return context.submit()
+  }
   const cancelOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !(composer.canCancel() || composer.isStopping())) return
     event.preventDefault()
@@ -71,7 +82,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
     makeEventListener(element, 'keydown', cancelOnEscape)
   }
   return (
-    <div class="contents" ref={bind} data-agent-confirm="Sends this message as you">
+    <div class="contents" ref={bind} data-agent-confirm={SENDS_AS_YOU}>
       <RichTextField
         class="grow basis-1/3 min-w-0"
         value={composer.text()}

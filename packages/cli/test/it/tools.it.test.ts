@@ -3,7 +3,7 @@ import {test as it} from '@conciv/backend-test-utils'
 import {cli} from '../utils/cli.js'
 
 describe('tools', () => {
-  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, and a plugin rpc method runs through plugin call", async ({
+  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, and a plugin rpc method runs through plugin call", async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf']})
@@ -38,6 +38,11 @@ describe('tools', () => {
         hint: 'run conciv tools shelf --help to list its commands',
       },
     })
+
+    const own = await cli(['tools', 'shelf', 'caller'], {engine, env: {CONCIV_SESSION_ID: engine.session.id}})
+    expect(JSON.parse(own.stdout)).toEqual({ok: true, data: {origin: 'chat'}})
+    const outside = await cli(['tools', 'shelf', 'caller'], {engine})
+    expect(JSON.parse(outside.stdout)).toEqual({ok: true, data: {origin: 'mcp'}})
 
     const counted = await engine.rpc.call('plant-shelf', 'count', {plant: 'fern'})
     const called = await cli(['plugin', 'call', 'plant-shelf', 'count', '--data', '{"plant": "fern"}'], {engine})

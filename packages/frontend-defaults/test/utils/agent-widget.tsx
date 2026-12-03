@@ -2,7 +2,7 @@ import {expect} from 'vitest'
 import {page} from 'vitest/browser'
 import type {Engine, EngineFixtures} from '@conciv/backend-test-utils'
 import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
-import {Button} from '@conciv/ui-kit-system'
+import {Button, TextField} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from './mount-shell.js'
 
 export const shipSentence = 'Ships the release to every customer'
@@ -15,9 +15,14 @@ export function releaseDesk(): ShellPlugin {
         ctx.add(Slot, {
           at: 'session.header',
           render: () => (
-            <div data-agent-confirm={shipSentence}>
-              <Button>Ship the release</Button>
-            </div>
+            <>
+              <div data-agent-confirm={shipSentence}>
+                <Button>Ship the release</Button>
+              </div>
+              <div data-agent-hidden>
+                <TextField label="Signing key" />
+              </div>
+            </>
           ),
         })
         ctx.add(Panel, {

@@ -13,7 +13,7 @@ import * as Permission from '@conciv/backend-app-api/core/permission'
 import {BundlerSource, EditorSource} from '@conciv/backend-app-api/core/plugin/host'
 import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as SkillPlugin from './skill.js'
-import * as AgentTools from '../tool/plugin/agent.js'
+import * as UiAgentTools from '../tool/plugin/ui-agent.js'
 import * as ServerTools from '../tool/plugin/server.js'
 import * as SkillTool from '../tool/plugin/skill.js'
 import * as Tool from '@conciv/backend-app-api/core/tool'
@@ -40,7 +40,7 @@ const pre = [
   SkillPlugin.Plugin,
   SkillTool.Plugin,
   ServerTools.Plugin,
-  AgentTools.Plugin,
+  UiAgentTools.Plugin,
 ] as const satisfies readonly InternalPlugin[]
 
 const post = [ConfigSkillPlugin.Plugin, ConfigAgentPlugin.Plugin] as const satisfies readonly InternalPlugin[]

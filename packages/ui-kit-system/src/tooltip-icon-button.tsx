@@ -104,7 +104,6 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   return (
     <Tooltip.Trigger
       value={rootId()}
-      type="button"
       class={iconButtonClass(local.variant, local.class)}
       {...rest}
       aria-label={local.tooltip}
@@ -161,7 +160,6 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       closeOnClick={!local.keepOpenOnClick}
     >
       <Tooltip.Trigger
-        type="button"
         class={iconButtonClass(local.variant, local.class)}
         {...rest}
         aria-label={local.tooltip}

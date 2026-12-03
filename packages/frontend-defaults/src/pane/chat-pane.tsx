@@ -72,7 +72,7 @@ import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent}
 import type {ComposerInputHandle} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
-import {useAgentSubmitting} from '../agent/ui-agent.js'
+import {SENDS_AS_YOU, useAgentSending, useOwnComposer} from '../agent/ui-agent.js'
 import {RunErrorRow, sessionDeleted} from './run-error-row.js'
 import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
@@ -102,12 +102,13 @@ const STARTER = 'rounded-chat-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
   const arrivedFromConnect = useArrivedFromConnect()
+  const ownComposer = useOwnComposer()
   return (
     <div class="m-auto text-center">
       <p class="text-[1.125rem] tracking-[-0.015em] font-semibold mb-3.5 anim-rise-d">
         {arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}
       </p>
-      <div class="flex flex-col gap-2">
+      <div class="flex flex-col gap-2" ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
         <For each={STARTERS}>
           {(starter, index) => (
             <Button
@@ -304,19 +305,32 @@ function SyntheticNotice(): JSX.Element {
 
 const UI_AGENT_ORIGIN: z.infer<typeof UiAgentOriginMetadataSchema> = {conciv: {origin: 'ui-agent'}}
 
+function createAgentDrafts() {
+  const sending = useAgentSending()
+  const drafts = new Set<string>()
+  return {
+    record: (draft: string) => {
+      if (sending()) drafts.add(draft)
+    },
+    take: (draft: string) => drafts.delete(draft),
+    attribute: (text: string) => (sending() ? sentByAgent(text) : text),
+  }
+}
+
 function createSendOrRunCommand(
   commands: {runTyped: (content: string) => boolean},
   addItem: (item: DraftItem) => void,
   messaging: {onSend: (content: string | SendContent) => Promise<void>},
+  agentDrafts: {take: (draft: string) => boolean},
 ): (content: string | SendContent, draft: ComposerDraft) => Promise<void> {
-  const agentSubmitting = useAgentSubmitting()
   return async (content, draft) => {
+    const fromAgent = agentDrafts.take(draft.draft)
     if (typeof content === 'string' && commands.runTyped(content)) {
       draft.items.forEach(addItem)
       return
     }
     const prompt = promptWithNotes(content, draft)
-    await messaging.onSend(agentSubmitting() ? sentByAgent(prompt) : prompt)
+    await messaging.onSend(fromAgent ? sentByAgent(prompt) : prompt)
   }
 }
 
@@ -493,8 +507,9 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     notices,
     refetchMarkers: () => markers.refetch(),
   })
+  const agentDrafts = createAgentDrafts()
   const sendFromButton = (text: string): void => {
-    void messaging.onSend(text).catch(messaging.onSendError)
+    void messaging.onSend(agentDrafts.attribute(text)).catch(messaging.onSendError)
   }
 
   const toolCtx = makeToolViewCtx({
@@ -518,7 +533,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     openModelMenu: () => modelMenu.popover().setOpen(true),
   })
   const addItem = (item: DraftItem) => composerApi.current?.addItem(item)
-  const sendOrRunCommand = createSendOrRunCommand(commandSources, addItem, messaging)
+  const sendOrRunCommand = createSendOrRunCommand(commandSources, addItem, messaging, agentDrafts)
   const insert = (text: string) => {
     inputHandle()?.append(text)
     inputHandle()?.focus()
@@ -688,6 +703,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     draftKey={sessionId}
                     placeholder={composerPlaceholder()}
                     inputLabel="Message the conciv agent"
+                    onSubmitted={agentDrafts.record}
                     attachmentAdapter={attachmentAdapter()}
                     notes={<ComposerNotes session={pluginSession.view} onRemoved={() => inputHandle()?.focus()} />}
                     onInputReady={setInputHandle}

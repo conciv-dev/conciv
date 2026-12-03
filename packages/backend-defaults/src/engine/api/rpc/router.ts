@@ -221,13 +221,13 @@ function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<
 
 function runPluginTool(
   deps: RpcDeps,
-  call: {sessionId: SessionId; name: string; input: unknown; callId: string; widget: boolean},
+  call: {sessionId: SessionId; name: string; input: unknown; callId: string; widget: boolean; own: boolean},
 ) {
   return Effect.gen(function* () {
     if (!call.widget) yield* requireLiveSession(deps, call.sessionId)
     const result = yield* settlingAsks(
       call.sessionId,
-      callPluginTool(call.sessionId, call.name, call.input, {id: call.callId, widget: call.widget}),
+      callPluginTool(call.sessionId, call.name, call.input, {id: call.callId, widget: call.widget, own: call.own}),
       (sessionId, chunk) => deps.runtime.forSession(sessionId).stream.publish(chunk),
     ).pipe(Effect.catchCause((cause) => Effect.fail(pluginToolError(call.name, cause))))
     return registryAnswer(result)
@@ -474,6 +474,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   input: input.input,
                   callId: trace.callId,
                   widget: widgetCaller(context.callerOrigin, deps.allowedOrigins),
+                  own: input.agentSession === context.session.id,
                 })
               : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
           return yield* admitOutsideCall(deps, context, context.session, path.join('.')).pipe(

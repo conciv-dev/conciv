@@ -37,7 +37,7 @@ import {QueueItemProvider, type QueuedMessage} from '../queue-item/queue-item.js
 import {createActionButton, type ActionButtonState} from '../util/create-action-button.js'
 import {useComposerHandlers} from './composer-handlers.js'
 import {useSendFromUser} from '../thread/viewport-context.js'
-import {chatKitErrors} from '@conciv/errors'
+import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter
@@ -329,13 +329,15 @@ function Root(props: FormProps): JSX.Element {
   const markSendFailed = (error: unknown) => {
     setState('attachments', (current) => restoredAttachments(current, error))
   }
-  const completedContent = async (original: ComposerDraft): Promise<string | SendContent | null> => {
+  const completedContent = async (
+    original: ComposerDraft,
+  ): Promise<{content: string | SendContent} | {failure: unknown}> => {
     try {
       const complete = await completeAll(attachmentAdapter(), original.attachments)
-      return buildContent(original.draft.trim(), complete)
+      return {content: buildContent(original.draft.trim(), complete)}
     } catch (error) {
       markSendFailed(error)
-      return null
+      return {failure: error}
     } finally {
       setState('sendingAttachments', false)
     }
@@ -350,22 +352,27 @@ function Root(props: FormProps): JSX.Element {
     const after = chat.error()
     return {failure: after === before ? undefined : after, left: true}
   }
-  const deliverDraft = async (): Promise<void> => {
+  const deliverDraft = async (): Promise<unknown> => {
     const original = snapshotDraft()
     setState('sendingAttachments', true)
-    const content = await completedContent(original)
-    if (content === null) return
+    const prepared = await completedContent(original)
+    if ('failure' in prepared) return prepared.failure
     clearSent(deliversItems() ? original : {...original, items: []})
-    const outcome = await runSend(content, original)
-    if (!outcome.failure) return
+    const outcome = await runSend(prepared.content, original)
+    if (!outcome.failure) return undefined
     if (!outcome.left) putBackUnsentMessage(original)
     handlers.onSendError?.(outcome.failure)
+    return outcome.failure
+  }
+  const send = async (): Promise<void> => {
+    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
+    const failure = await sendFromUser(deliverDraft)
+    if (failure !== undefined) throw chatKitErrors.SEND_FAILED(causeFrom(failure))
   }
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     invokeSubmit(local.onSubmit, event)
-    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
-    await sendFromUser(deliverDraft)
+    await send().catch(() => undefined)
   }
   return (
     <ComposerProvider
@@ -391,6 +398,7 @@ function Root(props: FormProps): JSX.Element {
         setEditing: (value) => setState('editing', value),
         dictating: () => state.dictating,
         setDictating: (value) => setState('dictating', value),
+        submit: send,
       }}
     >
       <Primitive.form onSubmit={(event) => void submit(event)} {...rest} on:focusout={flushDraft} />

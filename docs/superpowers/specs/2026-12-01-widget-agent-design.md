@@ -54,7 +54,7 @@ Each is a choice, not an oversight; review against ui-sdk should not flag it.
 ### Engine side
 
 - `agent_snapshot`, `agent_act`, `agent_query`, `agent_history` are the engine's tools (backend-defaults
-  `core/tool/plugin/agent.ts`). `seek` and `undoSource` return the changes they could not restore, and a query with
+  `core/tool/plugin/ui-agent.ts`). `seek` and `undoSource` return the changes they could not restore, and a query with
   `closed: true` that opens tabs counts those as changes (`reference.mdx:193`).
 - A tool call's origin is `'hub' | 'mcp' | 'chat'` (`Tool.Origin`). The chat agent hears changes made by hub and MCP
   callers (the conciv CLI, outside agents), never its own.
@@ -78,7 +78,7 @@ wording, onto our kit, whose components are zag machines.
 - `defineAgent({machine, actions})` in a kit file is the whole per-component cost. The machine it returns registers
   itself, reports its changes and who caused them, and exposes its listed actions.
 - The four things ui-sdk's agent layer does, ported: `snapshot()`, `act({steps})`, `query(...)`, `subscribe(listener)`;
-  plus `createHistory` (entries, seek, undo by source) and `stageChanges`.
+  plus `createHistory` (entries, seek, undo by source). `stageChanges` is not ported: no package needs it yet.
 - Every agent reaches them through engine tools: `agent_snapshot`, `agent_act`, `agent_query`, `agent_history`.
 - Action names are typed against the component's zag api: a name that is not a method of the api does not compile.
 - Everything the layer does is logged through evlog and lands in the engine's log store.
@@ -209,7 +209,7 @@ function Root(props: SelectRootProps) {
   `@conciv/ui-kit-system/agent`, with exactly: `defineAgent`, `useAgent`, `buttonAgent`, `inputAgent`,
   `AgentRegistryProvider`, `AgentOwnerScope`, `createRegistry`, `createAgent`, `createHistory`, `agentTools`, and the
   types `AgentComponent`, `AgentStep`, `ActResult`, `ObservedChange` (importers: `frontend-defaults`,
-  `frontend-app-api`, `ui-kit-chat`, `ui-kit-tap`). `observe`, `stageChanges`, the machines and every helper stay
+  `frontend-app-api`, `ui-kit-chat`, `ui-kit-tap`). `observe`, the machines and every helper stay
   internal; one is exported later only when a package needs it.
 
 ### 2. How the machine feeds ui-sdk's four hooks (read in `@zag-js/solid@1.47.0` `machine.mjs`, `bindable.mjs`)
@@ -345,7 +345,7 @@ registry ← every kit machine made by defineAgent
   that tab's session, which is what its consent (`admitOutside`) is checked against (`engine/api/rpc/README.md`, the
   `makeHubAdmission` entry). So the session always picks the widget.
 - The four tools are declared once in the engine's tool registry, by an internal plugin in `backend-defaults`
-  (`core/tool/plugin/agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
+  (`core/tool/plugin/ui-agent.ts`, listed in `core/plugin/internal.ts` `pre`, as `core/tool/plugin/server.ts` is). That
   is the only place agents look tools up, and a tool there reaches chat, MCP, the hub and the CLI with no more code:
   `conciv tools agent act --steps '[...]'` (the CLI groups by the prefix before `_`). Their input schemas and
   descriptions are ui-sdk's `agentTools` (`agent.ts` L3973-4020), verbatim; `agent_history` is ours (entries, seek,

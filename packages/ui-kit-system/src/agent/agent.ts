@@ -14,6 +14,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
+import {withSource} from './modality.js'
 import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
 import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
@@ -210,9 +211,19 @@ function takes(entry: Entry, action: string) {
   )
 }
 
-const textFields = ['input', 'textarea', 'password-input']
+const textFields = ['input', 'textarea', 'password-input', 'editor']
 
 const textOrName = (el: Element) => textOf(el) || nameOf(el)
+
+const ownerField = (entry: Entry) => (entry.agent?.owner === undefined ? {} : {owner: entry.agent.owner})
+
+function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
+  if (Array.isArray(held) && !Array.isArray(given)) {
+    throw toolErrors.ACT_MALFORMED({
+      explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
+    })
+  }
+}
 
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
 
@@ -584,7 +595,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
   function describe(entry: Entry, instance: AgentInstance, parts: Bound[]) {
     const state = instance.get()
     const api = apiOf(instance)
-    const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: []}
+    const out: AgentComponent = {ref: entry.ref, component: entry.component, actions: [], ...ownerField(entry)}
     const label = componentLabel(parts, entry)
     if (label) {
       out.label = label
@@ -762,7 +773,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
 
   const asAgent = <T>(call: () => T) => {
     try {
-      return call()
+      return withSource('agent', call)
     } finally {
       dispatch({type: 'scanCleared'})
     }
@@ -1731,7 +1742,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const name = `${entry.label ?? entry.component} (${entry.ref})`
         const typed = args[0]
         if (typeof typed !== 'string') {
-          throw new Error(`setValue on ${name} takes text, not ${JSON.stringify(typed) ?? 'nothing'}.`)
+          throw toolErrors.ACT_MALFORMED({
+            explanation: `setValue on ${name} takes text, not ${JSON.stringify(typed) ?? 'nothing'}.`,
+          })
         }
         const control = bound(instance).find((part) => part.el.matches('input, textarea'))?.el
         const most = control && 'maxLength' in control && typeof control.maxLength === 'number' ? control.maxLength : -1
@@ -1799,6 +1812,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         (typeof args[0] === 'string' || (typeof args[0] === 'number' && numbered(entry, instance)))
       ) {
         args = [[args[0]], ...args.slice(1)]
+      }
+      if (action === 'setValue') {
+        refuseUnlisted({entry, held: state.value, given: args[0]})
       }
       const listKey =
         action !== 'setValue' && /^set[A-Z]/.test(action)

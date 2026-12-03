@@ -137,7 +137,11 @@ const numberState = (api: object): Record<string, unknown> => {
 
 const readApiValue = (api: object, key: string): unknown => new Map(Object.entries(api)).get(key)
 
+const actionState = (api: object) => ({pending: readApiValue(api, 'pending'), error: readApiValue(api, 'error')})
+
 const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<string, unknown>>>> = {
+  button: actionState,
+  editor: actionState,
   'number-input': numberState,
   'pin-input': (api) => ({value: readApiValue(api, 'valueAsString')}),
   splitter: (api) => {
@@ -682,7 +686,13 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       instance,
       unwatch: context.registry.watch({
         instance,
-        definition: {...agentKey, actions: readPrimitiveActions(name, agentKey?.actions), controlled: keys, commits},
+        definition: {
+          ...agentKey,
+          actions: readPrimitiveActions(name, agentKey?.actions),
+          controlled: keys,
+          commits,
+          owner: context.owner,
+        },
       }),
     }
     onCleanup(() => kept.unwatch())

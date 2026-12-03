@@ -27,6 +27,7 @@ type AgentDefinition<Api = unknown, State = unknown> = {
   secret?: boolean
   controlled?: readonly string[]
   commits?: readonly string[]
+  owner?: string
 }
 
 type AgentInstance<Api extends object = object> = {

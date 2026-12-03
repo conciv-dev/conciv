@@ -14,14 +14,18 @@ interface EditorProps {
   defaultValue?: string | undefined
   onValueChange?: ((details: ValueChangeDetails) => void) | undefined
   getEditor?: (() => Editor | undefined) | undefined
-  onSubmit?: (() => void) | undefined
+  onSubmit?: (() => unknown) | undefined
 }
 
-type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string; domEvent?: Event}
+type EditorEvent =
+  | {type: 'VALUE.SET'; value: string}
+  | {type: 'TYPED'; value: string; domEvent?: Event}
+  | {type: 'SUBMIT.START'}
+  | {type: 'SUBMIT.END'; error?: unknown}
 
 interface EditorSchema {
   props: EditorProps
-  context: {value: string}
+  context: {value: string; pending: boolean; error: unknown}
   refs: {writing: boolean}
   state: 'ready'
   event: EditorEvent
@@ -37,7 +41,9 @@ interface EditorApi {
   filled: boolean
   setValue: (value: string) => void
   clear: () => void
-  submit: () => void
+  submit: () => unknown
+  pending: boolean
+  error: unknown
   typed: (value: string, event?: Event) => void
   getRootProps: () => Record<string, string>
 }
