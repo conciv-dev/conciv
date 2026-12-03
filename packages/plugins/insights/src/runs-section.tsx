@@ -64,25 +64,22 @@ function RunEntry(props: {ui: InternalUi; run: RunRow}): JSX.Element {
   )
 }
 
-function RunsSummary(props: {ui: InternalUi; runs: readonly RunRow[]}): JSX.Element {
+function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
   const durations = createMemo(() => props.runs.flatMap((run) => (run.durationMs === null ? [] : [run.durationMs])))
   const statistic = (label: string, value: () => string): string =>
     durations().length > 0 ? `${label} ${value()}` : ''
   return (
-    <props.ui.SettingsSection title={`Of the ${countLabel(props.runs.length, 'run', 'runs')} loaded`}>
-      <props.ui.SettingsRow
-        title={`${props.runs.filter((run) => run.status === 'failed').length} failed`}
-        description={
-          <Parts
-            values={[
-              `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
-              statistic('Median', () => formatDuration(median(durations()))),
-              statistic('Slowest', () => formatDuration(Math.max(...durations()))),
-            ]}
-          />
-        }
+    <p class="text-chat-xs text-chat-text-2 m-0 shrink-0">
+      <Parts
+        values={[
+          `${countLabel(props.runs.length, 'run', 'runs')} loaded`,
+          `${props.runs.filter((run) => run.status === 'failed').length} failed`,
+          `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
+          statistic('median', () => formatDuration(median(durations()))),
+          statistic('slowest', () => formatDuration(Math.max(...durations()))),
+        ]}
       />
-    </props.ui.SettingsSection>
+    </p>
   )
 }
 
@@ -129,7 +126,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           const runs = createMemo(() => data().pages.flatMap((page) => page.runs))
           return (
             <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
-              <RunsSummary ui={props.ui} runs={runs()} />
+              <RunsSummary runs={runs()} />
               <props.ui.VirtualList
                 label="Runs"
                 rows={runs()}
