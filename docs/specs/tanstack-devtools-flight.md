@@ -89,3 +89,22 @@ The core change gets its test in `frontend-defaults`: `ctx.layout.state` is `'cl
 account AGENTS.md asks for.
 
 Changeset: `@conciv/plugin-tanstack` and `@conciv/app` (frontend-defaults ships in the widget), patch.
+
+## Revisions (2026-12-03, during the build)
+
+- The flight is a pure machine (`devtools-flight-machine.ts`, `transitionFlight(state, event) -> {state, effects}`)
+  plus an Effect driver (`devtools-flight.tsx`), as `.github/skills/code-review/SKILL.md` asks.
+- The `MutationObserver` stays connected for the plugin's life (three `querySelector` calls per mutation batch); it
+  does not disconnect once everything has flown.
+- Reduced motion is pinned in the machine's unit table, not in an e2e journey: the browser test project always runs
+  with reduced motion, and switching it per test would be a new test-utils option. For the same reason no automated
+  test runs the animated path; it was checked frame by frame in Firefox and Chromium by hand. A motion-on journey is
+  a follow-up that needs the maintainer's yes.
+- Their button hides as its logo leaves: the logo takes the button's place at once, waits for the widget's own
+  animations that move the tab (bounded), then flies and lands on the settled tab title.
+- Hiding the Query button also hides TanStack's `.tsqd-open-btn-container` wrapper, which otherwise leaves a dot.
+- The unified button is ready when any of its tabs is listed, and flies only to listed tabs (a Query-only host gets a
+  Query-only flight).
+- A hidden button shows for 0.2 to 0.5 s on reload, before conciv's code has loaded. The plugin cannot hide it
+  earlier; that would need a host-side style.
+- The fake engine lists the real engine's builtins, so the page plugin starts in tests without a workaround.
