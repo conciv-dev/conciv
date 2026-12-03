@@ -2,6 +2,7 @@ import type {JSX} from 'solid-js'
 import {JobsSection} from './jobs-section.js'
 import {LogsSection} from './logs-section.js'
 import type {SectionProps} from './loaded.js'
+import {OverviewSection} from './overview-section.js'
 import {RunsSection} from './runs-section.js'
 import {SessionsSection} from './sessions-section.js'
 import type {View} from './view-state.js'
@@ -14,6 +15,11 @@ export function InsightsPanel(props: SectionProps & {view: View; sessionId: stri
         value={props.view.state.section}
         onValueChange={(section) => props.view.set('section', section)}
         tabs={[
+          {
+            value: 'Overview',
+            label: 'Overview',
+            content: () => <OverviewSection ui={props.ui} utils={props.utils} view={props.view} />,
+          },
           {
             value: 'Logs',
             label: 'Logs',

@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@solid-primitives/resize-observer": "catalog:",
+    "@tanstack/charts": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:"
   },
