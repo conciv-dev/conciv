@@ -1,0 +1,281 @@
+import {For, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
+import {z} from 'zod'
+import {Slot, type Context, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
+import {FlightMachine} from './devtools-flight-machine.js'
+import {accessorStream, runInOwnerScope} from './solid-runtime.js'
+import {tanstackLogo} from './tanstack-logo.js'
+
+type Devtool = FlightMachine.Devtool
+
+type Tab = 'router' | 'query'
+
+export type FlightTargets = {
+  readonly set: (id: Tab, element: HTMLElement | undefined) => void
+  readonly get: (id: Tab) => HTMLElement | undefined
+}
+
+type Flier = {readonly ref: (element: HTMLImageElement) => void}
+
+type Point = {readonly x: number; readonly y: number}
+
+const DEVTOOLS: readonly Devtool[] = ['router', 'query', 'unified']
+
+const BUTTONS: Record<Devtool, string> = {
+  router: 'button[aria-label="Open TanStack Router Devtools"]',
+  query: 'button[aria-label="Open Tanstack query devtools"]',
+  unified: 'button[aria-label^="Open TanStack Devtools"]',
+}
+
+const NAMES: Record<Devtool, string> = {router: 'Router devtools', query: 'Query devtools', unified: 'Devtools'}
+
+const TABS: Record<Devtool, readonly Tab[]> = {router: ['router'], query: ['query'], unified: ['router', 'query']}
+
+const TAB_TITLES: Record<Tab, string> = {router: 'Router', query: 'Query'}
+
+const READY_TAB: Record<Devtool, Tab> = {router: 'router', query: 'query', unified: 'router'}
+
+const Stored = z.object({
+  flown: z.array(z.enum(['router', 'query', 'unified'])),
+  hidden: z.array(z.enum(['router', 'query', 'unified'])),
+})
+
+const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(tanstackLogo)}`
+
+const DURATION = 1100
+
+const ARC = 0.35
+
+export function createFlightTargets(): FlightTargets {
+  const [elements, setElements] = createStore<Partial<Record<Tab, HTMLElement>>>({})
+  return {set: (id, element) => setElements(id, element), get: (id) => elements[id]}
+}
+
+function center(rect: DOMRect): Point {
+  return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
+}
+
+function flightPath(from: Point, to: Point): string {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  const control = {x: (from.x + to.x) / 2, y: Math.max(Math.min(from.y, to.y) - distance * ARC, 0)}
+  return `path("M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}")`
+}
+
+function startFlight(element: HTMLImageElement, from: DOMRect, to: DOMRect): Animation {
+  const size = element.getBoundingClientRect().width
+  const start = Math.min(from.width, from.height) / size
+  const end = (Math.min(to.width, to.height) * 0.6) / size
+  element.style.setProperty('offset-path', flightPath(center(from), center(to)))
+  return element.animate(
+    [
+      {offsetDistance: '0%', transform: `scale(${start}) rotate(0deg)`, opacity: 1},
+      {offsetDistance: '35%', transform: `scale(${start * 1.25}) rotate(-25deg)`, opacity: 1, offset: 0.3},
+      {offsetDistance: '100%', transform: `scale(${end}) rotate(360deg)`, opacity: 0.2},
+    ],
+    {duration: DURATION, easing: 'cubic-bezier(0.55, 0, 0.25, 1)', fill: 'forwards'},
+  )
+}
+
+function bump(target: HTMLElement): void {
+  target.animate([{transform: 'scale(1)'}, {transform: 'scale(1.18)'}, {transform: 'scale(1)'}], {
+    duration: 320,
+    easing: 'ease-out',
+  })
+}
+
+function hasSize(rect: DOMRect): boolean {
+  return rect.width > 0 && rect.height > 0
+}
+
+function readButtons(): readonly Devtool[] {
+  return DEVTOOLS.filter((id) => document.querySelector(BUTTONS[id]) !== null)
+}
+
+function buttonEvents(): Stream.Stream<FlightMachine.Event> {
+  return Stream.callback<readonly Devtool[]>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const emit = () => void Queue.offerUnsafe(queue, readButtons())
+        const observer = new MutationObserver(emit)
+        observer.observe(document.body, {childList: true, subtree: true})
+        emit()
+        return observer
+      }),
+      (observer) => Effect.sync(() => observer.disconnect()),
+    ),
+  ).pipe(
+    Stream.changesWith((previous, next) => previous.join() === next.join()),
+    Stream.map((present) =>
+      DEVTOOLS.map((id): FlightMachine.Event => ({type: present.includes(id) ? 'found' : 'lost', id})),
+    ),
+    Stream.flattenIterable,
+  )
+}
+
+function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly FlightMachine.Event[] {
+  const ready = DEVTOOLS.filter((id) => tabs[READY_TAB[id]] !== 'closed')
+  if (ready.length === 0) return [{type: 'closed'}]
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return ready.map((id) => ({type: 'ready', id, reduced}))
+}
+
+function hideRule(state: FlightMachine.State): string {
+  const hidden = DEVTOOLS.filter((id) => state.phases[id] === 'hidden')
+  return hidden.length === 0 ? '' : `${hidden.map((id) => BUTTONS[id]).join(',')}{display:none !important}`
+}
+
+function toastDescription(id: Devtool): string {
+  const tabs = TABS[id].map((tab) => TAB_TITLES[tab])
+  return `TanStack's floating ${NAMES[id]} button is hidden on the page. Open it from conciv's ${tabs.join(' and ')} ${tabs.length > 1 ? 'tabs' : 'tab'}.`
+}
+
+export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): void {
+  const store = ctx.storage.store('devtools-flight', {
+    schema: Stored,
+    initial: {flown: [], hidden: []},
+    scope: 'project',
+  })
+  const [fliers, setFliers] = createStore<Partial<Record<Devtool, readonly Flier[]>>>({})
+  const tabKey = (tab: Tab) => `${ctx.id}:${tab}-devtools`
+  const tabState = (tab: Tab): PanelState => {
+    const session = ctx.sessions.attached()
+    return session === undefined ? 'closed' : ctx.layout.state(tabKey(tab), session)
+  }
+  const loaded = accessorStream(() => store.value)
+  const layout = accessorStream(() => ({router: tabState('router'), query: tabState('query')}))
+
+  ctx.add(Slot, {
+    at: 'page.overlay',
+    hides: false,
+    render: (): JSX.Element => (
+      <For each={DEVTOOLS}>
+        {(id) => (
+          <For each={fliers[id]}>
+            {(flier) => (
+              <img
+                src={LOGO_URL}
+                alt=""
+                aria-hidden="true"
+                class="opacity-0 size-10 pointer-events-none left-0 top-0 fixed"
+                style={{'offset-rotate': '0deg'}}
+                ref={flier.ref}
+              />
+            )}
+          </For>
+        )}
+      </For>
+    ),
+  })
+
+  runInOwnerScope(
+    Effect.gen(function* () {
+      const state = yield* SubscriptionRef.make(FlightMachine.initial)
+      const inbox = yield* Queue.unbounded<FlightMachine.Event>()
+      const flights = yield* FiberMap.make<Devtool>()
+      const style = yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const element = document.createElement('style')
+          element.dataset.conciv = 'tanstack-devtools-hidden'
+          document.head.append(element)
+          return element
+        }),
+        (element) => Effect.sync(() => element.remove()),
+      )
+
+      const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
+        Effect.gen(function* () {
+          const element = yield* Deferred.await(flier)
+          const target = targets.get(tab)
+          const to = target?.getBoundingClientRect()
+          if (target === undefined || to === undefined || !hasSize(from) || !hasSize(to)) return
+          const animation = yield* Effect.acquireRelease(
+            Effect.sync(() => startFlight(element, from, to)),
+            (running) => Effect.sync(() => running.cancel()),
+          )
+          yield* Effect.promise(() =>
+            animation.finished.then(
+              () => bump(target),
+              () => undefined,
+            ),
+          )
+        })
+
+      const fly = (id: Devtool) =>
+        Effect.gen(function* () {
+          const button = document.querySelector<HTMLElement>(BUTTONS[id])
+          const from = button?.getBoundingClientRect()
+          const landing = TABS[id].map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
+          yield* Effect.acquireRelease(
+            Effect.sync(() =>
+              setFliers(
+                id,
+                landing.map((flier) => ({
+                  ref: (element: HTMLImageElement) => void Deferred.doneUnsafe(flier.element, Effect.succeed(element)),
+                })),
+              ),
+            ),
+            () => Effect.sync(() => setFliers(id, undefined)),
+          )
+          if (from !== undefined)
+            yield* Effect.forEach(landing, (flier) => flyTo(flier.tab, from, flier.element), {
+              concurrency: 'unbounded',
+              discard: true,
+            })
+        }).pipe(Effect.scoped, Effect.andThen(Queue.offer(inbox, {type: 'landed', id})))
+
+      const perform = (action: FlightMachine.Action, next: FlightMachine.State) => {
+        switch (action.type) {
+          case 'fly':
+            return FiberMap.run(flights, action.id, fly(action.id)).pipe(Effect.asVoid)
+          case 'cancel':
+            return FiberMap.remove(flights, action.id).pipe(
+              Effect.andThen(Queue.offer(inbox, {type: 'landed', id: action.id})),
+            )
+          case 'hide':
+          case 'show':
+            return Effect.sync(() => {
+              style.textContent = hideRule(next)
+            })
+          case 'toast':
+            return Effect.sync(() => {
+              ctx.toast.show({
+                title: `TanStack ${NAMES[action.id]} moved into conciv`,
+                description: toastDescription(action.id),
+                icon: logo,
+                actions: [
+                  {
+                    label: "Show TanStack's button",
+                    run: () => void Queue.offerUnsafe(inbox, {type: 'restore', id: action.id}),
+                  },
+                ],
+              })
+            })
+          case 'persist':
+            return Effect.sync(() => store.set({flown: action.flown, hidden: action.hidden}))
+        }
+      }
+
+      const dispatch = (event: FlightMachine.Event) =>
+        SubscriptionRef.modify(state, (current) => {
+          const step = FlightMachine.transitionFlight(current, event)
+          return [step, step.state]
+        }).pipe(
+          Effect.flatMap((step) =>
+            Effect.forEach(step.effects, (action) => perform(action, step.state), {discard: true}),
+          ),
+        )
+
+      const stored = yield* loaded.pipe(
+        Stream.filter((value) => value !== undefined),
+        Stream.runHead,
+      )
+      if (Option.isNone(stored)) return
+      yield* dispatch({type: 'loaded', flown: stored.value.flown, hidden: stored.value.hidden})
+      yield* Stream.mergeAll(
+        [buttonEvents(), layout.pipe(Stream.map(readLayoutEvents), Stream.flattenIterable), Stream.fromQueue(inbox)],
+        {concurrency: 'unbounded'},
+      ).pipe(Stream.runForEach(dispatch))
+    }),
+  )
+}

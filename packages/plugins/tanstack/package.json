@@ -76,6 +76,7 @@
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@solidjs/testing-library": "catalog:",
+    "@tanstack/react-devtools": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-query-devtools": "catalog:",
     "@tanstack/react-router": "catalog:",
@@ -115,6 +116,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 8
+    "testBudget": 10
   }
 }
