@@ -5,12 +5,13 @@ Prior art: branch `spike/tanstack-devtools-panel`: 449fe039bb (Router route), 48
 read it, do not copy it.
 First review: `.scratch/plan-review.md` (Opus, NEEDS-REVISION). Its findings are folded in below, marked (R1-n).
 
-## Pending Omri (the executor does not start until each is answered here)
+## Decisions
 
-- Version floors (spec open question 1). Proposed: the catalog's `@tanstack/react-router-devtools` pin, and
-  `@tanstack/react-query-devtools` 5.107.1.
-- Query close control (spec open question 2). Proposed: pass no `onClose`.
-- Per-commit perf budget (spec open question 3). Proposed: 0.05ms median added per commit.
+- Omri (2026-12-03, "I agree to your stuff"): floors = catalog `@tanstack/react-router-devtools` pin and
+  `@tanstack/react-query-devtools` 5.107.1; query panel gets no `onClose`.
+- Claude under Omri's delegation (recorded in the spec, reviewed on the PR): re-search on tab open; a late provider
+  inside a rendered root is not seen (README says so); perf budget as totals with the page plugin off against on.
+- Second review: `.scratch/plan-review-2.md`. Its findings are folded in, marked (R2-n).
 
 ## Scope
 
@@ -60,67 +61,84 @@ Nothing else. If a task seems to need another file in a core package, or a Vite 
   version.
 - Run `pnpm install`, then `pnpm conciv-publish check-dependency-loops`.
 
-### 2. Reactive `rootFibers()` (page plugin)
+### 2. Reactive `rootFibers()` (page plugin) (R2-1, R2-3, R2-8)
 
-- The page plugin keeps the current roots as reactive state it owns, updated from its existing commit hook only when the
-  set of roots differs from the last one (compare by identity; normally one root). No fiber walk in the hook.
-- Use an allowed primitive (`createStore` with `reconcile`, or a `@solid-primitives` helper). No raw `createSignal` or
-  `createEffect`. No module-level state: the state is created where `makeReactTree` runs and owned by the plugin's
-  setup.
-- `makeReactTree`'s `rootFibers` reads that state, so callers in a computation are tracked. When the hook is
-  unavailable it keeps today's answer (known roots, else the DOM scan) and is simply never updated.
-- Document "reactive" on `rootFibers` in `packages/frontend-plugin-api/src/page.ts`, in the doc style of that file.
+- State: the set of React `FiberRoot`s (the second argument of `onCommitFiberRoot`, stable across commits) whose
+  `current.memoizedState.element != null` and `isDehydrated !== true` (bippy's own rendered test). Never store
+  `.current`: it is the alternate after the next commit.
+- The commit handler looks only at the committed root: membership check and the predicate, constant time, and writes
+  the state only when that root's membership flips. No array built per commit, no fiber walk.
+- Add the handler through `subscribeCommits` (`react.ts:498-511`); bippy allows several handlers. When the hook is
+  unavailable (`ok: false`) keep today's answer (known roots, else the DOM scan), never updated.
+- Primitive: Solid's `from(producer)` (preferred) or `createStore` plus `reconcile`. No raw `createSignal`/`createEffect`.
+  No module-level state: create it inside `makeReactTree`, which runs in setup (`renderer.tsx:163`). `makeReactTree`
+  returns, or takes, the unsubscribe, and the dispose at `renderer.tsx:166-169` calls it.
+- Only the contract method in `makeReactTree` reads the state, mapping the set to each root's `.current` at read time.
+  The module function `rootFibers` in `react.ts` stays plain (`redacted-url.ts:34` and the host's `untrack` call use it).
+- Document "reactive" on `rootFibers` in `packages/frontend-plugin-api/src/page.ts`, in that file's doc style.
 - Tests in `packages/plugins/page`:
   - e2e: a reader re-runs when a React root mounts and when it unmounts, and not on a commit that keeps the roots.
-  - perf (`*.perf.e2e.test.tsx`): the added cost per commit stays within the budget Omri picked.
+    Import the page plugin before `react-dom/client`, or `import()` `react-dom/client` after the plugin starts (R2-3):
+    the vite config has no React Refresh preamble to install the hook early.
+  - perf (`test/e2e/*.perf.e2e.test.tsx`) (R2-4): the same React app renders 2,000 commits with the same roots
+    (`flushSync`), page plugin off against on; compare totals. Write the measured totals into the report and set the
+    budget from them (the ratio measured plus a margin you state). Add `"test:perf": "vitest run --project perf"` to
+    `packages/plugins/page/package.json`, as `frontend-defaults` has.
 
-### 3. Engine part: the rpc answer and the virtual module
+### 3. Engine part: the rpc answer and the two virtual modules (R2-6)
 
-- In the plugin's own rpc (`src/rpc.ts`), add a procedure that answers `{router: boolean, query: boolean}`. Each is true
-  only when the bundler status is `connected` and that wrapper resolves from `ctx.location.directory`.
-- Bundler hooks for `virtual:conciv-tanstack-devtools`, registered from `src/tanstack.ts`:
-  - Resolve a core through its wrapper: resolve the wrapper's main file from the project, then the core's main file from
-    the wrapper's, then walk up to the directory whose `package.json` `name` is the core. Emit that directory as the
-    specifier and let Vite apply its own conditions (R1-3). No `<core>/package.json` resolve.
-  - Emit `router` (the core namespace or `null`) and `query` (the core namespace or `null`).
-  - Re-export `onlineManager` as a bare `export {onlineManager} from '@tanstack/react-query'` (R1-4).
+- One pure function of the project directory, no `ctx`: per devtool, "the core's entry directory, or null". It resolves
+  the wrapper's main file from the project, the core's main file from the wrapper's, then walks up to the directory
+  whose `package.json` `name` is the core (R1-3; no `<core>/package.json` resolve). For query it also requires
+  `@tanstack/react-query` to resolve from the project.
+- Hooks, also a pure function of the directory (so the test Vite plugin can reuse them), registered from `src/tanstack.ts`
+  through `ctx.bundler.transform`:
+  - `virtual:conciv-tanstack-devtools/router`: `export * as core from '<router core dir>'`, or `export const core = null`.
+  - `virtual:conciv-tanstack-devtools/query`: the query core the same way, plus
+    `export {onlineManager} from '@tanstack/react-query'` only when the core is there (R1-4).
   - A failed resolution is a `null` export, never a thrown load.
-- Split per core if one module failing would hide both tabs (R1-14): `virtual:conciv-tanstack-devtools/router` and
-  `/query`.
+- The plugin's own rpc (`src/rpc.ts`): a procedure answering `{router: boolean, query: boolean}`, true only when the
+  bundler status is `connected` and the function above returns an entry. It waits for a defined status as `buildErrors`
+  does (`tools.ts:62-68`, `bundlerWaitMs`); it never answers from `undefined`.
 
 ### 4. Browser part: the panels
 
 - **Router:** read `window.__TSR_ROUTER__` through the plugin's existing router guard.
-- **Query client:** `createMemo(() => findQueryClient(tree))` over the reactive `rootFibers()`. Export
-  `findQueryClient` within the plugin.
-- **Rpc answer:** a `createResource` over the rpc, read once per engine connection.
+- **Query client:** one `createMemo(() => findQueryClient(tree))` over the reactive `rootFibers()`, created once in
+  setup, never inside `list` (R2-8). Export `findQueryClient` within the plugin.
+- **Rpc answer:** a `createResource` over the rpc, read once per engine connection. Installing a devtools package needs
+  a page reload to show its tab; the README says so.
 - **Tabs:** one cached `pinned: true` tab object per devtool. `list` returns it when the object is found and the rpc
   answer says yes; otherwise `[]`.
-- **Mounting:** import the module only inside the panel, when it renders. Validate it with zod (R1-14): the core class is
-  a function; `onlineManager` is an object with `subscribe` and `isOnline` functions. Construct the core as the React
-  wrapper does, with `shadowDOMTarget` set to the element's shadow root. Mount and unmount in one Solid owner (a ref
-  plus `onMount`/`onCleanup`), exactly once (R1-3, R1-14).
+- **On open** (R2-2): the panel searches again (`findQueryClient` once, `__TSR_ROUTER__` read again), so an HMR-swapped
+  client or router is never shown dead. Then it imports its module, validates it with zod (the core is a function;
+  `onlineManager` an object with `subscribe` and `isOnline` functions), constructs the core as the React wrapper does,
+  with `shadowDOMTarget` set to the element's shadow root, and mounts it. Mount and unmount in one Solid owner, exactly
+  once.
 - **Router state:** subscribe to the router's store as `useRouterState` does
-  (`router.stores.__store.subscribe(() => core.setRouterState(router.state))`, unsubscribe on cleanup) (R1-9). Check
-  that `stores.__store` exists at the picked floor.
+  (`router.stores.__store.subscribe(() => core.setRouterState(router.state))`, unsubscribe on cleanup). Check that
+  `stores.__store` exists at the floor.
 - **Narrow message:** the panel is a size container. Below `@lg` it shows "The devtools need more room. Drag the pane's
   edge to widen it."; above it, the devtools. UnoCSS classes only.
+- **README:** the late-provider limit and the reload after install.
 
 ### 5. Tests in `packages/plugins/tanstack`
 
-Read AGENTS.md "Testing" in full first.
+Read AGENTS.md "Testing" in full first. Write the tests; do not run them (the orchestrator does).
 
-- `vite.config.ts`: a small Vite plugin that runs the plugin's own `resolveId`/`load` (imported from `src` by relative
-  path) so vitest's dev server serves the virtual module (R1-7). This is test config, not product code. If it needs a
-  new export from any package, stop and report.
+- `vite.config.ts`: a small Vite plugin that runs the plugin's pure hooks from task 3 (imported from `src` by relative
+  path) so vitest's dev server serves both modules. It also counts requests for them in a `configureServer` middleware
+  (requests, not `load` calls; Vite caches `load`) and serves that count at a plain HTTP path the test `fetch`es (R2-5).
+  This is test config, not product code. If it needs a new export from any package, stop and report.
 - e2e, browser mode, after `packages/react/test/e2e/react.e2e.test.ts`:
-  - The plugin starts first. A real React app then mounts with a real `createRouter` and a real `QueryClient`.
-  - Both tabs list, open, and show the app's routes and cached queries.
+  - The plugin starts first; then a real React app mounts with a real `createRouter` and a real `QueryClient`
+    (`import()` `react-dom/client` after the plugin starts).
+  - Before any tab opens, the request count is 0 (first, in the file).
+  - Both tabs list, open, and show the app's routes and cached queries (this also proves the query module resolves
+    through Vite's conditions, R2-7).
   - A page with neither lists neither tab.
-  - No module request happens before a tab opens. Assert through what the test can see (the tab and its content); if
-    "no request" can only be checked by reading the DOM or performance entries, stop and report.
 - The rpc answer: an `it` case with `createEngine`, folded into `test/it/tools.it.test.ts` if it fits.
-- The test budget is 6 and all 6 are used (R1-8): follow AGENTS.md's four-step account before raising it.
+- Test budget: tanstack is 6 of 6, page 28 of 32. Follow AGENTS.md's four-step account before raising either.
 
 ### 6. Manual check (required; screenshots in the report folder)
 
@@ -132,17 +150,19 @@ Read AGENTS.md "Testing" in full first.
   - the narrow message at a pane under 512px;
   - no full page reload on the first open;
   - a clean console.
-- If Vite reloads the page, stop and report (spec open question 4).
+- If Vite reloads the page, stop and report (spec open question 1).
 
-## Gates (run before every commit, in this order) (R1-15)
+## Gates
+
+The builder runs only these, before every commit:
 
 - `TURBO_CONCURRENCY=70% turbo run typecheck --filter=@conciv/plugin-tanstack --filter=@conciv/plugin-page`
-- `TURBO_CONCURRENCY=70% turbo run test --filter=@conciv/plugin-tanstack --filter=@conciv/plugin-page`
-- `pnpm lint`, `pnpm format`
-- `pnpm exec fallow audit --format json --quiet --explain --gate-marker agent` (fix anything introduced)
-- A changeset naming `@conciv/plugin-tanstack` and `@conciv/plugin-page`
-  (`pnpm conciv-publish check-changesets --require-coverage --base origin/main`)
-- Perf, once at the end: the page package's perf project.
+- `pnpm --filter @conciv/plugin-tanstack build` and `pnpm --filter @conciv/plugin-page build`
+- `pnpm lint` and `pnpm format`
+- `pnpm exec fallow audit --format json --quiet --explain --gate-marker agent`; fix anything introduced
+- a changeset naming `@conciv/plugin-tanstack` and `@conciv/plugin-page`
+
+The builder runs no tests. The orchestrator runs the tests, the perf project and the changeset check.
 
 ## Style (AGENTS.md, HARD)
 

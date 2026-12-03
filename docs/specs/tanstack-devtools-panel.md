@@ -39,11 +39,18 @@ the user gets them as tabs in conciv's pane, against the app's live router and q
 - **Query client:** the plugin's existing fiber walk for `QueryClientProvider`'s `client` (`findQueryClient`), inside a
   `createMemo` over `ReactTree.rootFibers()`.
 - **`rootFibers()` becomes reactive.** Its signature and its answer do not change: the roots React has rendered. What
-  changes is that it is Solid-tracked: when the set of roots changes (a root mounts or unmounts), every computation that
-  read it runs again. The page plugin owns that state and updates it from the React commit hook it already installs
-  (`subscribeCommits`, `packages/plugins/page/src/react.ts:498`), and only when the set of roots differs from the last
-  one, not on every commit. The contract's documentation (`packages/frontend-plugin-api/src/page.ts`) says it is
-  reactive. Nothing else in the contract changes.
+  changes is that it is Solid-tracked: when a root starts or stops being rendered, every computation that read it runs
+  again. The page plugin owns that state: the set of React `FiberRoot`s (stable across commits) whose current tree has
+  an element and is not dehydrated, the test bippy itself uses. It is updated from the React commit hook the plugin
+  already installs (`subscribeCommits`, `packages/plugins/page/src/react.ts:498`): each commit looks only at the
+  committed root and writes the state only when that root's membership flips. `rootFibers()` maps the set to each
+  root's `current` fiber when it is read. The contract's documentation (`packages/frontend-plugin-api/src/page.ts`)
+  says it is reactive. Nothing else in the contract changes.
+- **What re-runs the search, and what does not.** A root mounting, hydrating or unmounting re-runs it, which covers the
+  measured case (the app hydrates after the plugin starts). Opening a tab always searches again (one walk per open), so
+  a client swapped by HMR is never shown dead. A `QueryClientProvider` that first renders later inside an already
+  rendered root (inside a lazy route) is not seen until a root changes or the page reloads; TanStack apps put the
+  provider at the root, and the README says so. (Decided by Claude under Omri's 2026-12-03 delegation.)
 
 ### 2. Knowing the devtools are there, before loading anything
 
@@ -57,10 +64,14 @@ If a second bundler gets a bridge one day, "attached" no longer means Vite, and 
 
 ### 3. Loading the host's devtools (proven by the spike for Router)
 
-- The engine part registers `resolveId` and `load` through `ctx.bundler.transform` (as plugin-design does) for one
-  virtual module, `virtual:conciv-tanstack-devtools`, which the host's Vite serves at
-  `/@id/__x00__virtual:conciv-tanstack-devtools`.
-- It exports the router devtools core (`@tanstack/router-devtools-core`, resolved through
+- The engine part registers `resolveId` and `load` through `ctx.bundler.transform` (as plugin-design does) for two
+  virtual modules, `virtual:conciv-tanstack-devtools/router` and `virtual:conciv-tanstack-devtools/query`, which the
+  host's Vite serves at `/@id/__x00__virtual:conciv-tanstack-devtools/router` and `.../query`. Two modules, so a host
+  with a router and no react-query loads the router one without error.
+- One function decides, per devtool, "the core's entry, or none": the wrapper, then the core through the wrapper, and
+  for query also `@tanstack/react-query` from the project. The rpc answer and the module's `load` both call it, so a tab
+  lists exactly when its module loads.
+- They export the router devtools core (`@tanstack/router-devtools-core`, resolved through
   `@tanstack/react-router-devtools`) and the query devtools core (`@tanstack/query-devtools`, resolved through
   `@tanstack/react-query-devtools`), or `null` for one that is not installed. The cores bundle their own Solid; the
   router core imports the host's `@tanstack/router-core`, the query core bundles its own query-core.
@@ -80,8 +91,8 @@ If a second bundler gets a bridge one day, "attached" no longer means Vite, and 
 
 The user's app must not get slower because the plugin is on. What runs, and when:
 
-- **On every React commit:** only the page plugin's existing commit hook, plus one comparison of the current roots with
-  the last ones (one or two roots on a normal page). No fiber walk, no allocation that grows with the tree.
+- **On every React commit:** only the page plugin's existing commit hook, plus a constant-time check of the committed
+  root (is it in the set, does it hold a hydrated element). No fiber walk, no allocation.
 - **When a root mounts or unmounts** (page load, a portal root, rare): one fiber walk per tanstack reader, capped as the
   walk is today (`MAX_FIBER_NODES`).
 - **Before a tab is opened:** nothing. No devtools module is requested, downloaded or evaluated, and no subscription to
@@ -91,12 +102,14 @@ The user's app must not get slower because the plugin is on. What runs, and when
 
 Gated by tests, not by review:
 
-- A perf test in `packages/plugins/page` (`test/e2e/*.perf.e2e.test.tsx`, run by the calm perf gate, not `pnpm test`):
-  a React app commits many times with the same roots; the reactive `rootFibers()` adds no fiber walk and its added cost
-  per commit stays under a budget measured against the same app without a reader (budget proposed: within noise, 0.05ms
-  median per commit; Omri to confirm).
-- In the tanstack e2e: until a tab opens, no request for the virtual module is made (checked on the network, not by
-  reading code).
+- A perf test in `packages/plugins/page` (`test/e2e/*.perf.e2e.test.tsx`, its own `test:perf` script, not
+  `pnpm test`): the same React app renders 2,000 commits with the same roots, once with the page plugin off and once
+  with it on; the total with the plugin on stays within a budget of the total with it off. Totals, not per-commit
+  times: a per-commit time is below the browsers' timer resolution. The budget is set from the measured numbers and
+  recorded in the PR. (Replaces Omri's "0.05ms per commit", which cannot be measured; decided by Claude under his
+  2026-12-03 delegation.)
+- In the tanstack e2e: until a tab opens, the test dev server has served no request for the modules (counted by the
+  test's own Vite plugin, which the test reads over plain HTTP).
 
 ## Out of scope
 
@@ -108,7 +121,8 @@ Gated by tests, not by review:
 ## Testing
 
 - `packages/plugins/page`: `rootFibers()` re-runs a reader when a React root mounts and when it unmounts, and not on a
-  commit that keeps the same roots.
+  commit that keeps the same roots. The test imports the page plugin before `react-dom` (or loads `react-dom` after the
+  plugin starts), so React finds the devtools hook.
 - `packages/plugins/tanstack` `test/e2e` (browser mode): a real React app with a real router and `QueryClient` mounts
   after the plugin starts; both tabs list, open, and show the app's routes and cached queries. A page with neither lists
   neither tab and requests nothing. The package's `vite.config.ts` serves the virtual module to vitest's dev server by
@@ -118,10 +132,8 @@ Gated by tests, not by review:
 
 ## Open questions
 
-1. **Version floor** of the optional peers. Proposed: the catalog's `@tanstack/react-router-devtools` pin, and
-   `@tanstack/react-query-devtools` 5.107.1, matching the catalog's `@tanstack/react-query`.
-2. **Query panel's close control.** The query core takes an `onClose` and draws a close button. Proposed: pass none, so
-   no close button shows.
-3. **Perf budget:** the per-commit budget for the reactive `rootFibers()` (proposed above).
-4. **Optimizer reload.** If the manual check sees Vite reload the page on the first open, avoiding it needs a Vite
+Decided by Omri 2026-12-03 ("I agree to your stuff"): version floors are the catalog's `@tanstack/react-router-devtools`
+pin and `@tanstack/react-query-devtools` 5.107.1; the query panel gets no `onClose`, so no close button.
+
+1. **Optimizer reload.** If the manual check sees Vite reload the page on the first open, avoiding it needs a Vite
    `config` hook (`optimizeDeps.include`), which plugin bundler hooks do not offer: a core API question, raised then.
