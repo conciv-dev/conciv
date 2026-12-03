@@ -608,6 +608,8 @@ export function createPluginAttachment(apis: HostApis) {
 
   const [region, setRegion] = createSignal<Region>()
 
+  const [motion, setMotion] = createSignal<Accessor<boolean>>()
+
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
   const widgetOpen = useWidgetOpen()
@@ -621,10 +623,15 @@ export function createPluginAttachment(apis: HostApis) {
   const state = (key: string, session: SessionRef): PanelState => {
     const mounted = mountedRegion(session)
 
-    if (!widgetOpen() || !mounted) return 'closed'
-    if (mounted.active() === key) return 'visible'
+    if (!mounted) return 'closed'
 
-    return mounted.keys().includes(key) ? 'open' : 'closed'
+    const shown = mounted.active() === key ? 'visible' : mounted.keys().includes(key) ? 'open' : 'closed'
+    const moving = motion()?.() ?? false
+
+    if (shown === 'closed') return 'closed'
+    if (!widgetOpen()) return moving ? 'closing' : 'closed'
+
+    return moving ? 'opening' : shown
   }
 
   const show = (key: string, session: SessionRef) =>
@@ -786,6 +793,13 @@ export function createPluginAttachment(apis: HostApis) {
 
       return () => {
         if (composer() === value) setComposer(undefined)
+      }
+    },
+    motion(value: Accessor<boolean>) {
+      setMotion(() => value)
+
+      return () => {
+        if (motion() === value) setMotion(undefined)
       }
     },
     region(value: Region) {

@@ -508,7 +508,9 @@ function RootChrome(props: {
 
   return (
     <div class={themeClasses(theme())} ref={(el) => (rootEl = el)} onKeyDown={onKeyDown}>
-      <PanelChromeContext.Provider value={{close: () => closePanel(), frame: setPanelElement, widget: () => rootEl}}>
+      <PanelChromeContext.Provider
+        value={{close: () => closePanel(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
+      >
         <Outlet />
       </PanelChromeContext.Provider>
       <Show when={launcherVisible()}>

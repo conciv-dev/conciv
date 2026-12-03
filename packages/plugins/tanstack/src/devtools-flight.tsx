@@ -3,7 +3,7 @@ import {createStore} from 'solid-js/store'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import LayersIcon from 'lucide-solid/icons/layers'
 import RouteIcon from 'lucide-solid/icons/route'
-import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
+import {Deferred, Effect, FiberMap, Option, Queue, Ref, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import {SettingsPage, Slot, type Context, type IconName, type PanelState, type Ui} from '@conciv/frontend-plugin-api'
 import * as FlightMachine from './devtools-flight-machine.js'
@@ -149,13 +149,6 @@ function readStartScale(element: HTMLImageElement, from: DOMRect): number {
   return Math.min(from.width, from.height) / element.getBoundingClientRect().width
 }
 
-function parkFlier(element: HTMLImageElement, from: DOMRect): void {
-  const point = center(from)
-  element.style.setProperty('offset-path', `path("M ${point.x} ${point.y}")`)
-  element.style.setProperty('transform', `scale(${readStartScale(element, from)})`)
-  element.style.setProperty('opacity', '1')
-}
-
 function startFlight(element: HTMLImageElement, from: DOMRect, to: DOMRect): Animation {
   const size = element.getBoundingClientRect().width
   const start = readStartScale(element, from)
@@ -205,6 +198,10 @@ function presentButtons(): Stream.Stream<readonly Devtool[]> {
   ).pipe(Stream.changesWith((previous, next) => previous.join() === next.join()))
 }
 
+function isShown(state: PanelState): boolean {
+  return state === 'open' || state === 'visible'
+}
+
 function readPageEvents(
   present: readonly Devtool[],
   tabs: Readonly<Record<Tab, PanelState>>,
@@ -212,7 +209,7 @@ function readPageEvents(
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return DEVTOOLS.map((id): FlightMachine.Event => {
     if (!present.includes(id)) return {type: 'lost', id}
-    return TABS[id].some((tab) => tabs[tab] !== 'closed') ? {type: 'ready', id, reduced} : {type: 'closed', id}
+    return TABS[id].some((tab) => isShown(tabs[tab])) ? {type: 'ready', id, reduced} : {type: 'closed', id}
   })
 }
 
@@ -222,26 +219,6 @@ function hideRule(state: FlightMachine.State): string {
     .flatMap((id) => HIDE[id])
     .map((selector) => `${selector}{display:none !important}`)
     .join('')
-}
-
-function readRootAnimations(target: HTMLElement): readonly Animation[] {
-  const root = target.getRootNode()
-  return root instanceof ShadowRoot || root instanceof Document ? root.getAnimations() : []
-}
-
-function movesTarget(animation: Animation, target: HTMLElement): boolean {
-  const effect = animation.effect
-  return effect instanceof KeyframeEffect && effect.target !== null && effect.target.contains(target)
-}
-
-function settle(target: HTMLElement): Effect.Effect<void> {
-  return Effect.promise(() =>
-    Promise.allSettled(
-      readRootAnimations(target)
-        .filter((animation) => movesTarget(animation, target))
-        .map((animation) => animation.finished),
-    ),
-  ).pipe(Effect.timeoutOption(WAIT_LIMIT), Effect.asVoid)
 }
 
 function toastDescription(id: Devtool, listed: readonly Tab[]): string {
@@ -265,7 +242,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     return session === undefined ? 'closed' : ctx.layout.state(tabKey(tab), session)
   }
   const listedTabs = (id: Devtool): readonly Tab[] => {
-    const listed = TABS[id].filter((tab) => tabState(tab) !== 'closed')
+    const listed = TABS[id].filter((tab) => isShown(tabState(tab)))
     return listed.length > 0 ? listed : TABS[id]
   }
   const loaded = accessorStream(() => store.value)
@@ -326,8 +303,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
           const element = mounted.value
           const target = targets.get(tab)
           if (target === undefined || !hasSize(from) || !hasSize(element.getBoundingClientRect())) return
-          parkFlier(element, from)
-          yield* settle(target)
           const to = target.getBoundingClientRect()
           if (!hasSize(to)) return
           const animation = yield* Effect.acquireRelease(
@@ -419,6 +394,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       const first = yield* Stream.runHead(storedEvents)
       if (Option.isNone(first)) return
       yield* dispatch(first.value)
+      const page = yield* Ref.make<readonly FlightMachine.Event[]>([])
       const buttons = presentButtons().pipe(
         Stream.tap((present) =>
           SubscriptionRef.update(targets.detected, (detection) => ({...detection, buttons: present})),
@@ -426,8 +402,14 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       )
       yield* Stream.mergeAll(
         [
-          storedEvents,
-          Stream.zipLatestWith(buttons, layout, readPageEvents).pipe(Stream.flattenIterable),
+          storedEvents.pipe(
+            Stream.mapEffect((event) => Ref.get(page).pipe(Effect.map((events) => [event, ...events]))),
+            Stream.flattenIterable,
+          ),
+          Stream.zipLatestWith(buttons, layout, readPageEvents).pipe(
+            Stream.tap((events) => Ref.set(page, events)),
+            Stream.flattenIterable,
+          ),
           Stream.fromQueue(inbox),
         ],
         {concurrency: 'unbounded'},
