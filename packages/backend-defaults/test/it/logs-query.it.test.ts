@@ -3,7 +3,7 @@ import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 
 describe('reading the stored logs', () => {
-  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, and group with measures, buckets, having and top N in SQLite', async ({
+  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having and top N in SQLite, and suggest the keys and top values to filter on', async ({
     createEngine,
   }) => {
     const service = 'logs-query-journey'
@@ -69,6 +69,10 @@ describe('reading the stored logs', () => {
       code: 'LOGS_WHERE',
       data: {position: refused.indexOf('message.'), end: refused.length, fix: 'use startsWith, endsWith or contains'},
     })
+    await expect(rpc.logs.attributes({where: `${ours} && status >=`})).rejects.toMatchObject({
+      code: 'LOGS_WHERE',
+      data: {position: `${ours} && status >=`.length},
+    })
 
     const first = await rpc.logs.query({where: ours, limit: 5})
     const second = await rpc.logs.query({where: ours, limit: 5, cursor: first.next ?? undefined})
@@ -83,6 +87,7 @@ describe('reading the stored logs', () => {
       await expect(rpc.logs.query({groupBy: [hostile], measures: [{fn: 'count'}]})).rejects.toMatchObject({
         code: 'BAD_REQUEST',
       })
+      await expect(rpc.logs.attributes({key: hostile})).rejects.toMatchObject({code: 'BAD_REQUEST'})
     }
 
     const byPath = await rpc.logs.query({
@@ -141,5 +146,39 @@ describe('reading the stored logs', () => {
       ]),
     )
     expect(topTwo.groups).toHaveLength(4)
+
+    const keys = await rpc.logs.attributes({where: ours, limit: 50})
+    expect(keys.values).toEqual([])
+    expect(keys.keys).toEqual(
+      expect.arrayContaining([
+        {key: 'plugin', count: 12},
+        {key: 'kind', count: 12},
+        {key: 'path', count: 12},
+        {key: 'status', count: 9},
+      ]),
+    )
+    const timingKeys = await rpc.logs.attributes({
+      where: `${ours} && kind == "timing"`,
+      limit: 50,
+    })
+    expect(timingKeys.keys).toEqual(expect.arrayContaining([{key: 'plugin', count: 3}]))
+    expect(timingKeys.keys.map((entry) => entry.key)).not.toContain('status')
+
+    const plugins = await rpc.logs.attributes({where: ours, key: 'plugin'})
+    expect(plugins).toEqual({
+      keys: [],
+      values: [
+        {value: 'tanstack', count: 8},
+        {value: 'page', count: 4},
+      ],
+    })
+    const failingStatus = await rpc.logs.attributes({
+      where: `${ours} && status >= 500`,
+      key: 'status',
+    })
+    expect(failingStatus.values).toEqual([
+      {value: 500, count: 1},
+      {value: 503, count: 1},
+    ])
   })
 })

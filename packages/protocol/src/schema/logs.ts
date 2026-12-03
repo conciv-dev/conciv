@@ -130,6 +130,22 @@ export const LogsQueryOutput = z.object({
 })
 export type LogsQueryOutput = z.infer<typeof LogsQueryOutput>
 
+export const LogsAttributesInput = z.object({
+  since: z.string().max(64).optional(),
+  until: z.string().max(64).optional(),
+  where: LogWhere.optional(),
+  key: LogField.optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+})
+export type LogsAttributesInput = z.input<typeof LogsAttributesInput>
+export type LogsAttributes = z.output<typeof LogsAttributesInput>
+
+export const LogsAttributesOutput = z.object({
+  keys: z.array(z.object({key: z.string(), count: z.number()})),
+  values: z.array(z.object({value: z.union([z.string(), z.number(), z.boolean(), z.null()]), count: z.number()})),
+})
+export type LogsAttributesOutput = z.infer<typeof LogsAttributesOutput>
+
 export const LogsTailInput = z.object({
   level: z.array(EventLevel).max(6).optional(),
   source: LogSource.optional(),
