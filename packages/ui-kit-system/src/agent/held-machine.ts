@@ -32,6 +32,7 @@ type HeldEvent =
       readonly controlled: boolean
     }
   | {readonly type: 'settled'; readonly key: string; readonly canceled: boolean}
+  | {readonly type: 'abandoned'; readonly key: string}
   | {readonly type: 'stored'; readonly key: string; readonly value: unknown}
   | {
       readonly type: 'propChanged'
@@ -89,19 +90,23 @@ function requested(state: HeldState, event: Extract<HeldEvent, {type: 'requested
   }
 }
 
-function settled(state: HeldState, key: string, canceled: boolean): HeldTransition {
+function popChange(state: HeldState, key: string): HeldState {
   const stack = state.changing.get(key) ?? []
-  const change = stack.at(-1)
-  if (!change) {
-    return {state, effects: []}
-  }
   const changing = new Map(state.changing)
   if (stack.length > 1) {
     changing.set(key, stack.slice(0, -1))
   } else {
     changing.delete(key)
   }
-  const next = {...state, changing}
+  return {...state, changing}
+}
+
+function settled(state: HeldState, key: string, canceled: boolean): HeldTransition {
+  const change = state.changing.get(key)?.at(-1)
+  if (!change) {
+    return {state, effects: []}
+  }
+  const next = popChange(state, key)
   const {value, shown, details, controlled} = change
   if (canceled) {
     return {state: next, effects: [{type: 'cancel', key, details}]}
@@ -134,6 +139,9 @@ function transitionHeld(state: HeldState, event: HeldEvent): HeldTransition {
   }
   if (event.type === 'settled') {
     return settled(state, event.key, event.canceled)
+  }
+  if (event.type === 'abandoned') {
+    return {state: popChange(state, event.key), effects: []}
   }
   if (event.type === 'stored') {
     return {state: {...state, values: new Map(state.values).set(event.key, event.value)}, effects: []}

@@ -45,7 +45,7 @@ import {
 } from '../utils/agent.js'
 
 describe('the person changes a select', () => {
-  test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, and keys and Escape report the keyboard', async () => {
+  test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, an app whose callback threw once hears its next change, and keys and Escape report the keyboard', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -121,6 +121,34 @@ describe('the person changes a select', () => {
       'keyboard',
     ])
     keyed.unmount()
+
+    const api: {current?: SelectApi} = {}
+    const failures = {left: 1}
+    const heardApp: string[][] = []
+    const flaky = mountWithRegistry(() => (
+      <Region
+        api={api}
+        onValueChange={(value) => {
+          heardApp.push(value)
+          if (failures.left-- > 0) {
+            throw new Error('the region service is down')
+          }
+        }}
+      />
+    ))
+    const reported: string[] = []
+    const report = (event: ErrorEvent) => reported.push(event.message)
+    window.addEventListener('error', report)
+    api.current?.().setValue(['na'])
+    await expect.poll(() => reported).toEqual([expect.stringContaining('the region service is down')])
+    window.removeEventListener('error', report)
+    api.current?.().setValue(['na'])
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(heardApp).toEqual([['na'], ['na']])
+    expect(flaky.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['na'], previous: [], source: 'programmatic'}),
+    ])
+    flaky.unmount()
 
     const escaped = mountWithRegistry(() => <Region />)
     await userEvent.click(region())

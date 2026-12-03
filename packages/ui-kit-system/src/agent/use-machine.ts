@@ -455,6 +455,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       withCause(details, () => callback?.(zagDetails, change))
     } catch (error) {
       if (details.source !== 'agent' || !context) {
+        dispatch({type: 'abandoned', key})
         throw error
       }
       context.registry.fail({id, error})
