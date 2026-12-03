@@ -160,10 +160,14 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
     const current = tree()
     return current === null ? null : findQueryClient(current)
   })
+  const router = createMemo(() => {
+    tree()?.rootFibers()
+    return readRouter()
+  })
   addDevtoolsPanel(ctx, available, {
     id: 'router',
     title: 'Router',
-    found: () => readRouter() !== null,
+    found: () => router() !== null,
     load: loadRouterMount,
   })
   addDevtoolsPanel(ctx, available, {

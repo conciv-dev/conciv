@@ -1,7 +1,10 @@
 import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
 import {screen, within} from '@solidjs/testing-library'
-import {createExtensionTester} from '@internal/frontend-test-utils'
+import userEvent from '@testing-library/user-event'
+import {z} from 'zod'
+import {createFakeEngine} from '@internal/test-utils'
+import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
@@ -54,5 +57,61 @@ describe('the agent finds the tab through the TanStack plugin', () => {
     expect(await engine.session.tool('tanstack_tabs_list').call({})).toMatchObject({
       tabs: [{focused: true, visible: true}],
     })
+  })
+})
+
+describe("the app's own TanStack devtools in the pane", () => {
+  test('no tab lists on a page with neither a router nor a query client and nothing is requested, then the app mounts, both tabs list, still with nothing requested, and they open on its routes and cached queries', async () => {
+    const user = userEvent.setup()
+    const requests = async () =>
+      z.object({requests: z.number()}).parse(await (await fetch('/__conciv-tanstack-devtools-requests')).json())
+        .requests
+    const engine = useFakeEngine(
+      createFakeEngine({plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true})}}}),
+    )
+    await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
+
+    expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
+    expect(await requests()).toBe(0)
+
+    const {createElement} = await import('react')
+    const {createRoot} = await import('react-dom/client')
+    const {QueryClient, QueryClientProvider} = await import('@tanstack/react-query')
+    const {Outlet, RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter} =
+      await import('@tanstack/react-router')
+    const rootRoute = createRootRoute({component: () => createElement(Outlet)})
+    const plantsRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/plants',
+      component: () => createElement('p', null, 'The plant shop'),
+    })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([plantsRoute]),
+      history: createMemoryHistory({initialEntries: ['/plants']}),
+    })
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['plants'], ['Boston fern'])
+    const container = document.createElement('div')
+    document.body.append(container)
+    const app = createRoot(container)
+    app.render(createElement(QueryClientProvider, {client: queryClient}, createElement(RouterProvider, {router})))
+    expect(await screen.findByText('The plant shop')).toBeVisible()
+
+    const routerTab = await screen.findByRole('tab', {name: 'Router'})
+    expect(await screen.findByRole('tab', {name: 'Query'})).toBeVisible()
+    expect(await requests()).toBe(0)
+
+    await user.click(routerTab)
+    const routerPanel = await screen.findByRole('tabpanel', {name: 'Router'})
+    const [route] = await within(routerPanel).findAllByText('/plants')
+    expect(route).toBeVisible()
+
+    await user.click(screen.getByRole('tab', {name: 'Query'}))
+    const queryPanel = await screen.findByRole('tabpanel', {name: 'Query'})
+    expect(await within(queryPanel).findByText('["plants"]')).toBeVisible()
+    expect(await requests()).toBeGreaterThan(0)
+    app.unmount()
+    container.remove()
   })
 })

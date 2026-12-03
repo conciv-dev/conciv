@@ -638,9 +638,17 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('a plugin adds its own page operation', () => {
-    test('the operation reads the page, and a name no plugin registered is refused', async ({createEngine}) => {
-      const engine = await openPage(createEngine, {plugins: [{id: 'basket-reader', plugin: basketReader}]})
+    test("the operation reads the page, a name no plugin registered is refused, and a plugin's reader of the React roots runs again when the app mounts and when it unmounts, and not when it re-renders", async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {
+        plugins: [
+          {id: 'basket-reader', plugin: basketReader},
+          {id: 'roots-reader', plugin: rootsReader},
+        ],
+      })
       expect(await screen.findByText('Basket reader ready')).toBeVisible()
+      expect(await screen.findByText('Roots reader ready')).toBeVisible()
       render(() => (
         <ul id="basket">
           <li>Boston fern</li>
@@ -657,23 +665,10 @@ describe('the page plugin in the widget', () => {
           message: expect.stringContaining('This page does not support the requested page operation'),
         },
       )
-    })
 
-    test("a plugin's reader of the React roots runs again when the app mounts and when it unmounts, and not when it re-renders", async ({
-      createEngine,
-    }) => {
-      const engine = await openPage(createEngine, {plugins: [{id: 'roots-reader', plugin: rootsReader}]})
-      expect(await screen.findByText('Roots reader ready')).toBeVisible()
       const Reads = z.object({runs: z.number(), roots: z.number()})
       const read = async () =>
-        Reads.parse(
-          await engine.rpc.call('experimental.page', 'operate', {
-            sessionId: engine.session.id,
-            input: {},
-            reading: true,
-            name: 'roots.read',
-          }),
-        )
+        Reads.parse(await engine.rpc.call('experimental.page', 'operate', {...basket, name: 'roots.read'}))
       const before = await read()
       expect(before.roots).toBe(0)
       const {createRoot} = await import('react-dom/client')
@@ -683,16 +678,16 @@ describe('the page plugin in the widget', () => {
       document.body.append(container)
       const root = createRoot(container)
 
-      flushSync(() => root.render(createElement('p', null, 'Boston fern')))
-      expect(screen.getByText('Boston fern')).toBeVisible()
+      flushSync(() => root.render(createElement('p', null, 'Monstera')))
+      expect(screen.getByText('Monstera')).toBeVisible()
       expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
 
-      flushSync(() => root.render(createElement('p', null, 'Snake plant')))
-      expect(screen.getByText('Snake plant')).toBeVisible()
+      flushSync(() => root.render(createElement('p', null, 'Fiddle leaf fig')))
+      expect(screen.getByText('Fiddle leaf fig')).toBeVisible()
       expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
 
       root.unmount()
-      expect(screen.queryByText('Snake plant')).not.toBeInTheDocument()
+      expect(screen.queryByText('Fiddle leaf fig')).not.toBeInTheDocument()
       expect(await read()).toEqual({runs: before.runs + 2, roots: 0})
       container.remove()
     })
