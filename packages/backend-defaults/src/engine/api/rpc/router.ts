@@ -47,13 +47,13 @@ import {
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {callTrace} from '../call-trace.js'
+import {callTrace, type CallEnd} from '../call-trace.js'
 import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 
 function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -265,19 +265,25 @@ function hubTraced<Value, Failure, Services>(
       driving: () => deps.code.driving(scope.id),
       runtime: deps.code.runtime,
     })
-    const finish = (text: string, failed: boolean) =>
+    const stop = deps.code.outsideCalls.track(scope.id, trace.callId, trace.running)
+    const stopped = Effect.callback<never>((resume, signal) =>
+      stop.signal.addEventListener('abort', () => resume(Effect.interrupt), {once: true, signal}),
+    )
+    const finish = (text: string, ended: CallEnd) =>
       Effect.promise(() => {
-        void mirror.publish(trace.result(mirrored, text, failed))
+        void mirror.publish(trace.result(mirrored, text, ended))
         return mirror.settle()
       })
+    const ending = (exit: Exit.Exit<Value, Failure>) => {
+      if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
+      if (stop.signal.aborted) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
+      return finish(failureText(Cause.squash(exit.cause)), 'failed')
+    }
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.promise(() => mirror.publish(trace.start(mirrored, name, input))).pipe(
-        Effect.andThen(restore(run)),
-        Effect.onExit((exit) =>
-          Exit.isSuccess(exit)
-            ? finish(cappedText(safeStringify(exit.value)), false)
-            : finish(failureText(Cause.squash(exit.cause)), true),
-        ),
+        Effect.andThen(restore(Effect.raceFirst(run, stopped))),
+        Effect.onExit(ending),
+        Effect.ensuring(Effect.sync(stop.release)),
       ),
     )
   })

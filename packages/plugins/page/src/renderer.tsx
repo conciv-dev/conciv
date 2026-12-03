@@ -106,7 +106,9 @@ export default Plugin.define({
       () => {
         const session = attached()
 
-        return session?.server.connected && session.run.status() === 'running' ? session : undefined
+        const going = session?.run.status() === 'running' || session?.run.outside() === 'running'
+
+        return session?.server.connected && going ? session : undefined
       },
       (session) => {
         const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))

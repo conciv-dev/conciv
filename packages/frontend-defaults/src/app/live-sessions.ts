@@ -23,9 +23,13 @@ import type {SessionRun} from '@conciv/frontend-plugin-api'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'
 
-export function createSessionRun(sessions: Pick<LiveSessions, 'runLive' | 'stop'>, id: string): SessionRun {
+export function createSessionRun(
+  sessions: Pick<LiveSessions, 'runLive' | 'outsideLive' | 'stop'>,
+  id: string,
+): SessionRun {
   return Object.freeze({
     status: () => (sessions.runLive(id) ? 'running' : 'idle'),
+    outside: () => (sessions.outsideLive(id) ? 'running' : 'idle'),
     interrupt() {
       const interrupted = untrack(() => sessions.runLive(id))
 
@@ -41,6 +45,7 @@ export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 export type LiveSessions = {
   activityIn: (sessionId: string | null) => PaneActivity
   runLive: (sessionId: string) => boolean
+  outsideLive: (sessionId: string) => boolean
   asksIn: (sessionId: string | null) => readonly ApprovalAsk[]
   open: (sessionId: Accessor<string>) => Accessor<ChatSession>
   reopen: (sessionId: string) => void
@@ -196,6 +201,11 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   return {
     keepDraft,
     runLive: (sessionId) => readRun(sessionId).live !== null,
+    outsideLive: (sessionId) =>
+      findChat(sessionId)
+        ?.chat()
+        .outsideCalls()
+        .some((call) => call.phase === 'running') ?? false,
     activityIn(sessionId) {
       const entry = findChat(sessionId)
       if (!entry) return 'unmounted'

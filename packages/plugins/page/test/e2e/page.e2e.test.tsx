@@ -179,7 +179,7 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's script clicks and types, shows the agent's mask, which goes once the call has answered", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -196,19 +196,22 @@ describe('the page plugin in the widget', () => {
       ))
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
-      const answer = await engine
+      const answered = engine
         .outside({tab: engine.session.id})
         .execute(
           [
             `await external_page_fill({selector: '#name', value: 'Ada'})`,
+            `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
             `await external_page_click({selector: '#buy'})`,
             `return 'bought'`,
           ].join('\n'),
         )
       const mask = await masked
+      await expect.element(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
+      expect(mask).toBeInTheDocument()
+      const answer = await answered
 
       expect(answer.isError).not.toBe(true)
-      expect(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
       await expect.element(mask).not.toBeInTheDocument()
     })
   })

@@ -79,6 +79,7 @@ import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {QueueStrip} from './queue-strip.js'
+import {OutsideStrip} from './outside-strip.js'
 import {
   createPaneSession,
   SessionComposerBinding,
@@ -689,6 +690,13 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                 </Suspense>
               </Thread.Viewport>
               <Thread.Composer>
+                <Suspense>
+                  <OutsideStrip
+                    calls={chat.outsideCalls()}
+                    messages={chat.messages()}
+                    onStop={(runId) => void chat.stopOutsideCall(runId)}
+                  />
+                </Suspense>
                 <div class={ABOVE_COMPOSER}>
                   <div class={STATUS_TEXTS}>
                     <SessionStatusSlot pane={pluginSession} />
