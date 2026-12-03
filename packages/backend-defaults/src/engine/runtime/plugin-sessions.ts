@@ -13,8 +13,10 @@ import {
 import {Agent, type Bus, type KV, Session} from '@conciv/backend-app-api'
 import type * as Job from '@conciv/backend-app-api/core/job'
 import {causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
+import {RunsListInput} from '@conciv/protocol'
 import {z} from 'zod'
 import type {EvlogError} from 'evlog'
+import {listRuns} from '../../stores.js'
 import {SessionInbox, SessionSynthetic} from '../../backend-defaults.js'
 import * as Model from '@conciv/protocol/schema/model'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
@@ -308,6 +310,10 @@ export function provideSessions(started: () => SessionKeyDeps) {
           Effect.promise(() => started().runtime.forSession(sessionId).run.stop()).pipe(
             Effect.map(({stopped}) => stopped),
           ),
+        runs: {
+          list: (input) =>
+            parseInput(RunsListInput, input).pipe(Effect.flatMap((parsed) => listRuns(started().chat.db, parsed))),
+        },
       })
     }),
   )

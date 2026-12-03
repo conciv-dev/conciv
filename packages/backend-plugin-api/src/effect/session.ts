@@ -16,6 +16,7 @@ import type {
   SessionUpdateInput,
 } from '../promise/session-info.js'
 import type {ModelHooks} from './registration.js'
+import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 
 type SessionId = SessionInfo['id']
 type SessionInput = {readonly sessionId: SessionId}
@@ -110,6 +111,9 @@ export type SessionDomain = {
   }) => Effect.Effect<{readonly interrupted: boolean}, unknown>
   readonly update: (input: SessionUpdateInput) => Effect.Effect<void, unknown>
   readonly wait: (input: SessionInput) => Effect.Effect<void, unknown>
+  readonly runs: {
+    readonly list: (input: RunsListInput) => Effect.Effect<RunsListOutput, unknown>
+  }
   readonly instructions: {
     readonly entry: {
       readonly list: (input: SessionInput) => Effect.Effect<ReadonlyArray<InstructionEntryInfo>, unknown>

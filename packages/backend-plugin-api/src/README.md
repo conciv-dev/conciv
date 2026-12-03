@@ -20,7 +20,10 @@ nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` typ
 when both levels are `off`), refusing input its schema refuses with `engine.BAD_REQUEST`; `tail` gives every newly
 stored event, as `logs.tail` with no filter does; `level` gives the engine and widget levels, the current ones first.
 The engine side is the plugin host's `LogsSource` (`provideLogsSource` in
-`packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`). The entry also exports
+`packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`). `session.runs.list` takes and answers the
+`runs.list` rpc's `@conciv/protocol` types and runs the same select (`listRuns` in `packages/backend-defaults/src/stores.ts`),
+refusing input its schema refuses with `engine.BAD_REQUEST`; it is read-only and has no change stream (a run's changes
+come from the `session.execution.*` events). The entry also exports
 the `Agent`, `Tool`, `Skill`, `Model`, `Location` and `Rpc` namespaces and, by name, every exported type of the
 engine-side files: the domain, editor, hook and handler types (`ToolContext`, `SessionIdle`, `RpcHandlers` ...), the
 request and response types the domains use (`SessionInfo`, `GenerateTextInput` ...), and what an engine host builds a plugin's context from (`Registration`, `Transform`, `Hooks`, `Rule`, `Ruleset`). Tool and
