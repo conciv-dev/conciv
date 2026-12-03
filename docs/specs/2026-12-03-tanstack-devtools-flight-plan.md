@@ -6,11 +6,14 @@
 open on a project, then hide, with a toast to bring them back.
 
 **Architecture:** Core fixes `ctx.layout.state` and the pane's `usePanel().visible()` to follow whether the widget is
-open (no new API). The tanstack plugin ports the spike's flight (`spike/tanstack-devtools-flight`,
-`packages/plugins/tanstack/src/devtools-flight.tsx`), landing on its own tab label element and starting only when
-`ctx.layout.state` says the tab is in the open widget.
+open (no new API); that is Solid host code, so it stays memos. The plugin's flight is a pure machine,
+`devtools-flight-machine.ts` (`transitionFlight(state, event) -> {state, effects}`), plus an Effect driver,
+`devtools-flight.tsx`, as `.github/skills/code-review/SKILL.md` (Effect section) asks: the driver turns DOM and
+Solid signals into events and runs the machine's effects (fly, hide, show, toast, persist). The flight visuals come
+from the spike (`spike/tanstack-devtools-flight`, `packages/plugins/tanstack/src/devtools-flight.tsx`).
 
-**Tech Stack:** Solid, Web Animations API with CSS `offset-path`, zod, vitest browser mode.
+**Tech Stack:** Solid, Effect (`Scope`, `Effect.acquireRelease`, `FiberMap`, `Stream`), Web Animations API with CSS
+`offset-path`, zod, vitest (node unit + browser mode).
 
 **Spec:** `docs/specs/tanstack-devtools-flight.md`
 
@@ -21,8 +24,14 @@ open (no new API). The tanstack plugin ports the spike's flight (`spike/tanstack
 - AGENTS.md code style: functions not classes, no IIFEs, no comments, no `as`/`any`, no raw
   `createSignal`/`createEffect` in new code (use `createMemo`, `createKeyed` from `@conciv/frontend-plugin-api`,
   `@solid-primitives/*`), UnoCSS classes only, no module-level state.
+- Effect rules (`.github/skills/code-review/SKILL.md`, Effect): the observer and each running animation are resources
+  made with `Effect.acquireRelease` in a `Scope` tied to the plugin's Solid owner; running flights live in a
+  `FiberMap` keyed by devtool; no bare forks, no hand-written cleanup lists, no `setTimeout`. Bridge Solid and Effect
+  the way `packages/plugins/recorder/src/solid-runtime.ts` does (`accessorStream`, `runInOwnerScope`); if the tanstack
+  plugin needs the same helpers, copy only what it uses into `src/solid-runtime.ts` (fallow will flag a duplicate;
+  if it does, say so in the report rather than inventing a shared package).
 - AGENTS.md tests: queries by role, label and text; `user-event`; no mocks, no sleeps, no geometry or CSS reads; one
-  `describe` per flow.
+  `describe` per flow; a machine's cases are an `it.each` table.
 - Test budgets: `@conciv/plugin-tanstack` is 7 (all used), `@internal/frontend-defaults` is 123. Each raise carries
   the AGENTS.md account in the final report (new case, existing test checked, why it is not covered).
 - Their button selectors, verbatim: `button[aria-label="Open TanStack Router Devtools"]`,
@@ -37,17 +46,15 @@ open (no new API). The tanstack plugin ports the spike's flight (`spike/tanstack
 
 1. Widget closed with the tab active (the user left Router active, then closed the widget): `layout.state` must say
    `'closed'`, and `layout.toggle`/`hide` must still behave as before (they use the old "is this the active view"
-   check internally). Pinned in Task 1 by a toggle step.
-2. Their button mounts after the widget is already open (lazy devtools): it must still fly. Pinned in Task 3.
-3. Only one of Router or Query exists in the app: only that one flies; no toast for the absent one. Pinned in Task 3
-   (test 1 starts with Router alone and sees only the Router toast).
-4. A project where the user restored the button: a reload does not hide it again. Pinned in Task 3 by re-rendering.
-5. The user closes the widget mid-flight: the button ends hidden, `land` runs once, no flier stays on screen. Not
-   pinned (a test cannot close the widget inside a 1100 ms flight without a sleep); Task 3 Step 3 names the rule and
-   the reviewer checks it by reading and in Task 4.
-
-Not covered by a test: `prefers-reduced-motion` (the test kit has no media emulation; adding one is a new test-utils
-export that needs the maintainer's yes). The code path is one early return; review it by reading.
+   check internally). Pinned in Task 1 by its toggle step.
+2. Their button mounts after the widget is already open (lazy devtools): it must still fly. Pinned in Task 3's table
+   and Task 4's journey.
+3. The user closes the widget mid-flight: the button ends hidden, the toast shows once, no flier stays. Pinned in
+   Task 3's table (`closed` while `flying`); Task 4's driver cancels the animation in its release.
+4. Only one of Router or Query exists in the app: only that one flies; no toast for the absent one. Pinned in Task 4
+   (the journey starts with Router alone and sees only the Router toast).
+5. `prefers-reduced-motion`: no flight; hide and toast at once. Pinned in Task 3's table (`ready` with `reduced:
+   true`).
 
 ---
 
@@ -74,6 +81,8 @@ export that needs the maintainer's yes). The code path is one early return; revi
   - click tab `Ledger`: `findByText('Ledger: visible')`
   - close the widget (its close button): `findByText('Ledger: closed')`
   - reopen: `findByText('Ledger: visible')` (the tab is still active)
+  - the overlay also renders a button `Toggle ledger` calling `ctx.layout.toggle(`${plugin}:ledger`, session)`; click
+    it: `findByText('Ledger: open')` (toggle still closes the active tab, as before)
 - [ ] **Step 2: Run** `pnpm vitest run test/e2e/pane.e2e.test.tsx -t 'where its tab stands'` in
   `packages/frontend-defaults`. Expected: FAIL at `Ledger: closed` or `Ledger: open` (today it says `visible` closed,
   `closed` when not active).
@@ -109,64 +118,115 @@ export that needs the maintainer's yes). The code path is one early return; revi
   each plugin package Step 3's grep found reading `visible()`. Expected: PASS.
 - [ ] **Step 5: Commit** `fix(frontend-defaults): a pane panel is not visible while the widget is closed`.
 
-### Task 3: the flight in the tanstack plugin
+### Task 3: the flight machine
 
 **Files:**
-- Create: `packages/plugins/tanstack/src/devtools-flight.tsx` (from the spike, hacks replaced)
+- Create: `packages/plugins/tanstack/src/devtools-flight-machine.ts`
+- Test: `packages/plugins/tanstack/test/unit/devtools-flight-machine.unit.test.ts`
+- Modify: `packages/plugins/tanstack/package.json` (`testBudget` 7 to N, N from the table's row count plus Task 4's
+  two; give the account)
+
+**Interfaces:**
+- Produces, as `export * as FlightMachine from './devtools-flight-machine.js'` style (see
+  `packages/plugins/design/src/page/live-machine.ts`):
+  - `type Devtool = 'router' | 'query' | 'unified'`
+  - `type Phase = 'absent' | 'waiting' | 'flying' | 'hidden' | 'shown'` (one per devtool)
+  - `type State = {readonly phases: Readonly<Record<Devtool, Phase>>}`
+  - `type Event =`
+    `| {type: 'loaded'; flown: readonly Devtool[]; hidden: readonly Devtool[]}` (the project store arrived)
+    `| {type: 'found'; id: Devtool}` (their button is on the page)
+    `| {type: 'lost'; id: Devtool}` (their button left the page)
+    `| {type: 'ready'; id: Devtool; reduced: boolean}` (our tab is in the open widget)
+    `| {type: 'closed'}` (the widget closed)
+    `| {type: 'landed'; id: Devtool}` (the animation finished or was cancelled)
+    `| {type: 'restore'; id: Devtool}` (the toast action)
+  - `type Action =` (not `Effect`, which would shadow the library)
+    `| {type: 'fly'; id: Devtool}` `| {type: 'cancel'; id: Devtool}` `| {type: 'hide'; id: Devtool}`
+    `| {type: 'show'; id: Devtool}` `| {type: 'toast'; id: Devtool}` `| {type: 'persist'; flown: Devtool[]; hidden:
+    Devtool[]}`
+  - `initial: State` (every devtool `'absent'`), `transitionFlight(state: State, event: Event): {state: State;
+    effects: readonly Action[]}`. Pure: no DOM, no Effect, no Solid.
+
+- [ ] **Step 1: Write the failing test**: one `it.each` table over `[name, events, expectedPhases, expectedEffects]`,
+  each row folding its events from `initial` and asserting the last phases and all effects. Rows:
+  - `found` then `ready` (reduced false): `flying`, effects `[fly]`; then `landed`: `hidden`, effects `[hide, toast,
+    persist{flown:[id], hidden:[id]}]`.
+  - `ready` with reduced true after `found`: straight to `hidden`, effects `[hide, toast, persist]`, no `fly`.
+  - `ready` before `found` (button mounts late, widget already open): nothing until `found`, then `fly`.
+  - `found` with the widget closed (no `ready`): stays `waiting`, no effects.
+  - `closed` while `flying`: effects `[cancel]`; the following `landed` ends `hidden` with one `toast`.
+  - `loaded` with `flown: [id], hidden: [id]` then `found`: `hidden`, effects `[hide]`, no `fly`, no `toast`.
+  - `loaded` with `flown: [id], hidden: []` then `found`: `shown`, no effects.
+  - `restore` from `hidden`: `shown`, effects `[show, persist{hidden: []}]`.
+  - `unified`: same as the first row, one `toast` (the driver flies one logo per tab).
+  - `lost` while `flying`: effects `[cancel]`, then `landed` goes to `absent` with no toast.
+- [ ] **Step 2: Run** `pnpm vitest run test/unit/devtools-flight-machine.unit.test.ts` in `packages/plugins/tanstack`.
+  Expected: FAIL (module not found).
+- [ ] **Step 3: Implement** `transitionFlight` to make every row pass.
+- [ ] **Step 4: Run** it again. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(plugin-tanstack): the devtools flight machine`.
+
+### Task 4: the driver, the tab targets and the journey
+
+**Files:**
+- Create: `packages/plugins/tanstack/src/devtools-flight.tsx` (driver + flier rendering)
 - Modify: `packages/plugins/tanstack/src/devtools-panel.tsx` (tab label hands its element to the flight)
 - Modify: `packages/plugins/tanstack/src/plugin-experimental.tsx` (call `addDevtoolsFlight`)
-- Modify: `packages/plugins/tanstack/package.json` (`@tanstack/react-devtools: catalog:` in devDependencies;
-  `testBudget` 7 to 9)
+- Modify: `packages/plugins/tanstack/package.json` (`@tanstack/react-devtools: catalog:` in devDependencies)
 - Create: `.changeset/tanstack-devtools-flight.md` (`@conciv/plugin-tanstack: patch`, `@conciv/app: patch`)
 - Test: `packages/plugins/tanstack/test/e2e/tanstack.e2e.test.tsx`
 
 **Interfaces:**
-- Consumes: Task 1's `ctx.layout.state`.
+- Consumes: Task 1's `ctx.layout.state`; Task 3's `FlightMachine` (`transitionFlight`, `Event`, `Action`, `Devtool`).
 - Produces:
-  - `type Devtool = 'router' | 'query' | 'unified'`.
-  - `type FlightTargets = {readonly set: (id: 'router' | 'query', element: HTMLElement | undefined) => void;
-    readonly get: (id: 'router' | 'query') => HTMLElement | undefined}`, made by
-    `createFlightTargets(): FlightTargets` in `devtools-flight.tsx` (a Solid store, owned by the plugin's setup).
-  - `addDevtoolsPanels(ctx, tree, targets: FlightTargets)`: each tab label puts `ref={(element) =>
-    targets.set(spec.id, element)}` on a wrapper `<span class="inline-flex gap-1 items-center">` around icon and
-    title, and `onCleanup(() => targets.set(spec.id, undefined))`.
+  - `createFlightTargets(): FlightTargets` in `devtools-flight.tsx`, `type FlightTargets = {readonly set: (id:
+    'router' | 'query', element: HTMLElement | undefined) => void; readonly get: (id: 'router' | 'query') =>
+    HTMLElement | undefined}` (a Solid store owned by the plugin's setup).
+  - `addDevtoolsPanels(ctx, tree, targets: FlightTargets)`: each tab label wraps icon and title in `<span
+    class="inline-flex gap-1 items-center" ref={(element) => targets.set(spec.id, element)}>` with
+    `onCleanup(() => targets.set(spec.id, undefined))`.
   - `addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): void`.
 
 - [ ] **Step 1: Write the failing tests**, in a new `describe('the app's own floating TanStack devtools', ...)`, with
   `renderTestApp` (full shell, `initialEntries: ['/']`, widget closed) and the React app from the existing devtools
-  test plus `<TanStackRouterDevtools router={router} />` and `<ReactQueryDevtools />`:
-  1. Two buttons, Query mounting late: the app first renders only `<TanStackRouterDevtools />`.
+  test:
+  1. Two buttons, Query mounting late: the app first renders only `<TanStackRouterDevtools router={router} />`.
      `getByRole('button', {name: 'Open TanStack Router Devtools'})` is visible and no toast shows. Open the widget:
-     `findByText('TanStack Router devtools moved into conciv')`; the Router button `not.toBeVisible()`. Now
-     `app.render` again with `<ReactQueryDevtools />` added: `findByText('TanStack Query devtools moved into
-     conciv')`; the Query button `not.toBeVisible()`. Click `Show TanStack's button` in the Router toast: the Router
-     button `toBeVisible()`. Unmount and render the shell again, widget open: the Router button stays visible, the
-     Query button stays hidden, and `queryByText(/moved into conciv/)` is null.
-  2. Unified: the same app with `<TanStackDevtools plugins={[{name: 'TanStack Query', render:
-     <ReactQueryDevtoolsPanel />}, {name: 'TanStack Router', render: <TanStackRouterDevtoolsPanel router={router} />}]}
-     />` and no separate buttons. Open the widget: exactly one `TanStack Devtools moved into conciv` toast; its
-     description names `Router and Query tabs`; the `Open TanStack Devtools` button is not visible; `Show TanStack's
-     button` brings it back.
+     `findByText('TanStack Router devtools moved into conciv')`; the Router button `not.toBeVisible()`. `app.render`
+     again with `<ReactQueryDevtools />` added: `findByText('TanStack Query devtools moved into conciv')`; the Query
+     button `not.toBeVisible()`. Click `Show TanStack's button` in the Router toast: the Router button
+     `toBeVisible()`. Unmount and render the shell again, widget open: the Router button stays visible, the Query
+     button stays hidden, and `queryByText(/moved into conciv/)` is null.
+  2. Unified: `<TanStackDevtools plugins={[{name: 'TanStack Query', render: <ReactQueryDevtoolsPanel />}, {name:
+     'TanStack Router', render: <TanStackRouterDevtoolsPanel router={router} />}]} />` and no separate buttons. Open
+     the widget: exactly one `TanStack Devtools moved into conciv` toast naming `Router and Query tabs`; the `Open
+     TanStack Devtools` button is not visible; `Show TanStack's button` brings it back.
 - [ ] **Step 2: Run** `pnpm vitest run test/e2e/tanstack.e2e.test.tsx -t 'floating TanStack devtools'` in
   `packages/plugins/tanstack`. Expected: FAIL (no toast).
-- [ ] **Step 3: Implement** `devtools-flight.tsx` from the spike, with these changes:
-  - Ready to fly: their button found, not in `flown`, and `ctx.layout.state(tabKey, session) !== 'closed'` for the
-    devtool's tab (unified: the Router tab) and `ctx.sessions.attached()`. The landing element is
-    `targets.get(...)`; unified flies one logo to each of `router` and `query`.
-  - Their buttons are found with one `MutationObserver` on `document.body` (`childList: true, subtree: true`) whose
-    callback only re-reads a memo's trigger; created in setup, `disconnect` in `onCleanup`, and disconnected once
-    every devtool is in `flown`. The callback re-runs only the three `querySelector` calls.
-  - Remove `LAUNCHER`, `findTarget`'s tab search, and the replay `Command`.
-  - Keep: the `FlightState` store (`scope: 'project'`), the head `<style data-conciv="tanstack-devtools-hidden">` with
-    `display:none !important`, the flight (`offset-path` quadratic path, 1100 ms, tab bump on finish), the reduced
-    motion early return, the toasts.
-  - If the widget closes mid-flight, the flight's `finished` still resolves or rejects; both paths call `land` once.
+- [ ] **Step 3: Implement the driver** in `devtools-flight.tsx`:
+  - State is a `SubscriptionRef<FlightMachine.State>`; every event goes through one `dispatch(event)` that runs
+    `transitionFlight`, sets the ref, and runs each effect.
+  - Events in: `loaded` from the `ctx.storage.store('devtools-flight', {schema, initial: {flown: [], hidden: []},
+    scope: 'project'})` value; `found`/`lost` from a `Stream` over one `MutationObserver` on `document.body`
+    (`childList: true, subtree: true`) made with `Effect.acquireRelease` (release: `disconnect`), each emission
+    re-reading the three selectors; `ready`/`closed` from `accessorStream` over `ctx.layout.state(tabKey,
+    ctx.sessions.attached())` (unified uses the Router tab), with `reduced` read from `matchMedia('(prefers-reduced-
+    motion: reduce)')`; `restore` from the toast action.
+  - Actions out: `fly` forks into a `FiberMap` keyed by devtool an Effect that renders the flier (the spike's `<img
+    src={LOGO_URL}>` in the `page.overlay` `Slot`), reads both rects, starts the spike's animation (quadratic
+    `offset-path`, 1100 ms, tab bump on finish) as an `Effect.acquireRelease` whose release calls `animation.cancel()`,
+    awaits `animation.finished` with `Effect.promise`, then dispatches `landed`; `cancel` removes that key from the
+    `FiberMap` (the release runs, then `landed`); `hide`/`show` rewrite the one head `<style
+    data-conciv="tanstack-devtools-hidden">` (`display:none !important` on the hidden devtools' selectors, made with
+    `Effect.acquireRelease` so removal restores them); `toast` calls `ctx.toast.show`; `persist` updates the store.
+  - The whole driver runs in one `Scope` tied to the plugin's Solid owner (`runInOwnerScope`-style); closing it ends
+    the observer, the fibers and the style tag.
 - [ ] **Step 4: Run** the tests. Expected: PASS. Then `turbo run test --filter=@conciv/plugin-tanstack`,
   `turbo run typecheck --filter=@conciv/plugin-tanstack`, `pnpm lint`, and
   `pnpm conciv-publish check-changesets --require-coverage --base origin/main`: PASS.
 - [ ] **Step 5: Commit** `feat(plugin-tanstack): TanStack's own devtools buttons fly into the Router and Query tabs`.
 
-### Task 4: end-to-end check in a real browser
+### Task 5: end-to-end check in a real browser
 
 **Files:** none in the repo. The spike's demo host `.scratch/devtools-app` in the spike worktree, pointed at this
 worktree's packages.
