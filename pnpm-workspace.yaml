@@ -127,7 +127,9 @@ catalog:
   '@tanstack/router-plugin': 1.168.48
   '@tanstack/hotkeys': ^0.18.0
   '@tanstack/solid-hotkeys': ^0.17.0
-  '@tanstack/solid-db': '^0.2.28'
+  '@tanstack/db': 1.0.0-rc.1.7
+  '@tanstack/query-db-collection': 1.5.4
+  '@tanstack/solid-db': 1.0.0-rc.1.7
   '@tanstack/solid-pacer': 0.24.0
   '@tanstack/solid-query': '^5.107.1'
   '@tanstack/solid-router': 1.170.43

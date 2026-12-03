@@ -295,8 +295,8 @@ catalogs:
       specifier: 1.168.48
       version: 1.168.48
     '@tanstack/solid-db':
-      specifier: ^0.2.28
-      version: 0.2.28
+      specifier: 1.0.0-rc.1.7
+      version: 1.0.0-rc.1.7
     '@tanstack/solid-hotkeys':
       specifier: ^0.17.0
       version: 0.17.0
@@ -4693,7 +4693,7 @@ importers:
         version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.20))(solid-js@1.9.20)
       '@tanstack/solid-db':
         specifier: 'catalog:'
-        version: 0.2.28(solid-js@1.9.20)(typescript@7.0.2)
+        version: 1.0.0-rc.1.7(solid-js@1.9.20)(typescript@7.0.2)
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.8(@testing-library/dom@10.4.2)
@@ -12672,15 +12672,21 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@tanstack/db-ivm@0.1.18':
-    resolution: {integrity: sha512-+pZJiRKdoKRM5Epq9T7otD9ZJl82pRFauo7LKuJGrarjVKQ7r+QQlPe3kGdN9LEKSnuNGIWjX9OOY4M8kH4eLw==}
+  '@tanstack/db-ivm@1.0.0-rc.1.5':
+    resolution: {integrity: sha512-sbqG4Gveqq9Ivrqapan0CaYAqrplYXVYmqv5bG2lw85/Y8QvUrlUbOFm2Dx7aEHOs6grE5H7G9S+TxPdK5E59A==}
     peerDependencies:
       typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
-  '@tanstack/db@0.6.14':
-    resolution: {integrity: sha512-Kqma/PcWhn2e21iJPM/FMKwdMuJUYII9zkKPUsD42/ceEOYRtimbBSe+xll7EY805xE2HuQ3NGSSU8UiYXpHUw==}
+  '@tanstack/db@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-Su40m34/IhJv+EUZHGbS5Qc9/3HQt559c9CexmvUSKfLzZclTzmmZ2lO4VGMAzp5DyxTZzgpRP2aQKve+FDxiA==}
     peerDependencies:
       typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@tanstack/devtools-bundler-core@0.1.3':
     resolution: {integrity: sha512-F0tlxIyfFqXkZ1mJP1EjtkiSeJA+ztXY2AYOHf7r4goCIEAOp86N9PFJ/yv8vu1TnmxGS6vKsZCS3Kyls9xQQA==}
@@ -12755,9 +12761,9 @@ packages:
     resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
     engines: {node: '>=18'}
 
-  '@tanstack/pacer-lite@0.2.2':
-    resolution: {integrity: sha512-eQ1MyLKCHyXiH7NbdmB80W77OhiMgGBUb+qDx/8WMGbwg5Lf/NlfD0TfNYAqY77i8V3AxoDoYdICrQE5ADw4Yw==}
-    engines: {node: '>=18'}
+  '@tanstack/pacer-lite@0.3.0':
+    resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
+    engines: {node: '>=20'}
 
   '@tanstack/pacer@0.23.1':
     resolution: {integrity: sha512-ROZj19aPPGYebeRPhFZNRlqNaR2e4vkcLbgiXfbi5uJu8WiW/etsYmkcAcoSQRGOwGZbbioWRX7xssewDRVRhw==}
@@ -12948,10 +12954,10 @@ packages:
     resolution: {integrity: sha512-3TSH3rwAQTqQOtTBF8IXMFXmGNJWnjwIm+l87uguyC/of0pSRKcU9GJrozaf0fY9it8dLQvUZJA2MOlfqbW1sA==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/solid-db@0.2.28':
-    resolution: {integrity: sha512-RYwo1MUVVfOZs/ccClYWiEMZR24MBo4vDoFpHGZ7UBhnegp1UJd8rvP/mVKmCHCn6yfeU0UK1TCQUav6Xm52Dw==}
+  '@tanstack/solid-db@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-rCgwt80PF65YFV1F4b607KvNTT11VHlH5ff1fqPj0cBoPwRPRVzoWfFSCR/xLPzvtnpWwgsozOAJwSGqGjThlw==}
     peerDependencies:
-      solid-js: '>=1.9.0'
+      solid-js: ^1.9.0
 
   '@tanstack/solid-form@1.33.5':
     resolution: {integrity: sha512-azYHYzNwop64bedJRKgjCpi5w9cHu7cNz+dAdSXzaqy9M6JO+GlKNQn54VFhCLYJo45sgNjcdrnz4eyTmgzJ/w==}
@@ -20066,9 +20072,6 @@ packages:
     engines: {node: '>=10'}
     peerDependencies:
       solid-js: ^1.7
-
-  sorted-btree@1.8.1:
-    resolution: {integrity: sha512-395+XIP+wqNn3USkFSrNz7G3Ss/MXlZEqesxvzCRFwL14h6e8LukDHdLBePn5pwbm5OQ9vGu8mDyz2lLDIqamQ==}
 
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
@@ -27236,17 +27239,16 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@tanstack/db-ivm@0.1.18(typescript@7.0.2)':
-    dependencies:
-      fractional-indexing: 3.2.0
-      sorted-btree: 1.8.1
+  '@tanstack/db-ivm@1.0.0-rc.1.5(typescript@7.0.2)':
+    optionalDependencies:
       typescript: 7.0.2
 
-  '@tanstack/db@0.6.14(typescript@7.0.2)':
+  '@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@tanstack/db-ivm': 0.1.18(typescript@7.0.2)
-      '@tanstack/pacer-lite': 0.2.2
+      '@tanstack/db-ivm': 1.0.0-rc.1.5(typescript@7.0.2)
+      '@tanstack/pacer-lite': 0.3.0
+    optionalDependencies:
       typescript: 7.0.2
 
   '@tanstack/devtools-bundler-core@0.1.3(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
@@ -27367,7 +27369,7 @@ snapshots:
 
   '@tanstack/pacer-lite@0.1.1': {}
 
-  '@tanstack/pacer-lite@0.2.2': {}
+  '@tanstack/pacer-lite@0.3.0': {}
 
   '@tanstack/pacer@0.23.1':
     dependencies:
@@ -27744,10 +27746,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@tanstack/solid-db@0.2.28(solid-js@1.9.20)(typescript@7.0.2)':
+  '@tanstack/solid-db@1.0.0-rc.1.7(solid-js@1.9.20)(typescript@7.0.2)':
     dependencies:
       '@solid-primitives/map': 0.7.4(solid-js@1.9.20)
-      '@tanstack/db': 0.6.14(typescript@7.0.2)
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
       solid-js: 1.9.20
     transitivePeerDependencies:
       - typescript
@@ -36289,8 +36291,6 @@ snapshots:
   solid-use@0.9.1(solid-js@1.9.20):
     dependencies:
       solid-js: 1.9.20
-
-  sorted-btree@1.8.1: {}
 
   source-map-js@1.2.2: {}
 
