@@ -1,6 +1,25 @@
 import {ORPCError} from '@orpc/server'
 import {notImplemented} from './fake-router.js'
-import type {Call, FakeBundle, FakeEngineOptions, FakePluginCall} from './fake-types.js'
+import type {Call, FakeBundle, FakeEngineOptions, FakePluginCall, FakePluginInfo} from './fake-types.js'
+
+const builtin = (id: string): FakePluginInfo => ({
+  id,
+  source: {type: 'builtin'},
+  features: {server: true},
+  state: {status: 'active'},
+})
+
+const BUILTINS_BEFORE: readonly FakePluginInfo[] = [
+  builtin('conciv.skill'),
+  builtin('conciv.tool.skill'),
+  builtin('conciv.tool.server'),
+]
+
+const BUILTINS_AFTER: readonly FakePluginInfo[] = [
+  builtin('conciv.config.skill'),
+  builtin('conciv.config.agent'),
+  builtin('conciv.page'),
+]
 
 type Publish = (type: string, data: Record<string, unknown>) => void
 
@@ -39,7 +58,10 @@ export function createPlugins(
         if (handler === undefined) return notImplemented(`plugin.invoke ${rpcId}.${method}`, unanswered)
         return handler(input, {emit, signal: call.signal})
       },
-      list: () => ({location, data: state.bundles.map((bundle) => bundle.info)}),
+      list: () => ({
+        location,
+        data: [...BUILTINS_BEFORE, ...state.bundles.map((bundle) => bundle.info), ...BUILTINS_AFTER],
+      }),
       experimental: async ({id}: {id: string}) => {
         const load = find(id)?.experimental ?? noBundle(id)
         return {location, data: await load()}

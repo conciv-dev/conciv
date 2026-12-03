@@ -115,7 +115,7 @@ describe("the app's own floating TanStack devtools", () => {
     )
   }
 
-  const FLIGHT_PLUGINS = [{...pageTestPlugin, server: false}]
+  const FLIGHT_PLUGINS = [pageTestPlugin]
 
   test('the Router button flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, and a new shell flies neither again', async () => {
     const user = userEvent.setup()
