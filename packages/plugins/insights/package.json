@@ -49,12 +49,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@conciv/protocol": "workspace:^",
     "@tanstack/charts": "catalog:",
     "effect": "catalog:",
-    "es-toolkit": "catalog:"
+    "es-toolkit": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/backend-test-utils": "workspace:*",
     "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/unplugin": "workspace:*",
@@ -85,6 +88,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 1
+    "testBudget": 2
   }
 }
