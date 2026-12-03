@@ -60,6 +60,7 @@
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
+    "lucide-solid": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

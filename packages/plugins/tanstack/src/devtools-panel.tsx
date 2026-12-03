@@ -1,5 +1,7 @@
 import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, untrack, type Accessor, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
+import DatabaseIcon from 'lucide-solid/icons/database'
+import RouteIcon from 'lucide-solid/icons/route'
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import type {AnyRouter} from '@tanstack/react-router'
@@ -161,13 +163,24 @@ function renderDevtools(ui: InternalUi, spec: DevtoolsSpec): JSX.Element {
 type DevtoolsSpec = {
   readonly id: keyof DevtoolsAvailable
   readonly title: string
+  readonly icon: (props: {'aria-hidden': 'true'}) => JSX.Element
   readonly missing: string
   readonly found: Accessor<boolean>
   readonly load: () => Promise<Mount | null>
 }
 
 function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, spec: DevtoolsSpec) {
-  const tab: PanelTab = {id: `${spec.id}-devtools`, title: spec.title, pinned: true}
+  const tab: PanelTab = {
+    id: `${spec.id}-devtools`,
+    title: spec.title,
+    pinned: true,
+    label: () => (
+      <>
+        <spec.icon aria-hidden="true" />
+        {spec.title}
+      </>
+    ),
+  }
   const ui = OpaqueUi.toInternal(ctx.ui)
   ctx.add(Panel, {
     id: tab.id,
@@ -195,6 +208,7 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
   addDevtoolsPanel(ctx, available, {
     id: 'router',
     title: 'Router',
+    icon: RouteIcon,
     missing: 'No router on this page.',
     found: () => router() !== null,
     load: loadRouterMount,
@@ -202,6 +216,7 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
   addDevtoolsPanel(ctx, available, {
     id: 'query',
     title: 'Query',
+    icon: DatabaseIcon,
     missing: 'No query client on this page.',
     found: () => queryClient() !== null,
     load: () => loadQueryMount(tree(), () => ctx.appearance.mode()),
