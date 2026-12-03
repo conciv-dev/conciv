@@ -1,7 +1,7 @@
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import type {Range} from './format.js'
 
-export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions' | 'Jobs'
+export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions'
 
 export type EventLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 export const EVENT_LEVELS: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']

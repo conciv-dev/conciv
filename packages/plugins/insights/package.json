@@ -1,7 +1,7 @@
 {
   "name": "@conciv/plugin-insights",
   "version": "0.0.25",
-  "description": "Insights: the logs, runs, sessions and jobs conciv stores, in one tab",
+  "description": "Insights: the logs, runs and sessions conciv stores, in one tab",
   "keywords": [
     "conciv",
     "conciv-plugin",

@@ -2,9 +2,9 @@
 
 ## Overview
 
-Insights: the logs, runs, sessions and jobs conciv stores, in one tab. It is not a default plugin; enable it with
+Insights: the logs, runs and sessions conciv stores, in one tab. It is not a default plugin; enable it with
 `plugins: ['@conciv/plugin-insights']`. The tab reads every core procedure through `makeQueryUtils(ctx.client)` and
-solid-query, and keeps its section and filters in the plugin's own store. Jobs are the current session's.
+solid-query, and keeps its section and filters in the plugin's own store.
 
 ## Invariants
 

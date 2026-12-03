@@ -17,33 +17,14 @@ describe('the Insights tab', () => {
     }),
   }
 
-  test('the user reads the overview of cost, runs and errors over a range, then the stored logs, filters and opens one, then reads the runs with their summary, the sessions and the jobs', async () => {
+  test('the user reads the overview of cost, runs and errors over a range, then the stored logs, filters and opens one, then reads the runs with their summary and the sessions', async () => {
     const user = userEvent.setup()
-    const started = Date.now() - 5_000
     const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
     const inSecond = (offset: number): string => new Date(second + offset).toISOString()
     const engine = useFakeEngine(
       createFakeEngine(
         servePluginBundle(INSIGHTS_BUILD, {
           sessions: [{id: SESSION, title: 'Fix the checkout'}],
-          handlers: {
-            jobs: {
-              list: () => ({
-                data: [
-                  {
-                    kind: 'shell',
-                    id: 'job_install',
-                    sessionID: SESSION,
-                    status: 'completed',
-                    title: 'Install the dependencies',
-                    time: {started, completed: started + 2_000},
-                    shellID: 'shell_install',
-                    command: 'pnpm install --frozen-lockfile',
-                  },
-                ],
-              }),
-            },
-          },
         }),
       ),
     )
@@ -190,12 +171,5 @@ describe('the Insights tab', () => {
     await user.click(within(panel).getByRole('tab', {name: 'Sessions'}))
     const sessions = await within(panel).findByRole('table', {name: 'Sessions'})
     expect(await within(sessions).findByRole('cell', {name: 'Fix the checkout'})).toBeVisible()
-
-    await user.click(within(panel).getByRole('tab', {name: 'Jobs'}))
-    expect(await within(panel).findByText('The jobs of this session')).toBeVisible()
-    const jobs = await within(panel).findByRole('table', {name: 'Jobs'})
-    expect(await within(jobs).findByRole('cell', {name: 'Install the dependencies'})).toBeVisible()
-    expect(within(jobs).getByRole('cell', {name: 'pnpm install --frozen-lockfile'})).toBeVisible()
-    expect(within(jobs).getByRole('cell', {name: 'Completed'})).toBeVisible()
   })
 })

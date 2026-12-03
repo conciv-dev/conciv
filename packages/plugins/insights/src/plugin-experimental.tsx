@@ -26,7 +26,7 @@ const definition: Plugin.Definition = Plugin.define({
       id: 'insights',
       region: 'pane',
       list: () => [tab],
-      render: (props) => <InsightsPanel ui={ui} utils={utils} view={view} sessionId={props.session.id} />,
+      render: () => <InsightsPanel ui={ui} utils={utils} view={view} />,
     })
   },
 })

@@ -1,5 +1,4 @@
 import type {JSX} from 'solid-js'
-import {JobsSection} from './jobs-section.js'
 import {LogsSection} from './logs-section.js'
 import type {SectionProps} from './loaded.js'
 import {OverviewSection} from './overview-section.js'
@@ -7,7 +6,7 @@ import {RunsSection} from './runs-section.js'
 import {SessionsSection} from './sessions-section.js'
 import type {View} from './view-state.js'
 
-export function InsightsPanel(props: SectionProps & {view: View; sessionId: string}): JSX.Element {
+export function InsightsPanel(props: SectionProps & {view: View}): JSX.Element {
   return (
     <div class="px-3 pb-3 flex flex-1 flex-col min-h-0">
       <props.ui.Tabs
@@ -31,11 +30,6 @@ export function InsightsPanel(props: SectionProps & {view: View; sessionId: stri
             content: () => <RunsSection ui={props.ui} utils={props.utils} view={props.view} />,
           },
           {value: 'Sessions', label: 'Sessions', content: () => <SessionsSection ui={props.ui} utils={props.utils} />},
-          {
-            value: 'Jobs',
-            label: 'Jobs',
-            content: () => <JobsSection ui={props.ui} utils={props.utils} sessionId={props.sessionId} />,
-          },
         ]}
       />
     </div>
