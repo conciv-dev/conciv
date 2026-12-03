@@ -16,8 +16,17 @@ function connect(service: EditorService): EditorApi {
     clear() {
       send({type: 'VALUE.SET', value: ''})
     },
+    pending: context.get('pending'),
+    error: context.get('error'),
     submit() {
-      return prop('onSubmit')?.()
+      const result = prop('onSubmit')?.()
+      if (!(result instanceof Promise)) return result
+      send({type: 'SUBMIT.START'})
+      result.then(
+        () => send({type: 'SUBMIT.END'}),
+        (error: unknown) => send({type: 'SUBMIT.END', error}),
+      )
+      return result
     },
     typed(next, event) {
       if (refs.get('writing')) {

@@ -31,6 +31,7 @@ type ComposerInputAdapterProps = {
   onReady?: (handle: ComposerInputHandle) => void
   onSelectionChange?: (offsets: SelectionOffsets) => void
   menuBoundary?: () => Element | undefined
+  onSubmitted?: (draft: string) => void
 }
 
 function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType<typeof useComposerContext>): boolean {
@@ -46,8 +47,8 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   let wrapper: HTMLDivElement | undefined
   const submit = () => {
     if (!canSubmit(composer, context)) return Promise.reject(widgetErrors.SEND_SKIPPED())
-    wrapper?.closest('form')?.requestSubmit()
-    return undefined
+    props.onSubmitted?.(composer.text())
+    return context.submit()
   }
   const cancelOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !(composer.canCancel() || composer.isStopping())) return

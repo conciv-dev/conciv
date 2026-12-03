@@ -17,11 +17,15 @@ interface EditorProps {
   onSubmit?: (() => unknown) | undefined
 }
 
-type EditorEvent = {type: 'VALUE.SET'; value: string} | {type: 'TYPED'; value: string; domEvent?: Event}
+type EditorEvent =
+  | {type: 'VALUE.SET'; value: string}
+  | {type: 'TYPED'; value: string; domEvent?: Event}
+  | {type: 'SUBMIT.START'}
+  | {type: 'SUBMIT.END'; error?: unknown}
 
 interface EditorSchema {
   props: EditorProps
-  context: {value: string}
+  context: {value: string; pending: boolean; error: unknown}
   refs: {writing: boolean}
   state: 'ready'
   event: EditorEvent
@@ -38,6 +42,8 @@ interface EditorApi {
   setValue: (value: string) => void
   clear: () => void
   submit: () => unknown
+  pending: boolean
+  error: unknown
   typed: (value: string, event?: Event) => void
   getRootProps: () => Record<string, string>
 }

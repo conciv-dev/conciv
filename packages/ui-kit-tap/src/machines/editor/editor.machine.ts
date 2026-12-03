@@ -18,14 +18,18 @@ const machine = createMachine<EditorSchema>({
           prop('onValueChange')?.({value})
         },
       })),
+      pending: bindable(() => ({defaultValue: false})),
+      error: bindable<unknown>(() => ({defaultValue: undefined})),
     }
   },
   refs() {
     return {writing: false}
   },
   on: {
-    'VALUE.SET': {actions: ['writeEditor', 'setValue']},
-    TYPED: {actions: ['setValue']},
+    'VALUE.SET': {actions: ['writeEditor', 'setValue', 'clearError']},
+    TYPED: {actions: ['setValue', 'clearError']},
+    'SUBMIT.START': {actions: ['startSubmit']},
+    'SUBMIT.END': {actions: ['endSubmit']},
   },
   states: {
     ready: {},
@@ -43,6 +47,17 @@ const machine = createMachine<EditorSchema>({
       },
       setValue({context, event}) {
         context.set('value', event.value)
+      },
+      clearError({context}) {
+        context.set('error', undefined)
+      },
+      startSubmit({context}) {
+        context.set('pending', true)
+        context.set('error', undefined)
+      },
+      endSubmit({context, event}) {
+        context.set('pending', false)
+        context.set('error', event.error)
       },
     },
   },

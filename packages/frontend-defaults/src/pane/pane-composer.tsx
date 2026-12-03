@@ -174,6 +174,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           onReady={receiveInputHandle}
           onSelectionChange={props.onSelectionChange}
           menuBoundary={props.menuBoundary}
+          onSubmitted={props.onSubmitted}
         />
         <div class="shrink-0">
           <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
