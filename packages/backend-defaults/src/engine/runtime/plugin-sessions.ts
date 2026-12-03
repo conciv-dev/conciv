@@ -12,7 +12,9 @@ import {
 } from '@conciv/types/chat-types'
 import {Agent, type Bus, type KV, Session} from '@conciv/backend-app-api'
 import type * as Job from '@conciv/backend-app-api/core/job'
-import {causeFrom, sessionErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
+import {z} from 'zod'
+import type {EvlogError} from 'evlog'
 import {SessionInbox, SessionSynthetic} from '../../backend-defaults.js'
 import * as Model from '@conciv/protocol/schema/model'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
@@ -39,6 +41,12 @@ type Compaction = Effect.Success<ReturnType<Session.Interface['compact']>>
 
 const DEFAULT_PAGE_SIZE = 30
 const MAX_PAGE_SIZE = 100
+
+export function parseInput<Output>(schema: z.ZodType<Output>, input: unknown): Effect.Effect<Output, EvlogError> {
+  const parsed = schema.safeParse(input)
+  if (parsed.success) return Effect.succeed(parsed.data)
+  return Effect.fail(engineErrors.BAD_REQUEST({message: z.prettifyError(parsed.error)}))
+}
 
 const given = <Value>(value: Value | null | undefined): Value | undefined => value ?? undefined
 

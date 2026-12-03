@@ -6,6 +6,7 @@ import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
 import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
+import type * as LogLevel from './log-level.js'
 
 export type LogRow = typeof logEvents.$inferSelect
 
@@ -33,6 +34,14 @@ export interface Interface {
 }
 
 export const Service = Context.Service<Interface>('@conciv/LogStore')
+
+export function queryStored(store: Interface, levels: LogLevel.Interface, input: LogQuery) {
+  return Effect.gen(function* () {
+    const {engine, widget} = yield* levels.get
+    if (engine === 'off' && widget === 'off') return {level: engine, events: []}
+    return {level: engine, events: [...(yield* store.query(input))]}
+  })
+}
 
 const INDEXED_FIELDS: readonly string[] = [
   'timestamp',

@@ -41,10 +41,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     ),
     query: os.logs.query.handler(
       handlerGen(function* ({input}) {
-        const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-        if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-        const events = yield* LogStore.Service.use((store) => store.query(input))
-        return {level: engine, events: [...events]}
+        return yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, input)
       }),
     ),
     tail: os.logs.tail.handler(

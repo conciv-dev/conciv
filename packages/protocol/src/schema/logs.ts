@@ -58,9 +58,10 @@ export const LogsQueryInput = z.object({
   sessionId: z.string().max(256).optional(),
   limit: z.number().int().min(1).max(2000).default(200),
 })
-export type LogsQueryInput = z.infer<typeof LogsQueryInput>
+export type LogsQueryInput = z.input<typeof LogsQueryInput>
 
 export const LogsQueryOutput = z.object({level: LogLevelSchema, events: z.array(LogEvent)})
+export type LogsQueryOutput = z.infer<typeof LogsQueryOutput>
 
 export const LogsTailInput = z.object({
   level: z.array(EventLevel).max(6).optional(),

@@ -6,15 +6,16 @@ import {TestLLM} from '../utils/engine.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {insightsReader} from '../utils/insights-reader.js'
 
 describe('sessions', () => {
-  test('the list answers the newest session first, a page at a time, and every run is listed with its model and outcome', async ({
+  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the stored errors, newest first", async ({
     createEngine,
     connect,
     fakeTimers,
     expect,
   }) => {
-    const engine = await createEngine()
+    const engine = await createEngine({}, {plugins: [insightsReader]})
     const client = connect(engine)
     const now = Date.now()
     fakeTimers({toFake: ['Date'], now: now + 1_000})
@@ -77,6 +78,36 @@ describe('sessions', () => {
       runs.runs.map((run) => run.runId),
     )
     expect(thirdRun.next).toBeNull()
+
+    vi.setSystemTime(now + 7_000)
+    await client.logs.write({
+      events: [
+        {
+          level: 'error',
+          timestamp: '2026-01-01T00:00:07.000Z',
+          service: 'conciv-widget',
+          fields: {message: 'first failure'},
+        },
+      ],
+    })
+    vi.setSystemTime(now + 8_000)
+    await client.logs.write({
+      events: [
+        {
+          level: 'error',
+          timestamp: '2026-01-01T00:00:08.000Z',
+          service: 'conciv-widget',
+          fields: {message: 'second failure'},
+        },
+      ],
+    })
+    expect(await engine.rpc.call('insights-reader', 'errors', {})).toEqual({
+      level: 'error',
+      events: [
+        expect.objectContaining({level: 'error', source: 'client', message: 'second failure'}),
+        expect.objectContaining({level: 'error', source: 'client', message: 'first failure'}),
+      ],
+    })
   })
 
   test.concurrent('a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused', async ({
