@@ -86,7 +86,7 @@ export const Insights = Rpc.define({
       output: z.object({sessions: z.array(SessionRow), next: z.string().nullable()}),
     },
     watch: {input: z.object({view: View}), output: z.object({key: z.string(), rows: z.array(ResultRow)})},
-    unwatch: {input: z.object({key: z.string().max(4096)}), output: z.object({ok: z.literal(true)})},
+    unwatch: {input: z.object({key: z.string().max(4096)}), output: z.object({watched: z.boolean()})},
   },
   events: {
     results: {schema: z.object({key: z.string(), upserts: z.array(ResultRow), deletes: z.array(z.string())})},

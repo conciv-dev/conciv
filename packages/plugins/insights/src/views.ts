@@ -87,7 +87,11 @@ export const makeViews = Effect.fn('insights.views')(function* (
       return {key, rows: [...rows]}
     })
 
-  const unwatch = (key: string) => Effect.sync(() => watched.delete(key))
+  const unwatch = (key: string) =>
+    Effect.map(Clock.currentTimeMillis, (now) => {
+      sweep(now)
+      return watched.delete(key)
+    })
 
   const refreshOne = (key: string, entry: Watched) =>
     Effect.gen(function* () {

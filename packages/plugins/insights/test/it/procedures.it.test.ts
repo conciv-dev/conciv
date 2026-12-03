@@ -5,7 +5,7 @@ import {sumBy, uniq} from 'es-toolkit'
 import {z} from 'zod'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
-  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, and an unrenewed lease is dropped', async ({
+  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, and an unrenewed lease is dropped while a renewed one is kept', async ({
     createEngine,
     expect,
   }) => {
@@ -144,21 +144,23 @@ describe('the insights engine part answers from the store and keeps watched view
     })
 
     const held = await createEngine({logLevel: 'info'}, {plugins, clock: 'test'})
-    const heldClient = makeRpcClient(held.address.apiBase, {token: held.address.token})
+    const Unwatched = z.object({watched: z.boolean()})
+    const advanceSeconds = (seconds: number) =>
+      Array.from({length: seconds / 2}).reduce<Promise<void>>(
+        (previous) => previous.then(() => held.clock.drain()),
+        Promise.resolve(),
+      )
+    const renewed = Watched.parse(await held.rpc.call('insights', 'watch', {view}))
+    await advanceSeconds(32)
+    expect(Watched.parse(await held.rpc.call('insights', 'watch', {view})).key).toBe(renewed.key)
+    await advanceSeconds(32)
+    expect(Unwatched.parse(await held.rpc.call('insights', 'unwatch', {key: renewed.key}))).toEqual({watched: true})
     const stale = Watched.parse(
       await held.rpc.call('insights', 'watch', {
         view: {kind: 'series', scope: {range: '15m'}, chart: 'errorsByService'},
       }),
     )
-    await Array.from({length: 31}).reduce<Promise<void>>(
-      (previous) => previous.then(() => held.clock.drain()),
-      Promise.resolve(),
-    )
-    const fresh = Watched.parse(await held.rpc.call('insights', 'watch', {view}))
-    expect(fresh.key).not.toBe(stale.key)
-    const heldSeries = Series.parse(await held.rpc.call('insights', 'series', {scope, chart: 'errorsByService'}))
-    const next = await held.event('rpc.insights.results')
-    await heldClient.logs.write({events: [errorEvent(heldSeries.buckets.at(-1) ?? 0, 'checkout', 'after the lease')]})
-    expect(Results.parse((await held.clock.advance(next.arrived)).data).key).toBe(fresh.key)
+    await advanceSeconds(62)
+    expect(Unwatched.parse(await held.rpc.call('insights', 'unwatch', {key: stale.key}))).toEqual({watched: false})
   })
 })
