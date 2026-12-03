@@ -895,7 +895,7 @@ describe('buttons report how they were pressed', () => {
 })
 
 describe('registry listeners', () => {
-  test('a listener stopped mid-change hears nothing, and separate widgets and a nested registry each hear their own changes', async () => {
+  test('a listener stopped mid-change hears nothing, one started mid-change hears that change, and separate widgets and a nested registry each hear their own changes', async () => {
     const shared = createRegistry()
     const secondHeard: ObservedChange[] = []
     const stops: {second?: () => void} = {}
@@ -910,6 +910,18 @@ describe('registry listeners', () => {
     await expect.element(region()).toHaveTextContent('Europe')
     expect(secondHeard).toEqual([])
     stopFirst()
+    const lateHeard: ObservedChange[] = []
+    const late: {stop?: () => void} = {}
+    const stopStarter = shared.listen({
+      listener: () => {
+        late.stop ??= shared.listen({listener: (change) => lateHeard.push(change)})
+      },
+    })
+    await pick('North America')
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(lateHeard[0]).toEqual(expect.objectContaining({key: 'open', value: true}))
+    stopStarter()
+    late.stop?.()
     unmountShared()
 
     const leftWidget = mountWithRegistry(() => <Region label="Left" />)
