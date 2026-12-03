@@ -22,6 +22,7 @@ The engine's `conciv.db`: its own tables, `openDb` and `readModel`.
 - Chat databases from before the plugin port are not imported: migration `20261119205922_drop_legacy_runs` drops the old `runs`, `run_messages` and `image_history` tables with whatever they held.
 - `chat_messages` (migration `20261107095617_chat_messages`) is filled from every `chat_threads.messages_json` array with `json_each`, one row per message at its array index; `20261107095629_drop_chat_threads` then drops `chat_threads`.
 - Migration `20261115104642_plugin_host_tables` creates `event_sequence`, `event`, `kv` and `permission` with `IF NOT EXISTS`, so it runs under the `conciv.lock` lock with every other migration, and a database whose tables a branch build of the plugin host already made keeps them and their rows (that build's own `__plugin_host_migrations` table is left in place and read by nothing).
+- `chat_runs.model` (migration `20261202234005_chat_run_model`) is nullable: the `conciv-run-record` middleware writes the turn adapter's model when it creates the row (an empty model is stored as null) and nothing changes it after; rows from before the migration keep null.
 - `chat_runs.harness_id` (migration `20261105092249_chat_run_harness`) is not null; the migration backfills it from the run's session `harness_kind`, `claude` for a run without a session.
 
 ## Side Effects

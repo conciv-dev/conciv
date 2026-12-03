@@ -40,7 +40,26 @@ type Run = {
   readonly events: ChatEvent[]
   readonly waiting: Set<() => void>
   readonly stopped: AbortController
-  done: boolean
+  readonly harnessId: string
+  readonly model: string | null
+  usage: UsageSnapshot | null
+  ended: Ended | null
+}
+
+type Ended = {
+  readonly status: 'completed' | 'failed' | 'aborted'
+  readonly finishedAt: number
+  readonly error: string | null
+  readonly errorCode: string | null
+}
+
+type RunsQuery = {
+  readonly sessionId?: string | undefined
+  readonly status?: readonly string[] | undefined
+  readonly since?: number | undefined
+  readonly until?: number | undefined
+  readonly limit: number
+  readonly cursor?: string | undefined
 }
 
 type Turn = {readonly run: Run; readonly messageId: string; readonly parts: ChatPart[]}
@@ -60,7 +79,7 @@ type Pending = {
 
 type Phase = RunLifecycle['phase']
 
-export type ChatStore = {
+type ChatStore = {
   readonly sessions: Map<string, SessionMeta>
   readonly history: Map<string, ChatMessage[]>
   readonly touch: () => void
@@ -101,16 +120,68 @@ async function* follow(run: Run, signal: AbortSignal | undefined): AsyncGenerato
       yield event
       continue
     }
-    if (run.done || signal?.aborted === true) return
+    if (run.ended !== null || signal?.aborted === true) return
     await changed(run, signal)
   }
 }
 
 async function runEnded(run: Run): Promise<void> {
-  while (!run.done) await changed(run, undefined)
+  while (run.ended === null) await changed(run, undefined)
 }
 
 async function* noEvents(): AsyncGenerator<ChatEvent> {}
+
+function runStatus(run: Run): Ended['status'] | 'running' {
+  return run.ended?.status ?? 'running'
+}
+
+function newestFirst(left: Run, right: Run): number {
+  if (left.startedAt !== right.startedAt) return right.startedAt - left.startedAt
+  if (left.id === right.id) return 0
+  return left.id < right.id ? 1 : -1
+}
+
+function comesAfterCursor(run: Run, cursor: string | undefined): boolean {
+  if (cursor === undefined) return true
+  const split = cursor.indexOf(':')
+  const startedAt = Number(cursor.slice(0, split))
+  const runId = cursor.slice(split + 1)
+  return run.startedAt < startedAt || (run.startedAt === startedAt && run.id < runId)
+}
+
+function matchesSessionAndStatus(run: Run, query: RunsQuery): boolean {
+  return (
+    (query.sessionId === undefined || run.sessionId === query.sessionId) &&
+    (query.status === undefined || query.status.length === 0 || query.status.includes(runStatus(run)))
+  )
+}
+
+function startsInWindow(run: Run, query: RunsQuery): boolean {
+  return (
+    (query.since === undefined || run.startedAt >= query.since) &&
+    (query.until === undefined || run.startedAt <= query.until)
+  )
+}
+
+function matchesQuery(run: Run, query: RunsQuery): boolean {
+  return matchesSessionAndStatus(run, query) && startsInWindow(run, query) && comesAfterCursor(run, query.cursor)
+}
+
+function toListedRun(run: Run) {
+  return {
+    runId: run.id,
+    sessionId: run.sessionId,
+    harnessId: run.harnessId,
+    model: run.model,
+    status: runStatus(run),
+    startedAt: run.startedAt,
+    finishedAt: run.ended?.finishedAt ?? null,
+    durationMs: run.ended === null ? null : run.ended.finishedAt - run.startedAt,
+    error: run.ended?.error ?? null,
+    errorCode: run.ended?.errorCode ?? null,
+    usage: run.usage,
+  }
+}
 
 function readRate(
   tokensPerSecond: FakeEngineOptions['tokensPerSecond'],
@@ -279,7 +350,13 @@ export function createChat(
     await held.gate.promise
     return next()
   }
-  const finish = (turn: Turn, phase: Phase, last: ChatEvent | undefined, error: string | null): true => {
+  const finish = (
+    turn: Turn,
+    phase: Ended['status'],
+    last: ChatEvent | undefined,
+    error: string | null,
+    errorCode: string | null = null,
+  ): true => {
     const {run, messageId} = turn
     record(run, lifecycle(run, phase, error))
     if (last !== undefined) record(run, last)
@@ -288,7 +365,7 @@ export function createChat(
     saveMessage(run.sessionId, phase === 'aborted' ? {...stamped, metadata: STOPPED_METADATA} : stamped)
     const harnessId = store.sessions.get(run.sessionId)?.harnessKind
     if (harnessId !== undefined) harnesses.set(messageId, harnessId)
-    run.done = true
+    run.ended = {status: phase, finishedAt: Date.now(), error, errorCode}
     wake(run)
     setRunning(run.sessionId, false)
     return true
@@ -356,7 +433,7 @@ export function createChat(
       reply.code === undefined
         ? {type: ChatEventType.RUN_ERROR, message: reply.message}
         : {type: ChatEventType.RUN_ERROR, message: reply.message, code: reply.code}
-    return finish(turn, 'failed', error, reply.message)
+    return finish(turn, 'failed', error, reply.message, reply.code ?? null)
   }
   const callTool = async (turn: Turn, reply: Extract<FakeReply, {kind: 'toolCall'}>): Promise<boolean> => {
     const {run, messageId} = turn
@@ -420,6 +497,7 @@ export function createChat(
     if (reply.kind === 'execute') return execute(turn, reply)
     if (reply.kind === 'usage') {
       store.setUsage(turn.run.sessionId, reply.usage)
+      turn.run.usage = reply.usage
       return false
     }
     return callTool(turn, reply)
@@ -439,6 +517,7 @@ export function createChat(
     }
   }
   const start = (sessionId: string, runId: string, kind: RunKind): Run => {
+    const session = store.sessions.get(sessionId)
     const run: Run = {
       id: runId,
       sessionId,
@@ -447,7 +526,10 @@ export function createChat(
       events: [],
       waiting: new Set(),
       stopped: new AbortController(),
-      done: false,
+      harnessId: session?.harnessKind ?? 'engine',
+      model: session?.model ?? null,
+      usage: null,
+      ended: null,
     }
     runs.set(runId, run)
     void play(run)
@@ -492,16 +574,26 @@ export function createChat(
     return runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'turn'))
   }
   const compact = async (sessionId: string): Promise<{ok: true}> => {
-    const active = [...runs.values()].filter((run) => run.sessionId === sessionId && !run.done)
+    const active = [...runs.values()].filter((run) => run.sessionId === sessionId && run.ended === null)
     active.forEach((run) => run.stopped.abort())
     await Promise.all(active.map(runEnded))
     store.addMarker(sessionId, store.history.get(sessionId)?.at(-1)?.id ?? null)
     await runEnded(start(sessionId, `run_${crypto.randomUUID()}`, 'compact'))
     return {ok: true}
   }
+  const listRuns = (query: RunsQuery) => {
+    const matching = [...runs.values()].filter((run) => matchesQuery(run, query)).toSorted(newestFirst)
+    const page = matching.slice(0, query.limit)
+    const last = page.at(-1)
+    return {
+      runs: page.map(toListedRun),
+      next: matching.length > query.limit && last !== undefined ? `${last.startedAt}:${last.id}` : null,
+    }
+  }
   return {
     synthetic,
     compact,
+    listRuns,
     reply: (replies: readonly FakeReply[]) => replies.forEach((reply) => script.push({reply})),
     gate: (): FakeGate => {
       const gate = Promise.withResolvers<void>()
@@ -534,7 +626,7 @@ export function createChat(
       },
       hydrate: (input: {sessionId: string; limit?: number | undefined; before?: string | undefined}) => {
         const {sessionId} = input
-        const active = [...runs.values()].find((run) => run.sessionId === sessionId && !run.done)
+        const active = [...runs.values()].find((run) => run.sessionId === sessionId && run.ended === null)
         const window = historyWindow(store.history.get(sessionId) ?? [], input)
         return {
           ...window,
