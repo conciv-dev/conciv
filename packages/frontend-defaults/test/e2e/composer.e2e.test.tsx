@@ -660,7 +660,7 @@ describe('the send caps', () => {
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(await screen.findByText(notice)).toBeVisible()
+    await expect.element(page.getByText(notice, {exact: true})).toBeVisible()
     expect(input).toHaveTextContent('Look at these')
     expect(screen.getByRole('button', {name: files.at(0)?.name})).toBeVisible()
     expect(engine.sent()).toHaveLength(0)
@@ -840,7 +840,7 @@ describe('plugin slash commands', () => {
     expect(listed[2]).toHaveAccessibleName('/review')
 
     await user.click(within(commands).getByRole('option', {name: '/summary'}))
-    expect(await screen.findByText('Summary ready')).toBeVisible()
+    await expect.element(page.getByText('Summary ready', {exact: true})).toBeVisible()
 
     await user.type(input, '/rev')
     await user.click(await screen.findByRole('option', {name: '/review'}))
@@ -848,7 +848,7 @@ describe('plugin slash commands', () => {
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')
 
-    expect(await screen.findByText('Reviewing the header')).toBeVisible()
+    await expect.element(page.getByText('Reviewing the header', {exact: true})).toBeVisible()
     await user.type(input, 'Thanks')
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')
