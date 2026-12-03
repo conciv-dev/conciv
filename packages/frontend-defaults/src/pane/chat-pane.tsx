@@ -47,6 +47,7 @@ import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
 import {
+  OutsideCallMetadataSchema,
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
@@ -579,6 +580,11 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         </div>
       )
     }
+    const actingAgent = createMemo(() =>
+      thread.isRunning
+        ? (OutsideCallMetadataSchema.safeParse(activeToolCall(lastTurn())?.metadata).data?.conciv.client ?? undefined)
+        : undefined,
+    )
     const composerPlaceholder = () => (thread.isEmpty ? 'Ask a question…' : 'Add an instruction…')
     const lastMessage = () => lastTurn()?.messages.at(-1)
     const lastMessageId = createMemo(() => lastMessage()?.id)
@@ -689,7 +695,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                   </div>
                   <div class={PILL_GROUP}>
                     <Suspense>
-                      <ConnectedAgents onDisconnected={() => inputHandle()?.focus()} />
+                      <ConnectedAgents acting={actingAgent()} onDisconnected={() => inputHandle()?.focus()} />
                     </Suspense>
                     <SessionComposerPills pane={pluginSession} />
                   </div>
