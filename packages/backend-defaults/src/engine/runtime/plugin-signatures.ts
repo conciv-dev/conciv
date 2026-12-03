@@ -60,7 +60,7 @@ export function callPluginTool(
   sessionId: SessionId,
   name: string,
   input: unknown,
-  call: {id: string; widget: boolean},
+  call: {id: string; widget: boolean; own: boolean},
 ): Effect.Effect<
   Tool.NormalizedResult,
   Tool.Error,
@@ -73,7 +73,7 @@ export function callPluginTool(
         agent,
         messageId: undefined,
         id: Tool.CallId.make(call.id),
-        origin: call.widget ? 'chat' : 'mcp',
+        origin: call.widget || call.own ? 'chat' : 'mcp',
         progress: () => Effect.void,
       }
       return (

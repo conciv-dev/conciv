@@ -40,7 +40,7 @@ const PLUGIN_RPC_CODES: readonly string[] = [
 
 const PluginFailureSchema = z.object({type: z.string(), data: z.unknown().optional()})
 
-function declaredSessionId(): SessionId | null {
+export function declaredSessionId(): SessionId | null {
   const raw = process.env.CONCIV_SESSION_ID?.trim()
   if (!raw) return null
   if (!isSessionId(raw)) {
