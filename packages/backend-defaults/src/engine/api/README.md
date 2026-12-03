@@ -7,6 +7,7 @@ The engine's HTTP surface besides the login: the MCP endpoint that serves the sa
 ## Invariants
 
 - `/api/mcp` and the RPC `code.*` procedures run the same `openCodeSession` (`mcp.ts`), so a block runs, is capped and is mirrored into the session's chat the same way on both. Its result lists the run's capability call ids (`calls`); it knows nothing of page queues: the hub asks the page plugin for those itself, through `plugin.invoke`.
+- `execute_typescript`, `discover_tools` and `wait_jobs` take one input schema each, with an optional `tab` for every caller; a chat call simply does not send it. `list_tabs` (hub origin only) answers the open tabs as `structuredContent.tabs`. Every tool passes `gated`: `discover_tools` and the direct tools ask the outside-agent consent before they run, while `execute_typescript` and `wait_jobs` check only that the hub agent is connected and `execute_typescript` asks the consent inside its job, so a slow Allow hands off at 10 s instead of dying with the request.
 - A present but invalid session header is an HTTP 400.
 - The MCP endpoint answers 403 'forbidden host' when the host is not a loopback name (DNS rebinding protection); auth stays with the engine gate.
 - Every hub-origin call is refused first when the calling agent is disconnected; an outside run (hub origin, no session header) gets every capability that is not a direct plugin tool answering `ai.NO_TAB`.

@@ -69,7 +69,10 @@ import {openDb, type ConcivDb} from '../db/connection.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
-import mcpApp, {type McpVars} from './api/mcp.js'
+import mcpApp, {readTabRows, type McpVars, type TabReads} from './api/mcp.js'
+import {readProject} from './lib/project.js'
+import {rpcSessionMeta} from './api/rpc/sessions.js'
+import * as Tab from '@conciv/backend-app-api/core/tab'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -965,6 +968,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
     tracer,
   })
+  const project = {
+    root: opts.cwd,
+    instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
+  }
+  const tabReads: TabReads = {
+    project: () => readProject(project),
+    sessions: () => pluginHost.runPromise(Tab.Service.use((tabs) => tabs.sessions())),
+    browserTabs: (sessionId) => pluginHost.runPromise(Tab.Service.use((tabs) => tabs.list(sessionId))),
+    meta: (sessionId) => rpcSessionMeta(chatDeps, sessionId),
+  }
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, origin, capabilities) =>
       plane.codeRunner(sessionId, publish, origin, capabilities),
@@ -974,6 +987,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     resolveSession: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     admitOutside,
     hubRefusal: hub.refusal,
+    tabRows: (tab) => readTabRows(tabReads, tab),
     staleness,
     runtime: pluginHost,
     ids: opts.ids,
@@ -995,10 +1009,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const rpcDeps: RpcDeps = {
     ptys,
     code: mcp,
-    project: {
-      root: opts.cwd,
-      instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
-    },
+    project,
     pluginHost,
     eventHeartbeatIntervalMs: opts.eventHeartbeatIntervalMs,
     chat: chatDeps,

@@ -32,6 +32,7 @@ import {isApprovalDenied} from './approval-denied.js'
 import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
+import {WAIT_JOBS_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 import type {SessionId} from '@conciv/types/chat-types'
 import {defineTool} from '@conciv/types/chat-tool-types'
 import {
@@ -39,7 +40,6 @@ import {
   waitedReply,
   WaitJobsInputSchema,
   WAIT_JOBS_DESCRIPTION,
-  WAIT_JOBS_TOOL_NAME,
   type CodeModeJob,
   type CodeModeOutcome,
   type CodeModeWait,

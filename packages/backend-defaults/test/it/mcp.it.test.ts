@@ -1,4 +1,8 @@
 import {describe} from 'vitest'
+import {z} from 'zod'
+import {createMCPClient} from '@tanstack/ai-mcp'
+import {makeRpcClient} from '@conciv/client'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {test} from '../utils/engine-test.js'
 import {aiErrors} from '@conciv/errors'
 
@@ -72,5 +76,84 @@ describe.concurrent('agent tools', () => {
     })
     expect(refused.status).toBe(400)
     expect(await refused.json()).toEqual({message: 'invalid session id (must be ours)'})
+  })
+
+  test('with project access the hub lists the open tabs, a call into one waits until the user allows it, one still waiting after 10 s answers its job id, wait_jobs with that tab reads its result, and the user can still stop one', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'},
+      {clock: 'test'},
+    )
+    const tab = engine.session.id
+    const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
+    const DESK_URL = 'http://localhost:5173/desk'
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    const widgetGone = new AbortController()
+    const open = widget.tabs.open(
+      {
+        sessionId: tab,
+        connectionId: 'widget-1',
+        tab: {id: BROWSER_TAB, url: DESK_URL, title: 'Desk', focused: true, visible: true},
+      },
+      {signal: widgetGone.signal},
+    )
+    await changes.next()
+    const url = `${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`
+    const hub = await createMCPClient({
+      transport: {type: 'http', url, headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'}},
+    })
+    const HandedOffSchema = z.object({
+      content: z.tuple([z.object({text: z.string().transform((text) => JSON.parse(text))})]).rest(z.unknown()),
+    })
+    const echo = (text: string) =>
+      hub.callTool('execute_typescript', {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab})
+    const handedOffJob = (reply: unknown): string =>
+      z
+        .object({result: z.string().transform((text) => /^Script (cm_\S+) is still running/.exec(text)?.[1])})
+        .parse(HandedOffSchema.parse(reply).content[0].text).result ?? ''
+
+    expect(await hub.callTool('list_tabs', {})).toMatchObject({
+      structuredContent: {
+        tabs: [{tab, href: DESK_URL, pageTitle: 'Desk', state: 'visible', browserTabs: [{id: BROWSER_TAB}]}],
+      },
+    })
+    expect(await hub.callTool('list_tabs', {tab: 'ses_not_open'})).toMatchObject({
+      content: [{type: 'text', text: 'the tab is not open on this engine'}],
+      isError: true,
+    })
+
+    const handedOff = await engine.clock.advance(echo('Hello'))
+    const job = handedOffJob(handedOff)
+    expect(job).toMatch(/^cm_/)
+    expect(
+      HandedOffSchema.parse(await engine.clock.advance(hub.callTool('wait_jobs', {jobs: [job], tab}))).content[0].text,
+    ).toEqual({jobs: [{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [job], tab}}}]})
+    await engine.session.approve()
+    expect(await hub.callTool('wait_jobs', {jobs: [job], tab})).toMatchObject({
+      content: [{type: 'text', text: expect.stringMatching(/"status":"completed".*Hello/)}],
+    })
+
+    const stoppedJob = handedOffJob(await engine.clock.advance(echo('Again')))
+    await engine.session.stop()
+    expect(await hub.callTool('wait_jobs', {jobs: [stoppedJob], tab})).toMatchObject({
+      content: [{type: 'text', text: expect.stringContaining(`{"job":"${stoppedJob}","status":"cancelled"`)}],
+    })
+
+    const asked = await engine.event('permission.asked')
+    const early = echo('Early')
+    await asked.arrived
+    await engine.session.stop()
+    expect(await early).toMatchObject({
+      content: [{type: 'text', text: expect.stringContaining('was stopped before it finished')}],
+      isError: true,
+    })
+
+    await hub.close()
+    widgetGone.abort()
+    await expect(open).rejects.toThrow()
   })
 })

@@ -3,6 +3,12 @@ import {ChatContentPartSchema} from '@conciv/types/chat-types'
 
 export const EXECUTE_TOOL_NAME = 'execute_typescript'
 
+export const DISCOVER_TOOL_NAME = 'discover_tools'
+
+export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
+
+export const LIST_TABS_TOOL_NAME = 'list_tabs'
+
 export const ExecuteInputSchema = z.object({
   typescriptCode: z
     .string()

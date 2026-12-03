@@ -4,10 +4,9 @@ import type {SessionId} from '@conciv/types/chat-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {Session} from '@conciv/backend-app-api'
+import {WAIT_JOBS_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
-
-export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
 
 export const WAIT_JOBS_MS = 20_000
 
@@ -25,9 +24,9 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
-export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
-
 export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
+
+export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
 
 export type CodeModeOutcome = {text: string; failed: boolean}
 
@@ -44,15 +43,19 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-export function handedOffReply(id: string) {
-  return {job: id, status: 'running', wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [id]}}}
+function waitJobsCall(job: string, tab: SessionId | undefined) {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job], ...(tab === undefined ? {} : {tab})}}
 }
 
-export function waitedReply(waited: readonly WaitedJob[]) {
+export function handedOffReply(id: string, tab?: SessionId) {
+  return {job: id, status: 'running', wait: waitJobsCall(id, tab)}
+}
+
+export function waitedReply(waited: readonly WaitedJob[], tab?: SessionId) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job.id]}}}
+        ? {job: job.id, status: job.status, wait: waitJobsCall(job.id, tab)}
         : {
             job: job.id,
             status: job.status,

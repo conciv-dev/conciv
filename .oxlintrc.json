@@ -271,6 +271,7 @@
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
         "packages/backend-defaults/test/unit/run-guard.unit.test.ts",
+        "packages/backend-defaults/test/it/mcp.it.test.ts",
         "packages/harness/src/adapters/**",
         "packages/harness/src/local-sandbox.ts",
         "packages/client/src/chat.ts",
