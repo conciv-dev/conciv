@@ -6,13 +6,13 @@ import {pageTestPlugin} from '../../src/test-utils.js'
 import rootsReader from '../fixtures/plugins/roots-reader.js'
 
 describe('the React app commits while the page plugin follows its roots', () => {
-  test('2,000 commits that keep the same roots take no longer with the page plugin on than with it off, within the budget', async ({
+  test('2,000 commits that keep the same roots add at most 0.05ms each with the page plugin on', async ({
     createEngine,
     annotate,
   }) => {
     const warmUpCommits = 500
     const measuredCommits = 2_000
-    const onToOffBudget = 1.25
+    const addedPerCommitBudgetMs = 0.05
     const engine = await createEngine({}, {plugins: ['@conciv/plugin-page']})
     await renderTestApp({engine, plugins: [pageTestPlugin, {id: 'roots-reader', plugin: rootsReader}]})
     expect(await screen.findByText('Roots reader ready')).toBeVisible()
@@ -36,9 +36,12 @@ describe('the React app commits while the page plugin follows its roots', () => 
     cleanup()
     expect(screen.queryByText('Roots reader ready')).not.toBeInTheDocument()
     const off = commits(measuredCommits)
-    await annotate(`${measuredCommits} commits: page plugin on ${on.toFixed(1)}ms, off ${off.toFixed(1)}ms`)
+    const addedPerCommit = (on - off) / measuredCommits
+    await annotate(
+      `${measuredCommits} commits: page plugin on ${on.toFixed(1)}ms, off ${off.toFixed(1)}ms, ${(addedPerCommit * 1000).toFixed(1)}µs added per commit`,
+    )
 
-    expect(on).toBeLessThanOrEqual(off * onToOffBudget)
+    expect(addedPerCommit).toBeLessThanOrEqual(addedPerCommitBudgetMs)
     root.unmount()
     container.remove()
   })
