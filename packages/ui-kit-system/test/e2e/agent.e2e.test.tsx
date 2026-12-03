@@ -437,7 +437,7 @@ describe('an agent edits tags', () => {
 })
 
 describe('an agent searches a combobox', () => {
-  test('the agent types a query that names no item into a closed combobox', async () => {
+  test('the agent types a query that names no item into a closed combobox, and sees and hears the query the person types', async () => {
     const searched = mountWithAgent(() => (
       <Combobox.Root collection={regions}>
         <Combobox.Label>Country</Combobox.Label>
@@ -460,6 +460,12 @@ describe('an agent searches a combobox', () => {
     const typed = await searched.agent.act({steps: [{ref: 'Country', action: 'setQuery', args: ['Unw']}]})
     expect(typed.ok).toBe(true)
     await expect.element(page.getByRole('combobox', {name: 'Country'})).toHaveValue('Unw')
+    await userEvent.clear(page.getByRole('combobox', {name: 'Country'}))
+    await userEvent.type(page.getByRole('combobox', {name: 'Country'}), 'Fra')
+    expect(searched.agent.snapshot()).toEqual([expect.objectContaining({label: 'Country', query: 'Fra'})])
+    expect(searched.heard.filter((change) => change.key === 'query').at(-1)).toEqual(
+      expect.objectContaining({value: 'Fra', source: 'keyboard'}),
+    )
     searched.unmount()
   })
 })
