@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {screen, waitForElementToBeRemoved, within} from '@solidjs/testing-library'
+import {screen, waitFor, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeEngineRpcClient} from '@conciv/client'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
@@ -78,8 +78,11 @@ describe('the Insights tab', () => {
     expect(middle).toHaveAccessibleName('The upload failed')
     expect(oldest).toHaveAccessibleName('The composer opened')
 
+    expect(within(panel).getByText('Widget logs below error are not kept')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
-    await waitForElementToBeRemoved(() => within(panel).queryByText('Widget logs below error are not kept'))
+    await waitFor(() =>
+      expect(within(panel).queryByText('Widget logs below error are not kept')).not.toBeInTheDocument(),
+    )
 
     await user.click(within(panel).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
