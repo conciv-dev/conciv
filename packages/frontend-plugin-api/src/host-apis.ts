@@ -38,6 +38,8 @@ export interface SessionRef {
   readonly server: ServerRef
   readonly pending: boolean
   readonly location: LocationRef | undefined
+  /** @remarks The session's run, the same for every ref of the session: listed, current or attached. Reactive. */
+  readonly run: SessionRun
 }
 
 export interface ComposerFile {
@@ -218,7 +220,6 @@ export interface MountedSession extends SessionRef {
   readonly directory: string
   /** @remarks Not implemented yet. Always undefined in this version. */
   readonly local: boolean | undefined
-  readonly run: SessionRun
 }
 
 export interface SessionRun {

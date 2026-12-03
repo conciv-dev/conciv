@@ -196,7 +196,7 @@ What the browser part's `setup` gets as `ctx`:
 - `add`: adds an entry to a registry, such as `Panel` or `ToolRegistry`. `list` reads a registry.
 - `provide` and `use`: share an in-process contract with another plugin.
 - `layout`: panel tabs, scroll offsets and the settings page.
-- `sessions`: the sessions of open tabs, and the mounted one.
+- `sessions`: the sessions of open tabs (`list()`), the mounted one (`current()`) and the one this page answers for (`attached()`). Each carries `run`, the session's run: `run.status()` is `'running'` or `'idle'`, the same for every ref of a session, and `run.interrupt()` stops it.
 - `screen`: the mounted session's screen and its composer.
 - `storage`: stores for keys known only at run time.
 - `system`: the clipboard, saving files and opening URLs.

@@ -3,6 +3,7 @@ export type SimulatorQueue = {readonly queueId: string; readonly stopped: boolea
 export type SimulatorState = {
   readonly status: 'detached' | 'idle' | 'shown' | 'hiding'
   readonly taskSession: string | null
+  readonly heldSession: string | null
   readonly queues: readonly SimulatorQueue[]
   readonly armed: boolean
 }
@@ -13,10 +14,11 @@ export type SimulatorEvent =
   | {readonly type: 'task.started'; readonly agent: string; readonly session: string | null}
   | {readonly type: 'task.touched'}
   | {readonly type: 'task.ended'}
-  | {readonly type: 'task.settled'; readonly running: boolean}
-  | {readonly type: 'run.ended'; readonly sessionId: string}
+  | {readonly type: 'task.settled'}
+  | {readonly type: 'run.held'; readonly sessionId: string}
+  | {readonly type: 'run.released'; readonly sessionId: string}
   | {readonly type: 'queue.accepted'; readonly queueId: string}
-  | {readonly type: 'queue.finished'; readonly queueId: string; readonly running: boolean}
+  | {readonly type: 'queue.finished'; readonly queueId: string}
   | {readonly type: 'mask.clicked'}
   | {readonly type: 'confirm.expired'}
   | {readonly type: 'hide.done'}
@@ -35,7 +37,13 @@ export type SimulatorEffect =
 
 export type SimulatorTransition = {readonly state: SimulatorState; readonly effects: readonly SimulatorEffect[]}
 
-export const initialSimulatorState: SimulatorState = {status: 'detached', taskSession: null, queues: [], armed: false}
+export const initialSimulatorState: SimulatorState = {
+  status: 'detached',
+  taskSession: null,
+  heldSession: null,
+  queues: [],
+  armed: false,
+}
 
 function stay(state: SimulatorState): SimulatorTransition {
   return {state, effects: []}
@@ -50,9 +58,20 @@ function end(state: SimulatorState): SimulatorTransition {
   }
 }
 
-function settle(state: SimulatorState, busy: boolean): SimulatorTransition {
-  if (busy || state.queues.length > 0) return stay(state)
+function taskHeld(state: SimulatorState): boolean {
+  return state.taskSession !== null && state.heldSession === state.taskSession
+}
+
+function settle(state: SimulatorState): SimulatorTransition {
+  if (taskHeld(state) || state.queues.length > 0) return stay(state)
   return end(state)
+}
+
+function release(state: SimulatorState, sessionId: string): SimulatorTransition {
+  if (state.heldSession !== sessionId) return stay(state)
+  const released = {...state, heldSession: null}
+  if (released.taskSession !== sessionId) return stay(released)
+  return settle(released)
 }
 
 function startTask(state: SimulatorState, agent: string, session: string | null): SimulatorTransition {
@@ -67,11 +86,11 @@ function acceptQueue(state: SimulatorState, queueId: string): SimulatorTransitio
   return stay({...state, queues: [...state.queues, {queueId, stopped: false}]})
 }
 
-function finishQueue(state: SimulatorState, queueId: string, running: boolean): SimulatorTransition {
+function finishQueue(state: SimulatorState, queueId: string): SimulatorTransition {
   if (!state.queues.some((queue) => queue.queueId === queueId)) return stay(state)
   const left = {...state, queues: state.queues.filter((queue) => queue.queueId !== queueId)}
   const release: SimulatorEffect = {type: 'release-queue', queueId}
-  if (left.queues.length > 0 || running) return {state: left, effects: [release]}
+  if (left.queues.length > 0 || taskHeld(left)) return {state: left, effects: [release]}
   const ended = end(left)
   return {state: ended.state, effects: [release, ...ended.effects]}
 }
@@ -90,7 +109,7 @@ function clickMask(state: SimulatorState): SimulatorTransition {
 
 function detach(state: SimulatorState): SimulatorTransition {
   return {
-    state: initialSimulatorState,
+    state: {...initialSimulatorState, heldSession: state.heldSession},
     effects: [
       {type: 'cancel-timeout'},
       {type: 'disarm'},
@@ -113,13 +132,15 @@ export function transitionSimulator(state: SimulatorState, event: SimulatorEvent
     case 'task.ended':
       return end(state)
     case 'task.settled':
-      return settle(state, event.running)
-    case 'run.ended':
-      return settle(state, state.taskSession !== event.sessionId)
+      return settle(state)
+    case 'run.held':
+      return stay({...state, heldSession: event.sessionId})
+    case 'run.released':
+      return release(state, event.sessionId)
     case 'queue.accepted':
       return acceptQueue(state, event.queueId)
     case 'queue.finished':
-      return finishQueue(state, event.queueId, event.running)
+      return finishQueue(state, event.queueId)
     case 'mask.clicked':
       return clickMask(state)
     case 'confirm.expired':

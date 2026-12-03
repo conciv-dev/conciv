@@ -19,8 +19,22 @@ import {becameTrusted} from './engine-login.js'
 import type {Notify} from '../shell/notices.js'
 import type {ConcivTimings} from './platform.js'
 import {widgetErrors} from '@conciv/errors'
+import type {SessionRun} from '@conciv/frontend-plugin-api'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'
+
+export function createSessionRun(sessions: Pick<LiveSessions, 'runLive' | 'stop'>, id: string): SessionRun {
+  return Object.freeze({
+    status: () => (sessions.runLive(id) ? 'running' : 'idle'),
+    interrupt() {
+      const interrupted = untrack(() => sessions.runLive(id))
+
+      if (interrupted) sessions.stop(id)
+
+      return Promise.resolve({interrupted})
+    },
+  })
+}
 
 export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 
