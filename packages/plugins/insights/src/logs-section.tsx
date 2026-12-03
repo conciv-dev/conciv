@@ -40,7 +40,7 @@ function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined 
   return choice
 }
 
-const LOG_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {source: 'md', session: 'lg'}
+const LOG_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {source: 'md', session: 'xl'}
 
 function isEngineCall(row: LogRow): boolean {
   const data = parseData(row.data)
@@ -76,14 +76,14 @@ function logColumns(ui: InternalUi): InternalDataTableColumn<LogRow>[] {
     {
       id: 'time',
       header: 'Time',
-      size: 104,
+      size: 96,
       accessorFn: (row) => row.timestamp,
       cell: (context) => <ui.RelativeTime value={new Date(context.row.original.timestamp)} />,
     },
     {
       id: 'level',
       header: 'Level',
-      size: 88,
+      size: 80,
       accessorFn: (row) => row.level,
       cell: (context) => (
         <span class="inline-flex gap-1.5 items-center">
@@ -93,7 +93,7 @@ function logColumns(ui: InternalUi): InternalDataTableColumn<LogRow>[] {
       ),
     },
     {id: 'source', header: 'Source', size: 80, accessorFn: (row) => sourceLabel(row.source)},
-    {id: 'message', header: 'Message', accessorFn: (row) => row.message ?? row.error ?? ''},
+    {id: 'message', header: 'Message', minSize: 120, accessorFn: (row) => row.message ?? row.error ?? ''},
     {
       id: 'session',
       header: 'Session',
@@ -246,28 +246,26 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           value={logs().range}
           onChange={(range) => props.view.set('logs', 'range', range)}
         />
-        <span class="flex flex-1 flex-wrap gap-2 min-w-0 items-center">
-          <props.ui.TextInput
-            type="search"
-            label="Search logs"
-            placeholder="Search, then Enter"
-            class="flex-1 min-w-24"
-            value={logs().draft}
-            onInput={(draft) => props.view.set('logs', 'draft', draft)}
-            onSubmit={(text) => props.view.set('logs', 'text', text.trim())}
+        <props.ui.TextInput
+          type="search"
+          label="Search logs"
+          placeholder="Search, then Enter"
+          class="flex-1 min-w-40"
+          value={logs().draft}
+          onInput={(draft) => props.view.set('logs', 'draft', draft)}
+          onSubmit={(text) => props.view.set('logs', 'text', text.trim())}
+        />
+        <span class="flex flex-wrap gap-x-3 gap-y-2 items-center">
+          <props.ui.Switch
+            label="Engine calls"
+            checked={logs().engineCalls}
+            onChange={(engineCalls) => props.view.set('logs', 'engineCalls', engineCalls)}
           />
-          <span class="flex shrink-0 gap-3 items-center">
-            <props.ui.Switch
-              label="Engine calls"
-              checked={logs().engineCalls}
-              onChange={(engineCalls) => props.view.set('logs', 'engineCalls', engineCalls)}
-            />
-            <props.ui.Switch
-              label="Live"
-              checked={logs().live}
-              onChange={(live) => props.view.set('logs', 'live', live)}
-            />
-          </span>
+          <props.ui.Switch
+            label="Live"
+            checked={logs().live}
+            onChange={(live) => props.view.set('logs', 'live', live)}
+          />
         </span>
       </div>
       <Loaded ui={props.ui} what="logs" data={events.data} error={events.error} onRetry={() => void events.refetch()}>

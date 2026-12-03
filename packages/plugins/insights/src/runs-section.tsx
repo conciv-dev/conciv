@@ -28,10 +28,10 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
 }
 
 const RUN_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {
-  duration: 'md',
   error: 'md',
-  harness: 'lg',
-  tokens: 'lg',
+  duration: 'xl',
+  harness: '2xl',
+  tokens: '3xl',
 }
 
 function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
@@ -39,14 +39,14 @@ function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
     {
       id: 'started',
       header: 'Started',
-      size: 104,
+      size: 96,
       accessorFn: (run) => run.startedAt,
       cell: (context) => <ui.RelativeTime value={new Date(context.row.original.startedAt)} />,
     },
     {
       id: 'status',
       header: 'Status',
-      size: 112,
+      size: 96,
       accessorFn: (run) => STATUS_LABEL[run.status],
       cell: (context) => (
         <span class="inline-flex gap-1.5 items-center">
@@ -58,34 +58,36 @@ function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
     {
       id: 'model',
       header: 'Model',
+      minSize: 64,
       accessorFn: (run) => run.model ?? '',
       cell: (context) => <span class="font-chat-mono">{context.row.original.model ?? ''}</span>,
     },
     {
       id: 'cost',
       header: 'Cost',
-      size: 88,
+      size: 72,
       accessorFn: (run) => run.usage?.totalCostUsd ?? 0,
       cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
     },
-    {id: 'harness', header: 'Harness', size: 96, accessorFn: (run) => run.harnessId},
+    {id: 'harness', header: 'Harness', size: 88, accessorFn: (run) => run.harnessId},
     {
       id: 'duration',
       header: 'Duration',
-      size: 88,
+      size: 80,
       accessorFn: (run) => run.durationMs ?? 0,
       cell: (context) => <span class="tabular-nums">{formatDuration(context.row.original.durationMs)}</span>,
     },
     {
       id: 'tokens',
       header: 'Tokens',
-      size: 144,
+      size: 136,
       accessorFn: (run) => (run.usage?.inputTokens ?? 0) + (run.usage?.outputTokens ?? 0),
       cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
     },
     {
       id: 'error',
       header: 'Error',
+      minSize: 96,
       accessorFn: (run) => (run.status === 'failed' ? (run.error ?? '') : ''),
       cell: (context) => <span class="text-chat-danger">{String(context.getValue())}</span>,
     },

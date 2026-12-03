@@ -27,15 +27,15 @@ function jobDuration(job: JobRow): number | undefined {
   return job.time.completed === undefined ? undefined : job.time.completed - job.time.started
 }
 
-const JOB_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {command: 'md', kind: 'lg', duration: 'lg'}
+const JOB_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {command: 'md', kind: 'xl', duration: '2xl'}
 
 function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
   return [
-    {id: 'title', header: 'Title', accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
+    {id: 'title', header: 'Title', minSize: 120, accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
     {
       id: 'status',
       header: 'Status',
-      size: 112,
+      size: 96,
       accessorFn: (job) => STATUS[job.status].label,
       cell: (context) => (
         <span class="inline-flex gap-1.5 items-center">
@@ -47,21 +47,22 @@ function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
     {
       id: 'started',
       header: 'Started',
-      size: 104,
+      size: 96,
       accessorFn: (job) => job.time.started,
       cell: (context) => <ui.RelativeTime value={new Date(context.row.original.time.started)} />,
     },
-    {id: 'kind', header: 'Kind', size: 96, accessorFn: (job) => KIND_LABEL[job.kind]},
+    {id: 'kind', header: 'Kind', size: 88, accessorFn: (job) => KIND_LABEL[job.kind]},
     {
       id: 'duration',
       header: 'Duration',
-      size: 88,
+      size: 80,
       accessorFn: (job) => jobDuration(job) ?? 0,
       cell: (context) => <span class="tabular-nums">{formatDuration(jobDuration(context.row.original))}</span>,
     },
     {
       id: 'command',
       header: 'Command',
+      minSize: 120,
       accessorFn: (job) => (job.kind === 'shell' ? job.command : ''),
       cell: (context) => <code class="font-chat-mono">{String(context.getValue())}</code>,
     },
