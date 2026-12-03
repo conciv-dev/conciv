@@ -4,13 +4,16 @@ import {FlightMachine} from '../../src/devtools-flight-machine.js'
 describe('a TanStack devtools button flies into its tab once per project', () => {
   it.each<[string, FlightMachine.Event[], Partial<FlightMachine.State['phases']>, FlightMachine.Action[]]>([
     [
-      'the button is on the page and the tab is in the open widget: it flies',
+      'the button is on the page and the tab is in the open widget: it hides as its logo flies',
       [
         {type: 'found', id: 'router'},
         {type: 'ready', id: 'router', reduced: false},
       ],
       {router: 'flying'},
-      [{type: 'fly', id: 'router'}],
+      [
+        {type: 'hide', id: 'router'},
+        {type: 'fly', id: 'router'},
+      ],
     ],
     [
       'the flight lands: the button hides, the toast shows, the project remembers',
@@ -21,6 +24,7 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'hidden'},
       [
+        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
         {type: 'hide', id: 'router'},
         {type: 'toast', id: 'router'},
@@ -47,7 +51,10 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
         {type: 'found', id: 'query'},
       ],
       {query: 'flying'},
-      [{type: 'fly', id: 'query'}],
+      [
+        {type: 'hide', id: 'query'},
+        {type: 'fly', id: 'query'},
+      ],
     ],
     ['the widget is closed: the button waits', [{type: 'found', id: 'router'}], {router: 'waiting'}, []],
     [
@@ -60,6 +67,7 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'hidden'},
       [
+        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
         {type: 'cancel', id: 'router'},
         {type: 'hide', id: 'router'},
@@ -107,6 +115,7 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {unified: 'hidden'},
       [
+        {type: 'hide', id: 'unified'},
         {type: 'fly', id: 'unified'},
         {type: 'hide', id: 'unified'},
         {type: 'toast', id: 'unified'},
@@ -114,7 +123,7 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
     ],
     [
-      'the button leaves the page mid-flight: the flight stops and nothing is remembered',
+      'the button leaves the page mid-flight: the flight stops, the style lets it go and nothing is remembered',
       [
         {type: 'found', id: 'router'},
         {type: 'ready', id: 'router', reduced: false},
@@ -123,12 +132,14 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'absent'},
       [
+        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
         {type: 'cancel', id: 'router'},
+        {type: 'show', id: 'router'},
       ],
     ],
     [
-      'the stored flags arrive mid-flight: the flight stops',
+      'the stored flags arrive mid-flight: the flight stops and the button shows again',
       [
         {type: 'found', id: 'router'},
         {type: 'ready', id: 'router', reduced: false},
@@ -136,8 +147,10 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'shown'},
       [
+        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
         {type: 'cancel', id: 'router'},
+        {type: 'show', id: 'router'},
       ],
     ],
     [

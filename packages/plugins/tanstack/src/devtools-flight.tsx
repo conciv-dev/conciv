@@ -20,7 +20,7 @@ type Flier = {readonly ref: (element: HTMLImageElement) => void}
 
 type Point = {readonly x: number; readonly y: number}
 
-const DEVTOOLS: readonly Devtool[] = ['router', 'query', 'unified']
+const DEVTOOLS = FlightMachine.DEVTOOLS
 
 const BUTTONS: Record<Devtool, string> = {
   router: 'button[aria-label="Open TanStack Router Devtools"]',
@@ -36,10 +36,7 @@ const TAB_TITLES: Record<Tab, string> = {router: 'Router', query: 'Query'}
 
 const READY_TAB: Record<Devtool, Tab> = {router: 'router', query: 'query', unified: 'router'}
 
-const Stored = z.object({
-  flown: z.array(z.enum(['router', 'query', 'unified'])),
-  hidden: z.array(z.enum(['router', 'query', 'unified'])),
-})
+const Stored = z.object({flown: z.array(z.enum(DEVTOOLS)), hidden: z.array(z.enum(DEVTOOLS))})
 
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(tanstackLogo)}`
 
@@ -121,7 +118,7 @@ function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly Fli
 }
 
 function hideRule(state: FlightMachine.State): string {
-  const hidden = DEVTOOLS.filter((id) => state.phases[id] === 'hidden')
+  const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.phases[id]))
   return hidden.length === 0 ? '' : `${hidden.map((id) => BUTTONS[id]).join(',')}{display:none !important}`
 }
 
@@ -185,10 +182,13 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
       const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
         Effect.gen(function* () {
-          const element = yield* Deferred.await(flier)
+          const mounted = yield* Deferred.await(flier).pipe(Effect.timeoutOption(DURATION))
+          if (Option.isNone(mounted)) return
+          const element = mounted.value
           const target = targets.get(tab)
           const to = target?.getBoundingClientRect()
           if (target === undefined || to === undefined || !hasSize(from) || !hasSize(to)) return
+          if (!hasSize(element.getBoundingClientRect())) return
           const animation = yield* Effect.acquireRelease(
             Effect.sync(() => startFlight(element, from, to)),
             (running) => Effect.sync(() => running.cancel()),
@@ -256,24 +256,35 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
         }
       }
 
+      const performLogged = (action: FlightMachine.Action, next: FlightMachine.State) =>
+        perform(action, next).pipe(
+          Effect.catchCause((cause) => Effect.logError(`tanstack: devtools flight ${action.type} failed`, cause)),
+        )
+
       const dispatch = (event: FlightMachine.Event) =>
         SubscriptionRef.modify(state, (current) => {
           const step = FlightMachine.transitionFlight(current, event)
           return [step, step.state]
         }).pipe(
           Effect.flatMap((step) =>
-            Effect.forEach(step.effects, (action) => perform(action, step.state), {discard: true}),
+            Effect.forEach(step.effects, (action) => performLogged(action, step.state), {discard: true}),
           ),
         )
 
-      const stored = yield* loaded.pipe(
+      const storedEvents = loaded.pipe(
         Stream.filter((value) => value !== undefined),
-        Stream.runHead,
+        Stream.map((value): FlightMachine.Event => ({type: 'loaded', flown: value.flown, hidden: value.hidden})),
       )
-      if (Option.isNone(stored)) return
-      yield* dispatch({type: 'loaded', flown: stored.value.flown, hidden: stored.value.hidden})
+      const first = yield* Stream.runHead(storedEvents)
+      if (Option.isNone(first)) return
+      yield* dispatch(first.value)
       yield* Stream.mergeAll(
-        [buttonEvents(), layout.pipe(Stream.map(readLayoutEvents), Stream.flattenIterable), Stream.fromQueue(inbox)],
+        [
+          storedEvents,
+          buttonEvents(),
+          layout.pipe(Stream.map(readLayoutEvents), Stream.flattenIterable),
+          Stream.fromQueue(inbox),
+        ],
         {concurrency: 'unbounded'},
       ).pipe(Stream.runForEach(dispatch))
     }),

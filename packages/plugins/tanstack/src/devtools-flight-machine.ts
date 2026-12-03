@@ -1,6 +1,8 @@
 export * as FlightMachine from './devtools-flight-machine.js'
 
-export type Devtool = 'router' | 'query' | 'unified'
+export const DEVTOOLS = ['router', 'query', 'unified'] as const
+
+export type Devtool = (typeof DEVTOOLS)[number]
 
 export type Phase = 'absent' | 'waiting' | 'flying' | 'hidden' | 'shown'
 
@@ -29,8 +31,6 @@ export type Action =
   | {readonly type: 'persist'; readonly flown: Devtool[]; readonly hidden: Devtool[]}
 
 type Step = {readonly state: State; readonly effects: readonly Action[]}
-
-const DEVTOOLS: readonly Devtool[] = ['router', 'query', 'unified']
 
 export const initial: State = {phases: {router: 'absent', query: 'absent', unified: 'absent'}, open: {}}
 
@@ -63,7 +63,13 @@ function launch(state: State, id: Devtool): Step {
   const open = state.open[id]
   if (state.phases[id] !== 'waiting' || open === undefined) return idle(state)
   if (open.reduced) return land(state, id)
-  return {state: withPhase(state, id, 'flying'), effects: [{type: 'fly', id}]}
+  return {
+    state: withPhase(state, id, 'flying'),
+    effects: [
+      {type: 'hide', id},
+      {type: 'fly', id},
+    ],
+  }
 }
 
 function land(state: State, id: Devtool): Step {
@@ -73,7 +79,14 @@ function land(state: State, id: Devtool): Step {
 
 function loseDevtool(state: State, id: Devtool): Step {
   const phase = state.phases[id]
-  if (phase === 'flying') return {state: withPhase(state, id, 'absent'), effects: [{type: 'cancel', id}]}
+  if (phase === 'flying')
+    return {
+      state: withPhase(state, id, 'absent'),
+      effects: [
+        {type: 'cancel', id},
+        {type: 'show', id},
+      ],
+    }
   return phase === 'waiting' ? idle(withPhase(state, id, 'absent')) : idle(state)
 }
 
@@ -87,8 +100,12 @@ function loadDevtool(state: State, id: Devtool, stored: Stored): Step {
   const target = readStoredPhase(id, stored)
   if (target === null || target === phase) return idle(state)
   const cancel: Action[] = phase === 'flying' ? [{type: 'cancel', id}] : []
-  const toggle: Action[] = target === 'hidden' ? [{type: 'hide', id}] : phase === 'hidden' ? [{type: 'show', id}] : []
+  const toggle: Action[] = target === 'hidden' ? [{type: 'hide', id}] : isHiding(phase) ? [{type: 'show', id}] : []
   return {state: withPhase(state, id, target), effects: [...cancel, ...toggle]}
+}
+
+export function isHiding(phase: Phase): boolean {
+  return phase === 'flying' || phase === 'hidden'
 }
 
 function readStoredPhase(id: Devtool, stored: Stored): Phase | null {
