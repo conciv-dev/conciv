@@ -1,7 +1,8 @@
 import type {Environment} from '@marcbachmann/cel-js'
 import {Result} from 'effect'
 import type {LogLevel} from '@conciv/types/config-types'
-import {contractError, engineContractErrors} from '@conciv/protocol'
+import {contractError, engineContractErrors, type LogGroup, type LogsQuery} from '@conciv/protocol'
+import {engineErrors} from '@conciv/errors'
 import {
   logsWhereError,
   makeWhereEnvironment,
@@ -45,13 +46,7 @@ type LogEvent = {
   createdAt: string
 }
 
-type Query = {
-  since?: string | undefined
-  until?: string | undefined
-  text?: string | undefined
-  where?: string | undefined
-  limit: number
-}
+type Query = Pick<LogsQuery, 'since' | 'until' | 'text' | 'where'>
 
 type AttributesQuery = {
   since?: string | undefined
@@ -72,11 +67,20 @@ function textField(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
 }
 
+const FUTURE_LEEWAY_MS = 60_000
+
+function storedTimestamp(timestamp: string, now: number): string {
+  const time = Date.parse(timestamp)
+  return Number.isNaN(time) || time > now + FUTURE_LEEWAY_MS
+    ? new Date(now).toISOString()
+    : new Date(time).toISOString()
+}
+
 function storedRow(event: ClientEvent): LogEvent {
   const {message, sessionId, error, ...data} = event.fields
   return {
     id: crypto.randomUUID(),
-    timestamp: event.timestamp,
+    timestamp: storedTimestamp(event.timestamp, Date.now()),
     level: event.level,
     service: event.service,
     environment: 'local',
@@ -114,6 +118,7 @@ function isColumn(row: LogEvent, field: string): field is keyof LogEvent {
 function readField(row: LogEvent, field: string): unknown {
   if (isColumn(row, field)) return row[field]
   const data: unknown = row.data === null ? null : JSON.parse(row.data)
+  if (typeof data === 'object' && data !== null && Object.hasOwn(data, field)) return Reflect.get(data, field)
   return field
     .split('.')
     .reduce<unknown>(
@@ -273,6 +278,155 @@ function attributes(environment: Environment, rows: readonly LogEvent[], query: 
   return {keys: [], values: topCounts(values, query.limit)}
 }
 
+function readSort(row: LogEvent, input: LogsQuery): StoredValue {
+  const by = input.order?.by ?? 'timestamp'
+  return storedValue(readField(row, by.startsWith('measure:') ? 'timestamp' : by))
+}
+
+function storedOrder(left: StoredValue, right: StoredValue): number {
+  if (left === null || right === null) return Number(right === null) - Number(left === null)
+  return sqlOrder(left, right)
+}
+
+function rowOrder(input: LogsQuery): (left: LogEvent, right: LogEvent) => number {
+  const sign = (input.order?.dir ?? 'desc') === 'desc' ? -1 : 1
+  return (left, right) =>
+    sign * (storedOrder(readSort(left, input), readSort(right, input)) || sqlOrder(left.id, right.id))
+}
+
+function pageRows(environment: Environment, rows: readonly LogEvent[], input: LogsQuery) {
+  const order = rowOrder(input)
+  const cursor = input.cursor === undefined ? undefined : rows.find((row) => row.id === input.cursor)
+  if (input.cursor !== undefined && cursor === undefined)
+    throw contractError(
+      engineErrors.BAD_REQUEST({message: 'the logs cursor names no stored row; query again from the first page'}),
+      engineContractErrors('BAD_REQUEST'),
+    )
+  const found = rows
+    .filter(matcher(environment, input))
+    .filter((row) => cursor === undefined || order(row, cursor) > 0)
+    .toSorted(order)
+  const events = found.slice(0, input.limit)
+  const last = events.at(-1)
+  return {events, groups: [], next: found.length > input.limit && last !== undefined ? last.id : null}
+}
+
+type Measure = NonNullable<LogsQuery['measures']>[number]
+
+const BUCKET_MS = {'1m': 60_000, '5m': 300_000, '1h': 3_600_000, '1d': 86_400_000}
+
+const HAVING: Record<NonNullable<LogsQuery['having']>[number]['op'], (order: number) => boolean> = {
+  '=': (order) => order === 0,
+  '!=': (order) => order !== 0,
+  '<': (order) => order < 0,
+  '<=': (order) => order <= 0,
+  '>': (order) => order > 0,
+  '>=': (order) => order >= 0,
+}
+
+function bucketTime(row: LogEvent, input: LogsQuery): string | null {
+  if (input.bucket === undefined) return null
+  const time = Date.parse(row.timestamp)
+  if (Number.isNaN(time)) return null
+  const size = BUCKET_MS[input.bucket]
+  return new Date(Math.floor(time / size) * size).toISOString()
+}
+
+function measured(row: LogEvent, measure: Measure): StoredValue {
+  return measure.field === undefined ? 1 : storedValue(readField(row, measure.field))
+}
+
+function total(numbers: readonly number[]): number {
+  return numbers.reduce((sum, value) => sum + value, 0)
+}
+
+function percentile(rank: number): (values: readonly StoredValue[], numbers: readonly number[]) => number | null {
+  return (values, numbers) => numbers[Math.floor((values.length * rank + 99) / 100) - 1] ?? null
+}
+
+const AGGREGATES: Record<Measure['fn'], (values: readonly StoredValue[], numbers: readonly number[]) => number | null> =
+  {
+    count: (values) => values.length,
+    count_unique: (values) => new Set(values).size,
+    sum: (_, numbers) => (numbers.length === 0 ? null : total(numbers)),
+    avg: (_, numbers) => (numbers.length === 0 ? null : total(numbers) / numbers.length),
+    min: (_, numbers) => numbers.at(0) ?? null,
+    max: (_, numbers) => numbers.at(-1) ?? null,
+    median: percentile(50),
+    p75: percentile(75),
+    p95: percentile(95),
+    p99: percentile(99),
+  }
+
+function aggregate(rows: readonly LogEvent[], measure: Measure): number | null {
+  const values = rows.map((row) => measured(row, measure)).filter((value) => value !== null)
+  const numbers = values.filter((value) => typeof value === 'number').toSorted((left, right) => left - right)
+  return AGGREGATES[measure.fn](values, numbers)
+}
+
+type Folded = {row: LogEvent; keys: StoredValue[]; bucket: string | null; other: boolean}
+
+function topKeys(found: readonly LogEvent[], input: LogsQuery, measures: readonly Measure[]): Set<string> | undefined {
+  const [first] = measures
+  if (input.topN === undefined || first === undefined || (input.groupBy ?? []).length === 0) return undefined
+  const byKeys = Map.groupBy(found, (row) => JSON.stringify(groupKeys(row, input)))
+  const ranked = [...byKeys]
+    .map(([key, rows]) => ({key, value: aggregate(rows, first)}))
+    .toSorted((left, right) => storedOrder(right.value, left.value))
+  return new Set(ranked.slice(0, input.topN).map(({key}) => key))
+}
+
+function groupKeys(row: LogEvent, input: LogsQuery): StoredValue[] {
+  return (input.groupBy ?? []).map((field) => storedValue(readField(row, field)))
+}
+
+function fold(row: LogEvent, input: LogsQuery, top: Set<string> | undefined): Folded {
+  const keys = groupKeys(row, input)
+  const other = top !== undefined && !top.has(JSON.stringify(keys))
+  return {row, keys: other ? keys.map(() => null) : keys, bucket: bucketTime(row, input), other}
+}
+
+function groupOrder(input: LogsQuery): (left: LogGroup, right: LogGroup) => number {
+  const order = input.order
+  if (order === undefined)
+    return (left, right) =>
+      storedOrder(left.bucket, right.bucket) || storedOrder(right.values[0] ?? null, left.values[0] ?? null)
+  const sign = order.dir === 'desc' ? -1 : 1
+  const read = (group: LogGroup): StoredValue => {
+    if (order.by.startsWith('measure:')) return group.values[Number(order.by.slice('measure:'.length))] ?? null
+    return (input.groupBy ?? []).includes(order.by) ? (group.keys[order.by] ?? null) : group.bucket
+  }
+  return (left, right) => sign * storedOrder(read(left), read(right))
+}
+
+function groupRows(environment: Environment, rows: readonly LogEvent[], input: LogsQuery) {
+  const measures = input.measures ?? []
+  const found = rows.filter(matcher(environment, input))
+  const top = topKeys(found, input, measures)
+  const folded = Map.groupBy(
+    found.map((row) => fold(row, input, top)),
+    (entry) => JSON.stringify([entry.keys, entry.bucket, entry.other]),
+  )
+  const groups = [...folded.values()].flatMap((entries): LogGroup[] => {
+    const [first] = entries
+    if (first === undefined) return []
+    const values = measures.map((measure) =>
+      aggregate(
+        entries.map((entry) => entry.row),
+        measure,
+      ),
+    )
+    const passes = (input.having ?? []).every((condition) => {
+      const value = values[condition.measure] ?? null
+      return value !== null && HAVING[condition.op](value - condition.value)
+    })
+    if (!passes) return []
+    const keys = Object.fromEntries((input.groupBy ?? []).map((field, index) => [field, first.keys[index] ?? null]))
+    return [{keys, bucket: first.bucket, values, other: first.other}]
+  })
+  return {events: [], groups: groups.toSorted(groupOrder(input)).slice(0, input.limit), next: null}
+}
+
 function tailMatches(row: LogEvent, query: TailQuery): boolean {
   return (
     (query.level === undefined || query.level.length === 0 || query.level.some((level) => level === row.level)) &&
@@ -310,14 +464,9 @@ export function createLogs() {
       stored.forEach((row) => inserted.push(row))
       return {ok: true as const}
     },
-    query: (input: Query) => ({
+    query: (input: LogsQuery) => ({
       level: levels.engine,
-      events: rows
-        .filter(matcher(environment, input))
-        .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
-        .slice(0, input.limit),
-      groups: [],
-      next: null,
+      ...((input.measures?.length ?? 0) > 0 ? groupRows(environment, rows, input) : pageRows(environment, rows, input)),
     }),
     attributes: (input: AttributesQuery) => attributes(environment, rows, input),
     tail: async function* (input: TailQuery, call: Call) {

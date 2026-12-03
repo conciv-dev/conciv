@@ -1,9 +1,10 @@
 import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
+import type {LogsQueryInput} from '@conciv/protocol'
 import {test} from '../utils/engine-test.js'
 
 describe('reading the stored logs', () => {
-  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having and top N in SQLite, and suggest the keys and top values to filter on', async ({
+  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having, top N and a limit in SQLite, suggest the keys and top values to filter on, a dotted key included, store a future timestamp as the write time, and page a long text sort with cursors that stay reusable', async ({
     createEngine,
   }) => {
     const service = 'logs-query-journey'
@@ -180,5 +181,94 @@ describe('reading the stored logs', () => {
       {value: 500, count: 1},
       {value: 503, count: 1},
     ])
+
+    await expect(rpc.logs.query({where: `${ours} && has(data.foo, data.bar)`})).rejects.toMatchObject({
+      code: 'LOGS_WHERE',
+      data: {fix: 'write it as has(data.name)'},
+    })
+    await expect(rpc.logs.query({where: ours, measures: [{fn: 'sum'}]})).rejects.toMatchObject({code: 'BAD_REQUEST'})
+
+    const other = 'logs-query-journey-long'
+    const theirs = `service == "${other}"`
+    const long = (letter: string) => letter.repeat(600)
+    const beforeWrite = new Date().toISOString()
+    await rpc.logs.write({
+      events: [
+        ...['c', 'a', 'b', 'a', 'c', 'b', 'a'].map((letter, index) => ({
+          level: 'info' as const,
+          timestamp: stamp(index),
+          service: other,
+          fields: {message: long(letter), requestId: `r${index % 2}`},
+        })),
+        {
+          level: 'info' as const,
+          timestamp: '2099-01-01T00:00:00.000Z',
+          service: other,
+          fields: {message: 'from the future', 'http.method': 'GET'},
+        },
+      ],
+    })
+    const afterWrite = new Date().toISOString()
+
+    const [future] = (await rpc.logs.query({where: `${theirs} && message == "from the future"`})).events
+    const futureTime = future?.timestamp ?? ''
+    expect(futureTime >= beforeWrite && futureTime <= afterWrite).toBe(true)
+
+    expect((await rpc.logs.attributes({where: theirs, limit: 50})).keys).toEqual(
+      expect.arrayContaining([{key: 'http.method', count: 1}]),
+    )
+    expect(await rpc.logs.attributes({where: theirs, key: 'http.method'})).toEqual({
+      keys: [],
+      values: [{value: 'GET', count: 1}],
+    })
+
+    const longOnly = `${theirs} && message != "from the future"`
+    const byMessage: LogsQueryInput = {where: longOnly, order: {by: 'message', dir: 'asc'}, limit: 2}
+    const page1 = await rpc.logs.query(byMessage)
+    const page2 = await rpc.logs.query({...byMessage, cursor: page1.next ?? undefined})
+    const page3 = await rpc.logs.query({...byMessage, cursor: page2.next ?? undefined})
+    const page4 = await rpc.logs.query({...byMessage, cursor: page3.next ?? undefined})
+    expect(page4.next).toBeNull()
+    const paged = [page1, page2, page3, page4].flatMap((page) => page.events)
+    expect(new Set(paged.map((event) => event.id)).size).toBe(7)
+    expect(paged.map((event) => event.message?.[0])).toEqual(['a', 'a', 'a', 'b', 'b', 'c', 'c'])
+
+    const now = Date.now()
+    const minutesAgo = (minutes: number, seconds = 0) => new Date(now - minutes * 60_000 - seconds * 1000).toISOString()
+    await rpc.logs.write({
+      events: [
+        ...[0, 1, 2].map((seconds) => ({
+          level: 'error' as const,
+          timestamp: minutesAgo(20, seconds),
+          service: 'checkout',
+          fields: {message: `checkout failed ${seconds}`},
+        })),
+        {level: 'info' as const, timestamp: minutesAgo(10), service: 'checkout', fields: {message: 'checkout passed'}},
+      ],
+    })
+    const checkout: LogsQueryInput = {
+      since: minutesAgo(30),
+      until: new Date(now).toISOString(),
+      where: 'service == "checkout"',
+      order: {by: 'timestamp', dir: 'desc'},
+      limit: 2,
+    }
+    const newer = await rpc.logs.query(checkout)
+    const older = await rpc.logs.query({...checkout, cursor: newer.next ?? undefined})
+    expect(older.next).toBeNull()
+    expect([...newer.events, ...older.events].map((event) => event.message)).toEqual([
+      'checkout passed',
+      'checkout failed 0',
+      'checkout failed 1',
+      'checkout failed 2',
+    ])
+
+    const oneGroup = await rpc.logs.query({
+      where: longOnly,
+      groupBy: ['requestId'],
+      measures: [{fn: 'count'}],
+      limit: 1,
+    })
+    expect(oneGroup.groups).toEqual([{keys: {requestId: 'r0'}, bucket: null, values: [4], other: false}])
   })
 })

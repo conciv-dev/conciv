@@ -61,10 +61,15 @@ export const LogField = z
 
 export const LogWhere = z.string().max(4096)
 
-export const LogMeasure = z.object({
-  fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p75', 'p95', 'p99']),
-  field: LogField.optional(),
-})
+export const LogMeasure = z
+  .object({
+    fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p75', 'p95', 'p99']),
+    field: LogField.optional(),
+  })
+  .refine((measure) => measure.fn === 'count' || measure.field !== undefined, {
+    message: 'only a count measure may leave out field; name the field to measure',
+    path: ['field'],
+  })
 
 export const LogHaving = z.object({
   measure: z.number().int().min(0).max(5),

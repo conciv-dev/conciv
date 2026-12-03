@@ -179,8 +179,9 @@ function methodCall(node: Node, method: string, receiver: Node, args: readonly N
 
 function functionCall(node: Node, name: string, args: readonly Node[]): Checked<WhereCondition> {
   if (name !== 'has') return refuse(node, `${name}() cannot run in the log store`)
-  const [argument] = args
-  if (argument === undefined) return refuse(node, 'has() takes one field', 'write it as has(data.name)')
+  const [argument, ...extra] = args
+  if (argument === undefined || extra.length > 0)
+    return refuse(node, 'has() takes one field', 'write it as has(data.name)')
   return Result.map(readPath(argument), (path): WhereCondition => ({kind: 'has', path}))
 }
 

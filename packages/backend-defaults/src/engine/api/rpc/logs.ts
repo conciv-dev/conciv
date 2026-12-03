@@ -1,6 +1,6 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
-import {Context, Effect, Stream} from 'effect'
+import {Clock, Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
 import type {contract} from '@conciv/protocol'
 import * as LogLevel from '../../../util/observability/log-level.js'
@@ -71,9 +71,11 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   }
 }
 
-function eventTimestamp(timestamp: string): Record<string, string> {
+const FUTURE_LEEWAY_MS = 60_000
+
+function eventTimestamp(timestamp: string, now: number): Record<string, string> {
   const time = Date.parse(timestamp)
-  return Number.isNaN(time) ? {} : {timestamp: new Date(time).toISOString()}
+  return Number.isNaN(time) || time > now + FUTURE_LEEWAY_MS ? {} : {timestamp: new Date(time).toISOString()}
 }
 
 function writeClientEvent(event: {
@@ -83,8 +85,15 @@ function writeClientEvent(event: {
   readonly fields: Readonly<Record<string, unknown>>
 }) {
   const {message, ...fields} = event.fields
-  return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
-    Effect.annotateLogs({...fields, source: 'client', service: event.service, ...eventTimestamp(event.timestamp)}),
-    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
+  return Effect.flatMap(Clock.currentTimeMillis, (now) =>
+    logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
+      Effect.annotateLogs({
+        ...fields,
+        source: 'client',
+        service: event.service,
+        ...eventTimestamp(event.timestamp, now),
+      }),
+      Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
+    ),
   )
 }

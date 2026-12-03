@@ -44,7 +44,11 @@ export function columnSql(column: string): SQL | undefined {
 }
 
 function fieldSql(field: string): SQL {
-  return columnSql(field) ?? sql`json_extract(${logEvents.data}, ${`$.${field}`})`
+  const column = columnSql(field)
+  if (column !== undefined) return column
+  const path = sql`json_extract(${logEvents.data}, ${`$.${field}`})`
+  if (!field.includes('.')) return path
+  return sql`coalesce(json_extract(${logEvents.data}, ${`$."${field}"`}), ${path})`
 }
 
 type Window = Pick<LogsQuery, 'since' | 'until' | 'text'>
@@ -67,21 +71,7 @@ function whereSql(input: Window, where: SQL | undefined): SQL | undefined {
   )
 }
 
-const CursorSchema = z.object({value: z.union([z.string(), z.number(), z.null()]), id: z.string()})
-
-export type Cursor = z.infer<typeof CursorSchema>
-
-export function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(JSON.stringify(cursor)).toString('base64url')
-}
-
-export function decodeCursor(text: string): Cursor | undefined {
-  try {
-    return CursorSchema.safeParse(JSON.parse(Buffer.from(text, 'base64url').toString('utf8'))).data
-  } catch {
-    return undefined
-  }
-}
+export type Cursor = {readonly value: string | number | null; readonly id: string}
 
 function afterCursor(expression: SQL, direction: SortDirection, cursor: Cursor): SQL | undefined {
   const {value, id} = cursor
@@ -94,9 +84,13 @@ function afterCursor(expression: SQL, direction: SortDirection, cursor: Cursor):
 
 export type RawQuery = {where: SQL | undefined; sort: SQL; direction: SortDirection}
 
-export function rawQuery(input: LogsQuery, where: SQL | undefined, cursor: Cursor | undefined): RawQuery {
+export function sortSql(input: LogsQuery): SQL {
   const by = input.order?.by ?? 'timestamp'
-  const sort = fieldSql(by.startsWith('measure:') ? 'timestamp' : by)
+  return fieldSql(by.startsWith('measure:') ? 'timestamp' : by)
+}
+
+export function rawQuery(input: LogsQuery, where: SQL | undefined, cursor: Cursor | undefined): RawQuery {
+  const sort = sortSql(input)
   const direction = input.order?.dir ?? 'desc'
   const after = cursor === undefined ? undefined : afterCursor(sort, direction, cursor)
   return {where: and(whereSql(input, where), after), sort, direction}
@@ -218,13 +212,13 @@ export function groupedSql(input: LogsQuery, where: SQL | undefined): SQL {
   const having = havingSql(input, measures)
   if (input.topN === undefined || groupKeys.length === 0) {
     const grouped = aggregatedSql(sql`base`, [...groupKeys, sql`b`], measures, having)
-    return sql`with ${base} select * from (${grouped}) ${order}`
+    return sql`with ${base} select * from (${grouped}) ${order} limit ${input.limit}`
   }
   const firstMeasure = measures.slice(0, 1)
   const ranking = aggregatedSql(sql`base`, groupKeys, firstMeasure, sql``)
   const top = sql`top as (select ${sql.join(groupKeys, sql`, `)} from (${ranking}) order by m0 desc limit ${input.topN})`
   const grouped = aggregatedSql(foldedSql(groupKeys, measures), [...groupKeys, sql`b`, sql`other`], measures, having)
-  return sql`with ${base}, ${top} select * from (${grouped}) ${order}`
+  return sql`with ${base}, ${top} select * from (${grouped}) ${order} limit ${input.limit}`
 }
 
 const GroupRowSchema = z.record(z.string(), z.unknown())
