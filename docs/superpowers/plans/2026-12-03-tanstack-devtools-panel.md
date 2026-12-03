@@ -137,12 +137,12 @@ Read AGENTS.md "Testing" in full first. Write the tests; do not run them (the or
   `createEngine` engine has no bundler bridge, so its answer is false. Order inside the file (R3-B3): the "page with
   neither" case and the "0 requests" check come first, before any router is constructed, because
   `window.__TSR_ROUTER__` is never cleared once set.
-  - The plugin starts first; then a real React app mounts with a real `createRouter` and a real `QueryClient`
-    (`import()` `react-dom/client` after the plugin starts).
-  - Before any tab opens, the request count is 0 (first, in the file).
+  - First: a page with neither lists neither tab, and the request count is 0.
+  - Then the plugin starts first and a real React app mounts with a real `createRouter` and a real `QueryClient`
+    (`import()` `react-dom/client` after the plugin starts); before any tab opens the request count is still 0.
   - Both tabs list, open, and show the app's routes and cached queries (this also proves the query module resolves
     through Vite's conditions, R2-7).
-  - A page with neither lists neither tab.
+  - Add `@internal/test-utils` to the tanstack package's `devDependencies` (`createFakeEngine`), as test-runner does.
 - The rpc answer: an `it` case with `createEngine`, folded into `test/it/tools.it.test.ts` if it fits. It has no
   bundler bridge, so it asserts `{router: false, query: false}` (R3-B2).
 - Test budget: tanstack is 6 of 6, page 28 of 32. Follow AGENTS.md's four-step account before raising either.
