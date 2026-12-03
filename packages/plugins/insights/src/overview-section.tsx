@@ -30,6 +30,7 @@ const SHOWN_SERVICES = 8
 const SERVICE_ROW = 24
 const NAME_MAX = 16
 const CHART_HEIGHT = 160
+const MOTION = {duration: 350, easing: 'ease-out'} as const
 
 const STATUS_GROUPS: readonly StatusGroup[] = ['Completed', 'Failed', 'Other']
 const GROUP_PAINT: Record<StatusGroup, string> = {
@@ -163,7 +164,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
     const buckets = props.buckets
     return defineChart(
       ({width}) => ({
-        marks: [barY(buckets, {x: 'start', y: 'value', fill: 'var(--chat-accent)'})],
+        marks: [barY(buckets, {x: 'start', y: 'value', key: 'start', fill: 'var(--chat-accent)'})],
         scales: {
           x: {
             scale: () => scaleBand<number>().padding(0.2),
@@ -176,7 +177,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
         },
         theme: THEME,
       }),
-      {focus: 'nearest-x', tooltip: {use: tooltip}},
+      {focus: 'nearest-x', tooltip: {use: tooltip}, svgAnimation: MOTION},
     )
   })
   return (
@@ -214,7 +215,15 @@ function RunsChart(props: {
     const starts = rows.filter((row) => row.group === 'Completed').map((row) => ({start: row.start, value: 0}))
     return defineChart(
       ({width}) => ({
-        marks: [barY(rows, {x: 'start', y: 'count', color: 'group', layout: stack({order: STATUS_GROUPS})})],
+        marks: [
+          barY(rows, {
+            x: 'start',
+            y: 'count',
+            color: 'group',
+            key: (row) => `${row.group}:${row.start}`,
+            layout: stack({order: STATUS_GROUPS}),
+          }),
+        ],
         scales: {
           x: {
             scale: () => scaleBand<number>().padding(0.2),
@@ -239,7 +248,7 @@ function RunsChart(props: {
         },
         theme: THEME,
       }),
-      {focus: 'group-x', tooltip: {use: tooltip}},
+      {focus: 'group-x', tooltip: {use: tooltip}, svgAnimation: MOTION},
     )
   })
   return (
@@ -286,11 +295,12 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
     return defineChart(
       ({width}) => ({
         marks: [
-          barX(services, {x: 'count', y: 'service', fill: 'var(--chat-danger)'}),
+          barX(services, {x: 'count', y: 'service', key: 'service', fill: 'var(--chat-danger)'}),
           decorative(
             text(services, {
               x: 'count',
               y: 'service',
+              key: 'service',
               text: (entry) => formatCount(entry.count),
               anchor: 'start',
               dx: 4,
@@ -308,7 +318,7 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
         },
         theme: THEME,
       }),
-      {focus: 'nearest-y', tooltip: {use: tooltip}},
+      {focus: 'nearest-y', tooltip: {use: tooltip}, svgAnimation: MOTION},
     )
   })
   return (
