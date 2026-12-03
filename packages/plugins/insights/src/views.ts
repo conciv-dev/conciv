@@ -1,7 +1,7 @@
 import {Clock, Effect, Queue} from 'effect'
 import {isEqual, keyBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import {currentScope, fillRows, readOverview, readSeries, seriesEntries} from './procedures.js'
+import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
 import type {ResultRow, SeriesRow, View} from './rpc.js'
 import {openScope} from './scope.js'
 
@@ -47,8 +47,10 @@ function computeSeries(
   })
 }
 
-function compute(ctx: Context, view: View, previous: readonly ResultRow[]) {
+function compute(ctx: Context, view: View, previous: readonly ResultRow[]): Effect.Effect<readonly ResultRow[]> {
   if (view.kind === 'overview') return computeOverview(ctx, view.scope.range)
+  if (view.kind === 'services')
+    return Effect.flatMap(currentScope(view.scope.range), (scope) => readServiceTotals(ctx, scope))
   return computeSeries(ctx, view, previous.filter(isSeriesRow))
 }
 
