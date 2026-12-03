@@ -2,10 +2,10 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
 import {keepPreviousData, useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
-import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
+import {Table, type Column} from './table.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
 
 type RunRow = Awaited<ReturnType<ConcivClient['runs']['list']>>['runs'][number]
@@ -28,69 +28,52 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
-const RUN_SHOWN_FROM: ShownFrom = {
-  error: CONTAINER.md,
-  duration: CONTAINER.xl,
-  harness: CONTAINER['2xl'],
-  tokens: CONTAINER['3xl'],
-}
-
-function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
+function runColumns(ui: InternalUi): Column<RunRow>[] {
   return [
     {
       id: 'started',
       header: 'Started',
-      size: 96,
-      accessorFn: (run) => run.startedAt,
-      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.startedAt)} />,
+      width: 96,
+      cell: (run) => <ui.RelativeTime value={new Date(run.startedAt)} />,
     },
     {
       id: 'status',
       header: 'Status',
-      size: 96,
-      accessorFn: (run) => STATUS_LABEL[run.status],
-      cell: (context) => (
+      width: 96,
+      cell: (run) => (
         <span class="inline-flex gap-1.5 items-center">
-          <ui.StatusDot tone={STATUS_TONE[context.row.original.status]} />
-          {STATUS_LABEL[context.row.original.status]}
+          <ui.StatusDot tone={STATUS_TONE[run.status]} />
+          {STATUS_LABEL[run.status]}
         </span>
       ),
     },
-    {
-      id: 'model',
-      header: 'Model',
-      minSize: 64,
-      accessorFn: (run) => run.model ?? '',
-      cell: (context) => <span class="font-chat-mono">{context.row.original.model ?? ''}</span>,
-    },
+    {id: 'model', header: 'Model', cell: (run) => <span class="font-chat-mono">{run.model ?? ''}</span>},
     {
       id: 'cost',
       header: 'Cost',
-      size: 72,
-      accessorFn: (run) => run.usage?.totalCostUsd ?? 0,
-      cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
+      width: 72,
+      cell: (run) => <span class="tabular-nums">{formatCost(run.usage?.totalCostUsd)}</span>,
     },
-    {id: 'harness', header: 'Harness', size: 88, accessorFn: (run) => run.harnessId},
+    {id: 'harness', header: 'Harness', width: 88, shownFrom: '2xl', cell: (run) => run.harnessId},
     {
       id: 'duration',
       header: 'Duration',
-      size: 80,
-      accessorFn: (run) => run.durationMs ?? 0,
-      cell: (context) => <span class="tabular-nums">{formatDuration(context.row.original.durationMs)}</span>,
+      width: 80,
+      shownFrom: 'xl',
+      cell: (run) => <span class="tabular-nums">{formatDuration(run.durationMs)}</span>,
     },
     {
       id: 'tokens',
       header: 'Tokens',
-      size: 136,
-      accessorFn: (run) => (run.usage?.inputTokens ?? 0) + (run.usage?.outputTokens ?? 0),
-      cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
+      width: 136,
+      shownFrom: '3xl',
+      cell: (run) => <span class="tabular-nums">{formatTokens(run.usage)}</span>,
     },
     {
       id: 'error',
       header: 'Error',
-      minSize: 96,
-      accessorFn: (run) => (run.status === 'failed' ? (run.error ?? '') : ''),
-      cell: (context) => <span class="text-chat-danger">{String(context.getValue())}</span>,
+      shownFrom: 'md',
+      cell: (run) => <span class="text-chat-danger">{run.status === 'failed' ? (run.error ?? '') : ''}</span>,
     },
   ]
 }
@@ -167,16 +150,14 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           return (
             <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
               <RunsSummary runs={runs()} />
-              <FittedTable
+              <Table
                 ui={props.ui}
-                shownFrom={RUN_SHOWN_FROM}
                 label="Runs"
-                dense
                 rows={runs()}
                 columns={columns()}
-                getRowId={(run) => run.runId}
                 more={pages.hasNextPage}
-                onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
+                onMore={() => void pages.fetchNextPage()}
+                loadingMore={pages.isFetchingNextPage}
               />
             </Show>
           )

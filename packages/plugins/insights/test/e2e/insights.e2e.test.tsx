@@ -170,6 +170,8 @@ describe('the Insights tab', () => {
     expect(within(details).getByText('Service')).toBeVisible()
     expect(within(details).getByText('widget')).toBeVisible()
     expect(within(details).getByText('Environment')).toBeVisible()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(within(panel).queryByRole('region', {name: 'Log details'})).not.toBeInTheDocument())
 
     await user.click(within(panel).getByRole('tab', {name: 'Runs'}))
     const runs = await within(panel).findByRole('table', {name: 'Runs'})

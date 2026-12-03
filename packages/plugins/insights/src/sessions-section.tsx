@@ -1,57 +1,49 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
-import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {formatCost, formatTokens} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
+import {Table, type Column} from './table.js'
 
 type SessionPage = Awaited<ReturnType<ConcivClient['sessions']['list']>>
 type SessionRow = SessionPage['sessions'][number]
 
-const SESSION_SHOWN_FROM: ShownFrom = {harness: CONTAINER.md, tokens: CONTAINER.xl}
-
-function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
+function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
   return [
     {
       id: 'title',
       header: 'Title',
-      minSize: 120,
-      accessorFn: (session) => session.title,
-      cell: (context) => (
+      cell: (session) => (
         <span class="flex gap-1.5 min-w-0 items-center">
-          <Show when={context.row.original.running}>
+          <Show when={session.running}>
             <ui.StatusDot tone="running" />
             <span class="sr-only">Running: </span>
           </Show>
-          <span class="min-w-0 truncate">{context.row.original.title}</span>
+          <span class="min-w-0 truncate">{session.title}</span>
         </span>
       ),
     },
     {
       id: 'lastRun',
       header: 'Last run',
-      size: 96,
-      accessorFn: (session) => session.lastRunAt ?? 0,
-      cell: (context) => (
-        <Show when={context.row.original.lastRunAt}>
-          {(lastRunAt) => <ui.RelativeTime value={new Date(lastRunAt())} />}
-        </Show>
+      width: 96,
+      cell: (session) => (
+        <Show when={session.lastRunAt}>{(lastRunAt) => <ui.RelativeTime value={new Date(lastRunAt())} />}</Show>
       ),
     },
     {
       id: 'cost',
       header: 'Cost',
-      size: 72,
-      accessorFn: (session) => session.usage?.totalCostUsd ?? 0,
-      cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
+      width: 72,
+      cell: (session) => <span class="tabular-nums">{formatCost(session.usage?.totalCostUsd)}</span>,
     },
-    {id: 'harness', header: 'Harness', size: 88, accessorFn: (session) => session.harnessKind},
+    {id: 'harness', header: 'Harness', width: 88, shownFrom: 'md', cell: (session) => session.harnessKind},
     {
       id: 'tokens',
       header: 'Tokens',
-      size: 136,
-      accessorFn: (session) => (session.usage?.inputTokens ?? 0) + (session.usage?.outputTokens ?? 0),
-      cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
+      width: 136,
+      shownFrom: 'xl',
+      cell: (session) => <span class="tabular-nums">{formatTokens(session.usage)}</span>,
     },
   ]
 }
@@ -72,16 +64,14 @@ export function SessionsSection(props: SectionProps): JSX.Element {
           const sessions = createMemo(() => data().pages.flatMap((page) => page.sessions))
           return (
             <Show when={sessions().length > 0} fallback={<Empty>No sessions yet.</Empty>}>
-              <FittedTable
+              <Table
                 ui={props.ui}
-                shownFrom={SESSION_SHOWN_FROM}
                 label="Sessions"
-                dense
                 rows={sessions()}
                 columns={columns()}
-                getRowId={(session) => session.id}
                 more={pages.hasNextPage}
-                onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
+                onMore={() => void pages.fetchNextPage()}
+                loadingMore={pages.isFetchingNextPage}
               />
             </Show>
           )
