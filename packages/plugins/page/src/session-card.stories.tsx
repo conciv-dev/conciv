@@ -26,6 +26,7 @@ function sessionNode(parts: readonly ToolCallPart[]): GroupNodeGroup {
     type: 'group',
     key: PAGE_SESSION_GROUP_KEY,
     nodeKey: '',
+    anchor: 0,
     idKey: undefined,
     indices: parts.map((_, index) => index),
     children: [],

@@ -140,6 +140,7 @@ export type GroupNodeGroup = {
   type: 'group'
   key: GroupKey
   nodeKey: string
+  anchor: number
   idKey: string | undefined
   indices: readonly number[]
   children: readonly GroupNode[]
@@ -222,13 +223,14 @@ export function defaultGrouping(toolEntries: ReadonlyArray<ToolCardEntry>): Grou
 type BuildFrame = {
   key: GroupKey
   nodeKey: string
+  anchor: number
   indices: number[]
   children: GroupNode[]
   claimed: Set<string>
 }
 
-function makeFrame(key: GroupKey, nodeKey: string): BuildFrame {
-  return {key, nodeKey, indices: [], children: [], claimed: new Set()}
+function makeFrame(key: GroupKey, anchor: number): BuildFrame {
+  return {key, nodeKey: `${key}:${anchor}`, anchor, indices: [], children: [], claimed: new Set()}
 }
 
 function claimIdKey(frame: BuildFrame, id: string | undefined): string | undefined {
@@ -246,6 +248,7 @@ function closeTop(stack: BuildFrame[], partIds: ReadonlyArray<string | undefined
     type: 'group',
     key: closing.key,
     nodeKey: closing.nodeKey,
+    anchor: closing.anchor,
     idKey: claimIdKey(parent, first === undefined ? undefined : partIds?.[first]),
     indices: closing.indices,
     children: closing.children,
@@ -266,7 +269,7 @@ function openPath(stack: BuildFrame[], path: GroupPath, firstIndex: number): voi
   while (stack.length - 1 < path.length) {
     const key = path[stack.length - 1]
     if (key === undefined) return
-    stack.push(makeFrame(key, `${key}:${firstIndex}`))
+    stack.push(makeFrame(key, firstIndex))
   }
 }
 
@@ -274,7 +277,7 @@ export function buildGroupTree(
   paths: ReadonlyArray<GroupPath | null>,
   partIds?: ReadonlyArray<string | undefined>,
 ): readonly GroupNode[] {
-  const root = makeFrame(CHAIN_GROUP_KEY, '')
+  const root = makeFrame(CHAIN_GROUP_KEY, -1)
   const stack: BuildFrame[] = [root]
   paths.forEach((path, index) => {
     if (path === null || path === undefined) return
@@ -348,19 +351,12 @@ export function shareGroupNodes(previous: readonly GroupNode[], next: readonly G
 }
 
 function keepGroupKeys(previous: readonly GroupNode[], next: readonly GroupNode[]): readonly GroupNode[] {
-  const claimed = new Set<string>()
+  const groups = previous.filter((before): before is GroupNodeGroup => before.type === 'group')
   return next.map((node) => {
     if (node.type !== 'group') return node
-    const kept = previous.find(
-      (before) =>
-        before.type === 'group' &&
-        before.key === node.key &&
-        !claimed.has(before.nodeKey) &&
-        before.indices.some((index) => node.indices.includes(index)),
-    )
-    if (!kept) return node
-    claimed.add(kept.nodeKey)
-    return kept.nodeKey === node.nodeKey ? node : {...node, nodeKey: kept.nodeKey}
+    const kept = groups.find((before) => before.key === node.key && node.indices.includes(before.anchor))
+    if (!kept || kept.anchor === node.anchor) return node
+    return {...node, nodeKey: kept.nodeKey, anchor: kept.anchor}
   })
 }
 

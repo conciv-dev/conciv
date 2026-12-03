@@ -6,6 +6,7 @@ import {
   groupNodeIdentity,
   groupParts,
   shareGroupNodes,
+  type GroupNode,
   type GroupPath,
   type Grouper,
 } from '../../src/store/grouping.js'
@@ -28,5 +29,32 @@ describe('a reply regrouped when its run ends', () => {
     expect(done.map(groupNodeIdentity)).toEqual(['group:group-session:1', 'part:2'])
     expect(done.at(-1)).toBe(live.at(-1))
     expect(done[0]).toMatchObject({type: 'group', indices: [0, 1]})
+  })
+})
+
+describe('a group split after it kept an earlier key', () => {
+  it('gives each of the split groups its own identity', () => {
+    const session: GroupPath = ['group-session']
+    const parts: ChatPart[] = [
+      {type: 'text', content: 'Looking at the page'},
+      {type: 'text', content: 'Found the button'},
+      {type: 'tool-call', id: 'act', name: 'act', arguments: '{}', state: 'input-complete'},
+    ]
+    const groupings: (readonly GroupPath[])[] = [
+      [ROOT_PATH, ROOT_PATH, session],
+      [session, session, session],
+      [session, ROOT_PATH, session],
+    ]
+    const steps = groupings.reduce<(readonly GroupNode[])[]>((done, paths) => {
+      const grouper: Grouper = () => paths
+      done.push(shareGroupNodes(done.at(-1) ?? [], groupParts(parts, grouper, {})))
+      return done
+    }, [])
+
+    expect(steps.map((nodes) => nodes.map(groupNodeIdentity))).toEqual([
+      ['part:0', 'part:1', 'group:group-session:2'],
+      ['group:group-session:2'],
+      ['group:group-session:0', 'part:1', 'group:group-session:2'],
+    ])
   })
 })
