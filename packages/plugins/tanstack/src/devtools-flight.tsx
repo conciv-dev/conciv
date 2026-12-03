@@ -1,6 +1,7 @@
 import {For, Show, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import DatabaseIcon from 'lucide-solid/icons/database'
+import LayersIcon from 'lucide-solid/icons/layers'
 import RouteIcon from 'lucide-solid/icons/route'
 import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
@@ -47,16 +48,16 @@ const TAB_TITLES: Record<Tab, string> = {router: 'Router', query: 'Query'}
 
 const Stored = z.record(z.enum(DEVTOOLS), z.enum(FlightMachine.SAVED))
 
-const PRODUCTS: Record<Devtool, {readonly name: string; readonly icon?: typeof RouteIcon}> = {
+const PRODUCTS: Record<Devtool, {readonly name: string; readonly icon: typeof RouteIcon}> = {
   router: {name: 'TanStack Router', icon: RouteIcon},
   query: {name: 'TanStack Query', icon: DatabaseIcon},
-  unified: {name: 'TanStack Devtools'},
+  unified: {name: 'TanStack Devtools', icon: LayersIcon},
 }
 
 const SWITCH_LABELS: Record<Devtool, string> = {
-  router: "Show TanStack's Router button",
-  query: "Show TanStack's Query button",
-  unified: "Show TanStack's Devtools button",
+  router: "Show TanStack Router's button",
+  query: "Show TanStack Query's button",
+  unified: "Show TanStack Devtools' button",
 }
 
 const SETTINGS_KEYWORDS = 'tanstack devtools button floating router query'
@@ -78,8 +79,14 @@ export function createFlightTargets(): FlightTargets {
   }
 }
 
-function readDetected(detection: Detection): readonly Devtool[] {
-  return DEVTOOLS.filter((id) => detection.buttons.includes(id) || (id !== 'unified' && detection.tabs[id]))
+function hasTab(detection: Detection, id: Devtool): boolean {
+  return id === 'unified'
+    ? detection.buttons.includes(id) && TABS[id].some((tab) => detection.tabs[tab])
+    : detection.tabs[id]
+}
+
+function readRows(detection: Detection, state: FlightMachine.State): readonly Devtool[] {
+  return DEVTOOLS.filter((id) => hasTab(detection, id) || state.buttons[id] !== 'untouched')
 }
 
 function renderDevtoolTitle(id: Devtool): JSX.Element {
@@ -87,9 +94,8 @@ function renderDevtoolTitle(id: Devtool): JSX.Element {
   const Icon = product.icon
   return (
     <span class="inline-flex gap-2 items-center">
-      <img src={LOGO_URL} alt="" class="shrink-0 size-4" />
+      <Icon aria-hidden="true" class="text-chat-text-3 shrink-0 size-4" />
       {product.name}
-      {Icon === undefined ? null : <Icon aria-hidden="true" class="text-chat-text-3 size-3.5" />}
     </span>
   )
 }
@@ -97,22 +103,22 @@ function renderDevtoolTitle(id: Devtool): JSX.Element {
 function DevtoolsSettings(props: {
   readonly ui: Ui
   readonly state: Accessor<FlightMachine.State>
-  readonly detected: Accessor<readonly Devtool[]>
+  readonly rows: Accessor<readonly Devtool[]>
   readonly send: (event: FlightMachine.Event) => void
 }): JSX.Element {
   return (
     <props.ui.SettingsLayout title="TanStack">
       <props.ui.SettingsSection title="Devtools buttons">
         <Show
-          when={props.detected().length > 0}
+          when={props.rows().length > 0}
           fallback={<props.ui.SettingsRow title="No TanStack devtools buttons on this page." />}
         >
-          <For each={props.detected()}>
+          <For each={props.rows()}>
             {(id) => (
               <props.ui.SettingsRow
                 id={`${id}-button`}
                 title={renderDevtoolTitle(id)}
-                description="Off: hidden on the page while conciv's tab shows it."
+                description="Off: conciv's tab replaces it."
               >
                 <props.ui.Switch
                   label={SWITCH_LABELS[id]}
@@ -269,12 +275,11 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     id: 'tanstack',
     title: 'TanStack',
     icon: logo,
-    entries: DEVTOOLS.map((id) => ({id: `${id}-button`, title: SWITCH_LABELS[id], keywords: SETTINGS_KEYWORDS})),
+    entries: [{id: 'devtools-buttons', title: 'TanStack devtools buttons', keywords: SETTINGS_KEYWORDS}],
     render: () => {
       const detection = follow(targets.detected)
-      return (
-        <DevtoolsSettings ui={ctx.ui} state={follow(state)} detected={() => readDetected(detection())} send={send} />
-      )
+      const buttons = follow(state)
+      return <DevtoolsSettings ui={ctx.ui} state={buttons} rows={() => readRows(detection(), buttons())} send={send} />
     },
   })
 

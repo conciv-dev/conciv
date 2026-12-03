@@ -148,8 +148,8 @@ describe("the app's own floating TanStack devtools", () => {
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
-    const routerSwitch = await screen.findByRole('switch', {name: "Show TanStack's Router button"})
-    const querySwitch = await screen.findByRole('switch', {name: "Show TanStack's Query button"})
+    const routerSwitch = await screen.findByRole('switch', {name: "Show TanStack Router's button"})
+    const querySwitch = await screen.findByRole('switch', {name: "Show TanStack Query's button"})
     expect(routerSwitch).toBeChecked()
     expect(querySwitch).not.toBeChecked()
     await user.click(querySwitch)

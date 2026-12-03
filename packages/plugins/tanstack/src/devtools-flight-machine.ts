@@ -6,7 +6,7 @@ export const DEVTOOLS = ['router', 'query', 'unified'] as const
 
 export type Devtool = (typeof DEVTOOLS)[number]
 
-export const SAVED = ['visible', 'shown', 'hidden'] as const
+export const SAVED = ['untouched', 'visible', 'hidden'] as const
 
 export type Saved = (typeof SAVED)[number]
 
@@ -35,7 +35,7 @@ export type Action =
 
 type Step = {readonly state: State; readonly effects: readonly Action[]}
 
-export const unseen: Buttons<Saved> = {router: 'visible', query: 'visible', unified: 'visible'}
+export const unseen: Buttons<Saved> = {router: 'untouched', query: 'untouched', unified: 'untouched'}
 
 export const initial: State = {buttons: unseen}
 
@@ -51,11 +51,11 @@ export function transitionFlight(state: State, event: Event): Step {
 type ButtonEvent = Exclude<Event, {readonly type: 'loaded'}>
 
 const ACTS_FROM: Record<ButtonEvent['type'], (button: ButtonState) => boolean> = {
-  ready: (button) => button === 'visible',
+  ready: (button) => button === 'untouched',
   closed: (button) => button === 'animating',
   lost: (button) => button === 'animating',
   landed: (button) => button === 'animating',
-  show: (button) => button !== 'shown',
+  show: (button) => button !== 'visible',
   hide: (button) => button !== 'hidden',
 }
 
@@ -70,7 +70,7 @@ function moveButton(state: State, event: ButtonEvent): Step {
     case 'landed':
       return land(state, event.id)
     case 'show':
-      return chooseButton(state, event.id, 'shown')
+      return chooseButton(state, event.id, 'visible')
     case 'hide':
       return chooseButton(state, event.id, 'hidden')
   }
@@ -93,7 +93,7 @@ function land(state: State, id: Devtool): Step {
 
 function loseFlight(state: State, id: Devtool): Step {
   return {
-    state: withButton(state, id, 'visible'),
+    state: withButton(state, id, 'untouched'),
     effects: [
       {type: 'cancel', id},
       {type: 'show', id},
@@ -101,10 +101,10 @@ function loseFlight(state: State, id: Devtool): Step {
   }
 }
 
-function chooseButton(state: State, id: Devtool, choice: 'shown' | 'hidden'): Step {
+function chooseButton(state: State, id: Devtool, choice: 'visible' | 'hidden'): Step {
   const next = withButton(state, id, choice)
   const cancel: Action[] = state.buttons[id] === 'animating' ? [{type: 'cancel', id}] : []
-  return {state: next, effects: [...cancel, {type: choice === 'shown' ? 'show' : 'hide', id}, persist(next)]}
+  return {state: next, effects: [...cancel, {type: choice === 'visible' ? 'show' : 'hide', id}, persist(next)]}
 }
 
 function loadButton(state: State, id: Devtool, saved: Saved): Step {

@@ -5,9 +5,9 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
   const saved = (
     buttons: Partial<FlightMachine.Buttons<FlightMachine.Saved>>,
   ): FlightMachine.Buttons<FlightMachine.Saved> => ({
-    router: 'visible',
-    query: 'visible',
-    unified: 'visible',
+    router: 'untouched',
+    query: 'untouched',
+    unified: 'untouched',
     ...buttons,
   })
 
@@ -78,13 +78,13 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
         {type: 'loaded', buttons: saved({query: 'hidden'})},
         {type: 'show', id: 'query'},
         {type: 'ready', id: 'query', reduced: false},
-        {type: 'loaded', buttons: saved({query: 'shown'})},
+        {type: 'loaded', buttons: saved({query: 'visible'})},
       ],
-      {query: 'shown'},
+      {query: 'visible'},
       [
         {type: 'hide', id: 'query'},
         {type: 'show', id: 'query'},
-        {type: 'persist', buttons: saved({query: 'shown'})},
+        {type: 'persist', buttons: saved({query: 'visible'})},
       ],
     ],
     [
@@ -140,7 +140,7 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
         {type: 'lost', id: 'router'},
         {type: 'landed', id: 'router'},
       ],
-      {router: 'visible'},
+      {router: 'untouched'},
       [
         {type: 'fly', id: 'router'},
         {type: 'hide', id: 'router'},
@@ -149,27 +149,29 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
     ],
     [
-      'the unified button flies and lands with one toast',
+      'the user shows a button mid-flight: the flight stops, it comes back, no toast, and it never flies again',
       [
         {type: 'ready', id: 'unified', reduced: false},
+        {type: 'show', id: 'unified'},
         {type: 'landed', id: 'unified'},
+        {type: 'ready', id: 'unified', reduced: false},
       ],
-      {unified: 'hidden'},
+      {unified: 'visible'},
       [
         {type: 'fly', id: 'unified'},
         {type: 'hide', id: 'unified'},
-        {type: 'hide', id: 'unified'},
-        {type: 'toast', id: 'unified'},
-        {type: 'persist', buttons: saved({unified: 'hidden'})},
+        {type: 'cancel', id: 'unified'},
+        {type: 'show', id: 'unified'},
+        {type: 'persist', buttons: saved({unified: 'visible'})},
       ],
     ],
     [
-      'the saved record says shown while the button is hidden: it comes back',
+      'the saved record says visible while the button is hidden: it comes back',
       [
         {type: 'loaded', buttons: saved({query: 'hidden'})},
-        {type: 'loaded', buttons: saved({query: 'shown'})},
+        {type: 'loaded', buttons: saved({query: 'visible'})},
       ],
-      {query: 'shown'},
+      {query: 'visible'},
       [
         {type: 'hide', id: 'query'},
         {type: 'show', id: 'query'},
