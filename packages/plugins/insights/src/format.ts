@@ -7,9 +7,13 @@ export const RANGES: readonly {readonly value: Range; readonly label: string; re
   {value: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60_000},
 ]
 
-export function rangeStart(range: Range): number {
+export function rangeStart(range: Range, now = Date.now()): number {
   const found = RANGES.find((entry) => entry.value === range)
-  return Date.now() - (found?.ms ?? 0)
+  return now - (found?.ms ?? 0)
+}
+
+export function rangeLabel(range: Range): string {
+  return (RANGES.find((entry) => entry.value === range)?.label ?? '').toLowerCase()
 }
 
 const MILLISECONDS = new Intl.NumberFormat(undefined, {style: 'unit', unit: 'millisecond', unitDisplay: 'narrow'})
@@ -43,6 +47,10 @@ export function formatCost(usd: number | null | undefined): string {
 export function formatTokens(usage: {inputTokens?: number; outputTokens?: number} | null): string {
   if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return ''
   return `${COUNT.format(usage.inputTokens ?? 0)} in · ${COUNT.format(usage.outputTokens ?? 0)} out`
+}
+
+export function formatCount(count: number): string {
+  return COUNT.format(count)
 }
 
 const PLURAL = new Intl.PluralRules()

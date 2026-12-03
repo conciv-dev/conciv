@@ -1,7 +1,7 @@
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import type {Range} from './format.js'
 
-export type Section = 'Logs' | 'Runs' | 'Sessions' | 'Jobs'
+export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions' | 'Jobs'
 
 export type EventLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 export const EVENT_LEVELS: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
@@ -13,6 +13,7 @@ export type LogSourceChoice = 'all' | 'engine' | 'client'
 
 export type ViewState = {
   section: Section
+  overview: {range: Range}
   logs: {
     levels: EventLevel[]
     source: LogSourceChoice
@@ -30,7 +31,8 @@ export type View = {readonly state: ViewState; readonly set: SetStoreFunction<Vi
 
 export function createView(): View {
   const [state, set] = createStore<ViewState>({
-    section: 'Logs',
+    section: 'Overview',
+    overview: {range: '24h'},
     logs: {
       levels: [],
       source: 'all',
