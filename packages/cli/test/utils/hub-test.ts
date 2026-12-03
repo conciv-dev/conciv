@@ -8,7 +8,9 @@ import {test as base} from '@conciv/backend-test-utils'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {stdioTransport} from '@tanstack/ai-mcp/stdio'
 
-export type TaskHub = {request: (method: string, params: Record<string, unknown>) => Promise<unknown>}
+export type TaskHub = {
+  request: (method: string, params: Record<string, unknown>, meta?: Record<string, unknown>) => Promise<unknown>
+}
 
 const TASK_CAPABLE_ENVELOPE = {
   'io.modelcontextprotocol/protocolVersion': '2026-07-28',
@@ -33,7 +35,7 @@ function taskCapableHub(child: ChildProcessWithoutNullStreams): TaskHub {
   })
   exited.catch(() => undefined)
   return {
-    request: async (method, params) => {
+    request: async (method, params, meta = TASK_CAPABLE_ENVELOPE) => {
       const id = randomUUID()
       const answered = new Promise<unknown>((resolve, reject) => {
         const read = (line: string): void => {
@@ -49,9 +51,7 @@ function taskCapableHub(child: ChildProcessWithoutNullStreams): TaskHub {
         }
         lines.on('line', read)
       })
-      child.stdin.write(
-        `${JSON.stringify({jsonrpc: '2.0', id, method, params: {...params, _meta: TASK_CAPABLE_ENVELOPE}})}\n`,
-      )
+      child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id, method, params: {...params, _meta: meta}})}\n`)
       return Promise.race([answered, exited])
     },
   }

@@ -5,7 +5,7 @@ import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 
 describe('the hub', () => {
-  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, and a task-capable agent gets a working task that completes once the work is done', async ({
+  test('an outside agent lists the open tabs, discovers and runs a tool with no tab, then starts work on a tab and hears it finished on its next reply, once, a spec 2025 agent with no session still gets its answers (nothing can expire while it idles), and a task-capable agent gets a working task that completes once the work is done', async ({
     createEngine,
     hub,
     taskHub,
@@ -79,6 +79,9 @@ describe('the hub', () => {
     ])
 
     const taskAgent = taskHub(engine.home)
+    await expect(taskAgent.request('tools/call', {name: 'list_tabs', arguments: {}}, {})).resolves.toMatchObject({
+      content: [{type: 'text', text: expect.stringContaining(sessionId)}],
+    })
     const started = await taskAgent.request('tools/call', {
       name: 'execute_typescript',
       arguments: {typescriptCode: "return await external_shelf_water({plant: 'ivy'})", tab: sessionId},
