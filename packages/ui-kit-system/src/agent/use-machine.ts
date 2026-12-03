@@ -280,15 +280,36 @@ function readPart(el: HTMLElement, slot: string): Part {
   return key === null ? {slot, el} : {slot, key, el}
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isGetter = (value: unknown): value is () => unknown => typeof value === 'function' && value.length === 0
+
+function readSlots(api: object) {
+  const slots = new Map<string, string>()
+  for (const [name, read] of Object.entries(api)) {
+    const props: unknown = /^get\w+Props$/.test(name) && isGetter(read) ? read() : undefined
+    const id = isRecord(props) ? props.id : undefined
+    const slot = isRecord(props) ? props['data-part'] : undefined
+    if (typeof id === 'string' && typeof slot === 'string') {
+      slots.set(id, slot)
+    }
+  }
+  return slots
+}
+
 function readParts({
   owned,
+  slots,
   scope,
   selector,
 }: {
   owned: readonly {slot: string; id: string | undefined}[]
+  slots: ReadonlyMap<string, string>
   scope: Service<MachineSchema>['scope']
   selector: string
 }): Part[] {
+  const slotOf = (el: Element) => slots.get(el.id) ?? el.getAttribute('data-part') ?? ''
   const containers = owned.flatMap(({slot, id}) => {
     const el = id === undefined ? null : scope.getById(id)
     return isHTMLElement(el) ? [{slot, el}] : []
@@ -296,7 +317,7 @@ function readParts({
   const owner = scope.id
   const owners =
     owner === undefined ? [] : [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)]
-  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : []))
+  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: slotOf(el), el}] : []))
   const found = [...containers, ...ownedBy]
   const parts = found.filter((part, index) => found.findIndex((each) => each.el === part.el) === index)
   const elements = new Set<Element>(parts.map((part) => part.el))
@@ -304,7 +325,7 @@ function readParts({
     for (const el of container.querySelectorAll(selector)) {
       if (isHTMLElement(el) && !elements.has(el)) {
         elements.add(el)
-        parts.push({slot: el.getAttribute('data-part') ?? '', el})
+        parts.push({slot: slotOf(el), el})
       }
     }
   }
@@ -677,6 +698,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         owned: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
           ownPart,
         ),
+        slots: readSlots(current),
         scope: service.scope,
         selector,
       })

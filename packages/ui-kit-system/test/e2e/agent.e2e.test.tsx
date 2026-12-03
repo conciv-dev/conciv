@@ -641,7 +641,7 @@ describe('a checkbox group', () => {
 })
 
 describe('an agent opens overlays and resizes panels', () => {
-  test('the agent opens a popover and a hover card and lays out a splitter, is told a panel that cannot collapse and one it does not have changed nothing, and the person then moves it', async () => {
+  test('the agent opens a popover, one whose trigger child overrides its part, and a hover card and lays out a splitter, is told a panel that cannot collapse and one it does not have changed nothing, and the person then moves it', async () => {
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>
@@ -660,6 +660,29 @@ describe('an agent opens overlays and resizes panels', () => {
     expect(opened).toEqual(['trigger'])
     await expect.element(page.getByRole('dialog', {name: 'Assistant'})).toBeVisible()
     popup.unmount()
+
+    const reversed = mountWithAgent(() => (
+      <Popover.Root>
+        <Popover.Trigger
+          asChild={(props) => (
+            <button {...props()} data-scope="button" data-part="root">
+              Open helper
+            </button>
+          )}
+        />
+        <Popover.Positioner>
+          <Popover.Content>
+            <Popover.Title>Helper</Popover.Title>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Popover.Root>
+    ))
+    const helper = reversed.agent.snapshot().find((entry) => entry.component === 'popover')
+    const pressedReversed = await reversed.agent.act({steps: [{ref: helper?.ref ?? '', action: 'press'}]})
+    expect(pressedReversed.ok).toBe(true)
+    await expect.element(page.getByRole('dialog', {name: 'Helper'})).toBeVisible()
+    expect(reversed.agent.snapshot()).toEqual([expect.objectContaining({component: 'popover', label: 'Helper'})])
+    reversed.unmount()
 
     const card = mountWithAgent(() => (
       <HoverCard trigger="Ada" label="Ada's card">
