@@ -51,7 +51,10 @@ import {minDelay} from './min-delay.js'
 
 export type QueryUtilsOptions = {readonly minDelay?: MinDelayTiming}
 
-export function makeQueryUtils(client: EngineClient, options: QueryUtilsOptions = {}): RouterUtils<EngineClient> {
+export function makeQueryUtils(
+  client: Omit<EngineClient, 'event'>,
+  options: QueryUtilsOptions = {},
+): RouterUtils<Omit<EngineClient, 'event'>> {
   const timing = options.minDelay ?? MIN_DELAY
   return createTanstackQueryUtils(client, {
     queryInterceptors: [

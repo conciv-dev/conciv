@@ -1,0 +1,65 @@
+export type Range = '15m' | '1h' | '24h' | '7d'
+
+export const RANGES: readonly {readonly value: Range; readonly label: string; readonly ms: number}[] = [
+  {value: '15m', label: 'Last 15 minutes', ms: 15 * 60_000},
+  {value: '1h', label: 'Last hour', ms: 60 * 60_000},
+  {value: '24h', label: 'Last 24 hours', ms: 24 * 60 * 60_000},
+  {value: '7d', label: 'Last 7 days', ms: 7 * 24 * 60 * 60_000},
+]
+
+export function rangeStart(range: Range): number {
+  const found = RANGES.find((entry) => entry.value === range)
+  return Date.now() - (found?.ms ?? 0)
+}
+
+const MILLISECONDS = new Intl.NumberFormat(undefined, {style: 'unit', unit: 'millisecond', unitDisplay: 'narrow'})
+const SECONDS = new Intl.NumberFormat(undefined, {
+  style: 'unit',
+  unit: 'second',
+  unitDisplay: 'narrow',
+  maximumFractionDigits: 1,
+})
+const MINUTES = new Intl.NumberFormat(undefined, {
+  style: 'unit',
+  unit: 'minute',
+  unitDisplay: 'narrow',
+  maximumFractionDigits: 1,
+})
+const COUNT = new Intl.NumberFormat()
+
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) return '—'
+  if (ms < 1_000) return MILLISECONDS.format(Math.round(ms))
+  if (ms < 60_000) return SECONDS.format(ms / 1_000)
+  return MINUTES.format(ms / 60_000)
+}
+
+export function formatCost(usd: number | null | undefined): string {
+  if (usd === null || usd === undefined) return '—'
+  return `$${usd.toFixed(4)}`
+}
+
+export function formatTokens(usage: {inputTokens?: number; outputTokens?: number} | null): string {
+  if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return '—'
+  return `${COUNT.format(usage.inputTokens ?? 0)} in · ${COUNT.format(usage.outputTokens ?? 0)} out`
+}
+
+const PLURAL = new Intl.PluralRules()
+
+export function countLabel(count: number, one: string, other: string): string {
+  return `${COUNT.format(count)} ${PLURAL.select(count) === 'one' ? one : other}`
+}
+
+export function shortId(id: string | null): string {
+  if (id === null) return ''
+  return id.length > 12 ? `${id.slice(0, 12)}…` : id
+}
+
+export function parseData(data: string | null): unknown {
+  if (data === null) return undefined
+  try {
+    return JSON.parse(data)
+  } catch {
+    return data
+  }
+}
