@@ -15,13 +15,13 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test('an outside agent lists the open tabs, runs a script on one, and reads a script still running after 10 s with wait_jobs, and a spec 2025 agent with no session still gets its answers (nothing can expire while it idles)', async ({
+  test("an outside agent lists the open tabs with the project's instructions, runs a script on one, and reads a script still running after 10 s with wait_jobs, and a spec 2025 agent with no session still gets its answers (nothing can expire while it idles)", async ({
     createEngine,
     hub,
     rawHub,
   }) => {
     const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/plant-shelf'], hubAccess: 'open'},
+      {plugins: ['./test/fixtures/plugins/plant-shelf'], hubAccess: 'open', systemPrompt: 'Water plants before noon.'},
       {clock: 'test'},
     )
     withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'claude', Date.now()))
@@ -53,6 +53,7 @@ describe('the hub', () => {
           pageTitle: 'Plant shelf',
           state: 'visible',
           browserTabs: [{id: BROWSER_TAB, href: SHELF_URL, pageTitle: 'Plant shelf', state: 'visible'}],
+          instructions: 'Water plants before noon.',
         }),
       ],
       unreachable: [],

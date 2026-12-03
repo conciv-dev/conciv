@@ -23,6 +23,7 @@ export type TabRow = {
   running: boolean
   harness: string
   browserTabs: Array<{id: string; href?: string; pageTitle?: string; state: TabState}>
+  instructions?: string
 }
 
 function openTabs(deps: TabRowDeps, sessionId: SessionId): Promise<BrowserTabList> {
@@ -64,6 +65,7 @@ async function sessionRow(deps: TabRowDeps, project: Project, sessionId: Session
       running: meta.running,
       harness: meta.harnessKind,
       browserTabs,
+      ...(project.instructions === null ? {} : {instructions: project.instructions}),
     },
   ]
 }

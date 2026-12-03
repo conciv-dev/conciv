@@ -33,7 +33,7 @@ envelope with a suggested fix.
   that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine), or to the first usable engine
   when it has no `tab`, and the engine's result comes back unchanged; progress and cancellation travel through the MCP
   client's own `onprogress` and `signal`. `list_tabs` with no `tab` asks every usable engine and concatenates their
-  `structuredContent.tabs`, plus the engines it cannot use under `unreachable`. The hub validates only `tab`.
+  `structuredContent.tabs` (each row as the engine wrote it, the project's `instructions` included), plus the engines it cannot use under `unreachable`. The hub validates only `tab`.
 - An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its
   `hubProtocol` is not above the hub's (`HUB_PROTOCOL`, `@conciv/home`); otherwise it is listed as unreachable with the
   reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command). MCP
