@@ -58,10 +58,12 @@ export function createPlugins(
         if (handler === undefined) return notImplemented(`plugin.invoke ${rpcId}.${method}`, unanswered)
         return handler(input, {emit, signal: call.signal})
       },
-      list: () => ({
-        location,
-        data: [...BUILTINS_BEFORE, ...state.bundles.map((bundle) => bundle.info), ...BUILTINS_AFTER],
-      }),
+      list: () => {
+        const served = state.bundles.map((bundle) => bundle.info)
+        const unserved = (builtins: readonly FakePluginInfo[]) =>
+          builtins.filter((info) => !served.some((bundle) => bundle.id === info.id))
+        return {location, data: [...unserved(BUILTINS_BEFORE), ...served, ...unserved(BUILTINS_AFTER)]}
+      },
       experimental: async ({id}: {id: string}) => {
         const load = find(id)?.experimental ?? noBundle(id)
         return {location, data: await load()}
