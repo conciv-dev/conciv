@@ -1,6 +1,6 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {formatDuration} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 
@@ -27,22 +27,23 @@ function jobDuration(job: JobRow): number | undefined {
   return job.time.completed === undefined ? undefined : job.time.completed - job.time.started
 }
 
+const JOB_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {command: 'md', kind: 'lg', duration: 'lg'}
+
 function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
   return [
+    {id: 'title', header: 'Title', accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
     {
       id: 'status',
       header: 'Status',
       size: 112,
       accessorFn: (job) => STATUS[job.status].label,
       cell: (context) => (
-        <span class="flex gap-1.5 items-center">
+        <span class="inline-flex gap-1.5 items-center">
           <ui.StatusDot tone={STATUS[context.row.original.status].tone} />
           {STATUS[context.row.original.status].label}
         </span>
       ),
     },
-    {id: 'kind', header: 'Kind', size: 96, accessorFn: (job) => KIND_LABEL[job.kind]},
-    {id: 'title', header: 'Title', accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
     {
       id: 'started',
       header: 'Started',
@@ -50,6 +51,7 @@ function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
       accessorFn: (job) => job.time.started,
       cell: (context) => <ui.RelativeTime value={new Date(context.row.original.time.started)} />,
     },
+    {id: 'kind', header: 'Kind', size: 96, accessorFn: (job) => KIND_LABEL[job.kind]},
     {
       id: 'duration',
       header: 'Duration',
@@ -77,7 +79,14 @@ export function JobsSection(props: SectionProps & {sessionId: string}): JSX.Elem
           const rows = createMemo(() => data().data.toSorted((left, right) => right.time.started - left.time.started))
           return (
             <Show when={rows().length > 0} fallback={<Empty>This session has run no jobs.</Empty>}>
-              <props.ui.DataTable label="Jobs" dense rows={rows()} columns={columns()} getRowId={(job) => job.id} />
+              <props.ui.DataTable
+                label="Jobs"
+                dense
+                rows={rows()}
+                columns={columns()}
+                getRowId={(job) => job.id}
+                columnShownFrom={(columnId) => JOB_SHOWN_FROM[columnId]}
+              />
             </Show>
           )
         }}

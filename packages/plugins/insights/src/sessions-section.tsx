@@ -1,11 +1,13 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {formatCost, formatTokens} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 
 type SessionPage = Awaited<ReturnType<ConcivClient['sessions']['list']>>
 type SessionRow = SessionPage['sessions'][number]
+
+const SESSION_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {harness: 'md', tokens: 'lg'}
 
 function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
   return [
@@ -23,14 +25,6 @@ function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
         </span>
       ),
     },
-    {id: 'harness', header: 'Harness', size: 96, accessorFn: (session) => session.harnessKind},
-    {
-      id: 'model',
-      header: 'Model',
-      size: 144,
-      accessorFn: (session) => session.model ?? '',
-      cell: (context) => <span class="font-chat-mono">{context.row.original.model ?? ''}</span>,
-    },
     {
       id: 'lastRun',
       header: 'Last run',
@@ -43,18 +37,19 @@ function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
       ),
     },
     {
-      id: 'tokens',
-      header: 'Tokens',
-      size: 144,
-      accessorFn: (session) => (session.usage?.inputTokens ?? 0) + (session.usage?.outputTokens ?? 0),
-      cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
-    },
-    {
       id: 'cost',
       header: 'Cost',
       size: 88,
       accessorFn: (session) => session.usage?.totalCostUsd ?? 0,
       cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
+    },
+    {id: 'harness', header: 'Harness', size: 96, accessorFn: (session) => session.harnessKind},
+    {
+      id: 'tokens',
+      header: 'Tokens',
+      size: 144,
+      accessorFn: (session) => (session.usage?.inputTokens ?? 0) + (session.usage?.outputTokens ?? 0),
+      cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
     },
   ]
 }
@@ -81,6 +76,7 @@ export function SessionsSection(props: SectionProps): JSX.Element {
                 rows={sessions()}
                 columns={columns()}
                 getRowId={(session) => session.id}
+                columnShownFrom={(columnId) => SESSION_SHOWN_FROM[columnId]}
                 more={pages.hasNextPage}
                 onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
               />

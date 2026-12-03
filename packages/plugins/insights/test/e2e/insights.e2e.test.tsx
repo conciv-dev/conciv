@@ -49,6 +49,12 @@ describe('the Insights tab', () => {
     await rpc.logs.setLevel({level: 'debug', scope: 'all'})
     await rpc.logs.write({
       events: [
+        {
+          level: 'info',
+          timestamp: minutesAgo(4),
+          service: 'engine',
+          fields: {message: 'rpc sessions.list', rpc: {method: 'sessions.list'}},
+        },
         {level: 'info', timestamp: minutesAgo(3), service: 'widget', fields: {message: 'The composer opened'}},
         {
           level: 'error',
@@ -79,6 +85,10 @@ describe('the Insights tab', () => {
         .getAllByRole('cell', {name: /^The /})
         .map((cell) => cell.textContent),
     ).toEqual(['The engine answered slowly', 'The upload failed', 'The composer opened'])
+    const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
+    expect(within(logs).queryByRole('cell', {name: 'rpc sessions.list'})).not.toBeInTheDocument()
+    await user.click(within(filters).getByRole('switch', {name: 'Engine calls'}))
+    expect(await within(panel).findByRole('cell', {name: 'rpc sessions.list'})).toBeVisible()
 
     expect(within(panel).getByText('Widget logs below error are not kept')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
@@ -86,7 +96,7 @@ describe('the Insights tab', () => {
       expect(within(panel).queryByText('Widget logs below error are not kept')).not.toBeInTheDocument(),
     )
 
-    await user.click(within(within(panel).getByRole('toolbar', {name: 'Filters'})).getByRole('button', {name: 'Level'}))
+    await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
     const failed = await within(panel).findByRole('cell', {name: 'The upload failed'})
     expect(within(panel).queryByRole('cell', {name: 'The engine answered slowly'})).not.toBeInTheDocument()
@@ -115,7 +125,6 @@ describe('the Insights tab', () => {
     await user.click(within(panel).getByRole('tab', {name: 'Sessions'}))
     const sessions = await within(panel).findByRole('table', {name: 'Sessions'})
     expect(await within(sessions).findByRole('cell', {name: 'Fix the checkout'})).toBeVisible()
-    expect(within(sessions).getByRole('cell', {name: 'opus-checkout'})).toBeVisible()
 
     await user.click(within(panel).getByRole('tab', {name: 'Jobs'}))
     expect(await within(panel).findByText('The jobs of this session')).toBeVisible()

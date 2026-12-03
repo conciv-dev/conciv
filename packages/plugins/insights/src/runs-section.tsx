@@ -2,7 +2,7 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
@@ -27,6 +27,13 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
+const RUN_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {
+  duration: 'md',
+  error: 'md',
+  harness: 'lg',
+  tokens: 'lg',
+}
+
 function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
   return [
     {
@@ -42,7 +49,7 @@ function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
       size: 112,
       accessorFn: (run) => STATUS_LABEL[run.status],
       cell: (context) => (
-        <span class="flex gap-1.5 items-center">
+        <span class="inline-flex gap-1.5 items-center">
           <ui.StatusDot tone={STATUS_TONE[context.row.original.status]} />
           {STATUS_LABEL[context.row.original.status]}
         </span>
@@ -53,6 +60,13 @@ function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
       header: 'Model',
       accessorFn: (run) => run.model ?? '',
       cell: (context) => <span class="font-chat-mono">{context.row.original.model ?? ''}</span>,
+    },
+    {
+      id: 'cost',
+      header: 'Cost',
+      size: 88,
+      accessorFn: (run) => run.usage?.totalCostUsd ?? 0,
+      cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
     },
     {id: 'harness', header: 'Harness', size: 96, accessorFn: (run) => run.harnessId},
     {
@@ -68,13 +82,6 @@ function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
       size: 144,
       accessorFn: (run) => (run.usage?.inputTokens ?? 0) + (run.usage?.outputTokens ?? 0),
       cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
-    },
-    {
-      id: 'cost',
-      header: 'Cost',
-      size: 88,
-      accessorFn: (run) => run.usage?.totalCostUsd ?? 0,
-      cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
     },
     {
       id: 'error',
@@ -155,6 +162,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
                 rows={runs()}
                 columns={columns()}
                 getRowId={(run) => run.runId}
+                columnShownFrom={(columnId) => RUN_SHOWN_FROM[columnId]}
                 more={pages.hasNextPage}
                 onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
               />
