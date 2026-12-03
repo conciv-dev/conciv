@@ -1,6 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {lazy, onCleanup} from 'solid-js'
+import {onCleanup} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -19,7 +19,7 @@ import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
-import {PageSessionCard} from './page-session.js'
+import {PageFailedTool, PageToolCard} from './cards.js'
 import {SessionCaptures} from './captures.js'
 import {Definition, Operations} from '@conciv/protocol/page'
 import {PAGE_TOOL_PREFIX, GRAB_NOTE_ORIGIN} from './page-helpers.js'
@@ -38,22 +38,11 @@ const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
   .catch({})
 
-function loadCards() {
-  return import('./cards.js')
-}
-
-const PageToolCard = lazy(() => loadCards().then((cards) => ({default: cards.PageToolCard})))
-
-const PageFailedTool = lazy(() => loadCards().then((cards) => ({default: cards.PageFailedTool})))
-
 export default Plugin.define({
   enforce: 'pre',
   beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    void PageToolCard.preload()
-    void PageFailedTool.preload()
-    void PageSessionCard.preload()
     const routed = () => ctx.sessions.current()
 
     const queryClient = useQueryClient()
