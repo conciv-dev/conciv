@@ -224,6 +224,8 @@ export interface MountedSession extends SessionRef {
 
 export interface SessionRun {
   status(): 'idle' | 'running'
+  /** @remarks Whether an outside agent's call into the session is going. It is not the session's own run. Reactive. */
+  outside(): 'idle' | 'running'
   interrupt(): Promise<{interrupted: boolean}>
 }
 

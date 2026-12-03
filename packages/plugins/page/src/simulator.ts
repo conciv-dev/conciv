@@ -90,7 +90,6 @@ export type Simulator = {
   mount: (root: ParentNode) => () => void
   startTask: (agent: string) => void
   touchTask: () => void
-  settleTask: () => void
   hold: (sessionId: string) => Effect.Effect<void, never, Scope.Scope>
   acceptQueue: (queueId: string, plane: AbortSignal | undefined) => void
   queueStopped: (queueId: string) => boolean
@@ -315,7 +314,6 @@ export function makeSimulator(options: SimulatorOptions): Effect.Effect<Simulato
       },
       startTask: (agent) => dispatch({type: 'task.started', agent, session: options.session()}),
       touchTask: () => dispatch({type: 'task.touched'}),
-      settleTask: () => dispatch({type: 'task.settled'}),
       hold: (sessionId) =>
         Effect.acquireRelease(
           Effect.sync(() => dispatch({type: 'run.held', sessionId})),

@@ -47,6 +47,7 @@
     "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/storage": "catalog:",
+    "@solid-primitives/timer": "catalog:",
     "@standard-schema/spec": "catalog:",
     "@tanstack/hotkeys": "catalog:",
     "@tanstack/pacer": "catalog:",
@@ -91,6 +92,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 136
+    "testBudget": 137
   }
 }

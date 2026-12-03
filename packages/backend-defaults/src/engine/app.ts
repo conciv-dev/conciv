@@ -70,6 +70,7 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
+import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -936,6 +937,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tracer,
   }
 
+  const outsideCalls = makeOutsideCalls()
   const runtime = makeCoreRuntime({
     primitives,
     plane,
@@ -943,6 +945,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     staleness,
     interruptIdle,
     cancelCodeModeJobs: (sessionId) => pluginHost.runPromise(cancelCodeModeJobs(sessionId)),
+    outsideCalls,
     runtime: pluginHost,
   })
 
@@ -983,6 +986,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ids: opts.ids,
     codeModeJob,
     codeModeWait,
+    outsideCalls,
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,

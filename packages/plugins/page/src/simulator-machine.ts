@@ -14,7 +14,6 @@ export type SimulatorEvent =
   | {readonly type: 'task.started'; readonly agent: string; readonly session: string | null}
   | {readonly type: 'task.touched'}
   | {readonly type: 'task.ended'}
-  | {readonly type: 'task.settled'}
   | {readonly type: 'run.held'; readonly sessionId: string}
   | {readonly type: 'run.released'; readonly sessionId: string}
   | {readonly type: 'queue.accepted'; readonly queueId: string}
@@ -131,8 +130,6 @@ export function transitionSimulator(state: SimulatorState, event: SimulatorEvent
       return {state, effects: [{type: state.status === 'shown' ? 'start-timeout' : 'cancel-timeout'}]}
     case 'task.ended':
       return end(state)
-    case 'task.settled':
-      return settle(state)
     case 'run.held':
       return stay({...state, heldSession: event.sessionId})
     case 'run.released':

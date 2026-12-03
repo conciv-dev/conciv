@@ -35,7 +35,8 @@ import type {ChatPlane, CodeCapability, CodeRunner, CodeSandbox, CodeTool} from 
 import {createMCPServer} from '../../ai.js'
 import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
-import {callTrace} from './call-trace.js'
+import {callTrace, type CallEnd} from './call-trace.js'
+import type {OutsideCalls, OutsideCallStop} from '../runtime/outside-calls.js'
 import {
   handedOffReply,
   handedOffText,
@@ -171,46 +172,70 @@ type CallPublisher = {
   run: {threadId: string; live: boolean}
   signal: AbortSignal
   children: () => string[]
+  track: () => OutsideCallStop
 }
 
 function replyText(reply: CodeReply): string {
   return reply.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
 }
 
-async function publishResult(calls: CallPublisher, reply: CodeReply): Promise<void> {
-  await calls.publish(calls.trace.result(calls.run, replyText(reply), reply.isError === true))
+function readCallEnd(reply: CodeReply, stop: OutsideCallStop): CallEnd {
+  if (stop.signal.aborted) return 'aborted'
+  return reply.isError === true ? 'failed' : 'completed'
+}
+
+async function publishResult(calls: CallPublisher, reply: CodeReply, stop: OutsideCallStop): Promise<void> {
+  await calls.publish(calls.trace.result(calls.run, replyText(reply), readCallEnd(reply, stop)))
   await calls.settle()
 }
 
-async function runExecute(
-  runner: CodeSandbox,
-  typescriptCode: string,
-  calls: CallPublisher,
-): Promise<CodeExecuteResult> {
-  await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
-  const raw = await runner
-    .run(typescriptCode, calls.trace.callId, calls.signal)
-    .catch((error: unknown) => ({success: false, error: {message: failureText(error)}}))
-  const parsed = ExecuteResultSchema.safeParse(raw)
-  const result = parsed.success
-    ? parsed.data
-    : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
-  const typed = typedResult(result, runner.declaredCodes, calls.children())
-  await publishResult(calls, codeExecuteReply(typed))
-  return typed
+async function tracked<Result>(calls: CallPublisher, run: (stop: OutsideCallStop) => Promise<Result>): Promise<Result> {
+  const stop = calls.track()
+  try {
+    return await run(stop)
+  } finally {
+    stop.release()
+  }
 }
 
-async function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): Promise<CodeReply> {
-  await calls.publish(calls.trace.start(calls.run, tool.name, input))
-  const reply: CodeReply = await tool.run(input, calls.trace.callId, calls.signal).then(
-    (value) => toolValueReply(value),
-    (error: unknown) => ({
-      content: [{type: 'text', text: cappedText(safeStringify({error: {message: failureText(error)}}))}],
+function stoppedText(name: string): string {
+  return aiErrors.TOOL_STOPPED({name}).message
+}
+
+function runExecute(runner: CodeSandbox, typescriptCode: string, calls: CallPublisher): Promise<CodeExecuteResult> {
+  return tracked(calls, async (stop) => {
+    await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
+    const raw = await runner
+      .run(typescriptCode, calls.trace.callId, AbortSignal.any([calls.signal, stop.signal]))
+      .catch((error: unknown) => ({success: false, error: {message: failureText(error)}}))
+    const parsed = ExecuteResultSchema.safeParse(raw)
+    const result = stop.signal.aborted
+      ? {success: false, error: {message: stoppedText(EXECUTE_TOOL_NAME)}}
+      : parsed.success
+        ? parsed.data
+        : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
+    const typed = typedResult(result, runner.declaredCodes, calls.children())
+    await publishResult(calls, codeExecuteReply(typed), stop)
+    return typed
+  })
+}
+
+function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): Promise<CodeReply> {
+  return tracked(calls, async (stop) => {
+    await calls.publish(calls.trace.start(calls.run, tool.name, input))
+    const failed = (message: string): CodeReply => ({
+      content: [{type: 'text', text: cappedText(safeStringify({error: {message}}))}],
       isError: true,
-    }),
-  )
-  await publishResult(calls, reply)
-  return reply
+    })
+    const reply: CodeReply = await tool
+      .run(input, calls.trace.callId, AbortSignal.any([calls.signal, stop.signal]))
+      .then(
+        (value) => (stop.signal.aborted ? failed(stoppedText(tool.name)) : toolValueReply(value)),
+        (error: unknown) => failed(stop.signal.aborted ? stoppedText(tool.name) : failureText(error)),
+      )
+    await publishResult(calls, reply, stop)
+    return reply
+  })
 }
 
 type McpDeps = {
@@ -230,6 +255,7 @@ type McpDeps = {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
+  outsideCalls: OutsideCalls
 }
 
 export type McpVars = {mcp: McpDeps}
@@ -306,6 +332,7 @@ export async function openCodeSession(
     run,
     signal: caller.signal,
     children: () => [...childStarts.keys()],
+    track: () => deps.outsideCalls.track(scope.id, caller.trace.callId, caller.trace.running),
   }
   const sandbox = (code: CodeSandbox): CodeSandboxSession => ({
     sandbox: code,

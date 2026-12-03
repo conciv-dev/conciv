@@ -98,6 +98,10 @@ export function useChatSession(options: UseChatSessionOptions): ChatSession {
           options.connection?.onLiveAgain?.()
           session.onLiveAgain()
         },
+        onOutsideCall: (call) => {
+          options.connection?.onOutsideCall?.(call)
+          session.onOutsideCall(call)
+        },
         onApprovalAsk: (ask) => {
           options.connection?.onApprovalAsk?.(ask)
           session.onApprovalAsk(ask)

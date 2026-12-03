@@ -121,6 +121,23 @@ export type RunClockSource = {lifecycle: RunLifecycle; receivedAt: number}
 
 export const runLifecycleEvent = defineChatEvent('conciv.run-lifecycle', RunLifecycleSchema)
 
+const OutsideCallPhaseSchema = z.enum(['running', 'completed', 'failed', 'aborted'])
+
+export type OutsideCallPhase = z.infer<typeof OutsideCallPhaseSchema>
+
+export const OutsideCallSchema = z.object({
+  callId: z.string().min(1),
+  runId: z.string().min(1),
+  client: z.string().nullable(),
+  phase: OutsideCallPhaseSchema,
+  startedAt: z.number(),
+  finishedAt: z.number().nullable(),
+})
+
+export type OutsideCall = z.infer<typeof OutsideCallSchema>
+
+export const outsideCallEvent = defineChatEvent('conciv.outside-call', OutsideCallSchema)
+
 export const sessionRunEvent = defineChatEvent('conciv.session-run', z.object({runId: z.string().min(1)}))
 
 export const idleFailedEvent = defineChatEvent('conciv.idle-failed', z.object({runId: z.string().min(1)}))

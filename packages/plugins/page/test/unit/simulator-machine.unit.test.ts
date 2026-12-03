@@ -20,10 +20,9 @@ describe("the agent's page effect lives as long as the held run of its session",
   const action: readonly SimulatorEvent[] = [
     {type: 'task.started', agent: 'agent', session: 's1'},
     {type: 'task.touched'},
-    {type: 'task.settled'},
   ]
 
-  it('shows once across the run, outlives a remount of the page, ignores another session and ends when the run lets go', () => {
+  it('shows once across the run, outlives a remount of the page, ignores another session and ends when the run lets go, and an action with no run held waits on its timeout', () => {
     const held = play(initialSimulatorState, [{type: 'attached'}, {type: 'run.held', sessionId: 's1'}])
     const acted = play(held.state, [...action, ...action, ...action])
 
@@ -42,6 +41,6 @@ describe("the agent's page effect lives as long as the held run of its session",
     expect(released.effects).toContain('hide')
 
     const unheld = play(released.state, [{type: 'hide.done'}, ...action])
-    expect(unheld.effects.filter((effect) => effect === 'hide')).toEqual(['hide'])
+    expect(unheld.effects).toEqual(['unmount-run', 'show', 'start-timeout'])
   })
 })
