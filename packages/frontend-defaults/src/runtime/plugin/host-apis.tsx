@@ -62,6 +62,7 @@ import {
 } from '../../app/context'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickPaneIds, quickSearchFor} from '../../lib/quick-search'
+import {useWidgetOpen} from '../../lib/widget-open'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
@@ -609,7 +610,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
-  const widgetOpen = useLocation({select: (location) => location.search.open === true})
+  const widgetOpen = useWidgetOpen()
 
   const showsTab = (key: string, session: SessionRef) => {
     const mounted = mountedRegion(session)
