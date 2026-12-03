@@ -39,7 +39,8 @@ const COL_SHOWN_FROM: Record<Size, string> = {
 const HEADER_CELL = 'text-chat-text-2 font-medium px-1.5 py-0.5 text-start bg-chat-panel truncate top-0 sticky'
 const CELL = 'px-1.5 py-0.5 truncate'
 const ROW = 'border-b border-chat-line'
-const ACTION_ROW = 'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill focus-ring'
+const ACTION_ROW =
+  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
 
 function readShownClass<Row>(column: Column<Row>, classes: Record<Size, string>): string {
   return column.shownFrom === undefined ? '' : classes[column.shownFrom]
@@ -68,7 +69,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
           <tr class={ROW}>
             <For each={props.columns}>
               {(column) => (
-                <th scope="col" class={`${HEADER_CELL}  ${readShownClass(column, CELL_SHOWN_FROM)}`}>
+                <th scope="col" class={[HEADER_CELL, readShownClass(column, CELL_SHOWN_FROM)].join(' ')}>
                   {column.header}
                 </th>
               )}
@@ -86,7 +87,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
               >
                 <For each={props.columns}>
                   {(column) => (
-                    <td class={`${CELL}  ${readShownClass(column, CELL_SHOWN_FROM)}`}>{column.cell(row)}</td>
+                    <td class={[CELL, readShownClass(column, CELL_SHOWN_FROM)].join(' ')}>{column.cell(row)}</td>
                   )}
                 </For>
               </tr>
