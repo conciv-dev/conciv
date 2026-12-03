@@ -1,11 +1,13 @@
-import {createMemo, For, Show, type JSX} from 'solid-js'
+import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
-import {Empty, FILTERS, LIST, Loaded, LoadMore, META, ROW, type SectionProps} from './loaded.js'
+import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
+
+const ROW_SIZE = 62
 
 type RunRow = Awaited<ReturnType<ConcivClient['runs']['list']>>['runs'][number]
 
@@ -29,41 +31,58 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
 
 function RunEntry(props: {ui: InternalUi; run: RunRow}): JSX.Element {
   return (
-    <li class={ROW}>
-      <div class="text-chat-sm flex gap-2 min-w-0 items-center">
-        <props.ui.StatusDot tone={STATUS_TONE[props.run.status]} />
-        <span class="text-chat-text font-medium shrink-0">{STATUS_LABEL[props.run.status]}</span>
-        <span class="text-chat-text-2 font-chat-mono min-w-0 truncate">{props.run.model ?? 'No model'}</span>
-        <span class="text-chat-xs text-chat-text-3 ms-auto shrink-0">
-          <props.ui.RelativeTime value={new Date(props.run.startedAt)} />
-        </span>
-      </div>
-      <div class={META}>
-        <span>{props.run.harnessId}</span>
-        <span class="tabular-nums">{formatDuration(props.run.durationMs)}</span>
-        <span class="tabular-nums">{formatTokens(props.run.usage)}</span>
-        <span class="tabular-nums">{formatCost(props.run.usage?.totalCostUsd)}</span>
-      </div>
-      <Show when={props.run.status === 'failed' && props.run.error}>
-        {(error) => <p class="text-chat-xs text-chat-danger m-0 break-anywhere">{error()}</p>}
-      </Show>
-    </li>
+    <props.ui.SettingsRow
+      title={
+        <>
+          <props.ui.StatusDot tone={STATUS_TONE[props.run.status]} />
+          <span>{STATUS_LABEL[props.run.status]}</span>
+          <Show when={props.run.model}>
+            {(model) => <span class="text-chat-text-2 font-chat-mono font-normal min-w-0 truncate">{model()}</span>}
+          </Show>
+        </>
+      }
+      description={
+        <>
+          <Parts
+            values={[
+              props.run.harnessId,
+              formatDuration(props.run.durationMs),
+              formatTokens(props.run.usage),
+              formatCost(props.run.usage?.totalCostUsd),
+            ]}
+          />
+          <Show when={props.run.status === 'failed' && props.run.error}>
+            {(error) => <span class="text-chat-danger block break-anywhere">{error()}</span>}
+          </Show>
+        </>
+      }
+    >
+      <span class="text-chat-xs text-chat-text-3 shrink-0">
+        <props.ui.RelativeTime value={new Date(props.run.startedAt)} />
+      </span>
+    </props.ui.SettingsRow>
   )
 }
 
-function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
+function RunsSummary(props: {ui: InternalUi; runs: readonly RunRow[]}): JSX.Element {
   const durations = createMemo(() => props.runs.flatMap((run) => (run.durationMs === null ? [] : [run.durationMs])))
-  const title = () => `Of the ${countLabel(props.runs.length, 'run', 'runs')} loaded`
+  const statistic = (label: string, value: () => string): string =>
+    durations().length > 0 ? `${label} ${value()}` : ''
   return (
-    <section aria-label={title()} class="p-2 rounded-chat-surface-md bg-chat-sunken flex flex-col gap-1">
-      <h3 class="text-chat-xs text-chat-text-3 font-normal m-0">{title()}</h3>
-      <div class="text-chat-sm text-chat-text-2 flex flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
-        <span>{`${props.runs.filter((run) => run.status === 'failed').length} failed`}</span>
-        <span>{`${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`}</span>
-        <span>{`Median ${durations().length > 0 ? formatDuration(median(durations())) : '—'}`}</span>
-        <span>{`Slowest ${durations().length > 0 ? formatDuration(Math.max(...durations())) : '—'}`}</span>
-      </div>
-    </section>
+    <props.ui.SettingsSection title={`Of the ${countLabel(props.runs.length, 'run', 'runs')} loaded`}>
+      <props.ui.SettingsRow
+        title={`${props.runs.filter((run) => run.status === 'failed').length} failed`}
+        description={
+          <Parts
+            values={[
+              `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
+              statistic('Median', () => formatDuration(median(durations()))),
+              statistic('Slowest', () => formatDuration(Math.max(...durations()))),
+            ]}
+          />
+        }
+      />
+    </props.ui.SettingsSection>
   )
 }
 
@@ -89,7 +108,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
     onCheckedChange: (on) => props.view.set('runs', 'statuses', toggled(filters().statuses, status, on)),
   })
   return (
-    <div class="flex flex-col gap-3 min-w-0">
+    <div class={SECTION}>
       <div class={FILTERS}>
         <props.ui.Menu
           label="Status"
@@ -110,16 +129,17 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           const runs = createMemo(() => data().pages.flatMap((page) => page.runs))
           return (
             <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
-              <RunsSummary runs={runs()} />
-              <ul aria-label="Runs" class={LIST}>
-                <For each={runs()}>{(run) => <RunEntry ui={props.ui} run={run} />}</For>
-              </ul>
-              <LoadMore
-                ui={props.ui}
+              <RunsSummary ui={props.ui} runs={runs()} />
+              <props.ui.VirtualList
+                label="Runs"
+                rows={runs()}
+                readKey={(run) => run.runId}
+                readSize={() => ROW_SIZE}
                 more={pages.hasNextPage}
-                busy={pages.isFetchingNextPage}
-                onLoad={() => void pages.fetchNextPage()}
-              />
+                onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
+              >
+                {(run) => <RunEntry ui={props.ui} run={run} />}
+              </props.ui.VirtualList>
             </Show>
           )
         }}

@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {screen, within} from '@solidjs/testing-library'
+import {screen, waitForElementToBeRemoved, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeEngineRpcClient} from '@conciv/client'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
@@ -69,14 +69,17 @@ describe('the Insights tab', () => {
 
     await user.click(await screen.findByRole('tab', {name: 'Insights'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Insights'})
-    expect(await within(panel).findByRole('radio', {name: 'Logs'})).toBeChecked()
+    expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
     expect(await within(panel).findByText('Widget logs below error are not kept')).toBeVisible()
-    const logs = await within(panel).findByRole('list', {name: 'Logs'})
+    const logs = await within(panel).findByRole('region', {name: 'Logs'})
     expect(await within(logs).findByRole('button', {name: 'The engine answered slowly'})).toBeVisible()
     const [newest, middle, oldest] = within(logs).getAllByRole('button')
     expect(newest).toHaveAccessibleName('The engine answered slowly')
     expect(middle).toHaveAccessibleName('The upload failed')
     expect(oldest).toHaveAccessibleName('The composer opened')
+
+    await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
+    await waitForElementToBeRemoved(() => within(panel).queryByText('Widget logs below error are not kept'))
 
     await user.click(within(panel).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
@@ -89,8 +92,8 @@ describe('the Insights tab', () => {
     expect(within(panel).getByText('widget')).toBeVisible()
     expect(within(panel).getByText('Environment')).toBeVisible()
 
-    await user.click(within(panel).getByRole('radio', {name: 'Runs'}))
-    const runs = await within(panel).findByRole('list', {name: 'Runs'})
+    await user.click(within(panel).getByRole('tab', {name: 'Runs'}))
+    const runs = await within(panel).findByRole('region', {name: 'Runs'})
     expect(await within(runs).findByText('The model refused the request')).toBeVisible()
     expect(within(runs).getAllByText('opus-checkout')).toHaveLength(2)
     expect(within(runs).getByText('$0.0123')).toBeVisible()
@@ -102,14 +105,14 @@ describe('the Insights tab', () => {
     expect(within(summary).getByText(/^Median /)).toBeVisible()
     expect(within(summary).getByText(/^Slowest /)).toBeVisible()
 
-    await user.click(within(panel).getByRole('radio', {name: 'Sessions'}))
-    const sessions = await within(panel).findByRole('list', {name: 'Sessions'})
+    await user.click(within(panel).getByRole('tab', {name: 'Sessions'}))
+    const sessions = await within(panel).findByRole('region', {name: 'Sessions'})
     expect(await within(sessions).findByText('Fix the checkout')).toBeVisible()
     expect(within(sessions).getByText('opus-checkout')).toBeVisible()
 
-    await user.click(within(panel).getByRole('radio', {name: 'Jobs'}))
+    await user.click(within(panel).getByRole('tab', {name: 'Jobs'}))
     expect(await within(panel).findByText('The jobs of this session')).toBeVisible()
-    const jobs = await within(panel).findByRole('list', {name: 'Jobs'})
+    const jobs = await within(panel).findByRole('region', {name: 'Jobs'})
     expect(await within(jobs).findByText('Install the dependencies')).toBeVisible()
     expect(within(jobs).getByText('pnpm install --frozen-lockfile')).toBeVisible()
     expect(within(jobs).getByText('Completed')).toBeVisible()
