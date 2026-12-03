@@ -1,4 +1,4 @@
-import {Match, Show, Switch, type JSX} from 'solid-js'
+import {For, Match, Show, Suspense, Switch, type JSX} from 'solid-js'
 import type {QueryUtils} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
 
@@ -16,48 +16,55 @@ type LoadedProps<T> = {
   readonly children: (data: () => T) => JSX.Element
 }
 
+function Loading(props: {ui: InternalUi; what: string}): JSX.Element {
+  return (
+    <div role="status" class="text-chat-sm text-chat-text-3 py-6 flex gap-2 items-center justify-center">
+      <props.ui.Loader size="small" />
+      {`Loading ${props.what}`}
+    </div>
+  )
+}
+
 export function Loaded<T>(props: LoadedProps<T>): JSX.Element {
   return (
-    <Switch
-      fallback={
-        <div role="status" class="text-chat-sm text-chat-text-3 py-6 flex gap-2 items-center justify-center">
-          <props.ui.Loader size="small" />
-          {`Loading ${props.what}`}
-        </div>
-      }
-    >
-      <Match when={props.data}>{(data) => props.children(data)}</Match>
-      <Match when={props.error}>
-        {(error) => (
-          <div class="py-2 flex flex-col gap-2 items-start">
-            <props.ui.ErrorMessage label={`The ${props.what} could not load`} message={error().message} />
-            <props.ui.Button size="small" variant="neutral" icon="rotate-cw" onClick={() => props.onRetry()}>
-              Try again
-            </props.ui.Button>
-          </div>
-        )}
-      </Match>
-    </Switch>
+    <Suspense fallback={<Loading ui={props.ui} what={props.what} />}>
+      <Switch fallback={<Loading ui={props.ui} what={props.what} />}>
+        <Match when={props.data}>{(data) => props.children(data)}</Match>
+        <Match when={props.error}>
+          {(error) => (
+            <div class="py-2 flex flex-col gap-2 items-start">
+              <props.ui.ErrorMessage label={`The ${props.what} could not load`} message={error().message} />
+              <props.ui.Button size="small" variant="neutral" icon="rotate-cw" onClick={() => props.onRetry()}>
+                Try again
+              </props.ui.Button>
+            </div>
+          )}
+        </Match>
+      </Switch>
+    </Suspense>
   )
 }
 
 export function Empty(props: {children: string}): JSX.Element {
-  return <p class="text-chat-sm text-chat-text-3 py-6 text-center">{props.children}</p>
+  return <p class="text-chat-sm text-chat-text-3 m-0 py-6 text-center">{props.children}</p>
 }
 
-export function LoadMore(props: {ui: InternalUi; more: boolean; busy: boolean; onLoad: () => void}): JSX.Element {
+export function Parts(props: {values: readonly string[]}): JSX.Element {
   return (
-    <Show when={props.more}>
-      <div class="py-2 flex justify-center">
-        <props.ui.Button size="small" variant="neutral" busy={props.busy} onClick={() => props.onLoad()}>
-          Load more
-        </props.ui.Button>
-      </div>
-    </Show>
+    <span class="flex flex-wrap gap-x-1.5 min-w-0">
+      <For each={props.values.filter((value) => value !== '')}>
+        {(value, index) => (
+          <>
+            <Show when={index() > 0}>
+              <span aria-hidden="true">·</span>
+            </Show>
+            <span class="tabular-nums">{value}</span>
+          </>
+        )}
+      </For>
+    </span>
   )
 }
 
-export const LIST = 'flex flex-col min-w-0'
-export const ROW = 'py-2 border-b border-chat-line-soft flex flex-col gap-1 min-w-0'
-export const META = 'text-chat-xs text-chat-text-3 flex flex-wrap gap-x-2 gap-y-0.5 items-center min-w-0'
-export const FILTERS = 'flex flex-wrap gap-2 items-end'
+export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0'
+export const FILTERS = 'flex flex-wrap gap-2 items-center shrink-0'

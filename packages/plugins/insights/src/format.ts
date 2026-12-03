@@ -28,19 +28,19 @@ const MINUTES = new Intl.NumberFormat(undefined, {
 const COUNT = new Intl.NumberFormat()
 
 export function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return '—'
+  if (ms === null || ms === undefined) return ''
   if (ms < 1_000) return MILLISECONDS.format(Math.round(ms))
   if (ms < 60_000) return SECONDS.format(ms / 1_000)
   return MINUTES.format(ms / 60_000)
 }
 
 export function formatCost(usd: number | null | undefined): string {
-  if (usd === null || usd === undefined) return '—'
+  if (usd === null || usd === undefined) return ''
   return `$${usd.toFixed(4)}`
 }
 
 export function formatTokens(usage: {inputTokens?: number; outputTokens?: number} | null): string {
-  if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return '—'
+  if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return ''
   return `${COUNT.format(usage.inputTokens ?? 0)} in · ${COUNT.format(usage.outputTokens ?? 0)} out`
 }
 
