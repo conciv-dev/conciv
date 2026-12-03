@@ -2,7 +2,7 @@ import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
@@ -339,6 +339,7 @@ describe('where the app opens', () => {
         return secondToken.promise
       },
       initialEntries: ['/panel/ses_shared-by-a-teammate?open=true'],
+      navigation: {widget: 'rebind'},
     })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
@@ -359,6 +360,36 @@ describe('where the app opens', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
     await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
     expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(
+      screen.getByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
+    ).toBeVisible()
+  })
+})
+
+describe('a named widget across a remount', () => {
+  test('a named widget comes back where it was with the way back, and an unnamed one starts over', async () => {
+    const user = userEvent.setup()
+    const engine = boardEngine()
+    await mountShell({engine, navigation: {widget: 'docs'}, initialEntries: ['/panel/latest?open=true']})
+    await user.click(await screen.findByRole('tab', {name: 'Board'}))
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    cleanup()
+
+    await mountShell({engine, navigation: {widget: 'docs'}})
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    cleanup()
+
+    await mountShell({engine, navigation: {widget: undefined}})
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
   })
 })
 

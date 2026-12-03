@@ -23,7 +23,7 @@ export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {reado
 export type Platform = {
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
-  navigation: 'tab' | 'browser' | {history: RouterHistory}
+  navigation: 'browser' | {widget: string | undefined} | {history: RouterHistory}
   root: ShadowRoot | Document
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]

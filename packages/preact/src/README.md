@@ -7,7 +7,7 @@ Single entry `preact.ts`: a Preact component that renders an anchor `<div>` and 
 ## Invariants
 
 - Mounting waits until the ref host exists (`if (!host) return`).
-- `apiBase` and `settings` are compared by `JSON.stringify({apiBase, settings})` (`configKey`); `plugins`, `grabProvider`, `engineToken` and `engine` are compared by reference; the stored `config` changes only when the key or one of those references changes.
+- `id`, `apiBase` and `settings` are compared by `JSON.stringify({id, apiBase, settings})` (`configKey`); `plugins`, `grabProvider`, `engineToken` and `engine` are compared by reference; the stored `config` changes only when the key or one of those references changes.
 - The effect cleanup calls `handle.unmount()` before a remount and on unmount.
 
 ## Side Effects

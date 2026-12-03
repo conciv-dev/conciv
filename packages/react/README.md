@@ -17,7 +17,7 @@ export function App() {
 
 Renders a single empty anchor `<div>`; the widget mounts into it inside a shadow root and overlays the viewport with fixed positioning, so placement in your tree doesn't affect where it appears. Unmounting the component removes the widget. SSR-safe (`'use client'`, effects don't run on the server). No Solid tooling or build plugin required.
 
-Props (all optional): `settings` (same shape as the `conciv-widget` meta config), `apiBase` (conciv server URL; defaults to the meta/query resolution). The Terminal panel is built into the widget. Plugins the engine lists reach the widget on their own.
+Props (all optional): `id` (names the widget, 1 to 64 letters, digits, `-` or `_`: a named widget keeps its history and browser tab id across a reload; two widgets on one page must not share one), `settings` (same shape as the `conciv-widget` meta config), `apiBase` (conciv server URL; defaults to the meta/query resolution). The Terminal panel is built into the widget. Plugins the engine lists reach the widget on their own.
 
 Prop changes remount the widget with the new configuration. `settings`/`apiBase` are compared by value, inline literals are fine. Passing `apiBase` explicitly is the recommended secure usage; the `?core=` query-param fallback is restricted to loopback/same-origin URLs. The widget's font and CSS `@property` registrations stay in `document.head` after unmount (idempotent, reused on remount).
 

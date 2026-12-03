@@ -168,7 +168,7 @@ export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.De
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : 'tab',
+    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : {widget: init.id},
     root: shadow.root,
     settings,
     plugins: init.plugins,

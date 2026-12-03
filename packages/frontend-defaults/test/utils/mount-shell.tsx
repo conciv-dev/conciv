@@ -81,6 +81,7 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
+  readonly navigation?: {readonly widget: string | undefined}
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
 }
@@ -118,6 +119,28 @@ function shellBinding(options: MountShellOptions) {
   return {engine, connect}
 }
 
+function shellNavigation(options: MountShellOptions): Platform['navigation'] {
+  const navigation = options.navigation
+  if (navigation === undefined)
+    return {
+      history:
+        options.history ??
+        createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel/latest?open=true'])]}),
+    }
+  if (navigation.widget === undefined) return navigation
+  const key = `conciv-history:${navigation.widget}`
+  onTestFinished(() => sessionStorage.removeItem(key))
+  if (options.initialEntries !== undefined)
+    sessionStorage.setItem(
+      key,
+      JSON.stringify({
+        entries: options.initialEntries.map((href) => ({href})),
+        index: options.initialEntries.length - 1,
+      }),
+    )
+  return navigation
+}
+
 function shellEntry(plugin: ShellPlugin): Entry {
   const {setup, ...declarations} = plugin.plugin
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
@@ -131,11 +154,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   const platform: Platform = {
     engine: binding.engine,
     connect: binding.connect,
-    navigation: {
-      history:
-        options.history ??
-        createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel/latest?open=true'])]}),
-    },
+    navigation: shellNavigation(options),
     root: document,
     settings: options.settings,
     plugins: plugins

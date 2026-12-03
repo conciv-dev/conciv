@@ -28,6 +28,11 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: ({sessionId}: {sessionId: string}) => `no live chat for session ${sessionId}`,
     why: 'The chat for this session was closed before it was read.',
   },
+  INVALID_ID: {
+    message: 'the widget id is not valid',
+    why: 'An id is 1 to 64 letters, digits, - or _.',
+    fix: 'Pass an id such as "docs-demo", or none.',
+  },
   CANNOT_BIND: {
     message: 'this host cannot bind the widget to an engine',
     fix: 'Give the host platform a connect function.',
