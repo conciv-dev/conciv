@@ -32,16 +32,23 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
-    "@tanstack/history": "^1.162.5"
+    "@tanstack/history": "^1.162.5",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:"
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
   }
 }
