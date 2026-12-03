@@ -70,13 +70,17 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
     try: () => import('./mount-impl.js'),
     catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
   }).pipe(
-    Effect.flatMap(({mountImpl}) =>
-      Effect.acquireRelease(
-        Effect.try({
-          try: () => mountImpl(init, el, widget),
-          catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
-        }),
-        (teardown) => Effect.sync(teardown),
+    Effect.flatMap(({mountImpl, claimWidgetTab}) =>
+      claimWidgetTab(init.id).pipe(
+        Effect.flatMap((browserTab) =>
+          Effect.acquireRelease(
+            Effect.try({
+              try: () => mountImpl(init, el, widget, browserTab),
+              catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+            }),
+            (teardown) => Effect.sync(teardown),
+          ),
+        ),
       ),
     ),
   )

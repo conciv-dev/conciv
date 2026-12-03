@@ -548,7 +548,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()

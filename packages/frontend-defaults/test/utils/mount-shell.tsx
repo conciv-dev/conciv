@@ -3,6 +3,7 @@ import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
 import {Deferred, Effect} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -82,6 +83,7 @@ type MountShellOptions = {
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
   readonly navigation?: {readonly widget: string | undefined}
+  readonly browserTab?: BrowserTabId
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
 }
@@ -155,6 +157,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     engine: binding.engine,
     connect: binding.connect,
     navigation: shellNavigation(options),
+    browserTab: options.browserTab,
     root: document,
     settings: options.settings,
     plugins: plugins

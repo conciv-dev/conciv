@@ -7,6 +7,10 @@ import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {browserTabsOnceCounted} from '../utils/engine-client.js'
+import {createORPCClient} from '@orpc/client'
+import type {EngineClient} from '@conciv/client'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
 
 describe('the panel size', () => {
@@ -374,15 +378,23 @@ describe('a named widget across a remount', () => {
   test('a named widget comes back where it was with the way back, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
-    await mountShell({engine, navigation: {widget: 'docs'}, initialEntries: ['/panel/latest?open=true']})
+    const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+    await mountShell({
+      engine,
+      browserTab,
+      navigation: {widget: 'docs'},
+      initialEntries: ['/panel/latest?open=true'],
+    })
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    await mountShell({engine, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
+    expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await user.click(screen.getByRole('button', {name: 'Back'}))
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()

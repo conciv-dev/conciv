@@ -3,15 +3,18 @@ import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import type {Deferred} from 'effect'
+import {Effect, type Deferred, type Scope} from 'effect'
 import type {WidgetApi} from '@conciv/protocol/widget'
 import {
   ConcivApp,
   WIDGET_LAYER,
+  claimBrowserTab,
   createBrowserEngine,
   openBrowserDraftStore,
+  readSessionStorage,
   type Platform,
 } from '@internal/frontend-defaults'
+import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -156,7 +159,23 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
-export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
+export function claimWidgetTab(
+  widget: string | undefined,
+): Effect.Effect<BrowserTabId | undefined, never, Scope.Scope> {
+  if (widget === undefined) return Effect.succeed(undefined)
+  return claimBrowserTab({
+    widget,
+    storage: readSessionStorage(),
+    locks: typeof navigator === 'undefined' ? undefined : navigator.locks,
+  })
+}
+
+export function mountImpl(
+  init: ConcivInit,
+  el: HTMLElement,
+  widget: Deferred.Deferred<WidgetApi>,
+  browserTab: BrowserTabId | undefined,
+): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const engine = mountEngine(init)
@@ -169,6 +188,7 @@ export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.De
     engine: engine.engine,
     connect: engine.connect,
     navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : {widget: init.id},
+    browserTab,
     root: shadow.root,
     settings,
     plugins: init.plugins,
