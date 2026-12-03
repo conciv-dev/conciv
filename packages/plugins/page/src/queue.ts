@@ -2,13 +2,15 @@ export * as PageQueue from './queue.js'
 import {Clock, Deferred, Effect} from 'effect'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
+import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED} from './page-types.js'
 import {
-  PAGE_QUEUE_REFUSED,
-  PAGE_QUEUE_STOPPED,
   type PageQueueHandle,
   type PageQueueResult,
   PageRaisedErrorSchema as Raised,
-} from './page-types.js'
+  Action,
+  type Result,
+} from '@conciv/protocol/page'
+import {type PageChangeEntry} from './page-helpers.js'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import {
   createQueueState,
@@ -20,7 +22,6 @@ import {
   type QueueEvent,
   type Settled,
 } from './queue-machine.js'
-import {Action, type PageChangeEntry, type Result} from './rpc.js'
 import {pageErrors} from './errors/errors.js'
 
 export type RequestSettlement =

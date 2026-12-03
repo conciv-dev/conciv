@@ -21,7 +21,8 @@ import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
 import {PageSessionCard} from './page-session.js'
 import {SessionCaptures} from './captures.js'
-import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
+import {Definition, Operations} from '@conciv/protocol/page'
+import {PAGE_TOOL_PREFIX, GRAB_NOTE_ORIGIN} from './page-helpers.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
@@ -29,7 +30,6 @@ import {dehydrate} from './dehydrate.js'
 import {describe, installReactBridge, locate, makeTracker, reactBridge, rootFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
-import {GRAB_NOTE_ORIGIN} from './rpc.js'
 import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import pluginCss from './.generated/css.js'
@@ -175,7 +175,7 @@ export default Plugin.define({
   },
 })
 
-export function makeReactTree(log: BaseContext['log']): ReactTree {
+function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
   return {
     rootFibers,

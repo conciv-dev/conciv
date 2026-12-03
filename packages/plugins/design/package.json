@@ -50,7 +50,6 @@
   },
   "dependencies": {
     "@blazediff/core": "catalog:",
-    "@conciv/plugin-page": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",

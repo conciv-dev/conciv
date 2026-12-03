@@ -4,7 +4,7 @@ import {createGenerator} from 'unocss'
 import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
 import {TestLLM} from '@conciv/backend-test-utils'
-import page from '@conciv/plugin-page'
+import page from '@internal/plugin-page'
 import {listerPlugin} from '@internal/engine-kit'
 import pluginUnoConfig from '../../uno.config.js'
 

@@ -1,21 +1,23 @@
 import {Effect, Exit, Schedule, Scope, ScopedRef, Option} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
+import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
 import {
-  ok,
-  PAGE_QUEUE_STOPPED,
-  PAGE_QUEUE_STOPPED_MESSAGE,
   PageRaisedErrorSchema,
-  type PageResult,
-} from './page-types.js'
+  type CssBundle,
+  type ElementCapture,
+  type ElementCaptureKind,
+  type PageCaptureBundle,
+  type ToolCaptureMode,
+  Operations,
+  SHORT_MAX,
+  type Action,
+  type File,
+  type Outcome,
+  type Operation,
+} from '@conciv/protocol/page'
+import {type PageCommand} from './page-helpers.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
-import type {
-  CssBundle,
-  ElementCapture,
-  ElementCaptureKind,
-  PageCaptureBundle,
-  ToolCaptureMode,
-} from './element-capture-types.js'
 import {
   addRef,
   buildSnapshot,
@@ -38,7 +40,6 @@ import {
 } from './capture.js'
 import {reactBridge, type Tracker} from './react.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
-import {Operations, SHORT_MAX, type Action, type File, type Outcome, type PageCommand, type Operation} from './rpc.js'
 import {screenshot} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
@@ -836,11 +837,11 @@ export function makePageOperations(
   return {execute, dispose}
 }
 
-export function fail(message: string): never {
+function fail(message: string): never {
   throw pageErrors.OPERATION_FAILED({message})
 }
 
-export function badArgs(message: string): never {
+function badArgs(message: string): never {
   throw pageErrors.INVALID_ARGS({message})
 }
 
@@ -848,7 +849,7 @@ function isSchemaRejection(error: unknown): error is Error {
   return error instanceof Error && error.name === 'ZodError' && Array.isArray(Reflect.get(error, 'issues'))
 }
 
-export function toPageFailure(error: unknown): EvlogError {
+function toPageFailure(error: unknown): EvlogError {
   if (EvlogError.isEvlogError(error)) return error
   if (isSchemaRejection(error)) return pageErrors.INVALID_ARGS({message: error.message, cause: error})
   return pageErrors.OPERATION_FAILED({
@@ -857,7 +858,7 @@ export function toPageFailure(error: unknown): EvlogError {
   })
 }
 
-export function isJsonSerializable(value: unknown): boolean {
+function isJsonSerializable(value: unknown): boolean {
   return isStructurallySerializable(value, new Set<object>())
 }
 
@@ -982,7 +983,7 @@ function outcome(last: Settled, waitedMs: number): HotUpdateWait {
   return {supported: true, applied: last.error === null, waitedMs, error: last.error}
 }
 
-export function watchHotUpdates(hot: HotSurface | undefined): (timeoutMs: number) => Promise<HotUpdateWait> {
+function watchHotUpdates(hot: HotSurface | undefined): (timeoutMs: number) => Promise<HotUpdateWait> {
   if (hot === undefined) return async () => ({supported: false, applied: false, waitedMs: 0, error: null})
   const state: {last: Settled | null} = {last: null}
   const settled = new EventTarget()

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {distill} from '../../src/distill.js'
 import {recordingParts} from '../../src/format.js'
 import {RrwebEventSchema} from '../../src/rpc.js'
@@ -17,7 +17,7 @@ describe('the user records the page and sends it to the agent', () => {
     const user = userEvent.setup()
     const engine = await createEngine(
       {plugins: [['@conciv/plugin-recorder', {masking: 'inputs', windowMinutes: 10, console: true}]]},
-      {plugins: ['@conciv/plugin-page']},
+      {plugins: ['@internal/plugin-page']},
     )
     render(() => (
       <form>
@@ -107,7 +107,7 @@ describe('the agent records during a reply', () => {
     createEngine,
   }) => {
     const user = userEvent.setup()
-    const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {plugins: ['@internal/plugin-page']})
     await engine.write(
       '.conciv/recorder/recordings/saved-checkout.json',
       JSON.stringify({

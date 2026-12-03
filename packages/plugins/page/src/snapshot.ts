@@ -146,7 +146,7 @@ export function selectDeep(scope: ParentNode, selector: string): Element[] {
   return [scope, ...openShadowRoots(scope)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
 }
 
-export function pageShadowRoot(element: Element): ShadowRoot | null {
+function pageShadowRoot(element: Element): ShadowRoot | null {
   if (element.shadowRoot === null) return null
   return isOurs(element) ? null : element.shadowRoot
 }

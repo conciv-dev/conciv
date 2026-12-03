@@ -54,7 +54,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@conciv/plugin-page": "workspace:^",
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "effect": "catalog:",
@@ -69,6 +68,7 @@
     "@internal/engine-kit": "workspace:*",
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
+    "@internal/plugin-page": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",

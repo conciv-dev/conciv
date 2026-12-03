@@ -20,32 +20,28 @@ import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {SessionId} from '@conciv/types/chat-types'
+import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
 import {
-  PAGE_QUEUE_REFUSED,
-  PAGE_QUEUE_STOPPED,
-  PAGE_QUEUE_SYNC_MS,
   PageRaisedErrorSchema,
   type PageQueueHandle,
   type PageQueueResult,
-} from './page-types.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
-import {PageQueue} from './queue.js'
-import type {GrabStore} from './grabs.js'
-import {
   Definition,
-  PageChangeEntrySchema,
   type Action,
   type Command,
   type Outcome,
-  type PageChangeEntry,
   type Result,
   type Work,
-  queueNotice,
-} from './rpc.js'
+  PageCaptureBundleSchema,
+  type PageCaptureBundle,
+  type SessionCaptures,
+} from '@conciv/protocol/page'
+import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
+import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
+import {PageQueue} from './queue.js'
+import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
 import {SESSION_NOT_FOUND_CODE, pageErrors} from './errors/errors.js'
 import {EvlogError} from 'evlog'
-import {PageCaptureBundleSchema, type PageCaptureBundle, type SessionCaptures} from './element-capture-types.js'
 import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
 
 const TAB_RETURN_MS = 5000
@@ -101,7 +97,7 @@ export function toolFailure(error: PageError): Tool.Error {
   return goneAfterDispatch(error) ? disconnectedAfterDispatch() : disconnectedBeforeDispatch()
 }
 
-export function readPageCode(error: Tool.Error): string {
+function readPageCode(error: Tool.Error): string {
   return PAGE_CODE.exec(error.message)?.[1] ?? Coded.safeParse(error.metadata).data?.code ?? 'failed'
 }
 
@@ -595,7 +591,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
 const Change = PageChangeEntrySchema.omit({seq: true})
 const Stored = z.json()
 
-export function fromStorage(storage: Context['storage']) {
+function fromStorage(storage: Context['storage']) {
   const every = (prefix: string, after?: string): Effect.Effect<StorageEntry[]> =>
     storage
       .scan({prefix, ...(after === undefined ? {} : {after})})

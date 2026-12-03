@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Engine} from '@conciv/backend-test-utils'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
-import {Command} from '../../src/rpc.js'
+import {Command} from '@conciv/protocol/page'
 
 export const TAB = 'tab_11111111-1111-4111-8111-111111111111'
 

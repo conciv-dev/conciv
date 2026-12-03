@@ -11,7 +11,7 @@ import {
   type GroupPath,
   type Grouper,
 } from '@conciv/ui-kit-chat'
-import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX} from './rpc.js'
+import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX} from './page-helpers.js'
 
 type PageSessionThinkingPart = Extract<ChatPart, {type: 'thinking'}>
 

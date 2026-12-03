@@ -37,6 +37,7 @@ export default defineConfig({
     'src/execute-schemas.ts',
     'src/protocol.ts',
     'src/simulation.ts',
+    'src/page.ts',
     'src/ui-agent.ts',
   ],
   platform: 'node',

@@ -588,14 +588,11 @@
     "@conciv/grab",
     "@conciv/mascot",
     "@conciv/plugin-ios",
-    "@conciv/plugin-page",
     "@conciv/plugin-try-it",
     "@conciv/skills",
     "@conciv/solid-diffs",
     "@conciv/ui-kit-chat-tools",
-    "@conciv/ui-kit-tap",
-    "bippy",
-    "react-grab"
+    "@conciv/ui-kit-tap"
   ],
   "ignoreUnresolvedImports": [
     "collections/*",
@@ -616,7 +613,6 @@
     "@conciv/backend-app-api",
     "@conciv/plugin-design",
     "@conciv/plugin-ios",
-    "@conciv/plugin-page",
     "@conciv/plugin-recorder",
     "@conciv/plugin-tanstack",
     "@conciv/plugin-test-runner",

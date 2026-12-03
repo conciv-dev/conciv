@@ -35,7 +35,7 @@ The rest:
 
 - `packages/plugins/*`: one package per plugin (page, terminal, tanstack, ios, recorder, test-runner, try-it,
   whiteboard). A plugin's code lives only in its own package, engine part and browser part together, never in core,
-  defaults or app. The page plugin's tools, rpc, connection and tab handling are in `@conciv/plugin-page`; the engine
+  defaults or app. The page plugin's tools, connection and tab handling are in `@internal/plugin-page` (private, a built-in like the terminal, configured by its id `conciv.page`), and its rpc contract is `@conciv/protocol/page`; the engine
   knows nothing about tabs. pty is the exception that stays in the engine (`backend-defaults`), as opencode keeps it in
   `packages/core/src/pty`.
 - `@conciv/protocol` (the oRPC contract and shared schemas), `@conciv/types` (wire types), `@conciv/client` (the
@@ -302,7 +302,7 @@ maintainer's yes.
   and `plugins: {<id>: handlers}` answers a plugin's own rpc. When the fake cannot do something a test needs, extend
   the fake to match the real engine; never drop the step.
 - A plugin's own fakes ship from the plugin, as Backstage's `@backstage/plugin-catalog-react/testUtils`
-  (`catalogApiMock`): a `./test-utils` subpath, e.g. `@conciv/plugin-page/test-utils` (`pageTestPlugin`, the page
+  (`catalogApiMock`): a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
   built-in as the test app renders it) and `@conciv/plugin-test-runner/test-utils` (`createTestRunState`). Other
   plugins' tests import them; nothing re-creates them.
 - `@internal/vitest-config`: `concivTest({environment?, browser?})` in the package's `vitest.config.ts`, or in its

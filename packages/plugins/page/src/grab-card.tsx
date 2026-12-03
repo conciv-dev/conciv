@@ -5,7 +5,8 @@ import {useQuery} from '@conciv/client'
 import type {MountedSession, NoteCardProps} from '@conciv/frontend-plugin-api'
 import {Button, Dialog, Loader} from '@conciv/ui-kit-system'
 import {sourceLabel} from '@conciv/grab'
-import {Definition, readGrabId, type GrabId, type StoredGrab} from './rpc.js'
+import {Definition, type GrabId, type StoredGrab} from '@conciv/protocol/page'
+import {readGrabId} from './page-helpers.js'
 
 type GrabPreview = NonNullable<StoredGrab['preview']>
 
@@ -191,7 +192,7 @@ function documentFor(html: string, surface: Surface): string {
   return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${CSP}"><style>html{background:${surface.base}}body{margin:0;background:${surface.overlay}}</style></head><body>${html}</body></html>`
 }
 
-export function GrabSnapshotFrame(props: {html: string; width: number; height: number; class: string}): JSX.Element {
+function GrabSnapshotFrame(props: {html: string; width: number; height: number; class: string}): JSX.Element {
   const [surface, setSurface] = createSignal<Surface>(DEFAULT_SURFACE)
   let node: SVGSVGElement | undefined
   onMount(() => {

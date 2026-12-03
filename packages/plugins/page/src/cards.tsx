@@ -1,6 +1,6 @@
 import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
 import {Dynamic} from 'solid-js/web'
-import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './rpc.js'
+import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
   DANGER_TEXT_CLASS,

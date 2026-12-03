@@ -3,14 +3,14 @@
 ## Overview
 
 The oRPC contract (procedures plus zod schemas) shared by the engine and its clients, the event and session schemas
-(`src/schema`), the execute tool's schemas, and the simulation drive contract.
+(`src/schema`), the execute tool's schemas, the simulation drive contract, and the page plugin's rpc contract (`./page`).
 `package.json` describes it as internal to `@conciv/it`; it is published with `publishConfig.access: public`. ESM only.
 
 ## Interface
 
 - [src/README.md](./src/README.md): what each source file holds.
 - `exports` (`package.json`): `.` (`src/protocol.ts`), one subpath per `src/schema/*` file, `./execute-schemas`,
-  `./options` and `./simulation`, built by `tsdown` (`tsdown.config.ts`, one file per module).
+  `./options`, `./simulation` and `./page`, built by `tsdown` (`tsdown.config.ts`, one file per module).
 
 ## Invariants
 
