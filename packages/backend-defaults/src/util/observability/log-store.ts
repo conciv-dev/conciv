@@ -1,5 +1,5 @@
 import type {Environment} from '@marcbachmann/cel-js'
-import {getTableColumns, lt, sql, type SQL} from 'drizzle-orm'
+import {eq, getTableColumns, lt, sql, type SQL} from 'drizzle-orm'
 import {Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
@@ -14,8 +14,6 @@ import type * as LogLevel from './log-level.js'
 import {
   attributeKeysSql,
   attributeValuesSql,
-  decodeCursor,
-  encodeCursor,
   groupedSql,
   isGrouped,
   orderSql,
@@ -23,6 +21,7 @@ import {
   readAttributeKeys,
   readAttributeValues,
   readGroup,
+  sortSql,
 } from './log-query.js'
 import {compileWhere} from './log-where.js'
 
@@ -150,12 +149,26 @@ const {plugin: _plugin, kind: _kind, traceId: _traceId, ...storedColumns} = getT
 
 const SortValueSchema = z.union([z.string(), z.number(), z.null()]).catch(null)
 
-function readCursor(input: LogsQuery) {
-  if (input.cursor === undefined) return Effect.succeed(undefined)
-  const cursor = decodeCursor(input.cursor)
-  if (cursor === undefined)
-    return Effect.fail(engineErrors.BAD_REQUEST({message: 'the logs cursor is not one a logs.query page returned'}))
-  return Effect.succeed(cursor)
+function readCursor(db: ConcivDb, input: LogsQuery) {
+  const id = input.cursor
+  if (id === undefined) return Effect.succeed(undefined)
+  return db
+    .select({value: sql<unknown>`${sortSql(input)}`})
+    .from(logEvents)
+    .where(eq(logEvents.id, id))
+    .limit(1)
+    .pipe(
+      Effect.orDie,
+      Effect.flatMap(([row]) =>
+        row === undefined
+          ? Effect.fail(
+              engineErrors.BAD_REQUEST({
+                message: 'the logs cursor names no stored row; query again from the first page',
+              }),
+            )
+          : Effect.succeed({value: SortValueSchema.parse(row.value), id}),
+      ),
+    )
 }
 
 function readWhere(environment: Environment, where: string | undefined) {
@@ -167,21 +180,17 @@ function readWhere(environment: Environment, where: string | undefined) {
 
 function readRows(db: ConcivDb, input: LogsQuery, where: SQL | undefined) {
   return Effect.gen(function* () {
-    const query = rawQuery(input, where, yield* readCursor(input))
+    const query = rawQuery(input, where, yield* readCursor(db, input))
     const found = yield* db
-      .select({...storedColumns, sortValue: sql<unknown>`${query.sort}`})
+      .select(storedColumns)
       .from(logEvents)
       .where(query.where)
       .orderBy(...orderSql(query))
       .limit(input.limit + 1)
       .pipe(Effect.orDie)
-    const page = found.slice(0, input.limit)
-    const last = page.at(-1)
-    const events = page.map(({sortValue: _sortValue, ...row}) => row)
-    const next =
-      found.length > input.limit && last !== undefined
-        ? encodeCursor({value: SortValueSchema.parse(last.sortValue), id: last.id})
-        : null
+    const events = found.slice(0, input.limit)
+    const last = events.at(-1)
+    const next = found.length > input.limit && last !== undefined ? last.id : null
     return {events, groups: [], next} satisfies LogsQueryResult
   })
 }

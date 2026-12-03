@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
+import {cliErrors} from '@conciv/errors'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {runRpc, type CliTarget} from './request.js'
 import {handler} from './router/handler.js'
@@ -50,6 +51,10 @@ const QueryModelSchema = z.object({
 type QueryModel = z.infer<typeof QueryModelSchema>
 
 async function followLogs(target: CliTarget, model: QueryModel): Promise<CliOutcome> {
+  if (model.where !== undefined)
+    throw cliErrors.ARGUMENTS_INVALID({
+      problems: '--where does not apply to --follow yet; filter the live events with --level',
+    })
   await runRpc(target, async (rpc) => {
     const level = model.level === undefined ? undefined : [model.level]
     for await (const event of await rpc.logs.tail({level})) process.stdout.write(`${JSON.stringify(event)}\n`)

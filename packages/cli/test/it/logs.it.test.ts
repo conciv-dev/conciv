@@ -4,7 +4,7 @@ import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it('conciv logs with --grep in another case, --level and --since, or a CEL --where, prints the level and the matching events, newest first', async ({
+  it('conciv logs with --grep in another case, --level and --since, or a CEL --where, prints the level and the matching events, newest first, and refuses --where with --follow', async ({
     createEngine,
   }) => {
     const service = 'cli-logs-journey'
@@ -48,6 +48,17 @@ describe('reading the stored logs from the terminal', () => {
     expect(JSON.parse(slow.stdout)).toEqual({
       ok: true,
       data: {level: 'info', events: [expect.objectContaining({level: 'warn', service, message: 'slow server call'})]},
+    })
+
+    const followed = await cli(['logs', '--follow', '--where', 'plugin == "tanstack"'], {engine})
+
+    expect(followed.exitCode).not.toBe(0)
+    expect(JSON.parse(followed.stdout)).toEqual({
+      ok: false,
+      error: expect.objectContaining({
+        kind: 'user',
+        message: '--where does not apply to --follow yet; filter the live events with --level',
+      }),
     })
   })
 })
