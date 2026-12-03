@@ -14,6 +14,7 @@ const definition: Plugin.Definition = Plugin.define({
     const tab: PanelTab = {
       id: 'insights',
       title: 'Insights',
+      pinned: true,
       label: () => (
         <>
           <ctx.ui.Icon name="list-filter" size="small" />

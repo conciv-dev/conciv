@@ -74,8 +74,9 @@ describe('the Insights tab', () => {
     expect(within(panel).queryByRole('button', {name: 'The composer opened'})).not.toBeInTheDocument()
 
     await user.click(failed)
-    expect(await within(panel).findByText('cart.png', {exact: false})).toBeVisible()
-    expect(within(panel).getByText('Service')).toBeVisible()
+    expect(await within(panel).findByText('Service')).toBeVisible()
+    expect(within(panel).getByText('widget')).toBeVisible()
+    expect(within(panel).getByText('Environment')).toBeVisible()
 
     await user.click(within(panel).getByRole('radio', {name: 'Runs'}))
     const runs = await within(panel).findByRole('list', {name: 'Runs'})
