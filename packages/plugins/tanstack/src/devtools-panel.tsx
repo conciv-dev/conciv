@@ -1,9 +1,9 @@
-import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, type Accessor, type JSX} from 'solid-js'
+import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, untrack, type Accessor, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import type {AnyRouter} from '@tanstack/react-router'
-import {Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
@@ -33,7 +33,9 @@ type RouterCoreClass = new (options: {
 
 type OnlineStatus = {subscribe: (listener: (online: boolean) => void) => () => void; isOnline: () => boolean}
 
-type QueryCoreClass = new (options: Readonly<Record<string, unknown>>) => Core
+type Scheme = 'light' | 'dark'
+
+type QueryCoreClass = new (options: Readonly<Record<string, unknown>>) => Core & {setTheme(theme: Scheme): void}
 
 const isFunction = (value: unknown) => Predicate.isFunction(value)
 
@@ -88,7 +90,7 @@ async function loadRouterMount(): Promise<Mount | null> {
   }
 }
 
-async function loadQueryMount(tree: ReactTree | null): Promise<Mount | null> {
+async function loadQueryMount(tree: ReactTree | null, scheme: Accessor<Scheme>): Promise<Mount | null> {
   const client = tree === null ? null : findQueryClient(tree)
   if (client === null) return null
   const loaded = QueryModule.parse(await loadModule('query'))
@@ -106,8 +108,10 @@ async function loadQueryMount(tree: ReactTree | null): Promise<Mount | null> {
       initialIsOpen: true,
       errorTypes: [],
       shadowDOMTarget,
+      theme: untrack(scheme),
     })
     core.mount(element)
+    createKeyed(scheme, (theme) => core.setTheme(theme))
     return () => core.unmount()
   }
 }
@@ -200,6 +204,6 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
     title: 'Query',
     missing: 'No query client on this page.',
     found: () => queryClient() !== null,
-    load: () => loadQueryMount(tree()),
+    load: () => loadQueryMount(tree(), () => ctx.appearance.mode()),
   })
 }
