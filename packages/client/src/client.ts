@@ -46,7 +46,7 @@ import {createTanstackQueryUtils, type RouterUtils} from '@orpc/tanstack-query'
 import {contractCode} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
 
-export function makeQueryUtils(client: EngineClient): RouterUtils<EngineClient> {
+export function makeQueryUtils(client: Omit<EngineClient, 'event'>): RouterUtils<Omit<EngineClient, 'event'>> {
   return createTanstackQueryUtils(client)
 }
 
