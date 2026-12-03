@@ -250,7 +250,7 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; the agent searches the session picker and opens a session from it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; the agent searches the session picker and opens a session from it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
@@ -300,6 +300,18 @@ describe('the agent writes in the composer and works across sessions', () => {
     expect(screen.getByRole('article', {name: 'You: Shelve the crates'})).toBeVisible()
 
     const sendSentence = 'Sends this message as you'
+    const emptySubmit = engine.session
+      .tool('agent_act')
+      .call({steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
+    await userEvent.click(
+      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+    )
+    expect(await emptySubmit).toEqual(
+      expect.objectContaining({
+        ok: false,
+        error: expect.objectContaining({step: 0, message: expect.stringContaining('The message was not sent')}),
+      }),
+    )
     const sending = engine.session.tool('agent_act').call({
       steps: [
         {ref: 'Message the conciv agent', action: 'setValue', args: ['Ship it now']},

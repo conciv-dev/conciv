@@ -3,6 +3,7 @@ import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
 import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
+import {widgetErrors} from '@conciv/errors'
 import {SENDS_AS_YOU, useOwnComposer} from '../agent/ui-agent.js'
 
 export type SelectionOffsets = {start: number; end: number}
@@ -32,13 +33,22 @@ type ComposerInputAdapterProps = {
   menuBoundary?: () => Element | undefined
 }
 
+function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType<typeof useComposerContext>): boolean {
+  if (context.sendingAttachments() || composer.isStopping()) return false
+  return composer.canSend() || context.staged() > 0
+}
+
 export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const handlers = useComposerHandlers()
   const ownComposer = useOwnComposer()
   let wrapper: HTMLDivElement | undefined
-  const submit = () => wrapper?.closest('form')?.requestSubmit()
+  const submit = () => {
+    if (!canSubmit(composer, context)) return Promise.reject(widgetErrors.SEND_SKIPPED())
+    wrapper?.closest('form')?.requestSubmit()
+    return undefined
+  }
   const cancelOnEscape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !(composer.canCancel() || composer.isStopping())) return
     event.preventDefault()

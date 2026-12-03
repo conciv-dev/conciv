@@ -176,7 +176,7 @@ function editableAttributes(options: {
 export function RichTextField(props: {
   value: string
   onValueChange: (value: string) => void
-  onSubmit?: () => void
+  onSubmit?: () => unknown
   onSelectionChange?: (selection: RichTextFieldSelection) => void
   initialSelection?: RichTextFieldSelection
   placeholder?: string
@@ -208,7 +208,9 @@ export function RichTextField(props: {
       onSubmit: () => props.onSubmit?.(),
     },
   })
-  const submitDraft = () => props.onSubmit?.()
+  const submitDraft = () => {
+    void Promise.resolve(props.onSubmit?.()).catch(() => undefined)
+  }
   const editableAttributeSet = () => ({
     ...editorMachine.rootProps(),
     ...editableAttributes({
