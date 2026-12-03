@@ -153,7 +153,12 @@ async function acting(call: Call, input: Locator, value: () => unknown, beat: Be
   if (queued === undefined) {
     call.simulator.startTask(call.agentId)
     call.simulator.touchTask()
-    return result(await value())
+    return Effect.runPromise(
+      Effect.tryPromise({try: async () => value(), catch: (error) => error}).pipe(
+        Effect.map(result),
+        Effect.ensuring(Effect.sync(() => call.simulator.settleTask())),
+      ),
+    )
   }
   return Effect.runPromise(
     playQueued({input, call, queued, beat, value}).pipe(

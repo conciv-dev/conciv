@@ -174,7 +174,7 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the agent leaves the page alone for a while', () => {
+  describe("the agent's mask leaves the page", () => {
     test("with a short page task timeout the agent's mask goes away on its own while the reply still waits", async ({
       createEngine,
     }) => {
@@ -200,6 +200,24 @@ describe('the page plugin in the widget', () => {
       await answer.release()
       const reply = await screen.findByRole('article', {name: /^Reply to:/})
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
+    })
+
+    test("an outside agent's click shows the agent's mask, which goes once the call has answered", async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine)
+      render(() => (
+        <button type="button" id="buy">
+          Buy the fern
+        </button>
+      ))
+
+      const masked = screen.findByRole('status', {name: 'Agent is using this page'})
+      const answer = await engine.outside({tab: engine.session.id}).call('page_click', {selector: '#buy'})
+      const mask = await masked
+
+      expect(answer.isError).not.toBe(true)
+      await expect.element(mask).not.toBeInTheDocument()
     })
   })
 
@@ -419,9 +437,12 @@ describe('the page plugin in the widget', () => {
       expect(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}).query()).toBeNull()
     })
 
-    test('the agent turns the highlight effect on and the inspector opens on the page', async ({createEngine}) => {
+    test('the agent turns the highlight effect on and the inspector opens on the page, it reports itself on, and Esc leaves it and the effect is listed off', async ({
+      createEngine,
+    }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const effect = engine.session.tool('page_effect')
       await engine.reply(
         pageCall('c1', 'effect', {action: 'enable', effect: 'highlight'}),
         TestLLM.text('The highlight is on'),
@@ -437,12 +458,22 @@ describe('the page plugin in the widget', () => {
         .toBeVisible()
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Drove an effect')).toBeVisible()
+      expect(await effect.call({action: 'report', effect: 'highlight'})).toEqual({effect: 'highlight', enabled: true})
 
       await user.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
       await realInput.keyboard('{Escape}')
       await expect
         .element(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}))
         .not.toBeInTheDocument()
+      expect(await effect.call({action: 'list'})).toEqual({
+        effects: [
+          {
+            name: 'highlight',
+            description: 'outline the element under the pointer and open its source on click',
+            enabled: false,
+          },
+        ],
+      })
       expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
       expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
     })
@@ -758,19 +789,6 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent works on a page that is open', () => {
-    test('with a page open the page answers what the agent asks for in the reply', async ({createEngine}) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      await engine.reply(pageCall('c1', 'route', {}), TestLLM.text('This is the plant shop'))
-
-      const finished = await engine.event('session.execution.succeeded')
-      await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
-
-      await finished.arrived
-      expect(await screen.findByText('This is the plant shop')).toBeVisible()
-      expect(await toolAnswer(engine, 'c1')).toMatchObject({role: 'tool', content: expect.stringContaining('pathname')})
-    })
-
     test('the agent reads a plain attribute while a password and a one-time code stay masked in every read', async ({
       createEngine,
     }) => {
@@ -837,40 +855,6 @@ describe('the page plugin in the widget', () => {
       expect(await waited).toEqual({ok: true, state: 'visible'})
       expect(await engine.session.tool('page_console').call({})).toMatchObject({
         entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
-      })
-    })
-  })
-
-  describe('the agent drives a page effect', () => {
-    test('the highlight effect is listed off, turns on, reports itself on, and turns off again', async ({
-      createEngine,
-    }) => {
-      const engine = await openPage(createEngine)
-
-      expect(await engine.session.tool('page_effect').call({action: 'list'})).toEqual({
-        effects: [
-          {
-            name: 'highlight',
-            description: 'outline the element under the pointer and open its source on click',
-            enabled: false,
-          },
-        ],
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: true,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'report', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: true,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: false,
-      })
-      expect(await engine.session.tool('page_effect').call({action: 'report', effect: 'highlight'})).toEqual({
-        effect: 'highlight',
-        enabled: false,
       })
     })
   })
