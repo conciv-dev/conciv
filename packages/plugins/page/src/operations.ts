@@ -752,6 +752,10 @@ function failure(error: EvlogError): Outcome {
   return raised.success ? {type: 'failure', code, message, raised: raised.data} : {type: 'failure', code, message}
 }
 
+type CommandSpan = {readonly toolCallId: string; readonly start: number; end: number | undefined}
+
+const RECENT_COMMANDS = 100
+
 type FrameConsole = {readonly document: Document | null; readonly entries: ConsoleEntry[]}
 
 export function makePageOperations(
@@ -766,11 +770,11 @@ export function makePageOperations(
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
   const consoleBuf = Effect.runSync(consoleBuffer(window).pipe(Scope.provide(scope)))
-  const running: string[] = []
+  const spans: CommandSpan[] = []
+  const toolCallAt = (time: number) =>
+    spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
   Effect.runSync(
-    pageCapture({log, toolCallId: () => running.at(-1), ours: (url) => isConcivTraffic(url, engines())}).pipe(
-      Scope.provide(scope),
-    ),
+    pageCapture({log, toolCallAt, ours: (url) => isConcivTraffic(url, engines())}).pipe(Scope.provide(scope)),
   )
   const frameConsole = Effect.runSync(
     ScopedRef.make((): FrameConsole => ({document: null, entries: []})).pipe(Scope.provide(scope)),
@@ -829,15 +833,19 @@ export function makePageOperations(
   })
 
   function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
-    const {toolCallId} = command
-    if (toolCallId !== undefined) running.push(toolCallId)
+    const span: CommandSpan | undefined =
+      command.toolCallId === undefined
+        ? undefined
+        : {toolCallId: command.toolCallId, start: performance.now(), end: undefined}
+    if (span !== undefined) spans.push(span)
+    if (spans.length > RECENT_COMMANDS) spans.shift()
     return Effect.runPromise(
       dispatch(command, signal).pipe(
         Effect.catch((error) => Effect.succeed(failure(error))),
         Effect.catchDefect((defect) => Effect.succeed(failure(toPageFailure(defect)))),
       ),
     ).finally(() => {
-      if (toolCallId !== undefined) running.splice(running.lastIndexOf(toolCallId), 1)
+      if (span !== undefined) span.end = performance.now()
     })
   }
 
@@ -962,7 +970,7 @@ const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
 
 type Capture = {
   readonly log: BaseContext['log']
-  readonly toolCallId: () => string | undefined
+  readonly toolCallAt: (time: number) => string | undefined
   readonly ours: (url: URL) => boolean
 }
 
@@ -974,8 +982,8 @@ function isConcivTraffic(url: URL, engines: readonly string[]): boolean {
   })
 }
 
-function tagged(capture: Capture, fields: Record<string, unknown>): Record<string, unknown> {
-  const toolCallId = capture.toolCallId()
+function tagged(capture: Capture, time: number, fields: Record<string, unknown>): Record<string, unknown> {
+  const toolCallId = capture.toolCallAt(time)
   return toolCallId === undefined ? fields : {...fields, toolCallId}
 }
 
@@ -984,7 +992,7 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   if (parsed === null || capture.ours(parsed)) return
   const url = redactedResourceUrl(parsed)
   const status = entry.responseStatus > 0 ? entry.responseStatus : undefined
-  const fields = tagged(capture, {
+  const fields = tagged(capture, entry.startTime, {
     action: 'page',
     kind: 'request',
     message: `${entry.initiatorType} ${url}`,
@@ -998,7 +1006,7 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
 }
 
 function logVital(capture: Capture, metric: MetricType): void {
-  const fields = tagged(capture, {
+  const fields = tagged(capture, performance.now(), {
     action: 'page',
     kind: 'vital',
     message: `${metric.name} ${metric.value}`,
