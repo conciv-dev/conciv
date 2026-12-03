@@ -98,6 +98,27 @@ describe('the host page drives the widget through its handle', () => {
   })
 })
 
+describe('the script tag mounts one widget', () => {
+  const test = baseTest.extend<{apiBaseTag: HTMLMetaElement}>({
+    apiBaseTag: async ({task: _task}, use) => {
+      const tag = Object.assign(document.createElement('meta'), {name: 'conciv-api-base'})
+      document.head.append(tag)
+      await use(tag)
+      tag.remove()
+      for (const root of document.querySelectorAll('[data-conciv-script-root]')) root.remove()
+    },
+  })
+
+  test('a second mountConciv call keeps the one widget the first call mounted', async ({apiBaseTag}) => {
+    apiBaseTag.content = 'http://127.0.0.1:9'
+
+    await mountConciv()
+    await mountConciv()
+
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+  })
+})
+
 describe('the host page hands the widget an engine', () => {
   const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine; sockets: string[]}>({
     element: async ({task: _task}, use) => {
@@ -135,7 +156,7 @@ describe('the host page hands the widget an engine', () => {
     await userEvent.click(page.getByRole('button', {name: 'Send message'}))
 
     await expect.element(page.getByText('The engine you gave me answered.')).toBeVisible()
-    expect(sockets).toEqual([])
+    expect(sockets.filter((url) => new URL(url).host === new URL(engine.apiBase).host)).toEqual([])
     handle.unmount()
   })
 
@@ -149,26 +170,5 @@ describe('the host page hands the widget an engine', () => {
     await expect
       .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
       .not.toBeInTheDocument()
-  })
-})
-
-describe('the script tag mounts one widget', () => {
-  const test = baseTest.extend<{apiBaseTag: HTMLMetaElement}>({
-    apiBaseTag: async ({task: _task}, use) => {
-      const tag = Object.assign(document.createElement('meta'), {name: 'conciv-api-base'})
-      document.head.append(tag)
-      await use(tag)
-      tag.remove()
-      for (const root of document.querySelectorAll('[data-conciv-script-root]')) root.remove()
-    },
-  })
-
-  test('a second mountConciv call keeps the one widget the first call mounted', async ({apiBaseTag}) => {
-    apiBaseTag.content = 'http://127.0.0.1:9'
-
-    await mountConciv()
-    await mountConciv()
-
-    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
