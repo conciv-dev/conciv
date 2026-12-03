@@ -138,17 +138,19 @@ function SettingsLayout(): JSX.Element {
           </TooltipIconButton>
         }
         actions={
-          <Switch.Root
-            class={SCOPE}
-            checked={search().scope === 'global'}
-            onCheckedChange={(details) => changeScope(details.checked ? 'global' : 'project')}
-          >
-            <Switch.Label>All projects</Switch.Label>
-            <Switch.Control>
-              <Switch.Thumb />
-            </Switch.Control>
-            <Switch.HiddenInput />
-          </Switch.Root>
+          <Show when={openPage() === undefined}>
+            <Switch.Root
+              class={SCOPE}
+              checked={search().scope === 'global'}
+              onCheckedChange={(details) => changeScope(details.checked ? 'global' : 'project')}
+            >
+              <Switch.Label>All projects</Switch.Label>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              <Switch.HiddenInput />
+            </Switch.Root>
+          </Show>
         }
       />
       <NoticeSurface />

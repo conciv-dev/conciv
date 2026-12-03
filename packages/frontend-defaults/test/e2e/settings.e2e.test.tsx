@@ -165,7 +165,7 @@ describe('plugins in settings', () => {
     expect(screen.getByRole('switch', {name: 'release-train'})).toBeVisible()
   })
 
-  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
+  test('a plugin page joins the sections with no All projects switch, which it does not read, and its section shows in General, an unknown plugin page opens General, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
     const user = userEvent.setup()
     const tanstack: FakePluginInfo = {
       source: {type: 'package', target: '@conciv/plugin-tanstack'},
@@ -190,8 +190,10 @@ describe('plugins in settings', () => {
     await user.click(screen.getByRole('tab', {name: 'Deploy targets'}))
     expect(await screen.findByText('Ship to staging first')).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Deploy targets', selected: true})).toBeVisible()
+    expect(screen.queryByRole('switch', {name: 'All projects'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))
+    expect(await screen.findByRole('switch', {name: 'All projects'})).toBeVisible()
     expect(await screen.findByText('Not loaded. A built-in plugin already uses this ID.')).toBeVisible()
     expect(await screen.findByText(/bundlerWaitMs/)).toBeVisible()
     expect(screen.getByText('Failed')).toBeVisible()
