@@ -25,7 +25,11 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
-export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
+export type CodeModeWait = (
+  sessionID: SessionId,
+  ids: readonly string[] | undefined,
+  origin: CodeModeOrigin,
+) => Promise<WaitedJob[]>
 
 export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
 
@@ -113,11 +117,16 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
+  origin: CodeModeOrigin,
 ) {
   const jobs = yield* Job.Service
-  const owned = (yield* jobs.pendingBackground).flatMap((row) =>
+  const pending = (yield* jobs.pendingBackground).flatMap((row) =>
     row.recovery.kind === 'codemode' && row.recovery.sessionID === sessionID ? [row.id] : [],
   )
+  const hubStarted = yield* Effect.forEach(pending, (id) =>
+    jobs.get(id).pipe(Effect.map((info) => (info?.metadata?.['origin'] === 'hub' ? [id] : []))),
+  )
+  const owned = origin === 'hub' ? hubStarted.flat() : pending
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
   const waited = yield* Effect.forEach(asked, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
   return waited.flat()

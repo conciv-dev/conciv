@@ -143,14 +143,14 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test('with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop', async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat", async ({
     createEngine,
     openTab,
     hubAgent,
     expect,
   }) => {
     const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'},
+      {plugins: ['./test/fixtures/plugins/desk', './test/fixtures/plugins/asking-notes'], hubAccess: 'project'},
       {clock: 'test'},
     )
     await openTab(engine)
@@ -192,6 +192,25 @@ describe.concurrent('outside agents', () => {
     expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], tab}}))).toEqual({
       jobs: [expect.objectContaining({job: stoppedJob, status: 'cancelled'})],
     })
+
+    await engine.reply(
+      TestLLM.toolCall('chat-notes', 'execute_typescript', {
+        typescriptCode: "return await external_notes_publish({title: 'Chat notes'})",
+      }),
+      TestLLM.text('Publishing once you allow it'),
+    )
+    await engine.clock.advance(engine.session.send('Publish the chat notes'))
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+      jobs: [],
+    })
+    const woken = await engine.gate()
+    await engine.reply(TestLLM.text('The chat notes are out'))
+    await engine.session.approve()
+    await woken.started
+    await woken.release()
+    expect(JSON.stringify((await engine.requests()).at(-1)?.messages)).toMatch(
+      /<codemode id=\\"cm_\w+\\" state=\\"completed\\">\\n\{\\"result\\":\{\\"published\\":\\"Chat notes\\"/,
+    )
 
     const asked = await engine.event('permission.asked')
     const early = execute('Early')

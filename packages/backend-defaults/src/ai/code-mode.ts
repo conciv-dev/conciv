@@ -196,7 +196,7 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
-  }).server(async (input) => waitedReply(await job.wait(job.sessionID, input.jobs)))
+  }).server(async (input) => waitedReply(await job.wait(job.sessionID, input.jobs, 'chat')))
 }
 
 const FailedRunSchema = z.object({success: z.literal(false), error: z.object({message: z.string()})})

@@ -854,8 +854,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS))
+  const codeModeWait: CodeModeWait = (sessionID, ids, origin) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, origin))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,

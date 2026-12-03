@@ -216,7 +216,7 @@ async function openCodeSession(
       }),
     wait: (jobs) =>
       admitted(admit.caller, request.signal, async () => {
-        const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs), tab))
+        const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin), tab))
         return {content: [{type: 'text', text: safeStringify(waited)}]}
       }),
   }
