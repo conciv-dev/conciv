@@ -261,6 +261,9 @@ catalogs:
     '@tanstack/charts':
       specifier: 1.5.0
       version: 1.5.0
+    '@tanstack/db':
+      specifier: 1.0.0-rc.1.7
+      version: 1.0.0-rc.1.7
     '@tanstack/devtools-bundler-core':
       specifier: 0.1.3
       version: 0.1.3
@@ -276,6 +279,9 @@ catalogs:
     '@tanstack/query-core':
       specifier: ^5.107.1
       version: 5.107.1
+    '@tanstack/query-db-collection':
+      specifier: 1.5.4
+      version: 1.5.4
     '@tanstack/react-devtools':
       specifier: ^0.10.13
       version: 0.10.13
@@ -3888,6 +3894,15 @@ importers:
       '@tanstack/charts':
         specifier: 'catalog:'
         version: 1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(svelte@5.57.3(@typescript-eslint/types@8.72.1))
+      '@tanstack/db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-db-collection':
+        specifier: 'catalog:'
+        version: 1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)
+      '@tanstack/solid-db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.7(solid-js@1.9.20)(typescript@7.0.2)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -12912,6 +12927,16 @@ packages:
 
   '@tanstack/query-core@5.107.1':
     resolution: {integrity: sha512-PSyAik11oQBEVOiVy5hjZWHmoUqOXqK1WYy4v55mcxozEfKaQgpUMsgnXhWjuESzSht8JfzqMS1m6M/9CpNgvg==}
+
+  '@tanstack/query-db-collection@1.5.4':
+    resolution: {integrity: sha512-QUfePtXhaNmSZ/6lodj5L70IbE9OZJezh8IprqD1UTszR9RcnSAK0ddiYCo0pZumkHl/mNF/dBbTZUGfq2GPjg==}
+    peerDependencies:
+      '@tanstack/db': ^1.0.0-rc.0
+      '@tanstack/query-core': ^5.90.15
+      typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@tanstack/react-devtools@0.10.13':
     resolution: {integrity: sha512-r0cdB/14+st2Vxl/1Bodlyq4VC8pf9SykLQDYbGHDc1+V146WQo5B3KlYLkfyxD9Q/6+9NPRQHZyl8fvZVMdRA==}
@@ -27558,6 +27583,14 @@ snapshots:
       '@tanstack/store': 0.11.2
 
   '@tanstack/query-core@5.107.1': {}
+
+  '@tanstack/query-db-collection@1.5.4(@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2))(@tanstack/query-core@5.107.1)(typescript@7.0.2)':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
+      '@tanstack/query-core': 5.107.1
+    optionalDependencies:
+      typescript: 7.0.2
 
   '@tanstack/react-devtools@0.10.13(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)':
     dependencies:

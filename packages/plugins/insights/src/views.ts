@@ -2,14 +2,14 @@ import {Clock, Effect, Queue} from 'effect'
 import {isEqual, keyBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
-import type {ResultRow, SeriesRow, View} from './rpc.js'
+import type {LiveView, ResultRow, SeriesRow} from './rpc.js'
 import {openScope} from './scope.js'
 
 const LEASE_MS = 60_000
 
 const QUIET = '1 second'
 
-type Watched = {readonly view: View; readonly rows: readonly ResultRow[]; readonly expiresAt: number}
+type Watched = {readonly view: LiveView; readonly rows: readonly ResultRow[]; readonly expiresAt: number}
 
 export type Results = {readonly key: string; readonly upserts: ResultRow[]; readonly deletes: string[]}
 
@@ -17,7 +17,7 @@ function isSeriesRow(row: ResultRow): row is SeriesRow {
   return 'bucket' in row
 }
 
-function computeOverview(ctx: Context, range: View['scope']['range']) {
+function computeOverview(ctx: Context, range: LiveView['scope']['range']) {
   return Effect.flatMap(currentScope(range), (scope) =>
     Effect.map(readOverview(ctx, scope), (tiles): ResultRow[] => [
       {id: 'cost', ...tiles.cost},
@@ -30,7 +30,7 @@ function computeOverview(ctx: Context, range: View['scope']['range']) {
 
 function computeSeries(
   ctx: Context,
-  view: Extract<View, {kind: 'series'}>,
+  view: Extract<LiveView, {kind: 'series'}>,
   previous: readonly SeriesRow[],
 ): Effect.Effect<readonly ResultRow[]> {
   return Effect.gen(function* () {
@@ -47,7 +47,7 @@ function computeSeries(
   })
 }
 
-function compute(ctx: Context, view: View, previous: readonly ResultRow[]): Effect.Effect<readonly ResultRow[]> {
+function compute(ctx: Context, view: LiveView, previous: readonly ResultRow[]): Effect.Effect<readonly ResultRow[]> {
   if (view.kind === 'overview') return computeOverview(ctx, view.scope.range)
   if (view.kind === 'services')
     return Effect.flatMap(currentScope(view.scope.range), (scope) => readServiceTotals(ctx, scope))
@@ -74,7 +74,7 @@ export const makeViews = Effect.fn('insights.views')(function* (
   const sweep = (now: number) =>
     [...watched].filter(([, entry]) => entry.expiresAt <= now).forEach(([key]) => watched.delete(key))
 
-  const watch = (view: View) =>
+  const watch = (view: LiveView) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis
       sweep(now)

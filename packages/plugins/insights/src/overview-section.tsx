@@ -1,32 +1,24 @@
-import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
-import {countBy, range as steps, sumBy} from 'es-toolkit'
+import {createMemo, createUniqueId, For, Show, useTransition, type JSX} from 'solid-js'
+import {range as steps, sumBy} from 'es-toolkit'
+import {eq, useLiveQuery} from '@tanstack/solid-db'
 import {barX, barY, colorLegend, colorLegendItems, defineChart, lineY, stack, text} from '@tanstack/charts'
 import {decorative} from '@tanstack/charts/mark/decorative'
 import {scaleBand} from '@tanstack/charts/scales/band'
 import {scaleLinear} from '@tanstack/charts/scales/linear'
 import {Chart} from '@tanstack/charts/solid'
 import {tooltip} from '@tanstack/charts/tooltip'
-import {keepPreviousData, useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {bucketize, formatBucket, formatBucketSpan, type Bucket} from './buckets.js'
-import {countLabel, formatCost, formatCount, RANGES, rangeLabel, rangeStart, type Range} from './format.js'
+import {countLabel, formatBucket, formatBucketSpan, formatCost, formatCount, RANGES, rangeLabel} from './format.js'
+import {readViewId, type InsightsData, type ResultEntry} from './insights-data.js'
+import type {Range} from './rpc.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import type {View} from './view-state.js'
 
-type RunsPage = Awaited<ReturnType<ConcivClient['runs']['list']>>
-type RunRow = RunsPage['runs'][number]
-type ErrorRow = Awaited<ReturnType<ConcivClient['logs']['query']>>['events'][number]
-type RunsCall = QueryUtils['runs']['list']['call']
-type RunsInput = Parameters<RunsCall>[0]
-
+type Bucket = {readonly start: number; readonly value: number}
 type StatusGroup = 'Completed' | 'Failed' | 'Other'
 type StatusCount = {readonly start: number; readonly group: StatusGroup; readonly count: number}
 type ServiceCount = {readonly service: string; readonly count: number}
-type Frame = {readonly range: Range; readonly now: number; readonly since: number}
 
-const CAP = 2000
-const RUN_PAGE = 500
-const SHOWN_SERVICES = 8
 const SERVICE_ROW = 24
 const NAME_MAX = 16
 const CHART_HEIGHT = 160
@@ -52,14 +44,19 @@ const THEME = {
   palette: ['var(--chat-accent)', 'var(--chat-success)', 'var(--chat-danger)', 'var(--chat-text-3)'],
 }
 
-function readGroup(run: RunRow): StatusGroup {
-  if (run.status === 'completed') return 'Completed'
-  if (run.status === 'failed') return 'Failed'
+function readGroup(group: string | null): StatusGroup {
+  if (group === 'completed') return 'Completed'
+  if (group === 'failed') return 'Failed'
   return 'Other'
 }
 
-function readService(event: ErrorRow): string {
-  return event.service === '' ? 'unknown' : event.service
+function readBuckets(entries: readonly ResultEntry[]): Bucket[] {
+  return entries.map((entry) => ({start: entry.bucket ?? 0, value: entry.value}))
+}
+
+function readStep(buckets: readonly Bucket[]): number {
+  const [first, second] = buckets
+  return first === undefined || second === undefined ? 0 : second.start - first.start
 }
 
 function shortenName(name: string): string {
@@ -77,19 +74,6 @@ function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
   return buckets.filter((_, index) => (buckets.length - 1 - index) % step === 0).map((bucket) => bucket.start)
 }
 
-async function collectRuns(
-  call: RunsCall,
-  input: RunsInput,
-  signal: AbortSignal,
-  held: readonly RunRow[],
-  cursor: string | undefined,
-): Promise<RunsPage> {
-  const page = await call({...input, cursor}, {signal})
-  const runs = [...held, ...page.runs]
-  if (page.next === null || runs.length >= CAP) return {runs: runs.slice(0, CAP), next: page.next}
-  return collectRuns(call, input, signal, runs, page.next)
-}
-
 const TIP =
   'relative px-2.5 py-1.5 w-max max-w-56 rounded-[8px] bg-chat-panel text-chat-text text-[12.5px] font-medium leading-[1.2] tracking-[-0.01em] [box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)] flex flex-col gap-0.5 origin-bottom anim-presence-in'
 const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -m-1 rotate-45 rounded-[2px] bg-chat-panel'
@@ -105,12 +89,7 @@ function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {
   )
 }
 
-function Tile(props: {
-  label: string
-  value: string
-  note?: string | undefined
-  buckets: readonly Bucket[]
-}): JSX.Element {
+function Tile(props: {label: string; value: string; buckets: readonly Bucket[]}): JSX.Element {
   const id = createUniqueId()
   const definition = createMemo(() => {
     const buckets = props.buckets
@@ -136,7 +115,6 @@ function Tile(props: {
         {props.label}
       </span>
       <span class="text-chat-lg text-chat-text-hi tabular-nums">{props.value}</span>
-      <Show when={props.note}>{(note) => <span class="text-chat-xs text-chat-text-3">{note()}</span>}</Show>
       <div aria-hidden="true" class="h-7 min-w-0">
         <Show when={props.buckets.some((bucket) => bucket.value > 0)}>
           <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
@@ -197,7 +175,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
         renderTooltipBody={(tip) => (
           <Show when={tip.points[0]?.datum}>
             {(bucket) => (
-              <TipCard title={formatBucketSpan(props.range, bucket().start)}>
+              <TipCard title={formatBucketSpan(props.range, bucket().start, bucket().start + readStep(props.buckets))}>
                 <span class="tabular-nums">{formatCost(bucket().value)}</span>
               </TipCard>
             )}
@@ -210,6 +188,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
 
 function RunsChart(props: {
   range: Range
+  step: number
   rows: readonly StatusCount[]
   peak: number
   empty: string | undefined
@@ -274,7 +253,7 @@ function RunsChart(props: {
                   count: tip.points.find((point) => point.datum.group === group)?.datum.count ?? 0,
                 }))
               return (
-                <TipCard title={formatBucketSpan(props.range, first().start)}>
+                <TipCard title={formatBucketSpan(props.range, first().start, first().start + props.step)}>
                   <For each={counts()}>
                     {(entry) => (
                       <span class="flex gap-1.5 items-center">
@@ -349,154 +328,122 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
   )
 }
 
+function useEntries(data: () => InsightsData, view: () => string) {
+  return useLiveQuery((q) => {
+    const id = view()
+    return q
+      .from({entry: data().results})
+      .where(({entry}) => eq(entry.view, id))
+      .orderBy(({entry}) => entry.bucket)
+      .orderBy(({entry}) => entry.value, 'desc')
+      .orderBy(({entry}) => entry.id)
+  })
+}
+
+function readTile(tiles: readonly ResultEntry[], id: string): Bucket[] {
+  return (tiles.find((entry) => entry.id === id)?.spark ?? []).map((value, index) => ({start: index, value}))
+}
+
+function readTotal(tiles: readonly ResultEntry[], id: string): number {
+  return tiles.find((entry) => entry.id === id)?.value ?? 0
+}
+
 function OverviewBody(props: {
   ui: InternalUi
-  view: View
-  frame: Frame
-  runs: RunsPage
-  errors: readonly ErrorRow[]
+  data: InsightsData
+  range: Range
+  onRange: (range: Range) => void
 }): JSX.Element {
-  const range = () => props.frame.range
-  const label = () => rangeLabel(range())
-  const runBuckets = (readValue: (run: RunRow) => number) =>
-    bucketize(range(), props.frame.now, props.runs.runs, (run) => run.startedAt, readValue)
-  const cost = createMemo(() => runBuckets((run) => run.usage?.totalCostUsd ?? 0))
-  const counted = createMemo(() => runBuckets(() => 1))
-  const failed = createMemo(() => runBuckets((run) => (run.status === 'failed' ? 1 : 0)))
-  const errorBuckets = createMemo(() =>
-    bucketize(
-      range(),
-      props.frame.now,
-      props.errors,
-      (event) => Date.parse(event.timestamp),
-      () => 1,
-    ),
+  const ids = createMemo(() => {
+    const scope = {range: props.range}
+    return {
+      overview: readViewId({kind: 'overview', scope}),
+      cost: readViewId({kind: 'series', scope, chart: 'cost'}),
+      runs: readViewId({kind: 'series', scope, chart: 'runs'}),
+      services: readViewId({kind: 'services', scope}),
+    }
+  })
+  const tiles = useEntries(
+    () => props.data,
+    () => ids().overview,
   )
+  const costRows = useEntries(
+    () => props.data,
+    () => ids().cost,
+  )
+  const runRows = useEntries(
+    () => props.data,
+    () => ids().runs,
+  )
+  const serviceRows = useEntries(
+    () => props.data,
+    () => ids().services,
+  )
+  const label = () => rangeLabel(props.range)
+  const cost = createMemo(() => readBuckets(costRows()))
   const statusRows = createMemo(() =>
-    STATUS_GROUPS.flatMap((group) =>
-      runBuckets((run) => (readGroup(run) === group ? 1 : 0)).map((bucket) => ({
-        start: bucket.start,
-        group,
-        count: bucket.value,
-      })),
-    ),
+    runRows().map((entry) => ({start: entry.bucket ?? 0, group: readGroup(entry.group), count: entry.value})),
   )
-  const services = createMemo(() =>
-    Object.entries(countBy(props.errors, readService))
-      .map(([service, count]) => ({service, count}))
-      .toSorted((left, right) => right.count - left.count)
-      .slice(0, SHOWN_SERVICES),
-  )
-  const total = (buckets: readonly Bucket[]) => sumBy(buckets, (bucket) => bucket.value)
-  const quiet = () => props.runs.runs.length === 0 && props.errors.length === 0
-  const noRuns = () => (props.runs.runs.length === 0 ? `No runs in the ${label()}.` : undefined)
-  const noCost = () => noRuns() ?? (total(cost()) === 0 ? `No cost recorded in the ${label()}.` : undefined)
-  const noErrors = () => (props.errors.length === 0 ? `No errors in the ${label()}.` : undefined)
+  const services = createMemo(() => serviceRows().map((entry) => ({service: entry.id, count: entry.value})))
+  const total = (id: string) => readTotal(tiles(), id)
+  const quiet = () => total('runs') === 0 && total('errors') === 0
+  const noRuns = () => (total('runs') === 0 ? `No runs in the ${label()}.` : undefined)
+  const noCost = () => noRuns() ?? (total('cost') === 0 ? `No cost recorded in the ${label()}.` : undefined)
+  const noErrors = () => (total('errors') === 0 ? `No errors in the ${label()}.` : undefined)
   return (
     <div class="@container flex flex-col gap-4 min-w-0">
       <div class="gap-2 grid grid-cols-2 @md:grid-cols-4">
-        <Tile label="Cost" value={formatCost(total(cost()))} buckets={cost()} />
-        <Tile
-          label="Runs"
-          value={formatCount(total(counted()))}
-          note={props.runs.next === null ? undefined : `first ${formatCount(CAP)} runs`}
-          buckets={counted()}
-        />
-        <Tile label="Failed runs" value={formatCount(total(failed()))} buckets={failed()} />
-        <Tile
-          label="Errors"
-          value={formatCount(total(errorBuckets()))}
-          note={props.errors.length >= CAP ? `first ${formatCount(CAP)} errors` : undefined}
-          buckets={errorBuckets()}
-        />
+        <Tile label="Cost" value={formatCost(total('cost'))} buckets={readTile(tiles(), 'cost')} />
+        <Tile label="Runs" value={formatCount(total('runs'))} buckets={readTile(tiles(), 'runs')} />
+        <Tile label="Failed runs" value={formatCount(total('failedRuns'))} buckets={readTile(tiles(), 'failedRuns')} />
+        <Tile label="Errors" value={formatCount(total('errors'))} buckets={readTile(tiles(), 'errors')} />
       </div>
       <Show
         when={!quiet()}
         fallback={
           <div class="flex flex-col items-center">
             <Empty>{`Nothing happened in the ${label()}.`}</Empty>
-            <Show when={range() !== '7d'}>
-              <props.ui.Button size="small" variant="neutral" onClick={() => props.view.set('overview', 'range', '7d')}>
+            <Show when={props.range !== '7d'}>
+              <props.ui.Button size="small" variant="neutral" onClick={() => props.onRange('7d')}>
                 Show last 7 days
               </props.ui.Button>
             </Show>
           </div>
         }
       >
-        <CostChart range={range()} buckets={cost()} empty={noCost()} />
+        <CostChart range={props.range} buckets={cost()} empty={noCost()} />
         <RunsChart
-          range={range()}
+          range={props.range}
+          step={readStep(cost())}
           rows={statusRows()}
-          peak={Math.max(...counted().map((bucket) => bucket.value))}
+          peak={Math.max(0, ...readTile(tiles(), 'runs').map((bucket) => bucket.value))}
           empty={noRuns()}
         />
-        <ErrorsChart range={range()} services={services()} empty={noErrors()} />
+        <ErrorsChart range={props.range} services={services()} empty={noErrors()} />
       </Show>
     </div>
   )
 }
 
 export function OverviewSection(props: SectionProps & {view: View}): JSX.Element {
-  const frame = createMemo((): Frame => {
-    const range = props.view.state.overview.range
-    const now = Date.now()
-    return {range, now, since: rangeStart(range, now)}
-  })
-  const runsInput = createMemo(() => ({since: frame().since, limit: RUN_PAGE}))
-  const runs = useQuery(() => ({
-    ...props.utils().runs.list.queryOptions({input: runsInput()}),
-    queryFn: ({signal}: {signal: AbortSignal}) =>
-      collectRuns(props.utils().runs.list.call, runsInput(), signal, [], undefined),
-    placeholderData: keepPreviousData,
-  }))
-  const errors = useQuery(() => ({
-    ...props.utils().logs.query.queryOptions({
-      input: {since: new Date(frame().since).toISOString(), where: 'level == "error" || level == "fatal"', limit: CAP},
-    }),
-    placeholderData: keepPreviousData,
-  }))
-  const refreshing = () => runs.isPlaceholderData || errors.isPlaceholderData
-  const shown = createMemo((previous: Frame | undefined): Frame =>
-    refreshing() && previous !== undefined ? previous : frame(),
-  )
+  const [pending, start] = useTransition()
+  const showRange = (range: Range) => {
+    const set = props.view.set
+    void start(() => set('overview', 'range', range))
+  }
   return (
     <div class={SECTION}>
       <div role="toolbar" aria-label="Filters" class={FILTERS}>
         <props.ui.Select<Range>
           label="Time range"
           options={RANGES}
-          value={frame().range}
-          onChange={(range) => props.view.set('overview', 'range', range)}
+          value={props.view.state.overview.range}
+          onChange={showRange}
         />
       </div>
       <div class="overscroll-contain flex-1 min-h-0 overflow-y-auto">
-        <Loaded
-          ui={props.ui}
-          what="runs"
-          data={runs.data}
-          error={runs.error}
-          busy={refreshing()}
-          onRetry={() => void runs.refetch()}
-        >
-          {(runPage) => (
-            <Loaded
-              ui={props.ui}
-              what="errors"
-              data={errors.data}
-              error={errors.error}
-              onRetry={() => void errors.refetch()}
-            >
-              {(errorPage) => (
-                <OverviewBody
-                  ui={props.ui}
-                  view={props.view}
-                  frame={shown()}
-                  runs={runPage()}
-                  errors={errorPage().events}
-                />
-              )}
-            </Loaded>
-          )}
+        <Loaded ui={props.ui} what="overview" busy={pending()}>
+          <OverviewBody ui={props.ui} data={props.data} range={props.view.state.overview.range} onRange={showRange} />
         </Loaded>
       </div>
     </div>

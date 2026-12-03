@@ -1,12 +1,14 @@
-import {createMemo, Show, type JSX} from 'solid-js'
-import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
+import {createMemo, Show, useTransition, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {useLiveQuery} from '@tanstack/solid-db'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {formatCost, formatTokens} from './format.js'
+import type {InsightsData} from './insights-data.js'
+import type {SessionRow} from './rpc.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 
-type SessionPage = Awaited<ReturnType<ConcivClient['sessions']['list']>>
-type SessionRow = SessionPage['sessions'][number]
+const PAGE = 30
 
 function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
   return [
@@ -35,47 +37,65 @@ function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
       id: 'cost',
       header: 'Cost',
       width: 72,
-      cell: (session) => <span class="tabular-nums">{formatCost(session.usage?.totalCostUsd)}</span>,
+      cell: (session) => <span class="tabular-nums">{formatCost(session.cost)}</span>,
     },
-    {id: 'harness', header: 'Harness', width: 88, shownFrom: 'md', cell: (session) => session.harnessKind},
+    {id: 'harness', header: 'Harness', width: 88, shownFrom: 'md', cell: (session) => session.harnessKind ?? ''},
     {
       id: 'tokens',
       header: 'Tokens',
       width: 136,
       shownFrom: 'xl',
-      cell: (session) => <span class="tabular-nums">{formatTokens(session.usage)}</span>,
+      cell: (session) => (
+        <span class="tabular-nums">
+          {formatTokens({inputTokens: session.tokens.input, outputTokens: session.tokens.output})}
+        </span>
+      ),
     },
   ]
 }
 
-export function SessionsSection(props: SectionProps): JSX.Element {
+function SessionsList(props: {
+  ui: InternalUi
+  data: InsightsData
+  shown: number
+  onMore: () => void
+  loadingMore: boolean
+}): JSX.Element {
   const columns = createMemo(() => sessionColumns(props.ui))
-  const pages = useInfiniteQuery(() =>
-    props.utils().sessions.list.infiniteOptions({
-      input: (cursor: SessionPage['next']) => ({cursor, limit: 30}),
-      initialPageParam: null,
-      getNextPageParam: (page) => page.next,
-    }),
+  const loaded = useLiveQuery((q) =>
+    q
+      .from({session: props.data.sessions})
+      .orderBy(({session}) => session.updated, 'desc')
+      .orderBy(({session}) => session.id, 'desc')
+      .limit(props.shown + 1),
   )
+  const sessions = createMemo(() => loaded().slice(0, props.shown))
+  return (
+    <Show when={sessions().length > 0} fallback={<Empty>No sessions yet.</Empty>}>
+      <Table
+        ui={props.ui}
+        label="Sessions"
+        rows={sessions()}
+        columns={columns()}
+        more={loaded().length > props.shown}
+        onMore={props.onMore}
+        loadingMore={props.loadingMore}
+      />
+    </Show>
+  )
+}
+
+export function SessionsSection(props: SectionProps): JSX.Element {
+  const [pending, start] = useTransition()
+  const [paging, setPaging] = createStore({shown: PAGE})
+  const showMore = () => {
+    const shown = paging.shown + PAGE
+    void start(() => setPaging('shown', shown))
+  }
   return (
     <div class={SECTION}>
-      <Loaded ui={props.ui} what="sessions" data={pages.data} error={pages.error} onRetry={() => void pages.refetch()}>
-        {(data) => {
-          const sessions = createMemo(() => data().pages.flatMap((page) => page.sessions))
-          return (
-            <Show when={sessions().length > 0} fallback={<Empty>No sessions yet.</Empty>}>
-              <Table
-                ui={props.ui}
-                label="Sessions"
-                rows={sessions()}
-                columns={columns()}
-                more={pages.hasNextPage}
-                onMore={() => void pages.fetchNextPage()}
-                loadingMore={pages.isFetchingNextPage}
-              />
-            </Show>
-          )
-        }}
+      <Loaded ui={props.ui} what="sessions">
+        <SessionsList ui={props.ui} data={props.data} shown={paging.shown} onMore={showMore} loadingMore={pending()} />
       </Loaded>
     </div>
   )

@@ -51,6 +51,9 @@
   "dependencies": {
     "@conciv/protocol": "workspace:^",
     "@tanstack/charts": "catalog:",
+    "@tanstack/db": "catalog:",
+    "@tanstack/query-db-collection": "catalog:",
+    "@tanstack/solid-db": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "zod": "catalog:"

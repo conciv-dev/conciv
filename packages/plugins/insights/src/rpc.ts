@@ -93,7 +93,7 @@ const View = z.discriminatedUnion('kind', [
   z.object({kind: z.literal('series'), scope: Scope, chart: Chart}),
   z.object({kind: z.literal('services'), scope: Scope}),
 ])
-export type View = z.infer<typeof View>
+export type LiveView = z.infer<typeof View>
 
 const SessionRow = z.object({
   id: z.string(),

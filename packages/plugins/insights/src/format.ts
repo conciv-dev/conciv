@@ -1,4 +1,4 @@
-export type Range = '15m' | '1h' | '24h' | '7d'
+import type {Range} from './rpc.js'
 
 export const RANGES: readonly {readonly value: Range; readonly label: string; readonly ms: number}[] = [
   {value: '15m', label: 'Last 15 minutes', ms: 15 * 60_000},
@@ -71,4 +71,20 @@ export function parseData(data: string | null): unknown {
   } catch {
     return data
   }
+}
+
+const CLOCK = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
+const DAY_CLOCK = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+export function formatBucket(range: Range, start: number): string {
+  return range === '7d' ? DAY_CLOCK.format(start) : CLOCK.format(start)
+}
+
+export function formatBucketSpan(range: Range, start: number, end: number): string {
+  return `${formatBucket(range, start)}–${CLOCK.format(end)}`
 }

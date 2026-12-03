@@ -1,15 +1,25 @@
-import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
-import {isPlainObject, uniqBy} from 'es-toolkit'
-import {keepPreviousData, useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
+import {createMemo, For, onCleanup, Show, Suspense, untrack, useTransition, type JSX} from 'solid-js'
+import {isPlainObject} from 'es-toolkit'
+import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
+import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {RANGES, parseData, rangeStart, shortId, type Range} from './format.js'
+import {RANGES, parseData, shortId} from './format.js'
+import type {Range} from './rpc.js'
+import type {InsightsData, LogRow} from './insights-data.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
 
-const SHOWN_MAX = 500
-type LogRow = Awaited<ReturnType<ConcivClient['logs']['query']>>['events'][number]
+const SHOWN = 200
+
+type LogFilters = {
+  readonly levels: readonly EventLevel[]
+  readonly source: LogSourceChoice
+  readonly text: string
+  readonly range: Range
+  readonly engineCalls: boolean
+}
 
 type LevelTone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 
@@ -34,23 +44,6 @@ function sourceLabel(source: string | null): string {
   if (source === 'client') return 'Widget'
   if (source === 'engine') return 'Engine'
   return source ?? ''
-}
-
-function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined {
-  if (choice === 'all') return undefined
-  return choice
-}
-
-function levelFilter(levels: readonly EventLevel[]): EventLevel[] | undefined {
-  return levels.length > 0 ? [...levels] : undefined
-}
-
-function logsWhere(levels: readonly EventLevel[], source: LogSourceChoice): string | undefined {
-  const conditions = [
-    levels.length > 0 ? `level in ${JSON.stringify(levels)}` : undefined,
-    source === 'all' ? undefined : `source == ${JSON.stringify(source)}`,
-  ].filter((condition) => condition !== undefined)
-  return conditions.length > 0 ? conditions.map((condition) => `(${condition})`).join(' && ') : undefined
 }
 
 function isEngineCall(row: LogRow): boolean {
@@ -185,15 +178,44 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
   )
 }
 
-function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): JSX.Element {
-  const columns = createMemo(() => logColumns(props.ui))
-  const shown = createMemo(() =>
-    props.view.state.logs.engineCalls ? props.rows : props.rows.filter((row) => !isEngineCall(row)),
+function readFilters(view: View): LogFilters {
+  const logs = view.state.logs
+  return {
+    levels: [...logs.levels],
+    source: logs.source,
+    text: logs.text,
+    range: logs.range,
+    engineCalls: logs.engineCalls,
+  }
+}
+
+function matchesFilters(row: LogRow, filters: LogFilters): boolean {
+  return (
+    (filters.levels.length === 0 || filters.levels.some((level) => level === row.level)) &&
+    (filters.source === 'all' || row.source === filters.source) &&
+    (filters.engineCalls || !isEngineCall(row)) &&
+    (row.message ?? '').toLowerCase().includes(filters.text.toLowerCase())
   )
-  const entries = createMemo(() => collapseRepeats(shown()))
+}
+
+function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.Element {
+  const columns = createMemo(() => logColumns(props.ui))
+  const rows = useLiveQuery((q) => {
+    const filters = readFilters(props.view)
+    const levels = [...filters.levels]
+    const base = q.from({log: props.data.logs(filters.range, filters.engineCalls)})
+    const leveled = levels.length > 0 ? base.where(({log}) => inArray(log.level, levels)) : base
+    const sourced = filters.source === 'all' ? leveled : leveled.where(({log}) => eq(log.source, filters.source))
+    const searched = filters.text === '' ? sourced : sourced.where(({log}) => ilike(log.message, `%${filters.text}%`))
+    return searched
+      .orderBy(({log}) => log.timestamp, 'desc')
+      .orderBy(({log}) => log.id, 'desc')
+      .limit(SHOWN)
+  })
+  const entries = createMemo(() => collapseRepeats(rows()))
   const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
   return (
-    <Show when={shown().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
+    <Show when={rows().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
       <Table
         ui={props.ui}
         label="Logs"
@@ -208,24 +230,33 @@ function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): 
   )
 }
 
-function LiveLogList(props: SectionProps & {view: View; stored: readonly LogRow[]}): JSX.Element {
-  const tail = useQuery(() => ({
-    ...props.utils().logs.tail.streamedOptions({
-      input: {
-        level: levelFilter(props.view.state.logs.levels),
-        source: sourceFilter(props.view.state.logs.source),
-      },
-      fnOptions: {maxChunks: SHOWN_MAX},
-    }),
-    gcTime: 0,
-  }))
-  const rows = createMemo(() =>
-    uniqBy([...(tail.data ?? []).toReversed(), ...props.stored], (row) => row.id).slice(0, SHOWN_MAX),
+async function followTail(
+  utils: QueryUtils,
+  data: InsightsData,
+  filters: LogFilters,
+  signal: AbortSignal,
+): Promise<void> {
+  const events = await utils.logs.tail.call(
+    {
+      level: filters.levels.length > 0 ? [...filters.levels] : undefined,
+      source: filters.source === 'all' ? undefined : filters.source,
+    },
+    {signal},
   )
-  return <LogList ui={props.ui} view={props.view} rows={rows()} />
+  const collection = data.logs(filters.range, filters.engineCalls)
+  for await (const event of events) {
+    if (matchesFilters(event, filters)) await collection.utils.writeUpsert(event)
+  }
 }
 
-function KeptCallout(props: SectionProps): JSX.Element {
+function LiveTail(props: {utils: () => QueryUtils; data: InsightsData; filters: LogFilters}): JSX.Element {
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  void untrack(() => followTail(props.utils(), props.data, props.filters, controller.signal)).catch(() => undefined)
+  return null
+}
+
+function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Element {
   const queryClient = useQueryClient()
   const levels = useQuery(() => props.utils().logs.level.liveOptions())
   const keep = useMutation(() => ({
@@ -259,23 +290,17 @@ function KeptCallout(props: SectionProps): JSX.Element {
 
 export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
   const logs = () => props.view.state.logs
-  const since = createMemo(() => new Date(rangeStart(logs().range)).toISOString())
-  const events = useQuery(() => ({
-    ...props.utils().logs.query.queryOptions({
-      input: {
-        since: since(),
-        where: logsWhere(logs().levels, logs().source),
-        text: logs().text === '' ? undefined : logs().text,
-        limit: 200,
-      },
-    }),
-    placeholderData: keepPreviousData,
-  }))
+  const [pending, start] = useTransition()
+  const refilter = (change: Partial<View['state']['logs']>) => {
+    const set = props.view.set
+    void start(() => set('logs', change))
+  }
+  const tailFilters = createMemo(() => (logs().live ? readFilters(props.view) : undefined))
   const levelItem = (level: EventLevel): UiMenuCheckbox => ({
     type: 'checkbox',
     label: LEVEL_LABEL[level] ?? level,
     checked: logs().levels.includes(level),
-    onCheckedChange: (on) => props.view.set('logs', 'levels', toggled(logs().levels, level, on)),
+    onCheckedChange: (on) => refilter({levels: toggled(logs().levels, level, on)}),
   })
   return (
     <div class={SECTION}>
@@ -294,13 +319,13 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           label="Source"
           options={SOURCE_OPTIONS}
           value={logs().source}
-          onChange={(source) => props.view.set('logs', 'source', source)}
+          onChange={(source) => refilter({source})}
         />
         <props.ui.Select<Range>
           label="Time range"
           options={RANGES}
           value={logs().range}
-          onChange={(range) => props.view.set('logs', 'range', range)}
+          onChange={(range) => refilter({range})}
         />
         <props.ui.TextInput
           type="search"
@@ -309,13 +334,13 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           class="flex-1 min-w-40"
           value={logs().draft}
           onInput={(draft) => props.view.set('logs', 'draft', draft)}
-          onSubmit={(text) => props.view.set('logs', 'text', text.trim())}
+          onSubmit={(text) => refilter({text: text.trim()})}
         />
         <span class="flex flex-wrap gap-x-3 gap-y-2 items-center">
           <props.ui.Switch
             label="Engine calls"
             checked={logs().engineCalls}
-            onChange={(engineCalls) => props.view.set('logs', 'engineCalls', engineCalls)}
+            onChange={(engineCalls) => refilter({engineCalls})}
           />
           <props.ui.Switch
             label="Live"
@@ -324,19 +349,11 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           />
         </span>
       </div>
-      <Loaded
-        ui={props.ui}
-        what="logs"
-        data={events.data}
-        error={events.error}
-        busy={events.isPlaceholderData}
-        onRetry={() => void events.refetch()}
-      >
-        {(page) => (
-          <Show when={logs().live} fallback={<LogList ui={props.ui} view={props.view} rows={page().events} />}>
-            <LiveLogList ui={props.ui} utils={props.utils} view={props.view} stored={page().events} />
-          </Show>
-        )}
+      <Show when={tailFilters()} keyed>
+        {(filters) => <LiveTail utils={props.utils} data={props.data} filters={filters} />}
+      </Show>
+      <Loaded ui={props.ui} what="logs" busy={pending()}>
+        <LogList ui={props.ui} view={props.view} data={props.data} />
       </Loaded>
     </div>
   )
