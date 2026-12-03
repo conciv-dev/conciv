@@ -54,6 +54,7 @@ function levelFilter(levels: readonly EventLevel[]): EventLevel[] | undefined {
 function rowFields(row: LogRow): readonly {label: string; value: string}[] {
   const fields: readonly {label: string; value: string | number | null}[] = [
     {label: 'Time', value: row.timestamp},
+    {label: 'Message', value: row.message},
     {label: 'Level', value: row.level},
     {label: 'Source', value: sourceLabel(row.source)},
     {label: 'Service', value: row.service},
@@ -71,41 +72,84 @@ function rowFields(row: LogRow): readonly {label: string; value: string}[] {
   )
 }
 
-function logColumns(ui: InternalUi): InternalDataTableColumn<LogRow>[] {
+type LogEntry = {readonly row: LogRow; readonly count: number}
+
+function readMessageObject(row: LogRow): Readonly<Record<string, unknown>> | undefined {
+  const text = row.message ?? ''
+  if (!text.startsWith('{')) return undefined
+  const parsed = parseData(text)
+  return isPlainObject(parsed) && typeof parsed.msg === 'string' ? parsed : undefined
+}
+
+const MESSAGE_FIELD = /^\{"msg":("(?:[^"\\]|\\.)*")/
+
+function readMessage(row: LogRow): string {
+  const text = row.message ?? row.error ?? ''
+  const msg = readMessageObject(row)?.msg ?? parseData(MESSAGE_FIELD.exec(text)?.[1] ?? null)
+  return typeof msg === 'string' ? msg : text
+}
+
+function readRepeatKey(row: LogRow): string {
+  return JSON.stringify([row.level, row.source, readMessage(row)])
+}
+
+function collapseRepeats(rows: readonly LogRow[]): LogEntry[] {
+  return rows.reduce<LogEntry[]>((entries, row) => {
+    const last = entries.at(-1)
+    if (last === undefined || readRepeatKey(last.row) !== readRepeatKey(row)) return [...entries, {row, count: 1}]
+    return [...entries.slice(0, -1), {row: last.row, count: last.count + 1}]
+  }, [])
+}
+
+function logColumns(ui: InternalUi): InternalDataTableColumn<LogEntry>[] {
   return [
     {
       id: 'time',
       header: 'Time',
       size: 96,
-      accessorFn: (row) => row.timestamp,
-      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.timestamp)} />,
+      accessorFn: (entry) => entry.row.timestamp,
+      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.row.timestamp)} />,
     },
     {
       id: 'level',
       header: 'Level',
       size: 80,
-      accessorFn: (row) => row.level,
+      accessorFn: (entry) => entry.row.level,
       cell: (context) => (
         <span class="inline-flex gap-1.5 items-center">
-          <ui.StatusDot tone={LEVEL_TONE[context.row.original.level] ?? 'neutral'} />
-          {LEVEL_LABEL[context.row.original.level] ?? context.row.original.level}
+          <ui.StatusDot tone={LEVEL_TONE[context.row.original.row.level] ?? 'neutral'} />
+          {LEVEL_LABEL[context.row.original.row.level] ?? context.row.original.row.level}
         </span>
       ),
     },
-    {id: 'source', header: 'Source', size: 80, accessorFn: (row) => sourceLabel(row.source)},
-    {id: 'message', header: 'Message', minSize: 120, accessorFn: (row) => row.message ?? row.error ?? ''},
+    {id: 'source', header: 'Source', size: 80, accessorFn: (entry) => sourceLabel(entry.row.source)},
+    {
+      id: 'message',
+      header: 'Message',
+      minSize: 120,
+      accessorFn: (entry) => readMessage(entry.row),
+      cell: (context) => (
+        <>
+          {readMessage(context.row.original.row)}
+          <Show when={context.row.original.count > 1}>
+            <span class="text-chat-text-3">{` ×${context.row.original.count}`}</span>
+          </Show>
+        </>
+      ),
+    },
     {
       id: 'session',
       header: 'Session',
       size: 120,
-      accessorFn: (row) => shortId(row.sessionId),
-      cell: (context) => <span class="font-chat-mono">{shortId(context.row.original.sessionId)}</span>,
+      accessorFn: (entry) => shortId(entry.row.sessionId),
+      cell: (context) => <span class="font-chat-mono">{shortId(context.row.original.row.sessionId)}</span>,
     },
   ]
 }
 
 function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
   const data = createMemo(() => parseData(props.row.data))
+  const messageObject = createMemo(() => readMessageObject(props.row))
   return (
     <section
       aria-label="Log details"
@@ -121,6 +165,7 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
           )}
         </For>
       </dl>
+      <Show when={messageObject()}>{(value) => <props.ui.Json value={value()} />}</Show>
       <Show when={data() !== undefined}>
         <props.ui.Json value={data()} />
       </Show>
@@ -133,18 +178,19 @@ function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): 
   const shown = createMemo(() =>
     props.view.state.logs.engineCalls ? props.rows : props.rows.filter((row) => !isEngineCall(row)),
   )
-  const opened = createMemo(() => shown().find((row) => row.id === props.view.state.logs.opened))
+  const entries = createMemo(() => collapseRepeats(shown()))
+  const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
   return (
     <Show when={shown().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
       <props.ui.DataTable
         label="Logs"
         dense
-        rows={shown()}
+        rows={entries()}
         columnShownFrom={(columnId) => LOG_SHOWN_FROM[columnId]}
         columns={columns()}
-        getRowId={(row) => row.id}
-        onRowClick={(row) =>
-          props.view.set('logs', 'opened', props.view.state.logs.opened === row.id ? undefined : row.id)
+        getRowId={(entry) => entry.row.id}
+        onRowClick={(entry) =>
+          props.view.set('logs', 'opened', props.view.state.logs.opened === entry.row.id ? undefined : entry.row.id)
         }
       />
       <Show when={opened()}>{(row) => <LogDetails ui={props.ui} row={row()} />}</Show>

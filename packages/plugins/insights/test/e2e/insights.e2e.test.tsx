@@ -51,6 +51,15 @@ describe('the Insights tab', () => {
       events: [
         {
           level: 'info',
+          timestamp: minutesAgo(9),
+          service: 'conciv-engine',
+          fields: {message: '{"msg":"loading plugin","id":"insights"}'},
+        },
+        {level: 'info', timestamp: minutesAgo(8), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: minutesAgo(7), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: minutesAgo(6), service: 'widget', fields: {message: 'The cache warmed'}},
+        {
+          level: 'info',
           timestamp: minutesAgo(4),
           service: 'engine',
           fields: {message: 'rpc sessions.list', rpc: {method: 'sessions.list'}},
@@ -84,7 +93,8 @@ describe('the Insights tab', () => {
       within(logs)
         .getAllByRole('cell', {name: /^The /})
         .map((cell) => cell.textContent),
-    ).toEqual(['The engine answered slowly', 'The upload failed', 'The composer opened'])
+    ).toEqual(['The engine answered slowly', 'The upload failed', 'The composer opened', 'The cache warmed ×3'])
+    expect(within(logs).getByRole('cell', {name: 'loading plugin'})).toBeVisible()
     const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
     expect(within(logs).queryByRole('cell', {name: 'rpc sessions.list'})).not.toBeInTheDocument()
     await user.click(within(filters).getByRole('switch', {name: 'Engine calls'}))
