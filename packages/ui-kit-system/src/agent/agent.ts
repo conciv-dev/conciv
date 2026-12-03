@@ -387,6 +387,17 @@ function rootState(parts: Bound[]): Record<string, unknown> {
     : {}
 }
 
+function isWritable(el: Element) {
+  if (el.matches('[aria-readonly="true"], [aria-disabled="true"]')) {
+    return false
+  }
+  if (el.matches('input, textarea')) {
+    return !el.matches(':disabled, [readonly]')
+  }
+  const editable = el.closest('[contenteditable]')
+  return !!editable && editable.getAttribute('contenteditable') !== 'false'
+}
+
 function staysClosed(instance: AgentInstance, parts: Bound[]) {
   if (instance.get().open !== false) {
     return false
@@ -416,6 +427,10 @@ function isComponentDisabled(state: Record<string, unknown>, parts: Bound[], ins
     return true
   }
   const fields = parts.filter((part) => part.el.matches('input, textarea, select'))
+  const field = instance.name === 'editor' ? rootOf(parts) : undefined
+  if (field && !isWritable(field)) {
+    return true
+  }
   return (
     !!rootOf(parts)?.matches(':disabled') || (fields.length > 0 && fields.every((part) => part.el.matches(':disabled')))
   )

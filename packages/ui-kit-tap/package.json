@@ -36,7 +36,8 @@
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
-    "attw": "attw --pack . --profile esm-only"
+    "attw": "attw --pack . --profile esm-only",
+    "test": "vitest run"
   },
   "dependencies": {
     "@conciv/ui-kit-system": "workspace:*",
@@ -57,6 +58,8 @@
     "@conciv/errors": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@solidjs/testing-library": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
     "postcss": "catalog:",
@@ -66,9 +69,14 @@
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
-    "unplugin-solid": "catalog:"
+    "unplugin-solid": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "peerDependencies": {
     "solid-js": "^1.9.13"
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }
