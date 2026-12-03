@@ -9,8 +9,6 @@ type Change = Rpc.EventInput<typeof Insights>
 
 type SessionId = Parameters<Context['session']['get']>[0]['sessionId']
 
-const OK: {ok: true} = {ok: true}
-
 function reportUndelivered(error: unknown) {
   return Effect.logError('[insights] an insights event was not delivered', error)
 }
@@ -46,7 +44,7 @@ export default Plugin.define({
           runs: (input) => Effect.flatMap(currentScope(input.scope.range), (scope) => readRuns(ctx, scope, input)),
           sessions: (input) => readSessions(ctx, input),
           watch: (input) => views.watch(input.view),
-          unwatch: (input) => Effect.as(views.unwatch(input.key), OK),
+          unwatch: (input) => Effect.map(views.unwatch(input.key), (watched) => ({watched})),
         })
         .pipe(Effect.orDie)
       yield* Stream.fromQueue(outbox).pipe(
