@@ -35,7 +35,7 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       events: (signal) =>
         caughtUpThenLive(
           stream.events(id, signal),
-          async () => [...(await deps.plane.catchUp(id)), ...deps.outsideCalls.running(id)],
+          async () => [...(await deps.plane.catchUp(id)), ...(await Effect.runPromise(deps.outsideCalls.running(id)))],
           deps.runtime,
         ),
     },
@@ -48,7 +48,7 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       stop: async (runIds) => {
         const outside = (runIds ?? []).flatMap((runId) => readMirroredCall(runId) ?? [])
         if (outside.length > 0 && outside.length === runIds?.length)
-          return {ok: true, stopped: deps.outsideCalls.stop(id, outside)}
+          return {ok: true, stopped: await Effect.runPromise(deps.outsideCalls.stop(id, outside))}
         const {stopped} = await deps.plane.stop(id, runIds)
         const interrupted = await deps.interruptIdle(id, stopped)
         const cancelled = await deps.cancelCodeModeJobs(id)
