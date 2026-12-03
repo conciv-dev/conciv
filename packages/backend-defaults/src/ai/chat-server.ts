@@ -56,7 +56,7 @@ import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
 import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {cloneDeepWith, isPlainObject, takeWhile} from 'es-toolkit'
+import {cloneDeepWith, isPlainObject, partition, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
 import {SessionId} from '@conciv/types/chat-types'
@@ -133,7 +133,7 @@ function readOutcome(chunk: unknown): ToolResultOutcome | undefined {
 function toolHistory() {
   const recorded: Recorded = new Map()
   const restore = (ctx: {messages: ReadonlyArray<ModelMessage>}) => {
-    ctx.messages = ctx.messages.map((message) => restored(message, recorded))
+    ctx.messages = nestedUnderParents(ctx.messages.map((message) => restored(message, recorded)))
   }
   return defineChatMiddleware({
     name: 'conciv-tool-history',
@@ -173,6 +173,43 @@ function restored(message: ModelMessage, recorded: Recorded): ModelMessage {
   const toolCalls = calls.map((call) => withRecordedMetadata(call, recorded))
   if (!calls.every(isSandboxToolCall)) return {...message, toolCalls}
   return {...message, id: message.id ?? `${first.id}-call`, toolCalls}
+}
+
+const ParentMarkSchema = z.looseObject({parentToolCallId: z.string()})
+
+function readParentToolCallId(message: ModelMessage): string | undefined {
+  const calls = message.toolCalls ?? []
+  const [first] = calls
+  if (first === undefined || !calls.every(isSandboxToolCall)) return undefined
+  return ParentMarkSchema.safeParse(first.metadata).data?.parentToolCallId
+}
+
+function callIds(message: ModelMessage): string[] {
+  return (message.toolCalls ?? []).map((call) => call.id)
+}
+
+function answers(message: ModelMessage, ids: readonly string[]): boolean {
+  return message.role === 'tool' && message.toolCallId !== undefined && ids.includes(message.toolCallId)
+}
+
+function nestedUnderParents(messages: ModelMessage[]): ModelMessage[] {
+  const answered = messages.flatMap((message) =>
+    message.role === 'tool' && message.toolCallId ? [message.toolCallId] : [],
+  )
+  const [children, rest] = partition(messages, (message) => answered.includes(readParentToolCallId(message) ?? ''))
+  if (children.length === 0) return messages
+  const childIds = children.flatMap(callIds)
+  const [results, kept] = partition(rest, (message) => answers(message, childIds))
+  const before = (parentId: string): ModelMessage[] =>
+    children
+      .filter((child) => readParentToolCallId(child) === parentId)
+      .flatMap((child) => [
+        child,
+        ...callIds(child).flatMap((id) => [...before(id), ...results.filter((result) => answers(result, [id]))]),
+      ])
+  return kept.flatMap((message) =>
+    message.role === 'tool' && message.toolCallId !== undefined ? [...before(message.toolCallId), message] : [message],
+  )
 }
 
 function restoredResult(message: ModelMessage, recorded: Recorded): ModelMessage {

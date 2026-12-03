@@ -1,4 +1,5 @@
 import {describe, expect} from 'vitest'
+import {ChatEventType, sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
@@ -27,12 +28,15 @@ describe('offered tools', () => {
 })
 
 describe('the agent program', () => {
-  test("the agent's program calls a plugin tool, the agent gets the result and the call shows under the program", async ({
+  test("the agent's program calls a plugin tool, the agent gets the result and the call shows under the program, in the order it streamed", async ({
     createEngine,
     connect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/weather']})
     const rpc = connect(engine)
+    const events: AsyncIterator<ChatEvent> = (await rpc.chat.events({sessionId: engine.session.id}))[
+      Symbol.asyncIterator
+    ]()
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {
         typescriptCode: "return await external_forecast({city: 'Lisbon'})",
@@ -40,7 +44,22 @@ describe('the agent program', () => {
       TestLLM.text('It is sunny in Lisbon'),
     )
 
-    await engine.session.send('What is the weather in Lisbon?')
+    const sent = engine.session.send('What is the weather in Lisbon?')
+    const announced = (await events.next()).value
+    const runId = (announced === undefined ? null : sessionRunEvent.parse(announced))?.runId ?? ''
+    const run = (await rpc.chat.join({runId}))[Symbol.asyncIterator]()
+    const readReply = async (read: ChatEvent[] = []): Promise<ChatEvent[]> => {
+      const next = await run.next()
+      if (next.done === true || next.value.type === ChatEventType.TEXT_MESSAGE_END) return read
+      return readReply([...read, next.value])
+    }
+    const labels: Partial<Record<string, (event: ChatEvent) => string>> = {
+      [ChatEventType.TOOL_CALL_START]: (event) => `call ${'toolCallId' in event ? event.toolCallId : ''}`,
+      [ChatEventType.TOOL_CALL_RESULT]: (event) => `result ${'toolCallId' in event ? event.toolCallId : ''}`,
+      [ChatEventType.TEXT_MESSAGE_START]: () => 'text',
+    }
+    const streamed = (await readReply()).flatMap((event) => labels[event.type]?.(event) ?? [])
+    await sent
 
     const [, second] = await engine.requests()
     expect(second?.messages.at(-1)).toMatchObject({
@@ -59,5 +78,21 @@ describe('the agent program', () => {
         }),
       ]),
     )
+    const hydrated = messages
+      .filter((message) => message.role === 'assistant')
+      .flatMap((message) => message.parts)
+      .flatMap((part) => {
+        if (part.type === 'tool-call') return [`call ${part.id}`]
+        if (part.type === 'tool-result') return [`result ${part.toolCallId}`]
+        return part.type === 'text' ? ['text'] : []
+      })
+    expect(streamed).toEqual([
+      'call c1',
+      expect.stringMatching(/^call /),
+      expect.stringMatching(/^result /),
+      'result c1',
+      'text',
+    ])
+    expect(hydrated).toEqual(streamed)
   })
 })
