@@ -3,37 +3,14 @@ import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
-import {test, TestLLM, type EngineFixtures} from '@conciv/backend-test-utils'
-import type {TestPlugin} from '@internal/frontend-test-utils'
+import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
+import {openPage, pageServes} from '../utils/widget-page.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
 
 describe('the page plugin in the widget', () => {
-  type OpenPage = {
-    readonly config?: Parameters<EngineFixtures['createEngine']>[0]
-    readonly page?: TestPlugin
-    readonly plugins?: readonly TestPlugin[]
-    readonly initialEntries?: readonly string[]
-  }
-
-  function pageServes(engine: Awaited<ReturnType<EngineFixtures['createEngine']>>, sessionId: string, allow = true) {
-    return engine.event('rpc.experimental.page.permissions.synced', {data: {sessionId, allow}})
-  }
-
-  async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
-    const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
-    const served = await pageServes(engine, engine.session.id)
-    await renderTestApp({
-      engine,
-      plugins: [options.page ?? pageTestPlugin, ...(options.plugins ?? [])],
-      initialEntries: options.initialEntries,
-    })
-    await served.arrived
-    return engine
-  }
-
   function pageCall(id: string, tool: string, input: object) {
     return TestLLM.toolCall(id, 'execute_typescript', {
       typescriptCode: `return await external_page_${tool}(${JSON.stringify(input)})`,
@@ -825,36 +802,6 @@ describe('the page plugin in the widget', () => {
           expect.objectContaining({role: 'textbox', name: 'Password', value: '***'}),
           expect.objectContaining({role: 'textbox', name: 'Code', value: '***'}),
         ]),
-      })
-    })
-
-    test('the agent reads what the page logged and waits for a toast the user brings up', async ({createEngine}) => {
-      const user = userEvent.setup()
-      const engine = await openPage(createEngine)
-      render(() => (
-        <main>
-          <button
-            type="button"
-            onClick={(event) => {
-              console.info('Fern added to cart')
-              event.currentTarget.nextElementSibling?.removeAttribute('hidden')
-            }}
-          >
-            Add the fern
-          </button>
-          <p id="toast" hidden>
-            Added to your cart
-          </p>
-        </main>
-      ))
-
-      const waited = engine.session.tool('page_wait').call({selector: '#toast', state: 'visible'})
-      await user.click(screen.getByRole('button', {name: 'Add the fern'}))
-
-      expect(screen.getByText('Added to your cart')).toBeVisible()
-      expect(await waited).toEqual({ok: true, state: 'visible'})
-      expect(await engine.session.tool('page_console').call({})).toMatchObject({
-        entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
       })
     })
   })

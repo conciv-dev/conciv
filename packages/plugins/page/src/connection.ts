@@ -83,6 +83,7 @@ export type Call = {
   readonly action: Work
   readonly reading: boolean
   readonly agentId: string
+  readonly toolCallId?: string
   readonly timeoutMs?: number
 }
 
@@ -337,6 +338,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
         action: call.action,
         agentId: call.agentId,
         timeoutMs: call.timeoutMs ?? callTimeout(call.action, pageReplyTimeoutMs),
+        ...(call.toolCallId === undefined ? {} : {toolCallId: call.toolCallId}),
       }
       const deadline = Date.now() + command.timeoutMs
       const sent = deliver(target, command)
@@ -349,6 +351,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
     play: {
       readonly action: Action
       readonly agentId: string
+      readonly toolCallId: string
       readonly queueId: string
       readonly actions: readonly Action[]
     },
@@ -364,10 +367,13 @@ export const make = Effect.fn('PageConnection.make')(function* (
     const playing = Effect.gen(function* () {
       const target = yield* selected(sessionId, tabId)
       const send = (action: Action, index: number, timeoutMs: number) =>
-        deliver(target, {action, agentId: play.agentId, timeoutMs, queued: {id: play.queueId, index, of}}).pipe(
-          Effect.exit,
-          Effect.map(settlement),
-        )
+        deliver(target, {
+          action,
+          agentId: play.agentId,
+          toolCallId: play.toolCallId,
+          timeoutMs,
+          queued: {id: play.queueId, index, of},
+        }).pipe(Effect.exit, Effect.map(settlement))
       const acceptance = yield* send(play.action, -1, pageReplyTimeoutMs)
       yield* Effect.forEach(
         played,
