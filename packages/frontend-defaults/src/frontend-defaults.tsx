@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
 import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createWebStorageHistory, type WebStorage, type WebStorageHistory} from '@conciv/storage-history'
+import {createWebStorageHistory, type WebStorage} from '@conciv/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -57,7 +57,7 @@ function memoryStorage(): WebStorage {
   }
 }
 
-function widgetHistory(widget: string | undefined): WebStorageHistory {
+function widgetHistory(widget: string | undefined): RouterHistory {
   const session = widget === undefined ? undefined : readSessionStorage()
   return createWebStorageHistory({
     storage: session ?? memoryStorage(),
@@ -67,15 +67,10 @@ function widgetHistory(widget: string | undefined): WebStorageHistory {
   })
 }
 
-type WidgetNavigation = {readonly history: RouterHistory; readonly reset: (href: string) => void}
-
-function navigationHistory(navigation: Platform['navigation']): WidgetNavigation {
-  if (navigation === 'browser') return {history: createBrowserHistory(), reset: () => undefined}
-  if ('widget' in navigation) {
-    const history = widgetHistory(navigation.widget)
-    return {history, reset: history.reset}
-  }
-  return {history: navigation.history, reset: () => undefined}
+function navigationHistory(navigation: Platform['navigation']): RouterHistory {
+  if (navigation === 'browser') return createBrowserHistory()
+  if ('widget' in navigation) return widgetHistory(navigation.widget)
+  return navigation.history
 }
 
 function routerConfig(
@@ -153,7 +148,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       generation === undefined ? 0 : generation + 1,
     ),
   )
-  const navigation = navigationHistory(platform.navigation)
   const router = createConcivRouter({
     ...routerConfig(
       {
@@ -163,7 +157,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigation.history,
+      navigationHistory(platform.navigation),
       session,
     ),
     connected: () => engineConnected(login.status()),
@@ -185,7 +179,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const trusted = login.requestTrust().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
     })
-    navigation.reset(`/${router.latestLocation.searchStr}`)
     const followed = router
       .navigate({
         to: '/',
@@ -220,7 +213,7 @@ function ServersApp(props: AppParts): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigationHistory(platform.navigation).history,
+      navigationHistory(platform.navigation),
       session,
     ),
     servers: true,

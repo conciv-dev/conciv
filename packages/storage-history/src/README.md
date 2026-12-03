@@ -6,7 +6,7 @@ Implements `createWebStorageHistory`, an entries/index history stack on @tanstac
 
 ## Interface
 
-- `createWebStorageHistory({storage, key?, onError?})` (`storage-history.ts`): `key` defaults to `'conciv-history'`; `onError` receives a stored value that is not JSON or fails the schema, and a `setItem` that throws; `restore()` reads the storage again, replacing the entries and index, and notifies with a `REPLACE`, for a storage that is filled after the history is created; `reset(href)` leaves one entry, `href` at index 0, saves it and notifies with a `REPLACE`.
+- `createWebStorageHistory({storage, key?, onError?})` (`storage-history.ts`): `key` defaults to `'conciv-history'`; `onError` receives a stored value that is not JSON or fails the schema, and a `setItem` that throws; `restore()` reads the storage again, replacing the entries and index, and notifies with a `REPLACE`, for a storage that is filled after the history is created.
 
 ## Invariants
 

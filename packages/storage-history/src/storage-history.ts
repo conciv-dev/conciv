@@ -55,7 +55,7 @@ function rehydratedState(entry: PersistedEntry, position: number): ParsedHistory
   return entry.state ? {...entry.state, __TSR_index: position} : freshState(position)
 }
 
-export type WebStorageHistory = RouterHistory & {restore: () => void; reset: (href: string) => void}
+export type WebStorageHistory = RouterHistory & {restore: () => void}
 
 export function createWebStorageHistory(opts: {
   storage: WebStorage
@@ -138,12 +138,5 @@ export function createWebStorageHistory(opts: {
     read()
     history.notify({type: 'REPLACE'})
   }
-  const reset = (href: string): void => {
-    entries.splice(0, entries.length, href)
-    states.splice(0, states.length, freshState(0))
-    index = 0
-    persist()
-    history.notify({type: 'REPLACE'})
-  }
-  return Object.assign(history, {restore, reset})
+  return Object.assign(history, {restore})
 }

@@ -18,15 +18,10 @@ test.each([
   ['not json'],
   [JSON.stringify({entries: [{href: 5}], index: 0})],
   [JSON.stringify({entries: [], index: 0})],
-])('a stored value %s starts at /, and reset leaves one entry that cannot go back', (stored) => {
+])('a stored value %s starts at / and is reported once', (stored) => {
   const storage = mapStorage({'conciv-history': stored})
   const errors: unknown[] = []
   const history = createWebStorageHistory({storage, onError: (error) => errors.push(error)})
   expect(history.location.pathname).toBe('/')
   expect(errors).toHaveLength(1)
-  history.push('/a')
-  history.reset('/b')
-  expect(history.location.pathname).toBe('/b')
-  expect(history.canGoBack()).toBe(false)
-  expect(createWebStorageHistory({storage}).canGoBack()).toBe(false)
 })
