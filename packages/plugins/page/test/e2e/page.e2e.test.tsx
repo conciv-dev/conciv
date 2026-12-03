@@ -666,19 +666,35 @@ describe('the page plugin in the widget', () => {
     })
   })
 
-  describe('the agent reads a page with an element named after a built-in', () => {
-    test('the snapshot lists only the real controls', async ({createEngine}) => {
+  describe('the agent reads the controls of a page', () => {
+    test('the snapshot lists only the real controls, once each: an element named after a built-in is skipped, a labelled control stands for its label, and a label with no control stays', async ({
+      createEngine,
+    }) => {
       const engine = await openPage(createEngine)
       render(() => (
         <section id="sale">
           <Dynamic component="constructor">Spring sale</Dynamic>
           <button type="button">Buy</button>
+          <label>
+            <input type="checkbox" />
+            Gift wrap
+          </label>
+          <label for="coupon">Coupon</label>
+          <input id="coupon" />
+          <label>Delivery</label>
         </section>
       ))
 
       expect(screen.getByRole('button', {name: 'Buy'})).toBeVisible()
+      expect(screen.getByRole('checkbox', {name: 'Gift wrap'})).toBeVisible()
+      expect(screen.getByRole('textbox', {name: 'Coupon'})).toBeVisible()
       expect(await engine.session.tool('page_snapshot').call({selector: '#sale'})).toMatchObject({
-        nodes: [{role: 'button', name: 'Buy'}],
+        nodes: [
+          {role: 'button', name: 'Buy'},
+          {role: 'checkbox', name: 'Gift wrap'},
+          {role: 'textbox', name: 'Coupon'},
+          {role: 'label', name: 'Delivery'},
+        ],
       })
     })
   })
