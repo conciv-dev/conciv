@@ -1,10 +1,8 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useQuery, type ConcivClient} from '@conciv/client'
-import type {InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {formatDuration} from './format.js'
-import {Empty, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
-
-const ROW_SIZE = 72
+import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 
 type JobRow = Awaited<ReturnType<ConcivClient['jobs']['list']>>['data'][number]
 
@@ -25,34 +23,51 @@ const KIND_LABEL: Record<JobRow['kind'], string> = {
   'page-queue': 'Page queue',
 }
 
-function JobEntry(props: {ui: InternalUi; job: JobRow}): JSX.Element {
-  const duration = () =>
-    props.job.time.completed === undefined ? '' : formatDuration(props.job.time.completed - props.job.time.started)
-  return (
-    <props.ui.SettingsRow
-      title={
-        <>
-          <props.ui.StatusDot tone={STATUS[props.job.status].tone} />
-          <span class="min-w-0 truncate">{props.job.title ?? KIND_LABEL[props.job.kind]}</span>
-        </>
-      }
-      description={
-        <>
-          <Parts values={[STATUS[props.job.status].label, KIND_LABEL[props.job.kind], duration()]} />
-          <Show when={props.job.kind === 'shell' ? props.job.command : undefined}>
-            {(command) => <code class="font-chat-mono block break-anywhere">{command()}</code>}
-          </Show>
-        </>
-      }
-    >
-      <span class="text-chat-xs text-chat-text-3 shrink-0">
-        <props.ui.RelativeTime value={new Date(props.job.time.started)} />
-      </span>
-    </props.ui.SettingsRow>
-  )
+function jobDuration(job: JobRow): number | undefined {
+  return job.time.completed === undefined ? undefined : job.time.completed - job.time.started
+}
+
+function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
+  return [
+    {
+      id: 'status',
+      header: 'Status',
+      size: 112,
+      accessorFn: (job) => STATUS[job.status].label,
+      cell: (context) => (
+        <span class="flex gap-1.5 items-center">
+          <ui.StatusDot tone={STATUS[context.row.original.status].tone} />
+          {STATUS[context.row.original.status].label}
+        </span>
+      ),
+    },
+    {id: 'kind', header: 'Kind', size: 96, accessorFn: (job) => KIND_LABEL[job.kind]},
+    {id: 'title', header: 'Title', accessorFn: (job) => job.title ?? KIND_LABEL[job.kind]},
+    {
+      id: 'started',
+      header: 'Started',
+      size: 104,
+      accessorFn: (job) => job.time.started,
+      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.time.started)} />,
+    },
+    {
+      id: 'duration',
+      header: 'Duration',
+      size: 88,
+      accessorFn: (job) => jobDuration(job) ?? 0,
+      cell: (context) => <span class="tabular-nums">{formatDuration(jobDuration(context.row.original))}</span>,
+    },
+    {
+      id: 'command',
+      header: 'Command',
+      accessorFn: (job) => (job.kind === 'shell' ? job.command : ''),
+      cell: (context) => <code class="font-chat-mono">{String(context.getValue())}</code>,
+    },
+  ]
 }
 
 export function JobsSection(props: SectionProps & {sessionId: string}): JSX.Element {
+  const columns = createMemo(() => jobColumns(props.ui))
   const jobs = useQuery(() => props.utils().jobs.list.queryOptions({input: {sessionId: props.sessionId}}))
   return (
     <div class={SECTION}>
@@ -62,9 +77,7 @@ export function JobsSection(props: SectionProps & {sessionId: string}): JSX.Elem
           const rows = createMemo(() => data().data.toSorted((left, right) => right.time.started - left.time.started))
           return (
             <Show when={rows().length > 0} fallback={<Empty>This session has run no jobs.</Empty>}>
-              <props.ui.VirtualList label="Jobs" rows={rows()} readKey={(job) => job.id} readSize={() => ROW_SIZE}>
-                {(job) => <JobEntry ui={props.ui} job={job} />}
-              </props.ui.VirtualList>
+              <props.ui.DataTable label="Jobs" dense rows={rows()} columns={columns()} getRowId={(job) => job.id} />
             </Show>
           )
         }}
