@@ -269,7 +269,6 @@
         "packages/backend-defaults/src/ai/**",
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
-        "packages/backend-defaults/test/utils/engine-test.ts",
         "packages/backend-defaults/test/unit/run-guard.unit.test.ts",
         "packages/harness/src/adapters/**",
         "packages/harness/src/local-sandbox.ts",

@@ -153,6 +153,18 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     status: 503,
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,
   },
+  HUB_TOOL_UNKNOWN: {
+    status: 404,
+    message: ({name}: {name: string}) => `conciv has no tool ${name}`,
+    why: 'The hub offers only list_tabs, execute_typescript, discover_tools and wait_jobs.',
+    fix: 'Call one of the four tools the hub lists; reach any other capability through execute_typescript.',
+  },
+  HUB_TAB_INVALID: {
+    status: 400,
+    message: 'tab must be the id of a tab list_tabs listed',
+    why: 'The call passed a tab that is not a conciv tab id.',
+    fix: 'Call list_tabs and pass the tab of one of its rows.',
+  },
   NO_MCP_URL: {
     status: 503,
     message: ({root}: {root: string}) =>

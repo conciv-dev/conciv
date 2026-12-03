@@ -37,7 +37,7 @@ describe.concurrent('agent tools', () => {
     const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
 
-    expect((await (await hubAgent(engine)).tools()).map((tool) => tool.name)).toEqual(
+    expect((await (await hubAgent(engine)).listTools()).tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs']),
     )
     const described = await outside.describe()

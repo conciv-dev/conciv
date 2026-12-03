@@ -220,9 +220,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   }
 
   async function callTool(params: CallParams, context: CallContext) {
-    if (!HUB_TOOLS.includes(params.name)) return failed(`conciv has no tool ${params.name}`)
+    if (!HUB_TOOLS.includes(params.name)) return failed(cliErrors.HUB_TOOL_UNKNOWN({name: params.name}).message)
     const args = ArgumentsSchema.safeParse(params.arguments ?? {})
-    if (!args.success) return failed('tab must be the id of a tab list_tabs listed')
+    if (!args.success) return failed(cliErrors.HUB_TAB_INVALID().message)
     if (params.name === 'list_tabs' && args.data.tab === undefined) return listAllTabs()
     return forward(params, args.data.tab, context)
   }

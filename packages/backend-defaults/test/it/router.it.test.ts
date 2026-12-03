@@ -156,10 +156,16 @@ describe.concurrent('outside agents', () => {
     await openTab(engine)
     const hub = await hubAgent(engine)
     const tab = engine.session.id
-    const readText = (reply: {content: unknown}): unknown =>
-      JSON.parse(z.tuple([z.object({type: z.literal('text'), text: z.string()})]).parse(reply.content)[0].text)
+    const readText = (reply: unknown): unknown =>
+      JSON.parse(
+        z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
+          .text,
+      )
     const execute = (text: string) =>
-      hub.callTool('execute_typescript', {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab})
+      hub.callTool({
+        name: 'execute_typescript',
+        arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
+      })
     const handedOffJob = (reply: unknown): string => {
       const {result} = z.object({result: z.object({job: z.string()})}).parse(reply)
       expect(reply).toEqual({
@@ -169,21 +175,21 @@ describe.concurrent('outside agents', () => {
       return result.job
     }
 
-    expect((await hub.callTool('list_tabs', {})).structuredContent).toEqual({
+    expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
       tabs: [expect.objectContaining({tab, href: 'http://localhost:5173/', state: 'visible'})],
     })
 
     const job = handedOffJob(readText(await engine.clock.advance(execute('Hello'))))
     await engine.session.approve()
 
-    expect(readText(await hub.callTool('wait_jobs', {jobs: [job], tab}))).toEqual({
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [job], tab}}))).toEqual({
       jobs: [{job, status: 'completed', output: expect.stringContaining('Hello')}],
     })
 
     const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))
     await engine.session.stop()
 
-    expect(readText(await hub.callTool('wait_jobs', {jobs: [stoppedJob], tab}))).toEqual({
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], tab}}))).toEqual({
       jobs: [expect.objectContaining({job: stoppedJob, status: 'cancelled'})],
     })
 

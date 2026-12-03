@@ -48,7 +48,7 @@ const DISCOVER_TOOL_NAME = 'discover_tools'
 
 const LIST_TABS_TOOL_NAME = 'list_tabs'
 
-const TabSchema = SessionId.optional().describe(TAB_DESCRIPTION)
+const TabSchema = SessionId.brand<'ConcivSessionId', 'inout'>().optional().describe(TAB_DESCRIPTION)
 
 const ExecuteToolSchema = ExecuteInputSchema.extend({tab: TabSchema})
 
@@ -60,11 +60,7 @@ const ListTabsToolSchema = z.object({tab: TabSchema})
 
 export type McpVars = {mcp: CallDeps}
 
-type InSession = (tab: string | undefined, run: (code: CodeSession) => Promise<CodeReply>) => Promise<CodeReply>
-
-function readTab(tab: string | undefined): SessionId | undefined {
-  return tab === undefined ? undefined : SessionId.parse(tab)
-}
+type InSession = (tab: SessionId | undefined, run: (code: CodeSession) => Promise<CodeReply>) => Promise<CodeReply>
 
 function sandboxTools(catalog: ToolCatalog, staleness: EngineStaleness, inSession: InSession) {
   if (catalog.inventory === null) return []
@@ -91,14 +87,14 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await callerRefusal(deps, request)
     if (refusal !== null) return failedReply(new Error(refusal))
-    const tabs = await deps.tabRows(readTab(args.tab))
+    const tabs = await deps.tabRows(args.tab)
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }
 
 function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStaleness, request: CallRequest) {
   const inSession: InSession = (tab, run) =>
-    callSession(deps, readTab(tab), request)
+    callSession(deps, tab, request)
       .then((session) => runInSession(deps, session, request, run))
       .catch((error: unknown) => {
         deps.runtime.runFork(Effect.logWarning('[mcp] a tool call failed outside its tool', {error}))

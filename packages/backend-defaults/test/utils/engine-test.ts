@@ -17,7 +17,8 @@ import {createBackend} from '../../src/backend.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
 
@@ -39,7 +40,7 @@ type Fixtures = EngineFixtures & {
   untrusted: (engine: Engine) => EngineClient
   agentPath: (bins: string[]) => string
   openTab: (engine: Engine) => Promise<void>
-  hubAgent: (engine: Engine) => Promise<MCPClient>
+  hubAgent: (engine: Engine) => Promise<Client>
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
 }
 
@@ -94,12 +95,13 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     }
   },
   hubAgent: async ({task: _task}, use) => {
-    const clients: MCPClient[] = []
+    const clients: Client[] = []
     await use(async (engine) => {
       const url = new URL('/api/mcp', engine.address.apiBase)
       url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, engine.address.token)
       const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'}
-      const client = await createMCPClient({transport: {type: 'http', url: url.href, headers}})
+      const client = new Client({name: 'conciv-hub-test', version: '0.0.0'})
+      await client.connect(new StreamableHTTPClientTransport(url, {requestInit: {headers}}))
       clients.push(client)
       return client
     })
