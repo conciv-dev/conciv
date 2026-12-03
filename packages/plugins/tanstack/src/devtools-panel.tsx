@@ -72,7 +72,12 @@ async function loadRouterMount(): Promise<Mount | null> {
   if (loaded.core === null) throw new Error(NOT_INSTALLED)
   const RouterDevtools = loaded.core.TanStackRouterDevtoolsPanelCore
   return (element, shadowDOMTarget) => {
-    const core = new RouterDevtools({router, routerState: router.state, shadowDOMTarget, style: {height: '100%'}})
+    const core = new RouterDevtools({
+      router,
+      routerState: router.state,
+      shadowDOMTarget,
+      style: {height: '100%', '--tsrd-font-size': getComputedStyle(element).fontSize},
+    })
     core.mount(element)
     const store = RouterStore.safeParse(Reflect.get(router.stores, '__store'))
     const subscription = store.success ? store.data.subscribe(() => core.setRouterState(router.state)) : null
