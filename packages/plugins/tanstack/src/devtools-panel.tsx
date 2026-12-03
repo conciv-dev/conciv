@@ -1,0 +1,175 @@
+import {createMemo, lazy, onCleanup, onMount, Suspense, type Accessor, type JSX} from 'solid-js'
+import {useQuery} from '@conciv/client'
+import {Predicate} from 'effect'
+import {z} from 'zod'
+import type {AnyRouter} from '@tanstack/react-router'
+import {Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import type {ReactTree} from '@conciv/frontend-plugin-api/page'
+import {findQueryClient} from './query-adapter.js'
+import {isTanstackRouter} from './router-adapter.js'
+import {Definition, type DevtoolsAvailable} from './rpc.js'
+
+const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
+
+const MODULE_PATH = '/@id/__x00__virtual:conciv-tanstack-devtools/'
+
+const QUERY_ONLINE_OPTION = 'onlineManager'
+
+const NONE: DevtoolsAvailable = {router: false, query: false}
+
+type Core = {mount(element: HTMLElement): void; unmount(): void}
+
+type RouterCore = Core & {setRouterState(state: unknown): void}
+
+type RouterCoreClass = new (options: {
+  router: AnyRouter
+  routerState: unknown
+  shadowDOMTarget: ShadowRoot | undefined
+  style: Record<string, string>
+}) => RouterCore
+
+type OnlineStatus = {subscribe: (listener: (online: boolean) => void) => () => void; isOnline: () => boolean}
+
+type QueryCoreClass = new (options: Readonly<Record<string, unknown>>) => Core
+
+const isFunction = (value: unknown) => Predicate.isFunction(value)
+
+const RouterModule = z.object({
+  core: z.object({TanStackRouterDevtoolsPanelCore: z.custom<RouterCoreClass>(isFunction)}).nullable(),
+})
+
+const QueryModule = z.object({
+  core: z.object({TanstackQueryDevtoolsPanel: z.custom<QueryCoreClass>(isFunction)}).nullable(),
+  online: z
+    .custom<OnlineStatus>(
+      (value) => Predicate.isObject(value) && isFunction(value.subscribe) && isFunction(value.isOnline),
+    )
+    .optional(),
+})
+
+const RouterStore = z.custom<{subscribe: (listener: () => void) => {unsubscribe: () => void}}>(
+  (value) => Predicate.isObject(value) && isFunction(value.subscribe),
+)
+
+type Mount = (element: HTMLElement, shadowDOMTarget: ShadowRoot | undefined) => () => void
+
+function loadModule(devtool: keyof DevtoolsAvailable): Promise<unknown> {
+  return import(new URL(`${MODULE_PATH}${devtool}`, location.origin).href)
+}
+
+function readRouter(): AnyRouter | null {
+  const router: unknown = Reflect.get(window, '__TSR_ROUTER__')
+  return isTanstackRouter(router) ? router : null
+}
+
+async function loadRouterMount(): Promise<Mount | null> {
+  const router = readRouter()
+  if (router === null) return null
+  const loaded = RouterModule.parse(await loadModule('router'))
+  if (loaded.core === null) return null
+  const RouterDevtools = loaded.core.TanStackRouterDevtoolsPanelCore
+  return (element, shadowDOMTarget) => {
+    const core = new RouterDevtools({router, routerState: router.state, shadowDOMTarget, style: {height: '100%'}})
+    core.mount(element)
+    const store = RouterStore.safeParse(Reflect.get(router.stores, '__store'))
+    const subscription = store.success ? store.data.subscribe(() => core.setRouterState(router.state)) : null
+    return () => {
+      subscription?.unsubscribe()
+      core.unmount()
+    }
+  }
+}
+
+async function loadQueryMount(tree: ReactTree | null): Promise<Mount | null> {
+  const client = tree === null ? null : findQueryClient(tree)
+  if (client === null) return null
+  const loaded = QueryModule.parse(await loadModule('query'))
+  const online = loaded.online
+  if (loaded.core === null || online === undefined) return null
+  const QueryDevtools = loaded.core.TanstackQueryDevtoolsPanel
+  return (element, shadowDOMTarget) => {
+    const core = new QueryDevtools({
+      client,
+      queryFlavor: 'React Query',
+      version: '5',
+      [QUERY_ONLINE_OPTION]: online,
+      buttonPosition: 'bottom-left',
+      position: 'bottom',
+      initialIsOpen: true,
+      errorTypes: [],
+      shadowDOMTarget,
+    })
+    core.mount(element)
+    return () => core.unmount()
+  }
+}
+
+function readShadowRoot(element: HTMLElement): ShadowRoot | undefined {
+  const root = element.getRootNode()
+  return root instanceof ShadowRoot ? root : undefined
+}
+
+function DevtoolsMount(props: {readonly mount: Mount}): JSX.Element {
+  return (
+    <div
+      class="flex-col h-full min-h-0 hidden @lg:flex"
+      ref={(element) => onMount(() => onCleanup(props.mount(element, readShadowRoot(element))))}
+    />
+  )
+}
+
+function renderDevtools(load: () => Promise<Mount | null>): JSX.Element {
+  const Devtools = lazy(async () => {
+    const mount = await load()
+    return {default: () => (mount === null ? null : <DevtoolsMount mount={mount} />)}
+  })
+  return (
+    <div class="@container h-full min-h-0">
+      <p class="text-chat-sm text-chat-text-3 p-3 @lg:hidden">{NARROW}</p>
+      <Suspense>
+        <Devtools />
+      </Suspense>
+    </div>
+  )
+}
+
+type DevtoolsSpec = {
+  readonly id: keyof DevtoolsAvailable
+  readonly title: string
+  readonly found: Accessor<boolean>
+  readonly load: () => Promise<Mount | null>
+}
+
+function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, spec: DevtoolsSpec) {
+  const tab: PanelTab = {id: `${spec.id}-devtools`, title: spec.title, pinned: true}
+  ctx.add(Panel, {
+    id: tab.id,
+    region: 'pane',
+    list: () => (available()[spec.id] && spec.found() ? [tab] : []),
+    render: () => renderDevtools(spec.load),
+  })
+}
+
+export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>) {
+  const answer = useQuery(() => ({
+    ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
+    refetchOnWindowFocus: false,
+  }))
+  const available = () => answer.data ?? NONE
+  const queryClient = createMemo(() => {
+    const current = tree()
+    return current === null ? null : findQueryClient(current)
+  })
+  addDevtoolsPanel(ctx, available, {
+    id: 'router',
+    title: 'Router',
+    found: () => readRouter() !== null,
+    load: loadRouterMount,
+  })
+  addDevtoolsPanel(ctx, available, {
+    id: 'query',
+    title: 'Query',
+    found: () => queryClient() !== null,
+    load: () => loadQueryMount(tree()),
+  })
+}

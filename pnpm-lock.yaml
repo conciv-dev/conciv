@@ -4207,6 +4207,9 @@ importers:
       '@conciv/backend-test-utils':
         specifier: workspace:*
         version: link:../../backend-test-utils
+      '@conciv/client':
+        specifier: workspace:^
+        version: link:../../client
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api

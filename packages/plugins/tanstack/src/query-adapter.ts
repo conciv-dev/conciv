@@ -18,7 +18,7 @@ function clientFromFiber(fiber: ReactFiber): QueryClient | null {
   return null
 }
 
-function findQueryClient(tree: ReactTree): QueryClient | null {
+export function findQueryClient(tree: ReactTree): QueryClient | null {
   return findInFibers(tree, clientFromFiber)
 }
 

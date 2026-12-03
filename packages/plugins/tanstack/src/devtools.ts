@@ -49,7 +49,7 @@ function readDevtool(id: string): Devtool | null {
 function writeModule(devtool: Devtool, core: string | null): string {
   if (core === null) return 'export const core = null'
   const exported = `export * as core from ${JSON.stringify(core)}`
-  return devtool === 'query' ? `${exported}\nexport {onlineManager} from '@tanstack/react-query'` : exported
+  return devtool === 'query' ? `${exported}\nexport {onlineManager as online} from '@tanstack/react-query'` : exported
 }
 
 export function devtoolsHooks(directory: string) {

@@ -18,7 +18,7 @@ import {causeFrom, tanstackErrors} from './errors/errors.js'
 const MAX_FIBER_NODES = 50_000
 const MAX_TREE_DEPTH = 20
 
-function isTanstackRouter(candidate: unknown): candidate is AnyRouter {
+export function isTanstackRouter(candidate: unknown): candidate is AnyRouter {
   if (!Predicate.isObject(candidate)) return false
   const state = candidate.state
   return (

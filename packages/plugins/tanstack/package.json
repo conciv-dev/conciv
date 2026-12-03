@@ -65,6 +65,7 @@
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/backend-test-utils": "workspace:*",
+    "@conciv/client": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@internal/engine-kit": "workspace:*",
     "@internal/frontend-app-api": "workspace:*",
