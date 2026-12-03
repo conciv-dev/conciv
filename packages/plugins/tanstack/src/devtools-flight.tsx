@@ -28,6 +28,12 @@ const BUTTONS: Record<Devtool, string> = {
   unified: 'button[aria-label^="Open TanStack Devtools"]',
 }
 
+const HIDE: Record<Devtool, readonly string[]> = {
+  router: [BUTTONS.router],
+  query: [BUTTONS.query, `.tsqd-open-btn-container:has(> ${BUTTONS.query})`],
+  unified: [BUTTONS.unified],
+}
+
 const NAMES: Record<Devtool, string> = {router: 'Router devtools', query: 'Query devtools', unified: 'Devtools'}
 
 const TABS: Record<Devtool, readonly Tab[]> = {router: ['router'], query: ['query'], unified: ['router', 'query']}
@@ -123,7 +129,7 @@ function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly Fli
 
 function hideRule(state: FlightMachine.State): string {
   const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.phases[id]))
-  return hidden.length === 0 ? '' : `${hidden.map((id) => BUTTONS[id]).join(',')}{display:none !important}`
+  return hidden.length === 0 ? '' : `${hidden.flatMap((id) => HIDE[id]).join(',')}{display:none !important}`
 }
 
 function toastDescription(id: Devtool): string {
