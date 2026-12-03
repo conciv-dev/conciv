@@ -40,6 +40,7 @@ import {
   Select,
   StatusDot,
   Switch,
+  Tabs,
   TextField,
   Tooltip,
   TruncatedText,
@@ -499,6 +500,30 @@ export const ui = OpaqueUi.createInstance('v1', {
       <Collapsible.Trigger class={COLLAPSIBLE_TRIGGER}>{props.trigger}</Collapsible.Trigger>
       <Collapsible.Content>{props.children}</Collapsible.Content>
     </Collapsible.Root>
+  ),
+  Tabs: (props) => (
+    <Tabs.Root
+      class="flex flex-1 flex-col min-h-0"
+      value={props.value}
+      onValueChange={(details) => {
+        const picked = props.tabs.find((tab) => tab.value === details.value)
+        if (picked !== undefined) props.onValueChange(picked.value)
+      }}
+      lazyMount
+      unmountOnExit
+    >
+      <Tabs.List aria-label={props.label}>
+        <For each={props.tabs}>{(tab) => <Tabs.Trigger value={tab.value}>{tab.label}</Tabs.Trigger>}</For>
+        <Tabs.Indicator />
+      </Tabs.List>
+      <For each={props.tabs}>
+        {(tab) => (
+          <Tabs.Content class="flex flex-1 flex-col min-h-0" value={tab.value}>
+            {tab.content()}
+          </Tabs.Content>
+        )}
+      </For>
+    </Tabs.Root>
   ),
 })
 
