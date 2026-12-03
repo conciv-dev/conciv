@@ -65,9 +65,20 @@ function flightPath(from: Point, to: Point): string {
   return `path("M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}")`
 }
 
+function readStartScale(element: HTMLImageElement, from: DOMRect): number {
+  return Math.min(from.width, from.height) / element.getBoundingClientRect().width
+}
+
+function parkFlier(element: HTMLImageElement, from: DOMRect): void {
+  const point = center(from)
+  element.style.setProperty('offset-path', `path("M ${point.x} ${point.y}")`)
+  element.style.setProperty('transform', `scale(${readStartScale(element, from)})`)
+  element.style.setProperty('opacity', '1')
+}
+
 function startFlight(element: HTMLImageElement, from: DOMRect, to: DOMRect): Animation {
   const size = element.getBoundingClientRect().width
-  const start = Math.min(from.width, from.height) / size
+  const start = readStartScale(element, from)
   const end = (Math.min(to.width, to.height) * 0.6) / size
   element.style.setProperty('offset-path', flightPath(center(from), center(to)))
   return element.animate(
@@ -130,6 +141,26 @@ function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly Fli
 function hideRule(state: FlightMachine.State): string {
   const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.phases[id]))
   return hidden.length === 0 ? '' : `${hidden.flatMap((id) => HIDE[id]).join(',')}{display:none !important}`
+}
+
+function readRootAnimations(target: HTMLElement): readonly Animation[] {
+  const root = target.getRootNode()
+  return root instanceof ShadowRoot || root instanceof Document ? root.getAnimations() : []
+}
+
+function movesTarget(animation: Animation, target: HTMLElement): boolean {
+  const effect = animation.effect
+  return effect instanceof KeyframeEffect && effect.target !== null && effect.target.contains(target)
+}
+
+function settle(target: HTMLElement): Effect.Effect<void> {
+  return Effect.promise(() =>
+    Promise.allSettled(
+      readRootAnimations(target)
+        .filter((animation) => movesTarget(animation, target))
+        .map((animation) => animation.finished),
+    ),
+  ).pipe(Effect.timeoutOption(DURATION), Effect.asVoid)
 }
 
 function toastDescription(id: Devtool): string {
@@ -196,9 +227,11 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
           if (Option.isNone(mounted)) return
           const element = mounted.value
           const target = targets.get(tab)
-          const to = target?.getBoundingClientRect()
-          if (target === undefined || to === undefined || !hasSize(from) || !hasSize(to)) return
-          if (!hasSize(element.getBoundingClientRect())) return
+          if (target === undefined || !hasSize(from) || !hasSize(element.getBoundingClientRect())) return
+          parkFlier(element, from)
+          yield* settle(target)
+          const to = target.getBoundingClientRect()
+          if (!hasSize(to)) return
           const animation = yield* Effect.acquireRelease(
             Effect.sync(() => startFlight(element, from, to)),
             (running) => Effect.sync(() => running.cancel()),
