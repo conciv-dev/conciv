@@ -9,6 +9,7 @@ import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {localBundle, releaseTrainSlotsPlugin, reviewNotesPlugin} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
+import {ledgerPlugin} from '../utils/ledger-plugin.js'
 
 describe('a saved session that failed', () => {
   test('the run failure shows again when the user comes back to the session, with its Retry', async () => {
@@ -953,5 +954,24 @@ describe('a notice from a plugin', () => {
     expect(screen.getByRole('note', {name: 'Build finished'})).toBeVisible()
     expect(screen.getAllByRole('note')).toHaveLength(2)
     expect(screen.queryByText('Blank label')).not.toBeInTheDocument()
+  })
+})
+
+describe('a plugin asks where its tab stands', () => {
+  test('its tab is closed while the widget is closed, open while listed, and visible while active in the open widget', async () => {
+    const user = userEvent.setup()
+    await mountShell({engine: paneEngine(), initialEntries: ['/'], plugins: [ledgerPlugin]})
+
+    expect(await screen.findByText('Ledger: closed')).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    expect(await screen.findByText('Ledger: open')).toBeVisible()
+    await user.click(await screen.findByRole('tab', {name: 'Ledger'}))
+    expect(await screen.findByText('Ledger: visible')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Close chat'}))
+    expect(await screen.findByText('Ledger: closed')).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    expect(await screen.findByText('Ledger: visible')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Toggle ledger'}))
+    expect(await screen.findByText('Ledger: open')).toBeVisible()
   })
 })
