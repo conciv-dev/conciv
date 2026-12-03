@@ -107,7 +107,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
             onNone: () => Effect.fail(widgetErrors.NOT_MOUNTED()),
             onSome: ({scope, widget}) =>
               Deferred.await(widget).pipe(
-                Effect.flatMap((api) => Effect.promise(() => run(api))),
+                Effect.flatMap((api) => Effect.tryPromise({try: () => run(api), catch: (cause) => cause})),
                 Effect.forkIn(scope),
                 Effect.flatMap(Fiber.join),
                 Effect.catchCause((cause) => failUnlessInterrupted(cause, Effect.fail(widgetErrors.UNMOUNTED()))),

@@ -1,5 +1,6 @@
 import {describe, expect, test as baseTest} from 'vitest'
 import {page} from 'vitest/browser'
+import {widgetErrors} from '@conciv/errors'
 import {Engine, Panel, createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -23,7 +24,7 @@ describe('the host page drives the widget through its handle', () => {
     },
   })
 
-  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page stays closed, a rebind waits for the other engine token, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
+  test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed and rejects a rebind with NO_ENGINE_TO_REBIND, a rebind waits for the other engine token, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
     handles,
@@ -51,9 +52,14 @@ describe('the host page drives the widget through its handle', () => {
     await panel.toggle()
     await expect.element(dialog).not.toBeVisible()
 
-    const other = createConciv({apiBase: 'http://127.0.0.1:9'})
+    const other = createConciv({plugins: [[{id: 'servers-mode-host'}, {}]]})
     handles.push(other)
     await other.mount(otherElement)
+    await expect(other.rpc(Engine).rebind({apiBase: 'http://127.0.0.1:10'})).rejects.toMatchObject({
+      name: 'EvlogError',
+      code: 'widget.NO_ENGINE_TO_REBIND',
+      message: widgetErrors.NO_ENGINE_TO_REBIND().message,
+    })
     await panel.open()
     await expect.element(dialog).toBeVisible()
     await expect
