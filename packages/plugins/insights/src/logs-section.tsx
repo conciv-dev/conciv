@@ -41,13 +41,21 @@ function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined 
   return choice
 }
 
+function levelFilter(levels: readonly EventLevel[]): EventLevel[] | undefined {
+  return levels.length > 0 ? [...levels] : undefined
+}
+
+function logsWhere(levels: readonly EventLevel[], source: LogSourceChoice): string | undefined {
+  const conditions = [
+    levels.length > 0 ? `level in ${JSON.stringify(levels)}` : undefined,
+    source === 'all' ? undefined : `source == ${JSON.stringify(source)}`,
+  ].filter((condition) => condition !== undefined)
+  return conditions.length > 0 ? conditions.map((condition) => `(${condition})`).join(' && ') : undefined
+}
+
 function isEngineCall(row: LogRow): boolean {
   const data = parseData(row.data)
   return isPlainObject(data) && 'rpc' in data
-}
-
-function levelFilter(levels: readonly EventLevel[]): EventLevel[] | undefined {
-  return levels.length > 0 ? [...levels] : undefined
 }
 
 function rowFields(row: LogRow): readonly {label: string; value: string}[] {
@@ -256,8 +264,7 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
     ...props.utils().logs.query.queryOptions({
       input: {
         since: since(),
-        level: levelFilter(logs().levels),
-        source: sourceFilter(logs().source),
+        where: logsWhere(logs().levels, logs().source),
         text: logs().text === '' ? undefined : logs().text,
         limit: 200,
       },

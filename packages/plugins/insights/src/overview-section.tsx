@@ -451,7 +451,7 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
   }))
   const errors = useQuery(() => ({
     ...props.utils().logs.query.queryOptions({
-      input: {since: new Date(frame().since).toISOString(), level: ['error', 'fatal'], limit: CAP},
+      input: {since: new Date(frame().since).toISOString(), where: 'level == "error" || level == "fatal"', limit: CAP},
     }),
     placeholderData: keepPreviousData,
   }))
