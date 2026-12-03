@@ -9,7 +9,7 @@ import type {View} from './view-state.js'
 
 export function InsightsPanel(props: SectionProps & {view: View; sessionId: string}): JSX.Element {
   return (
-    <div class="p-3 flex flex-1 flex-col min-h-0">
+    <div class="px-3 pb-3 flex flex-1 flex-col min-h-0">
       <props.ui.Tabs
         label="Insights sections"
         value={props.view.state.section}
