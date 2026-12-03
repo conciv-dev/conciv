@@ -44,7 +44,8 @@ window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with
 `endsWith`, `contains` and `has()`; anything else is refused with `LOGS_WHERE`, carrying its `position`, `end` and a
 `fix`. With `measures` it groups by `groupBy` fields and a time `bucket`, with `having` and `topN` (the rest folded
 into one `other` group); without, it pages rows by `order` with an opaque `cursor`. The stored history stays readable
-with both levels `off`. `log_events` carries `plugin`, `kind` and `trace_id` as indexed virtual columns over `data`. The login code a browser asks for
+with both levels `off`. `logs.attributes` suggests what to filter on: with no `key` the keys present in the rows the
+same `where` keeps (columns and data fields), with a `key` its top values, each with its count. `log_events` carries `plugin`, `kind` and `trace_id` as indexed virtual columns over `data`. The login code a browser asks for
 is not a log: it always reaches the host sink.
 
 - `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in any case.

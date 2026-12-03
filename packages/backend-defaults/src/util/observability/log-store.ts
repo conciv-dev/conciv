@@ -5,13 +5,25 @@ import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
-import type {LogGroup, LogsQuery} from '@conciv/protocol'
+import type {LogGroup, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
 import {logsWhereError, makeWhereEnvironment} from '@conciv/protocol/log-where'
 import {engineErrors} from '@conciv/errors'
 import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
 import type * as LogLevel from './log-level.js'
-import {decodeCursor, encodeCursor, groupedSql, isGrouped, orderSql, rawQuery, readGroup} from './log-query.js'
+import {
+  attributeKeysSql,
+  attributeValuesSql,
+  decodeCursor,
+  encodeCursor,
+  groupedSql,
+  isGrouped,
+  orderSql,
+  rawQuery,
+  readAttributeKeys,
+  readAttributeValues,
+  readGroup,
+} from './log-query.js'
 import {compileWhere} from './log-where.js'
 
 export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
@@ -28,6 +40,7 @@ export interface Interface {
   readonly drain: (event: WideEvent) => void
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<LogsQueryResult, EvlogError>
+  readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly tail: Stream.Stream<LogRow>
   readonly cleanup: Effect.Effect<CleanupResult>
   readonly dropped: () => number
@@ -180,6 +193,18 @@ function readGroups(db: ConcivDb, input: LogsQuery, where: SQL | undefined) {
   )
 }
 
+function readAttributes(db: ConcivDb, input: LogsAttributes, where: SQL | undefined) {
+  if (input.key === undefined)
+    return db.all(attributeKeysSql(input, where)).pipe(
+      Effect.orDie,
+      Effect.map((rows) => ({keys: readAttributeKeys(rows), values: []})),
+    )
+  return db.all(attributeValuesSql(input, where, input.key)).pipe(
+    Effect.orDie,
+    Effect.map((rows) => ({keys: [], values: readAttributeValues(rows)})),
+  )
+}
+
 const FLUSH_WAIT = '2 seconds'
 
 export function layer(retention: Retention) {
@@ -258,6 +283,13 @@ export function layer(retention: Retention) {
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
             return yield* isGrouped(input) ? readGroups(db, input, where) : readRows(db, input, where)
+          }),
+        attributes: (input) =>
+          Effect.gen(function* () {
+            const where = yield* readWhere(environment, input.where)
+            const db = yield* Deferred.await(ready)
+            yield* Effect.promise(() => batches.flush())
+            return yield* readAttributes(db, input, where)
           }),
         tail: Stream.fromPubSub(inserted),
         cleanup,

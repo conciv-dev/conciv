@@ -44,6 +44,11 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         return yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, input)
       }),
     ),
+    attributes: os.logs.attributes.handler(
+      handlerGen(function* ({input}) {
+        return yield* LogStore.Service.use((store) => store.attributes(input))
+      }),
+    ),
     tail: os.logs.tail.handler(
       handlerGen(function* ({input, signal}) {
         const rows = yield* Stream.toAsyncIterableEffect(
