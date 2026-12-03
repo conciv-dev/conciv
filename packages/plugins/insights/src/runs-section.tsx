@@ -1,6 +1,6 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
-import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
+import {keepPreviousData, useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
@@ -117,8 +117,8 @@ function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
 export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
   const filters = () => props.view.state.runs
   const since = createMemo(() => rangeStart(filters().range))
-  const pages = useInfiniteQuery(() =>
-    props.utils().runs.list.infiniteOptions({
+  const pages = useInfiniteQuery(() => ({
+    ...props.utils().runs.list.infiniteOptions({
       input: (cursor: string | null) => ({
         status: filters().statuses.length > 0 ? [...filters().statuses] : undefined,
         since: since(),
@@ -128,7 +128,8 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
       initialPageParam: null,
       getNextPageParam: (page) => page.next,
     }),
-  )
+    placeholderData: keepPreviousData,
+  }))
   const columns = createMemo(() => runColumns(props.ui))
   const statusItem = (status: RunStatus): UiMenuCheckbox => ({
     type: 'checkbox',
@@ -153,7 +154,14 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           onChange={(range) => props.view.set('runs', 'range', range)}
         />
       </div>
-      <Loaded ui={props.ui} what="runs" data={pages.data} error={pages.error} onRetry={() => void pages.refetch()}>
+      <Loaded
+        ui={props.ui}
+        what="runs"
+        data={pages.data}
+        error={pages.error}
+        busy={pages.isPlaceholderData}
+        onRetry={() => void pages.refetch()}
+      >
         {(data) => {
           const runs = createMemo(() => data().pages.flatMap((page) => page.runs))
           return (
