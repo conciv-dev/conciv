@@ -8,7 +8,7 @@ import {TestLLM} from '../utils/engine.js'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the engine and widget logs at error by default, and with logLevel info its Effect logs are stored and still read back after a restart, where a level set while it ran beats the config and CONCIV_LOG_LEVEL beats both, and with the widget level raised each widget event it writes is stored as its own row', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -59,6 +59,51 @@ describe('start', () => {
     expect((await after.logs.query({text: 'watcher started', source: 'engine', limit: 10})).events).toContainEqual(
       expect.objectContaining({level: 'info', message: 'watcher started'}),
     )
+    expect(await after.logs.setLevel({level: 'debug', scope: 'widget'})).toEqual({
+      engine: 'debug',
+      widget: 'debug',
+      dropped: 0,
+    })
+    await after.logs.write({
+      events: [
+        {
+          level: 'debug',
+          timestamp: '2026-01-01T00:00:00.000Z',
+          service: 'conciv-widget',
+          fields: {message: 'tool card opened', toolCallId: 'call-widget-1'},
+        },
+        {
+          level: 'warn',
+          timestamp: '2026-01-01T00:00:01.000Z',
+          service: 'conciv-widget',
+          fields: {message: 'page fetch failed', url: 'https://example.test/widget-page'},
+        },
+      ],
+    })
+    const widgetRows = (await after.logs.query({source: 'client', limit: 10})).events
+    expect(widgetRows).toHaveLength(2)
+    expect(widgetRows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          source: 'client',
+          level: 'debug',
+          message: 'tool card opened',
+          data: expect.stringContaining('"toolCallId":"call-widget-1"'),
+        }),
+        expect.objectContaining({
+          source: 'client',
+          level: 'warn',
+          message: 'page fetch failed',
+          data: expect.stringContaining('"url":"https://example.test/widget-page"'),
+        }),
+      ]),
+    )
+    expect((await after.logs.query({text: 'rpc logs.write', source: 'engine', limit: 10})).events).toEqual([
+      expect.objectContaining({
+        message: 'rpc logs.write',
+        data: expect.not.stringMatching(/tool card opened|page fetch failed/),
+      }),
+    ])
 
     const pinned = await createEngine({logLevel: 'info'}, {env: {CONCIV_LOG_LEVEL: 'warn'}})
     const pinnedRpc = makeRpcClient(pinned.address.apiBase, {token: pinned.address.token})
