@@ -17,7 +17,7 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
   OPAQUE_WRONG_VERSION: {
     message: ({received, expected}: {received: string; expected: string}) =>
       `Invalid opaque type instance, got version ${received}, expected ${expected}`,
-    fix: 'Rebuild the plugin against the conciv version this app runs.',
+    fix: "Pass a value made by conciv's own create function, from the same conciv version.",
   },
   OUTSIDE_PROVIDER: {
     message: ({hook, provider}: {hook: string; provider: string}) => `${hook} called outside ${provider}`,

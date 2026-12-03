@@ -201,7 +201,9 @@
         "packages/backend-plugin-api/src/**",
         "packages/client/src/plugin/**",
         "packages/frontend-plugin-api/src/**",
-        "packages/protocol/src/schema/**"
+        "packages/protocol/src/schema/**",
+        "packages/protocol/src/widget.ts",
+        "packages/app/src/mount.ts"
       ],
       "rules": {
         "conciv/no-comments": ["error", {"keepDocComments": true}],

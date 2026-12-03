@@ -2,6 +2,7 @@ import type {JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
 import type {EngineConnection} from '@conciv/client'
+import type {Engine} from '@conciv/protocol/widget'
 import {
   Registry,
   type IconName,
@@ -97,13 +98,13 @@ export const OpaqueUi: OpaqueType<OpaqueUiShape> = createOpaqueType<OpaqueUiShap
   versions: ['v1'],
 })
 
-type OpaqueEngineRefShape = {
-  public: {readonly $$type: '@conciv/EngineRef'}
-  versions: {readonly version: 'v1'; readonly connection: EngineConnection}
+type OpaqueEngineShape = {
+  public: Engine
+  versions: {readonly version: 'v1'; readonly connection: EngineConnection; readonly apiBase: string}
 }
 
-export const OpaqueEngineRef: OpaqueType<OpaqueEngineRefShape> = createOpaqueType<OpaqueEngineRefShape>({
-  type: '@conciv/EngineRef',
+export const OpaqueEngine: OpaqueType<OpaqueEngineShape> = createOpaqueType<OpaqueEngineShape>({
+  type: '@conciv/Engine',
   versions: ['v1'],
 })
 

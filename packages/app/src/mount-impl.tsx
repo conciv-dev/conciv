@@ -12,7 +12,7 @@ import {
   openBrowserDraftStore,
   type Platform,
 } from '@internal/frontend-defaults'
-import {OpaqueEngineRef} from '@internal/frontend-app-api'
+import {OpaqueEngine} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
@@ -141,17 +141,14 @@ function initialApiBase(init: ConcivInit): string | undefined {
 
 type MountEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
 
-function givenEngine(init: ConcivInit, ref: NonNullable<ConcivInit['engine']>): MountEngine {
-  const bound: ReturnType<Platform['engine']> = {
-    kind: 'bound',
-    apiBase: init.apiBase ?? resolveApiBase(),
-    connection: OpaqueEngineRef.toInternal(ref).connection,
-  }
+function givenEngine(ref: NonNullable<ConcivInit['engine']>): MountEngine {
+  const {apiBase, connection} = OpaqueEngine.toInternal(ref)
+  const bound: ReturnType<Platform['engine']> = {kind: 'bound', apiBase, connection}
   return {engine: () => bound, dispose: () => undefined}
 }
 
 function mountEngine(init: ConcivInit): MountEngine {
-  if (init.engine !== undefined) return givenEngine(init, init.engine)
+  if (init.engine !== undefined) return givenEngine(init.engine)
   return createBrowserEngine({
     apiBase: initialApiBase(init),
     tokenSource: init.engineToken,

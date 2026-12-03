@@ -4,19 +4,23 @@ import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {Engine as EngineApi, Panel as PanelApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
+import type {
+  Engine,
+  EngineDefinition as EngineDefinitionApi,
+  PanelDefinition as PanelDefinitionApi,
+  WidgetApi,
+  WidgetRpc,
+} from '@conciv/protocol/widget'
 import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
-export type {WidgetRpc} from '@conciv/protocol/widget'
+export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
 
-export const Panel = 'panel' satisfies keyof WidgetApi
-export type Panel = PanelApi
+export const PanelDefinition = 'panel' satisfies keyof WidgetApi
+export type PanelDefinition = PanelDefinitionApi
 
-export const Engine = 'engine' satisfies keyof WidgetApi
-export type Engine = EngineApi
-
-export type EngineRef = {readonly $$type: '@conciv/EngineRef'}
+export const EngineDefinition = 'engine' satisfies keyof WidgetApi
+export type EngineDefinition = EngineDefinitionApi
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -26,7 +30,8 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
-  engine?: EngineRef
+  /** @internal */
+  engine?: Engine
   timings?: {
     engine?: Partial<EngineConnectionTimings>
     queryRetryDelayMs?: number
