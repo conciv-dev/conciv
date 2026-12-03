@@ -88,3 +88,17 @@ writer of the turn's messages.
 
 One PR from main. No compatibility path for stored fake child calls (pre-release, no users). No module-level state,
 no comments, no `as`, es-toolkit for collection shaping, no new public API beyond the child list on the result.
+
+## Correction (2026-12-04): activities, not result metadata
+
+The build's first check found the design's point 1 false: every real harness (Claude Code, Codex, opencode, Gemini over ACP) runs conciv's tools through `@tanstack/ai-sandbox`'s tool bridge, not `chat()`, and TanStack documents that a bridged tool "cannot set result metadata yet" (`docs/tools/tool-result-metadata.md:401`). Only the simulated harness went through `chat()`.
+
+TanStack's documented path for a bridged tool is in `docs/sandbox/events.md` ("Bridged tools send their own events"): code mode's `code_mode:*` events stream live from the bridge, and a bridged tool keeps typed data across a reload with `context.emitActivity(definition, id, content)`, an activity row that chat persistence stores (`docs/chat/activities.md`; same `id` replaces the row's content).
+
+So:
+
+- **Upgrade TanStack first.** We run `@tanstack/ai` 1.7.0, `ai-sandbox` 1.2.0, `ai-client` 1.2.0, `ai-persistence` 1.1.0, `ai-code-mode` 1.1.0; the bridge passes only `emitCustomEvent` in 1.2.0 (`tool-bridge.js:94`). TanStack main (`ai` 1.11.0, `ai-sandbox` 1.7.0) forwards `emitActivity` to bridged tools (`ai-sandbox/src/tool-bridge.ts:86-93,212-213`). Its own PR, gates across every package that uses TanStack.
+- **Children are an activity of the program.** `defineActivityType({activityType: 'code-mode.calls', contentSchema})`, shared by engine and widget. conciv's `execute_typescript` emits it from the program's events with an id of its own (`codemode-<job id>`: the bridge passes no `toolCallId`), replacing the row as each child call starts, settles or fails, in the order they ran; denied/cancelled outcomes are in the content.
+- **Screen:** an activity renderer draws the child cards through the tool renderer registry; live and after a reload it reads the same row. No fake `TOOL_CALL_*` chunks, no `toolHistory` child restore, no `nestedUnderParents`, no stripping.
+- **Handed-off programs:** the job keeps emitting into the same row id after the 10 s hand-off, so the row is complete whether the result arrives through `wait_jobs` or the `<codemode>` notice.
+- **Outside calls:** conciv's own mirror (`call-session.ts`) emits the same activity into the session, so both paths have one shape.
