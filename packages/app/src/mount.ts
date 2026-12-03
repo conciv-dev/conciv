@@ -1,13 +1,20 @@
-import {startLogger} from '@conciv/errors'
-import {log} from 'evlog'
+import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
+import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
+import type {Engine as EngineApi, Panel as PanelApi, WidgetApi, WidgetRpc} from '@conciv/protocol/widget'
 import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
-import type {EventBusClient, PanelCommandEventMap} from '@conciv/types/event-bus'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
+export type {WidgetRpc} from '@conciv/protocol/widget'
+
+export const Panel = 'panel' satisfies keyof WidgetApi
+export type Panel = PanelApi
+
+export const Engine = 'engine' satisfies keyof WidgetApi
+export type Engine = EngineApi
 
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
@@ -27,15 +34,10 @@ export type ConcivInit = {
 export type ConcivHandle = {
   mount: (el: HTMLElement) => Promise<void>
   unmount: () => void
-  open: () => void
-  close: () => void
-  toggle: () => void
-  rebind: (apiBase: string) => Promise<void>
+  rpc: WidgetRpc
 }
 
-type MountState = 'unmounted' | 'mounting' | 'mounted'
-
-type PanelCommandName = keyof PanelCommandEventMap & string
+type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
 
 function startPageLog(level: LogLevel): void {
   startLogger(level, {
@@ -44,92 +46,94 @@ function startPageLog(level: LogLevel): void {
   })
 }
 
+function failUnlessInterrupted<E>(cause: Cause.Cause<E>, interrupted: Effect.Effect<void, E>): Effect.Effect<void, E> {
+  return Cause.hasInterruptsOnly(cause) ? interrupted : Effect.failCause(cause)
+}
+
+function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>) {
+  return Effect.tryPromise({
+    try: () => import('./mount-impl.js'),
+    catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+  }).pipe(
+    Effect.flatMap(({mountImpl}) =>
+      Effect.acquireRelease(
+        Effect.try({
+          try: () => mountImpl(init, el, widget),
+          catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
+        }),
+        (teardown) => Effect.sync(teardown),
+      ),
+    ),
+  )
+}
+
 export function createConciv(init: ConcivInit = {}): ConcivHandle {
   startPageLog(readLogLevel({config: init.logLevel}))
-  let state: MountState = 'unmounted'
-  let abort: AbortController | undefined
-  let teardown: (() => void) | undefined
-  let rebindImpl: ((apiBase: string) => Promise<void>) | undefined
-  let panelCommandsPromise: Promise<EventBusClient<PanelCommandEventMap>> | null = null
+  const mounted = Ref.makeUnsafe(Option.none<Mounted>())
 
-  function panelCommands(): Promise<EventBusClient<PanelCommandEventMap>> {
-    if (panelCommandsPromise) return panelCommandsPromise
-    panelCommandsPromise = import('@conciv/types/event-bus').then((eventBus) =>
-      eventBus.createEventBusClient<PanelCommandEventMap>({
-        pluginId: eventBus.PANEL_PLUGIN_ID,
-        target: () => window,
-        reconnectEveryMs: 500,
-        maxRetries: 60,
-      }),
+  const release = (scope?: Scope.Closeable) =>
+    Ref.modify(mounted, (current) =>
+      Option.isSome(current) && (scope === undefined || current.value.scope === scope)
+        ? [Option.some(current.value.scope), Option.none<Mounted>()]
+        : [Option.none<Scope.Closeable>(), current],
+    ).pipe(
+      Effect.flatMap(Option.match({onNone: () => Effect.void, onSome: (closing) => Scope.close(closing, Exit.void)})),
     )
-    return panelCommandsPromise
+
+  const mountWidget = Effect.fn('conciv.mount')(function* (el: HTMLElement) {
+    if (Option.isSome(yield* Ref.get(mounted))) return
+    const scope = yield* Scope.make()
+    const widget = yield* Deferred.make<WidgetApi>()
+    yield* Ref.set(mounted, Option.some({scope, widget}))
+    yield* Scope.addFinalizer(scope, Deferred.interrupt(widget))
+    const rendering = yield* renderWidget(init, el, widget).pipe(
+      Effect.andThen(Deferred.await(widget)),
+      Scope.provide(scope),
+      Effect.forkIn(scope),
+    )
+    yield* Fiber.join(rendering).pipe(
+      Effect.asVoid,
+      Effect.catchCause((cause) =>
+        failUnlessInterrupted(cause, Effect.void).pipe(Effect.onError(() => release(scope))),
+      ),
+    )
+  })
+
+  function call(run: (widget: WidgetApi) => Promise<void>): Promise<void> {
+    return Effect.runPromise(
+      Ref.get(mounted).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.fail(widgetErrors.NOT_MOUNTED()),
+            onSome: ({scope, widget}) =>
+              Deferred.await(widget).pipe(
+                Effect.flatMap((api) => Effect.promise(() => run(api))),
+                Effect.forkIn(scope),
+                Effect.flatMap(Fiber.join),
+                Effect.catchCause((cause) => failUnlessInterrupted(cause, Effect.fail(widgetErrors.UNMOUNTED()))),
+              ),
+          }),
+        ),
+      ),
+    )
   }
 
-  async function mount(el: HTMLElement): Promise<void> {
-    if (typeof document === 'undefined') return
-    if (state !== 'unmounted') return
-    state = 'mounting'
-    const controller = new AbortController()
-    abort = controller
-    try {
-      const {mountImpl} = await import('./mount-impl.js')
-      if (controller.signal.aborted) return
-      const impl = mountImpl(init, el)
-      teardown = impl.teardown
-      rebindImpl = impl.rebind
-      state = 'mounted'
-      await impl.ready
-    } catch (error) {
-      if (controller.signal.aborted) return
-      teardown?.()
-      teardown = undefined
-      rebindImpl = undefined
-      state = 'unmounted'
-      throw error
-    }
+  const clients: WidgetApi = {
+    panel: {
+      open: () => call((widget) => widget.panel.open()),
+      close: () => call((widget) => widget.panel.close()),
+      toggle: () => call((widget) => widget.panel.toggle()),
+    },
+    engine: {
+      rebind: (input) => call((widget) => widget.engine.rebind(input)),
+    },
   }
 
-  function unmount(): void {
-    if (state === 'unmounted') return
-    abort?.abort()
-    teardown?.()
-    teardown = undefined
-    rebindImpl = undefined
-    state = 'unmounted'
-    if (panelCommandsPromise) {
-      void panelCommandsPromise.then((client) => client.dispose()).catch(() => {})
-      panelCommandsPromise = null
-    }
+  return {
+    mount: (el) => (typeof document === 'undefined' ? Promise.resolve() : Effect.runPromise(mountWidget(el))),
+    unmount: () => Effect.runSync(release()),
+    rpc: (ref) => clients[ref],
   }
-
-  function emitPanelCommand(name: PanelCommandName): void {
-    if (typeof window === 'undefined') return
-    void panelCommands()
-      .then((client) => client.emit(name, undefined))
-      .catch((error: unknown) => {
-        panelCommandsPromise = null
-        log.error({action: 'widget', message: 'panel command failed', command: name, error})
-      })
-  }
-
-  function open(): void {
-    emitPanelCommand('open')
-  }
-
-  function close(): void {
-    emitPanelCommand('close')
-  }
-
-  function toggle(): void {
-    emitPanelCommand('toggle')
-  }
-
-  async function rebind(apiBase: string): Promise<void> {
-    if (state !== 'mounted') return
-    await rebindImpl?.(apiBase)
-  }
-
-  return {mount, unmount, open, close, toggle, rebind}
 }
 
 function insideCaptureFrame(): boolean {

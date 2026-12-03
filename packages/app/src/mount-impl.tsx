@@ -3,6 +3,8 @@ import {untrack} from 'solid-js'
 import {render} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import type {Deferred} from 'effect'
+import type {WidgetApi} from '@conciv/protocol/widget'
 import {
   ConcivApp,
   WIDGET_LAYER,
@@ -136,10 +138,7 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-export function mountImpl(
-  init: ConcivInit,
-  el: HTMLElement,
-): {ready: Promise<void>; root: ShadowRoot; teardown: () => void; rebind: (apiBase: string) => Promise<void>} {
+export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
   const host = document.createElement('div')
@@ -152,7 +151,6 @@ export function mountImpl(
     timings: init.timings?.engine,
   })
   const servers = untrack(engine.engine).kind === 'servers'
-  const interactive = Promise.withResolvers<void>()
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
@@ -162,7 +160,7 @@ export function mountImpl(
     plugins: init.plugins,
     builtins,
     grabProvider: init.grabProvider,
-    onInteractive: interactive.resolve,
+    widget,
     timings: init.timings,
     draftStore: openBrowserDraftStore,
   }
@@ -170,20 +168,7 @@ export function mountImpl(
   shadow.root.appendChild(container)
   const disposeApp = render(() => <ConcivApp platform={platform} />, container)
   window.__TSR_ROUTER__ = hostRouter
-  const state = {disposed: false}
-  const rebind = async (apiBase: string): Promise<void> => {
-    await interactive.promise
-    if (state.disposed || servers) return
-    const work: Promise<unknown>[] = []
-    window.dispatchEvent(
-      new CustomEvent('conciv:rebind', {
-        detail: {apiBase, waitUntil: (promise: Promise<unknown>) => work.push(promise)},
-      }),
-    )
-    await Promise.all(work)
-  }
-  const teardown = (): void => {
-    state.disposed = true
+  return (): void => {
     shadow.dispose()
     try {
       disposeApp()
@@ -191,8 +176,6 @@ export function mountImpl(
       engine.dispose()
       host.remove()
       window.__TSR_ROUTER__ = hostRouter
-      interactive.resolve()
     }
   }
-  return {ready: interactive.promise, root: shadow.root, teardown, rebind}
 }

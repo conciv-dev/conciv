@@ -172,6 +172,10 @@
     "./ui-agent": {
       "types": "./dist/ui-agent.d.ts",
       "import": "./dist/ui-agent.js"
+    },
+    "./widget": {
+      "types": "./dist/widget.d.ts",
+      "import": "./dist/widget.js"
     }
   },
   "publishConfig": {

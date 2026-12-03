@@ -1,6 +1,8 @@
 import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {Deferred, Effect} from 'effect'
+import type {WidgetApi} from '@conciv/protocol/widget'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
@@ -130,13 +132,13 @@ export const startPlayground: StartPlayground = (options) => {
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
-    onInteractive: () => {
-      engine.ready
-        .then(() => settled(root))
-        .then(() => options.onReady?.())
-        .catch((error: unknown) => console.error('[playground] the widget did not get ready', error))
-    },
+    widget: Deferred.makeUnsafe<WidgetApi>(),
   }
+  Effect.runPromise(Deferred.await(platform.widget))
+    .then(() => engine.ready)
+    .then(() => settled(root))
+    .then(() => options.onReady?.())
+    .catch((error: unknown) => console.error('[playground] the widget did not get ready', error))
   const hostRouter = window.__TSR_ROUTER__
   const dispose = render(() => createComponent(ConcivApp, {platform}), container)
   window.__TSR_ROUTER__ = hostRouter

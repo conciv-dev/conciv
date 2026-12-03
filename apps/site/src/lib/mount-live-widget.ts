@@ -1,7 +1,7 @@
 import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {ConcivHandle, PluginEntry} from '@conciv/app'
+import {MutationObserver, queryOptions, skipToken, type QueryClient} from '@tanstack/react-query'
+import type {ConcivHandle, Panel, PluginEntry} from '@conciv/app'
 import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
-import {panelCommands} from './panel-commands'
 import {rootSearchSchema} from './search-schemas'
 import {dismissTry, getTrySession} from './try-session.functions'
 import {readPanelToggle, shouldAutoOpen} from './try-state'
@@ -13,7 +13,24 @@ declare global {
   }
 }
 
-type MountOptions = {readonly host: HTMLElement; readonly router: RegisteredRouter}
+type MountOptions = {readonly host: HTMLElement; readonly router: RegisteredRouter; readonly queryClient: QueryClient}
+
+export const PANEL_COMMAND_KEY = ['conciv-panel-command']
+
+const livePanel = queryOptions<Panel | null>({
+  queryKey: ['conciv-live-panel'],
+  queryFn: skipToken,
+  staleTime: Infinity,
+  gcTime: Infinity,
+})
+
+export function commandLivePanel(queryClient: QueryClient, command: 'open' | 'close'): void {
+  const panel = queryClient.getQueryData(livePanel.queryKey)
+  if (!panel) return
+  new MutationObserver(queryClient, {mutationKey: PANEL_COMMAND_KEY, mutationFn: () => panel[command]()})
+    .mutate()
+    .catch((error: unknown) => console.error(`conciv panel did not ${command}`, error))
+}
 
 function tryRequested(location: ParsedLocation | undefined): boolean {
   if (location === undefined) return false
@@ -26,11 +43,11 @@ function widgetRequested(router: RegisteredRouter): boolean {
   return requested ?? router.matchRoutes(location).some((match) => match.routeId === '/')
 }
 
-function followTryParam(router: RegisteredRouter): () => void {
+function followTryParam(router: RegisteredRouter, queryClient: QueryClient): () => void {
   return router.subscribe('onResolved', ({fromLocation, toLocation}) => {
     const isRequested = tryRequested(toLocation)
     if (isRequested === tryRequested(fromLocation)) return
-    panelCommands.emit(isRequested ? 'open' : 'close', undefined)
+    commandLivePanel(queryClient, isRequested ? 'open' : 'close')
   })
 }
 
@@ -86,6 +103,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
     })
     .map((entry): PluginEntry => [entry, {token}])
   const conciv = embed.createConciv({plugins, settings: {defaultOpen}})
+  options.queryClient.setQueryData(livePanel.queryKey, conciv.rpc(embed.Panel))
   dismissWhenClosedUnconnected(options.router, signal)
   await conciv.mount(options.host)
   return conciv
@@ -93,7 +111,7 @@ async function startWidget(options: MountOptions, signal: AbortSignal): Promise<
 
 export function mountLiveWidget(options: MountOptions): () => void {
   const lifetime = new AbortController()
-  const unsubscribe = followTryParam(options.router)
+  const unsubscribe = followTryParam(options.router, options.queryClient)
   const started = startWidget(options, lifetime.signal).catch((error: unknown) => {
     console.error('conciv live widget mount failed', error)
     return undefined
@@ -101,6 +119,7 @@ export function mountLiveWidget(options: MountOptions): () => void {
   return () => {
     lifetime.abort()
     unsubscribe()
+    options.queryClient.removeQueries({queryKey: livePanel.queryKey})
     void started.then((conciv) => conciv?.unmount())
   }
 }
