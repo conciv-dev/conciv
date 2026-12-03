@@ -3882,19 +3882,28 @@ importers:
 
   packages/plugins/insights:
     dependencies:
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../../protocol
       '@tanstack/charts':
         specifier: 'catalog:'
-        version: 1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(svelte@5.57.3(@typescript-eslint/types@8.72.1))
+        version: 1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(svelte@5.57.3(@typescript-eslint/types@8.72.1))
       effect:
         specifier: 'catalog:'
         version: 4.1.5
       es-toolkit:
         specifier: 'catalog:'
         version: 1.53.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@conciv/backend-plugin-api':
         specifier: workspace:^
         version: link:../../backend-plugin-api
+      '@conciv/backend-test-utils':
+        specifier: workspace:*
+        version: link:../../backend-test-utils
       '@conciv/client':
         specifier: workspace:^
         version: link:../../client
@@ -3924,7 +3933,7 @@ importers:
         version: link:../../vitest-config
       '@solidjs/testing-library':
         specifier: 'catalog:'
-        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.20))(solid-js@1.9.20)
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.8(@testing-library/dom@10.4.2)
@@ -3936,7 +3945,7 @@ importers:
         version: 1.64.1
       solid-js:
         specifier: 'catalog:'
-        version: 1.9.17
+        version: 1.9.20
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
@@ -3948,7 +3957,7 @@ importers:
         version: 66.13.0(@devframes/agentic@1.2.6(crossws@0.4.17(srvx@1.0.8))(devframe@1.2.6)(ocache@0.3.2))(@oxc-project/types@0.159.0)(@unocss/postcss@66.13.0(postcss@8.5.32))(cac@7.1.0)(ocache@0.3.2)(rolldown@1.3.3)(rollup@4.62.2)(srvx@1.0.8)(vite@8.3.5)
       unplugin-solid:
         specifier: 'catalog:'
-        version: 2.0.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@testing-library/jest-dom@6.9.1)(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(solid-js@1.9.17)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.32))
+        version: 2.0.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@testing-library/jest-dom@6.9.1)(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(solid-js@1.9.20)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.32))
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
@@ -27380,7 +27389,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@tanstack/charts@1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.17)(svelte@5.57.3(@typescript-eslint/types@8.72.1))':
+  '@tanstack/charts@1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(svelte@5.57.3(@typescript-eslint/types@8.72.1))':
     dependencies:
       '@types/d3-force': 3.0.10
       '@types/d3-geo': 3.1.0
@@ -27405,7 +27414,7 @@ snapshots:
       preact: 11.1.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      solid-js: 1.9.17
+      solid-js: 1.9.20
       svelte: 5.57.3(@typescript-eslint/types@8.72.1)
 
   '@tanstack/db-ivm@0.1.18(typescript@7.0.2)':
