@@ -151,11 +151,6 @@ function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, 
 }
 
 export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>) {
-  const answer = useQuery(() => ({
-    ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
-    refetchOnWindowFocus: false,
-  }))
-  const available = () => answer.data ?? NONE
   const queryClient = createMemo(() => {
     const current = tree()
     return current === null ? null : findQueryClient(current)
@@ -164,6 +159,12 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
     tree()?.rootFibers()
     return readRouter()
   })
+  const answer = useQuery(() => ({
+    ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
+    enabled: router() !== null || queryClient() !== null,
+    refetchOnWindowFocus: false,
+  }))
+  const available = () => answer.data ?? NONE
   addDevtoolsPanel(ctx, available, {
     id: 'router',
     title: 'Router',
