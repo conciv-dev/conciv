@@ -1,4 +1,4 @@
-import {For, onCleanup, type JSX} from 'solid-js'
+import {For, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
@@ -132,11 +132,6 @@ function hideRule(state: FlightMachine.State): string {
   return hidden.length === 0 ? '' : `${hidden.flatMap((id) => HIDE[id]).join(',')}{display:none !important}`
 }
 
-function storedHideRule(stored: FlightMachine.Stored | undefined): string {
-  if (stored === undefined) return ''
-  return hideRule(FlightMachine.transitionFlight(FlightMachine.initial, {type: 'loaded', ...stored}).state)
-}
-
 function toastDescription(id: Devtool): string {
   const tabs = TABS[id].map((tab) => TAB_TITLES[tab])
   return `TanStack's floating ${NAMES[id]} button is hidden on the page. Open it from conciv's ${tabs.join(' and ')} ${tabs.length > 1 ? 'tabs' : 'tab'}.`
@@ -154,11 +149,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     const session = ctx.sessions.attached()
     return session === undefined ? 'closed' : ctx.layout.state(tabKey(tab), session)
   }
-  const style = document.createElement('style')
-  style.dataset.conciv = 'tanstack-devtools-hidden'
-  style.textContent = storedHideRule(store.value)
-  document.head.append(style)
-  onCleanup(() => style.remove())
   const loaded = accessorStream(() => store.value)
   const layout = accessorStream(() => ({router: tabState('router'), query: tabState('query')}))
 
@@ -190,6 +180,15 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       const state = yield* SubscriptionRef.make(FlightMachine.initial)
       const inbox = yield* Queue.unbounded<FlightMachine.Event>()
       const flights = yield* FiberMap.make<Devtool>()
+      const style = yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const element = document.createElement('style')
+          element.dataset.conciv = 'tanstack-devtools-hidden'
+          document.head.append(element)
+          return element
+        }),
+        (element) => Effect.sync(() => element.remove()),
+      )
 
       const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
         Effect.gen(function* () {
