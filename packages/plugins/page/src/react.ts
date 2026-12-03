@@ -384,7 +384,8 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   if (!hook.ok) return rootFibers
   return () => {
     const rendered = roots()
-    return rendered.size > 0 ? Array.from(rendered, (root) => root.current) : scannedRootFibers()
+    if (rendered.size === 0 && knownRootFibers().length === 0) return scannedRootFibers()
+    return Array.from(rendered, (root) => root.current)
   }
 }
 
