@@ -55,7 +55,9 @@ npx @conciv/cli mcp connect gemini-cli
 npx @conciv/cli mcp connect opencode
 ```
 
-It adds `conciv-hub` to that agent's own MCP config. On success it prints:
+It adds `conciv-hub` to that agent's own MCP config, as `npx -y @conciv/cli@latest mcp serve --agent <agent>`. That
+server passes each call to the dev server that holds the tab, so it works with every dev server on your machine,
+whatever conciv version each one runs. On success it prints:
 
 {/* prettier-ignore */}
 ```json title="Output"
@@ -129,6 +131,20 @@ localhost:3462/about, which now shows the new text.
 
 In the tab, the heading changes. Each page call the agent made shows in the panel's chat as a card marked
 **from claude**, so you can see what it read and did.
+
+A call that waits on you, for example on a card you have not answered yet, answers after 10 seconds with the job it
+started. The script keeps running. The agent reads its result with `wait_jobs`, passing the same tab:
+
+```json title="execute_typescript"
+{
+  "result": {
+    "job": "cm_23d0d0554001",
+    "status": "running",
+    "wait": {"tool": "wait_jobs", "input": {"jobs": ["cm_23d0d0554001"], "tab": "ses_dde3add2effeorQX7E0tVdPN4s"}}
+  },
+  "logs": []
+}
+```
 
 ## Pick the tab
 
@@ -250,6 +266,18 @@ By default an outside agent can use any open tab with no card. To make it ask fi
     ```
 
     Run `tools tabs` again and use an id from it.
+
+  </Accordion>
+  <Accordion title="A dev server is listed under unreachable">
+    `list_tabs` lists a dev server the hub cannot use under `unreachable`, with the reason. A dev server newer than the
+    hub names both hub protocol numbers and the command that updates the hub:
+
+    ```json title="list_tabs"
+    {"tabs":[],"unreachable":[{"root":"/work/shop","error":"the engine speaks hub protocol 2 and this hub speaks 1; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude"}]}
+    ```
+
+    Restart your agent, so it starts the latest hub. A dev server that records an address off this machine is refused,
+    and an older one records no address: upgrade its `@conciv` packages.
 
   </Accordion>
   <Accordion title="Claude Code cannot reach the engine">
