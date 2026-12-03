@@ -134,15 +134,16 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
   options: {removeRetryMs: number},
 ) {
   const replyDrawFailure = (row: PendingRow, reason: string) =>
-    Effect.tryPromise(
-      () =>
-        db.canvasReplies.insert({
+    Effect.tryPromise(() =>
+      db.canvasReplies
+        .insert({
           id: crypto.randomUUID(),
           room: db.room,
           requestId: row.id,
           kind: 'draw',
           payload: {error: reason},
-        }).isPersisted.promise,
+        })
+        .when('settled'),
     ).pipe(
       Effect.catch((replyError) =>
         Effect.logError(`the failure of pending ${row.kind} ${row.id} could not be answered`, replyError),
@@ -181,7 +182,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
         },
       }))
       const written = yield* replayDraft(steps, skipped)
-      yield* Effect.tryPromise(() => Promise.all(written.map((transaction) => transaction.isPersisted.promise)))
+      yield* Effect.tryPromise(() => Promise.all(written.map((transaction) => transaction.when('settled'))))
       yield* Effect.tryPromise(() =>
         db.bulkDeleteElements(
           'draft',
@@ -241,7 +242,7 @@ export const makeCanvasPending = Effect.fn('whiteboard.canvasPending')(function*
       remove: (row) =>
         Effect.tryPromise({
           try: async () => {
-            if (db.canvasPending.has(row.id)) await db.canvasPending.delete(row.id).isPersisted.promise
+            if (db.canvasPending.has(row.id)) await db.canvasPending.delete(row.id).when('settled')
           },
           catch: (cause) => canvasErrors.REMOVE_FAILED({id: row.id, ...causeFrom(cause)}),
         }),
