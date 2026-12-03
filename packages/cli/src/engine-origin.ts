@@ -1,11 +1,10 @@
 import {readFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {z} from 'zod'
-import {differenceBy, partition} from 'es-toolkit'
 import {checkEngines, concivHome} from '@conciv/home'
 import type {SessionId} from '@conciv/types/chat-types'
 import {concivStateDir} from '@conciv/types/state-types'
-import {askAgain, askTabs, ENGINE_READ_MS, PROBE_MS, silence, type Silent, type TabAsk} from './engine-read.js'
+import {askAgain, callingAgent, makeEngineReach, PROBE_MS, silence} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
 
 const DEFAULT_ENGINE_PORT = '5173'
@@ -41,7 +40,11 @@ type EngineOrigin = EngineAddress & {outside: boolean}
 
 export async function engineOrigin(cwd: string, env: NodeJS.ProcessEnv, tab: SessionId | null): Promise<EngineOrigin> {
   const home = concivHome({env})
-  if (tab !== null) return {...(await tabOwner(home, tab)), outside: true}
+  if (tab !== null) {
+    await using reach = makeEngineReach(home, callingAgent(env))
+    const {row} = await reach.tabOwner(tab)
+    return {origin: row.apiBase, token: row.token, outside: true}
+  }
   const discovered = await discoveredEngine(cwd)
   const port = env.CONCIV_PORT ?? discovered?.port
   const token = env.CONCIV_TOKEN ?? discovered?.token
@@ -60,57 +63,4 @@ export async function engineOrigin(cwd: string, env: NodeJS.ProcessEnv, tab: Ses
 
 export function scopedOrigin(port: string | number, token: string | undefined): EngineAddress {
   return {origin: `http://127.0.0.1:${port}`, token}
-}
-
-async function tabOwner(home: string, tab: SessionId): Promise<EngineAddress> {
-  const first = await checkEngines(home, {timeoutMs: PROBE_MS})
-  if (first.live.length === 0 && first.unreachable.length === 0) {
-    throw cliErrors.NO_ENGINE_FOR_TAB({home})
-  }
-  const answers = await askTabs(first.live, tab, PROBE_MS)
-  const [settled, unsettled] = partition(answers, (answer) => answer.answer !== null)
-  if (answers.some(isOpen) || (first.unreachable.length === 0 && unsettled.length === 0)) {
-    return ownerAmong(tab, answers, first.unreachable)
-  }
-  const [second, retried] = await Promise.all([
-    askAgain(home, first.unreachable),
-    askTabs(
-      unsettled.map((answer) => answer.row),
-      tab,
-      ENGINE_READ_MS,
-    ),
-  ])
-  const later = await askTabs(
-    differenceBy(second.live, first.live, (row) => row.id),
-    tab,
-    ENGINE_READ_MS,
-  )
-  return ownerAmong(tab, [...settled, ...retried, ...later], second.unreachable)
-}
-
-function isOpen(asked: TabAsk): boolean {
-  return asked.answer?.open === true
-}
-
-function ownerAmong(tab: SessionId, answers: TabAsk[], silent: Silent): EngineAddress {
-  const owners = answers.filter(isOpen).map((answer) => answer.row)
-  const [owner, ...others] = owners
-  if (owner !== undefined && others.length === 0) return {origin: owner.apiBase, token: owner.token}
-  if (owner !== undefined) {
-    const roots = owners.map((row) => row.root).join(', ')
-    throw cliErrors.TAB_ON_MANY_ENGINES({tab, count: owners.length, roots})
-  }
-  if (answers.length === 0) throw cliErrors.TAB_NOT_FOUND({tab, silent: silence(silent)})
-  const failed = [
-    ...answers.flatMap((answer) =>
-      answer.answer === null ? [{root: answer.row.root, error: failureText(answer.failure)}] : [],
-    ),
-    ...silent,
-  ]
-  const unanswered = failed.length === 0 ? '' : `; ${silence(failed)}`
-  throw cliErrors.TAB_NOT_OPEN({tab, count: answers.length, unanswered})
-}
-
-function failureText(failure: unknown): string {
-  return failure instanceof Error ? failure.message : String(failure)
 }

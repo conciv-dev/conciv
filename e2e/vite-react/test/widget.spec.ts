@@ -45,11 +45,12 @@ test.describe('the conciv CLI against the vite react dev server', () => {
         env: {PATH: process.env.PATH, HOME: process.env.HOME, CONCIV_HOME: process.env.CONCIV_HOME},
       }).stdout,
     )
-    expect(JSON.parse(listed)).toMatchObject({
-      ok: true,
-      data: {tabs: expect.arrayContaining([expect.objectContaining({href: page.url(), pageTitle: 'vite-react'})])},
+    expect(JSON.parse(listed)).toMatchObject({ok: true, data: [{type: 'text', text: expect.any(String)}]})
+    const engineTabs = JSON.parse(listed).data[0].text
+    expect(JSON.parse(engineTabs)).toMatchObject({
+      tabs: expect.arrayContaining([expect.objectContaining({href: page.url(), pageTitle: 'vite-react'})]),
     })
-    const tab = new RegExp(`"tab":"([^"]+)"[^{}]*"href":"${page.url()}"`).exec(listed)?.[1] ?? ''
+    const tab = new RegExp(`"tab":"([^"]+)"[^{}]*"href":"${page.url()}"`).exec(engineTabs)?.[1] ?? ''
 
     const route = await text(
       spawn(process.execPath, [conciv, 'tools', 'page', 'route', '--tab', tab], {

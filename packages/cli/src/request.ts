@@ -9,10 +9,9 @@ import {
 } from '@conciv/types/chat-types'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema} from '@conciv/protocol'
-import {initContributions} from '@conciv/harness/init/registry'
-import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {CliOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
+import {callingAgent} from './engine-read.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
 const OFFLINE_CODES = [
@@ -28,8 +27,6 @@ const OFFLINE_CODES = [
 ]
 
 const MAX_CAUSE_DEPTH = 5
-
-const TERMINAL_CLIENT = 'terminal'
 
 const LinkSchema = z.object({code: z.string().optional(), message: z.string().optional(), cause: z.unknown()})
 
@@ -88,16 +85,6 @@ export async function engineAnswer<Answer>(origin: string, pending: Promise<Answ
 export async function runRpc(target: CliTarget, call: RpcCall): Promise<CliOutcome> {
   const engine = await engineOrigin(process.cwd(), process.env, target.tab)
   return {report: 'json', data: await engineAnswer(engine.origin, withSession(engine, target, call))}
-}
-
-function callingAgent(env: NodeJS.ProcessEnv): string {
-  const shellEnv = (id: (typeof INIT_HARNESS_IDS)[number]) => initContributions[id].hub?.shellEnv
-  return (
-    INIT_HARNESS_IDS.find((id) => {
-      const variable = shellEnv(id)
-      return variable !== undefined && Boolean(env[variable])
-    }) ?? TERMINAL_CLIENT
-  )
 }
 
 function rejectedByServer(error: unknown): error is ORPCError<string, unknown> {

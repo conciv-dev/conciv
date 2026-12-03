@@ -36,7 +36,6 @@ export function make(
     markers: raw.markers,
     chat: raw.chat,
     registry: raw.registry,
-    code: raw.code,
     meta: raw.meta,
     skill: raw.skill,
     agent: raw.agent,

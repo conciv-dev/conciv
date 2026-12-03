@@ -78,7 +78,7 @@ describe.concurrent('agent tools', () => {
     expect(await refused.json()).toEqual({message: 'invalid session id (must be ours)'})
   })
 
-  test('with project access the hub lists the open tabs, a call into one waits until the user allows it, one still waiting after 10 s answers its job id, wait_jobs with that tab reads its result, and the user can still stop one', async ({
+  test('with project access the hub lists the open tabs, a call into one waits until the user allows it, one still waiting after 10 s answers its job id and tab, wait_jobs with that tab reads its result, and the user can still stop one', async ({
     createEngine,
     expect,
   }) => {
@@ -113,8 +113,8 @@ describe.concurrent('agent tools', () => {
       hub.callTool('execute_typescript', {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab})
     const handedOffJob = (reply: unknown): string =>
       z
-        .object({result: z.string().transform((text) => /^Script (cm_\S+) is still running/.exec(text)?.[1])})
-        .parse(HandedOffSchema.parse(reply).content[0].text).result ?? ''
+        .object({result: z.object({job: z.string().startsWith('cm_')})})
+        .parse(HandedOffSchema.parse(reply).content[0].text).result.job
 
     expect(await hub.callTool('list_tabs', {})).toMatchObject({
       structuredContent: {
@@ -128,7 +128,10 @@ describe.concurrent('agent tools', () => {
 
     const handedOff = await engine.clock.advance(echo('Hello'))
     const job = handedOffJob(handedOff)
-    expect(job).toMatch(/^cm_/)
+    expect(HandedOffSchema.parse(handedOff).content[0].text).toEqual({
+      result: {job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [job], tab}}},
+      logs: [],
+    })
     expect(
       HandedOffSchema.parse(await engine.clock.advance(hub.callTool('wait_jobs', {jobs: [job], tab}))).content[0].text,
     ).toEqual({jobs: [{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [job], tab}}}]})

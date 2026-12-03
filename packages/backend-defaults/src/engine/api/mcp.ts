@@ -41,7 +41,6 @@ import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
 import {
   handedOffReply,
-  handedOffText,
   waitedReply,
   WaitJobsInputSchema,
   WAIT_JOBS_DESCRIPTION,
@@ -190,7 +189,6 @@ type CallPublisher = {
   trace: CallTrace
   run: {threadId: string; live: boolean}
   signal: AbortSignal
-  children: () => string[]
 }
 
 function replyText(reply: CodeReply): string {
@@ -215,7 +213,7 @@ async function runExecute(
   const result = parsed.success
     ? parsed.data
     : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
-  const typed = typedResult(result, runner.declaredCodes, calls.children())
+  const typed = typedResult(result, runner.declaredCodes)
   await publishResult(calls, codeExecuteReply(typed))
   return typed
 }
@@ -233,6 +231,8 @@ async function runDirect(tool: CodeTool, input: unknown, calls: CallPublisher): 
   return reply
 }
 
+type BaseSession = {scope: SessionScope; claim: () => Promise<void>}
+
 type McpDeps = {
   codeRunner: (
     sessionId: SessionId,
@@ -243,6 +243,7 @@ type McpDeps = {
   outsideCapabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
   driving: ChatPlane['driving']
   resolveSession: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
+  outsideSession: () => Promise<BaseSession>
   admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
   hubRefusal: (client: string | null) => Promise<string | null>
   tabRows: (tab: SessionId | undefined) => Promise<TabRow[]>
@@ -273,24 +274,20 @@ type CodeCaller = {
 
 type CodeRun = {result: CodeExecuteResult; reply: CodeReply}
 
-export type CodeSandboxSession = {
+type CodeSandboxSession = {
   sandbox: CodeSandbox
   describe: () => Promise<CodeDescriptions>
   execute: (typescriptCode: string) => Promise<CodeRun>
   discover: (toolNames: string[]) => Promise<CodeDiscoverResult>
 }
 
-export type CodeSession = {
+type CodeSession = {
   runner: CodeRunner
   sandbox: CodeSandboxSession | null
   direct: (tool: CodeTool, input: unknown) => Promise<CodeReply>
 }
 
-export async function openCodeSession(
-  deps: McpDeps,
-  scope: SessionScope,
-  caller: CodeCaller,
-): Promise<CodeSession | null> {
+async function openCodeSession(deps: McpDeps, scope: SessionScope, caller: CodeCaller): Promise<CodeSession | null> {
   const hub = caller.trace.hub !== null
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = caller.trace.mirror(run, {
@@ -327,7 +324,6 @@ export async function openCodeSession(
     trace: caller.trace,
     run,
     signal: caller.signal,
-    children: () => [...childStarts.keys()],
   }
   const sandbox = (code: CodeSandbox): CodeSandboxSession => ({
     sandbox: code,
@@ -345,21 +341,12 @@ export async function openCodeSession(
           await caller.admit?.(signal)
           return runExecute(code, typescriptCode, {...calls, signal})
         },
-        outcome: (done) => {
-          const reply = codeExecuteReply(done)
-          return {text: hub ? safeStringify(reply) : replyText(reply), failed: !done.ok}
-        },
-        handedOff: (id) => ({
-          ok: true,
-          result: hub ? handedOffText(id) : handedOffReply(id, caller.tab),
-          logs: [],
-          calls: [caller.trace.callId],
-        }),
+        outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
+        handedOff: (id) => ({ok: true, result: handedOffReply(id, caller.tab), logs: []}),
         stopped: () => ({
           ok: false,
           error: {message: aiErrors.TOOL_STOPPED({name: EXECUTE_TOOL_NAME}).message},
           logs: [],
-          calls: [caller.trace.callId],
         }),
       })
       return {result, reply: codeExecuteReply(result)}
@@ -376,12 +363,12 @@ export async function openCodeSession(
   }
 }
 
-function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>, calls: string[]): CodeExecuteResult {
+function typedResult(result: ExecuteResult, declaredCodes: ReadonlySet<string>): CodeExecuteResult {
   const logs = cappedLogs(result.logs ?? [])
   const files = result.files === undefined ? {} : {files: result.files}
-  if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files, calls}
+  if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files}
   const error = executeError(result, declaredCodes)
-  return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files, calls}
+  return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files}
 }
 
 async function codeSandboxFor(
@@ -466,7 +453,7 @@ function parseTab(args: Tabbed): SessionId | undefined {
   return args.tab === undefined ? undefined : SessionId.parse(args.tab)
 }
 
-async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCaller) {
+async function sessionTools(deps: McpDeps, {scope, claim}: BaseSession, caller: CodeCaller) {
   const origin = caller.trace.hub
   const into = async (tab: SessionId | undefined) =>
     tab === undefined ? {scope, outside: caller.outside} : {scope: await deps.resolveSession(tab, null), outside: false}
@@ -531,7 +518,10 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
         ]
   const directTools = code.runner.direct.map((tool) =>
     defineTool({name: tool.name, description: tool.description, inputSchema: tool.inputSchema}).server(
-      gated(admit, (args) => code.direct(tool, args)),
+      gated(admit, async (args) => {
+        await claim()
+        return code.direct(tool, args)
+      }),
     ),
   )
   const executeTools =
@@ -545,7 +535,9 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
           }).server(
             gated(refuseDisconnected, async (args) => {
               try {
-                return (await (await sandboxFor(sandbox, parseTab(args))).execute(args.typescriptCode)).reply
+                const tab = parseTab(args)
+                if (tab === undefined) await claim()
+                return (await (await sandboxFor(sandbox, tab)).execute(args.typescriptCode)).reply
               } catch (error) {
                 deps.runtime.runFork(
                   Effect.logError('[mcp] a tool failed outside the sandbox', {tool: EXECUTE_TOOL_NAME, error}),
@@ -579,16 +571,15 @@ const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
   const header = sessionIdFromHeaders(c.req.raw.headers)
   const nativeId = nativeIdFromHeaders(c.req.raw.headers)
   const trace = callTrace((name) => c.req.raw.headers.get(name), c.var.mcp.ids)
-  const scope = await c.var.mcp.resolveSession(header, nativeId)
-  const caller = {
-    trace,
-    outside: trace.hub !== null && header === null && nativeId === null,
-    signal: c.req.raw.signal,
-  }
+  const outside = trace.hub !== null && header === null && nativeId === null
+  const base = outside
+    ? await c.var.mcp.outsideSession()
+    : {scope: await c.var.mcp.resolveSession(header, nativeId), claim: () => Promise.resolve()}
+  const caller = {trace, outside, signal: c.req.raw.signal}
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,
-    tools: await sessionTools(c.var.mcp, scope, caller),
+    tools: await sessionTools(c.var.mcp, base, caller),
     onerror: (error) => c.var.mcp.runtime.runFork(Effect.logError('[mcp] the MCP server failed', {error})),
   })
   return server.handle(c.req.raw)

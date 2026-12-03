@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, ne, notExists, notInArray, or, sql} from 'drizzle-orm'
-import {keyBy, mapValues, uniqBy} from 'es-toolkit'
+import {keyBy, mapValues, once, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {
@@ -268,9 +268,9 @@ export async function ensureAgentRow(scope: RowScope, nativeId: HarnessSessionId
   return claimNativeRow(scope, ref, 'agent')
 }
 
-export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
+export async function mintExternalRow(scope: RowScope, id = SessionIdMaker.create(scope.ids)): Promise<SessionId> {
   const created = await createRow(scope, {
-    id: SessionIdMaker.create(scope.ids),
+    id,
     harnessSessionId: null,
     harnessKind: scope.harnessKind,
     origin: 'external',
@@ -283,7 +283,7 @@ export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
   return created.id
 }
 
-export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> {
+async function findExternalRow(scope: RowScope): Promise<SessionId | null> {
   const rows = await Effect.runPromise(
     scope.db
       .select(sessionColumns)
@@ -301,8 +301,25 @@ export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> 
       .limit(1),
   )
   const existing = rows[0]
-  if (existing) return sessionRecord(existing).id
-  return mintExternalRow(scope)
+  return existing === undefined ? null : sessionRecord(existing).id
+}
+
+export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> {
+  return (await findExternalRow(scope)) ?? mintExternalRow(scope)
+}
+
+export type ExternalRowClaim = {id: SessionId; claim: () => Promise<void>}
+
+export async function claimableExternalRow(scope: RowScope): Promise<ExternalRowClaim> {
+  const found = await findExternalRow(scope)
+  if (found !== null) return {id: found, claim: () => Promise.resolve()}
+  const id = SessionIdMaker.create(scope.ids)
+  return {
+    id,
+    claim: once(async () => {
+      await mintExternalRow(scope, id)
+    }),
+  }
 }
 
 export async function recordActivity(db: ConcivDb, sessionId: SessionId, title: string, at: number): Promise<void> {

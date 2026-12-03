@@ -123,15 +123,6 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     fix: "Start your app (pnpm dev). conciv reads the engine port from .conciv/server.json; CONCIV_PORT=<engine port> overrides it (this is the conciv engine port, not Vite's).",
   },
   RPC_REJECTED: {status: 400, message: 'the conciv engine refused the call'},
-  TAB_ON_TWO_ENGINES: {
-    status: 409,
-    message: ({tab, first, second}: {tab: string; first: string; second: string}) =>
-      `tab ${tab} is open on two conciv engines (${first} and ${second}); ask the user to close one of the browser tabs`,
-  },
-  HUB_TAB_NOT_OPEN: {
-    status: 404,
-    message: ({tab}: {tab: string}) => `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs`,
-  },
   NO_HANDLER: {status: 500, message: ({route}: {route: string}) => `the route ${route} has no handler`},
   EMPTY_CATALOG: {status: 500, message: 'the registry catalog returned no data'},
   NO_ENGINE_RUNNING: {
@@ -162,11 +153,20 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     status: 503,
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,
   },
-  PROBE_FAILED: {status: 503, message: ({text}: {text: string}) => text},
-  TAB_PROBES_FAILED: {
-    status: 503,
-    message: ({tab, failures}: {tab: string; failures: string}) =>
-      `cannot tell whether tab ${tab} is open: no engine that answered has it, and ${failures}; nothing ran`,
+  HUB_ENGINE_OFF_MACHINE: {
+    status: 403,
+    message: ({host}: {host: string}) => `refused: its MCP address ${host} is not on this machine`,
+  },
+  HUB_ENGINE_ADDRESS_MISMATCH: {
+    status: 403,
+    message: ({mcp, health}: {mcp: string; health: string}) =>
+      `refused: its MCP address ${mcp} is not the address whose /health proved its identity (${health})`,
+  },
+  HUB_ENGINE_TOO_OLD: {status: 426, message: 'engine too old; upgrade its @conciv packages'},
+  HUB_ENGINE_NEWER_PROTOCOL: {
+    status: 426,
+    message: ({engine, hub, update}: {engine: number; hub: number; update: string}) =>
+      `the engine speaks hub protocol ${engine} and this hub speaks ${hub}; update the hub: ${update}`,
   },
   NO_INSTALL_COMMAND: {status: 500, message: ({name}: {name: string}) => `nypm planned no command to add ${name}`},
   INSTALL_FAILED: {

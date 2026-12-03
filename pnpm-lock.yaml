@@ -2814,6 +2814,9 @@ importers:
       diff:
         specifier: 'catalog:'
         version: 9.0.0
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       es-toolkit:
         specifier: 'catalog:'
         version: 1.53.0

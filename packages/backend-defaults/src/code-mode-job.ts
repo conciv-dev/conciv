@@ -66,10 +66,6 @@ export function waitedReply(waited: readonly WaitedJob[], tab?: SessionId) {
   }
 }
 
-export function handedOffText(id: string): string {
-  return `Script ${id} is still running, likely waiting for the user to approve it in the tab. Its result is not lost: call wait_jobs with the same tab to get it.`
-}
-
 function notice(job: Job.Info) {
   const state = job.status === 'running' ? 'cancelled' : job.status
   const body = job.output ?? job.error ?? state

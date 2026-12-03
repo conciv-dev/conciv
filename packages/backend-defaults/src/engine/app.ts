@@ -40,6 +40,7 @@ import {
 } from '@conciv/types/chat-types'
 import {
   anonymousExternalRow,
+  claimableExternalRow,
   currentRow,
   ensureAgentRow,
   ensureRow,
@@ -985,6 +986,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
     resolveSession: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    outsideSession: async () => {
+      const external = await claimableExternalRow(rows)
+      return {scope: runtime.forSession(external.id), claim: external.claim}
+    },
     admitOutside,
     hubRefusal: hub.refusal,
     tabRows: (tab) => readTabRows(tabReads, tab),
