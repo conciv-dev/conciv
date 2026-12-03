@@ -1,5 +1,5 @@
 import {createStore, type SetStoreFunction} from 'solid-js/store'
-import type {Range} from './format.js'
+import type {Range} from './rpc.js'
 
 export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions'
 

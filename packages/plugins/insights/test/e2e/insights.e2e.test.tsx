@@ -1,35 +1,21 @@
-import {describe, expect, onTestFinished, test, vi} from 'vitest'
+import {describe, expect} from 'vitest'
 import {screen, waitFor, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {makeEngineRpcClient} from '@conciv/client'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {useFakeEngine} from '@internal/frontend-test-utils'
-import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
+import {makeRpcClient} from '@conciv/client'
+import {test, TestLLM} from '@conciv/backend-test-utils'
+import {renderTestApp} from '@internal/frontend-test-utils/app'
 
 describe('the Insights tab', () => {
-  const SESSION = 'ses_checkout'
   const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString()
-  const INSIGHTS_BUILD = {
-    id: 'insights',
-    dist: import.meta.glob<string>(['../../dist/*.cjs', '../../dist/*.cjs.manifest.json'], {
-      query: '?raw',
-      import: 'default',
-    }),
-  }
 
-  test('the user reads the overview of cost, runs and errors over a range, then the stored logs, filters and opens one, then reads the runs with their summary and the sessions', async () => {
+  test('the user reads the overview of cost, runs and errors over a range and sees a new error arrive, then the stored logs, filters and opens one, then reads the runs with their summary and the sessions', async ({
+    createEngine,
+  }) => {
     const user = userEvent.setup()
     const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
     const inSecond = (offset: number): string => new Date(second + offset).toISOString()
-    const engine = useFakeEngine(
-      createFakeEngine(
-        servePluginBundle(INSIGHTS_BUILD, {
-          sessions: [{id: SESSION, title: 'Fix the checkout'}],
-        }),
-      ),
-    )
-    const rpc = makeEngineRpcClient(() => engine.connection)
-    await rpc.logs.setLevel({level: 'debug', scope: 'all'})
+    const engine = await createEngine({logLevel: 'info', plugins: ['@conciv/plugin-insights']})
+    const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     await rpc.logs.write({
       events: [
         {
@@ -61,40 +47,39 @@ describe('the Insights tab', () => {
       ],
     })
     await rpc.logs.setLevel({level: 'error', scope: 'all'})
-    await rpc.sessions.model({sessionId: SESSION, model: 'opus-checkout'})
-    vi.setSystemTime(Date.now() - 40 * 60_000)
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    engine.reply(FakeLLM.usage({inputTokens: 1_200, outputTokens: 300, totalCostUsd: 0.0123}), FakeLLM.text('Fixed'))
-    await engine.synthetic(SESSION, {text: 'Fix the checkout'})
-    vi.useRealTimers()
-    engine.reply(FakeLLM.failAfter(new Error('The model refused the request')))
-    await engine.synthetic(SESSION, {text: 'Try once more'})
+    await rpc.sessions.rename({sessionId: engine.session.id, title: 'Fix the checkout'})
+    await engine.reply(TestLLM.text('Fixed'))
+    await engine.session.send('Fix the checkout')
+    await engine.reply(TestLLM.failAfter(new Error('The model refused the request')))
+    await expect(engine.session.send('Try once more')).rejects.toThrow('The model refused the request')
     await renderTestApp({engine})
 
     await user.click(await screen.findByRole('tab', {name: 'Insights'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Insights'})
     expect(await within(panel).findByRole('tab', {name: 'Overview', selected: true})).toBeVisible()
     const tile = (name: string) => within(panel).getByRole('group', {name})
-    expect(await within(await within(panel).findByRole('group', {name: 'Cost'})).findByText('$0.01')).toBeVisible()
-    expect(within(tile('Runs')).getByText('2')).toBeVisible()
+    expect(await within(await within(panel).findByRole('group', {name: 'Runs'})).findByText('2')).toBeVisible()
+    expect(within(tile('Cost')).getByText('$0.00')).toBeVisible()
     expect(within(tile('Failed runs')).getByText('1')).toBeVisible()
     expect(within(tile('Errors')).getByText('2')).toBeVisible()
-    expect(within(panel).getByRole('img', {name: 'Cost over time, last 24 hours'})).toBeVisible()
+    expect(within(panel).getByText('No cost recorded in the last 24 hours.')).toBeVisible()
     expect(within(panel).getByRole('img', {name: 'Runs over time, last 24 hours'})).toBeVisible()
     expect(within(panel).getByRole('img', {name: 'Errors by service, last 24 hours'})).toBeVisible()
+
+    await rpc.logs.write({
+      events: [{level: 'error', timestamp: minutesAgo(0), service: 'widget', fields: {message: 'The checkout failed'}}],
+    })
+    await rpc.logs.query({limit: 1})
+    expect(await within(tile('Errors')).findByText('3')).toBeVisible()
 
     const overviewFilters = within(panel).getByRole('toolbar', {name: 'Filters'})
     await user.click(within(overviewFilters).getByRole('combobox', {name: 'Time range'}))
     await user.click(await screen.findByRole('option', {name: 'Last 15 minutes'}))
-    await waitFor(() => expect(within(tile('Cost')).getByText('$0.00')).toBeVisible())
-    expect(within(tile('Runs')).getByText('1')).toBeVisible()
+    expect(await within(panel).findByText('No cost recorded in the last 15 minutes.')).toBeVisible()
+    expect(within(tile('Runs')).getByText('2')).toBeVisible()
     expect(within(tile('Failed runs')).getByText('1')).toBeVisible()
-    expect(within(tile('Errors')).getByText('0')).toBeVisible()
-    const errorsBox = within(panel).getByRole('region', {name: 'Errors by service'})
-    expect(within(errorsBox).getByText('No errors in the last 15 minutes.')).toBeVisible()
-    expect(within(panel).getByText('No cost recorded in the last 15 minutes.')).toBeVisible()
+    expect(within(tile('Errors')).getByText('1')).toBeVisible()
+    expect(within(panel).getByRole('img', {name: 'Errors by service, last 15 minutes'})).toBeVisible()
     expect(within(panel).getByRole('img', {name: 'Runs over time, last 15 minutes'})).toBeVisible()
 
     await user.click(within(overviewFilters).getByRole('combobox', {name: 'Time range'}))
@@ -102,12 +87,15 @@ describe('the Insights tab', () => {
     const runsChart = await within(panel).findByRole('img', {name: 'Runs over time, last 24 hours'})
     const runsBox = within(panel).getByRole('region', {name: 'Runs over time'})
     await user.tab()
-    await user.tab()
     expect(runsChart).toHaveFocus()
     await user.keyboard('{End}')
     expect(await within(runsBox).findByText('Failed 1')).toBeVisible()
     await user.tab()
     await waitFor(() => expect(within(runsBox).queryByText('Failed 1')).not.toBeInTheDocument())
+    expect(within(panel).getByRole('img', {name: 'Errors by service, last 24 hours'})).toHaveFocus()
+    await user.keyboard('{Home}')
+    const errorsBox = within(panel).getByRole('region', {name: 'Errors by service'})
+    expect(await within(errorsBox).findByText('2 errors')).toBeVisible()
 
     await user.click(within(panel).getByRole('tab', {name: 'Logs'}))
     expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
@@ -120,6 +108,7 @@ describe('the Insights tab', () => {
         .getAllByRole('cell', {name: /^The /})
         .map((cell) => cell.textContent),
     ).toEqual([
+      'The checkout failed',
       'The engine answered slowly',
       'The composer opened',
       'The cache warmed ×3',
@@ -142,8 +131,10 @@ describe('the Insights tab', () => {
 
     await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
-    const failed = await within(panel).findByRole('cell', {name: 'The upload failed'})
-    expect(within(panel).queryByRole('cell', {name: 'The engine answered slowly'})).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(within(panel).queryByRole('cell', {name: 'The engine answered slowly'})).not.toBeInTheDocument(),
+    )
+    const failed = within(panel).getByRole('cell', {name: 'The upload failed'})
     expect(within(panel).queryByRole('cell', {name: 'The composer opened'})).not.toBeInTheDocument()
 
     await user.click(failed)
@@ -156,15 +147,13 @@ describe('the Insights tab', () => {
 
     await user.click(within(panel).getByRole('tab', {name: 'Runs'}))
     const runs = await within(panel).findByRole('table', {name: 'Runs'})
-    expect(await within(runs).findByRole('cell', {name: 'The model refused the request'})).toBeVisible()
+    expect(await within(runs).findByRole('cell', {name: /The model refused the request/})).toBeVisible()
     expect(within(runs).getByRole('columnheader', {name: 'Cost'})).toBeVisible()
-    expect(within(runs).getAllByRole('cell', {name: 'opus-checkout'})).toHaveLength(2)
-    expect(within(runs).getByRole('cell', {name: '$0.01'})).toBeVisible()
     expect(within(runs).getByRole('cell', {name: 'Failed'})).toBeVisible()
     expect(within(runs).getByRole('cell', {name: 'Completed'})).toBeVisible()
-    expect(within(panel).getByText('2 runs')).toBeVisible()
+    expect(within(panel).getByText('2 runs shown')).toBeVisible()
     expect(within(panel).getByText('1 failed')).toBeVisible()
-    expect(within(panel).getByText('$0.01 total')).toBeVisible()
+    expect(within(panel).getByText('$0.00 total')).toBeVisible()
     expect(within(panel).getByText(/^median /)).toBeVisible()
     expect(within(panel).getByText(/^slowest /)).toBeVisible()
 

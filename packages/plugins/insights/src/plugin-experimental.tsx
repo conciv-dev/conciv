@@ -2,6 +2,7 @@ import {makeQueryUtils} from '@conciv/client'
 import {Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {InsightsPanel} from './insights-panel.js'
+import {Insights} from './rpc.js'
 import {createView} from './view-state.js'
 import pluginCss from './.generated/css.js'
 
@@ -26,7 +27,7 @@ const definition: Plugin.Definition = Plugin.define({
       id: 'insights',
       region: 'pane',
       list: () => [tab],
-      render: () => <InsightsPanel ui={ui} utils={utils} view={view} />,
+      render: () => <InsightsPanel ui={ui} utils={utils} rpc={ctx.client.rpc(Insights)} view={view} />,
     })
   },
 })

@@ -1,14 +1,17 @@
-import {createMemo, Show, type JSX} from 'solid-js'
+import {createMemo, Show, useTransition, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {median, sumBy} from 'es-toolkit'
-import {keepPreviousData, useInfiniteQuery, type ConcivClient} from '@conciv/client'
+import {inArray, useLiveQuery} from '@tanstack/solid-db'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
+import {countLabel, formatCost, formatDuration, formatTokens, RANGES} from './format.js'
+import type {Range, Run} from './rpc.js'
+import type {InsightsData} from './insights-data.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
 
-type RunRow = Awaited<ReturnType<ConcivClient['runs']['list']>>['runs'][number]
+const PAGE = 50
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 
@@ -28,7 +31,7 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
-function runColumns(ui: InternalUi): Column<RunRow>[] {
+function runColumns(ui: InternalUi): Column<Run>[] {
   return [
     {
       id: 'started',
@@ -78,7 +81,7 @@ function runColumns(ui: InternalUi): Column<RunRow>[] {
   ]
 }
 
-function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
+function RunsSummary(props: {runs: readonly Run[]}): JSX.Element {
   const durations = createMemo(() => props.runs.flatMap((run) => (run.durationMs === null ? [] : [run.durationMs])))
   const statistic = (label: string, value: () => string): string =>
     durations().length > 0 ? `${label} ${value()}` : ''
@@ -86,7 +89,7 @@ function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
     <p class="text-chat-md text-chat-text m-0 shrink-0">
       <Parts
         values={[
-          countLabel(props.runs.length, 'run', 'runs'),
+          countLabel(props.runs.length, 'run shown', 'runs shown'),
           `${props.runs.filter((run) => run.status === 'failed').length} failed`,
           `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
           statistic('median', () => formatDuration(median(durations()))),
@@ -97,28 +100,62 @@ function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
   )
 }
 
+function RunsList(props: {
+  ui: InternalUi
+  data: InsightsData
+  view: View
+  shown: number
+  onMore: () => void
+  loadingMore: boolean
+}): JSX.Element {
+  const filters = () => props.view.state.runs
+  const columns = createMemo(() => runColumns(props.ui))
+  const loaded = useLiveQuery((q) => {
+    const statuses = [...filters().statuses]
+    const base = q.from({run: props.data.runs(filters().range)})
+    const filtered = statuses.length > 0 ? base.where(({run}) => inArray(run.status, statuses)) : base
+    return filtered
+      .orderBy(({run}) => run.startedAt, 'desc')
+      .orderBy(({run}) => run.runId, 'desc')
+      .limit(props.shown + 1)
+  })
+  const runs = createMemo(() => loaded().slice(0, props.shown))
+  return (
+    <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
+      <RunsSummary runs={runs()} />
+      <Table
+        ui={props.ui}
+        label="Runs"
+        rows={runs()}
+        columns={columns()}
+        more={loaded().length > props.shown}
+        onMore={props.onMore}
+        loadingMore={props.loadingMore}
+      />
+    </Show>
+  )
+}
+
 export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
   const filters = () => props.view.state.runs
-  const since = createMemo(() => rangeStart(filters().range))
-  const pages = useInfiniteQuery(() => ({
-    ...props.utils().runs.list.infiniteOptions({
-      input: (cursor: string | null) => ({
-        status: filters().statuses.length > 0 ? [...filters().statuses] : undefined,
-        since: since(),
-        limit: 50,
-        cursor: cursor ?? undefined,
-      }),
-      initialPageParam: null,
-      getNextPageParam: (page) => page.next,
-    }),
-    placeholderData: keepPreviousData,
-  }))
-  const columns = createMemo(() => runColumns(props.ui))
+  const [pending, start] = useTransition()
+  const [paging, setPaging] = createStore({shown: PAGE})
+  const refilter = (change: Partial<View['state']['runs']>) => {
+    const set = props.view.set
+    void start(() => {
+      setPaging('shown', PAGE)
+      set('runs', change)
+    })
+  }
+  const showMore = () => {
+    const shown = paging.shown + PAGE
+    void start(() => setPaging('shown', shown))
+  }
   const statusItem = (status: RunStatus): UiMenuCheckbox => ({
     type: 'checkbox',
     label: STATUS_LABEL[status],
     checked: filters().statuses.includes(status),
-    onCheckedChange: (on) => props.view.set('runs', 'statuses', toggled(filters().statuses, status, on)),
+    onCheckedChange: (on) => refilter({statuses: toggled(filters().statuses, status, on)}),
   })
   return (
     <div class={SECTION}>
@@ -134,34 +171,18 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           label="Time range"
           options={RANGES}
           value={filters().range}
-          onChange={(range) => props.view.set('runs', 'range', range)}
+          onChange={(range) => refilter({range})}
         />
       </div>
-      <Loaded
-        ui={props.ui}
-        what="runs"
-        data={pages.data}
-        error={pages.error}
-        busy={pages.isPlaceholderData}
-        onRetry={() => void pages.refetch()}
-      >
-        {(data) => {
-          const runs = createMemo(() => data().pages.flatMap((page) => page.runs))
-          return (
-            <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
-              <RunsSummary runs={runs()} />
-              <Table
-                ui={props.ui}
-                label="Runs"
-                rows={runs()}
-                columns={columns()}
-                more={pages.hasNextPage}
-                onMore={() => void pages.fetchNextPage()}
-                loadingMore={pages.isFetchingNextPage}
-              />
-            </Show>
-          )
-        }}
+      <Loaded ui={props.ui} what="runs" busy={pending()}>
+        <RunsList
+          ui={props.ui}
+          data={props.data}
+          view={props.view}
+          shown={paging.shown}
+          onMore={showMore}
+          loadingMore={pending()}
+        />
       </Loaded>
     </div>
   )
