@@ -2,7 +2,8 @@ import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {isPlainObject, uniqBy} from 'es-toolkit'
 import {useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
 import {RANGES, parseData, rangeStart, shortId, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
@@ -40,7 +41,7 @@ function sourceFilter(choice: LogSourceChoice): 'engine' | 'client' | undefined 
   return choice
 }
 
-const LOG_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {source: 'md', session: 'xl'}
+const LOG_SHOWN_FROM: ShownFrom = {source: CONTAINER.md, session: CONTAINER.xl}
 
 function isEngineCall(row: LogRow): boolean {
   const data = parseData(row.data)
@@ -191,11 +192,12 @@ function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): 
   const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
   return (
     <Show when={shown().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
-      <props.ui.DataTable
+      <FittedTable
+        ui={props.ui}
+        shownFrom={LOG_SHOWN_FROM}
         label="Logs"
         dense
         rows={entries()}
-        columnShownFrom={(columnId) => LOG_SHOWN_FROM[columnId]}
         columns={columns()}
         getRowId={(entry) => entry.row.id}
         onRowClick={(entry) =>
