@@ -2147,6 +2147,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       // eslint-disable-next-line preserve-caught-error
       throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
     }
+    const refused = view().canceled.get(entry.id)
     const outcome: {rejected?: {error: unknown}; ended: boolean} = {ended: false}
     if (isThenable(result)) {
       result.then(undefined, (error: unknown) => {
@@ -2167,7 +2168,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         error: failure(view().failed.get(entry.id)),
       })
     }
-    const refused = view().canceled.get(entry.id)
     if (!press) {
       const settled = await settle([{instance}])
       outcome.ended = true
