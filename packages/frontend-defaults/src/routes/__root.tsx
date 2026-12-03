@@ -3,7 +3,6 @@ import {
   createRootRouteWithContext,
   retainSearchParams,
   stripSearchParams,
-  useLocation,
   useMatchRoute,
   useRouterState,
   getRouteApi,
@@ -56,6 +55,7 @@ import {createElementSize} from '@solid-primitives/resize-observer'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {quickPaneIds} from '../lib/quick-search.js'
+import {useWidgetOpen} from '../lib/widget-open.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
@@ -281,7 +281,7 @@ function RootChrome(props: {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
-  const shutterOpen = useLocation({select: (location) => location.search.open === true})
+  const shutterOpen = useWidgetOpen()
   const locked = () => login !== undefined && engineLocked(login.status())
   const awaitingLogin = () => login !== undefined && !engineConnected(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
