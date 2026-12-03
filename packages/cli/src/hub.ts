@@ -233,7 +233,12 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     server.server.setRequestHandler('tools/call', (request, context) => callTool(request.params, context))
   }
 
-  const server = createMCPServer({name: 'conciv-hub', version: cliManifest.version, setup: serveTools})
+  const server = createMCPServer({
+    name: 'conciv-hub',
+    version: cliManifest.version,
+    sessions: 'stateless',
+    setup: serveTools,
+  })
   const served = serveMCPStdio(server)
   await once(process.stdin, 'end')
   await served.close()

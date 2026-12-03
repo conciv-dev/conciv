@@ -15,9 +15,10 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test('an outside agent lists the open tabs, runs a script on one, and reads a script still running after 10 s with wait_jobs', async ({
+  test('an outside agent lists the open tabs, runs a script on one, and reads a script still running after 10 s with wait_jobs, and a spec 2025 agent with no session still gets its answers (nothing can expire while it idles)', async ({
     createEngine,
     hub,
+    rawHub,
   }) => {
     const engine = await createEngine(
       {plugins: ['./test/fixtures/plugins/plant-shelf'], hubAccess: 'open'},
@@ -79,6 +80,11 @@ describe('the hub', () => {
 
     expect(readText(await agent.callTool('wait_jobs', {jobs: [result.job], tab}))).toEqual({
       jobs: [{job: result.job, status: 'completed', output: expect.stringContaining('fern is watered')}],
+    })
+
+    expect(readText(await rawHub(engine.home).request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
+      tabs: [expect.objectContaining({tab})],
+      unreachable: [],
     })
 
     widgetGone.abort()

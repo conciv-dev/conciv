@@ -1,13 +1,47 @@
+import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process'
+import {once} from 'node:events'
 import {createRequire} from 'node:module'
+import {createInterface} from 'node:readline'
+import {z} from 'zod'
 import {test as base} from '@conciv/backend-test-utils'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {stdioTransport} from '@tanstack/ai-mcp/stdio'
+
+type RawHub = {request: (method: string, params: Record<string, unknown>) => Promise<unknown>}
+
+const AnswerSchema = z.object({id: z.number(), result: z.unknown().optional(), error: z.unknown().optional()})
 
 function hubArgs(): string[] {
   return [createRequire(import.meta.url).resolve('@conciv/cli/bin'), 'mcp', 'serve', '--agent', 'claude']
 }
 
-export const test = base.extend<{hub: (home: string) => Promise<MCPClient>}>({
+function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
+  child.stderr.resume()
+  const lines = createInterface({input: child.stdout})
+  const sent = {count: 0}
+  return {
+    request: (method, params) => {
+      sent.count += 1
+      const id = sent.count
+      const answered = new Promise<unknown>((resolve) => {
+        const read = (line: string): void => {
+          const answer = AnswerSchema.safeParse(JSON.parse(line))
+          if (!answer.success || answer.data.id !== id) return
+          lines.off('line', read)
+          resolve(answer.data.error ?? answer.data.result)
+        }
+        lines.on('line', read)
+      })
+      child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id, method, params})}\n`)
+      return answered
+    },
+  }
+}
+
+export const test = base.extend<{
+  hub: (home: string) => Promise<MCPClient>
+  rawHub: (home: string) => RawHub
+}>({
   hub: async ({task: _task}, use) => {
     const clients: MCPClient[] = []
     await use(async (home) => {
@@ -22,5 +56,23 @@ export const test = base.extend<{hub: (home: string) => Promise<MCPClient>}>({
       return client
     })
     await Promise.all(clients.map((client) => client.close()))
+  },
+  rawHub: async ({task: _task}, use) => {
+    const children: ChildProcessWithoutNullStreams[] = []
+    await use((home) => {
+      const child = spawn(process.execPath, hubArgs(), {
+        env: {CONCIV_HOME: home, HOME: home, PATH: process.env.PATH ?? ''},
+      })
+      children.push(child)
+      return rawHub(child)
+    })
+    await Promise.all(
+      children.map(async (child) => {
+        if (child.exitCode !== null) return
+        const exited = once(child, 'exit')
+        child.stdin.end()
+        await exited
+      }),
+    )
   },
 })
