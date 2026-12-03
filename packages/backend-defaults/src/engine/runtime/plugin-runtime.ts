@@ -77,7 +77,7 @@ import * as Job from '../../core/job/job.js'
 import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
 import {parseInput, provideSessions} from './plugin-sessions.js'
-import {LogsQueryInput} from '@conciv/protocol'
+import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
 import * as LogLevel from '../../util/observability/log-level.js'
 import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
@@ -134,6 +134,7 @@ export function provideLogsSource() {
           parseInput(LogsQueryInput, input).pipe(
             Effect.flatMap((parsed) => LogStore.queryStored(store, levels, parsed)),
           ),
+        attributes: (input) => parseInput(LogsAttributesInput, input).pipe(Effect.flatMap(store.attributes)),
         tail: store.tail,
         level: levels.changes,
       })

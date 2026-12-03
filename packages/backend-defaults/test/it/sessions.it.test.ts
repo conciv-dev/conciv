@@ -9,7 +9,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {insightsReader} from '../utils/insights-reader.js'
 
 describe('sessions', () => {
-  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the same runs and the stored errors through a CEL where, newest first, refused as logs.query refuses a where with no SQL form", async ({
+  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the same runs and the stored errors through a CEL where, newest first, and their top messages, refused as logs.query refuses a where with no SQL form", async ({
     createEngine,
     connect,
     fakeTimers,
@@ -113,6 +113,15 @@ describe('sessions', () => {
       groups: [],
       next: null,
     })
+    const failures = await client.logs.attributes({where: 'level == "error" && source == "client"', key: 'message'})
+    expect(failures).toEqual({
+      keys: [],
+      values: [
+        {value: 'first failure', count: 1},
+        {value: 'second failure', count: 1},
+      ],
+    })
+    expect(await engine.rpc.call('insights-reader', 'failures', {})).toEqual(failures)
     const badWhere = 'level == "error" && message.matches("^first")'
     const refused = await client.logs.query({where: badWhere}).catch((error: unknown) => error)
     const position = badWhere.indexOf('message.')
