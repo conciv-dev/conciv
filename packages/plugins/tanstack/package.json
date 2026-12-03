@@ -74,7 +74,9 @@
     "@internal/vitest-config": "workspace:*",
     "@solidjs/testing-library": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query-devtools": "catalog:",
     "@tanstack/react-router": "catalog:",
+    "@tanstack/react-router-devtools": "catalog:",
     "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
@@ -94,7 +96,17 @@
   "peerDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
     "@conciv/frontend-plugin-api": "workspace:^",
-    "@tanstack/react-router": ">=1.170.0"
+    "@tanstack/react-query-devtools": ">=5.107.1",
+    "@tanstack/react-router": ">=1.170.0",
+    "@tanstack/react-router-devtools": ">=1.167.2"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-router-devtools": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22.19.0"
