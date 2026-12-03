@@ -1,6 +1,8 @@
 import {describe, expect, test as baseTest} from 'vitest'
-import {page} from 'vitest/browser'
+import {cdp, page, userEvent} from 'vitest/browser'
 import {widgetErrors} from '@conciv/errors'
+import {OpaqueEngineRef} from '@internal/frontend-app-api'
+import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {Engine, Panel, createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
@@ -114,5 +116,64 @@ describe('the script tag mounts one widget', () => {
     await mountConciv()
 
     await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+  })
+})
+
+describe('the host page hands the widget an engine', () => {
+  const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine; sockets: string[]}>({
+    element: async ({task: _task}, use) => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      await use(element)
+      element.remove()
+    },
+    engine: async ({task: _task}, use) => {
+      const engine = createFakeEngine()
+      await use(engine)
+      engine.dispose()
+    },
+    sockets: async ({task: _task}, use) => {
+      const session = cdp()
+      const sockets: string[] = []
+      const created = (event: {url: string}) => sockets.push(event.url)
+      await session.send('Network.enable')
+      session.on('Network.webSocketCreated', created)
+      await use(sockets)
+      session.off('Network.webSocketCreated', created)
+      await session.send('Network.disable')
+    },
+  })
+
+  test('the widget answers through the engine it was given and opens no socket to its address', async ({
+    element,
+    engine,
+    sockets,
+  }) => {
+    engine.reply(FakeLLM.text('The engine you gave me answered.'))
+    const handle = createConciv({
+      apiBase: 'http://127.0.0.1:7',
+      engine: OpaqueEngineRef.createInstance('v1', {connection: engine.connection}),
+    })
+    await handle.mount(element)
+    await handle.rpc(Panel).open()
+
+    await userEvent.fill(page.getByRole('textbox', {name: 'Message the conciv agent'}), 'Who answers')
+    await userEvent.click(page.getByRole('button', {name: 'Send message'}))
+
+    await expect.element(page.getByText('The engine you gave me answered.')).toBeVisible()
+    expect(sockets.filter((url) => url.startsWith('ws://127.0.0.1:7/'))).toEqual([])
+    handle.unmount()
+  })
+
+  test('an engine a host builds itself, copying the public shape, is refused and mounts nothing', async ({element}) => {
+    const forged = createConciv({engine: {$$type: '@conciv/EngineRef'}})
+
+    await expect(forged.mount(element)).rejects.toMatchObject({
+      code: 'widget.MOUNT_FAILED',
+      cause: {code: 'widget.OPAQUE_WRONG_VERSION'},
+    })
+    await expect
+      .element(page.elementLocator(element).getByRole('button', {name: 'Open conciv chat'}))
+      .not.toBeInTheDocument()
   })
 })

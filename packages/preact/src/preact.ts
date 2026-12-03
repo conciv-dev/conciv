@@ -18,10 +18,11 @@ type Portal = {
   readonly node: ComponentChild
 }
 
-const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken'> = [
+const REFERENCE_FIELDS: ReadonlyArray<'plugins' | 'grabProvider' | 'engineToken' | 'engine'> = [
   'plugins',
   'grabProvider',
   'engineToken',
+  'engine',
 ]
 
 export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
@@ -35,6 +36,7 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
     plugins: props.plugins,
     grabProvider: props.grabProvider,
     engineToken: props.engineToken,
+    engine: props.engine,
     logLevel: props.logLevel,
   }
   const [config, setConfig] = useState({key: configKey, init})

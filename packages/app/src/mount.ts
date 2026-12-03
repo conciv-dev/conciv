@@ -16,6 +16,8 @@ export type Panel = PanelApi
 export const Engine = 'engine' satisfies keyof WidgetApi
 export type Engine = EngineApi
 
+export type EngineRef = {readonly $$type: '@conciv/EngineRef'}
+
 export type PluginEntry = readonly [plugin: Entry, options: PluginOptions]
 
 export type ConcivInit = {
@@ -24,6 +26,7 @@ export type ConcivInit = {
   apiBase?: string
   grabProvider?: GrabProvider
   engineToken?: () => Promise<string>
+  engine?: EngineRef
   timings?: {
     engine?: Partial<EngineConnectionTimings>
     queryRetryDelayMs?: number

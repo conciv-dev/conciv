@@ -12,6 +12,7 @@ import {
   openBrowserDraftStore,
   type Platform,
 } from '@internal/frontend-defaults'
+import {OpaqueEngineRef} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
 import {builtins} from './builtins.js'
@@ -138,18 +139,34 @@ function initialApiBase(init: ConcivInit): string | undefined {
   return apiBase
 }
 
-export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
-  const hostRouter = window.__TSR_ROUTER__
-  const settings = init.settings ?? metaSettings()
-  const host = document.createElement('div')
-  host.setAttribute('data-conciv-root', '')
-  el.appendChild(host)
-  const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
-  const engine = createBrowserEngine({
+type MountEngine = Pick<Platform, 'engine' | 'connect'> & {readonly dispose: () => void}
+
+function givenEngine(init: ConcivInit, ref: NonNullable<ConcivInit['engine']>): MountEngine {
+  const bound: ReturnType<Platform['engine']> = {
+    kind: 'bound',
+    apiBase: init.apiBase ?? resolveApiBase(),
+    connection: OpaqueEngineRef.toInternal(ref).connection,
+  }
+  return {engine: () => bound, dispose: () => undefined}
+}
+
+function mountEngine(init: ConcivInit): MountEngine {
+  if (init.engine !== undefined) return givenEngine(init, init.engine)
+  return createBrowserEngine({
     apiBase: initialApiBase(init),
     tokenSource: init.engineToken,
     timings: init.timings?.engine,
   })
+}
+
+export function mountImpl(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferred<WidgetApi>): () => void {
+  const hostRouter = window.__TSR_ROUTER__
+  const settings = init.settings ?? metaSettings()
+  const engine = mountEngine(init)
+  const host = document.createElement('div')
+  host.setAttribute('data-conciv-root', '')
+  el.appendChild(host)
+  const shadow = createShadowRoot(host, settings.surface === 'dock' ? 'dock' : 'page')
   const servers = untrack(engine.engine).kind === 'servers'
   const platform: Platform = {
     engine: engine.engine,
