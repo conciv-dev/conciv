@@ -2,7 +2,7 @@ import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, untrack, 
 import {useQuery} from '@conciv/client'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import RouteIcon from 'lucide-solid/icons/route'
-import {Predicate} from 'effect'
+import {Predicate, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import type {AnyRouter} from '@tanstack/react-router'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
@@ -11,6 +11,7 @@ import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {isTanstackRouter} from './router-adapter.js'
 import type {FlightTargets} from './devtools-flight.js'
+import {accessorStream, runInOwnerScope} from './solid-runtime.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
@@ -191,10 +192,21 @@ function addDevtoolsPanel(
     },
   }
   const ui = OpaqueUi.toInternal(ctx.ui)
+  const listed = () => available()[spec.id] && spec.found()
+  runInOwnerScope(
+    accessorStream(listed).pipe(
+      Stream.runForEach((has) =>
+        SubscriptionRef.update(targets.detected, (detection) => ({
+          ...detection,
+          tabs: {...detection.tabs, [spec.id]: has},
+        })),
+      ),
+    ),
+  )
   ctx.add(Panel, {
     id: tab.id,
     region: 'pane',
-    list: () => (available()[spec.id] && spec.found() ? [tab] : []),
+    list: () => (listed() ? [tab] : []),
     render: () => renderDevtools(ui, spec),
   })
 }

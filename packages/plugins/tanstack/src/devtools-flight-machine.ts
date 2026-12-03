@@ -1,26 +1,29 @@
+import {mapValues} from 'es-toolkit'
+
 export * as FlightMachine from './devtools-flight-machine.js'
 
 export const DEVTOOLS = ['router', 'query', 'unified'] as const
 
 export type Devtool = (typeof DEVTOOLS)[number]
 
-export type Phase = 'absent' | 'waiting' | 'flying' | 'hidden' | 'shown'
+export const SAVED = ['visible', 'shown', 'hidden'] as const
 
-export type State = {
-  readonly phases: Readonly<Record<Devtool, Phase>>
-  readonly open: Readonly<Partial<Record<Devtool, {readonly reduced: boolean}>>>
-}
+export type Saved = (typeof SAVED)[number]
 
-export type Stored = {readonly flown: readonly Devtool[]; readonly hidden: readonly Devtool[]}
+export type ButtonState = Saved | 'animating'
+
+export type Buttons<Value> = Readonly<Record<Devtool, Value>>
+
+export type State = {readonly buttons: Buttons<ButtonState>}
 
 export type Event =
-  | ({readonly type: 'loaded'} & Stored)
-  | {readonly type: 'found'; readonly id: Devtool}
-  | {readonly type: 'lost'; readonly id: Devtool}
+  | {readonly type: 'loaded'; readonly buttons: Buttons<Saved>}
   | {readonly type: 'ready'; readonly id: Devtool; readonly reduced: boolean}
-  | {readonly type: 'closed'}
+  | {readonly type: 'closed'; readonly id: Devtool}
+  | {readonly type: 'lost'; readonly id: Devtool}
   | {readonly type: 'landed'; readonly id: Devtool}
-  | {readonly type: 'restore'; readonly id: Devtool}
+  | {readonly type: 'show'; readonly id: Devtool}
+  | {readonly type: 'hide'; readonly id: Devtool}
 
 export type Action =
   | {readonly type: 'fly'; readonly id: Devtool}
@@ -28,43 +31,54 @@ export type Action =
   | {readonly type: 'hide'; readonly id: Devtool}
   | {readonly type: 'show'; readonly id: Devtool}
   | {readonly type: 'toast'; readonly id: Devtool}
-  | {readonly type: 'persist'; readonly flown: Devtool[]; readonly hidden: Devtool[]}
+  | {readonly type: 'persist'; readonly buttons: Buttons<Saved>}
 
 type Step = {readonly state: State; readonly effects: readonly Action[]}
 
-export const initial: State = {phases: {router: 'absent', query: 'absent', unified: 'absent'}, open: {}}
+export const unseen: Buttons<Saved> = {router: 'visible', query: 'visible', unified: 'visible'}
+
+export const initial: State = {buttons: unseen}
 
 export function transitionFlight(state: State, event: Event): Step {
+  if (event.type === 'loaded')
+    return DEVTOOLS.reduce<Step>((step, id) => joinStep(step, loadButton(step.state, id, event.buttons[id])), {
+      state,
+      effects: [],
+    })
+  return ACTS_FROM[event.type](state.buttons[event.id]) ? moveButton(state, event) : idle(state)
+}
+
+type ButtonEvent = Exclude<Event, {readonly type: 'loaded'}>
+
+const ACTS_FROM: Record<ButtonEvent['type'], (button: ButtonState) => boolean> = {
+  ready: (button) => button === 'visible',
+  closed: (button) => button === 'animating',
+  lost: (button) => button === 'animating',
+  landed: (button) => button === 'animating',
+  show: (button) => button !== 'shown',
+  hide: (button) => button !== 'hidden',
+}
+
+function moveButton(state: State, event: ButtonEvent): Step {
   switch (event.type) {
-    case 'loaded':
-      return DEVTOOLS.reduce<Step>((step, id) => joinStep(step, loadDevtool(step.state, id, event)), {
-        state,
-        effects: [],
-      })
-    case 'found':
-      return state.phases[event.id] === 'absent' ? launch(withPhase(state, event.id, 'waiting'), event.id) : idle(state)
-    case 'lost':
-      return loseDevtool(state, event.id)
     case 'ready':
-      return launch({...state, open: {...state.open, [event.id]: {reduced: event.reduced}}}, event.id)
+      return event.reduced ? land(state, event.id) : startFlight(state, event.id)
     case 'closed':
-      return {
-        state: {...state, open: {}},
-        effects: DEVTOOLS.filter((id) => state.phases[id] === 'flying').map((id) => ({type: 'cancel', id})),
-      }
+      return {state, effects: [{type: 'cancel', id: event.id}]}
+    case 'lost':
+      return loseFlight(state, event.id)
     case 'landed':
-      return state.phases[event.id] === 'flying' ? land(state, event.id) : idle(state)
-    case 'restore':
-      return state.phases[event.id] === 'hidden' ? restoreDevtool(state, event.id) : idle(state)
+      return land(state, event.id)
+    case 'show':
+      return chooseButton(state, event.id, 'shown')
+    case 'hide':
+      return chooseButton(state, event.id, 'hidden')
   }
 }
 
-function launch(state: State, id: Devtool): Step {
-  const open = state.open[id]
-  if (state.phases[id] !== 'waiting' || open === undefined) return idle(state)
-  if (open.reduced) return land(state, id)
+function startFlight(state: State, id: Devtool): Step {
   return {
-    state: withPhase(state, id, 'flying'),
+    state: withButton(state, id, 'animating'),
     effects: [
       {type: 'fly', id},
       {type: 'hide', id},
@@ -73,56 +87,48 @@ function launch(state: State, id: Devtool): Step {
 }
 
 function land(state: State, id: Devtool): Step {
-  const next = withPhase(state, id, 'hidden')
+  const next = withButton(state, id, 'hidden')
   return {state: next, effects: [{type: 'hide', id}, {type: 'toast', id}, persist(next)]}
 }
 
-function loseDevtool(state: State, id: Devtool): Step {
-  const phase = state.phases[id]
-  if (phase === 'flying')
-    return {
-      state: withPhase(state, id, 'absent'),
-      effects: [
-        {type: 'cancel', id},
-        {type: 'show', id},
-      ],
-    }
-  return phase === 'waiting' ? idle(withPhase(state, id, 'absent')) : idle(state)
-}
-
-function restoreDevtool(state: State, id: Devtool): Step {
-  const next = withPhase(state, id, 'shown')
-  return {state: next, effects: [{type: 'show', id}, persist(next)]}
-}
-
-function loadDevtool(state: State, id: Devtool, stored: Stored): Step {
-  const phase = state.phases[id]
-  const target = readStoredPhase(id, stored)
-  if (target === null || target === phase) return idle(state)
-  const cancel: Action[] = phase === 'flying' ? [{type: 'cancel', id}] : []
-  const toggle: Action[] = target === 'hidden' ? [{type: 'hide', id}] : isHiding(phase) ? [{type: 'show', id}] : []
-  return {state: withPhase(state, id, target), effects: [...cancel, ...toggle]}
-}
-
-export function isHiding(phase: Phase): boolean {
-  return phase === 'flying' || phase === 'hidden'
-}
-
-function readStoredPhase(id: Devtool, stored: Stored): Phase | null {
-  if (stored.hidden.includes(id)) return 'hidden'
-  return stored.flown.includes(id) ? 'shown' : null
-}
-
-function persist(state: State): Action {
+function loseFlight(state: State, id: Devtool): Step {
   return {
-    type: 'persist',
-    flown: DEVTOOLS.filter((id) => state.phases[id] === 'hidden' || state.phases[id] === 'shown'),
-    hidden: DEVTOOLS.filter((id) => state.phases[id] === 'hidden'),
+    state: withButton(state, id, 'visible'),
+    effects: [
+      {type: 'cancel', id},
+      {type: 'show', id},
+    ],
   }
 }
 
-function withPhase(state: State, id: Devtool, phase: Phase): State {
-  return {...state, phases: {...state.phases, [id]: phase}}
+function chooseButton(state: State, id: Devtool, choice: 'shown' | 'hidden'): Step {
+  const next = withButton(state, id, choice)
+  const cancel: Action[] = state.buttons[id] === 'animating' ? [{type: 'cancel', id}] : []
+  return {state: next, effects: [...cancel, {type: choice === 'shown' ? 'show' : 'hide', id}, persist(next)]}
+}
+
+function loadButton(state: State, id: Devtool, saved: Saved): Step {
+  const current = state.buttons[id]
+  if (saveButton(current) === saved) return idle(state)
+  const cancel: Action[] = current === 'animating' ? [{type: 'cancel', id}] : []
+  const toggle: Action[] = saved === 'hidden' ? [{type: 'hide', id}] : isHiding(current) ? [{type: 'show', id}] : []
+  return {state: withButton(state, id, saved), effects: [...cancel, ...toggle]}
+}
+
+export function isHiding(button: ButtonState): boolean {
+  return button === 'animating' || button === 'hidden'
+}
+
+export function saveButton(button: ButtonState): Saved {
+  return button === 'animating' ? 'hidden' : button
+}
+
+function persist(state: State): Action {
+  return {type: 'persist', buttons: mapValues(state.buttons, saveButton)}
+}
+
+function withButton(state: State, id: Devtool, button: ButtonState): State {
+  return {buttons: {...state.buttons, [id]: button}}
 }
 
 function idle(state: State): Step {

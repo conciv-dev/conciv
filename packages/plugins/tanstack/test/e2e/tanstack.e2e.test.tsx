@@ -117,7 +117,7 @@ describe("the app's own floating TanStack devtools", () => {
 
   const FLIGHT_PLUGINS = [pageTestPlugin]
 
-  test('the Router button flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, and a new shell flies neither again', async () => {
+  test("the Router button flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, TanStack's settings page shows and hides each button, and a new shell keeps those choices and flies neither again", async () => {
     const user = userEvent.setup()
     const {createElement} = await import('react')
     const {TanStackRouterDevtoolsInProd} = await import('@tanstack/react-router-devtools')
@@ -146,10 +146,25 @@ describe("the app's own floating TanStack devtools", () => {
     await user.click(within(routerToast).getByRole('button', {name: "Show TanStack's button"}))
     await expect.element(routerButton).toBeVisible()
 
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
+    const routerSwitch = await screen.findByRole('switch', {name: "Show TanStack's Router button"})
+    const querySwitch = await screen.findByRole('switch', {name: "Show TanStack's Query button"})
+    expect(routerSwitch).toBeChecked()
+    expect(querySwitch).not.toBeChecked()
+    await user.click(querySwitch)
+    await expect.element(screen.getByLabelText('Open Tanstack query devtools')).toBeVisible()
+    await user.click(routerSwitch)
+    await expect.element(routerButton).not.toBeVisible()
+    expect(querySwitch).toBeChecked()
+    expect(routerSwitch).not.toBeChecked()
+
     cleanup()
     await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/panel/latest?open=true']})
-    await expect.element(screen.getByLabelText('Open Tanstack query devtools')).not.toBeVisible()
-    expect(screen.getByRole('button', {name: 'Open TanStack Router Devtools'})).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', {name: 'Open TanStack Router Devtools', hidden: true}))
+      .not.toBeVisible()
+    expect(screen.getByLabelText('Open Tanstack query devtools')).toBeVisible()
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
   })

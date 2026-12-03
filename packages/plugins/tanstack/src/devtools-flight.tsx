@@ -1,19 +1,24 @@
-import {For, type JSX} from 'solid-js'
+import {For, Show, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import DatabaseIcon from 'lucide-solid/icons/database'
+import RouteIcon from 'lucide-solid/icons/route'
 import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
-import {Slot, type Context, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
+import {SettingsPage, Slot, type Context, type IconName, type PanelState, type Ui} from '@conciv/frontend-plugin-api'
 import {FlightMachine} from './devtools-flight-machine.js'
-import {accessorStream, runInOwnerScope} from './solid-runtime.js'
+import {accessorStream, follow, runInOwnerScope} from './solid-runtime.js'
 import {tanstackLogo} from './tanstack-logo.js'
 
 type Devtool = FlightMachine.Devtool
 
 type Tab = 'router' | 'query'
 
+export type Detection = {readonly tabs: Readonly<Record<Tab, boolean>>; readonly buttons: readonly Devtool[]}
+
 export type FlightTargets = {
   readonly set: (id: Tab, element: HTMLElement | undefined) => void
   readonly get: (id: Tab) => HTMLElement | undefined
+  readonly detected: SubscriptionRef.SubscriptionRef<Detection>
 }
 
 type Flier = {readonly ref: (element: HTMLImageElement) => void}
@@ -40,7 +45,21 @@ const TABS: Record<Devtool, readonly Tab[]> = {router: ['router'], query: ['quer
 
 const TAB_TITLES: Record<Tab, string> = {router: 'Router', query: 'Query'}
 
-const Stored = z.object({flown: z.array(z.enum(DEVTOOLS)), hidden: z.array(z.enum(DEVTOOLS))})
+const Stored = z.record(z.enum(DEVTOOLS), z.enum(FlightMachine.SAVED))
+
+const PRODUCTS: Record<Devtool, {readonly name: string; readonly icon?: typeof RouteIcon}> = {
+  router: {name: 'TanStack Router', icon: RouteIcon},
+  query: {name: 'TanStack Query', icon: DatabaseIcon},
+  unified: {name: 'TanStack Devtools'},
+}
+
+const SWITCH_LABELS: Record<Devtool, string> = {
+  router: "Show TanStack's Router button",
+  query: "Show TanStack's Query button",
+  unified: "Show TanStack's Devtools button",
+}
+
+const SETTINGS_KEYWORDS = 'tanstack devtools button floating router query'
 
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(tanstackLogo)}`
 
@@ -52,7 +71,62 @@ const ARC = 0.35
 
 export function createFlightTargets(): FlightTargets {
   const [elements, setElements] = createStore<Partial<Record<Tab, HTMLElement>>>({})
-  return {set: (id, element) => setElements(id, element), get: (id) => elements[id]}
+  return {
+    set: (id, element) => setElements(id, element),
+    get: (id) => elements[id],
+    detected: Effect.runSync(SubscriptionRef.make<Detection>({tabs: {router: false, query: false}, buttons: []})),
+  }
+}
+
+function readDetected(detection: Detection): readonly Devtool[] {
+  return DEVTOOLS.filter((id) => detection.buttons.includes(id) || (id !== 'unified' && detection.tabs[id]))
+}
+
+function renderDevtoolTitle(id: Devtool): JSX.Element {
+  const product = PRODUCTS[id]
+  const Icon = product.icon
+  return (
+    <span class="inline-flex gap-2 items-center">
+      <img src={LOGO_URL} alt="" class="shrink-0 size-4" />
+      {product.name}
+      {Icon === undefined ? null : <Icon aria-hidden="true" class="text-chat-text-3 size-3.5" />}
+    </span>
+  )
+}
+
+function DevtoolsSettings(props: {
+  readonly ui: Ui
+  readonly state: Accessor<FlightMachine.State>
+  readonly detected: Accessor<readonly Devtool[]>
+  readonly send: (event: FlightMachine.Event) => void
+}): JSX.Element {
+  return (
+    <props.ui.SettingsLayout title="TanStack">
+      <props.ui.SettingsSection title="Devtools buttons">
+        <Show
+          when={props.detected().length > 0}
+          fallback={<props.ui.SettingsRow title="No TanStack devtools buttons on this page." />}
+        >
+          <For each={props.detected()}>
+            {(id) => (
+              <props.ui.SettingsRow
+                id={`${id}-button`}
+                title={renderDevtoolTitle(id)}
+                description="Off: hidden on the page while conciv's tab shows it."
+              >
+                <props.ui.Switch
+                  label={SWITCH_LABELS[id]}
+                  hideLabel
+                  checked={!FlightMachine.isHiding(props.state().buttons[id])}
+                  onChange={(checked) => props.send({type: checked ? 'show' : 'hide', id})}
+                />
+              </props.ui.SettingsRow>
+            )}
+          </For>
+        </Show>
+      </props.ui.SettingsSection>
+    </props.ui.SettingsLayout>
+  )
 }
 
 function center(rect: DOMRect): Point {
@@ -110,7 +184,7 @@ function readButtons(): readonly Devtool[] {
   return DEVTOOLS.filter((id) => document.querySelector(BUTTONS[id]) !== null)
 }
 
-function buttonEvents(): Stream.Stream<FlightMachine.Event> {
+function presentButtons(): Stream.Stream<readonly Devtool[]> {
   return Stream.callback<readonly Devtool[]>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
@@ -122,24 +196,22 @@ function buttonEvents(): Stream.Stream<FlightMachine.Event> {
       }),
       (observer) => Effect.sync(() => observer.disconnect()),
     ),
-  ).pipe(
-    Stream.changesWith((previous, next) => previous.join() === next.join()),
-    Stream.map((present) =>
-      DEVTOOLS.map((id): FlightMachine.Event => ({type: present.includes(id) ? 'found' : 'lost', id})),
-    ),
-    Stream.flattenIterable,
-  )
+  ).pipe(Stream.changesWith((previous, next) => previous.join() === next.join()))
 }
 
-function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly FlightMachine.Event[] {
-  const ready = DEVTOOLS.filter((id) => TABS[id].some((tab) => tabs[tab] !== 'closed'))
-  if (ready.length === 0) return [{type: 'closed'}]
+function readPageEvents(
+  present: readonly Devtool[],
+  tabs: Readonly<Record<Tab, PanelState>>,
+): readonly FlightMachine.Event[] {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  return ready.map((id) => ({type: 'ready', id, reduced}))
+  return DEVTOOLS.map((id): FlightMachine.Event => {
+    if (!present.includes(id)) return {type: 'lost', id}
+    return TABS[id].some((tab) => tabs[tab] !== 'closed') ? {type: 'ready', id, reduced} : {type: 'closed', id}
+  })
 }
 
 function hideRule(state: FlightMachine.State): string {
-  const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.phases[id]))
+  const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.buttons[id]))
   return hidden
     .flatMap((id) => HIDE[id])
     .map((selector) => `${selector}{display:none !important}`)
@@ -174,9 +246,12 @@ function toastDescription(id: Devtool, listed: readonly Tab[]): string {
 export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): void {
   const store = ctx.storage.store('devtools-flight', {
     schema: Stored,
-    initial: {flown: [], hidden: []},
+    initial: FlightMachine.unseen,
     scope: 'project',
   })
+  const state = Effect.runSync(SubscriptionRef.make(FlightMachine.initial))
+  const inbox = Effect.runSync(Queue.unbounded<FlightMachine.Event>())
+  const send = (event: FlightMachine.Event) => void Queue.offerUnsafe(inbox, event)
   const [fliers, setFliers] = createStore<Partial<Record<Devtool, readonly Flier[]>>>({})
   const tabKey = (tab: Tab) => `${ctx.id}:${tab}-devtools`
   const tabState = (tab: Tab): PanelState => {
@@ -189,6 +264,19 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   }
   const loaded = accessorStream(() => store.value)
   const layout = accessorStream(() => ({router: tabState('router'), query: tabState('query')}))
+
+  ctx.add(SettingsPage, {
+    id: 'tanstack',
+    title: 'TanStack',
+    icon: logo,
+    entries: DEVTOOLS.map((id) => ({id: `${id}-button`, title: SWITCH_LABELS[id], keywords: SETTINGS_KEYWORDS})),
+    render: () => {
+      const detection = follow(targets.detected)
+      return (
+        <DevtoolsSettings ui={ctx.ui} state={follow(state)} detected={() => readDetected(detection())} send={send} />
+      )
+    },
+  })
 
   ctx.add(Slot, {
     at: 'page.overlay',
@@ -215,8 +303,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
   runInOwnerScope(
     Effect.gen(function* () {
-      const state = yield* SubscriptionRef.make(FlightMachine.initial)
-      const inbox = yield* Queue.unbounded<FlightMachine.Event>()
       const flights = yield* FiberMap.make<Devtool>()
       const style = yield* Effect.acquireRelease(
         Effect.sync(() => {
@@ -296,13 +382,13 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
                 actions: [
                   {
                     label: "Show TanStack's button",
-                    run: () => void Queue.offerUnsafe(inbox, {type: 'restore', id: action.id}),
+                    run: () => send({type: 'show', id: action.id}),
                   },
                 ],
               })
             })
           case 'persist':
-            return Effect.sync(() => store.set({flown: action.flown, hidden: action.hidden}))
+            return Effect.sync(() => store.set(action.buttons))
         }
       }
 
@@ -323,16 +409,20 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
       const storedEvents = loaded.pipe(
         Stream.filter((value) => value !== undefined),
-        Stream.map((value): FlightMachine.Event => ({type: 'loaded', flown: value.flown, hidden: value.hidden})),
+        Stream.map((value): FlightMachine.Event => ({type: 'loaded', buttons: value})),
       )
       const first = yield* Stream.runHead(storedEvents)
       if (Option.isNone(first)) return
       yield* dispatch(first.value)
+      const buttons = presentButtons().pipe(
+        Stream.tap((present) =>
+          SubscriptionRef.update(targets.detected, (detection) => ({...detection, buttons: present})),
+        ),
+      )
       yield* Stream.mergeAll(
         [
           storedEvents,
-          buttonEvents(),
-          layout.pipe(Stream.map(readLayoutEvents), Stream.flattenIterable),
+          Stream.zipLatestWith(buttons, layout, readPageEvents).pipe(Stream.flattenIterable),
           Stream.fromQueue(inbox),
         ],
         {concurrency: 'unbounded'},
