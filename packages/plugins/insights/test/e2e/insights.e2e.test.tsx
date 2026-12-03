@@ -20,6 +20,8 @@ describe('the Insights tab', () => {
   test('the user reads the stored logs, filters and opens one, then reads the runs with their summary, the sessions and the jobs', async () => {
     const user = userEvent.setup()
     const started = Date.now() - 5_000
+    const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
+    const inSecond = (offset: number): string => new Date(second + offset).toISOString()
     const engine = useFakeEngine(
       createFakeEngine(
         servePluginBundle(INSIGHTS_BUILD, {
@@ -55,9 +57,11 @@ describe('the Insights tab', () => {
           service: 'conciv-engine',
           fields: {message: '{"msg":"loading plugin","id":"insights"}'},
         },
-        {level: 'info', timestamp: minutesAgo(8), service: 'widget', fields: {message: 'The cache warmed'}},
-        {level: 'info', timestamp: minutesAgo(7), service: 'widget', fields: {message: 'The cache warmed'}},
-        {level: 'info', timestamp: minutesAgo(6), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: inSecond(-5_000), service: 'widget', fields: {message: 'The cache missed'}},
+        {level: 'info', timestamp: inSecond(100), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: inSecond(200), service: 'widget', fields: {message: 'The cache missed'}},
+        {level: 'info', timestamp: inSecond(300), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: inSecond(500), service: 'widget', fields: {message: 'The cache warmed'}},
         {
           level: 'info',
           timestamp: minutesAgo(4),
@@ -93,7 +97,14 @@ describe('the Insights tab', () => {
       within(logs)
         .getAllByRole('cell', {name: /^The /})
         .map((cell) => cell.textContent),
-    ).toEqual(['The engine answered slowly', 'The upload failed', 'The composer opened', 'The cache warmed ×3'])
+    ).toEqual([
+      'The engine answered slowly',
+      'The upload failed',
+      'The composer opened',
+      'The cache warmed ×3',
+      'The cache missed',
+      'The cache missed',
+    ])
     expect(within(logs).getByRole('cell', {name: 'loading plugin'})).toBeVisible()
     const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
     expect(within(logs).queryByRole('cell', {name: 'rpc sessions.list'})).not.toBeInTheDocument()

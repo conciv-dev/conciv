@@ -90,15 +90,24 @@ function readMessage(row: LogRow): string {
 }
 
 function readRepeatKey(row: LogRow): string {
-  return JSON.stringify([row.level, row.source, readMessage(row)])
+  return JSON.stringify([Math.floor(Date.parse(row.timestamp) / 1000), row.level, row.source, readMessage(row)])
 }
 
 function collapseRepeats(rows: readonly LogRow[]): LogEntry[] {
-  return rows.reduce<LogEntry[]>((entries, row) => {
-    const last = entries.at(-1)
-    if (last === undefined || readRepeatKey(last.row) !== readRepeatKey(row)) return [...entries, {row, count: 1}]
-    return [...entries.slice(0, -1), {row: last.row, count: last.count + 1}]
-  }, [])
+  const entries: {row: LogRow; count: number}[] = []
+  const positions = new Map<string, number>()
+  for (const row of rows) {
+    const key = readRepeatKey(row)
+    const position = positions.get(key)
+    const entry = position === undefined ? undefined : entries[position]
+    if (entry === undefined) {
+      positions.set(key, entries.length)
+      entries.push({row, count: 1})
+      continue
+    }
+    entry.count += 1
+  }
+  return entries
 }
 
 function logColumns(ui: InternalUi): InternalDataTableColumn<LogEntry>[] {
