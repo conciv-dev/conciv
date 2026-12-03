@@ -17,7 +17,8 @@ The engine part. `Plugin.define({id, setup})` returns its argument typed; `setup
 a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
 `agent`, `event`, `plugin`, `location`, `options` and `servers` domains. `logs` reads the engine's log store and changes
 nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (a CEL `where`,
-groups and pages; a `where` with no SQL form is refused with `engine.LOGS_WHERE`, as the rpc refuses it), refusing input its schema refuses with `engine.BAD_REQUEST`; `tail` gives every newly
+groups and pages; a `where` with no SQL form is refused with `engine.LOGS_WHERE`, as the rpc refuses it), refusing input its schema refuses with `engine.BAD_REQUEST`; `attributes` does the same for the
+`logs.attributes` rpc (the keys to filter on, or one key's top values); `tail` gives every newly
 stored event, as `logs.tail` with no filter does; `level` gives the engine and widget levels, the current ones first.
 The engine side is the plugin host's `LogsSource` (`provideLogsSource` in
 `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`). `session.runs.list` takes and answers the

@@ -383,6 +383,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
           rpc: yield* rpcFromEffect(host.rpc, streams),
           logs: {
             query: (input) => run(host.logs.query(input)),
+            attributes: (input) => run(host.logs.attributes(input)),
             tail: streams(host.logs.tail),
             level: streams(host.logs.level),
           },
