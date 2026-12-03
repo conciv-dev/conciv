@@ -24,13 +24,21 @@ describe('the insights engine part answers from the store and keeps watched view
     const RowsPage = z.object({events: z.array(z.object({id: z.string()})), next: z.string().nullable()})
 
     const RunsPage = z.object({
-      runs: z.array(z.object({runId: z.string(), status: z.string()})),
+      runs: z.array(z.object({runId: z.string(), status: z.string(), startedAt: z.number()})),
       next: z.string().nullable(),
     })
 
-    const SessionsPage = z.object({sessions: z.array(z.object({id: z.string()})), next: z.string().nullable()})
+    const SessionsPage = z.object({
+      sessions: z.array(z.object({id: z.string(), running: z.boolean(), lastRunAt: z.number().nullable()})),
+      next: z.string().nullable(),
+    })
 
     const Watched = z.object({key: z.string(), rows: z.array(SeriesRow)})
+
+    const WatchedTotals = z.object({
+      key: z.string(),
+      rows: z.array(z.object({id: z.string(), group: z.string(), value: z.number()})),
+    })
 
     const Results = z.object({key: z.string(), upserts: z.array(SeriesRow), deletes: z.array(z.string())})
 
@@ -83,6 +91,11 @@ describe('the insights engine part answers from the store and keeps watched view
     expect(total(errors.rows, 'checkout')).toBe(3)
     expect(total(errors.rows, 'search')).toBe(1)
     expect(overview.errors.spark).toHaveLength(12)
+    const totals = WatchedTotals.parse(await engine.rpc.call('insights', 'watch', {view: {kind: 'services', scope}}))
+    expect(totals.rows).toEqual([
+      {id: 'checkout', group: 'checkout', value: total(errors.rows, 'checkout')},
+      {id: 'search', group: 'search', value: total(errors.rows, 'search')},
+    ])
     expect(errors.buckets).toHaveLength(12)
     const first = errors.buckets[0]
     expect(cost.rows.filter((row) => row.bucket === first)).toEqual([
@@ -109,7 +122,10 @@ describe('the insights engine part answers from the store and keeps watched view
     expect([...firstRun.runs, ...secondRun.runs].map((run) => run.status).toSorted()).toEqual(['completed', 'failed'])
     expect(secondRun.next).toBeNull()
     const listed = SessionsPage.parse(await engine.rpc.call('insights', 'sessions', {limit: 10}))
-    expect(listed.sessions.map((session) => session.id)).toContain(engine.session.id)
+    expect(listed.sessions.find((session) => session.id === engine.session.id)).toMatchObject({
+      running: false,
+      lastRunAt: Math.max(...[...firstRun.runs, ...secondRun.runs].map((run) => run.startedAt)),
+    })
 
     const view = {kind: 'series', scope, chart: 'errorsByService'}
     const watched = Watched.parse(await engine.rpc.call('insights', 'watch', {view}))

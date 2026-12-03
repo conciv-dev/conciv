@@ -13,17 +13,25 @@ function reportUndelivered(error: unknown) {
   return Effect.logError('[insights] an insights event was not delivered', error)
 }
 
-function readRowChange(ctx: Context, type: string, sessionId: SessionId): Effect.Effect<readonly Change[]> {
-  if (type === 'session.deleted') return Effect.succeed([['rowChanged', {table: 'sessions', delete: sessionId}]])
-  if (type.startsWith('session.execution.'))
-    return ctx.session.runs.list({sessionId, limit: 1}).pipe(
-      Effect.orDie,
-      Effect.map((page) => page.runs.slice(0, 1).map((run): Change => ['rowChanged', {table: 'runs', upsert: run}])),
-    )
+function readSessionChange(ctx: Context, sessionId: SessionId): Effect.Effect<readonly Change[]> {
   return ctx.session.get({sessionId}).pipe(
     Effect.orDie,
-    Effect.map((session): readonly Change[] => [['rowChanged', {table: 'sessions', upsert: readSessionRow(session)}]]),
+    Effect.flatMap((session) => readSessionRow(ctx, session)),
+    Effect.map((row): readonly Change[] => [['rowChanged', {table: 'sessions', upsert: row}]]),
   )
+}
+
+function readRowChange(ctx: Context, type: string, sessionId: SessionId): Effect.Effect<readonly Change[]> {
+  if (type === 'session.deleted') return Effect.succeed([['rowChanged', {table: 'sessions', delete: sessionId}]])
+  if (!type.startsWith('session.execution.')) return readSessionChange(ctx, sessionId)
+  const runChange = ctx.session.runs.list({sessionId, limit: 1}).pipe(
+    Effect.orDie,
+    Effect.map((page) => page.runs.slice(0, 1).map((run): Change => ['rowChanged', {table: 'runs', upsert: run}])),
+  )
+  return Effect.map(Effect.all([runChange, readSessionChange(ctx, sessionId)]), ([runs, sessions]) => [
+    ...runs,
+    ...sessions,
+  ])
 }
 
 export default Plugin.define({

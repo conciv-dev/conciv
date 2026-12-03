@@ -1,6 +1,64 @@
-import {LogEvent, LogsQueryInput, RunsListInput, RunsListOutput} from '@conciv/protocol'
+import type {LogEvent as ProtocolLogEvent, RunsListInput, RunsListOutput} from '@conciv/protocol'
 import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
+
+const LogEvent = z.object({
+  id: z.string(),
+  timestamp: z.string(),
+  level: z.string(),
+  service: z.string(),
+  environment: z.string(),
+  message: z.string().nullable(),
+  method: z.string().nullable(),
+  path: z.string().nullable(),
+  status: z.number().nullable(),
+  durationMs: z.number().nullable(),
+  requestId: z.string().nullable(),
+  source: z.string().nullable(),
+  sessionId: z.string().nullable(),
+  error: z.string().nullable(),
+  data: z.string().nullable(),
+  createdAt: z.string(),
+}) satisfies z.ZodType<ProtocolLogEvent>
+
+const RunStatus = z.enum(['running', 'interrupted', 'completed', 'failed', 'aborted']) satisfies z.ZodType<
+  NonNullable<RunsListInput['status']>[number]
+>
+
+const Usage = z.object({
+  modelId: z.string().optional(),
+  contextWindow: z.number().int().nonnegative().optional(),
+  inputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  cacheReadTokens: z.number().int().nonnegative().optional(),
+  cacheWriteTokens: z.number().int().nonnegative().optional(),
+  reasoningTokens: z.number().int().nonnegative().optional(),
+  contextTokens: z.number().int().nonnegative().optional(),
+  totalCostUsd: z.number().nonnegative().optional(),
+  numTurns: z.number().int().nonnegative().optional(),
+})
+
+const Run = z.object({
+  runId: z.string(),
+  sessionId: z.string(),
+  harnessId: z.string(),
+  model: z.string().nullable(),
+  status: RunStatus,
+  startedAt: z.number(),
+  finishedAt: z.number().nullable(),
+  durationMs: z.number().nullable(),
+  error: z.string().nullable(),
+  errorCode: z.string().nullable(),
+  usage: Usage.nullable(),
+}) satisfies z.ZodType<RunsListOutput['runs'][number]>
+export type Run = z.infer<typeof Run>
+
+const RunsPage = z.object({runs: z.array(Run), next: z.string().nullable()}) satisfies z.ZodType<RunsListOutput>
+
+const RunsCursor = z
+  .string()
+  .max(512)
+  .regex(/^\d+:.+$/) satisfies z.ZodType<RunsListInput['cursor']>
 
 const Range = z.enum(['15m', '1h', '24h', '7d'])
 export type Range = z.infer<typeof Range>
@@ -22,7 +80,10 @@ const TileRow = Tile.extend({id: z.enum(['cost', 'runs', 'failedRuns', 'errors']
 const SeriesRow = z.object({id: z.string(), bucket: z.number(), group: z.string(), value: z.number()})
 export type SeriesRow = z.infer<typeof SeriesRow>
 
-const ResultRow = z.union([TileRow, SeriesRow])
+const TotalRow = z.object({id: z.string(), group: z.string(), value: z.number()})
+export type TotalRow = z.infer<typeof TotalRow>
+
+const ResultRow = z.union([TileRow, SeriesRow, TotalRow])
 export type ResultRow = z.infer<typeof ResultRow>
 
 const SeriesInput = z.object({scope: Scope, chart: Chart})
@@ -30,10 +91,9 @@ const SeriesInput = z.object({scope: Scope, chart: Chart})
 const View = z.discriminatedUnion('kind', [
   z.object({kind: z.literal('overview'), scope: Scope}),
   z.object({kind: z.literal('series'), scope: Scope, chart: Chart}),
+  z.object({kind: z.literal('services'), scope: Scope}),
 ])
 export type View = z.infer<typeof View>
-
-const Run = RunsListOutput.shape.runs.element
 
 const SessionRow = z.object({
   id: z.string(),
@@ -47,6 +107,9 @@ const SessionRow = z.object({
   }),
   created: z.number(),
   updated: z.number(),
+  harnessKind: z.string().nullable(),
+  lastRunAt: z.number().nullable(),
+  running: z.boolean(),
 })
 export type SessionRow = z.infer<typeof SessionRow>
 
@@ -64,7 +127,7 @@ export const Insights = Rpc.define({
     rows: {
       input: z.object({
         scope: Scope,
-        where: LogsQueryInput.shape.where,
+        where: z.string().max(4096).optional(),
         sort: z.enum(['asc', 'desc']).default('desc'),
         limit: Limit,
         cursor: z.string().max(512).optional(),
@@ -75,11 +138,11 @@ export const Insights = Rpc.define({
     runs: {
       input: z.object({
         scope: Scope,
-        status: RunsListInput.shape.status,
+        status: z.array(RunStatus).max(5).optional(),
         limit: Limit,
-        cursor: RunsListInput.shape.cursor,
+        cursor: RunsCursor.optional(),
       }),
-      output: RunsListOutput,
+      output: RunsPage,
     },
     sessions: {
       input: z.object({limit: Limit, cursor: z.string().max(512).optional()}),
