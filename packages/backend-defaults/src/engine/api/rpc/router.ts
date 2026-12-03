@@ -48,6 +48,7 @@ import {
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace, type CallEnd} from '../call-trace.js'
+import {readHeldExit} from '../../runtime/outside-calls.js'
 import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
@@ -265,10 +266,7 @@ function hubTraced<Value, Failure, Services>(
       driving: () => deps.code.driving(scope.id),
       runtime: deps.code.runtime,
     })
-    const stop = deps.code.outsideCalls.track(scope.id, trace.callId, trace.running)
-    const stopped = Effect.callback<never>((resume, signal) =>
-      stop.signal.addEventListener('abort', () => resume(Effect.interrupt), {once: true, signal}),
-    )
+    const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
     const finish = (text: string, ended: CallEnd) =>
       Effect.promise(() => {
         void mirror.publish(trace.result(mirrored, text, ended))
@@ -276,14 +274,14 @@ function hubTraced<Value, Failure, Services>(
       })
     const ending = (exit: Exit.Exit<Value, Failure>) => {
       if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
-      if (stop.signal.aborted) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
+      if (Exit.hasInterrupts(exit)) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
       return finish(failureText(Cause.squash(exit.cause)), 'failed')
     }
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.promise(() => mirror.publish(trace.start(mirrored, name, input))).pipe(
-        Effect.andThen(restore(Effect.raceFirst(run, stopped))),
-        Effect.onExit(ending),
-        Effect.ensuring(Effect.sync(stop.release)),
+        Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
+        Effect.onExit((held) => ending(readHeldExit(held))),
+        Effect.flatMap((exit) => exit),
       ),
     )
   })

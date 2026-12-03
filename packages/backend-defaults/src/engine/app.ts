@@ -937,7 +937,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     tracer,
   }
 
-  const outsideCalls = makeOutsideCalls()
+  const outsideScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  const outsideCalls = await pluginHost
+    .runPromise(makeOutsideCalls.pipe(Scope.provide(outsideScope)))
+    .catch(startFailed([]))
   const runtime = makeCoreRuntime({
     primitives,
     plane,
@@ -1063,6 +1066,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeRpc', plugins.closeRpc),
           disposeStep('closePlugins', plugins.closePlugins),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
+          disposeStep('stopOutsideCalls', () => pluginHost.runPromise(Scope.close(outsideScope, Exit.void))),
           disposeStep('closePermissions', plugins.closePermissions),
           disposeStep('endAllRuns', () => plane.endAllRuns()),
           disposeStep('shutdownPtys', ptys.shutdown),
