@@ -24,22 +24,35 @@ conciv turns those events into fake top-level tool calls, and every workaround o
 5. The fake calls must not reach the model, so `withoutHiddenCalls` strips them again.
 6. The fakes copy the same shape (`test-utils/src/fakes/fake-execute.ts`, `fake-chat.ts`).
 
-## The design
+## What TanStack documents (source: `_ref/tanstack-ai`, main f18a309; we run `@tanstack/ai` 1.7.0, which has both APIs)
 
-A child call is data of its parent call, from the run to the screen and back from history. There is one writer per
-call: `chat()` for the parent; code mode for the children it reports under that parent.
+- **Live: code mode's events under the call.** `docs/code-mode/client-integration.md` ("Showing Code Mode in the UI"):
+  catch `code_mode:*` events with `onCustomEvent(eventType, data, {toolCallId})` and keep each one under the
+  `execute_typescript` call that sent it; the `execute_typescript` tool-call part renders them. Code mode emits them
+  from `emitCustomEvent` in `ai-code-mode/src/bindings/tool-to-binding.ts`.
+- **Stored: result metadata.** `docs/tools/tool-result-metadata.md`: a server tool calls
+  `context.setResultMetadata(...)`, typed by `resultMetadataSchema`. It is app-only data: "The model never sees it."
+  `withPersistence` stores it on the tool message, and a reload fills `part.resultMetadata` again.
+- **Not this:** subagents (`docs/chat/subagents.md`, `SubagentPart`, `parentToolCallId` on child runs) are TanStack's
+  nested construct for a child _agent run_, not for the calls a program makes.
+- Nowhere does TanStack turn a program's calls into top-level tool calls.
 
-- **Live.** The engine forwards code mode's child events as they are, as `CUSTOM` chunks carrying the parent's
-  `toolCallId`. No `TOOL_CALL_*` chunk is made for a child.
-- **Stored.** When `execute_typescript` settles, its result's metadata carries the children it ran, in the order they
-  ran: `{id, name, args, result | error, outcome?, time}`. `chat()` writes that result as it writes every result,
-  so the stored turn is `call, result(children)` and nothing else. Order is right by construction.
-- **Screen.** The chat store keeps, per parent `toolCallId`, the children seen live; when the parent's result
-  arrives, the result's list replaces them. The parent's card (`code-run-card`) renders each child through the same
+## The design (TanStack's documented pattern, nothing else)
+
+A child call is data of its parent call, from the run to the screen and back from history. `chat()` is the only
+writer of the turn's messages.
+
+- **Live.** The engine forwards code mode's events as `CUSTOM` chunks carrying the parent's `toolCallId`, as the doc
+  shows. No `TOOL_CALL_*` chunk is made for a child.
+- **Stored.** conciv's `execute_typescript` declares a `resultMetadataSchema` for its children and, when the program
+  settles, calls `context.setResultMetadata({children})`: the calls it ran, in the order they ran
+  (`{id, name, args, result | error, outcome?, time}`). `chat()` and `withPersistence` store it on the tool message.
+  The stored turn is `call, result`; order is right by construction.
+- **Screen.** The chat keeps, per `toolCallId`, the events `onCustomEvent` gives while the call runs, as the doc does;
+  once the call has `part.resultMetadata`, that list is the source. `code-run-card` renders each child through the
   tool renderer registry it renders top-level calls with, from one pure function that turns a child entry into the
-  tool-call part a renderer takes. A reload reads the same list from the stored result, so live and history render
-  from the same data.
-- **Model.** Result metadata is not sent to the model, so nothing needs stripping.
+  part a renderer takes. A reload has only `part.resultMetadata`, so live and history render the same data.
+- **Model.** Result metadata never reaches the model, so nothing needs stripping.
 
 ## What goes
 
