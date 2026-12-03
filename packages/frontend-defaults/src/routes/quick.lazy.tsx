@@ -241,7 +241,6 @@ function QuickLayer(): JSX.Element {
       role="dialog"
       aria-label="conciv quick terminal"
     >
-      <NoticeSurface />
       <EngineStaleNotice />
       <EngineUnreachableNotice />
       <QuickTerminalHeader
@@ -263,6 +262,7 @@ function QuickLayer(): JSX.Element {
         onSplit={() => addFreshPane()}
         onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
       />
+      <NoticeSurface />
       <div
         class="flex flex-1 min-h-0 overflow-x-auto"
         ref={(el) => {

@@ -45,7 +45,7 @@ import {StatusBar, type StatusBarView} from '../pane/status-bar.js'
 import {PaneAlert} from '../pane/pane-alert.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
-import {useNotices} from '../shell/notice-context.js'
+import {NoticeSurface, useNotices} from '../shell/notice-context.js'
 import {useStartSession} from '../app/start-session.js'
 import {openPipTarget} from '../shell/pip.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
@@ -425,6 +425,7 @@ function PanelSession(): JSX.Element {
         <SettingsLink sessionId={params().sessionId} />
         <CloseChatButton />
       </header>
+      <NoticeSurface />
       <Show when={mounted.view()}>
         {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
       </Show>
