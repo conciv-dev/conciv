@@ -1938,7 +1938,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           } else if (
             (listItemsNow.length || data || opens) &&
             closed &&
-            action !== 'setInputValue' &&
+            action !== 'setQuery' &&
             (entry.secret || !holds(args[0]))
           ) {
             throw wrongGuess(

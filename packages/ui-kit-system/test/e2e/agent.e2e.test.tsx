@@ -11,6 +11,7 @@ import {
   CheckboxGroup,
   CheckboxPrimitive,
   Collapsible,
+  Combobox,
   createListCollection,
   Editable,
   EnvironmentProvider,
@@ -34,6 +35,7 @@ import {
   Probe,
   Region,
   region,
+  regions,
   volume,
   type ChangeDetails,
   type SelectApi,
@@ -390,6 +392,34 @@ describe('an agent edits tags', () => {
     expect(clearing.ok).toBe(true)
     await expect.element(page.getByText('solid')).not.toBeInTheDocument()
     tagged.unmount()
+  })
+})
+
+describe('an agent searches a combobox', () => {
+  test('the agent types a query that names no item into a closed combobox', async () => {
+    const searched = mountWithAgent(() => (
+      <Combobox.Root collection={regions}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Control>
+          <Combobox.Input />
+        </Combobox.Control>
+        <Combobox.Positioner>
+          <Combobox.Content>
+            <For each={regions.items}>
+              {(item) => (
+                <Combobox.Item item={item}>
+                  <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                </Combobox.Item>
+              )}
+            </For>
+          </Combobox.Content>
+        </Combobox.Positioner>
+      </Combobox.Root>
+    ))
+    const typed = await searched.agent.act({steps: [{ref: 'Country', action: 'setQuery', args: ['Unw']}]})
+    expect(typed.ok).toBe(true)
+    await expect.element(page.getByRole('combobox', {name: 'Country'})).toHaveValue('Unw')
+    searched.unmount()
   })
 })
 
