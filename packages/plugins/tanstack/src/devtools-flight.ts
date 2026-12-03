@@ -1,17 +1,15 @@
 import {Effect, FiberMap, Option, Queue, Ref, Stream, SubscriptionRef} from 'effect'
-import {z} from 'zod'
 import type {Context, IconName, PanelState} from '@conciv/frontend-plugin-api'
 import * as FlightMachine from './devtools-flight-machine.js'
 import {presentButtons, readButtonRect, TABS, type FlightTargets, type Tab} from './devtools-detection.js'
 import {addFliers} from './devtools-flight-animation.js'
 import {mountHideStyle} from './devtools-hide.js'
+import {makeSavedButtons} from './devtools-saved.js'
 import {addDevtoolsSettings} from './devtools-settings.js'
 import {showMovedToast} from './devtools-toast.js'
 import {accessorStream, runInOwnerScope} from './solid-runtime.js'
 
 type Devtool = FlightMachine.Devtool
-
-const Stored = z.record(z.enum(FlightMachine.DEVTOOLS), z.enum(FlightMachine.SAVED))
 
 function isShown(state: PanelState): boolean {
   return state === 'open' || state === 'visible'
@@ -29,11 +27,6 @@ function readPageEvents(
 }
 
 export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): void {
-  const store = ctx.storage.store('devtools-flight', {
-    schema: Stored,
-    initial: FlightMachine.unseen,
-    scope: 'project',
-  })
   const state = Effect.runSync(SubscriptionRef.make(FlightMachine.initial))
   const inbox = Effect.runSync(Queue.unbounded<FlightMachine.Event>())
   const send = (event: FlightMachine.Event) => void Queue.offerUnsafe(inbox, event)
@@ -46,7 +39,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     const listed = TABS[id].filter((tab) => isShown(tabState(tab)))
     return listed.length > 0 ? listed : TABS[id]
   }
-  const loaded = accessorStream(() => store.value)
   const layout = accessorStream(() => ({router: tabState('router'), query: tabState('query')}))
 
   addDevtoolsSettings(ctx, logo, targets, state, send)
@@ -56,6 +48,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     Effect.gen(function* () {
       const flights = yield* FiberMap.make<Devtool>()
       const applyHideRule = yield* mountHideStyle()
+      const store = yield* makeSavedButtons(ctx.client)
 
       const perform = (action: FlightMachine.Action, next: FlightMachine.State) => {
         switch (action.type) {
@@ -81,7 +74,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
               showMovedToast(ctx, logo, action.id, listedTabs(action.id), () => send({type: 'show', id: action.id})),
             )
           case 'persist':
-            return Effect.sync(() => store.set(action.buttons))
+            return store.save(action.buttons)
         }
       }
 
@@ -100,8 +93,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
           ),
         )
 
-      const storedEvents = loaded.pipe(
-        Stream.filter((value) => value !== undefined),
+      const storedEvents = store.saved.pipe(
         Stream.map((value): FlightMachine.Event => ({type: 'loaded', buttons: value})),
       )
       const first = yield* Stream.runHead(storedEvents)

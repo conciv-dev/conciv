@@ -8,6 +8,7 @@ import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/f
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
+import {devtoolsHandlers} from '../utils/devtools-buttons.js'
 import {startPlainPlantShop, startPlantShop} from '../utils/plant-shop.js'
 
 describe('the TanStack cards', () => {
@@ -19,7 +20,10 @@ describe('the TanStack cards', () => {
       status: 'completed',
       output: JSON.stringify(output),
     })
-    await createExtensionTester({plugins: [{id: '@conciv/plugin-tanstack', plugin: tanstack}]}).renderToolCards(
+    await createExtensionTester({
+      engine: useFakeEngine(createFakeEngine({plugins: {'experimental.tanstack': devtoolsHandlers()}})),
+      plugins: [{id: '@conciv/plugin-tanstack', plugin: tanstack}],
+    }).renderToolCards(
       card('tanstack_route_manifest', [
         {path: '/', kind: 'layout', dynamic: false, file: '/workspace/src/routes/__root'},
         {path: '/plants/$plantId', kind: 'page', dynamic: true, file: '/workspace/src/routes/plants.$plantId.tsx'},
@@ -67,9 +71,7 @@ describe("the app's own TanStack devtools in the pane", () => {
     const requests = async () =>
       z.object({requests: z.number()}).parse(await (await fetch('/__conciv-tanstack-devtools-requests')).json())
         .requests
-    const engine = useFakeEngine(
-      createFakeEngine({plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true})}}}),
-    )
+    const engine = useFakeEngine(createFakeEngine({plugins: {'experimental.tanstack': devtoolsHandlers()}}))
     await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
 
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
@@ -107,17 +109,13 @@ describe("the app's own floating TanStack devtools", () => {
 
   function devtoolsEngine() {
     return useFakeEngine(
-      createFakeEngine(
-        servePluginBundle(TANSTACK_BUILD, {
-          plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true})}},
-        }),
-      ),
+      createFakeEngine(servePluginBundle(TANSTACK_BUILD, {plugins: {'experimental.tanstack': devtoolsHandlers()}})),
     )
   }
 
   const FLIGHT_PLUGINS = [pageTestPlugin]
 
-  test("with the widget minimized the Router button stays, it flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, TanStack's settings page shows and hides each button, and a new shell keeps those choices and flies neither again", async () => {
+  test("with the widget minimized the Router button stays, it flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, TanStack's settings page shows and hides each button, and a new shell with an empty localStorage keeps those choices from the engine and flies neither again", async () => {
     const user = userEvent.setup()
     const {createElement} = await import('react')
     const {TanStackRouterDevtoolsInProd} = await import('@tanstack/react-router-devtools')
@@ -164,6 +162,7 @@ describe("the app's own floating TanStack devtools", () => {
     expect(routerSwitch).not.toBeChecked()
 
     cleanup()
+    localStorage.clear()
     await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/panel/latest?open=true']})
     await expect
       .element(screen.getByRole('button', {name: 'Open TanStack Router Devtools', hidden: true}))

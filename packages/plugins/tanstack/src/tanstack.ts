@@ -1,6 +1,7 @@
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Stream} from 'effect'
 import {z} from 'zod'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {makeDevtoolsButtons} from './devtools-buttons.js'
 import {devtoolsHooks} from './devtools.js'
 import {diagnosticsLayer} from './diagnostics.js'
 import {causeFrom, tanstackErrors} from './errors/errors.js'
@@ -28,7 +29,8 @@ export default Plugin.define({
       const options = yield* readOptions(ctx.options)
       const rings = yield* Layer.build(Layer.mergeAll(diagnosticsLayer, serverFnTraceLayer))
       const tanstack = yield* capabilities(ctx, ctx.location.directory, options).pipe(Effect.provide(rings))
-      yield* ctx.rpc
+      const buttons = yield* makeDevtoolsButtons(ctx.storage, ctx.location.directory)
+      const registration = yield* ctx.rpc
         .register(Definition, {
           buildErrors: (_input, call) =>
             tanstack
@@ -40,6 +42,8 @@ export default Plugin.define({
               .pipe(Effect.mapError((failure) => call.error('MANIFEST_UNREADABLE', failure.message, {}))),
           serverFnTrace: ({count}) => tanstack.serverFnTrace(count),
           devtools: () => tanstack.devtools(),
+          devtoolsButtons: () => buttons.read,
+          setDevtoolsButtons: (input) => buttons.write(input),
         })
         .pipe(
           Effect.mapError((cause) =>
@@ -49,6 +53,16 @@ export default Plugin.define({
             }),
           ),
         )
+      yield* Stream.fromQueue(buttons.changes).pipe(
+        Stream.runForEach((change) =>
+          registration.events
+            .emit('devtoolsButtons', change)
+            .pipe(
+              Effect.catchCause((cause) => Effect.logError('tanstack: a devtools buttons change was not sent', cause)),
+            ),
+        ),
+        Effect.forkScoped({startImmediately: true}),
+      )
       yield* register(ctx, tanstack)
       yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
     }),

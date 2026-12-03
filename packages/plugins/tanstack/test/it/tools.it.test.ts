@@ -9,7 +9,7 @@ import {listerPlugin} from '@internal/engine-kit'
 import pluginUnoConfig from '../../uno.config.js'
 
 describe('the agent reads the TanStack dev server', () => {
-  test('the route manifest is unreadable until routeTree.gen exists, build errors and the devtools need the dev server, and the server function trace starts empty, through the tools and the rpc', async ({
+  test('the route manifest is unreadable until routeTree.gen exists, build errors and the devtools need the dev server, the server function trace starts empty, through the tools and the rpc, and the devtools button choices are kept for the project across a restart', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: [['@conciv/plugin-tanstack', {bundlerWaitMs: 1}]]})
@@ -67,6 +67,27 @@ describe('the agent reads the TanStack dev server', () => {
       traces: [],
       functions: [],
     })
+
+    expect(await engine.rpc.call('experimental.tanstack', 'devtoolsButtons')).toEqual({
+      buttons: {router: 'untouched', query: 'untouched', unified: 'untouched'},
+      revision: 0,
+    })
+    const writer = crypto.randomUUID()
+    const chosen = {router: 'hidden', query: 'visible', unified: 'untouched'}
+    const changed = await engine.event('rpc.experimental.tanstack.devtoolsButtons', {data: {revision: 1}})
+    expect(
+      await engine.rpc.call('experimental.tanstack', 'setDevtoolsButtons', {buttons: chosen, writer, write: 1}),
+    ).toEqual({buttons: chosen, revision: 1})
+    expect((await changed.arrived).data).toEqual({buttons: chosen, revision: 1, writer, write: 1})
+    expect(
+      await engine.rpc.failure('experimental.tanstack', 'setDevtoolsButtons', {
+        buttons: {...chosen, router: 'gone'},
+        writer,
+        write: 2,
+      }),
+    ).toMatchObject({type: 'rpc.invalid_input'})
+    await engine.restart()
+    expect(await engine.rpc.call('experimental.tanstack', 'devtoolsButtons')).toEqual({buttons: chosen, revision: 1})
   })
 })
 
