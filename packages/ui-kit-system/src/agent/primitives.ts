@@ -9,7 +9,12 @@ type ActionRow = {
   readonly run?: (call: Method, args: unknown[], api: Api) => unknown
 }
 
-type HeldKey = {readonly key: string; readonly change: `on${string}`; readonly commit?: `on${string}`}
+type HeldKey = {
+  readonly key: string
+  readonly as?: string
+  readonly change: `on${string}`
+  readonly commit?: `on${string}`
+}
 
 type Primitive = {
   readonly name?: string
@@ -79,7 +84,7 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   },
   splitter: {
     name: 'resizable',
-    held: [{key: 'size', change: 'onResize', commit: 'onResizeEnd'}],
+    held: [{key: 'size', as: 'layout', change: 'onResize', commit: 'onResizeEnd'}],
     actions: [
       {action: 'setLayout', method: 'setSizes'},
       {action: 'collapse', method: 'collapsePanel', args: byPanelId, run: movesPanel(true)},

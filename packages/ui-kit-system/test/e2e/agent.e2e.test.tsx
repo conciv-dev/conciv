@@ -656,6 +656,9 @@ describe('an agent opens overlays and resizes panels', () => {
     const typedLayout = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: ['60,40']}]})
     expect(typedLayout.ok).toBe(true)
     expect(split.heard.at(-1)).toEqual(expect.objectContaining({value: [60, 40], source: 'agent'}))
+    const panes = split.agent.snapshot()[0]
+    expect(panes).toEqual(expect.objectContaining({layout: [60, 40]}))
+    expect(panes).not.toHaveProperty('size')
     const fixed = await split.agent.act({steps: [{ref: 'c1', action: 'collapse', args: ['files']}]})
     expect(fixed.error).toEqual({
       step: 0,
@@ -669,9 +672,9 @@ describe('an agent opens overlays and resizes panels', () => {
     await userEvent.click(page.getByRole('separator', {name: 'Resize files'}))
     await userEvent.keyboard('{ArrowRight}')
     expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual([
-      'size agent',
-      'size agent',
-      'size keyboard',
+      'layout agent',
+      'layout agent',
+      'layout keyboard',
     ])
     split.unmount()
   })

@@ -333,6 +333,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
   const heldKeys = readPrimitiveHeld(name)
+  const exposed = (key: string) => heldKeys.find((each) => each.key === key)?.as ?? key
+  const internal = (key: string) => heldKeys.find((each) => each.as === key)?.key ?? key
   const callbackName = (key: string): CallbackName =>
     heldKeys.find((each) => each.key === key)?.change ?? changeName(key)
   const keys = [...defaultControlled, ...heldKeys.map((each) => each.key)].flatMap((key) =>
@@ -367,7 +369,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
   const readShown = (source: object, key: string, raw: unknown) =>
-    new Map(Object.entries({[key]: raw, ...stateReaders[name]?.(source)})).get(key)
+    new Map(Object.entries({[exposed(key)]: raw, ...stateReaders[name]?.(source)})).get(exposed(key))
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
     'dir',
@@ -401,7 +403,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     if (effect.type === 'report') {
       context?.registry.report({
         id,
-        key: effect.key,
+        key: exposed(effect.key),
         value: effect.value,
         previous: effect.previous,
         details: effect.details,
@@ -413,7 +415,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       return
     }
     if (effect.type === 'cancel') {
-      context?.registry.cancel({id, key: effect.key, source: effect.details.source})
+      context?.registry.cancel({id, key: exposed(effect.key), source: effect.details.source})
       return
     }
     if (effect.type === 'callApp') {
@@ -502,7 +504,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       if (stamp) {
         zagCommitted.keys.add(key)
       }
-      context?.registry.settle({id, key, value: readShown(zagDetails, key, zagDetails[key]), details})
+      context?.registry.settle({id, key: exposed(key), value: readShown(zagDetails, key, zagDetails[key]), details})
     }
   }
 
@@ -653,7 +655,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         }
       }
       for (const key of keys) {
-        state[key] = values.get(key)
+        state[exposed(key)] = values.get(key)
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
@@ -681,7 +683,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   }
 
   if (commitName !== undefined) {
-    instance.commit = ({key, value, details}) => {
+    instance.commit = ({key: exposedKey, value, details}) => {
+      const key = internal(exposedKey)
       if (zagCommitted.keys.delete(key) || life.destroying) {
         return
       }
@@ -700,8 +703,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         definition: {
           ...agentKey,
           actions: readPrimitiveActions(name, agentKey?.actions),
-          controlled: keys,
-          commits,
+          controlled: keys.map(exposed),
+          commits: commits.map(exposed),
           owner: context.owner,
         },
       }),
