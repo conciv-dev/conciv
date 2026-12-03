@@ -4,7 +4,7 @@ import {useConnectionGeneration} from '../app/context.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {CHAT_VIEW_ID} from '@internal/frontend-app-api/lib/view-tab-ids'
 
-export const Route = createLazyFileRoute('/panel/$sessionId/_chat')({component: ChatPaneRoute})
+export const Route = createLazyFileRoute('/panel/$sessionId/_rail/_chat')({component: ChatPaneRoute})
 
 function ChatPaneRoute(): JSX.Element {
   const params = Route.useParams()

@@ -96,21 +96,22 @@ describe('the launcher corner sets where the panel grows', () => {
   })
 })
 
-describe('Escape keeps its place', () => {
-  test('Escape on settings goes back to the chat with focus on Settings', async () => {
+describe('settings inside the session', () => {
+  test('settings keep the session tabs with none selected, and Tab reaches them', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
-
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await mountShell({engine: boardEngine()})
+    await user.click(await screen.findByRole('tab', {name: 'Board'}))
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
+    const views = screen.getByRole('tablist', {name: 'Session views'})
+    expect(views).toBeVisible()
+    expect(within(views).queryByRole('tab', {selected: true})).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: 'Session options'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
-    expect(general).toHaveFocus()
-    await user.keyboard('{Escape}')
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    const settings = screen.getByRole('link', {name: 'Settings'})
-    await expect.element(settings).toHaveFocus()
-    expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
+    await user.keyboard('{Tab>6/}')
+    expect(within(views).getByRole('tab', {name: 'Chat'})).toHaveFocus()
   })
 })
 

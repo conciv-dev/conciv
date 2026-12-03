@@ -18,7 +18,7 @@ type StatusBarProps = {
   elapsedLabel: string
   diff: {files: number; adds: number; dels: number}
   views: readonly StatusBarView[]
-  activeView: string
+  activeView: string | null
   onSelectView: (id: string) => void
 }
 
@@ -101,6 +101,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
                 <Tabs.Trigger
                   class={VIEW_BTN}
                   value={view().id}
+                  tabIndex={props.activeView === null && index() === 0 ? 0 : undefined}
                   aria-label={content ? (view().missing ? view().label : undefined) : view().label}
                 >
                   <span class={VIEW_LINE}>
@@ -118,7 +119,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
               )
             }}
           </Key>
-          <Tabs.Indicator class={VIEW_INDICATOR} />
+          <Tabs.Indicator class={VIEW_INDICATOR} hidden={props.activeView === null} />
         </Tabs.List>
       </Tabs.Root>
     </div>
