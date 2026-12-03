@@ -8,7 +8,7 @@ import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/f
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
-import {startPlantShop} from '../utils/plant-shop.js'
+import {startPlainPlantShop, startPlantShop} from '../utils/plant-shop.js'
 
 describe('the TanStack cards', () => {
   test('the route manifest card opens by default, counts and lists the routes, and the server-function card opens by default and says there are no calls yet', async () => {
@@ -154,33 +154,45 @@ describe("the app's own floating TanStack devtools", () => {
     expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
   })
 
-  test('the unified TanStack Devtools button flies into both tabs with one toast naming them, and the toast brings it back', async () => {
-    const user = userEvent.setup()
-    const {createElement} = await import('react')
-    const {TanStackDevtools} = await import('@tanstack/react-devtools')
-    const {TanStackRouterDevtoolsPanelInProd} = await import('@tanstack/react-router-devtools')
-    const {ReactQueryDevtoolsPanel} = await import('@tanstack/react-query-devtools/production')
-    const engine = devtoolsEngine()
-    await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/']})
-    const shop = await startPlantShop()
-    shop.render((router) =>
-      createElement(TanStackDevtools, {
-        plugins: [
-          {name: 'TanStack Query', render: createElement(ReactQueryDevtoolsPanel)},
-          {name: 'TanStack Router', render: createElement(TanStackRouterDevtoolsPanelInProd, {router})},
-        ],
-      }),
-    )
-    const unifiedButton = await screen.findByRole('button', {name: 'Open TanStack Devtools'})
-    expect(unifiedButton).toBeVisible()
+  test.for([
+    {host: 'a TanStack Router app with Router and Query panels', router: true, tabs: 'Router and Query tabs'},
+    {host: 'a plain React app with only a Query panel', router: false, tabs: 'Query tab'},
+  ])(
+    'on $host, the unified TanStack Devtools button flies into the listed tabs with one toast naming them, and the toast brings it back',
+    async ({router, tabs}) => {
+      const user = userEvent.setup()
+      const {createElement} = await import('react')
+      const {TanStackDevtools} = await import('@tanstack/react-devtools')
+      const {TanStackRouterDevtoolsPanelInProd} = await import('@tanstack/react-router-devtools')
+      const {ReactQueryDevtoolsPanel} = await import('@tanstack/react-query-devtools/production')
+      const engine = devtoolsEngine()
+      await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/']})
+      const queryPanel = {name: 'TanStack Query', render: createElement(ReactQueryDevtoolsPanel)}
+      if (router) {
+        const shop = await startPlantShop()
+        shop.render((appRouter) =>
+          createElement(TanStackDevtools, {
+            plugins: [
+              queryPanel,
+              {name: 'TanStack Router', render: createElement(TanStackRouterDevtoolsPanelInProd, {router: appRouter})},
+            ],
+          }),
+        )
+      } else {
+        const shop = await startPlainPlantShop()
+        shop.render(createElement(TanStackDevtools, {plugins: [queryPanel]}))
+      }
+      const unifiedButton = await screen.findByRole('button', {name: 'Open TanStack Devtools'})
+      expect(unifiedButton).toBeVisible()
 
-    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
-    const toast = await screen.findByRole('status', {name: 'TanStack Devtools moved into conciv'})
-    expect(within(toast).getByText(/Router and Query tabs/)).toBeVisible()
-    expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
-    expect(unifiedButton).not.toBeVisible()
+      await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+      const toast = await screen.findByRole('status', {name: 'TanStack Devtools moved into conciv'})
+      expect(within(toast).getByText(new RegExp(`conciv's ${tabs}\\.`))).toBeVisible()
+      expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
+      expect(unifiedButton).not.toBeVisible()
 
-    await user.click(within(toast).getByRole('button', {name: "Show TanStack's button"}))
-    await expect.element(unifiedButton).toBeVisible()
-  })
+      await user.click(within(toast).getByRole('button', {name: "Show TanStack's button"}))
+      await expect.element(unifiedButton).toBeVisible()
+    },
+  )
 })

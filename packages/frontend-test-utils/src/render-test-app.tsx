@@ -108,7 +108,9 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   container.style.zIndex = String(WIDGET_LAYER)
   document.body.append(container)
   onTestFinished(() => container.remove())
+  const hostRouter = window.__TSR_ROUTER__
   render(() => <ConcivApp platform={platform} />, {container})
+  window.__TSR_ROUTER__ = hostRouter
   await interactive.promise
 }
 

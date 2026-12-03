@@ -40,13 +40,13 @@ const TABS: Record<Devtool, readonly Tab[]> = {router: ['router'], query: ['quer
 
 const TAB_TITLES: Record<Tab, string> = {router: 'Router', query: 'Query'}
 
-const READY_TAB: Record<Devtool, Tab> = {router: 'router', query: 'query', unified: 'router'}
-
 const Stored = z.object({flown: z.array(z.enum(DEVTOOLS)), hidden: z.array(z.enum(DEVTOOLS))})
 
 const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(tanstackLogo)}`
 
 const DURATION = 1100
+
+const WAIT_LIMIT = DURATION
 
 const ARC = 0.35
 
@@ -132,7 +132,7 @@ function buttonEvents(): Stream.Stream<FlightMachine.Event> {
 }
 
 function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly FlightMachine.Event[] {
-  const ready = DEVTOOLS.filter((id) => tabs[READY_TAB[id]] !== 'closed')
+  const ready = DEVTOOLS.filter((id) => TABS[id].some((tab) => tabs[tab] !== 'closed'))
   if (ready.length === 0) return [{type: 'closed'}]
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return ready.map((id) => ({type: 'ready', id, reduced}))
@@ -140,7 +140,10 @@ function readLayoutEvents(tabs: Readonly<Record<Tab, PanelState>>): readonly Fli
 
 function hideRule(state: FlightMachine.State): string {
   const hidden = DEVTOOLS.filter((id) => FlightMachine.isHiding(state.phases[id]))
-  return hidden.length === 0 ? '' : `${hidden.flatMap((id) => HIDE[id]).join(',')}{display:none !important}`
+  return hidden
+    .flatMap((id) => HIDE[id])
+    .map((selector) => `${selector}{display:none !important}`)
+    .join('')
 }
 
 function readRootAnimations(target: HTMLElement): readonly Animation[] {
@@ -160,11 +163,11 @@ function settle(target: HTMLElement): Effect.Effect<void> {
         .filter((animation) => movesTarget(animation, target))
         .map((animation) => animation.finished),
     ),
-  ).pipe(Effect.timeoutOption(DURATION), Effect.asVoid)
+  ).pipe(Effect.timeoutOption(WAIT_LIMIT), Effect.asVoid)
 }
 
-function toastDescription(id: Devtool): string {
-  const tabs = TABS[id].map((tab) => TAB_TITLES[tab])
+function toastDescription(id: Devtool, listed: readonly Tab[]): string {
+  const tabs = listed.map((tab) => TAB_TITLES[tab])
   return `TanStack's floating ${NAMES[id]} button is hidden on the page. Open it from conciv's ${tabs.join(' and ')} ${tabs.length > 1 ? 'tabs' : 'tab'}.`
 }
 
@@ -179,6 +182,10 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   const tabState = (tab: Tab): PanelState => {
     const session = ctx.sessions.attached()
     return session === undefined ? 'closed' : ctx.layout.state(tabKey(tab), session)
+  }
+  const listedTabs = (id: Devtool): readonly Tab[] => {
+    const listed = TABS[id].filter((tab) => tabState(tab) !== 'closed')
+    return listed.length > 0 ? listed : TABS[id]
   }
   const loaded = accessorStream(() => store.value)
   const layout = accessorStream(() => ({router: tabState('router'), query: tabState('query')}))
@@ -223,7 +230,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
       const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
         Effect.gen(function* () {
-          const mounted = yield* Deferred.await(flier).pipe(Effect.timeoutOption(DURATION))
+          const mounted = yield* Deferred.await(flier).pipe(Effect.timeoutOption(WAIT_LIMIT))
           if (Option.isNone(mounted)) return
           const element = mounted.value
           const target = targets.get(tab)
@@ -246,7 +253,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
       const fly = (id: Devtool, from: DOMRect | undefined) =>
         Effect.gen(function* () {
-          const landing = TABS[id].map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
+          const landing = listedTabs(id).map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
           yield* Effect.acquireRelease(
             Effect.sync(() =>
               setFliers(
@@ -284,7 +291,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
             return Effect.sync(() => {
               ctx.toast.show({
                 title: `TanStack ${NAMES[action.id]} moved into conciv`,
-                description: toastDescription(action.id),
+                description: toastDescription(action.id, listedTabs(action.id)),
                 icon: logo,
                 actions: [
                   {
