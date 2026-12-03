@@ -49,6 +49,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@solid-primitives/resize-observer": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:"
   },

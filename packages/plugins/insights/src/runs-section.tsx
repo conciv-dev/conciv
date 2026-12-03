@@ -2,7 +2,8 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
@@ -27,11 +28,11 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
-const RUN_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {
-  error: 'md',
-  duration: 'xl',
-  harness: '2xl',
-  tokens: '3xl',
+const RUN_SHOWN_FROM: ShownFrom = {
+  error: CONTAINER.md,
+  duration: CONTAINER.xl,
+  harness: CONTAINER['2xl'],
+  tokens: CONTAINER['3xl'],
 }
 
 function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
@@ -158,13 +159,14 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           return (
             <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
               <RunsSummary runs={runs()} />
-              <props.ui.DataTable
+              <FittedTable
+                ui={props.ui}
+                shownFrom={RUN_SHOWN_FROM}
                 label="Runs"
                 dense
                 rows={runs()}
                 columns={columns()}
                 getRowId={(run) => run.runId}
-                columnShownFrom={(columnId) => RUN_SHOWN_FROM[columnId]}
                 more={pages.hasNextPage}
                 onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
               />

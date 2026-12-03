@@ -1,13 +1,14 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
 import {formatCost, formatTokens} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 
 type SessionPage = Awaited<ReturnType<ConcivClient['sessions']['list']>>
 type SessionRow = SessionPage['sessions'][number]
 
-const SESSION_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {harness: 'md', tokens: 'xl'}
+const SESSION_SHOWN_FROM: ShownFrom = {harness: CONTAINER.md, tokens: CONTAINER.xl}
 
 function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
   return [
@@ -71,13 +72,14 @@ export function SessionsSection(props: SectionProps): JSX.Element {
           const sessions = createMemo(() => data().pages.flatMap((page) => page.sessions))
           return (
             <Show when={sessions().length > 0} fallback={<Empty>No sessions yet.</Empty>}>
-              <props.ui.DataTable
+              <FittedTable
+                ui={props.ui}
+                shownFrom={SESSION_SHOWN_FROM}
                 label="Sessions"
                 dense
                 rows={sessions()}
                 columns={columns()}
                 getRowId={(session) => session.id}
-                columnShownFrom={(columnId) => SESSION_SHOWN_FROM[columnId]}
                 more={pages.hasNextPage}
                 onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
               />

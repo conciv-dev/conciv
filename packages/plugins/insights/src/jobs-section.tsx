@@ -1,6 +1,7 @@
 import {createMemo, Show, type JSX} from 'solid-js'
 import {useQuery, type ConcivClient} from '@conciv/client'
-import type {InternalDataTableWidth, InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
+import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
 import {formatDuration} from './format.js'
 import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 
@@ -27,7 +28,7 @@ function jobDuration(job: JobRow): number | undefined {
   return job.time.completed === undefined ? undefined : job.time.completed - job.time.started
 }
 
-const JOB_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {command: 'md', kind: 'xl', duration: '2xl'}
+const JOB_SHOWN_FROM: ShownFrom = {command: CONTAINER.md, kind: CONTAINER.xl, duration: CONTAINER['2xl']}
 
 function jobColumns(ui: InternalUi): InternalDataTableColumn<JobRow>[] {
   return [
@@ -80,13 +81,14 @@ export function JobsSection(props: SectionProps & {sessionId: string}): JSX.Elem
           const rows = createMemo(() => data().data.toSorted((left, right) => right.time.started - left.time.started))
           return (
             <Show when={rows().length > 0} fallback={<Empty>This session has run no jobs.</Empty>}>
-              <props.ui.DataTable
+              <FittedTable
+                ui={props.ui}
+                shownFrom={JOB_SHOWN_FROM}
                 label="Jobs"
                 dense
                 rows={rows()}
                 columns={columns()}
                 getRowId={(job) => job.id}
-                columnShownFrom={(columnId) => JOB_SHOWN_FROM[columnId]}
               />
             </Show>
           )
