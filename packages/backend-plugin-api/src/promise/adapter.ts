@@ -381,6 +381,11 @@ export function fromPromise(plugin: Plugin.Plugin) {
             list: adaptMethod(PluginListSchemas, host.plugin.list),
           },
           rpc: yield* rpcFromEffect(host.rpc, streams),
+          logs: {
+            query: (input) => run(host.logs.query(input)),
+            tail: streams(host.logs.tail),
+            level: streams(host.logs.level),
+          },
           skill: {
             list: adaptMethod(SkillListSchemas, host.skill.list),
             transform: transform(host.skill),

@@ -14,8 +14,13 @@ conciv widget, written against `@conciv/frontend-plugin-api`). This package hold
 ### `@conciv/backend-plugin-api` (`promise/promise.ts`)
 
 The engine part. `Plugin.define({id, setup})` returns its argument typed; `setup(ctx)` may be async and may return
-a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `permission`, `model`,
-`agent`, `event`, `plugin`, `location`, `options` and `servers` domains. The entry also exports
+a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
+`agent`, `event`, `plugin`, `location`, `options` and `servers` domains. `logs` reads the engine's log store and changes
+nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (no events
+when both levels are `off`), refusing input its schema refuses with `engine.BAD_REQUEST`; `tail` gives every newly
+stored event, as `logs.tail` with no filter does; `level` gives the engine and widget levels, the current ones first.
+The engine side is the plugin host's `LogsSource` (`provideLogsSource` in
+`packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`). The entry also exports
 the `Agent`, `Tool`, `Skill`, `Model`, `Location` and `Rpc` namespaces and, by name, every exported type of the
 engine-side files: the domain, editor, hook and handler types (`ToolContext`, `SessionIdle`, `RpcHandlers` ...), the
 request and response types the domains use (`SessionInfo`, `GenerateTextInput` ...), and what an engine host builds a plugin's context from (`Registration`, `Transform`, `Hooks`, `Rule`, `Ruleset`). Tool and
@@ -95,7 +100,7 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 
 ### Effect entry (`effect/`, `promise/adapter.ts`)
 
-- `effect/` holds `agent`, `event`, `model`, `permission`, `plugin`, `registration`, `rpc`, `session`, `skill`, `storage`, `tool` and the entry `effect`. Not declared: `aisdk`, `artifact`, `command`, `integration`, `mcp`, `provider`, `reference`, `shell`, `vcs`, `websearch`, `worktree` (domains conciv does not declare).
+- `effect/` holds `agent`, `event`, `logs`, `model`, `permission`, `plugin`, `registration`, `rpc`, `session`, `skill`, `storage`, `tool` and the entry `effect`. Not declared: `aisdk`, `artifact`, `command`, `integration`, `mcp`, `provider`, `reference`, `shell`, `vcs`, `websearch`, `worktree` (domains conciv does not declare).
 - Each domain declares inline the members conciv implements, or takes them from `@conciv/client` (`EffectRpcApi`, `EffectRpcClient`, `src/plugin/effect-rpc.ts`). So `agent` has no `reload`; `model` is `list` and `default` only (no `ModelEditor`, `transform`, `reload`); `skill` inlines `list`; `permission` inlines `list`, `get`, `reply`; `event` builds its output from the server events plus an `rpc.*` event.
 - `plugin.ts` `Context` has only the declared domains (no `aisdk`, `command`, `credential`, `integration`, `mcp`, `generate`, `provider`, `reference`, `shell`, `vcs`, `websearch`, `worktree`, `experimental.terminal`, `experimental.artifact`) and adds conciv's `servers` with its Promise types. `session.ts` keeps the `prompt`, `context`, `compaction` and `experimental.idle` hooks and types its domain from the Promise client types. `storage.ts` adds `directory`. `effect.ts` re-exports the schema namespaces conciv has: `Agent`, `Location`, `Model`, `Provider`, `Rpc`, `Skill`.
 - `promise/adapter.ts` encodes events as one union of the server events and a generic `rpc.*` event, with conciv's rpc event fields (`created`; `location` an optional `Location.Ref`), while the Effect `EventDomain` in `effect/event.ts` types an rpc event's `location` as `Location.PublicRef`, so for rpc events the type and the wire differ.
