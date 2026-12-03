@@ -437,6 +437,9 @@ maintainer's yes.
 
 ## Plugin landmines
 
+- Nothing is added to the ui-kit packages (`ui-kit-*`) or to the internal plugin ui (`OpaqueUi.toInternal`,
+  `@internal/frontend-app-api`) without the maintainer's specific request. A plugin that misses a part builds it in
+  its own package.
 - Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`.
 - Whiteboard (TanStack DB collections): never write to the db inside a collection subscription,
   effect, or render body: it triggers a re-render storm. Writes go in event handlers only.
