@@ -276,15 +276,16 @@ export interface Layout {
    */
   close(key: string, session: SessionRef): void
   /**
-   * Closes a visible tab, else opens it.
+   * Closes the tab when it is the session's active tab, else opens it. Reads the session's active tab whether or not the
+   * widget is open, so it closes the active tab of a closed widget rather than opening it.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - The session whose strip changes.
    */
   toggle(key: string, session: SessionRef): void
   /**
-   * Hides the pane that shows a visible tab without closing the tab. Does nothing unless `state` is "visible". Opening
-   * the tab again shows its pane.
+   * Hides the pane that shows the tab when it is the session's active tab, without closing the tab, whether or not the
+   * widget is open. Does nothing when another tab is active. Opening the tab again shows its pane.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - The session whose pane hides.

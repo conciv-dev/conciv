@@ -1,5 +1,5 @@
 import {Show} from 'solid-js'
-import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
+import {Panel, Plugin, Slot, usePanel} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
 
 export const ledgerPlugin: ShellPlugin = {
@@ -11,7 +11,7 @@ export const ledgerPlugin: ShellPlugin = {
         id: 'ledger',
         region: 'pane',
         list: () => [{id: 'ledger', title: 'Ledger', pinned: true}],
-        render: () => <p>The ledger</p>,
+        render: () => <LedgerPanel />,
       })
       ctx.add(Slot, {
         at: 'page.overlay',
@@ -31,4 +31,9 @@ export const ledgerPlugin: ShellPlugin = {
       })
     },
   }),
+}
+
+function LedgerPanel() {
+  const panel = usePanel()
+  return <p>{`Ledger shown: ${panel.visible()}`}</p>
 }
