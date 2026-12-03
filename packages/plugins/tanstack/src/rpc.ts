@@ -93,6 +93,9 @@ export const ServerFnTraces = z.object({
 export type ServerFnTraces = z.infer<typeof ServerFnTraces>
 export type ServerFnTrace = ServerFnTraces['traces'][number]
 
+export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean()})
+export type DevtoolsAvailable = z.infer<typeof DevtoolsAvailable>
+
 const TabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)
 export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
@@ -262,6 +265,10 @@ export const Definition = Rpc.define({
     serverFnTrace: {
       input: z.object({count: z.number().int().positive().max(100).optional()}),
       output: ServerFnTraces,
+    },
+    devtools: {
+      input: z.undefined(),
+      output: DevtoolsAvailable,
     },
   },
   events: {},

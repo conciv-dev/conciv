@@ -8,6 +8,7 @@ import type {SystemError} from '@conciv/protocol/schema/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {Definition as PageDefinition} from '@conciv/plugin-page/rpc'
+import {resolveDevtoolsCore} from './devtools.js'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
 import {tanstackErrors} from './errors/errors.js'
@@ -59,20 +60,28 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
     }),
     Effect.forkScoped({startImmediately: true}),
   )
+  const connected = SubscriptionRef.changes(status).pipe(
+    Stream.filter((value) => value !== undefined),
+    Stream.runHead,
+    Effect.timeoutOption(config.bundlerWaitMs),
+    Effect.map((latest) => Option.getOrUndefined(Option.flatten(latest)) === 'connected'),
+  )
   const buildErrors = Effect.fn('tanstack.buildErrors')(function* () {
-    const latest = yield* SubscriptionRef.changes(status).pipe(
-      Stream.filter((value) => value !== undefined),
-      Stream.runHead,
-      Effect.timeoutOption(config.bundlerWaitMs),
-    )
-    if (Option.getOrUndefined(Option.flatten(latest)) !== 'connected')
-      return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
+    if (!(yield* connected)) return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
     return [...(yield* diagnostics.list)]
+  })
+  const devtools = Effect.fn('tanstack.devtools')(function* () {
+    if (!(yield* connected)) return {router: false, query: false}
+    const [router, query] = yield* Effect.all([
+      resolveDevtoolsCore(directory, 'router'),
+      resolveDevtoolsCore(directory, 'query'),
+    ])
+    return {router: router !== null, query: query !== null}
   })
   const routeManifest = Effect.fn('tanstack.routeManifest')(function* () {
     return yield* readRouteManifest(directory).pipe(Effect.provideContext(platform))
   })
-  return {buildErrors, routeManifest, serverFnTrace: serverFnTrace.read}
+  return {buildErrors, routeManifest, devtools, serverFnTrace: serverFnTrace.read}
 })
 
 function bundlerFailure(failure: EvlogError) {
