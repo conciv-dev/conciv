@@ -343,7 +343,6 @@ describe('where the app opens', () => {
         return secondToken.promise
       },
       initialEntries: ['/panel/ses_shared-by-a-teammate?open=true'],
-      navigation: {widget: 'rebind'},
     })
 
     expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
@@ -364,13 +363,6 @@ describe('where the app opens', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
     await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
     expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
-    await user.keyboard('{Escape}')
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
-    await user.click(await screen.findByRole('button', {name: 'Back'}))
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    expect(
-      screen.getByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
-    ).toBeVisible()
   })
 })
 
@@ -379,24 +371,26 @@ describe('a named widget across a remount', () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
-    await mountShell({
-      engine,
-      browserTab,
-      navigation: {widget: 'docs'},
-      initialEntries: ['/panel/latest?open=true'],
-    })
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    const second = shellEngine()
+    const widget = await mountShell({engine, browserTab, navigation: {widget: 'docs'}, rebinds: [second]})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await user.click(screen.getByRole('button', {name: 'Back'}))
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await widget.engine.rebind({apiBase: second.apiBase})
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
     cleanup()
 
     await mountShell({engine, navigation: {widget: undefined}})

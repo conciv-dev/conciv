@@ -132,14 +132,6 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
   if (navigation.widget === undefined) return navigation
   const key = `conciv-history:${navigation.widget}`
   onTestFinished(() => sessionStorage.removeItem(key))
-  if (options.initialEntries !== undefined)
-    sessionStorage.setItem(
-      key,
-      JSON.stringify({
-        entries: options.initialEntries.map((href) => ({href})),
-        index: options.initialEntries.length - 1,
-      }),
-    )
   return navigation
 }
 
