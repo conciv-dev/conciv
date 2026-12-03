@@ -20,7 +20,6 @@ overrides:
   '@conciv/it': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-it-0.0.25.tgz
   '@conciv/mascot': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-mascot-0.0.25.tgz
   '@conciv/plugin-ios': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-plugin-ios-0.0.25.tgz
-  '@conciv/plugin-page': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-plugin-page-0.0.25.tgz
   '@conciv/protocol': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-protocol-0.0.25.tgz
   '@conciv/serve': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-serve-0.0.25.tgz
   '@conciv/simulation': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-simulation-0.0.25.tgz
@@ -41,7 +40,7 @@ importers:
     dependencies:
       '@conciv/it':
         specifier: file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-it-0.0.25.tgz
-        version: file:../tarballs/conciv-it-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+        version: file:../tarballs/conciv-it-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@vitejs/plugin-react':
         specifier: 6.1.2
         version: 6.1.2(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -308,13 +307,6 @@ packages:
       '@conciv/frontend-plugin-api': ^0.0.25
       solid-js: ^1.9.13
 
-  '@conciv/plugin-page@file:../tarballs/conciv-plugin-page-0.0.25.tgz':
-    resolution: {tarball: file:../tarballs/conciv-plugin-page-0.0.25.tgz}
-    version: 0.0.25
-    engines: {node: '>=22.19.0'}
-    peerDependencies:
-      solid-js: ^1.9.13
-
   '@conciv/protocol@file:../tarballs/conciv-protocol-0.0.25.tgz':
     resolution: {tarball: file:../tarballs/conciv-protocol-0.0.25.tgz}
     version: 0.0.25
@@ -539,18 +531,11 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@iarna/toml@2.2.5':
-    resolution: {integrity: sha512-trnsAYxU3xnS1gPHPyU961coFyLkh4gAD/0zQ5mymY4yOZ+CYvsPqUbOFSw0aDM4y0tV7tiFxL/1XfXPNC6IPg==}
-
   '@internationalized/date@3.12.4':
     resolution: {integrity: sha512-M1dEn4c1U1HsSlaVR8upZtSqvXrTkHDfv18H01uCSJyjVLDxnBR38v/fMxecmlwXKR4i9HeZcmgQAPE6A+aGJQ==}
 
   '@internationalized/number@3.6.9':
     resolution: {integrity: sha512-GgWy2caO/+hV9sT/oCTWGHvbjmJMPT9kkXzoKRLnkEq7adghhR7UprhvY9sXrKfrp3NcDfhF6QQHXR1KfQbB8g==}
-
-  '@isaacs/cliui@8.0.2':
-    resolution: {integrity: sha512-O8jcjabXaleOG9DQ0+ARXWZBTfnP4WNAqzuiJK7ll44AmxGKv/J2M4TPjxjY3znBCfvBXFzucm1twdyFybFqEA==}
-    engines: {node: '>=12'}
 
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
@@ -826,9 +811,6 @@ packages:
   '@npmcli/run-script@10.0.4':
     resolution: {integrity: sha512-mGUWr1uMnf0le2TwfOZY4SFxZGXGfm4Jtay/nwAa2FLNAKXUoUwaGwBMNH36UHPtinWfTSJ3nqFQr0091CxVGg==}
     engines: {node: ^20.17.0 || >=22.9.0}
-
-  '@one-ini/wasm@0.1.1':
-    resolution: {integrity: sha512-XuySG1E38YScSJoMlqovLru4KTUNSjgVTIjyh7qMX6aNN5HY5Ct5LhRJdxO79JtTzKfzV/bnWpz+zquYrISsvw==}
 
   '@openapi-spec/downgrader@0.8.0':
     resolution: {integrity: sha512-QPVfSwd1LkhWrstgJbloRzoaiwyVMw6VwcCyV+ObxFBf8L3MDuPR3vvS0lfcn7r6cYrxsW9PDUh4bD6E9UFHhQ==}
@@ -1214,14 +1196,6 @@ packages:
         optional: true
       shiki:
         optional: true
-
-  '@pkgjs/parseargs@0.11.0':
-    resolution: {integrity: sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==}
-    engines: {node: '>=14'}
-
-  '@react-grab/cli@0.2.0':
-    resolution: {integrity: sha512-LVfA+j5cFT0Szd958WRD8W/B8ucCtz4ViiveDKWLqAwBkZFW9VRW1ZvwOUhp/M3SmVPtjDaRkW12GvAuTArP+Q==}
-    hasBin: true
 
   '@redis/bloom@6.3.1':
     resolution: {integrity: sha512-dpF9j2yJDoPzSCaZn0MSB3xzmnXQVJeTSAWJcQVcgbmluwhpFeemmII0cF1t+WYfoVS+shEFq79+MmUItgzJLg==}
@@ -1676,10 +1650,6 @@ packages:
   '@tanstack/history@1.162.5':
     resolution: {integrity: sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA==}
     engines: {node: '>=20.19'}
-
-  '@tanstack/hotkeys@0.18.0':
-    resolution: {integrity: sha512-QQjRgnpz0xrTbhKiuia+ACGzO4PsxEsTVH2ls01fM2LJ8uISrWVq/9ILB3bd4eFdWzj9I6K7qZM6swoDDiKcRQ==}
-    engines: {node: '>=20'}
 
   '@tanstack/hotkeys@0.19.0':
     resolution: {integrity: sha512-w/YnW06vfyhomWwEpa3+sJWix3Xz1E+3AFXXPmZxg8wbeafq6F+0klVawLdzg994IetgfDjx6PaStkc8u62Z9g==}
@@ -2163,10 +2133,6 @@ packages:
   '@zumer/snapdom@3.3.3':
     resolution: {integrity: sha512-yC6BYk1kfTu5+yOs8YN/DIjYxt7L0WVT61otI6aY+a/we9F2aJqIr1ngrks5kozmgiXg07TwKSTuteOOPwdGDQ==}
 
-  abbrev@2.0.0:
-    resolution: {integrity: sha512-6/mh1E2u2YgEsCHdY0Yx5oW+61gZU+1vXaoiHHrpKeuRNNgFvS+/jrwHiQhB5apAf5oB7UB7E19ol2R2LKH8hQ==}
-    engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
-
   abbrev@4.0.0:
     resolution: {integrity: sha512-a1wflyaL0tHtJSmLSOVybYhy22vRih4eduhhrkcjgrWGnRfrZtovJ2FRjxuTtkkj47O/baf0R86QU5OuYpz8fA==}
     engines: {node: ^20.17.0 || >=22.9.0}
@@ -2179,13 +2145,6 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
-  agent-install@0.0.6:
-    resolution: {integrity: sha512-7NRMZ/ZDz2vHevQTgJsocBFpakB1/Wx5ip19YSJuj4VOXpraWztTerViNtdSyARKZT9e2yVwUUB5JXXCE7mNrA==}
-    hasBin: true
-
-  ai-motion@0.4.8:
-    resolution: {integrity: sha512-9nQVjf8lrYQWSW0sZdb9bES4x8Ei1w9C0S62po2KvRbMjslmjm0WMeszyW771SEauDnu4YGWqurLZ/gCkCTosQ==}
-
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
     peerDependencies:
@@ -2196,22 +2155,6 @@ packages:
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
-
-  ansi-regex@5.0.1:
-    resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
-    engines: {node: '>=8'}
-
-  ansi-regex@6.6.0:
-    resolution: {integrity: sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==}
-    engines: {node: '>=12'}
-
-  ansi-styles@4.3.0:
-    resolution: {integrity: sha512-zbB9rCJAT1rbjiVDb2hqKFHNYLxgtk8NURxZ3IZwD3F6NtxbXZQCnnSi1Lkx+IDohdPlFp222wVALIheZJQSEg==}
-    engines: {node: '>=8'}
-
-  ansi-styles@6.2.3:
-    resolution: {integrity: sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==}
-    engines: {node: '>=12'}
 
   any-promise@1.3.0:
     resolution: {integrity: sha512-7UvmKalWRt1wgjL1RrGxoSJW/0QZFIegpeGvZG9kjp8vrRu55XTHbwnqq2GpXm9uLbcuhxm3IqX9OB4MZR1b2A==}
@@ -2226,9 +2169,6 @@ packages:
   bail@2.0.2:
     resolution: {integrity: sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw==}
 
-  balanced-match@1.0.2:
-    resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
-
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
@@ -2237,17 +2177,9 @@ packages:
     resolution: {integrity: sha512-Qg5FD7/YSReWJB1zaM8VIi1l4O637JKK/WPaF/JzJGy/9FcMDWtSklF0dOX5S9X2OMrPGhifIHIKuwtHG0IGFg==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  bippy@0.6.1:
-    resolution: {integrity: sha512-ky4m94Y/KfsddjGkKTsV4uFjZqkJjpOjQ2t5gKPdX6XH1MNxMNX5FrVefsxV4lpjemEmEdwe0e0YbzAMNs3oUQ==}
-    peerDependencies:
-      react: '>=17.0.1'
-
   body-parser@2.4.0:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
     engines: {node: '>=18'}
-
-  brace-expansion@2.1.8:
-    resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
 
   brace-expansion@5.0.12:
     resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
@@ -2303,14 +2235,6 @@ packages:
   class-variance-authority@0.7.1:
     resolution: {integrity: sha512-Ka+9Trutv7G8M6WT6SeiRWz792K5qEqIGEGzXKhAE6xOWAY6pPH8U+9IY3oCMv6kqTmLsv7Xh/2w2RigkePMsg==}
 
-  cli-cursor@5.0.0:
-    resolution: {integrity: sha512-aCj4O5wKyszjMmDT4tZj93kxyydN/K5zPWSCe6/0AV/AA1pqe5ZBIw0a2ZfPQV7lL5/yb5HsUreJ6UFAF1tEQw==}
-    engines: {node: '>=18'}
-
-  cli-spinners@3.4.0:
-    resolution: {integrity: sha512-bXfOC4QcT1tKXGorxL3wbJm6XJPDqEnij2gQ2m7ESQuE+/z9YFIWnl/5RpTiKWbMq3EVKR4fRLJGn6DVfu0mpw==}
-    engines: {node: '>=18.20'}
-
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
@@ -2319,23 +2243,8 @@ packages:
     resolution: {integrity: sha512-Jk/BK6NCapZ58BKUxlSI+ouKRbjH1NLZCgJkYoab+vEHUY3f6OzpNBN9u7HFSv9J6TRDGs4PLOHezoKGaFRSCA==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  color-convert@2.0.1:
-    resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
-    engines: {node: '>=7.0.0'}
-
-  color-name@1.1.4:
-    resolution: {integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==}
-
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
-
-  commander@10.0.1:
-    resolution: {integrity: sha512-y4Mg2tXshplEbSGzx7amzPwKKOCGuoSRP/CjEdwwk0FOGlUbq6lKuoyDZTNZkmxHdJtp54hdfY/JUrdL7Xfdug==}
-    engines: {node: '>=14'}
-
-  commander@14.0.3:
-    resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
-    engines: {node: '>=20'}
 
   commander@4.1.1:
     resolution: {integrity: sha512-NOKm8xhkzAjzFx8B2v5OAHT+u5pRQc2UCa2Vq9jYL/31o2wi9mxBA7LIFs3sV5VSC49z6pEhfbMULvShKj26WA==}
@@ -2344,9 +2253,6 @@ packages:
   common-ancestor-path@2.0.0:
     resolution: {integrity: sha512-dnN3ibLeoRf2HNC+OlCiNc5d2zxbLJXOtiZUudNFSXZrNSydxcCsSpRzXwfu7BBWCIfHPw+xTayeBvJCP/D8Ng==}
     engines: {node: '>= 18'}
-
-  config-chain@1.1.13:
-    resolution: {integrity: sha512-qj+f8APARXHrM0hraqXYb2/bOVSV4PvJQlNZ/DVj0QrmNM2q2euizkeuVckQ57J+W0mRH6Hvi+k50M4Jul2VRQ==}
 
   content-disposition@2.0.1:
     resolution: {integrity: sha512-e+H0ZXHSWYrENhQzw1LPuP4oF5MzVKmDU6d3hxlvaPEYLLg62MxtQNPRx4SYSuYJSBUgnQIG4HIN2tEtNv7Dog==}
@@ -2613,25 +2519,11 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  eastasianwidth@0.2.0:
-    resolution: {integrity: sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==}
-
-  editorconfig@1.0.7:
-    resolution: {integrity: sha512-e0GOtq/aTQhVdNyDU9e02+wz9oDDM+SIOQxWME2QRjzRX5yyLAuHDE+0aE8vHb9XRC8XD37eO2u57+F09JqFhw==}
-    engines: {node: '>=14'}
-    hasBin: true
-
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
   effect@4.1.5:
     resolution: {integrity: sha512-xyR20KhQI0vg2gD8ILUSQRTTESEYJ0JKdP+QD8J37xbwPTqXRxFM/l0+vUVD9fuSvoYruoTqyt33C4FZv1s4TQ==}
-
-  emoji-regex@8.0.0:
-    resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
-
-  emoji-regex@9.2.2:
-    resolution: {integrity: sha512-L18DaJsXSUk2+42pv8mLs5jJT2hqFkFE4j21wOmgbUqsZ2hL72NsUU785g9RXgo3s0ZNgVl42TiHp3ZtOv/Vyg==}
 
   encodeurl@2.0.1:
     resolution: {integrity: sha512-Ev/hIyePLZtpL98x562lvPtenrUfGr0lfaf44HFZ+hDEwso7ccV9QAZrEVLg0hxNAzygaAFxy2dYaAKKM0G06A==}
@@ -2797,10 +2689,6 @@ packages:
     resolution: {integrity: sha512-S8KoZgRZN+a5rNwqTxlZZePjT/4cnm0ROV70LedRHZ0p8u9fRID0hJUZQpkKLzro8LfmC8sx23bY6tVNxv8pQA==}
     engines: {node: '>= 18.0.0'}
 
-  foreground-child@3.3.1:
-    resolution: {integrity: sha512-gIXjKqtFuWEgzFRJA9WCQeSJLZDjgJUOMCMzxtvFq/37KojM1BFGufqsCy0r4qSQmYLsZYMeyRqzIWOMup03sw==}
-    engines: {node: '>=14'}
-
   forwarded@0.2.0:
     resolution: {integrity: sha512-buRG0fpBtRHSTCOASe6hD258tEubFoRLb4ZNA6NxMVHNw2gOcwHo9wyablzMzOA5z9xA9L1KNjk/Nt6MT9aYow==}
     engines: {node: '>= 0.6'}
@@ -2824,10 +2712,6 @@ packages:
   fuzzysort@3.1.0:
     resolution: {integrity: sha512-sR9BNCjBg6LNgwvxlBd0sBABvQitkLzoVY9MYYROQVX/FvfJ4Mai9LsGhDgd8qYdds0bY77VzYd5iuB+v5rwQQ==}
 
-  get-east-asian-width@1.7.0:
-    resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
-    engines: {node: '>=18'}
-
   get-intrinsic@1.3.0:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
@@ -2839,11 +2723,6 @@ packages:
   get-proto@1.0.1:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
     engines: {node: '>= 0.4'}
-
-  glob@10.5.0:
-    resolution: {integrity: sha512-DfXN8DfhJ7NH3Oe7cFmu3NCu1wKbkReJ8TorzSAFbSKrlNaQSKfIzqYqVY8zlbs2NLBbWpRiU52GX2PbaBVNkg==}
-    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-    hasBin: true
 
   glob@13.0.5:
     resolution: {integrity: sha512-BzXxZg24Ibra1pbQ/zE7Kys4Ua1ks7Bn6pKLkVPZ9FZe4JQS6/Q7ef3LG1H+k7lUf5l4T3PLSyYyYJVYUvfgTw==}
@@ -2948,19 +2827,12 @@ packages:
     resolution: {integrity: sha512-FCeMZT4NiRQGh+YkeKMtWrOmBgWjHjMJ26WQWrRQyoyzqevdaGSakUaJW5xQYmjLlUVk2qUnCjYVBax9EKKg8A==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  ignore@7.0.14:
-    resolution: {integrity: sha512-wCBiZ77u1tuWde6G/nfOtLaCTYcFDU5yCzARzK10y+rLhzYoL7a7yEemcopcc2Mzow7gZOIjnV2ym1NYmdiJOQ==}
-    engines: {node: '>= 4'}
-
   import-in-the-middle@3.7.0:
     resolution: {integrity: sha512-E+eunmEgK2Bd9nHQCR0IsG52TEaVzSZqRH4RLcEmcUazGAnjoyXDYsoGnf4OnggekXiG7Zz11XFh3gH+Br04Yw==}
     engines: {node: '>=18'}
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
-
-  ini@1.3.8:
-    resolution: {integrity: sha512-JV/yugV2uzW5iMRSiZAyDtQd+nxtUnjeLt0acNdw98kKLrvuRVyB80tsREOE7yvGVgalhZ6RNXCmEHkUKBKxew==}
 
   ini@6.0.0:
     resolution: {integrity: sha512-IBTdIkzZNOpqm7q3dRqJvMaldXjDHWkEDfrwGEQTs5eaQMWV+djAhR+wahyNNMAa+qpbDUhBMVt4ZKNwpPm7xQ==}
@@ -2977,24 +2849,12 @@ packages:
   iron-webcrypto@1.2.1:
     resolution: {integrity: sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg==}
 
-  is-fullwidth-code-point@3.0.0:
-    resolution: {integrity: sha512-zymm5+u+sCsSWyD9qNaejV3DFvhCKclKdizYaJUuHA83RLjb7nSuGnddCHGv0hk+KY7BMAlsWeK4Ueg6EV6XQg==}
-    engines: {node: '>=8'}
-
-  is-interactive@2.0.0:
-    resolution: {integrity: sha512-qP1vozQRI+BMOPcjFzrjXuQvdak2pHNUMZoeG2eRbiSqyvbEf/wQtEOTOX1guk6E3t36RkaqiSt8A/6YElNxLQ==}
-    engines: {node: '>=12'}
-
   is-plain-obj@4.1.0:
     resolution: {integrity: sha512-+Pgi+vMuUNkJyExiMBt5IlFoMyKnr5zhJ4Uspz58WOhBF5QoIZkFyNHIbBAtHwzVAgk5RtndVNsDRN61/mmDqg==}
     engines: {node: '>=12'}
 
   is-promise@4.0.0:
     resolution: {integrity: sha512-hvpoI6korhJMnej285dSg6nu1+e6uxs7zG3BYAm5byqDsgJNWwxzM6z6iZiAgQR4TJ30JmBTOwqZUw3WlyH3AQ==}
-
-  is-unicode-supported@2.1.0:
-    resolution: {integrity: sha512-mE00Gnza5EEB3Ds0HfMyllZzbBrmLOX3vfWoj9A9PEnTfratQ/BcaJOuMhnkhjXvb2+FkY3VuHqtAGpTPmglFQ==}
-    engines: {node: '>=18'}
 
   isbot@5.2.3:
     resolution: {integrity: sha512-e8gGz3VzAuImtTMnB5PqNRRWGAswObTc+X+X5a8PttKT78VSSFec98w9ZwUoy6jJdlvJkVdLiN+WMgA8TewoZg==}
@@ -3007,23 +2867,12 @@ packages:
     resolution: {integrity: sha512-FFUtZMpoZ8RqHS3XeXEmHWLA4thH+ZxCv2lOiPIn1Xc7CxrqhWzNSDzD+/chS/zbYezmiwWLdQC09JdQKmthOw==}
     engines: {node: '>=20'}
 
-  jackspeak@3.4.3:
-    resolution: {integrity: sha512-OGlZQpz2yfahA/Rd1Y8Cd9SIEsqvXkLVoSw/cgwhnhFMDbsQFeZYoJJ7bIZBS9BcamUW96asq/npPWugM+RQBw==}
-
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
   jose@6.2.17:
     resolution: {integrity: sha512-wOuK9V1yujQFH5S0ZWmLcDZN7+IKh9bUCC2ZPCf2HDlol3WWHy+PPyNjEI75FXRLMp3vDKQcupP59xhVU95hcg==}
-
-  js-beautify@1.15.4:
-    resolution: {integrity: sha512-9/KXeZUKKJwqCXUdBxFJ3vPh467OCckSBmYDwSK/EtV090K+iMJ7zx2S3HLVDIWFQdqMIsZWbnaGiba18aWhaA==}
-    engines: {node: '>=14'}
-    hasBin: true
-
-  js-cookie@3.0.8:
-    resolution: {integrity: sha512-yeJd4aNAdYZQjaon2bpD/Gb0B/omw7HQOsynXXcOiWVCacbBcPlgn8S/d1X6blFSaHao7ozqtW7NZW19xpCtIw==}
 
   js-yaml@5.5.0:
     resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
@@ -3046,9 +2895,6 @@ packages:
   json-stringify-nice@1.1.4:
     resolution: {integrity: sha512-5Z5RFW63yxReJ7vANgW6eZFGWaQvnPE3WNmZoOJrSkGju2etKA2L5rrOa1sm877TVTFt57A80BH1bArcmlLfPw==}
 
-  jsonc-parser@3.3.1:
-    resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
-
   jsonparse@1.3.1:
     resolution: {integrity: sha512-POQXvpdL69+CluYsillJ7SUhKvytYjW9vG/GKpnf+xP8UWgYEM/RaMzHHofbALDiKbbP1W8UEYmgGl39WkPZsg==}
     engines: {'0': node >= 0.2.0}
@@ -3058,10 +2904,6 @@ packages:
 
   just-diff@6.0.2:
     resolution: {integrity: sha512-S59eriX5u3/QhMNq3v/gm8Kd0w8OS6Tz2FS1NG4blv+z0MuQcBRJyFWjdovM0Rad4/P4aUPFtnkNjMjyMlMSYA==}
-
-  kleur@3.0.3:
-    resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
-    engines: {node: '>=6'}
 
   launch-editor@2.14.2:
     resolution: {integrity: sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==}
@@ -3143,15 +2985,8 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  log-symbols@7.0.1:
-    resolution: {integrity: sha512-ja1E3yCr9i/0hmBVaM0bfwDjnGy8I/s6PP4DFp+yP+a+mrHO4Rm7DtmnqROTUkHIkqffC84YY7AeqX6oFk0WFg==}
-    engines: {node: '>=18'}
-
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
-
-  lru-cache@10.4.3:
-    resolution: {integrity: sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==}
 
   lru-cache@11.5.3:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
@@ -3323,17 +3158,9 @@ packages:
     resolution: {integrity: sha512-Lbgzdk0h4juoQ9fCKXW4by0UJqj+nOOrI9MJ1sSj4nI8aI2eo1qmvQEie4VD1glsS250n15LsWsYtCugiStS5A==}
     engines: {node: '>=18'}
 
-  mimic-function@5.0.1:
-    resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
-    engines: {node: '>=18'}
-
   minimatch@10.2.6:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
-
-  minimatch@9.0.9:
-    resolution: {integrity: sha512-OBwBN9AL4dqmETlpS2zasx+vTeWclWzkblfZk7KTA5j3jeOONz/tRCnZomUyvNg83wL5Zv9Ss6HMJXAgL8R2Yg==}
-    engines: {node: '>=16 || 14 >=14.17'}
 
   minipass-collect@2.0.1:
     resolution: {integrity: sha512-D7V8PO9oaz7PWGLbCACuI1qEOsq7UKfLotx/C0Aet43fCUB/wfQ7DYeq2oR/svFJGYDHPr38SHATeaj/ZoKHKw==}
@@ -3396,11 +3223,6 @@ packages:
   node-mock-http@1.0.5:
     resolution: {integrity: sha512-KQyt/wLjG3TAc7DOUhpqWzgd4ERxR80JOlTK5VE5R1S12IaPVN5qkj4klBce9HPG1Njuup4Sb5bljaT34lIyjw==}
 
-  nopt@7.2.1:
-    resolution: {integrity: sha512-taM24ViiimT/XntxbPyJQzCG+p4EKOpgD3mxFwW38mGjVUrfERQOeY4EDHjdnptttfHuHQXFx+lTP08Q+mLa/w==}
-    engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
-    hasBin: true
-
   nopt@9.0.0:
     resolution: {integrity: sha512-Zhq3a+yFKrYwSBluL4H9XP3m3y5uvQkB/09CwDruCiRmR/UJYnn9W4R48ry0uGC70aeTPKLynBtscP9efFFcPw==}
     engines: {node: ^20.17.0 || >=22.9.0}
@@ -3459,19 +3281,11 @@ packages:
   once@1.4.0:
     resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
 
-  onetime@7.0.0:
-    resolution: {integrity: sha512-VXJjc87FScF88uafS3JllDgvAm+c/Slfz06lorj2uAY34rlUu0Nt+v8wreiImcrgAjjIHp1rXpTDlLOGw29WwQ==}
-    engines: {node: '>=18'}
-
   oniguruma-parser@0.12.2:
     resolution: {integrity: sha512-6HVa5oIrgMC6aA6WF6XyyqbhRPJrKR02L20+2+zpDtO5QAzGHAUGw5TKQvwi5vctNnRHkJYmjAhRVQF2EKdTQw==}
 
   oniguruma-to-es@4.3.6:
     resolution: {integrity: sha512-csuQ9x3Yr0cEIs/Zgx/OEt9iBw9vqIunAPQkx19R/fiMq2oGVTgcMqO/V3Ybqefr1TBvosI6jU539ksaBULJyA==}
-
-  ora@9.4.1:
-    resolution: {integrity: sha512-6VlU9MLXbjVQD04AZCMX28hVtA5bUoadvUqO76MUCVA0ilwJbMiHsITRPfyVm6p/BC0Av/BXMujx39WCe1LEqw==}
-    engines: {node: '>=20'}
 
   orderedmap@2.1.1:
     resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
@@ -3483,12 +3297,6 @@ packages:
   p-map@7.1.1:
     resolution: {integrity: sha512-6Lh3jQPLthYujSrlw6ccWXBGZTkoTCz27Hd92g79LH/kjAbgoEu0t442cCCNbegPSJsA0lwDX8z0bcKtkpA32g==}
     engines: {node: '>=18'}
-
-  package-json-from-dist@1.0.1:
-    resolution: {integrity: sha512-UEZIS3/by4OC8vL3P2dTXRETpebLI2NiI5vIrjaD/5UtrkFX/tNbwjTSRAGC/+7CAo2pIcBaRgWmcBBHcsaCIw==}
-
-  package-manager-detector@1.9.0:
-    resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
 
   pacote@21.5.1:
     resolution: {integrity: sha512-KvcJ9iy3crysCsgqc4+PknH/w6jkrp8JN36mpZBPwNaDRwTfMZD37YzRazNstiZUOhuF5pno9f78n9mEJBavwg==}
@@ -3512,10 +3320,6 @@ packages:
   path-key@3.1.1:
     resolution: {integrity: sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q==}
     engines: {node: '>=8'}
-
-  path-scurry@1.11.1:
-    resolution: {integrity: sha512-Xa4Nw17FS9ApQFJ9umLiJS4orGjm7ZzwUrwamcGQuHSzDyth9boKDaycYdDcZDuqYATXw4HFXgaqWTctW/v1HA==}
-    engines: {node: '>=16 || 14 >=14.18'}
 
   path-scurry@2.0.2:
     resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
@@ -3579,10 +3383,6 @@ packages:
   promise-call-limit@3.0.2:
     resolution: {integrity: sha512-mRPQO2T1QQVw11E7+UdCJu7S61eJVWknzml9sC1heAdj1jxl0fWMBypIt9ZOcLFf8FkG995ZD7RnVk7HH72fZw==}
 
-  prompts@2.4.2:
-    resolution: {integrity: sha512-NxNv/kLguCA7p3jE8oL2aEBsrJWgAakBpgmgK6lpPWV+WuOmY6r2/zbAVnP+T8bQlA0nzHXSJSJW0Hq7ylaD2Q==}
-    engines: {node: '>= 6'}
-
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
@@ -3625,9 +3425,6 @@ packages:
   prosemirror-view@1.42.9:
     resolution: {integrity: sha512-bKbfzeKZOu2H2JQU2TaJmYu6EBcor3VnGIR4jR31cbEt1ztUnfUB6bKGV1+fJzOJdrVWR+tRU0208zM3oQx4wA==}
 
-  proto-list@1.2.4:
-    resolution: {integrity: sha512-vtK/94akxsTMhe0/cbfpR+syPuszcuwhqVjJq26CuNDgFGj682oRBXOP5MJpv2r7JtE8MsiepGIqvvOTBwn2vA==}
-
   proxy-addr@2.0.8:
     resolution: {integrity: sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ==}
     engines: {node: '>= 0.10'}
@@ -3664,15 +3461,6 @@ packages:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
       react: ^19.3.1
-
-  react-grab@0.2.0:
-    resolution: {integrity: sha512-ohhsfXD4qN0j6cMQd56aaVJBPDF3kUdviF/Od1Eak/rEIXQ3svQ4gjkwTfuTZwTBnxHRL16p9JqdlVQO5nUHqA==}
-    hasBin: true
-    peerDependencies:
-      react: '>=17.0.0'
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   react@19.3.1:
     resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
@@ -3731,10 +3519,6 @@ packages:
     resolution: {integrity: sha512-QT7FVMXfWOYFbeRBF6nu+I6tr2Tf3u0q8RIEjNob/heKY/nh7drD/k7eeMFmSQgnTtCzLDcCu/XEnpW2wk4xCQ==}
     engines: {node: '>=9.3.0 || >=8.10.0 <9.0.0'}
 
-  restore-cursor@5.1.0:
-    resolution: {integrity: sha512-oMA2dcrw6u0YfxJQXm342bFKX/E4sG9rbTzO9ptUcR/e8A33cHuvStiYOwH7fszkZlZ1z/ta9AAoPk2F4qIOHA==}
-    engines: {node: '>=18'}
-
   rolldown@1.2.18:
     resolution: {integrity: sha512-C1uuT3UR60SShuCaPQFAAZyefJCWZlAKB02BV3BuPE2Rs4fevRQltEKoFO2tV5W9/eJhU5RieV6vJj3euulfNQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -3750,9 +3534,6 @@ packages:
   router@2.2.0:
     resolution: {integrity: sha512-nLTrUKm2UyiL7rlhapu/Zl45FwNgkZGaCpZbIHajDYgwlJCOzLSk+cIPAnsEqV955GjILJnKbdQC1nVPz+gAYQ==}
     engines: {node: '>= 18'}
-
-  rrweb-snapshot@2.2.0:
-    resolution: {integrity: sha512-Tg/PiCLy+zV9C0Jfb4IAGABtt5l/UOvwW5xjFk41ZQhBfUjeqPP1rZ9HMDrFPc7cawCUEenWw54+g/4vluO5lg==}
 
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
@@ -3836,9 +3617,6 @@ packages:
     resolution: {integrity: sha512-endqECJkfhozrXMK5ngu/UAA0xVcVEFdnHJCElGaExypjW+HK5i6zu3NteLoaX/iFbRUbC3+DjttQs0GARr+5w==}
     engines: {node: ^20.17.0 || >=22.9.0}
 
-  sisteransi@1.0.5:
-    resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
-
   smart-buffer@4.2.0:
     resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
     engines: {node: '>= 6.0.0', npm: '>= 3.0.0'}
@@ -3890,32 +3668,8 @@ packages:
     resolution: {integrity: sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw==}
     engines: {node: '>= 0.8'}
 
-  stdin-discarder@0.3.2:
-    resolution: {integrity: sha512-eCPu1qRxPVkl5605OTWF8Wz40b4Mf45NY5LQmVPQ599knfs5QhASUm9GbJ5BDMDOXgrnh0wyEdvzmL//YMlw0A==}
-    engines: {node: '>=18'}
-
-  string-width@4.2.3:
-    resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
-    engines: {node: '>=8'}
-
-  string-width@5.1.2:
-    resolution: {integrity: sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA==}
-    engines: {node: '>=12'}
-
-  string-width@8.3.0:
-    resolution: {integrity: sha512-ZbmZM0JCihQN91dWnxoipT2KOEyHqEyfRXUyjuRhW8b/xnqPDoq4gWEVApTVa9db2wN8mmoikgFBbjh71+cGeQ==}
-    engines: {node: '>=20'}
-
   stringify-entities@4.0.4:
     resolution: {integrity: sha512-IwfBptatlO+QCJUo19AqvrPNqlVMpW9YEL2LIVY+Rpv2qsjCGxaDLNRgeGsQWJhfItebuJhsGSLjaBbNSQ+ieg==}
-
-  strip-ansi@6.0.1:
-    resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
-    engines: {node: '>=8'}
-
-  strip-ansi@7.2.0:
-    resolution: {integrity: sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==}
-    engines: {node: '>=12'}
 
   sucrase@3.35.1:
     resolution: {integrity: sha512-DhuTmvZWux4H1UOnWMB3sk0sbaCVOoQZjv8u1rDoTV0HTdGem9hkAZtl4JZy8P2z4Bg0nT+YMeOFyVr4zcG5Tw==}
@@ -3936,10 +3690,6 @@ packages:
 
   thenify@3.3.1:
     resolution: {integrity: sha512-RVZSIV5IG10Hk3enotrhvz0T9em6cyHBLkH/YAZuKqd8hRkKhSfCGIcP2KUY0EPxndzANBmNllzWPwak+bheSw==}
-
-  tinyexec@1.3.1:
-    resolution: {integrity: sha512-GCvB3aoys96IuDFBMcTB46JOR6mdMtAToqwiW8JlWhsoh1mhHi/xn9ss/Dg7N555GiJyEt2qzoG/NHCwM6h1EA==}
-    engines: {node: '>=18'}
 
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
@@ -4214,14 +3964,6 @@ packages:
     engines: {node: ^20.17.0 || >=22.9.0}
     hasBin: true
 
-  wrap-ansi@7.0.0:
-    resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
-    engines: {node: '>=10'}
-
-  wrap-ansi@8.1.0:
-    resolution: {integrity: sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ==}
-    engines: {node: '>=12'}
-
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
@@ -4252,10 +3994,6 @@ packages:
     resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
     engines: {node: '>= 14.6'}
     hasBin: true
-
-  yoctocolors@2.2.0:
-    resolution: {integrity: sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg==}
-    engines: {node: '>=18'}
 
   zod-to-json-schema@3.25.2:
     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
@@ -4453,7 +4191,6 @@ snapshots:
       '@conciv/grab': file:../tarballs/conciv-grab-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/mascot': file:../tarballs/conciv-mascot-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/plugin-ios': file:../tarballs/conciv-plugin-ios-0.0.25.tgz(0a91ce0ed54f2f15dba0f7b623571ab2)
-      '@conciv/plugin-page': file:../tarballs/conciv-plugin-page-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)
       '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -4461,8 +4198,8 @@ snapshots:
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat-tools': file:../tarballs/conciv-ui-kit-chat-tools-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)
-      '@conciv/ui-kit-tap': file:../tarballs/conciv-ui-kit-tap-0.0.25.tgz(solid-js@1.9.18)
+      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/ui-kit-tap': file:../tarballs/conciv-ui-kit-tap-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-terminal': file:../tarballs/conciv-ui-kit-terminal-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.18)
       '@tanstack/solid-router': 1.170.43(solid-js@1.9.18)
@@ -4801,11 +4538,18 @@ snapshots:
       - swagger-ui
       - vite
 
-  '@conciv/backend@file:../tarballs/conciv-backend-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
+  '@conciv/backend@file:../tarballs/conciv-backend-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@conciv/backend-defaults': file:../tarballs/conciv-backend-defaults-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/plugin-page': file:../tarballs/conciv-plugin-page-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/backend-plugin-api': file:../tarballs/conciv-backend-plugin-api-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/simulation': file:../tarballs/conciv-simulation-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@jridgewell/trace-mapping': 0.3.31
+      effect: 4.1.5
+      es-toolkit: 1.53.2
+      evlog: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      zod: 4.6.7
     transitivePeerDependencies:
       - '@anthropic-ai/sdk'
       - '@aws-sdk/client-rds-data'
@@ -4848,7 +4592,6 @@ snapshots:
       - '@orpc/server'
       - '@planetscale/database'
       - '@scalar/api-reference'
-      - '@shikijs/themes'
       - '@sinclair/typebox'
       - '@sqlitecloud/drivers'
       - '@tanstack/ai'
@@ -4901,10 +4644,8 @@ snapshots:
       - pg
       - postgres
       - react
-      - react-dom
       - react-router
       - redis
-      - solid-js
       - sql.js
       - sqlite3
       - srvx
@@ -4915,7 +4656,6 @@ snapshots:
       - utf-8-validate
       - valibot
       - vite
-      - vite-plugin-solid
       - vitest
 
   '@conciv/cli@file:../tarballs/conciv-cli-0.0.25.tgz':
@@ -5242,10 +4982,10 @@ snapshots:
       - valibot
       - vite
 
-  '@conciv/it@file:../tarballs/conciv-it-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
+  '@conciv/it@file:../tarballs/conciv-it-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@conciv/app': file:../tarballs/conciv-app-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/unplugin': file:../tarballs/conciv-unplugin-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/unplugin': file:../tarballs/conciv-unplugin-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
     optionalDependencies:
       vite: 8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -5355,7 +5095,6 @@ snapshots:
       - redis
       - rolldown
       - rollup
-      - solid-js
       - sql.js
       - sqlite3
       - srvx
@@ -5436,67 +5175,6 @@ snapshots:
       - ofetch
       - react
       - react-router
-      - swagger-ui
-      - vite
-      - vite-plugin-solid
-
-  '@conciv/plugin-page@file:../tarballs/conciv-plugin-page-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
-    dependencies:
-      '@conciv/backend-plugin-api': file:../tarballs/conciv-backend-plugin-api-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/client': file:../tarballs/conciv-client-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/frontend-plugin-api': file:../tarballs/conciv-frontend-plugin-api-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/grab': file:../tarballs/conciv-grab-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)
-      '@jridgewell/trace-mapping': 0.3.31
-      '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.18)
-      '@solid-primitives/map': 0.7.4(solid-js@1.9.18)
-      '@tanstack/hotkeys': 0.18.0
-      '@tanstack/solid-hotkeys': 0.17.1(solid-js@1.9.18)
-      '@tanstack/solid-pacer': 0.24.0(solid-js@1.9.18)
-      '@zumer/snapdom': 3.3.3
-      ai-motion: 0.4.8
-      bippy: 0.6.1(react@19.3.1)
-      effect: 4.1.5
-      es-toolkit: 1.53.2
-      evlog: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      js-beautify: 1.15.4
-      lucide-solid: 1.66.0(solid-js@1.9.18)
-      react-grab: 0.2.0(react@19.3.1)
-      rrweb-snapshot: 2.2.0
-      solid-js: 1.9.18
-      zod: 4.6.7
-    transitivePeerDependencies:
-      - '@nestjs/common'
-      - '@nestjs/core'
-      - '@nuxt/kit'
-      - '@opentelemetry/api'
-      - '@orpc/server'
-      - '@scalar/api-reference'
-      - '@shikijs/themes'
-      - '@tanstack/ai'
-      - '@tanstack/start-client-core'
-      - '@types/swagger-ui'
-      - ai
-      - crossws
-      - elysia
-      - eve
-      - express
-      - fastify
-      - h3
-      - hono
-      - next
-      - nitro
-      - nitropack
-      - octane
-      - ofetch
-      - react
-      - react-dom
-      - react-router
-      - supports-color
       - swagger-ui
       - vite
       - vite-plugin-solid
@@ -5760,7 +5438,7 @@ snapshots:
       '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)
+      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       es-toolkit: 1.53.2
       lucide-solid: 1.66.0(solid-js@1.9.18)
       solid-js: 1.9.18
@@ -5808,7 +5486,7 @@ snapshots:
       '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/storage-history': file:../tarballs/conciv-storage-history-0.0.25.tgz
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)
+      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@fontsource/archivo': 5.3.0
       '@fontsource/jetbrains-mono': 5.3.0
       '@fontsource/source-sans-3': 5.3.1
@@ -5862,9 +5540,11 @@ snapshots:
       - vite
       - vite-plugin-solid
 
-  '@conciv/ui-kit-system@file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)':
+  '@conciv/ui-kit-system@file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@ark-ui/solid': 5.40.0(solid-js@1.9.18)
+      '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@solid-primitives/clipboard': 1.6.6(solid-js@1.9.18)
       '@solid-primitives/event-listener': 2.4.6(solid-js@1.9.18)
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.18)
@@ -5874,14 +5554,64 @@ snapshots:
       '@solid-primitives/timer': 1.4.4(solid-js@1.9.18)
       '@tanstack/solid-hotkeys': 0.17.1(solid-js@1.9.18)
       '@tanstack/solid-virtual': 3.13.53(solid-js@1.9.18)
+      '@zag-js/anatomy': 1.47.0
+      '@zag-js/checkbox': 1.47.0
+      '@zag-js/collapsible': 1.47.0
+      '@zag-js/collection': 1.47.0
+      '@zag-js/color-picker': 1.47.0
+      '@zag-js/combobox': 1.47.0
+      '@zag-js/core': 1.47.0
+      '@zag-js/dialog': 1.47.0
+      '@zag-js/dom-query': 1.47.0
+      '@zag-js/editable': 1.47.0
+      '@zag-js/hover-card': 1.47.0
       '@zag-js/json-tree-utils': 1.47.0
+      '@zag-js/listbox': 1.47.0
+      '@zag-js/live-region': 1.47.0
+      '@zag-js/menu': 1.47.0
+      '@zag-js/number-input': 1.47.0
+      '@zag-js/password-input': 1.47.0
+      '@zag-js/pin-input': 1.47.0
+      '@zag-js/popover': 1.47.0
+      '@zag-js/radio-group': 1.47.0
+      '@zag-js/select': 1.47.0
+      '@zag-js/slider': 1.47.0
+      '@zag-js/solid': 1.47.0(solid-js@1.9.18)
+      '@zag-js/splitter': 1.47.0
+      '@zag-js/switch': 1.47.0
+      '@zag-js/tabs': 1.47.0
+      '@zag-js/tags-input': 1.47.0
+      '@zag-js/types': 1.47.0
       class-variance-authority: 0.7.1
+      evlog: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       lucide-solid: 1.66.0(solid-js@1.9.18)
       solid-js: 1.9.18
+    transitivePeerDependencies:
+      - '@nestjs/common'
+      - '@nestjs/core'
+      - '@nuxt/kit'
+      - '@opentelemetry/api'
+      - '@orpc/server'
+      - '@tanstack/start-client-core'
+      - ai
+      - effect
+      - elysia
+      - eve
+      - express
+      - fastify
+      - h3
+      - hono
+      - next
+      - nitro
+      - nitropack
+      - ofetch
+      - react
+      - react-router
+      - vite
 
-  '@conciv/ui-kit-tap@file:../tarballs/conciv-ui-kit-tap-0.0.25.tgz(solid-js@1.9.18)':
+  '@conciv/ui-kit-tap@file:../tarballs/conciv-ui-kit-tap-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
-      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(solid-js@1.9.18)
+      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@floating-ui/dom': 1.8.0
       '@tiptap/core': 3.33.0(@tiptap/pm@3.33.0)
       '@tiptap/extension-document': 3.33.0(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))
@@ -5892,12 +5622,37 @@ snapshots:
       '@tiptap/extensions': 3.33.0(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)
       '@tiptap/pm': 3.33.0
       '@tiptap/suggestion': 3.33.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.33.0(@tiptap/pm@3.33.0))(@tiptap/pm@3.33.0)
+      '@zag-js/anatomy': 1.47.0
+      '@zag-js/core': 1.47.0
       solid-js: 1.9.18
+    transitivePeerDependencies:
+      - '@nestjs/common'
+      - '@nestjs/core'
+      - '@nuxt/kit'
+      - '@opentelemetry/api'
+      - '@orpc/server'
+      - '@tanstack/start-client-core'
+      - ai
+      - effect
+      - elysia
+      - eve
+      - express
+      - fastify
+      - h3
+      - hono
+      - next
+      - nitro
+      - nitropack
+      - ofetch
+      - react
+      - react-router
+      - vite
 
   '@conciv/ui-kit-terminal@file:../tarballs/conciv-ui-kit-terminal-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.18)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@tanstack/pacer': 0.23.1
       '@xterm/addon-fit': 0.11.0
       '@xterm/xterm': 6.0.0
@@ -5925,10 +5680,10 @@ snapshots:
       - react-router
       - vite
 
-  '@conciv/unplugin@file:../tarballs/conciv-unplugin-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
+  '@conciv/unplugin@file:../tarballs/conciv-unplugin-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(rolldown@1.2.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@conciv/app': file:../tarballs/conciv-app-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/backend': file:../tarballs/conciv-backend-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(solid-js@1.9.18)(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
+      '@conciv/backend': file:../tarballs/conciv-backend-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@effect/sql-sqlite-node@4.1.5(effect@4.1.5))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@opentelemetry/semantic-conventions@1.45.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai-persistence@1.1.0(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7)))(@tanstack/ai@1.7.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/backend-defaults': file:../tarballs/conciv-backend-defaults-0.0.25.tgz(@anthropic-ai/sdk@1.7.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7))(@opentelemetry/semantic-conventions@1.45.0)(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(ofetch@1.5.1)(react@19.3.1)(redis@6.3.1(@opentelemetry/api@1.9.1))(srvx@1.0.8)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/cli': file:../tarballs/conciv-cli-0.0.25.tgz
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -6050,7 +5805,6 @@ snapshots:
       - redis
       - rolldown
       - rollup
-      - solid-js
       - sql.js
       - sqlite3
       - srvx
@@ -6181,8 +5935,6 @@ snapshots:
     dependencies:
       hono: 4.13.17
 
-  '@iarna/toml@2.2.5': {}
-
   '@internationalized/date@3.12.4':
     dependencies:
       '@swc/helpers': 0.5.24
@@ -6190,15 +5942,6 @@ snapshots:
   '@internationalized/number@3.6.9':
     dependencies:
       '@swc/helpers': 0.5.24
-
-  '@isaacs/cliui@8.0.2':
-    dependencies:
-      string-width: 5.1.2
-      string-width-cjs: string-width@4.2.3
-      strip-ansi: 7.2.0
-      strip-ansi-cjs: strip-ansi@6.0.1
-      wrap-ansi: 8.1.0
-      wrap-ansi-cjs: wrap-ansi@7.0.0
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:
@@ -6519,8 +6262,6 @@ snapshots:
       '@npmcli/promise-spawn': 9.0.2
       node-gyp: 12.4.0
       proc-log: 6.1.0
-
-  '@one-ini/wasm@0.1.1': {}
 
   '@openapi-spec/downgrader@0.8.0':
     dependencies:
@@ -6850,20 +6591,6 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       shiki: 4.6.0
-
-  '@pkgjs/parseargs@0.11.0':
-    optional: true
-
-  '@react-grab/cli@0.2.0':
-    dependencies:
-      agent-install: 0.0.6
-      commander: 14.0.3
-      ignore: 7.0.14
-      ora: 9.4.1
-      package-manager-detector: 1.9.0
-      picocolors: 1.1.1
-      prompts: 2.4.2
-      tinyexec: 1.3.1
 
   '@redis/bloom@6.3.1(@redis/client@6.3.1(@opentelemetry/api@1.9.1))':
     dependencies:
@@ -7271,10 +6998,6 @@ snapshots:
   '@tanstack/devtools-event-client@0.5.1': {}
 
   '@tanstack/history@1.162.5': {}
-
-  '@tanstack/hotkeys@0.18.0':
-    dependencies:
-      '@tanstack/store': 0.11.2
 
   '@tanstack/hotkeys@0.19.0':
     dependencies:
@@ -8050,8 +7773,6 @@ snapshots:
 
   '@zumer/snapdom@3.3.3': {}
 
-  abbrev@2.0.0: {}
-
   abbrev@4.0.0: {}
 
   accepts@2.0.0:
@@ -8060,17 +7781,6 @@ snapshots:
       negotiator: 1.1.0
 
   agent-base@7.1.4: {}
-
-  agent-install@0.0.6:
-    dependencies:
-      '@iarna/toml': 2.2.5
-      commander: 14.0.3
-      jsonc-parser: 3.3.1
-      picocolors: 1.1.1
-      prompts: 2.4.2
-      yaml: 2.9.1
-
-  ai-motion@0.4.8: {}
 
   ajv-formats@3.0.1(ajv@8.20.0):
     optionalDependencies:
@@ -8083,16 +7793,6 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  ansi-regex@5.0.1: {}
-
-  ansi-regex@6.6.0: {}
-
-  ansi-styles@4.3.0:
-    dependencies:
-      color-convert: 2.0.1
-
-  ansi-styles@6.2.3: {}
-
   any-promise@1.3.0: {}
 
   anymatch@3.1.3:
@@ -8104,8 +7804,6 @@ snapshots:
 
   bail@2.0.2: {}
 
-  balanced-match@1.0.2: {}
-
   balanced-match@4.0.4: {}
 
   bin-links@6.0.3:
@@ -8115,10 +7813,6 @@ snapshots:
       proc-log: 6.1.0
       read-cmd-shim: 6.0.0
       write-file-atomic: 7.0.1
-
-  bippy@0.6.1(react@19.3.1):
-    dependencies:
-      react: 19.3.1
 
   body-parser@2.4.0:
     dependencies:
@@ -8133,10 +7827,6 @@ snapshots:
       type-is: 2.1.0
     transitivePeerDependencies:
       - supports-color
-
-  brace-expansion@2.1.8:
-    dependencies:
-      balanced-match: 1.0.2
 
   brace-expansion@5.0.12:
     dependencies:
@@ -8191,36 +7881,15 @@ snapshots:
     dependencies:
       clsx: 2.1.1
 
-  cli-cursor@5.0.0:
-    dependencies:
-      restore-cursor: 5.1.0
-
-  cli-spinners@3.4.0: {}
-
   clsx@2.1.1: {}
 
   cmd-shim@8.0.0: {}
 
-  color-convert@2.0.1:
-    dependencies:
-      color-name: 1.1.4
-
-  color-name@1.1.4: {}
-
   comma-separated-tokens@2.0.3: {}
-
-  commander@10.0.1: {}
-
-  commander@14.0.3: {}
 
   commander@4.1.1: {}
 
   common-ancestor-path@2.0.0: {}
-
-  config-chain@1.1.13:
-    dependencies:
-      ini: 1.3.8
-      proto-list: 1.2.4
 
   content-disposition@2.0.1: {}
 
@@ -8308,22 +7977,9 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  eastasianwidth@0.2.0: {}
-
-  editorconfig@1.0.7:
-    dependencies:
-      '@one-ini/wasm': 0.1.1
-      commander: 10.0.1
-      minimatch: 9.0.9
-      semver: 7.8.6
-
   ee-first@1.1.1: {}
 
   effect@4.1.5: {}
-
-  emoji-regex@8.0.0: {}
-
-  emoji-regex@9.2.2: {}
 
   encodeurl@2.0.1: {}
 
@@ -8450,11 +8106,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  foreground-child@3.3.1:
-    dependencies:
-      cross-spawn: 7.0.6
-      signal-exit: 4.1.0
-
   forwarded@0.2.0: {}
 
   fresh@2.0.0: {}
@@ -8469,8 +8120,6 @@ snapshots:
   function-bind@1.1.2: {}
 
   fuzzysort@3.1.0: {}
-
-  get-east-asian-width@1.7.0: {}
 
   get-intrinsic@1.3.0:
     dependencies:
@@ -8491,15 +8140,6 @@ snapshots:
     dependencies:
       dunder-proto: 1.0.1
       es-object-atoms: 1.1.2
-
-  glob@10.5.0:
-    dependencies:
-      foreground-child: 3.3.1
-      jackspeak: 3.4.3
-      minimatch: 9.0.9
-      minipass: 7.1.3
-      package-json-from-dist: 1.0.1
-      path-scurry: 1.11.1
 
   glob@13.0.5:
     dependencies:
@@ -8671,8 +8311,6 @@ snapshots:
     dependencies:
       minimatch: 10.2.6
 
-  ignore@7.0.14: {}
-
   import-in-the-middle@3.7.0:
     dependencies:
       cjs-module-lexer: 2.3.0
@@ -8680,8 +8318,6 @@ snapshots:
       module-details-from-path: 1.0.4
 
   inherits@2.0.4: {}
-
-  ini@1.3.8: {}
 
   ini@6.0.0: {}
 
@@ -8691,15 +8327,9 @@ snapshots:
 
   iron-webcrypto@1.2.1: {}
 
-  is-fullwidth-code-point@3.0.0: {}
-
-  is-interactive@2.0.0: {}
-
   is-plain-obj@4.1.0: {}
 
   is-promise@4.0.0: {}
-
-  is-unicode-supported@2.1.0: {}
 
   isbot@5.2.3: {}
 
@@ -8707,26 +8337,10 @@ snapshots:
 
   isexe@4.0.0: {}
 
-  jackspeak@3.4.3:
-    dependencies:
-      '@isaacs/cliui': 8.0.2
-    optionalDependencies:
-      '@pkgjs/parseargs': 0.11.0
-
   jiti@2.7.0:
     optional: true
 
   jose@6.2.17: {}
-
-  js-beautify@1.15.4:
-    dependencies:
-      config-chain: 1.1.13
-      editorconfig: 1.0.7
-      glob: 10.5.0
-      js-cookie: 3.0.8
-      nopt: 7.2.1
-
-  js-cookie@3.0.8: {}
 
   js-yaml@5.5.0:
     dependencies:
@@ -8745,15 +8359,11 @@ snapshots:
 
   json-stringify-nice@1.1.4: {}
 
-  jsonc-parser@3.3.1: {}
-
   jsonparse@1.3.1: {}
 
   just-diff-apply@5.5.0: {}
 
   just-diff@6.0.2: {}
-
-  kleur@3.0.3: {}
 
   launch-editor@2.14.2:
     dependencies:
@@ -8811,14 +8421,7 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  log-symbols@7.0.1:
-    dependencies:
-      is-unicode-supported: 2.1.0
-      yoctocolors: 2.2.0
-
   longest-streak@3.1.0: {}
-
-  lru-cache@10.4.3: {}
 
   lru-cache@11.5.3: {}
 
@@ -9180,15 +8783,9 @@ snapshots:
     dependencies:
       mime-db: 1.54.0
 
-  mimic-function@5.0.1: {}
-
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.0.12
-
-  minimatch@9.0.9:
-    dependencies:
-      brace-expansion: 2.1.8
 
   minipass-collect@2.0.1:
     dependencies:
@@ -9256,10 +8853,6 @@ snapshots:
       which: 6.0.1
 
   node-mock-http@1.0.5: {}
-
-  nopt@7.2.1:
-    dependencies:
-      abbrev: 2.0.0
 
   nopt@9.0.0:
     dependencies:
@@ -9329,10 +8922,6 @@ snapshots:
     dependencies:
       wrappy: 1.0.2
 
-  onetime@7.0.0:
-    dependencies:
-      mimic-function: 5.0.1
-
   oniguruma-parser@0.12.2: {}
 
   oniguruma-to-es@4.3.6:
@@ -9340,17 +8929,6 @@ snapshots:
       oniguruma-parser: 0.12.2
       regex: 6.1.0
       regex-recursion: 6.0.2
-
-  ora@9.4.1:
-    dependencies:
-      chalk: 5.6.2
-      cli-cursor: 5.0.0
-      cli-spinners: 3.4.0
-      is-interactive: 2.0.0
-      is-unicode-supported: 2.1.0
-      log-symbols: 7.0.1
-      stdin-discarder: 0.3.2
-      string-width: 8.3.0
 
   orderedmap@2.1.1: {}
 
@@ -9383,10 +8961,6 @@ snapshots:
       - '@emnapi/runtime'
 
   p-map@7.1.1: {}
-
-  package-json-from-dist@1.0.1: {}
-
-  package-manager-detector@1.9.0: {}
 
   pacote@21.5.1:
     dependencies:
@@ -9425,11 +8999,6 @@ snapshots:
   partial-json@0.1.7: {}
 
   path-key@3.1.1: {}
-
-  path-scurry@1.11.1:
-    dependencies:
-      lru-cache: 10.4.3
-      minipass: 7.1.3
 
   path-scurry@2.0.2:
     dependencies:
@@ -9475,11 +9044,6 @@ snapshots:
   promise-all-reject-late@1.0.1: {}
 
   promise-call-limit@3.0.2: {}
-
-  prompts@2.4.2:
-    dependencies:
-      kleur: 3.0.3
-      sisteransi: 1.0.5
 
   property-information@7.2.0: {}
 
@@ -9557,8 +9121,6 @@ snapshots:
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.12.5
 
-  proto-list@1.2.4: {}
-
   proxy-addr@2.0.8:
     dependencies:
       forwarded: 0.2.0
@@ -9602,13 +9164,6 @@ snapshots:
     dependencies:
       react: 19.3.1
       scheduler: 0.28.0
-
-  react-grab@0.2.0(react@19.3.1):
-    dependencies:
-      '@react-grab/cli': 0.2.0
-      bippy: 0.6.1(react@19.3.1)
-    optionalDependencies:
-      react: 19.3.1
 
   react@19.3.1: {}
 
@@ -9697,11 +9252,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  restore-cursor@5.1.0:
-    dependencies:
-      onetime: 7.0.0
-      signal-exit: 4.1.0
-
   rolldown@1.2.18:
     dependencies:
       '@oxc-project/types': 0.156.0
@@ -9736,10 +9286,6 @@ snapshots:
       path-to-regexp: 8.4.2
     transitivePeerDependencies:
       - supports-color
-
-  rrweb-snapshot@2.2.0:
-    dependencies:
-      postcss: 8.5.32
 
   safer-buffer@2.1.2: {}
 
@@ -9846,8 +9392,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  sisteransi@1.0.5: {}
-
   smart-buffer@4.2.0: {}
 
   smol-toml@1.9.1: {}
@@ -9897,37 +9441,10 @@ snapshots:
 
   statuses@2.0.2: {}
 
-  stdin-discarder@0.3.2: {}
-
-  string-width@4.2.3:
-    dependencies:
-      emoji-regex: 8.0.0
-      is-fullwidth-code-point: 3.0.0
-      strip-ansi: 6.0.1
-
-  string-width@5.1.2:
-    dependencies:
-      eastasianwidth: 0.2.0
-      emoji-regex: 9.2.2
-      strip-ansi: 7.2.0
-
-  string-width@8.3.0:
-    dependencies:
-      get-east-asian-width: 1.7.0
-      strip-ansi: 7.2.0
-
   stringify-entities@4.0.4:
     dependencies:
       character-entities-html4: 2.1.0
       character-entities-legacy: 3.0.0
-
-  strip-ansi@6.0.1:
-    dependencies:
-      ansi-regex: 5.0.1
-
-  strip-ansi@7.2.0:
-    dependencies:
-      ansi-regex: 6.6.0
 
   sucrase@3.35.1:
     dependencies:
@@ -9956,8 +9473,6 @@ snapshots:
   thenify@3.3.1:
     dependencies:
       any-promise: 1.3.0
-
-  tinyexec@1.3.1: {}
 
   tinyglobby@0.2.17:
     dependencies:
@@ -10119,18 +9634,6 @@ snapshots:
     dependencies:
       isexe: 4.0.0
 
-  wrap-ansi@7.0.0:
-    dependencies:
-      ansi-styles: 4.3.0
-      string-width: 4.2.3
-      strip-ansi: 6.0.1
-
-  wrap-ansi@8.1.0:
-    dependencies:
-      ansi-styles: 6.2.3
-      string-width: 5.1.2
-      strip-ansi: 7.2.0
-
   wrappy@1.0.2: {}
 
   write-file-atomic@7.0.1:
@@ -10143,9 +9646,8 @@ snapshots:
 
   yallist@5.0.0: {}
 
-  yaml@2.9.1: {}
-
-  yoctocolors@2.2.0: {}
+  yaml@2.9.1:
+    optional: true
 
   zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:

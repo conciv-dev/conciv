@@ -145,6 +145,10 @@
       "types": "./dist/simulation.d.ts",
       "import": "./dist/simulation.js"
     },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "import": "./dist/page.js"
+    },
     "./schema/integration-id": {
       "types": "./dist/schema/integration-id.d.ts",
       "import": "./dist/schema/integration-id.js"

@@ -1,7 +1,7 @@
 import type {z} from 'zod'
 import {TestRunner} from '@conciv/plugin-test-runner/rpc'
 import testRunnerCode from '@conciv/plugin-test-runner/plugin-experimental?raw'
-import {Definition as Page} from '@conciv/plugin-page/rpc'
+import {Definition as Page} from '@conciv/protocol/page'
 import type {FakeBundle} from '@internal/test-utils'
 import type {PlaygroundRpc} from './play-script'
 

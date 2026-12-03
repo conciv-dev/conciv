@@ -188,7 +188,6 @@
     },
     {
       "files": [
-        "packages/plugins/page/src/rpc.ts",
         "packages/plugins/page/src/machine.ts",
         "packages/plugins/page/src/connection.ts",
         "packages/plugins/tanstack/src/rpc.ts"

@@ -1065,9 +1065,6 @@ importers:
       '@conciv/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../../packages/plugins/page
       '@conciv/plugin-test-runner':
         specifier: workspace:*
         version: link:../../packages/plugins/test-runner
@@ -1086,6 +1083,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../packages/frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../../packages/plugins/page
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../../packages/plugins/terminal
@@ -2108,9 +2108,6 @@ importers:
       '@conciv/plugin-ios':
         specifier: workspace:^
         version: link:../plugins/ios
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../plugins/page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../protocol
@@ -2163,6 +2160,9 @@ importers:
       '@internal/frontend-defaults':
         specifier: workspace:*
         version: link:../frontend-defaults
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../plugins/page
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../plugins/terminal
@@ -2214,13 +2214,37 @@ importers:
       '@conciv/backend-defaults':
         specifier: workspace:^
         version: link:../backend-defaults
-      '@conciv/plugin-page':
+      '@conciv/backend-plugin-api':
         specifier: workspace:^
-        version: link:../plugins/page
+        version: link:../backend-plugin-api
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../protocol
       '@conciv/simulation':
         specifier: workspace:^
         version: link:../simulation
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../types
+      '@jridgewell/trace-mapping':
+        specifier: 'catalog:'
+        version: 0.3.31
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
+      es-toolkit:
+        specifier: 'catalog:'
+        version: 1.53.0
+      evlog:
+        specifier: 'catalog:'
+        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../plugins/page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -3707,9 +3731,6 @@ importers:
       '@blazediff/core':
         specifier: 'catalog:'
         version: 1.10.0
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -4134,15 +4155,15 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@internal/frontend-app-api':
         specifier: workspace:*
         version: link:../../frontend-app-api
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -4200,9 +4221,6 @@ importers:
 
   packages/plugins/tanstack:
     dependencies:
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -4240,6 +4258,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -4346,12 +4367,12 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/test-utils':
         specifier: workspace:*
         version: link:../../test-utils
@@ -4625,9 +4646,6 @@ importers:
       '@conciv/harness':
         specifier: workspace:*
         version: link:../../harness
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../../unplugin
@@ -4643,6 +4661,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -5004,9 +5025,6 @@ importers:
       '@conciv/plugin-ios':
         specifier: workspace:*
         version: link:../plugins/ios
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../plugins/page
       '@conciv/plugin-recorder':
         specifier: workspace:*
         version: link:../plugins/recorder

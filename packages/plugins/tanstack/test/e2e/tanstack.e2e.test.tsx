@@ -3,7 +3,7 @@ import {test} from '@conciv/backend-test-utils'
 import {screen, within} from '@solidjs/testing-library'
 import {createExtensionTester} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
 
 describe('the TanStack cards', () => {
@@ -37,7 +37,7 @@ describe('the TanStack cards', () => {
 
 describe('the agent finds the tab through the TanStack plugin', () => {
   test('the TanStack tab list names the focused tab', async ({createEngine}) => {
-    const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })

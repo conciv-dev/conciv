@@ -3,7 +3,7 @@ import type {QueryClient} from '@conciv/client'
 import type {Desktop, MountedSession} from '@conciv/frontend-plugin-api'
 import type {GrabFrame} from '@conciv/frontend-plugin-api/grab'
 import type {LocateResult, Page, SourceLoc} from '@conciv/frontend-plugin-api/page'
-import {Definition} from './rpc.js'
+import {Definition} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 
 export type OpenedSource = 'opened' | 'no-source' | 'failed'

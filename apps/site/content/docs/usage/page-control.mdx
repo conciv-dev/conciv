@@ -76,6 +76,30 @@ Learn more about the ask in the [Approvals documentation](/docs/usage/approvals)
   </Accordion>
 </Accordions>
 
+## Options
+
+Page control is the built-in plugin `conciv.page`. Write the entry as a pair, the plugin id and then its options:
+
+```ts twoslash title="vite.config.ts"
+import {defineConfig} from 'vite'
+import conciv from '@conciv/it/plugin/vite'
+
+export default defineConfig({
+  plugins: [
+    conciv({
+      plugins: [['conciv.page', {root: '#preview'}]], // [!code ++]
+    }),
+  ],
+})
+```
+
+| Option | What it does                                                                                                       | Default        |
+| ------ | ------------------------------------------------------------------------------------------------------------------ | -------------- |
+| `root` | A CSS selector. The page tools act only inside the element it matches, or inside the same-origin frame it matches. | the whole page |
+
+A plugin of your own drives the page through the page plugin's rpc contract, `Definition` from
+[`@conciv/protocol/page`](https://github.com/conciv-dev/conciv/blob/main/packages/protocol/src/page.ts).
+
 ## Next steps
 
 - **[Approvals](/docs/usage/approvals):** the card that asks before code runs in your page.

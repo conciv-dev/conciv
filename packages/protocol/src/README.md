@@ -17,6 +17,7 @@ those procedures use.
   (`browser-tab-event.ts`).
 - `execute-schemas.ts`: the `execute_typescript` tool's input and output schemas.
 - `simulation.ts`: the drive contract (`uiContract`) the widget serves in drive mode.
+- `page.ts`: the page plugin's rpc contract (`Definition`, id `experimental.page`) and every schema it reaches: the page operations table (`Operations`, each with its input, output, action, `mutating` and `capture`), `Action`, `Command`, `Result` with its base64 `File` codec, `Outcome`, `Control`, the stored grab, the element captures, the action queue results and the symbolication input. The page plugin (`@internal/plugin-page`) implements it; other plugins call it through `ctx.rpc(Definition)`.
 - `protocol.ts`: the `.` entry, re-exports `rows.ts`, `source-location.ts`, `contract.ts` and `code-reply.ts`.
 
 ## Invariants

@@ -4,21 +4,19 @@ import {Effect} from 'effect'
 import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {PageRaisedErrorSchema} from './page-types.js'
-import {RawFrameSchema, SourceLocSchema} from '@conciv/protocol'
-import {toolFailure, type Connection} from './connection.js'
-import {PageFiles} from './files.js'
-import {pageErrors} from './errors/errors.js'
 import {
-  CliTools,
+  PageRaisedErrorSchema,
   Operations,
-  PAGE_NAMESPACE,
-  PageChangeEntrySchema,
   type Action,
   type File,
   type Operation,
   type Result,
-} from './rpc.js'
+} from '@conciv/protocol/page'
+import {CliTools, PAGE_NAMESPACE, PageChangeEntrySchema} from './page-helpers.js'
+import {RawFrameSchema, SourceLocSchema} from '@conciv/protocol'
+import {toolFailure, type Connection} from './connection.js'
+import {PageFiles} from './files.js'
+import {pageErrors} from './errors/errors.js'
 import {PageSkill} from './skill.js'
 import type {Symbolicator} from './symbolicate.js'
 

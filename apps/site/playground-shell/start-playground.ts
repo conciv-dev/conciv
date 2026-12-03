@@ -4,7 +4,7 @@ import {createMemoryHistory} from '@tanstack/solid-router'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
-import {builtins as pageBuiltins} from '@conciv/plugin-page/builtins'
+import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
 import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
 import {ConcivApp, type BuiltinPlugins, type ComposedPlugin, type Platform} from '@internal/frontend-defaults'
 import shell from '@internal/frontend-defaults/package.json' with {type: 'json'}

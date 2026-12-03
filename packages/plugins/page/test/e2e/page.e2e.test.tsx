@@ -23,7 +23,7 @@ describe('the page plugin in the widget', () => {
   }
 
   async function openPage(createEngine: EngineFixtures['createEngine'], options: OpenPage = {}) {
-    const engine = await createEngine(options.config, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine(options.config, {plugins: ['@internal/plugin-page']})
     const served = await pageServes(engine, engine.session.id)
     await renderTestApp({
       engine,
@@ -453,7 +453,7 @@ describe('the page plugin in the widget', () => {
       createEngine,
     }) => {
       const user = userEvent.setup()
-      const engine = await createEngine({}, {plugins: ['@conciv/plugin-page']})
+      const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
       const alpha = await engine.newSession('Alpha')
       const bravo = await engine.newSession('Bravo')
       const onBravo = await pageServes(engine, bravo.id)

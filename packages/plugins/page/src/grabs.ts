@@ -4,7 +4,8 @@ import {Effect} from 'effect'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {PromptPresentationSchema} from '@conciv/types/chat-message-types'
 import type {SessionPrompt} from '@conciv/backend-plugin-api/effect/session'
-import {GRAB_NOTE_ORIGIN, GrabId, readGrabId, StoredGrab} from './rpc.js'
+import {GRAB_NOTE_ORIGIN, readGrabId} from './page-helpers.js'
+import {GrabId, StoredGrab} from '@conciv/protocol/page'
 
 export type GrabStore = ReturnType<typeof makeGrabStore>
 
