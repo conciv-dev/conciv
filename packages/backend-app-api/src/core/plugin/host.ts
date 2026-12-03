@@ -354,6 +354,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       interrupt: (input) =>
         sessions.interrupt(input.sessionId, {resume: input.resume}).pipe(Effect.map((interrupted) => ({interrupted}))),
       wait: (input) => sessions.wait(input.sessionId),
+      runs: sessions.runs,
       instructions: {
         entry: {
           list: Effect.fn(function* (input) {

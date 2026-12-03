@@ -9,7 +9,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {insightsReader} from '../utils/insights-reader.js'
 
 describe('sessions', () => {
-  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the stored errors, newest first", async ({
+  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the same runs and the stored errors, newest first", async ({
     createEngine,
     connect,
     fakeTimers,
@@ -78,6 +78,7 @@ describe('sessions', () => {
       runs.runs.map((run) => run.runId),
     )
     expect(thirdRun.next).toBeNull()
+    expect(await engine.rpc.call('insights-reader', 'runs', {})).toEqual(runs)
 
     vi.setSystemTime(now + 7_000)
     await client.logs.write({

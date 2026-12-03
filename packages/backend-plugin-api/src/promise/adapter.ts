@@ -484,6 +484,9 @@ export function fromPromise(plugin: Plugin.Plugin) {
             interrupt: adaptMethod(SessionInterruptSchemas, host.session.interrupt),
             update: adaptMethod(SessionUpdateSchemas, host.session.update),
             wait: adaptMethod(SessionIdSchemas, host.session.wait),
+            runs: {
+              list: (input) => run(host.session.runs.list(input)),
+            },
             instructions: {
               entry: {
                 list: adaptMethod(SessionIdSchemas, host.session.instructions.entry.list),

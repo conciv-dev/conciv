@@ -41,6 +41,7 @@ import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {engineErrorEntries} from '@conciv/errors'
 
 export {LogEvent, LogsQueryInput, LogsQueryOutput} from './schema/logs.js'
+export {RunsListInput, RunsListOutput} from './schema/runs.js'
 
 const StreamChunkSchema = z.custom<ChatEvent>((value) => typeof value === 'object' && value !== null)
 
