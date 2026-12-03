@@ -249,15 +249,13 @@ describe('the chat agent hears what changed and what it ran', () => {
   })
 })
 
-describe('the agent writes in the composer and works across sessions', () => {
-  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits, a starter the agent presses asks the person first, and an agent-sent first message titles a fresh session; the agent searches the session picker and opens a session from it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open; a tab another session takes over ends the call that waited on it', async ({
+describe('the agent writes in the composer', () => {
+  test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; a starter the agent presses asks the person first; an agent-sent first message titles a fresh session', async ({
     createEngine,
   }) => {
     const engine = await startEngine(createEngine)
-    const unwatched = await engine.newSession('Unwatched')
     const fresh = await engine.newSession()
     await showWidget(engine)
-    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 
     const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
       steps: [
@@ -384,26 +382,42 @@ describe('the agent writes in the composer and works across sessions', () => {
     expect(await firstSend).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByText('Auditing')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
+  })
+})
 
-    expect(await fresh.tool('agent_act').call({steps: [{ref: 'Session options', action: 'press'}]})).toEqual(
-      expect.objectContaining({ok: true}),
-    )
+describe('the agent moves to another session on the same widget', () => {
+  test('the agent searches the session picker and opens a session from it; another session on the same widget cannot undo the agent changes of this one; the agent presses the Settings link and settings open', async ({
+    createEngine,
+  }) => {
+    const engine = await startEngine(createEngine)
+    const unwatched = await engine.newSession('Unwatched')
+    await showWidget(engine)
+    const outsideAct = await engine.outside({client: 'conciv-test', tab: engine.session.id}).call('agent_act', {
+      steps: [
+        {ref: 'Model: Opus 5.5', action: 'press'},
+        {ref: 'Model', action: 'setValue', args: ['Sonnet 5.5']},
+      ],
+    })
+    expect(outsideAct.isError).toBeUndefined()
+
+    const opened = z
+      .object({appeared: z.array(z.object({ref: z.string(), component: z.string()}))})
+      .parse(await engine.session.tool('agent_act').call({steps: [{ref: 'Session options', action: 'press'}]}))
+    const picker = z.string().parse(opened.appeared.find((component) => component.component === 'combobox')?.ref)
     expect(
-      await fresh
-        .tool('agent_act')
-        .call({steps: [{ref: 'Session: Audit the shelf', action: 'setQuery', args: ['Shelve the crates']}]}),
+      await engine.session.tool('agent_act').call({steps: [{ref: picker, action: 'setQuery', args: ['Unwatched']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     expect(
-      await fresh.tool('agent_act').call({
+      await engine.session.tool('agent_act').call({
         steps: [
-          {ref: 'Session: Audit the shelf', action: 'setOpen', args: [true]},
+          {ref: picker, action: 'setOpen', args: [true]},
           {ref: 'Clear search', action: 'press'},
         ],
       }),
     ).toEqual(expect.objectContaining({ok: true}))
-    const switched = await fresh
+    const switched = await engine.session
       .tool('agent_act')
-      .failure({steps: [{ref: 'Search sessions', action: 'setValue', args: [[unwatched.id]]}]})
+      .failure({steps: [{ref: picker, action: 'setValue', args: [[unwatched.id]]}]})
     expect(switched.message).toContain('The conciv widget showing this session closed before it answered.')
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
     const notOwn = await unwatched.tool('agent_history').failure({op: 'undoSource', source: 'agent'})
@@ -430,19 +444,25 @@ describe('the agent writes in the composer and works across sessions', () => {
         expect.objectContaining({component: 'switch', label: 'Close on outside click'}),
       ]),
     )
+  })
+})
 
-    await userEvent.click(screen.getByRole('button', {name: 'Back to chat'}))
-    expect(await screen.findByRole('button', {name: 'Session options', description: 'Unwatched'})).toBeVisible()
-    const lateShip = unwatched.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
+describe('a tab another session takes over', () => {
+  test('a tab another session takes over ends the call that waited on it', async ({createEngine}) => {
+    const engine = await startEngine(createEngine)
+    const other = await engine.newSession()
+    await showWidget(engine)
+    const host = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    const lateShip = engine.session.tool('agent_act').failure({steps: [{ref: 'Ship the release', action: 'press'}]})
     await screen.findByRole('group', {name: 'Permission request'})
-    const [shownTab] = (await host.tabs.list({sessionId: unwatched.id})).tabs
+    const [shownTab] = (await host.tabs.list({sessionId: engine.session.id})).tabs
     expect(shownTab).toEqual(expect.objectContaining({id: expect.any(String)}))
-    const reopened = await engine.event('tab.opened', {data: {sessionID: fresh.id, tabId: shownTab?.id}})
+    const reopened = await engine.event('tab.opened', {data: {sessionID: other.id, tabId: shownTab?.id}})
     const left = new AbortController()
     const staleOpen =
       shownTab &&
       host.tabs
-        .open({sessionId: fresh.id, connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal})
+        .open({sessionId: other.id, connectionId: crypto.randomUUID(), tab: shownTab}, {signal: left.signal})
         .catch(() => 'left')
     await reopened.arrived
     expect(JSON.parse((await lateShip).message)).toEqual(
