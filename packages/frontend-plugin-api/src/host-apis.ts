@@ -247,7 +247,7 @@ export interface Sessions {
   attached(): AttachedSession | undefined
 }
 
-export type PanelState = 'closed' | 'open' | 'active' | 'visible'
+export type PanelState = 'closed' | 'opening' | 'open' | 'active' | 'visible' | 'closing'
 
 export interface OpenOptions {
   readonly tab?: 'open' | 'preview' | 'append' | 'select'
@@ -293,9 +293,11 @@ export interface Layout {
   hide(key: string, session: SessionRef): void
   /**
    * Where a key stands. "visible" while the widget is open, shows the session, and the tab is active; "open" while
-   * the widget is open, shows the session, and lists the tab but another is active; "closed" otherwise: while the
-   * widget is closed, the session is not the one shown, the tab is not in its pane strip, or before the app interface
-   * mounts. Never "active". Reactive.
+   * the widget is open, shows the session, and lists the tab but another is active; "opening" while the widget's open
+   * animation still runs for a tab that is then "visible" or "open"; "closing" while the widget's close animation runs
+   * for a tab that was "visible" or "open"; "closed" otherwise: once the widget is closed, the session is not the one
+   * shown, the tab is not in its pane strip, or before the app interface mounts. With reduced motion there is no
+   * animation, so never "opening" or "closing". Never "active". Reactive.
    *
    * @param key - `${plugin}:${tab id}`.
    * @param session - Any session.
