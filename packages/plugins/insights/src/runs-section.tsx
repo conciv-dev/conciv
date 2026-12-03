@@ -2,12 +2,10 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {median, sumBy} from 'es-toolkit'
 import {useInfiniteQuery, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES, rangeStart, type Range} from './format.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, toggled, type RunStatus, type View} from './view-state.js'
-
-const ROW_SIZE = 62
 
 type RunRow = Awaited<ReturnType<ConcivClient['runs']['list']>>['runs'][number]
 
@@ -29,39 +27,62 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
-function RunEntry(props: {ui: InternalUi; run: RunRow}): JSX.Element {
-  return (
-    <props.ui.SettingsRow
-      title={
-        <>
-          <props.ui.StatusDot tone={STATUS_TONE[props.run.status]} />
-          <span>{STATUS_LABEL[props.run.status]}</span>
-          <Show when={props.run.model}>
-            {(model) => <span class="text-chat-text-2 font-chat-mono font-normal min-w-0 truncate">{model()}</span>}
-          </Show>
-        </>
-      }
-      description={
-        <>
-          <Parts
-            values={[
-              props.run.harnessId,
-              formatDuration(props.run.durationMs),
-              formatTokens(props.run.usage),
-              formatCost(props.run.usage?.totalCostUsd),
-            ]}
-          />
-          <Show when={props.run.status === 'failed' && props.run.error}>
-            {(error) => <span class="text-chat-danger block break-anywhere">{error()}</span>}
-          </Show>
-        </>
-      }
-    >
-      <span class="text-chat-xs text-chat-text-3 shrink-0">
-        <props.ui.RelativeTime value={new Date(props.run.startedAt)} />
-      </span>
-    </props.ui.SettingsRow>
-  )
+function runColumns(ui: InternalUi): InternalDataTableColumn<RunRow>[] {
+  return [
+    {
+      id: 'started',
+      header: 'Started',
+      size: 104,
+      accessorFn: (run) => run.startedAt,
+      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.startedAt)} />,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      size: 112,
+      accessorFn: (run) => STATUS_LABEL[run.status],
+      cell: (context) => (
+        <span class="flex gap-1.5 items-center">
+          <ui.StatusDot tone={STATUS_TONE[context.row.original.status]} />
+          {STATUS_LABEL[context.row.original.status]}
+        </span>
+      ),
+    },
+    {
+      id: 'model',
+      header: 'Model',
+      accessorFn: (run) => run.model ?? '',
+      cell: (context) => <span class="font-chat-mono">{context.row.original.model ?? ''}</span>,
+    },
+    {id: 'harness', header: 'Harness', size: 96, accessorFn: (run) => run.harnessId},
+    {
+      id: 'duration',
+      header: 'Duration',
+      size: 88,
+      accessorFn: (run) => run.durationMs ?? 0,
+      cell: (context) => <span class="tabular-nums">{formatDuration(context.row.original.durationMs)}</span>,
+    },
+    {
+      id: 'tokens',
+      header: 'Tokens',
+      size: 144,
+      accessorFn: (run) => (run.usage?.inputTokens ?? 0) + (run.usage?.outputTokens ?? 0),
+      cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
+    },
+    {
+      id: 'cost',
+      header: 'Cost',
+      size: 88,
+      accessorFn: (run) => run.usage?.totalCostUsd ?? 0,
+      cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
+    },
+    {
+      id: 'error',
+      header: 'Error',
+      accessorFn: (run) => (run.status === 'failed' ? (run.error ?? '') : ''),
+      cell: (context) => <span class="text-chat-danger">{String(context.getValue())}</span>,
+    },
+  ]
 }
 
 function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
@@ -98,6 +119,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
       getNextPageParam: (page) => page.next,
     }),
   )
+  const columns = createMemo(() => runColumns(props.ui))
   const statusItem = (status: RunStatus): UiMenuCheckbox => ({
     type: 'checkbox',
     label: STATUS_LABEL[status],
@@ -127,16 +149,15 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           return (
             <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
               <RunsSummary runs={runs()} />
-              <props.ui.VirtualList
+              <props.ui.DataTable
                 label="Runs"
+                dense
                 rows={runs()}
-                readKey={(run) => run.runId}
-                readSize={() => ROW_SIZE}
+                columns={columns()}
+                getRowId={(run) => run.runId}
                 more={pages.hasNextPage}
                 onReachMore={() => (pages.isFetchingNextPage ? undefined : pages.fetchNextPage())}
-              >
-                {(run) => <RunEntry ui={props.ui} run={run} />}
-              </props.ui.VirtualList>
+              />
             </Show>
           )
         }}

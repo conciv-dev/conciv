@@ -20,6 +20,7 @@ export type ViewState = {
     text: string
     range: Range
     live: boolean
+    opened: string | undefined
   }
   runs: {statuses: RunStatus[]; range: Range}
 }
@@ -29,7 +30,7 @@ export type View = {readonly state: ViewState; readonly set: SetStoreFunction<Vi
 export function createView(): View {
   const [state, set] = createStore<ViewState>({
     section: 'Logs',
-    logs: {levels: [], source: 'all', draft: '', text: '', range: '24h', live: false},
+    logs: {levels: [], source: 'all', draft: '', text: '', range: '24h', live: false, opened: undefined},
     runs: {statuses: [], range: '24h'},
   })
   return {state, set}

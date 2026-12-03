@@ -2,14 +2,12 @@ import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {uniqBy} from 'es-toolkit'
 import {useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalUi} from '@internal/frontend-app-api'
+import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {RANGES, parseData, rangeStart, shortId, type Range} from './format.js'
-import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
+import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
 
 const SHOWN_MAX = 500
-const ROW_SIZE = 58
-
 type LogRow = Awaited<ReturnType<ConcivClient['logs']['query']>>['events'][number]
 
 type LevelTone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
@@ -66,52 +64,79 @@ function rowFields(row: LogRow): readonly {label: string; value: string}[] {
   )
 }
 
-function LogEntry(props: {ui: InternalUi; row: LogRow}): JSX.Element {
+function logColumns(ui: InternalUi): InternalDataTableColumn<LogRow>[] {
+  return [
+    {
+      id: 'time',
+      header: 'Time',
+      size: 104,
+      accessorFn: (row) => row.timestamp,
+      cell: (context) => <ui.RelativeTime value={new Date(context.row.original.timestamp)} />,
+    },
+    {
+      id: 'level',
+      header: 'Level',
+      size: 88,
+      accessorFn: (row) => row.level,
+      cell: (context) => (
+        <span class="flex gap-1.5 items-center">
+          <ui.StatusDot tone={LEVEL_TONE[context.row.original.level] ?? 'neutral'} />
+          {LEVEL_LABEL[context.row.original.level] ?? context.row.original.level}
+        </span>
+      ),
+    },
+    {id: 'source', header: 'Source', size: 80, accessorFn: (row) => sourceLabel(row.source)},
+    {id: 'message', header: 'Message', accessorFn: (row) => row.message ?? row.error ?? ''},
+    {
+      id: 'session',
+      header: 'Session',
+      size: 120,
+      accessorFn: (row) => shortId(row.sessionId),
+      cell: (context) => <span class="font-chat-mono">{shortId(context.row.original.sessionId)}</span>,
+    },
+  ]
+}
+
+function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
   const data = createMemo(() => parseData(props.row.data))
   return (
-    <props.ui.DisclosureRow
-      title={props.row.message ?? props.row.error ?? ''}
-      leading={<props.ui.StatusDot tone={LEVEL_TONE[props.row.level] ?? 'neutral'} />}
-      description={
-        <Parts
-          values={[
-            LEVEL_LABEL[props.row.level] ?? props.row.level,
-            sourceLabel(props.row.source),
-            shortId(props.row.sessionId),
-          ]}
-        />
-      }
-      trailing={
-        <span class="text-chat-xs text-chat-text-3 shrink-0">
-          <props.ui.RelativeTime value={new Date(props.row.timestamp)} />
-        </span>
-      }
+    <section
+      aria-label="Log details"
+      class="pt-3 border-t border-chat-line-soft flex shrink-0 flex-col gap-2 max-h-1/2 min-w-0 overflow-y-auto"
     >
-      <div class="flex flex-col gap-2 min-w-0">
-        <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
-          <For each={rowFields(props.row)}>
-            {(field) => (
-              <>
-                <dt class="text-chat-text-3">{field.label}</dt>
-                <dd class="text-chat-text-2 font-chat-mono m-0 min-w-0 break-anywhere">{field.value}</dd>
-              </>
-            )}
-          </For>
-        </dl>
-        <Show when={data() !== undefined}>
-          <props.ui.Json value={data()} />
-        </Show>
-      </div>
-    </props.ui.DisclosureRow>
+      <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
+        <For each={rowFields(props.row)}>
+          {(field) => (
+            <>
+              <dt class="text-chat-text-3">{field.label}</dt>
+              <dd class="text-chat-text-2 font-chat-mono m-0 min-w-0 break-anywhere">{field.value}</dd>
+            </>
+          )}
+        </For>
+      </dl>
+      <Show when={data() !== undefined}>
+        <props.ui.Json value={data()} />
+      </Show>
+    </section>
   )
 }
 
-function LogList(props: {ui: InternalUi; rows: readonly LogRow[]}): JSX.Element {
+function LogList(props: {ui: InternalUi; view: View; rows: readonly LogRow[]}): JSX.Element {
+  const columns = createMemo(() => logColumns(props.ui))
+  const opened = createMemo(() => props.rows.find((row) => row.id === props.view.state.logs.opened))
   return (
     <Show when={props.rows.length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
-      <props.ui.VirtualList label="Logs" rows={props.rows} readKey={(row) => row.id} readSize={() => ROW_SIZE}>
-        {(row) => <LogEntry ui={props.ui} row={row} />}
-      </props.ui.VirtualList>
+      <props.ui.DataTable
+        label="Logs"
+        dense
+        rows={props.rows}
+        columns={columns()}
+        getRowId={(row) => row.id}
+        onRowClick={(row) =>
+          props.view.set('logs', 'opened', props.view.state.logs.opened === row.id ? undefined : row.id)
+        }
+      />
+      <Show when={opened()}>{(row) => <LogDetails ui={props.ui} row={row()} />}</Show>
     </Show>
   )
 }
@@ -130,7 +155,7 @@ function LiveLogList(props: SectionProps & {view: View; stored: readonly LogRow[
   const rows = createMemo(() =>
     uniqBy([...(tail.data ?? []).toReversed(), ...props.stored], (row) => row.id).slice(0, SHOWN_MAX),
   )
-  return <LogList ui={props.ui} rows={rows()} />
+  return <LogList ui={props.ui} view={props.view} rows={rows()} />
 }
 
 function KeptCallout(props: SectionProps): JSX.Element {
@@ -222,7 +247,7 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
       </div>
       <Loaded ui={props.ui} what="logs" data={events.data} error={events.error} onRetry={() => void events.refetch()}>
         {(page) => (
-          <Show when={logs().live} fallback={<LogList ui={props.ui} rows={page().events} />}>
+          <Show when={logs().live} fallback={<LogList ui={props.ui} view={props.view} rows={page().events} />}>
             <LiveLogList ui={props.ui} utils={props.utils} view={props.view} stored={page().events} />
           </Show>
         )}
