@@ -54,21 +54,13 @@ export default Plugin.define({
       })
       tools.add({
         name: 'shelf_water',
-        description: 'Start watering a plant on the shelf; the caller is told when it is watered',
+        description: 'Water a plant on the shelf; answers once the plant is watered',
         input: Plant,
-        output: z.object({plant: z.string(), watering: z.boolean()}),
-        execute: async ({plant}, tool) => {
+        output: z.object({plant: z.string(), watered: z.string()}),
+        execute: async ({plant}) => {
           const finished = Promise.withResolvers<string>()
           watering.push(finished.resolve)
-          await ctx.job.start({
-            id: tool.id,
-            type: 'page-queue',
-            background: true,
-            recovery: {kind: 'page-queue', sessionID: tool.sessionId, queueId: tool.id},
-            metadata: {toolCallId: tool.id, origin: tool.origin},
-            run: () => finished.promise,
-          })
-          return {output: {plant, watering: true}}
+          return {output: {plant, watered: await finished.promise}}
         },
       })
       tools.add({

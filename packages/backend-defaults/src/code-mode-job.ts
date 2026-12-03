@@ -44,15 +44,19 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-export function handedOffReply(id: string) {
-  return {job: id, status: 'running', wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [id]}}}
+function waitInput(id: string, tab: SessionId | null) {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: tab === null ? {jobs: [id]} : {jobs: [id], tab}}
 }
 
-export function waitedReply(waited: readonly WaitedJob[]) {
+export function handedOffReply(id: string, tab: SessionId | null = null) {
+  return {job: id, status: 'running', wait: waitInput(id, tab)}
+}
+
+export function waitedReply(waited: readonly WaitedJob[], tab: SessionId | null = null) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job.id]}}}
+        ? {job: job.id, status: job.status, wait: waitInput(job.id, tab)}
         : {
             job: job.id,
             status: job.status,
@@ -61,10 +65,6 @@ export function waitedReply(waited: readonly WaitedJob[]) {
           },
     ),
   }
-}
-
-export function handedOffText(id: string): string {
-  return `Script ${id} is still running, likely waiting for the user to approve it in the tab. Its result is not lost: call wait_jobs with the same tab to get it.`
 }
 
 function notice(job: Job.Info) {

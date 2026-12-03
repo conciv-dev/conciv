@@ -33,7 +33,14 @@ import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type Tur
 import {aiErrors} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait} from './code-mode-job.js'
 
-export {assistCapabilities, toolDomainCapabilities, type CodeCapability, type ToolDomain} from './code-mode.js'
+export {
+  assistCapabilities,
+  toolCatalog,
+  toolDomainCapabilities,
+  type CodeCapability,
+  type ToolCatalog,
+  type ToolDomain,
+} from './code-mode.js'
 export type {SessionPort} from './turn.js'
 export {MarkerId} from './marker-id.js'
 

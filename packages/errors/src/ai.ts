@@ -23,6 +23,19 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'An outside run has no tab, and this capability works on the page of one.',
     fix: 'Call list_tabs, then pass the id of an open tab as tab to execute_typescript.',
   },
+  TAB_NOT_OPEN: {
+    status: 404,
+    message: ({tab}: {tab: string}) => `tab ${tab} is not open on this engine; call list_tabs`,
+    why: 'The tab closed, or it is open on another engine.',
+    fix: 'Call list_tabs and pass the id of an open tab.',
+  },
+  TOOL_NOT_IN_SESSION: {
+    status: 404,
+    message: ({name, session}: {name: string; session: string}) =>
+      `${name} is not available in tab ${session}; call discover_tools with tab ${session} to see what it has`,
+    why: "The tab's session has no such capability, or its permission rules forbid it.",
+    fix: 'Call discover_tools with the same tab, then use a capability it lists.',
+  },
   SECRET_PARAMETER: {
     status: 400,
     message: ({tool, parameter}: {tool: string; parameter: string}) =>

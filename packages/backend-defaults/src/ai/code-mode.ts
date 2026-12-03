@@ -339,7 +339,7 @@ function validated(schema: SchemaInput | undefined, value: unknown, failure: str
   }
 }
 
-const DISCOVER_DESCRIPTION =
+export const DISCOVER_DESCRIPTION =
   'Return the full TypeScript signature, description and declared errors of named sandbox capabilities. Pass toolNames: the external_* capability names listed for execute_typescript (the external_ prefix is optional). Call this as its own tool call before writing execute_typescript code that uses those capabilities; it is not available inside the sandbox.'
 
 const SEARCH_DESCRIPTION = 'Search available tools'

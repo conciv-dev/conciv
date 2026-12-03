@@ -15,6 +15,11 @@ import {
 } from '@internal/engine-kit'
 import {createBackend} from '../../src/backend.js'
 import type {ConcivConfig} from '@conciv/types/config-types'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+
+const BROWSER_TAB = 'tab_00000000-0000-4000-8000-000000000001'
 
 type Launched = {engine: Engine; client: EngineClient}
 
@@ -33,6 +38,8 @@ type Fixtures = EngineFixtures & {
   connect: (engine: Engine) => EngineClient
   untrusted: (engine: Engine) => EngineClient
   agentPath: (bins: string[]) => string
+  openTab: (engine: Engine) => Promise<void>
+  hubAgent: (engine: Engine) => Promise<MCPClient>
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
 }
 
@@ -64,6 +71,39 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
       return client.rpc
     })
     for (const client of clients) client.close()
+  },
+  openTab: async ({task: _task}, use) => {
+    const opened: Array<{client: BrowserClient; gone: AbortController; closed: Promise<unknown>}> = []
+    await use(async (engine) => {
+      const client = browserClient(engine.address.apiBase, {token: engine.address.token})
+      const changes = (await client.rpc.tabs.changes())[Symbol.asyncIterator]()
+      await changes.next()
+      const gone = new AbortController()
+      const tab = {id: BROWSER_TAB, url: 'http://localhost:5173/', title: 'Home', focused: true, visible: true}
+      const closed = client.rpc.tabs
+        .open({sessionId: engine.session.id, connectionId: 'widget-1', tab}, {signal: gone.signal})
+        .catch(() => 'closed')
+      opened.push({client, gone, closed})
+      await changes.next()
+      await changes.return?.()
+    })
+    for (const {client, gone, closed} of opened) {
+      gone.abort()
+      await closed
+      client.close()
+    }
+  },
+  hubAgent: async ({task: _task}, use) => {
+    const clients: MCPClient[] = []
+    await use(async (engine) => {
+      const url = new URL('/api/mcp', engine.address.apiBase)
+      url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, engine.address.token)
+      const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'}
+      const client = await createMCPClient({transport: {type: 'http', url: url.href, headers}})
+      clients.push(client)
+      return client
+    })
+    await Promise.all(clients.map((client) => client.close()))
   },
   agentPath: async ({task: _task}, use) => {
     await use((bins) => {

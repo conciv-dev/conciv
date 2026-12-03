@@ -146,27 +146,27 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   CALL_FAILED: {
     status: 502,
-    message: ({root, reason, after}: {root: string; reason: string; after: string}) =>
-      `the call failed on the conciv engine at ${root} (${reason}); it was not retried, since the block may already have acted on a page; ${after}`,
-  },
-  TAB_CALL_FAILED: {
-    status: 502,
-    message: ({tab, root, reason}: {tab: string; root: string; reason: string}) =>
-      `the call on tab ${tab} failed on the conciv engine at ${root} (${reason}); it was not retried, since the block may already have acted on a page; the next call looks up the engine holding the tab again`,
-  },
-  NO_RUNNER: {
-    status: 503,
-    message: ({silent}: {silent: string}) => `no conciv dev server answered: ${silent}`,
+    message: ({root, reason}: {root: string; reason: string}) =>
+      `the call failed on the conciv engine at ${root} (${reason}); it was not sent again, since it may already have acted on a page`,
   },
   NO_USABLE_RUNNER: {
     status: 503,
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,
   },
-  PROBE_FAILED: {status: 503, message: ({text}: {text: string}) => text},
-  TAB_PROBES_FAILED: {
+  NO_MCP_URL: {
     status: 503,
-    message: ({tab, failures}: {tab: string; failures: string}) =>
-      `cannot tell whether tab ${tab} is open: no engine that answered has it, and ${failures}; nothing ran`,
+    message: ({root}: {root: string}) =>
+      `the conciv engine at ${root} records no MCP address; upgrade its @conciv packages`,
+  },
+  MCP_NOT_LOOPBACK: {
+    status: 503,
+    message: ({root}: {root: string}) =>
+      `the conciv engine at ${root} records an MCP address that is not on this machine; the hub refuses to send to it`,
+  },
+  HUB_PROTOCOL_NEWER: {
+    status: 503,
+    message: ({engine, hub, agent}: {engine: number; hub: number; agent: string}) =>
+      `the engine speaks hub protocol ${engine} and this hub speaks ${hub}; update the hub: npx -y @conciv/cli@latest mcp serve --agent ${agent}`,
   },
   NO_INSTALL_COMMAND: {status: 500, message: ({name}: {name: string}) => `nypm planned no command to add ${name}`},
   INSTALL_FAILED: {
