@@ -24,22 +24,19 @@ type Confirmed<Row extends object> =
   | {readonly type: 'write'; readonly row: Row}
   | {readonly type: 'delete'; readonly key: string}
 
-const written = {refetch: false} as const
-
 const callRpc = <A>(call: () => Promise<A>) => Effect.tryPromise({try: call, catch: (cause) => cause})
 
 function confirmRows<Row extends object>(
   params: Ref.Ref<Option.Option<SyncParams<Row>>>,
-  readKey: (row: Row) => string,
   confirmed: readonly Confirmed<Row>[],
 ): Effect.Effect<void> {
   return Ref.get(params).pipe(
     Effect.map(
       Option.map((sync) => {
-        sync.begin({immediate: true})
+        sync.begin()
         for (const entry of confirmed) {
           if (entry.type === 'delete') sync.write({type: 'delete', key: entry.key})
-          else sync.write({type: sync.collection.has(readKey(entry.row)) ? 'update' : 'insert', value: entry.row})
+          else sync.write({type: 'update', value: entry.row})
         }
         sync.commit()
       }),
@@ -70,7 +67,7 @@ const buildSync = <Row extends object>(deps: {
       const write = (key: string, row: Row | undefined): void => {
         params.begin()
         if (!row) params.write({type: 'delete', key})
-        if (row) params.write({type: params.collection.has(key) ? 'update' : 'insert', value: row})
+        if (row) params.write({type: 'update', value: row})
         params.commit()
       }
       const load = (replace: boolean) =>
@@ -131,7 +128,7 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
 }) {
   const {runtime, feed, room, table, ops, toInsert, onWriteFailed} = deps
   const params = Ref.makeUnsafe<Option.Option<SyncParams<Row>>>(Option.none())
-  const confirm = (entry: Confirmed<Row>) => confirmRows(params, (row: Row) => row.id, [entry])
+  const confirm = (entry: Confirmed<Row>) => confirmRows(params, [entry])
   const reported = <Mutation>(
     mutations: readonly Mutation[],
     save: (mutation: Mutation) => Effect.Effect<Confirmed<Row>, unknown>,
@@ -139,7 +136,7 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
     runtime.runPromise(
       Effect.forEach(mutations, (mutation) => Effect.flatMap(save(mutation), confirm), {discard: true}).pipe(
         Effect.tapError((error) => Effect.sync(() => onWriteFailed(error))),
-        Effect.as(written),
+        Effect.asVoid,
       ),
     )
 
@@ -196,7 +193,6 @@ export function whiteboardElementOptions(deps: {
   const confirm = (rows: readonly ElementRow[]) =>
     confirmRows(
       params,
-      (row: ElementRow) => row.elementId,
       rows.map((row) => ({type: 'write', row}) as const),
     )
   const putElement = (row: ElementRow) =>
@@ -246,7 +242,7 @@ export function whiteboardElementOptions(deps: {
     onDelete: ({transaction}: DeleteMutationFnParams<ElementRow, string>) =>
       runtime.runPromise(
         callRpc(() => ops.bulkDelete(transaction.mutations.map((mutation) => String(mutation.key)))).pipe(
-          Effect.as(written),
+          Effect.asVoid,
         ),
       ),
     utils: {
