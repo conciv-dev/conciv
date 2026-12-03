@@ -14,6 +14,8 @@ type Primitive = {
   readonly held?: readonly HeldKey[]
 }
 
+type OptionKind = 'boolean' | 'number' | ((attribute: string | null) => unknown)
+
 const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -73,6 +75,22 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
   combobox: {actions: [same('setOpen'), same('setValue'), clear, {action: 'setQuery', method: 'setInputValue'}]},
 }
 
+const checkedAttribute = (attribute: string | null) =>
+  attribute === null ? undefined : attribute === 'indeterminate' ? 'indeterminate' : attribute !== 'false'
+
+const layoutAttribute = (attribute: string | null) => attribute?.split(',').map(Number)
+
+const optionKinds: Readonly<Partial<Record<string, Readonly<Record<string, OptionKind>>>>> = {
+  checkbox: {checked: checkedAttribute},
+  switch: {checked: 'boolean'},
+  'password-input': {visible: 'boolean'},
+  resizable: {layout: layoutAttribute},
+}
+
+function readPrimitiveOptions(component: string): Readonly<Record<string, OptionKind>> {
+  return {open: 'boolean', ...optionKinds[component]}
+}
+
 function readPrimitiveHeld(name: string): readonly HeldKey[] {
   return primitives[name]?.held ?? []
 }
@@ -105,4 +123,4 @@ function withPrimitiveActions(name: string, api: object): object {
   return Object.fromEntries([...calls, ...Object.entries(own).filter(([key]) => !names.has(key))])
 }
 
-export {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, withPrimitiveActions}
+export {readPrimitiveActions, readPrimitiveHeld, readPrimitiveName, readPrimitiveOptions, withPrimitiveActions}

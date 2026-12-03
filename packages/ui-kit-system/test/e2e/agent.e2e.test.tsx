@@ -545,6 +545,8 @@ describe('an agent opens overlays and resizes panels', () => {
       </HoverCard>
     ))
     const ada = card.agent.snapshot().find((entry) => entry.component === 'hover-card')
+    const textual = await card.agent.act({steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: ['false']}]})
+    expect(textual.error).toEqual({step: 0, message: expect.stringContaining('takes true or false, not "false".')})
     const shown = await card.agent.act(
       {steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: [true]}]},
       {callId: 'call-card'},
@@ -566,9 +568,16 @@ describe('an agent opens overlays and resizes panels', () => {
     await expect.element(page.getByText('Editor')).toBeVisible()
     const laidOut = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: [[50, 50]]}]})
     expect(laidOut.ok).toBe(true)
+    const typedLayout = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: ['60,40']}]})
+    expect(typedLayout.ok).toBe(true)
+    expect(split.heard.at(-1)).toEqual(expect.objectContaining({value: [60, 40], source: 'agent'}))
     await userEvent.click(page.getByRole('separator', {name: 'Resize files'}))
     await userEvent.keyboard('{ArrowRight}')
-    expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual(['size agent', 'size keyboard'])
+    expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual([
+      'size agent',
+      'size agent',
+      'size keyboard',
+    ])
     split.unmount()
   })
 })

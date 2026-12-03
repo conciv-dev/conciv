@@ -14,6 +14,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
+import {readPrimitiveOptions} from './primitives.js'
 import {withSource} from './modality.js'
 import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
@@ -223,6 +224,34 @@ function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; give
       explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
     })
   }
+}
+
+function valueFor(entry: Entry, action: string, value: unknown) {
+  const spec = readPrimitiveOptions(entry.component)[`${action.charAt(3).toLowerCase()}${action.slice(4)}`]
+  const refuse = (expected?: string) => {
+    const given = JSON.stringify(value) ?? 'nothing'
+    throw toolErrors.ACT_MALFORMED({
+      explanation: `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes ${expected ? `${expected}, not` : 'no'} ${given}.`,
+    })
+  }
+  if (spec === 'boolean') {
+    return typeof value === 'boolean' ? value : refuse('true or false')
+  }
+  if (spec === 'number') {
+    const number = typeof value === 'string' && value.trim() ? Number(value) : value
+    return typeof number === 'number' && !Number.isNaN(number) ? number : refuse('a number')
+  }
+  if (typeof spec !== 'function') {
+    return value
+  }
+  const parsed = spec(String(value))
+  if (typeof parsed === 'boolean' && typeof value !== 'boolean') {
+    return refuse('true or false')
+  }
+  if (typeof value !== 'string') {
+    return value
+  }
+  return parsed == null || Number.isNaN(parsed) ? refuse() : parsed
 }
 
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
@@ -1820,7 +1849,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         action !== 'setValue' && /^set[A-Z]/.test(action)
           ? `${action.charAt(3).toLowerCase()}${action.slice(4)}`
           : undefined
-      if (listKey && Array.isArray(state[listKey]) && !Array.isArray(args[0])) {
+      if (
+        listKey &&
+        Array.isArray(state[listKey]) &&
+        !Array.isArray(args[0]) &&
+        typeof readPrimitiveOptions(entry.component)[listKey] !== 'function'
+      ) {
         if (typeof args[0] !== 'string') {
           throw new Error(
             `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(args[0]) ?? 'nothing'}.`,
@@ -1958,6 +1992,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         if (hasList && unknown !== undefined) {
           throw wrongGuess(`No item ${JSON.stringify(unknown)} in ${entry.label ?? entry.component} (${entry.ref}).`)
         }
+      }
+      if (/^set[A-Z]/.test(action)) {
+        args = [valueFor(entry, action, args[0]), ...args.slice(1)]
       }
       if (
         entry.component !== 'autocomplete' &&
