@@ -7,13 +7,14 @@ import {Empty, Loaded, SECTION, type SectionProps} from './loaded.js'
 type SessionPage = Awaited<ReturnType<ConcivClient['sessions']['list']>>
 type SessionRow = SessionPage['sessions'][number]
 
-const SESSION_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {harness: 'md', tokens: 'lg'}
+const SESSION_SHOWN_FROM: Readonly<Record<string, InternalDataTableWidth>> = {harness: 'md', tokens: 'xl'}
 
 function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
   return [
     {
       id: 'title',
       header: 'Title',
+      minSize: 120,
       accessorFn: (session) => session.title,
       cell: (context) => (
         <span class="flex gap-1.5 min-w-0 items-center">
@@ -28,7 +29,7 @@ function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
     {
       id: 'lastRun',
       header: 'Last run',
-      size: 104,
+      size: 96,
       accessorFn: (session) => session.lastRunAt ?? 0,
       cell: (context) => (
         <Show when={context.row.original.lastRunAt}>
@@ -39,15 +40,15 @@ function sessionColumns(ui: InternalUi): InternalDataTableColumn<SessionRow>[] {
     {
       id: 'cost',
       header: 'Cost',
-      size: 88,
+      size: 72,
       accessorFn: (session) => session.usage?.totalCostUsd ?? 0,
       cell: (context) => <span class="tabular-nums">{formatCost(context.row.original.usage?.totalCostUsd)}</span>,
     },
-    {id: 'harness', header: 'Harness', size: 96, accessorFn: (session) => session.harnessKind},
+    {id: 'harness', header: 'Harness', size: 88, accessorFn: (session) => session.harnessKind},
     {
       id: 'tokens',
       header: 'Tokens',
-      size: 144,
+      size: 136,
       accessorFn: (session) => (session.usage?.inputTokens ?? 0) + (session.usage?.outputTokens ?? 0),
       cell: (context) => <span class="tabular-nums">{formatTokens(context.row.original.usage)}</span>,
     },
