@@ -89,5 +89,5 @@ export function createTabs(input: TabsInput) {
       open.delete(tabId)
       entry.ended.resolve('closed')
     })
-  return {handlers, forget}
+  return {handlers, forget, list}
 }

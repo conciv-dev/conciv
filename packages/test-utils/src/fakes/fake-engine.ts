@@ -1,5 +1,6 @@
 import {contract, type DraftRow} from '@conciv/protocol'
 import {UiAgent} from '@conciv/protocol/ui-agent'
+import {Definition as PageDefinition} from '@conciv/protocol/page'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {modelMessagesToUIMessages} from '@tanstack/ai-client'
 import manifest from '../../package.json' with {type: 'json'}
@@ -7,6 +8,7 @@ import type {EngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
 import {authHandlers, endLinks, fakeConnection, issueCode, type Access} from './fake-connection.js'
+import {createPage} from './fake-page.js'
 import {createPlugins} from './fake-plugins.js'
 import {buildRouter, withSendRecorded} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
@@ -67,6 +69,8 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     directory,
     publish,
   )
+  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
+  const page = createPage({list: tabs.list, emit: publish})
   const chat = createChat(
     {
       sessions: store.sessions,
@@ -78,11 +82,18 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
+    page.tool,
   )
-  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
   const uiAgent = createUiAgent()
   const plugins = createPlugins(
-    {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},
+    {
+      ...options,
+      plugins: {
+        [UiAgent.id]: uiAgent.handlers,
+        ...options.plugins,
+        [PageDefinition.id]: {...page.handlers, ...options.plugins?.[PageDefinition.id]},
+      },
+    },
     location,
     unanswered,
     publish,

@@ -27,6 +27,7 @@ import type {
   FakeReply,
   FakeSend,
   FakeSynthetic,
+  FakeTool,
   Promisable,
 } from './fake-types.js'
 
@@ -262,6 +263,7 @@ export function createChat(
   store: ChatStore,
   options: Pick<FakeEngineOptions, 'tools' | 'tokensPerSecond'>,
   readTurn: (messages: readonly unknown[]) => ChatMessage[],
+  page: (sessionId: string, name: string, signal: AbortSignal) => FakeTool | undefined,
 ) {
   const script: Held[] = []
   const runs = new Map<string, Run>()
@@ -339,6 +341,7 @@ export function createChat(
   }
   const executeDeps = (sessionId: string): ExecuteDeps => ({
     tools: options.tools,
+    page: (name, signal) => page(sessionId, name, signal),
     ask: (call, request, signal) => ask(sessionId, call, request, signal),
     answer,
   })

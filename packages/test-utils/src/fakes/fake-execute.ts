@@ -18,6 +18,7 @@ export type AskedCall = {
 
 export type ExecuteDeps = {
   readonly tools: Readonly<Record<string, FakeTool>> | undefined
+  readonly page: (name: string, signal: AbortSignal) => FakeTool | undefined
   readonly ask: (call: AskedCall, request: FakeAsk, signal: AbortSignal) => Promise<PermissionReply>
   readonly answer: (toolCallId: string, signal: AbortSignal) => Promise<UiAnswerValue>
 }
@@ -31,7 +32,7 @@ export type ExecuteSink = {
   readonly signal: AbortSignal
 }
 
-export type ExecuteOutcome =
+type ExecuteOutcome =
   | {readonly kind: 'done'; readonly value: unknown}
   | {readonly kind: 'denied'}
   | {readonly kind: 'failed'; readonly message: string}
@@ -121,7 +122,7 @@ async function runTool(
   name: string,
   input: unknown,
 ): Promise<ExecuteOutcome> {
-  const tool = deps.tools?.[name]
+  const tool = deps.tools?.[name] ?? deps.page(name, sink.signal)
   if (tool === undefined && name === UI_TOOL) {
     const value = await deps.answer(childId, sink.signal)
     return {kind: 'done', value: {answered: true, value}}
