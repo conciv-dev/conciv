@@ -64,3 +64,28 @@ A script still running after 10 s is answered with its job id, and the agent rea
 4. **Registration and docs.** `@latest` registration, the site and README docs, and the spec.
 
 Also ruled the same day: no hub/chat split of jobs (`wait_jobs` has one path for every caller, no `origin` on job recovery), and no direct `@modelcontextprotocol/client` dependency where TanStack's MCP client and server cover it.
+
+## Ruling (maintainer, 2026-12-03, later): one PR, built to this design
+
+#1340–#1343 are closed. Their engine `mcp.ts` picked a session twice (once per request, again per `tab` argument, building a second code session) and grew an admission maze (`into`, `admitInto`, `refuseDisconnected`, `admittedInJob`, a lazy `claim`). The hub ships as ONE PR from main, built to the design below. Nothing outside it.
+
+### Design
+
+**The tab travels as the session header, not as a tool argument.**
+
+- The engine's `/api/mcp` stays session-bound per request, exactly as on main: `sessionIdFromHeaders` (`conciv-session-id`) picks the session, `resolveSession` resolves it once, and the tools are built for that session. No `tab` input on any engine tool, no second session, no new admission code: `gated`/`admit` stay main's.
+- The hub owns `tab`. It advertises each engine tool with `tab` added to the engine's input schema, strips `tab` from the arguments, and forwards the call with `conciv-session-id: <tab>` plus the origin headers (`conciv-origin: hub`, `conciv-client: <agent>`). A call without `tab` goes with no session header, as today's outside call.
+- One MCP client per engine and tab (the header is fixed per client), held in an Effect `RcMap`.
+
+**What the engine adds, only this:**
+
+1. `list_tabs`, registered for hub-origin requests; the tab rows come from a tabs module next to the tab code, not from `mcp.ts`.
+2. A hub-origin hand-off answers the same structured reply a chat call gets (`{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [id]}}}`), and `wait_jobs` keeps main's one path (`codeModeWait(scope.id, ...)`). The hub adds the tab back when it forwards `wait_jobs`. `handedOffText` goes.
+3. The registry row: `mcpUrl` and `hubProtocol` (add-only migration), written at engine start.
+4. The `code.*` RPC procedures the old hub used are deleted.
+
+**What the hub is:** the four tools; descriptions from the engine's `tools/list` (a fallback sentence each when no engine runs); `tab` validated and routed; the engine's result returned unchanged. One tab-owner lookup (`list_tabs` with `{tab}` on each usable engine). Safety as above: loopback `mcpUrl`, `/health` identity, a re-send only when the call never ran (connection refused, or 401 after a restart), `hubProtocol`. TanStack's MCP client and server only.
+
+**Tests, one per flow:** engine (`mcp.it`): `list_tabs` for a hub caller; a hub-origin hand-off returns the structured reply and `wait_jobs` reads it. CLI (`hub.it`): the agent lists tabs, runs on a tab, gets a job id and reads it with `wait_jobs`; an unreachable, newer or off-machine engine is listed as unreachable. The budget is raised only with the per-case account.
+
+**Open question (maintainer):** the hub's own `tools/list` at agent start: read the engine's descriptions with no session header (which on main finds or creates the project's external session row), or use the hub's fixed fallback sentences until a `tab` is known?
