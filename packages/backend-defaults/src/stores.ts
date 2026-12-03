@@ -1,6 +1,6 @@
 import {eq, sql} from 'drizzle-orm'
 import {Effect} from 'effect'
-import {chatMessages, chatMetadata, chatRuns} from './db/run-schema.js'
+import {chatActivities, chatMessages, chatMetadata, chatRuns} from './db/run-schema.js'
 import type {ConcivDb} from './db/connection.js'
 
 export async function runningThreadIds(db: ConcivDb): Promise<ReadonlySet<string>> {
@@ -17,6 +17,7 @@ export async function clearThread(db: ConcivDb, threadId: string): Promise<void>
       Effect.gen(function* () {
         yield* tx.delete(chatRuns).where(eq(chatRuns.threadId, threadId))
         yield* tx.delete(chatMessages).where(eq(chatMessages.threadId, threadId))
+        yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
         yield* tx.delete(chatMetadata).where(sql`substr(${chatMetadata.key}, 1, ${owned.length}) = ${owned}`)
       }),
     ),

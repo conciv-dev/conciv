@@ -26,7 +26,7 @@ image, job, plugin, ripgrep, session, skill, tool) and the browser tabs (`core/t
 
 ## Side Effects
 
-- `stores.ts:clearThread` - one SQLite transaction deletes the thread's rows from the chat run and chat message tables, and its `chatMetadata` keys prefixed `<threadId>:`.
-- `backend-defaults.ts:ChatPlane.compact` - inserts a row with `kind: 'compact'` into the `markers` table (`db/schema.ts`). For a deleted session it rejects with `deletedSessionError` (`session.DELETED`, `session "<id>" does not exist`) before it stops anything or writes the marker.
+- `stores.ts:clearThread` - one SQLite transaction deletes the thread's rows from the chat run, chat message and chat activity tables, and its `chatMetadata` keys prefixed `<threadId>:`.
+- `backend-defaults.ts:ChatPlane.compact` - inserts a row with `kind: 'compact'` into the `markers` table (`db/schema.ts`), after the thread's last message that is not an activity row (an activity row makes no turn, so a marker after one would show nowhere). For a deleted session it rejects with `deletedSessionError` (`session.DELETED`, `session "<id>" does not exist`) before it stops anything or writes the marker.
 - `approvals.ts:createUiChannel` - sets a `setTimeout` per wait that resolves with a fallback value.
 - `turn.ts:turnHooks` - passes `deps.harnessEnv(sessionId)` to the harness process; the caller supplies it (the engine reads it from its ConfigProvider), the chat plane reads no env itself.

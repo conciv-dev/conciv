@@ -272,3 +272,36 @@ describe.concurrent('several tool calls in one step', () => {
     ])
   })
 })
+
+describe.concurrent('a reload', () => {
+  test("each turn's sandbox status row comes back on a reload after its prompt, and the model never gets it", async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine()
+    const rpc = connect(engine)
+    await engine.reply(TestLLM.text('First answer'), TestLLM.text('Second answer'))
+
+    await engine.session.send('First question')
+    await engine.session.send('Second question')
+
+    const {messages} = await rpc.chat.hydrate({sessionId: engine.session.id})
+    expect(messages.map((message) => [message.role, message.parts[0]])).toEqual([
+      ['user', expect.objectContaining({content: 'First question'})],
+      [
+        'activity',
+        expect.objectContaining({activityType: 'sandbox.status', content: expect.objectContaining({status: 'ready'})}),
+      ],
+      ['assistant', expect.objectContaining({content: 'First answer'})],
+      ['user', expect.objectContaining({content: 'Second question'})],
+      [
+        'activity',
+        expect.objectContaining({activityType: 'sandbox.status', content: expect.objectContaining({status: 'ready'})}),
+      ],
+      ['assistant', expect.objectContaining({content: 'Second answer'})],
+    ])
+    const [, second] = await engine.requests()
+    expect(second?.messages.map((message) => message.role)).toEqual(['user', 'assistant', 'user'])
+  })
+})

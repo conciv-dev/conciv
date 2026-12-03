@@ -23,7 +23,13 @@ import {
 import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
 import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
 import {getPendingTurn} from '@tanstack/ai/adapter-internals'
-import {defineAIPersistence, reconstructChat, withPersistence, type MessageStore} from '@tanstack/ai-persistence'
+import {
+  defineAIPersistence,
+  reconstructChat,
+  withPersistence,
+  type ActivityStore,
+  type MessageStore,
+} from '@tanstack/ai-persistence'
 import {
   defineSandbox,
   defineSandboxPolicy,
@@ -202,6 +208,7 @@ export type ChatStores = {
       listRunning: () => Promise<RunRecord[]>
       known: (runId: string) => Promise<boolean>
     }
+  activities: ActivityStore
   metadata: MetadataStore
 }
 

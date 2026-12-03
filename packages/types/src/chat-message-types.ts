@@ -1,5 +1,6 @@
 import {
   isContentPartArray,
+  type ActivityRecord as LibraryActivityRecord,
   uiMessageToModelMessages,
   type ContentPart as LibraryContentPart,
   type MessagePart,
@@ -27,6 +28,8 @@ export type ThinkingPart = LibraryThinkingPart
 export type ToolCallState = LibraryToolCallState
 
 export type ModelMessage = LibraryModelMessage
+
+export type ActivityRecord = LibraryActivityRecord
 
 export type ContentPart = LibraryContentPart
 
