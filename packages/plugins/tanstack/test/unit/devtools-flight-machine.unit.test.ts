@@ -127,6 +127,31 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
         {type: 'cancel', id: 'router'},
       ],
     ],
+    [
+      'the stored flags arrive mid-flight: the flight stops',
+      [
+        {type: 'found', id: 'router'},
+        {type: 'ready', id: 'router', reduced: false},
+        {type: 'loaded', flown: ['router'], hidden: []},
+      ],
+      {router: 'shown'},
+      [
+        {type: 'fly', id: 'router'},
+        {type: 'cancel', id: 'router'},
+      ],
+    ],
+    [
+      'the stored flags say shown while the button is hidden: it comes back',
+      [
+        {type: 'loaded', flown: ['query'], hidden: ['query']},
+        {type: 'loaded', flown: ['query'], hidden: []},
+      ],
+      {query: 'shown'},
+      [
+        {type: 'hide', id: 'query'},
+        {type: 'show', id: 'query'},
+      ],
+    ],
   ])('%s', (_name, events, expectedPhases, expectedEffects) => {
     const folded = events.reduce<{state: FlightMachine.State; effects: FlightMachine.Action[]}>(
       (previous, event) => {

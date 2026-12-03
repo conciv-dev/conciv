@@ -9,8 +9,10 @@ export type State = {
   readonly open: Readonly<Partial<Record<Devtool, {readonly reduced: boolean}>>>
 }
 
+export type Stored = {readonly flown: readonly Devtool[]; readonly hidden: readonly Devtool[]}
+
 export type Event =
-  | {readonly type: 'loaded'; readonly flown: readonly Devtool[]; readonly hidden: readonly Devtool[]}
+  | ({readonly type: 'loaded'} & Stored)
   | {readonly type: 'found'; readonly id: Devtool}
   | {readonly type: 'lost'; readonly id: Devtool}
   | {readonly type: 'ready'; readonly id: Devtool; readonly reduced: boolean}
@@ -80,11 +82,7 @@ function restoreDevtool(state: State, id: Devtool): Step {
   return {state: next, effects: [{type: 'show', id}, persist(next)]}
 }
 
-function loadDevtool(
-  state: State,
-  id: Devtool,
-  stored: {readonly flown: readonly Devtool[]; readonly hidden: readonly Devtool[]},
-): Step {
+function loadDevtool(state: State, id: Devtool, stored: Stored): Step {
   const phase = state.phases[id]
   const target = readStoredPhase(id, stored)
   if (target === null || target === phase) return idle(state)
@@ -93,10 +91,7 @@ function loadDevtool(
   return {state: withPhase(state, id, target), effects: [...cancel, ...toggle]}
 }
 
-function readStoredPhase(
-  id: Devtool,
-  stored: {readonly flown: readonly Devtool[]; readonly hidden: readonly Devtool[]},
-): Phase | null {
+function readStoredPhase(id: Devtool, stored: Stored): Phase | null {
   if (stored.hidden.includes(id)) return 'hidden'
   return stored.flown.includes(id) ? 'shown' : null
 }
