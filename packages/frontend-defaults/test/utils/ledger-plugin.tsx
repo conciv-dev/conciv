@@ -1,0 +1,34 @@
+import {Show} from 'solid-js'
+import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
+import type {ShellPlugin} from './mount-shell.js'
+
+export const ledgerPlugin: ShellPlugin = {
+  id: 'ledger',
+  plugin: Plugin.define({
+    setup(ctx) {
+      const key = `${ctx.id}:ledger`
+      ctx.add(Panel, {
+        id: 'ledger',
+        region: 'pane',
+        list: () => [{id: 'ledger', title: 'Ledger', pinned: true}],
+        render: () => <p>The ledger</p>,
+      })
+      ctx.add(Slot, {
+        at: 'page.overlay',
+        hides: false,
+        render: () => (
+          <Show when={ctx.sessions.attached()}>
+            {(session) => (
+              <div>
+                <p>{`Ledger: ${ctx.layout.state(key, session())}`}</p>
+                <button type="button" onClick={() => ctx.layout.toggle(key, session())}>
+                  Toggle ledger
+                </button>
+              </div>
+            )}
+          </Show>
+        ),
+      })
+    },
+  }),
+}

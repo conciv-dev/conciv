@@ -609,11 +609,21 @@ export function createPluginAttachment(apis: HostApis) {
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
+  const widgetOpen = useLocation({select: (location) => location.search.open === true})
+
+  const showsTab = (key: string, session: SessionRef) => {
+    const mounted = mountedRegion(session)
+
+    return (mounted ? mounted.active() : shownView(session)) === key
+  }
+
   const state = (key: string, session: SessionRef): PanelState => {
     const mounted = mountedRegion(session)
-    const shown = mounted ? mounted.active() : shownView(session)
 
-    return shown === key ? 'visible' : 'closed'
+    if (!widgetOpen() || !mounted) return 'closed'
+    if (mounted.active() === key) return 'visible'
+
+    return mounted.keys().includes(key) ? 'open' : 'closed'
   }
 
   const show = (key: string, session: SessionRef) =>
@@ -625,7 +635,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (state(key, session) === 'visible') chat(session)
+      if (showsTab(key, session)) chat(session)
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -633,13 +643,13 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (state(key, session) === 'visible') chat(session)
+    if (showsTab(key, session)) chat(session)
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
 
   const toggle = (key: string, session: SessionRef) =>
-    located.hold(session, () => (state(key, session) === 'visible' ? closeAt(key, session) : show(key, session)))
+    located.hold(session, () => (showsTab(key, session) ? closeAt(key, session) : show(key, session)))
 
   const shellTabs = createMemo((): readonly ShellTab[] =>
     sessions().map((session) => ({key: session.tab, session, active: session.id === route().routed})),
