@@ -1,7 +1,9 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {createUniqueId, Show, splitProps, type JSX} from 'solid-js'
 import {Field} from '@ark-ui/solid/field'
 import {Fieldset} from '@ark-ui/solid/fieldset'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
+import {useMachine} from './agent/use-machine.js'
+import * as field from './machines/field/field.js'
 
 const ROOT = 'flex min-w-0 m-0 p-0 [border:none] font-chat'
 const LAYOUT = {
@@ -28,6 +30,53 @@ type FieldShellProps = {
   class?: string
   children: JSX.Element
 } & ({group?: false; readOnly?: boolean; required?: boolean} | {group: true; readOnly?: never; required?: never})
+
+function FieldRoot(props: {
+  class: string
+  error: string | undefined
+  disabled: boolean | undefined
+  readOnly: boolean | undefined
+  required: boolean | undefined
+  children: JSX.Element
+}): JSX.Element {
+  const id = createUniqueId()
+  const ids = {root: `field:${id}`, errorText: `field:${id}:error-text`}
+  useMachine({
+    machine: field,
+    props: {
+      id,
+      ids,
+      get errors() {
+        return props.error ? [ids.errorText] : []
+      },
+      get invalid() {
+        return Boolean(props.error)
+      },
+      get disabled() {
+        return props.disabled
+      },
+      get readOnly() {
+        return props.readOnly
+      },
+      get required() {
+        return props.required
+      },
+    },
+    agent: {shown: (state) => Array.isArray(state.errors) && state.errors.length > 0},
+  })
+  return (
+    <Field.Root
+      ids={ids}
+      class={props.class}
+      invalid={Boolean(props.error)}
+      disabled={props.disabled}
+      readOnly={props.readOnly}
+      required={props.required}
+    >
+      {props.children}
+    </Field.Root>
+  )
+}
 
 export function FieldShell(props: FieldShellProps): JSX.Element {
   const [local] = splitProps(props, [
@@ -65,9 +114,9 @@ export function FieldShell(props: FieldShellProps): JSX.Element {
     <Show
       when={local.group}
       fallback={
-        <Field.Root
+        <FieldRoot
           class={rootClass()}
-          invalid={Boolean(local.error)}
+          error={local.error}
           disabled={local.disabled}
           readOnly={local.readOnly}
           required={local.required}
@@ -81,7 +130,7 @@ export function FieldShell(props: FieldShellProps): JSX.Element {
             ),
             error: <Field.ErrorText class={ERROR}>{errorBody()}</Field.ErrorText>,
           })}
-        </Field.Root>
+        </FieldRoot>
       }
     >
       <Fieldset.Root class={rootClass()} invalid={Boolean(local.error)} disabled={local.disabled}>

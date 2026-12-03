@@ -447,10 +447,15 @@ function createRegistry(): Registry {
     if (details.callId !== undefined) {
       change.callId = details.callId
     }
-    owner.state.listeners.forEach(
-      (hearsSteps, listener) =>
-        owner.state.listeners.has(listener) && (live ?? hearsSteps) === hearsSteps && listener(change, parts),
-    )
+    const heard = new Set<Listener>()
+    const next = () => [...owner.state.listeners].find(([listener]) => !heard.has(listener))
+    for (let each = next(); each; each = next()) {
+      const [listener, hearsSteps] = each
+      heard.add(listener)
+      if ((live ?? hearsSteps) === hearsSteps) {
+        listener(change, parts)
+      }
+    }
   }
 
   function listen({listener, live = false}: {listener: Listener; live?: boolean}) {

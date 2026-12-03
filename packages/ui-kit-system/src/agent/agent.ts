@@ -1,5 +1,5 @@
 import {toolErrors} from '@conciv/errors'
-import {agentTools, AgentStepSchema, malformed} from '@conciv/protocol/ui-agent'
+import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {
   createAgentState,
@@ -14,6 +14,7 @@ import {
   type Place,
 } from './agent-machine.js'
 import type {GuardedAct} from './guard.js'
+import {readPrimitiveOptions} from './primitives.js'
 import {withSource} from './modality.js'
 import {isDocument, isShadowRoot} from '../realm.js'
 import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
@@ -217,12 +218,46 @@ const textOrName = (el: Element) => textOf(el) || nameOf(el)
 
 const ownerField = (entry: Entry) => (entry.agent?.owner === undefined ? {} : {owner: entry.agent.owner})
 
-function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
-  if (Array.isArray(held) && !Array.isArray(given)) {
+const singleList = ['select', 'combobox', 'listbox']
+
+function listedValue({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
+  if (!Array.isArray(held) || Array.isArray(given)) {
+    return given
+  }
+  if (given === null && singleList.includes(entry.component) && entry.instance.deref()?.get().multiple !== true) {
+    return []
+  }
+  throw toolErrors.ACT_MALFORMED({
+    explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
+  })
+}
+
+function valueFor(entry: Entry, action: string, value: unknown) {
+  const spec = readPrimitiveOptions(entry.component)[`${action.charAt(3).toLowerCase()}${action.slice(4)}`]
+  const refuse = (expected?: string) => {
+    const given = JSON.stringify(value) ?? 'nothing'
     throw toolErrors.ACT_MALFORMED({
-      explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
+      explanation: `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes ${expected ? `${expected}, not` : 'no'} ${given}.`,
     })
   }
+  if (spec === 'boolean') {
+    return typeof value === 'boolean' ? value : refuse('true or false')
+  }
+  if (spec === 'number') {
+    const number = typeof value === 'string' && value.trim() ? Number(value) : value
+    return typeof number === 'number' && !Number.isNaN(number) ? number : refuse('a number')
+  }
+  if (typeof spec !== 'function') {
+    return value
+  }
+  const parsed = spec(String(value))
+  if (typeof parsed === 'boolean' && typeof value !== 'boolean') {
+    return refuse('true or false')
+  }
+  if (typeof value !== 'string') {
+    return value
+  }
+  return parsed == null || Number.isNaN(parsed) ? refuse() : parsed
 }
 
 const visible = {visibilityProperty: true, checkVisibilityCSS: true}
@@ -337,13 +372,15 @@ function ownButton(parts: Bound[]) {
   return root?.matches('button, [role="button"], a[href]') ? root : undefined
 }
 
+const isTrigger = (part: Bound) => part.slot === 'trigger' && part.el.getAttribute('role') !== 'tab'
+
 function triggersOf(parts: Bound[]) {
-  const triggers = parts.filter((part) => part.slot === 'trigger' && isShown(part.el))
+  const triggers = parts.filter((part) => isTrigger(part) && isShown(part.el))
   return triggers.length > 1 ? triggers.map((part) => part.el).toSorted(documentOrder) : []
 }
 
 function soleTrigger(parts: Bound[]) {
-  const triggers = parts.filter((part) => part.slot === 'trigger')
+  const triggers = parts.filter(isTrigger)
   return triggers.length === 1 ? triggers[0]?.el : undefined
 }
 
@@ -356,6 +393,17 @@ function rootState(parts: Bound[]): Record<string, unknown> {
         required: root.hasAttribute('data-required'),
       }
     : {}
+}
+
+function isWritable(el: Element) {
+  if (el.matches('[aria-readonly="true"], [aria-disabled="true"]')) {
+    return false
+  }
+  if (el.matches('input, textarea')) {
+    return !el.matches(':disabled, [readonly]')
+  }
+  const editable = el.closest('[contenteditable]')
+  return !!editable && editable.getAttribute('contenteditable') !== 'false'
 }
 
 function staysClosed(instance: AgentInstance, parts: Bound[]) {
@@ -387,6 +435,10 @@ function isComponentDisabled(state: Record<string, unknown>, parts: Bound[], ins
     return true
   }
   const fields = parts.filter((part) => part.el.matches('input, textarea, select'))
+  const field = instance.name === 'editor' ? rootOf(parts) : undefined
+  if (field && !isWritable(field)) {
+    return true
+  }
   return (
     !!rootOf(parts)?.matches(':disabled') || (fields.length > 0 && fields.every((part) => part.el.matches(':disabled')))
   )
@@ -441,8 +493,14 @@ const redact = (entry: Entry, value: unknown, key = 'value') =>
   entry.secret && !shows.includes(key) && value !== '' && value != null ? '[redacted]' : value
 
 function readSteps(input: unknown): AgentStep[] {
-  const parsed = AgentStepSchema.array().safeParse(isRecord(input) ? input.steps : undefined)
-  return parsed.success ? parsed.data : []
+  const steps: unknown = isRecord(input) ? input.steps : undefined
+  return Array.isArray(steps)
+    ? steps.flatMap((step: unknown) =>
+        isRecord(step) && typeof step.ref === 'string' && typeof step.action === 'string'
+          ? [{ref: step.ref, action: step.action, ...(Array.isArray(step.args) && {args: step.args})}]
+          : [],
+      )
+    : []
 }
 
 function errorText(parts: Bound[], error: unknown) {
@@ -1814,13 +1872,18 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         args = [[args[0]], ...args.slice(1)]
       }
       if (action === 'setValue') {
-        refuseUnlisted({entry, held: state.value, given: args[0]})
+        args = [listedValue({entry, held: state.value, given: args[0]}), ...args.slice(1)]
       }
       const listKey =
         action !== 'setValue' && /^set[A-Z]/.test(action)
           ? `${action.charAt(3).toLowerCase()}${action.slice(4)}`
           : undefined
-      if (listKey && Array.isArray(state[listKey]) && !Array.isArray(args[0])) {
+      if (
+        listKey &&
+        Array.isArray(state[listKey]) &&
+        !Array.isArray(args[0]) &&
+        typeof readPrimitiveOptions(entry.component)[listKey] !== 'function'
+      ) {
         if (typeof args[0] !== 'string') {
           throw new Error(
             `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(args[0]) ?? 'nothing'}.`,
@@ -1881,7 +1944,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           } else if (
             (listItemsNow.length || data || opens) &&
             closed &&
-            action !== 'setInputValue' &&
+            action !== 'setQuery' &&
             (entry.secret || !holds(args[0]))
           ) {
             throw wrongGuess(
@@ -1958,6 +2021,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         if (hasList && unknown !== undefined) {
           throw wrongGuess(`No item ${JSON.stringify(unknown)} in ${entry.label ?? entry.component} (${entry.ref}).`)
         }
+      }
+      if (/^set[A-Z]/.test(action)) {
+        args = [valueFor(entry, action, args[0]), ...args.slice(1)]
       }
       if (
         entry.component !== 'autocomplete' &&
@@ -2081,6 +2147,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       // eslint-disable-next-line preserve-caught-error
       throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
     }
+    const refused = view().canceled.get(entry.id)
     const outcome: {rejected?: {error: unknown}; ended: boolean} = {ended: false}
     if (isThenable(result)) {
       result.then(undefined, (error: unknown) => {
@@ -2101,7 +2168,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         error: failure(view().failed.get(entry.id)),
       })
     }
-    const refused = view().canceled.get(entry.id)
     if (!press) {
       const settled = await settle([{instance}])
       outcome.ended = true

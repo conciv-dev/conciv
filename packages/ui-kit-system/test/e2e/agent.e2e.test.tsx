@@ -10,11 +10,15 @@ import {
   AnchoredListbox,
   CheckboxGroup,
   CheckboxPrimitive,
+  ColorPicker,
   Collapsible,
+  Combobox,
   createListCollection,
   Editable,
   EnvironmentProvider,
+  FieldShell,
   HoverCard,
+  NumberInput,
   PasswordInput,
   Popover,
   Select,
@@ -34,6 +38,7 @@ import {
   Probe,
   Region,
   region,
+  regions,
   volume,
   type ChangeDetails,
   type SelectApi,
@@ -41,7 +46,7 @@ import {
 } from '../utils/agent.js'
 
 describe('the person changes a select', () => {
-  test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, and keys and Escape report the keyboard', async () => {
+  test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, an app whose callback threw once hears its next change, and keys and Escape report the keyboard', async () => {
     const plain = mountWithRegistry(() => <Region />)
     await pick('Europe')
     await expect.element(page.getByRole('combobox', {name: 'Region'})).toHaveTextContent('Europe')
@@ -118,6 +123,34 @@ describe('the person changes a select', () => {
     ])
     keyed.unmount()
 
+    const api: {current?: SelectApi} = {}
+    const failures = {left: 1}
+    const heardApp: string[][] = []
+    const flaky = mountWithRegistry(() => (
+      <Region
+        api={api}
+        onValueChange={(value) => {
+          heardApp.push(value)
+          if (failures.left-- > 0) {
+            throw new Error('the region service is down')
+          }
+        }}
+      />
+    ))
+    const reported: string[] = []
+    const report = (event: ErrorEvent) => reported.push(event.message)
+    window.addEventListener('error', report)
+    api.current?.().setValue(['na'])
+    await expect.poll(() => reported).toEqual([expect.stringContaining('the region service is down')])
+    window.removeEventListener('error', report)
+    api.current?.().setValue(['na'])
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(heardApp).toEqual([['na'], ['na']])
+    expect(flaky.changes.filter((change) => change.key === 'value')).toEqual([
+      expect.objectContaining({value: ['na'], previous: [], source: 'programmatic'}),
+    ])
+    flaky.unmount()
+
     const escaped = mountWithRegistry(() => <Region />)
     await userEvent.click(region())
     await expect.element(region()).toHaveAttribute('aria-expanded', 'true')
@@ -131,7 +164,7 @@ describe('the person changes a select', () => {
 })
 
 describe('an agent uses a select', () => {
-  test('the agent reads the select, is told what it cannot do, sets a value that a cascading callback carries, and the person picks after it', async () => {
+  test('the agent reads the select, is told what it cannot do, sets a value that a cascading callback carries, the person picks after it, and the agent clears it with null', async () => {
     const used = mountWithAgent(() => <Region />)
     expect(used.agent.snapshot()).toEqual([
       {
@@ -164,6 +197,9 @@ describe('an agent uses a select', () => {
     expect(await used.agent.query({within: 'Region', text: 'eur'})).toEqual([
       expect.objectContaining({ref: 'c1', items: [{value: 'eu', label: 'Europe'}]}),
     ])
+    const cleared = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: [null]}]})
+    expect(cleared.ok).toBe(true)
+    await expect.element(region()).toHaveTextContent('Choose a region')
     used.unmount()
 
     const ignored = mountWithAgent(() => <Region value={[]} onValueChange={() => undefined} />)
@@ -263,7 +299,7 @@ describe('an agent uses a select', () => {
 })
 
 describe('the history of agent and person changes', () => {
-  test('the agent and the person change a select and tabs, and undoing the agent puts back what it changed', async () => {
+  test('the agent reads tabs as items, the agent and the person change a select and tabs, and undoing the agent puts back what it changed', async () => {
     const recorded = mountWithAgent(() => (
       <>
         <Region />
@@ -278,6 +314,18 @@ describe('the history of agent and person changes', () => {
       </>
     ))
     const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
+    const tabs = recorded.agent.snapshot().find((entry) => entry.component === 'tabs')
+    expect(tabs).not.toHaveProperty('buttons')
+    expect(tabs).toEqual(
+      expect.objectContaining({
+        value: 'general',
+        items: [
+          {value: 'general', label: 'General'},
+          {value: 'billing', label: 'Billing'},
+          {value: 'team', label: 'Team'},
+        ],
+      }),
+    )
     const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(moved.ok).toBe(true)
     const movedBack = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
@@ -304,8 +352,47 @@ describe('the history of agent and person changes', () => {
   })
 })
 
+describe('a number input and a color picker report what they hold', () => {
+  test('the agent reads a quantity, the person types one and leaves it, the agent sets a color, and both changes carry a number and a hex color as the snapshot shows them', async () => {
+    const [quantity, setQuantity] = createSignal<number | undefined>(3)
+    const [color, setColor] = createSignal('#0ea5e9')
+    const colors: string[] = []
+    const changed = mountWithAgent(() => (
+      <>
+        <NumberInput aria-label="Quantity" value={quantity()} onValueChange={setQuantity} />
+        <ColorPicker
+          value={color()}
+          onValueChange={(next) => {
+            colors.push(next)
+            setColor(next)
+          }}
+        />
+      </>
+    ))
+    expect(changed.agent.snapshot()).toContainEqual(expect.objectContaining({label: 'Quantity', value: 3}))
+    await userEvent.fill(page.getByRole('spinbutton', {name: 'Quantity'}), '5')
+    await expect.element(page.getByRole('spinbutton', {name: 'Quantity'})).toHaveValue('5')
+    await userEvent.tab()
+    expect(changed.heard).toContainEqual(expect.objectContaining({key: 'value', value: 5, previous: 3}))
+    const recolored = await changed.agent.act({steps: [{ref: 'c2', action: 'setValue', args: ['#22c55e']}]})
+    expect(recolored.ok).toBe(true)
+    expect(colors).toEqual(['#22C55E'])
+    expect(changed.heard.at(-1)).toEqual(
+      expect.objectContaining({
+        component: 'color-picker',
+        value: expect.stringMatching(/^#22c55e$/i),
+        previous: expect.stringMatching(/^#0ea5e9$/i),
+      }),
+    )
+    expect(changed.agent.snapshot()).toContainEqual(
+      expect.objectContaining({component: 'color-picker', value: expect.stringMatching(/^#22c55e$/i)}),
+    )
+    changed.unmount()
+  })
+})
+
 describe('an agent moves a slider', () => {
-  test('the agent sets the volume, the app hears each commit once, and a slider remounted mid-change commits nothing', async () => {
+  test('the agent sets the volume and is told an endless one is not a number, the app hears each commit once, and a slider remounted mid-change commits nothing', async () => {
     const committed: number[][] = []
     const commits: SliderCommit[] = []
     const sliding = mountWithAgent(() =>
@@ -333,6 +420,8 @@ describe('an agent moves a slider', () => {
     const toNumber = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [45]}]})
     expect(toNumber.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '45')
+    const endless = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [Infinity]}]})
+    expect(endless.error).toEqual({step: 0, message: 'setValue on Volume (c1) takes a number.'})
     numbered.unmount()
     const [round, setRound] = createSignal(1)
     const rounds: number[] = []
@@ -376,6 +465,40 @@ describe('an agent edits tags', () => {
     expect(clearing.ok).toBe(true)
     await expect.element(page.getByText('solid')).not.toBeInTheDocument()
     tagged.unmount()
+  })
+})
+
+describe('an agent searches a combobox', () => {
+  test('the agent types a query that names no item into a closed combobox, and sees and hears the query the person types', async () => {
+    const searched = mountWithAgent(() => (
+      <Combobox.Root collection={regions}>
+        <Combobox.Label>Country</Combobox.Label>
+        <Combobox.Control>
+          <Combobox.Input />
+        </Combobox.Control>
+        <Combobox.Positioner>
+          <Combobox.Content>
+            <For each={regions.items}>
+              {(item) => (
+                <Combobox.Item item={item}>
+                  <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                </Combobox.Item>
+              )}
+            </For>
+          </Combobox.Content>
+        </Combobox.Positioner>
+      </Combobox.Root>
+    ))
+    const typed = await searched.agent.act({steps: [{ref: 'Country', action: 'setQuery', args: ['Unw']}]})
+    expect(typed.ok).toBe(true)
+    await expect.element(page.getByRole('combobox', {name: 'Country'})).toHaveValue('Unw')
+    await userEvent.clear(page.getByRole('combobox', {name: 'Country'}))
+    await userEvent.type(page.getByRole('combobox', {name: 'Country'}), 'Fra')
+    expect(searched.agent.snapshot()).toEqual([expect.objectContaining({label: 'Country', query: 'Fra'})])
+    expect(searched.heard.filter((change) => change.key === 'query').at(-1)).toEqual(
+      expect.objectContaining({value: 'Fra', source: 'keyboard'}),
+    )
+    searched.unmount()
   })
 })
 
@@ -519,7 +642,7 @@ describe('a checkbox group', () => {
 })
 
 describe('an agent opens overlays and resizes panels', () => {
-  test('the agent opens a popover and a hover card and lays out a splitter that the person then moves', async () => {
+  test('the agent opens a popover, one whose trigger child overrides its part, and a hover card and lays out a splitter, is told a panel that cannot collapse and one it does not have changed nothing, and the person then moves it', async () => {
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>
@@ -539,12 +662,37 @@ describe('an agent opens overlays and resizes panels', () => {
     await expect.element(page.getByRole('dialog', {name: 'Assistant'})).toBeVisible()
     popup.unmount()
 
+    const reversed = mountWithAgent(() => (
+      <Popover.Root>
+        <Popover.Trigger
+          asChild={(props) => (
+            <button {...props()} data-scope="button" data-part="root">
+              Open helper
+            </button>
+          )}
+        />
+        <Popover.Positioner>
+          <Popover.Content>
+            <Popover.Title>Helper</Popover.Title>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Popover.Root>
+    ))
+    const helper = reversed.agent.snapshot().find((entry) => entry.component === 'popover')
+    const pressedReversed = await reversed.agent.act({steps: [{ref: helper?.ref ?? '', action: 'press'}]})
+    expect(pressedReversed.ok).toBe(true)
+    await expect.element(page.getByRole('dialog', {name: 'Helper'})).toBeVisible()
+    expect(reversed.agent.snapshot()).toEqual([expect.objectContaining({component: 'popover', label: 'Helper'})])
+    reversed.unmount()
+
     const card = mountWithAgent(() => (
       <HoverCard trigger="Ada" label="Ada's card">
         Ada Lovelace
       </HoverCard>
     ))
     const ada = card.agent.snapshot().find((entry) => entry.component === 'hover-card')
+    const textual = await card.agent.act({steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: ['false']}]})
+    expect(textual.error).toEqual({step: 0, message: expect.stringContaining('takes true or false, not "false".')})
     const shown = await card.agent.act(
       {steps: [{ref: ada?.ref ?? '', action: 'setOpen', args: [true]}]},
       {callId: 'call-card'},
@@ -566,9 +714,29 @@ describe('an agent opens overlays and resizes panels', () => {
     await expect.element(page.getByText('Editor')).toBeVisible()
     const laidOut = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: [[50, 50]]}]})
     expect(laidOut.ok).toBe(true)
+    const typedLayout = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: ['60,40']}]})
+    expect(typedLayout.ok).toBe(true)
+    expect(split.heard.at(-1)).toEqual(expect.objectContaining({value: [60, 40], source: 'agent'}))
+    const panes = split.agent.snapshot()[0]
+    expect(panes).toEqual(expect.objectContaining({layout: [60, 40]}))
+    expect(panes).not.toHaveProperty('size')
+    const fixed = await split.agent.act({steps: [{ref: 'c1', action: 'collapse', args: ['files']}]})
+    expect(fixed.error).toEqual({
+      step: 0,
+      message: expect.stringContaining('collapse on Resize files (c1) changed nothing'),
+    })
+    const nowhere = await split.agent.act({steps: [{ref: 'c1', action: 'expand', args: ['preview']}]})
+    expect(nowhere.error).toEqual({
+      step: 0,
+      message: expect.stringContaining('expand on Resize files (c1) changed nothing'),
+    })
     await userEvent.click(page.getByRole('separator', {name: 'Resize files'}))
     await userEvent.keyboard('{ArrowRight}')
-    expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual(['size agent', 'size keyboard'])
+    expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual([
+      'layout agent',
+      'layout agent',
+      'layout keyboard',
+    ])
     split.unmount()
   })
 })
@@ -657,6 +825,25 @@ describe('text fields', () => {
     ))
     await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
     labelled.unmount()
+  })
+})
+
+describe('a field with an error', () => {
+  test('the agent sees a field only while it shows an error, named by its label and carrying the error', async () => {
+    const [error, setError] = createSignal<string>()
+    const checked = mountWithAgent(() => (
+      <FieldShell label="Email" error={error()}>
+        <TextField value="ada@" />
+      </FieldShell>
+    ))
+    await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
+    expect(checked.agent.snapshot().filter((entry) => entry.component === 'field')).toEqual([])
+    setError('Enter a full email address')
+    await expect.element(page.getByText('Enter a full email address')).toBeVisible()
+    expect(checked.agent.snapshot().filter((entry) => entry.component === 'field')).toEqual([
+      expect.objectContaining({label: 'Email', errors: ['Enter a full email address']}),
+    ])
+    checked.unmount()
   })
 })
 
@@ -751,7 +938,7 @@ describe('buttons report how they were pressed', () => {
 })
 
 describe('registry listeners', () => {
-  test('a listener stopped mid-change hears nothing, and separate widgets and a nested registry each hear their own changes', async () => {
+  test('a listener stopped mid-change hears nothing, one started mid-change hears that change, and separate widgets and a nested registry each hear their own changes', async () => {
     const shared = createRegistry()
     const secondHeard: ObservedChange[] = []
     const stops: {second?: () => void} = {}
@@ -766,6 +953,18 @@ describe('registry listeners', () => {
     await expect.element(region()).toHaveTextContent('Europe')
     expect(secondHeard).toEqual([])
     stopFirst()
+    const lateHeard: ObservedChange[] = []
+    const late: {stop?: () => void} = {}
+    const stopStarter = shared.listen({
+      listener: () => {
+        late.stop ??= shared.listen({listener: (change) => lateHeard.push(change)})
+      },
+    })
+    await pick('North America')
+    await expect.element(region()).toHaveTextContent('North America')
+    expect(lateHeard[0]).toEqual(expect.objectContaining({key: 'open', value: true}))
+    stopStarter()
+    late.stop?.()
     unmountShared()
 
     const leftWidget = mountWithRegistry(() => <Region label="Left" />)

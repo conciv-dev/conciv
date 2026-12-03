@@ -11,6 +11,7 @@ import {
 import {mergeProps, normalizeProps, useMachine as useZagMachine, type PropTypes} from '@zag-js/solid'
 import {createNormalizer} from '@zag-js/types'
 import type {AnatomyPart} from '@zag-js/anatomy'
+import {parse as parseColor} from '@zag-js/color-picker'
 import {createScope, type Machine, type MachineSchema, type Params, type Service} from '@zag-js/core'
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {useFieldContext} from '@ark-ui/solid/field'
@@ -144,6 +145,10 @@ const stateReaders: Readonly<Partial<Record<string, (api: object) => Record<stri
   editor: actionState,
   'number-input': numberState,
   'pin-input': (api) => ({value: readApiValue(api, 'valueAsString')}),
+  'color-picker': (api) => {
+    const text = readApiValue(api, 'valueAsString')
+    return typeof text === 'string' ? {value: parseColor(text).toString('hex')} : {}
+  },
   splitter: (api) => {
     const getSizes = readApiValue(api, 'getSizes')
     return typeof getSizes === 'function' ? {layout: getSizes()} : {}
@@ -275,15 +280,36 @@ function readPart(el: HTMLElement, slot: string): Part {
   return key === null ? {slot, el} : {slot, key, el}
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isGetter = (value: unknown): value is () => unknown => typeof value === 'function' && value.length === 0
+
+function readSlots(api: object) {
+  const slots = new Map<string, string>()
+  for (const [name, read] of Object.entries(api)) {
+    const props: unknown = /^get\w+Props$/.test(name) && isGetter(read) ? read() : undefined
+    const id = isRecord(props) ? props.id : undefined
+    const slot = isRecord(props) ? props['data-part'] : undefined
+    if (typeof id === 'string' && typeof slot === 'string') {
+      slots.set(id, slot)
+    }
+  }
+  return slots
+}
+
 function readParts({
   owned,
+  slots,
   scope,
   selector,
 }: {
   owned: readonly {slot: string; id: string | undefined}[]
+  slots: ReadonlyMap<string, string>
   scope: Service<MachineSchema>['scope']
   selector: string
 }): Part[] {
+  const slotOf = (el: Element) => slots.get(el.id) ?? el.getAttribute('data-part') ?? ''
   const containers = owned.flatMap(({slot, id}) => {
     const el = id === undefined ? null : scope.getById(id)
     return isHTMLElement(el) ? [{slot, el}] : []
@@ -291,7 +317,7 @@ function readParts({
   const owner = scope.id
   const owners =
     owner === undefined ? [] : [...scope.getRootNode().querySelectorAll(`[data-ownedby="${CSS.escape(owner)}"]`)]
-  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: el.getAttribute('data-part') ?? '', el}] : []))
+  const ownedBy = owners.flatMap((el) => (isHTMLElement(el) ? [{slot: slotOf(el), el}] : []))
   const found = [...containers, ...ownedBy]
   const parts = found.filter((part, index) => found.findIndex((each) => each.el === part.el) === index)
   const elements = new Set<Element>(parts.map((part) => part.el))
@@ -299,7 +325,7 @@ function readParts({
     for (const el of container.querySelectorAll(selector)) {
       if (isHTMLElement(el) && !elements.has(el)) {
         elements.add(el)
-        parts.push({slot: el.getAttribute('data-part') ?? '', el})
+        parts.push({slot: slotOf(el), el})
       }
     }
   }
@@ -328,6 +354,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   const ownId = untrack(() => props.id)
   const id = typeof ownId === 'string' ? ownId : createUniqueId()
   const heldKeys = readPrimitiveHeld(name)
+  const exposed = (key: string) => heldKeys.find((each) => each.key === key)?.as ?? key
+  const internal = (key: string) => heldKeys.find((each) => each.as === key)?.key ?? key
   const callbackName = (key: string): CallbackName =>
     heldKeys.find((each) => each.key === key)?.change ?? changeName(key)
   const keys = [...defaultControlled, ...heldKeys.map((each) => each.key)].flatMap((key) =>
@@ -361,6 +389,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const key = propKey(prop)
     return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
+  const readShown = (source: object, key: string, raw: unknown) =>
+    new Map(Object.entries({[exposed(key)]: raw, ...stateReaders[name]?.(source)})).get(exposed(key))
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
     'dir',
@@ -394,7 +424,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     if (effect.type === 'report') {
       context?.registry.report({
         id,
-        key: effect.key,
+        key: exposed(effect.key),
         value: effect.value,
         previous: effect.previous,
         details: effect.details,
@@ -406,7 +436,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       return
     }
     if (effect.type === 'cancel') {
-      context?.registry.cancel({id, key: effect.key, source: effect.details.source})
+      context?.registry.cancel({id, key: exposed(effect.key), source: effect.details.source})
       return
     }
     if (effect.type === 'callApp') {
@@ -446,6 +476,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       withCause(details, () => callback?.(zagDetails, change))
     } catch (error) {
       if (details.source !== 'agent' || !context) {
+        dispatch({type: 'abandoned', key})
         throw error
       }
       context.registry.fail({id, error})
@@ -495,7 +526,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       if (stamp) {
         zagCommitted.keys.add(key)
       }
-      context?.registry.settle({id, key, value: zagDetails[key], details})
+      context?.registry.settle({id, key: exposed(key), value: readShown(zagDetails, key, zagDetails[key]), details})
     }
   }
 
@@ -509,7 +540,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const outer = handling.cause
     handling.cause = event
     try {
-      dispatch({type: 'requested', key, value: zagDetails[key], zagDetails, details, controlled})
+      const shown = {
+        value: readShown(zagDetails, key, zagDetails[key]),
+        previous: readShown(untrack(api), key, selectHeldValue(untrack(held), key)),
+      }
+      dispatch({type: 'requested', key, value: zagDetails[key], shown, zagDetails, details, controlled})
     } finally {
       handling.cause = outer
     }
@@ -642,7 +677,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         }
       }
       for (const key of keys) {
-        state[key] = values.get(key)
+        state[exposed(key)] = values.get(key)
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
@@ -663,6 +698,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         owned: [current.getRootProps, current.getContentProps, current.getInputProps, current.getTextareaProps].map(
           ownPart,
         ),
+        slots: readSlots(current),
         scope: service.scope,
         selector,
       })
@@ -670,7 +706,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   }
 
   if (commitName !== undefined) {
-    instance.commit = ({key, value, details}) => {
+    instance.commit = ({key: exposedKey, value, details}) => {
+      const key = internal(exposedKey)
       if (zagCommitted.keys.delete(key) || life.destroying) {
         return
       }
@@ -689,8 +726,8 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         definition: {
           ...agentKey,
           actions: readPrimitiveActions(name, agentKey?.actions),
-          controlled: keys,
-          commits,
+          controlled: keys.map(exposed),
+          commits: commits.map(exposed),
           owner: context.owner,
         },
       }),
