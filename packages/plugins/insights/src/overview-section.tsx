@@ -90,11 +90,17 @@ async function collectRuns(
   return collectRuns(call, input, signal, runs, page.next)
 }
 
+const TIP =
+  'relative px-2.5 py-1.5 w-max max-w-56 rounded-[8px] bg-chat-panel text-chat-text text-[12.5px] font-medium leading-[1.2] tracking-[-0.01em] [box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)] flex flex-col gap-0.5 origin-bottom anim-presence-in'
+const TIP_ARROW = 'absolute bottom-px left-1/2 size-2 -m-1 rotate-45 rounded-[2px] bg-chat-panel'
+const TIP_PLACEMENT = {use: tooltip, placement: 'top', offset: 6} as const
+
 function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {
   return (
-    <div class="text-chat-sm text-chat-text px-2 py-1.5 border border-chat-line rounded-chat-sm bg-chat-panel flex flex-col gap-0.5 shadow-chat-sm">
+    <div class={TIP}>
       <span>{props.title}</span>
       {props.children}
+      <span aria-hidden="true" class={TIP_ARROW} />
     </div>
   )
 }
@@ -177,7 +183,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
         },
         theme: THEME,
       }),
-      {focus: 'nearest-x', tooltip: {use: tooltip}, svgAnimation: MOTION},
+      {focus: 'nearest-x', tooltip: TIP_PLACEMENT, svgAnimation: MOTION},
     )
   })
   return (
@@ -248,7 +254,7 @@ function RunsChart(props: {
         },
         theme: THEME,
       }),
-      {focus: 'group-x', tooltip: {use: tooltip}, svgAnimation: MOTION},
+      {focus: 'group-x', tooltip: TIP_PLACEMENT, svgAnimation: MOTION},
     )
   })
   return (
@@ -318,7 +324,7 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
         },
         theme: THEME,
       }),
-      {focus: 'nearest-y', tooltip: {use: tooltip}, svgAnimation: MOTION},
+      {focus: 'nearest-y', tooltip: TIP_PLACEMENT, svgAnimation: MOTION},
     )
   })
   return (
