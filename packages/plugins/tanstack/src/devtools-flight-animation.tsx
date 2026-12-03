@@ -1,0 +1,130 @@
+import {For, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {Deferred, Effect, Option} from 'effect'
+import {Slot, type Context} from '@conciv/frontend-plugin-api'
+import * as FlightMachine from './devtools-flight-machine.js'
+import type {FlightTargets, Tab} from './devtools-detection.js'
+import {tanstackLogo} from './tanstack-logo.js'
+
+type Devtool = FlightMachine.Devtool
+
+type Flier = {readonly ref: (element: HTMLImageElement) => void}
+
+type Point = {readonly x: number; readonly y: number}
+
+const LOGO_URL = `data:image/svg+xml,${encodeURIComponent(tanstackLogo)}`
+
+const DURATION = 1100
+
+const WAIT_LIMIT = DURATION
+
+const ARC = 0.35
+
+function center(rect: DOMRect): Point {
+  return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2}
+}
+
+function flightPath(from: Point, to: Point): string {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  const control = {x: (from.x + to.x) / 2, y: Math.max(Math.min(from.y, to.y) - distance * ARC, 0)}
+  return `path("M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}")`
+}
+
+function readStartScale(element: HTMLImageElement, from: DOMRect): number {
+  return Math.min(from.width, from.height) / element.getBoundingClientRect().width
+}
+
+function startFlight(element: HTMLImageElement, from: DOMRect, to: DOMRect): Animation {
+  const size = element.getBoundingClientRect().width
+  const start = readStartScale(element, from)
+  const end = (Math.min(to.width, to.height) * 0.6) / size
+  element.style.setProperty('offset-path', flightPath(center(from), center(to)))
+  return element.animate(
+    [
+      {offsetDistance: '0%', transform: `scale(${start}) rotate(0deg)`, opacity: 1},
+      {offsetDistance: '35%', transform: `scale(${start * 1.25}) rotate(-25deg)`, opacity: 1, offset: 0.3},
+      {offsetDistance: '100%', transform: `scale(${end}) rotate(360deg)`, opacity: 0.2},
+    ],
+    {duration: DURATION, easing: 'cubic-bezier(0.55, 0, 0.25, 1)', fill: 'forwards'},
+  )
+}
+
+function bump(target: HTMLElement): void {
+  target.animate([{transform: 'scale(1)'}, {transform: 'scale(1.18)'}, {transform: 'scale(1)'}], {
+    duration: 320,
+    easing: 'ease-out',
+  })
+}
+
+function hasSize(rect: DOMRect): boolean {
+  return rect.width > 0 && rect.height > 0
+}
+
+export function addFliers(ctx: Context, targets: FlightTargets) {
+  const [fliers, setFliers] = createStore<Partial<Record<Devtool, readonly Flier[]>>>({})
+
+  ctx.add(Slot, {
+    at: 'page.overlay',
+    hides: false,
+    render: (): JSX.Element => (
+      <For each={FlightMachine.DEVTOOLS}>
+        {(id) => (
+          <For each={fliers[id]}>
+            {(flier) => (
+              <img
+                src={LOGO_URL}
+                alt=""
+                aria-hidden="true"
+                class="opacity-0 size-10 pointer-events-none left-0 top-0 fixed"
+                style={{'offset-rotate': '0deg'}}
+                ref={flier.ref}
+              />
+            )}
+          </For>
+        )}
+      </For>
+    ),
+  })
+
+  const flyTo = (tab: Tab, from: DOMRect, flier: Deferred.Deferred<HTMLImageElement>) =>
+    Effect.gen(function* () {
+      const mounted = yield* Deferred.await(flier).pipe(Effect.timeoutOption(WAIT_LIMIT))
+      if (Option.isNone(mounted)) return
+      const element = mounted.value
+      const target = targets.get(tab)
+      if (target === undefined || !hasSize(from) || !hasSize(element.getBoundingClientRect())) return
+      const to = target.getBoundingClientRect()
+      if (!hasSize(to)) return
+      const animation = yield* Effect.acquireRelease(
+        Effect.sync(() => startFlight(element, from, to)),
+        (running) => Effect.sync(() => running.cancel()),
+      )
+      yield* Effect.promise(() =>
+        animation.finished.then(
+          () => bump(target),
+          () => undefined,
+        ),
+      )
+    })
+
+  return (id: Devtool, tabs: readonly Tab[], from: DOMRect | undefined) =>
+    Effect.gen(function* () {
+      const landing = tabs.map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          setFliers(
+            id,
+            landing.map((flier) => ({
+              ref: (element: HTMLImageElement) => void Deferred.doneUnsafe(flier.element, Effect.succeed(element)),
+            })),
+          ),
+        ),
+        () => Effect.sync(() => setFliers(id, undefined)),
+      )
+      if (from !== undefined)
+        yield* Effect.forEach(landing, (flier) => flyTo(flier.tab, from, flier.element), {
+          concurrency: 'unbounded',
+          discard: true,
+        })
+    }).pipe(Effect.scoped)
+}

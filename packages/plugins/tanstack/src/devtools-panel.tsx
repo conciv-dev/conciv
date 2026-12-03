@@ -10,7 +10,7 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {isTanstackRouter} from './router-adapter.js'
-import type {FlightTargets} from './devtools-flight.js'
+import type {FlightTargets} from './devtools-detection.js'
 import {accessorStream, runInOwnerScope} from './solid-runtime.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
