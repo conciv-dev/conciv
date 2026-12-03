@@ -128,7 +128,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
   })
   return (
     <div class={SECTION}>
-      <div class={FILTERS}>
+      <div role="toolbar" aria-label="Filters" class={FILTERS}>
         <props.ui.Menu
           label="Status"
           trigger="button"

@@ -86,7 +86,7 @@ describe('the Insights tab', () => {
       expect(within(panel).queryByText('Widget logs below error are not kept')).not.toBeInTheDocument(),
     )
 
-    await user.click(within(panel).getByRole('button', {name: 'Level'}))
+    await user.click(within(within(panel).getByRole('toolbar', {name: 'Filters'})).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
     const failed = await within(panel).findByRole('cell', {name: 'The upload failed'})
     expect(within(panel).queryByRole('cell', {name: 'The engine answered slowly'})).not.toBeInTheDocument()
