@@ -71,21 +71,29 @@ Also ruled the same day: no hub/chat split of jobs (`wait_jobs` has one path for
 
 ### Design
 
-**The tab travels as the session header, not as a tool argument.**
+**Ruled (maintainer, 2026-12-03): one engine-wide tool list, and `tab` is an optional argument.** The agent sees every tool the user has, not one session's. To use one, it picks a tab with `list_tabs` and checks the tab has it with `discover_tools`.
 
-- The engine's `/api/mcp` stays session-bound per request, exactly as on main: `sessionIdFromHeaders` (`conciv-session-id`) picks the session, `resolveSession` resolves it once, and the tools are built for that session. No `tab` input on any engine tool, no second session, no new admission code: `gated`/`admit` stay main's.
-- The hub owns `tab`. It advertises each engine tool with `tab` added to the engine's input schema, strips `tab` from the arguments, and forwards the call with `conciv-session-id: <tab>` plus the origin headers (`conciv-origin: hub`, `conciv-client: <agent>`). A call without `tab` goes with no session header, as today's outside call.
-- One MCP client per engine and tab (the header is fixed per client), held in an Effect `RcMap`.
+**Checked in the code (main, `504cb0dd51`):** the tool set is engine-wide. `currentToolDomain(sessionId)` (`engine/runtime/permission-cards.ts:93`) is `Tool.Service.snapshot(rules)`; the session only supplies `rules` (the session's agent and permissions, `sessionRules`, `:71`). No tool exists only while a tab is connected: a page tool reaches its tab at call time and fails `tab_gone` when the tab is gone. Main already lists every capability for an outside caller with no tab and makes each fail `NO_TAB` (`outsideRunCapabilities`, `engine/app.ts:133`). It only needs a session row to compute that list, and that row is the "started externally" stray session.
 
-**What the engine adds, only this:**
+**The engine (`/api/mcp`):**
 
-1. `list_tabs`, registered for hub-origin requests; the tab rows come from a tabs module next to the tab code, not from `mcp.ts`.
-2. A hub-origin hand-off answers the same structured reply a chat call gets (`{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [id]}}}`), and `wait_jobs` keeps main's one path (`codeModeWait(scope.id, ...)`). The hub adds the tab back when it forwards `wait_jobs`. `handedOffText` goes.
-3. The registry row: `mcpUrl` and `hubProtocol` (add-only migration), written at engine start.
-4. The `code.*` RPC procedures the old hub used are deleted.
+1. **The catalog, with no session.** One function in a new engine `tools` module returns every capability: the built-in sandbox capabilities' names and schemas, plus `Tool.Service.snapshot(rules)` with the default agent's rules. It opens no session and writes no row. `execute_typescript`'s description is built from it with main's `executeDescription`. `discover_tools`, `wait_jobs` and the direct tools use the same catalog.
+2. **The tools are defined once, without a session.** `execute_typescript`, `discover_tools` and `wait_jobs` get an optional `tab` (`SessionId`) in their one input schema. `list_tabs` is added; its rows come from a tabs module next to the tab code, not from `mcp.ts`. Building the list opens nothing.
+3. **One session per call.** `callSession(tab, request)` resolves the session once: `tab` if given (it must be open on this engine, or the call fails `TAB_NOT_OPEN`), else main's header and native id, else the project's external row (created here only, when a call actually runs). There is no second session and no override.
+4. **One run path.** `runInSession(session, caller, run)` does main's admission, unchanged, then opens that session's code runner with that session's rules and runs the call. Every tool goes through it. A capability the session does not have, or its rules forbid, fails with a catalog error that names the tab and points to `discover_tools` with that tab.
+5. **Jobs.** A hand-off answers the same structured reply for every caller (`{job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [id], tab}}}`), and `wait_jobs` keeps main's one path in the call's session. `handedOffText` goes.
+6. **The registry row:** `mcpUrl` and `hubProtocol` (add-only migration), written at engine start.
+7. **Deleted:** the `code.*` RPC procedures the old hub used.
 
-**What the hub is:** the four tools; descriptions from the engine's `tools/list` (a fallback sentence each when no engine runs); `tab` validated and routed; the engine's result returned unchanged. One tab-owner lookup (`list_tabs` with `{tab}` on each usable engine). Safety as above: loopback `mcpUrl`, `/health` identity, a re-send only when the call never ran (connection refused, or 401 after a restart), `hubProtocol`. TanStack's MCP client and server only.
+`mcp.ts` stays MCP wiring: the catalog, `callSession`, `runInSession`, the tab rows and the description strings live in their own modules.
 
-**Tests, one per flow:** engine (`mcp.it`): `list_tabs` for a hub caller; a hub-origin hand-off returns the structured reply and `wait_jobs` reads it. CLI (`hub.it`): the agent lists tabs, runs on a tab, gets a job id and reads it with `wait_jobs`; an unreachable, newer or off-machine engine is listed as unreachable. The budget is raised only with the per-case account.
+**The hub:** the four tools, with descriptions and input schemas as the engine's `tools/list` gives them; with several engines it merges their tool lists by name (deduped), the one place it reads tool data. It routes on `tab` (one tab-owner lookup: `list_tabs` with `{tab}` on each usable engine) and forwards the call's arguments unchanged, `tab` included. The engine's result comes back unchanged. Safety as above: loopback `mcpUrl`, `/health` identity, a re-send only when the call never ran (connection refused, or 401 after a restart), and `hubProtocol`. TanStack's MCP client and server only; MCP clients in an Effect `RcMap`.
 
-**Open question (maintainer):** the hub's own `tools/list` at agent start: read the engine's descriptions with no session header (which on main finds or creates the project's external session row), or use the hub's fixed fallback sentences until a `tab` is known?
+**Freshness:** the engine's MCP is a new server per request, so it cannot push `tools/list_changed`. The list is engine-wide, so it changes only when the engine's plugins change, not when tabs open or close.
+
+**Tests, one per flow:**
+
+- Engine (`mcp.it`): a hub caller lists the tools and opens no session; a call with `tab` runs in that tab; a hand-off returns the structured reply and `wait_jobs` reads it.
+- CLI (`hub.it`): the agent lists tabs, runs on a tab, gets a job id and reads it with `wait_jobs`; an unreachable, newer or off-machine engine is listed as unreachable.
+
+The budget is raised only with the per-case account.
