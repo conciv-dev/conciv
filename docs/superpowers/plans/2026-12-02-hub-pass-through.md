@@ -97,3 +97,16 @@ Also ruled the same day: no hub/chat split of jobs (`wait_jobs` has one path for
 - CLI (`hub.it`): the agent lists tabs, runs on a tab, gets a job id and reads it with `wait_jobs`; an unreachable, newer or off-machine engine is listed as unreachable.
 
 The budget is raised only with the per-case account.
+
+## Ruling (maintainer, 2026-12-03, late): one call runs on Effect, not in one big function
+
+On #1353, `packages/backend-defaults/src/engine/api/call-session.ts` puts a whole call in `openCodeSession`: about 90 lines of closures, a `childStarts` `Map`, hand-threaded `publish`/`settle` callbacks, a 17-field `CallDeps` and refusals as reply strings. Rebuilt, before #1353 merges, in this order:
+
+1. **First, code mode's child calls** (`2026-12-03-code-mode-children.md`, approved): children ride on their `execute_typescript` result. That deletes `timed()`, `childStarts` and `children()` here, with the fake child chunks.
+2. **Then the call on Effect**, as the engine core does it (`Job.Service`, `Context.Service<Interface>('@conciv/Job')`, `backend-app-api/src/core/job.ts:114`):
+   - One core service for a call (`Context.Service`), its steps `Effect.fn` with typed errors from the catalog in place of `failedReply` strings and promise chains: `resolve(tab, request)` (the session or `ai.TAB_NOT_OPEN`), `admit` (disconnected or `APPROVAL_DENIED` as Effect failures, main's rules unchanged), and `execute`, `discover`, `direct`, `wait`, each one short `Effect.fn`.
+   - The mirror into the session's chat is a scoped resource: `Effect.acquireRelease(publish the start, (exit) => publish the result read from the exit, then settle)`. No hand-written `publishResult` calls; a failure or an interrupt always closes the card.
+   - Each step requires the services it uses; the `CallDeps` grab-bag goes. `mcp.ts` stays MCP wiring and turns the Effect's typed failure into the MCP error reply in one place.
+   - The 10 s hand-off stays in `runCodeModeJob` (already Effect).
+   - No state machine: the call runs in a straight line (resolve, admit, run; the only branch, the hand-off, already lives in the job). A pure machine plus driver, as `client/src/connection/engine-connection-machine.ts`, only if a later state branches.
+3. Behaviour and tests unchanged: every `mcp.it`, `router.it` and `hub.it` journey stays green with no edits beyond imports.
