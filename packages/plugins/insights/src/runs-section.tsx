@@ -99,10 +99,10 @@ function RunsSummary(props: {runs: readonly RunRow[]}): JSX.Element {
   const statistic = (label: string, value: () => string): string =>
     durations().length > 0 ? `${label} ${value()}` : ''
   return (
-    <p class="text-chat-xs text-chat-text-2 m-0 shrink-0">
+    <p class="text-chat-sm text-chat-text m-0 shrink-0">
       <Parts
         values={[
-          `${countLabel(props.runs.length, 'run', 'runs')} loaded`,
+          countLabel(props.runs.length, 'run', 'runs'),
           `${props.runs.filter((run) => run.status === 'failed').length} failed`,
           `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
           statistic('median', () => formatDuration(median(durations()))),
