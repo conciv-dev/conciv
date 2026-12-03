@@ -637,6 +637,22 @@
   ],
   "ignoreExports": [
     {
+      "file": "packages/plugins/page/src/cards.tsx",
+      "exports": [
+        "ActCard",
+        "ConsoleCard",
+        "EffectCard",
+        "ReactCard",
+        "ReadBulkCard",
+        "ReadValueCard",
+        "EditLiveCard",
+        "A11yNodeList",
+        "PageHtmlBlock",
+        "PageValueChip",
+        "pageToolCards"
+      ]
+    },
+    {
       "file": "apps/site/src/components/ui/**",
       "exports": ["*"]
     },

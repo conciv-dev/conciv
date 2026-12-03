@@ -10,7 +10,7 @@ import {openPage} from '../utils/widget-page.js'
 
 describe('the page plugin in the widget', () => {
   async function widgetEvents(rpc: EngineClient, text: string) {
-    const {events} = await rpc.logs.query({source: 'client', text, limit: 50})
+    const {events} = await rpc.logs.query({where: 'source == "client"', text, limit: 50})
     return events.map(({level, message, status, durationMs, data}) => ({
       level,
       message,

@@ -37,7 +37,15 @@ print warnings and errors from it), or to stderr when it gave none, and to OTLP 
 still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events older than
 `logRetention` (config, `7d` by default, `<n>d`, `<n>h` or `<n>m`) are deleted once at start and then every half of the
 window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with `logs.cleanup`, and the CLI has
-`conciv logs` (`--level`, `--since`, `--grep`, `--follow`) and `conciv logs cleanup`. The login code a browser asks for
+`conciv logs` (`--level`, `--since`, `--grep`, `--where` with a CEL condition, `--follow`) and `conciv logs cleanup`.
+`logs.query` runs in SQLite (`util/observability/log-query.ts`): its `where` is a CEL string parsed with
+`@marcbachmann/cel-js` (`@conciv/protocol/log-where`) and compiled to SQL with every value bound
+(`util/observability/log-where.ts`): columns and data paths, comparisons, `&&`, `||`, `!`, `in [...]`, `startsWith`,
+`endsWith`, `contains` and `has()`; anything else is refused with `LOGS_WHERE`, carrying its `position`, `end` and a
+`fix`. With `measures` it groups by `groupBy` fields and a time `bucket`, with `having` and `topN` (the rest folded
+into one `other` group); without, it pages rows by `order` with an opaque `cursor`. The stored history stays readable
+with both levels `off`. `logs.attributes` suggests what to filter on: with no `key` the keys present in the rows the
+same `where` keeps (columns and data fields), with a `key` its top values, each with its count. `log_events` carries `plugin`, `kind` and `trace_id` as indexed virtual columns over `data`. The login code a browser asks for
 is not a log: it always reaches the host sink.
 
 - `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in any case.

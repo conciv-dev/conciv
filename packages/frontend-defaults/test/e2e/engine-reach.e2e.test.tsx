@@ -43,7 +43,7 @@ describe('the engine goes away for a moment', () => {
     await expect.element(refresh).toBeEnabled()
 
     engine.drop()
-    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
+    await expect.element(page.getByText('conciv lost connection to the engine.', {exact: true})).toBeVisible()
     await expect.element(refresh).toBeDisabled()
     engine.recover()
     await expect.element(page.getByText('conciv lost connection to the engine.')).not.toBeInTheDocument()
@@ -55,7 +55,7 @@ describe('the engine goes away for a moment', () => {
     expect(within(failed).getByRole('button', {name: 'Retry'})).toBeVisible()
 
     engine.drop()
-    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
+    await expect.element(page.getByText('conciv lost connection to the engine.', {exact: true})).toBeVisible()
     await expect.element(page.getByRole('alert', {name: 'The model is unavailable'})).not.toBeInTheDocument()
     engine.recover()
     const back = await screen.findByRole('alert', {name: 'The model is unavailable'})

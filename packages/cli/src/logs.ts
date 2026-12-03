@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
+import {cliErrors} from '@conciv/errors'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {runRpc, type CliTarget} from './request.js'
 import {handler} from './router/handler.js'
@@ -43,12 +44,17 @@ const QueryModelSchema = z.object({
   level: EventLevelSchema.optional(),
   since: z.string().optional(),
   grep: z.string().optional(),
+  where: z.string().optional(),
   follow: z.boolean(),
 })
 
 type QueryModel = z.infer<typeof QueryModelSchema>
 
 async function followLogs(target: CliTarget, model: QueryModel): Promise<CliOutcome> {
+  if (model.where !== undefined)
+    throw cliErrors.ARGUMENTS_INVALID({
+      problems: '--where does not apply to --follow yet; filter the live events with --level',
+    })
   await runRpc(target, async (rpc) => {
     const level = model.level === undefined ? undefined : [model.level]
     for await (const event of await rpc.logs.tail({level})) process.stdout.write(`${JSON.stringify(event)}\n`)
@@ -56,9 +62,26 @@ async function followLogs(target: CliTarget, model: QueryModel): Promise<CliOutc
   return {report: 'none', code: 0}
 }
 
+function whereFromFlags(model: QueryModel): string | undefined {
+  const terms = [
+    model.where === undefined ? undefined : `(${model.where})`,
+    model.level === undefined ? undefined : `level == ${JSON.stringify(model.level)}`,
+  ].filter((term) => term !== undefined)
+  return terms.length === 0 ? undefined : terms.join(' && ')
+}
+
+async function readLogs(rpc: EngineClient, model: QueryModel): Promise<unknown> {
+  const {level, events} = await rpc.logs.query({
+    where: whereFromFlags(model),
+    since: model.since,
+    text: model.grep,
+    limit: 200,
+  })
+  return {level, events}
+}
+
 function queryLogs(target: CliTarget, model: QueryModel): Promise<CliOutcome> {
-  const level = model.level === undefined ? undefined : [model.level]
-  return runRpc(target, (rpc) => rpc.logs.query({level, since: model.since, text: model.grep, limit: 200}))
+  return runRpc(target, (rpc) => readLogs(rpc, model))
 }
 
 const cleanupCommand = command(
@@ -75,7 +98,12 @@ export const logsRoute = command(
   option(name('since'), description('only events at or after this ISO time'), schema(z.string().optional())),
   option(
     name('grep'),
-    description('only events whose message or fields contain this text'),
+    description('only events whose message or fields contain this text, in any case'),
+    schema(z.string().optional()),
+  ),
+  option(
+    name('where'),
+    description('only events this CEL condition holds for, e.g. \'level in ["error","warn"] && plugin == "tanstack"\''),
     schema(z.string().optional()),
   ),
   toggle(name('follow'), description('print new events as JSON lines as they are stored, until stopped')),

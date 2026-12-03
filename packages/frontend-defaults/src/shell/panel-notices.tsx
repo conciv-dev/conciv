@@ -1,5 +1,4 @@
 import type {JSX} from 'solid-js'
-import {NoticeSurface} from './notice-context.js'
 import {EngineLockedNotice, EngineOutdatedNotice, EngineStaleNotice, EngineUnreachableNotice} from './engine-notice.js'
 
 export function PanelNotices(): JSX.Element {
@@ -7,7 +6,6 @@ export function PanelNotices(): JSX.Element {
     <>
       <EngineLockedNotice />
       <EngineOutdatedNotice />
-      <NoticeSurface />
       <EngineStaleNotice />
       <EngineUnreachableNotice />
     </>

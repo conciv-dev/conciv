@@ -17,7 +17,7 @@ import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
-import type {Engine, Panel} from '@conciv/protocol/widget'
+import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
@@ -356,7 +356,7 @@ function RootChrome(props: {
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' && !window.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true}))
-  const panel: Panel = {
+  const panel: PanelDefinition = {
     open: () => {
       revealDock()
       return showPanel()
@@ -364,7 +364,7 @@ function RootChrome(props: {
     close: () => (panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()),
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
-  const engine: Engine = {rebind: ({apiBase}) => context.rebind(apiBase)}
+  const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
   createEffect(() => {
     panelOpen()

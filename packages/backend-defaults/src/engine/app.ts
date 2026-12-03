@@ -30,7 +30,7 @@ import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {createSessionSearch} from './sessions/session-search.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
-import {exposesPageData} from '../tools/log-level.js'
+import {exposesPageData, toolLogsQuery} from '../tools/log-level.js'
 import {
   type ChatTool,
   type HarnessSessionId,
@@ -753,9 +753,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
-          const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-          if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-          return {level: engine, events: yield* LogStore.Service.use((store) => store.query(input))}
+          const found = yield* LogStore.queryStored(
+            yield* LogStore.Service,
+            yield* LogLevel.Service,
+            toolLogsQuery(input),
+          )
+          return {level: found.level, events: found.events}
         }),
       ),
   })
