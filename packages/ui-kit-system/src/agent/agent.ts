@@ -366,13 +366,15 @@ function ownButton(parts: Bound[]) {
   return root?.matches('button, [role="button"], a[href]') ? root : undefined
 }
 
+const isTrigger = (part: Bound) => part.slot === 'trigger' && part.el.getAttribute('role') !== 'tab'
+
 function triggersOf(parts: Bound[]) {
-  const triggers = parts.filter((part) => part.slot === 'trigger' && isShown(part.el))
+  const triggers = parts.filter((part) => isTrigger(part) && isShown(part.el))
   return triggers.length > 1 ? triggers.map((part) => part.el).toSorted(documentOrder) : []
 }
 
 function soleTrigger(parts: Bound[]) {
-  const triggers = parts.filter((part) => part.slot === 'trigger')
+  const triggers = parts.filter(isTrigger)
   return triggers.length === 1 ? triggers[0]?.el : undefined
 }
 

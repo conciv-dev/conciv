@@ -263,7 +263,7 @@ describe('an agent uses a select', () => {
 })
 
 describe('the history of agent and person changes', () => {
-  test('the agent and the person change a select and tabs, and undoing the agent puts back what it changed', async () => {
+  test('the agent reads tabs as items, the agent and the person change a select and tabs, and undoing the agent puts back what it changed', async () => {
     const recorded = mountWithAgent(() => (
       <>
         <Region />
@@ -278,6 +278,18 @@ describe('the history of agent and person changes', () => {
       </>
     ))
     const history = createHistory({agent: recorded.agent, guarded: recorded.guarded})
+    const tabs = recorded.agent.snapshot().find((entry) => entry.component === 'tabs')
+    expect(tabs).not.toHaveProperty('buttons')
+    expect(tabs).toEqual(
+      expect.objectContaining({
+        value: 'general',
+        items: [
+          {value: 'general', label: 'General'},
+          {value: 'billing', label: 'Billing'},
+          {value: 'team', label: 'Team'},
+        ],
+      }),
+    )
     const moved = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['North America']}]})
     expect(moved.ok).toBe(true)
     const movedBack = await recorded.agent.act({steps: [{ref: 'Region', action: 'setValue', args: ['Europe']}]})
