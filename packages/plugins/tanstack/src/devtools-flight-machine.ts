@@ -1,7 +1,5 @@
 import {mapValues} from 'es-toolkit'
 
-export * as FlightMachine from './devtools-flight-machine.js'
-
 export const DEVTOOLS = ['router', 'query', 'unified'] as const
 
 export type Devtool = (typeof DEVTOOLS)[number]

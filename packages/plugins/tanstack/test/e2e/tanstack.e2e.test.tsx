@@ -117,17 +117,21 @@ describe("the app's own floating TanStack devtools", () => {
 
   const FLIGHT_PLUGINS = [pageTestPlugin]
 
-  test("the Router button flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, TanStack's settings page shows and hides each button, and a new shell keeps those choices and flies neither again", async () => {
+  test("with the widget minimized the Router button stays, it flies into the Router tab when the widget opens, the Query button that mounts later flies into the Query tab, the toast brings the Router button back, TanStack's settings page shows and hides each button, and a new shell keeps those choices and flies neither again", async () => {
     const user = userEvent.setup()
     const {createElement} = await import('react')
     const {TanStackRouterDevtoolsInProd} = await import('@tanstack/react-router-devtools')
     const {ReactQueryDevtools} = await import('@tanstack/react-query-devtools/production')
     const engine = devtoolsEngine()
-    await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/']})
+    await renderTestApp({engine, plugins: FLIGHT_PLUGINS, initialEntries: ['/panel/latest?open=true']})
     const shop = await startPlantShop()
-    shop.render((router) => [createElement(TanStackRouterDevtoolsInProd, {router, key: 'router'})])
+    shop.render(() => null)
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
 
+    shop.render((router) => [createElement(TanStackRouterDevtoolsInProd, {router, key: 'router'})])
     const routerButton = await screen.findByRole('button', {name: 'Open TanStack Router Devtools'})
+    await user.hover(routerButton)
     expect(routerButton).toBeVisible()
     expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
 

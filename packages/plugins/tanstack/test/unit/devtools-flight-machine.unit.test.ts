@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {FlightMachine} from '../../src/devtools-flight-machine.js'
+import * as FlightMachine from '../../src/devtools-flight-machine.js'
 
 describe('a TanStack devtools button flies into its tab once per project', () => {
   const saved = (
@@ -166,12 +166,12 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
     ],
     [
-      'the saved record says visible while the button is hidden: it comes back',
+      'the attached session moves to a project that never chose: the hidden button comes back untouched',
       [
         {type: 'loaded', buttons: saved({query: 'hidden'})},
-        {type: 'loaded', buttons: saved({query: 'visible'})},
+        {type: 'loaded', buttons: saved({})},
       ],
-      {query: 'visible'},
+      {},
       [
         {type: 'hide', id: 'query'},
         {type: 'show', id: 'query'},

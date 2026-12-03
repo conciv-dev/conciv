@@ -6,7 +6,7 @@ import RouteIcon from 'lucide-solid/icons/route'
 import {Deferred, Effect, FiberMap, Option, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import {SettingsPage, Slot, type Context, type IconName, type PanelState, type Ui} from '@conciv/frontend-plugin-api'
-import {FlightMachine} from './devtools-flight-machine.js'
+import * as FlightMachine from './devtools-flight-machine.js'
 import {accessorStream, follow, runInOwnerScope} from './solid-runtime.js'
 import {tanstackLogo} from './tanstack-logo.js'
 
