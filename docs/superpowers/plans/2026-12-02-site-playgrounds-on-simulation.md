@@ -9,6 +9,24 @@ Rebuild plan for PR #1291 (`feat/site-playgrounds-on-1271`, draft). The spec sta
 
 It is on that branch, not on main. **Bring the spec over as is** (`git show origin/feat/site-playgrounds-on-1271:docs/specs/site-playgrounds-on-simulation.md`); do not reuse the branch's code.
 
+## Ruling (maintainer, 2026-12-03): in-page calls, no link, no second Vite build. Supersedes approach A and steps 2 to 5 below
+
+The script, the fake engine and the widget run in one page, so no wire protocol sits between them. Read on main:
+
+- The site already plays in-page with no link: `apps/site/playground-shell/` mounts the Solid shell (`ConcivApp`, `@internal/frontend-defaults`) on `createFakeEngine` (`play-script.ts:235`) and acts through the drive plugin over fake engine events (`widget-drive.ts:83`). What is fake is the site's own script format (`src/playground/script.ts`: `Turn`, `Reply`, `UiStep`), the made-up tool results (`ToolReply.result`, `page?: PageEdit`) and the hand-drawn page (`PageState`).
+- The second build exists only to compile that Solid shell from source: `vite.playground-shell.config.ts` (`vite-plugin-solid`, its own UnoCSS scan of nine packages), run by `dev` and `build`. The site already mounts the built widget from `@conciv/app` (`mount-live-widget.ts`), into an open shadow root (`mount-impl.tsx:125`).
+- `createFakeEngine` is plain TypeScript and oRPC (no Solid). The drive plugin's DOM work is plain DOM: `createWidgetDom(root)` (`frontend-defaults/src/drive/widget-dom.ts:142`, `dom-accessibility-api`). `@conciv/app`'s production build leaves the drive plugin out (`app/src/builtins.ts:21-25`), so the script calls `createWidgetDom` on the widget's shadow root itself.
+- `ConcivWidget` in `@conciv/react`, `@conciv/preact` and `@conciv/solid` takes `ConcivInit` as its props and passes a copied `init` to `createConciv` (`react.ts:31-38`, `REFERENCE_FIELDS`).
+
+The plan, one PR each, off main:
+
+1. **`EngineRef`** (`@conciv/app`): `ConcivInit.engine?: {readonly $$type: '@conciv/EngineRef'}`, made with `createOpaqueType` (`@internal/frontend-app-api/opaque`); internal shape `{version: 'v1', connection}`. Only our code creates one; the mount uses the given connection instead of opening a socket. `ConcivWidget` in `@conciv/react`, `@conciv/preact` and `@conciv/solid` carries `engine` (in its `init` and in `REFERENCE_FIELDS`); this reverses the 2026-12-02 "wrappers do not carry it". One type for all: it is declared once in `@conciv/app` (`EngineRef`), and the wrappers get it only through `ConcivInit` (their props already are `ConcivInit`); no wrapper declares its own. Its public type is `{$$type: '@conciv/EngineRef'}` alone; the connection lives only on the internal shape (`createOpaqueType`, `frontend-app-api/src/opaque.ts`), and the mount reads it only through `toInternal`, which refuses any value our code did not make (`OPAQUE_WRONG_TYPE` / `OPAQUE_WRONG_VERSION`). So the public prop gives an outside user nothing to build or read.
+2. **One demo end to end**, `getting-started/ask-about-page`: the site renders `<ConcivWidget engine={ref} />` on `createFakeEngine`; the model is scripted with `FakeLLM` (`text`, `toolCall`, `execute`, `thinking`); UI steps call `createWidgetDom` on the widget's shadow root (export `./drive/widget-dom` from `@internal/frontend-defaults`, maintainer yes 2026-12-03); page tools run for real on a real demo app through the page plugin's `root` option (#1332). The playback rules below hold. Screenshots and a screen recording in Chromium and Firefox. **Stop for the maintainer's look.**
+3. **Then** every other demo.
+4. **Then** delete `apps/site/playground-shell/`, `vite.playground-shell.config.ts` and its `dev`/`build`/`typecheck` steps, `src/playground/**`, the hand-drawn page, `playground-run-view`, `DocsDemo`, and the false parts of `docs/playground.mdx`.
+
+Not used: `@conciv/simulation`'s `driver`/`frontend`, a `MessagePort` link, the fake engine serving the simulation contracts.
+
 ## Why #1291 is slop
 
 - **It skipped the spec's own gate.** The spec says to build one demo end to end (`getting-started/ask-about-page`), show it to the maintainer in Chromium and Firefox, then the rest, then delete the old playground. #1291 converted every demo at once. Its body still says "in progress: tool rows compared with the real engine, pacing, and the full frame".
