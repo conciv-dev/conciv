@@ -48,6 +48,7 @@ function countErrors(ctx: Context, scope: Scope, fields?: readonly string[], top
       measures: [{fn: 'count'}],
       groupBy: fields === undefined ? undefined : [...fields],
       topN,
+      limit: 2000,
     })
     .pipe(Effect.orDie)
 }
