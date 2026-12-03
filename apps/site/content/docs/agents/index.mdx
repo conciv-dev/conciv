@@ -20,7 +20,8 @@ the chat. Each page covers both for one agent.
 - `list_tabs` lists the open conciv tabs of every running dev server on this machine.
 - `discover_tools` lists the tools it can call on a tab.
 - `execute_typescript` runs those tools on the tab you name.
-- Work a call leaves running is a job. Its result comes back at the top of the next reply on that tab.
+- A call still running after 10 s, for example one waiting for your Allow, answers with its job id. `wait_jobs` reads
+  its result.
 - By default it can use any open tab with no card. Learn to make it ask in [Approvals](/docs/usage/approvals).
 
 ## What init sets up

@@ -6,8 +6,8 @@ import {LIST_TABS_TOOL_NAME} from '@conciv/protocol/execute-schemas'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, type SessionId} from '@conciv/types/chat-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {initContributions} from '@conciv/harness/init/registry'
+import {hubServeCommand} from '@conciv/harness/init/hub'
 import cliManifest from '../package.json' with {type: 'json'}
-import {serveArgv} from './serve-argv.js'
 import {causeFrom, cliErrors} from '@conciv/errors'
 
 const TERMINAL_CLIENT = 'terminal'
@@ -82,7 +82,7 @@ function isOpen(answer: TabAnswer): boolean {
 
 export function makeEngineReach(home: string, agent: string) {
   const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent}
-  const update = serveArgv(INIT_HARNESS_IDS.find((id) => id === agent) ?? '<agent>').join(' ')
+  const update = hubServeCommand(INIT_HARNESS_IDS.find((id) => id === agent) ?? '<agent>').join(' ')
   const scope = Effect.runSync(Scope.make())
   const clients = Effect.runSync(
     Scope.provide(

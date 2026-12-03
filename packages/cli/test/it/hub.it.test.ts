@@ -4,7 +4,6 @@ import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 import {cli} from '../utils/cli.js'
-import cliManifest from '../../package.json' with {type: 'json'}
 
 describe('the hub', () => {
   test('an outside agent lists the open tabs, discovers and runs a tool with no tab and on a tab, gets the job id of a call still waiting for Allow and reads its result with wait_jobs, and an engine the hub must not reach is listed as unreachable', async ({
@@ -131,7 +130,7 @@ describe('the hub', () => {
       content: [
         {
           type: 'text',
-          text: `unreachable: ${row.root} (the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@${cliManifest.version} mcp serve --agent claude)`,
+          text: `unreachable: ${row.root} (the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude)`,
         },
       ],
     })

@@ -38,6 +38,10 @@ type LeasedRun = (argv: string[]) => Promise<RunOutcome>
 
 type Hub = {remove?: string[]}
 
+export function hubServeCommand(agent: string): string[] {
+  return ['npx', '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', agent]
+}
+
 export function createHubConnections(home: string, run: Run = makeChildRun()) {
   const list = async (): Promise<HubConnection[]> =>
     ((await readHomeDb(home, hubConnections)) ?? []).flatMap((row) => {
@@ -48,7 +52,7 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
     })
   return {
     list,
-    connect: async (harness: InitHarnessId, command: string[]): Promise<HubOutcome> => {
+    connect: async (harness: InitHarnessId): Promise<HubOutcome> => {
       const hub = initContributions[harness].hub
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}
       const prepared = await reachHome(home)
@@ -56,7 +60,7 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       const current = readGeneration(prepared.home)
       if (!current.ok) return current
       const install = (leased: LeasedRun) =>
-        installHub(hub, hub.add(command, {CONCIV_HOME: home}), leased, () =>
+        installHub(hub, hub.add(hubServeCommand(harness), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
       const outcome = await underLease(prepared.home, harness, run, install)

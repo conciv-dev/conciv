@@ -26,8 +26,9 @@ envelope with a suggested fix.
   (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
-- `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs (`serve-argv.ts`:
-  `npx -y @conciv/cli@<this version> mcp serve --agent <agent>`). It is a pass-through (`hub.ts`): it
+- `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs (`hubServeCommand` in
+  `@conciv/harness/init/hub`, the one owner of the command, also used by the engine's connect and the update hint: `npx -y @conciv/cli@latest mcp serve --agent <agent>`; plain `npx -y` starts from npm's cache and still sees a new
+  `latest` through one quick revalidation, which `--prefer-offline` would skip). It is a pass-through (`hub.ts`): it
   offers exactly four tools, `execute_typescript`, `discover_tools` and `wait_jobs` (each with an optional `tab`) and
   `list_tabs`, and talks to each engine only through the engine's own MCP server at the `mcpUrl` its home db row
   names, with TanStack's MCP client (`createMCPClient`, one client per `mcpUrl` held in an Effect `RcMap` that connects on first use, closes after 5 idle minutes and is dropped on any failure, which negotiates the newest protocol both sides speak:

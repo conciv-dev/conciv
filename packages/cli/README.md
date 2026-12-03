@@ -41,7 +41,8 @@ conciv mcp list
 
 `mcp connect` adds conciv to an agent CLI (`claude`, `codex`, `gemini-cli` or `opencode`), so that
 agent can find and drive your open conciv tabs. `mcp serve --agent <agent>` is the MCP server that
-agent runs; `connect` registers it. See [Connect your agents](https://conciv.dev/docs/quick-start/agents).
+agent runs; `connect` registers it as `npx -y @conciv/cli@latest mcp serve --agent <agent>`. It forwards each call to
+the dev server's own MCP server, so it works with any conciv version your projects run. See [Connect your agents](https://conciv.dev/docs/quick-start/agents).
 
 ## Drive the app
 

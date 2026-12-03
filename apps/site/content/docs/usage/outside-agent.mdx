@@ -73,34 +73,19 @@ Run this from your project folder:
 npx @conciv/cli tools tabs
 ```
 
-Your tab is listed, with the page it shows. This output leaves out the project's folder, branch and last-active time:
+Your tab is listed, with the page it shows. Each running dev server answers with one text block whose `text` is its
+tabs as JSON; a dev server the CLI could not use is one `unreachable: <folder> (<reason>)` text block. This output
+leaves out the project's folder, branch, last-active time and the browser tabs:
 
 ```json title="Output"
 {
   "ok": true,
-  "data": {
-    "tabs": [
-      {
-        "tab": "ses_dde3add2effeorQX7E0tVdPN4s",
-        "project": "tanstack-start-example",
-        "href": "http://localhost:3462/",
-        "pageTitle": "TanStack Start Starter",
-        "state": "visible",
-        "sessionTitle": "New session",
-        "running": false,
-        "harness": "claude",
-        "browserTabs": [
-          {
-            "id": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
-            "href": "http://localhost:3462/",
-            "pageTitle": "TanStack Start Starter",
-            "state": "visible"
-          }
-        ]
-      }
-    ],
-    "unreachable": []
-  }
+  "data": [
+    {
+      "type": "text",
+      "text": "{\"tabs\":[{\"tab\":\"ses_dde3add2effeorQX7E0tVdPN4s\",\"project\":\"tanstack-start-example\",\"href\":\"http://localhost:3462/\",\"pageTitle\":\"TanStack Start Starter\",\"state\":\"visible\",\"sessionTitle\":\"New session\",\"running\":false,\"harness\":\"claude\"}]}"
+    }
+  ]
 }
 ```
 
@@ -129,6 +114,9 @@ localhost:3462/about, which now shows the new text.
 
 In the tab, the heading changes. Each page call the agent made shows in the panel's chat as a card marked
 **from claude**, so you can see what it read and did.
+
+A call still running after 10 s, for example one waiting for you to allow it in the tab, answers with a job id instead
+of its result. The agent reads the result with `wait_jobs`; the work goes on in the meantime.
 
 ## Pick the tab
 
@@ -230,7 +218,7 @@ By default an outside agent can use any open tab with no card. To make it ask fi
     `tools tabs` prints an empty list when no tab has the panel open:
 
     ```json title="Output"
-    {"ok":true,"data":{"tabs":[],"unreachable":[]}}
+    {"ok":true,"data":[{"type":"text","text":"{\"tabs\":[]}"}]}
     ```
 
     Page tools exist only while a tab is open, so a page call fails too:

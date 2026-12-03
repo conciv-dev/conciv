@@ -6,7 +6,7 @@ Init steps that connect agent harnesses. They add a marked conciv section to AGE
 
 ## Invariants
 
-- `connectAgentStep` (`connect-agent.ts`): connects the agent through `createHubConnections` (`@conciv/harness/init/hub`), running the agent CLI's `hub.add` with `serveArgv(agent)` under the hub's 30 s per-command timeout; detect is 'present' when the conciv home db already holds the connection; an agent not selected is skipped as 'not selected'; a failing add is manual with a `conciv mcp connect <agent>` card
+- `connectAgentStep` (`connect-agent.ts`): connects the agent through `createHubConnections` (`@conciv/harness/init/hub`), running the agent CLI's `hub.add` with `hubServeCommand(agent)` (`@conciv/harness/init/hub`) under the hub's 30 s per-command timeout; detect is 'present' when the conciv home db already holds the connection; an agent not selected is skipped as 'not selected'; a failing add is manual with a `conciv mcp connect <agent>` card
 - `markerSpan` (`agents-md.ts`): more than one start or end marker, or an end before the start, is mismatched; apply then returns manual and writes nothing
 - `targets` (`agents-md.ts`): CLAUDE.md is also edited when it exists and has no `@AGENTS.md` line
 - `needsClaudeImport` (`agents-md.ts`): with 'claude' consented and no CLAUDE.md, it creates CLAUDE.md containing `@AGENTS.md`
