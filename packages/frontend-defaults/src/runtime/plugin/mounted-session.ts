@@ -18,6 +18,7 @@ import type {DraftItem} from '@conciv/types/chat-types'
 import {AbsolutePath} from '@conciv/protocol/schema/schema'
 import {useQuery} from '@conciv/client'
 import {useAppData, useConnected, useLiveSessions} from '../../app/context'
+import {createSessionRun} from '../../app/live-sessions.js'
 import {usePluginAttachment} from './attachment'
 import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
 import type {ComposerBinding} from './host-apis'
@@ -270,16 +271,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
       location: {directory: AbsolutePath.make(directory)},
       directory,
       local: undefined,
-      run: Object.freeze({
-        status: () => (liveSessions.runLive(id) ? 'running' : 'idle'),
-        interrupt() {
-          const interrupted = untrack(() => liveSessions.runLive(id))
-
-          if (interrupted) liveSessions.stop(id)
-
-          return Promise.resolve({interrupted})
-        },
-      }),
+      run: createSessionRun(liveSessions, id),
     })
 
     return view
