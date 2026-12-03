@@ -68,6 +68,19 @@ export interface InternalDrawerProps {
   readonly children: JSX.Element
 }
 
+export interface InternalTabsItem<T extends string = string> {
+  readonly value: T
+  readonly label: string
+  readonly content: () => JSX.Element
+}
+
+export interface InternalTabsProps<T extends string = string> {
+  readonly label: string
+  readonly value: T
+  readonly onValueChange: (value: T) => void
+  readonly tabs: readonly InternalTabsItem<T>[]
+}
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -95,6 +108,7 @@ interface InternalUiMembers {
   CopyButton(props: InternalCopyButtonProps): JSX.Element
   Collapsible(props: InternalCollapsibleProps): JSX.Element
   Drawer(props: InternalDrawerProps): JSX.Element
+  Tabs<T extends string>(props: InternalTabsProps<T>): JSX.Element
 }
 
 type OpaqueUiShape = {
