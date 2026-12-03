@@ -88,6 +88,7 @@ export default Plugin.define({
       (title) => void ctx.toast.show({title, variant: 'error'}),
       ctx.log,
       root,
+      () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
     )
 
     createKeyed(

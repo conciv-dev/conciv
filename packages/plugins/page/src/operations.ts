@@ -41,12 +41,13 @@ import {
 import {reactBridge, type Tracker} from './react.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {screenshot} from './screenshot.js'
-import {redactedUrl} from './redacted-url.js'
+import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
 import {isElement, isField, isHtml} from './elements.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
 
@@ -760,10 +761,17 @@ export function makePageOperations(
   notify: (message: string) => void,
   log: BaseContext['log'],
   root: () => string | undefined,
+  engines: () => readonly string[],
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
   const consoleBuf = Effect.runSync(consoleBuffer(window).pipe(Scope.provide(scope)))
+  const running: string[] = []
+  Effect.runSync(
+    pageCapture({log, toolCallId: () => running.at(-1), ours: (url) => isConcivTraffic(url, engines())}).pipe(
+      Scope.provide(scope),
+    ),
+  )
   const frameConsole = Effect.runSync(
     ScopedRef.make((): FrameConsole => ({document: null, entries: []})).pipe(Scope.provide(scope)),
   )
@@ -821,12 +829,16 @@ export function makePageOperations(
   })
 
   function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
+    const {toolCallId} = command
+    if (toolCallId !== undefined) running.push(toolCallId)
     return Effect.runPromise(
       dispatch(command, signal).pipe(
         Effect.catch((error) => Effect.succeed(failure(error))),
         Effect.catchDefect((defect) => Effect.succeed(failure(toPageFailure(defect)))),
       ),
-    )
+    ).finally(() => {
+      if (toolCallId !== undefined) running.splice(running.lastIndexOf(toolCallId), 1)
+    })
   }
 
   function dispose(): void {
@@ -946,6 +958,81 @@ const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
     push('unhandled', [thrownText(event.reason, String(event.reason))]),
   )
   return buf
+})
+
+type Capture = {
+  readonly log: BaseContext['log']
+  readonly toolCallId: () => string | undefined
+  readonly ours: (url: URL) => boolean
+}
+
+function isConcivTraffic(url: URL, engines: readonly string[]): boolean {
+  if (url.pathname.startsWith('/@conciv/')) return true
+  return engines.some((engine) => {
+    const base = URL.parse(engine, window.location.href)
+    return base !== null && base.origin === url.origin && url.pathname.startsWith(base.pathname)
+  })
+}
+
+function tagged(capture: Capture, fields: Record<string, unknown>): Record<string, unknown> {
+  const toolCallId = capture.toolCallId()
+  return toolCallId === undefined ? fields : {...fields, toolCallId}
+}
+
+function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
+  const parsed = URL.parse(entry.name)
+  if (parsed === null || capture.ours(parsed)) return
+  const url = redactedResourceUrl(parsed)
+  const status = entry.responseStatus > 0 ? entry.responseStatus : undefined
+  const fields = tagged(capture, {
+    action: 'page',
+    kind: 'request',
+    message: `${entry.initiatorType} ${url}`,
+    url,
+    initiatorType: entry.initiatorType,
+    durationMs: entry.duration,
+    transferSize: entry.transferSize,
+    ...(status === undefined ? {} : {status}),
+  })
+  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info'](fields)
+}
+
+function logVital(capture: Capture, metric: MetricType): void {
+  const fields = tagged(capture, {
+    action: 'page',
+    kind: 'vital',
+    message: `${metric.name} ${metric.value}`,
+    name: metric.name,
+    value: metric.value,
+    rating: metric.rating,
+    navigationType: metric.navigationType,
+    url: redactedUrl(window.location.href),
+  })
+  capture.log[metric.rating === 'poor' ? 'warn' : 'info'](fields)
+}
+
+const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
+  yield* Effect.acquireRelease(
+    Effect.sync(() => {
+      const observer = new PerformanceObserver((list) =>
+        list.getEntries().forEach((entry) => {
+          if (entry instanceof PerformanceResourceTiming) logRequest(capture, entry)
+        }),
+      )
+      observer.observe({type: 'resource', buffered: true})
+      return observer
+    }),
+    (observer) => Effect.sync(() => observer.disconnect()),
+  )
+  const scope = yield* Effect.scope
+  const report = (metric: MetricType): void => {
+    if (scope.state._tag !== 'Closed') logVital(capture, metric)
+  }
+  onLCP(report)
+  onINP(report)
+  onCLS(report)
+  onFCP(report)
+  onTTFB(report)
 })
 
 function thrownText(thrown: unknown, fallback: string): string {
