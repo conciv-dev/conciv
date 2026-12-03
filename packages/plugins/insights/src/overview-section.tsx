@@ -1,6 +1,6 @@
 import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
-import {countBy, sumBy} from 'es-toolkit'
-import {barX, barY, colorLegend, defineChart, lineY, stack, text} from '@tanstack/charts'
+import {countBy, range as steps, sumBy} from 'es-toolkit'
+import {barX, barY, colorLegend, colorLegendItems, defineChart, lineY, stack, text} from '@tanstack/charts'
 import {decorative} from '@tanstack/charts/mark/decorative'
 import {scaleBand} from '@tanstack/charts/scales/band'
 import {scaleLinear} from '@tanstack/charts/scales/linear'
@@ -65,6 +65,12 @@ function shortenName(name: string): string {
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX)}…` : name
 }
 
+function countTicks(peak: number, count: number): {top: number; values: number[]} {
+  const step = Math.max(1, Math.ceil(peak / count))
+  const top = Math.max(step, Math.ceil(peak / step) * step)
+  return {top, values: steps(0, top + 1, step)}
+}
+
 function bucketTicks(buckets: readonly Bucket[], width: number): number[] {
   const step = Math.ceil(buckets.length / (width < 420 ? 4 : 8))
   return buckets.filter((_, index) => (buckets.length - 1 - index) % step === 0).map((bucket) => bucket.start)
@@ -124,8 +130,10 @@ function Tile(props: {
       </span>
       <span class="text-chat-lg text-chat-text-hi tabular-nums">{props.value}</span>
       <Show when={props.note}>{(note) => <span class="text-chat-xs text-chat-text-3">{note()}</span>}</Show>
-      <div aria-hidden="true" class="min-w-0">
-        <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
+      <div aria-hidden="true" class="h-7 min-w-0">
+        <Show when={props.buckets.some((bucket) => bucket.value > 0)}>
+          <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
+        </Show>
       </div>
     </div>
   )
@@ -193,10 +201,16 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
   )
 }
 
-function RunsChart(props: {range: Range; rows: readonly StatusCount[]; empty: string | undefined}): JSX.Element {
+function RunsChart(props: {
+  range: Range
+  rows: readonly StatusCount[]
+  peak: number
+  empty: string | undefined
+}): JSX.Element {
   const definition = createMemo(() => {
     const range = props.range
     const rows = props.rows
+    const counts = countTicks(props.peak, 4)
     const starts = rows.filter((row) => row.group === 'Completed').map((row) => ({start: row.start, value: 0}))
     return defineChart(
       ({width}) => ({
@@ -209,12 +223,19 @@ function RunsChart(props: {range: Range; rows: readonly StatusCount[]; empty: st
               tickLabels: {thin: true},
             },
           },
-          y: {scale: scaleLinear, nice: true, grid: true, axis: {ticks: {count: 4, format: formatCount}}},
+          y: {
+            scale: scaleLinear().domain([0, counts.top]),
+            grid: true,
+            axis: {ticks: {values: counts.values, format: formatCount}},
+          },
         },
         color: {
           domain: STATUS_GROUPS,
           range: STATUS_GROUPS.map((group) => GROUP_PAINT[group]),
-          legend: colorLegend(),
+          legend: colorLegend({
+            placement: 'top',
+            items: colorLegendItems({justify: 'start', gap: 12, indicator: {shape: () => 'square'}}),
+          }),
         },
         theme: THEME,
       }),
@@ -261,7 +282,7 @@ function RunsChart(props: {range: Range; rows: readonly StatusCount[]; empty: st
 function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; empty: string | undefined}): JSX.Element {
   const definition = createMemo(() => {
     const services = props.services
-    const highest = Math.max(1, ...services.map((entry) => entry.count))
+    const highest = Math.max(...services.map((entry) => entry.count))
     return defineChart(
       ({width}) => ({
         marks: [
@@ -279,10 +300,9 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
         ],
         scales: {
           x: {
-            scale: scaleLinear().domain([0, highest * 1.15]),
-            nice: true,
+            scale: scaleLinear().domain([0, countTicks(highest, width < 420 ? 3 : 6).top * 1.15]),
             grid: true,
-            axis: {ticks: {count: width < 420 ? 3 : 6, format: formatCount}},
+            axis: {ticks: {values: countTicks(highest, width < 420 ? 3 : 6).values, format: formatCount}},
           },
           y: {scale: () => scaleBand<string>().padding(0.2), axis: {ticks: {format: shortenName}}},
         },
@@ -388,7 +408,12 @@ function OverviewBody(props: {
         }
       >
         <CostChart range={range()} buckets={cost()} empty={noCost()} />
-        <RunsChart range={range()} rows={statusRows()} empty={noRuns()} />
+        <RunsChart
+          range={range()}
+          rows={statusRows()}
+          peak={Math.max(...counted().map((bucket) => bucket.value))}
+          empty={noRuns()}
+        />
         <ErrorsChart range={range()} services={services()} empty={noErrors()} />
       </Show>
     </div>
@@ -422,7 +447,7 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
           onChange={(range) => props.view.set('overview', 'range', range)}
         />
       </div>
-      <div class="flex-1 min-h-0 overflow-y-auto">
+      <div class="overscroll-contain flex-1 min-h-0 overflow-y-auto">
         <Loaded ui={props.ui} what="runs" data={runs.data} error={runs.error} onRetry={() => void runs.refetch()}>
           {(runPage) => (
             <Loaded
