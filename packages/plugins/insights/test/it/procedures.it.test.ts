@@ -51,7 +51,7 @@ describe('the insights engine part answers from the store and keeps watched view
       return {level: 'error', timestamp: iso(time), service, fields: {message}}
     }
 
-    const engine = await createEngine({}, {plugins})
+    const engine = await createEngine({logLevel: 'info'}, {plugins})
     const client = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const scope = {range: '1h'}
 
@@ -143,7 +143,7 @@ describe('the insights engine part answers from the store and keeps watched view
       upsert: {id: engine.session.id, title: 'Checkout errors'},
     })
 
-    const held = await createEngine({}, {plugins, clock: 'test'})
+    const held = await createEngine({logLevel: 'info'}, {plugins, clock: 'test'})
     const heldClient = makeRpcClient(held.address.apiBase, {token: held.address.token})
     const stale = Watched.parse(
       await held.rpc.call('insights', 'watch', {
