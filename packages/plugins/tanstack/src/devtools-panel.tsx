@@ -1,15 +1,18 @@
-import {createMemo, lazy, onCleanup, onMount, Suspense, type Accessor, type JSX} from 'solid-js'
+import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, type Accessor, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
 import {Predicate} from 'effect'
 import {z} from 'zod'
 import type {AnyRouter} from '@tanstack/react-router'
 import {Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {isTanstackRouter} from './router-adapter.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
+
+const NOT_INSTALLED = "The project's devtools package could not be loaded. Reload the page after installing it."
 
 const MODULE_PATH = '/@id/__x00__virtual:conciv-tanstack-devtools/'
 
@@ -66,7 +69,7 @@ async function loadRouterMount(): Promise<Mount | null> {
   const router = readRouter()
   if (router === null) return null
   const loaded = RouterModule.parse(await loadModule('router'))
-  if (loaded.core === null) return null
+  if (loaded.core === null) throw new Error(NOT_INSTALLED)
   const RouterDevtools = loaded.core.TanStackRouterDevtoolsPanelCore
   return (element, shadowDOMTarget) => {
     const core = new RouterDevtools({router, routerState: router.state, shadowDOMTarget, style: {height: '100%'}})
@@ -85,7 +88,7 @@ async function loadQueryMount(tree: ReactTree | null): Promise<Mount | null> {
   if (client === null) return null
   const loaded = QueryModule.parse(await loadModule('query'))
   const online = loaded.online
-  if (loaded.core === null || online === undefined) return null
+  if (loaded.core === null || online === undefined) throw new Error(NOT_INSTALLED)
   const QueryDevtools = loaded.core.TanstackQueryDevtoolsPanel
   return (element, shadowDOMTarget) => {
     const core = new QueryDevtools({
@@ -118,17 +121,30 @@ function DevtoolsMount(props: {readonly mount: Mount}): JSX.Element {
   )
 }
 
-function renderDevtools(load: () => Promise<Mount | null>): JSX.Element {
+function readFailure(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function renderDevtools(ui: InternalUi, spec: DevtoolsSpec): JSX.Element {
   const Devtools = lazy(async () => {
-    const mount = await load()
-    return {default: () => (mount === null ? null : <DevtoolsMount mount={mount} />)}
+    const mount = await spec.load()
+    return {
+      default: () =>
+        mount === null ? (
+          <p class="text-chat-sm text-chat-text-3 p-3">{spec.missing}</p>
+        ) : (
+          <DevtoolsMount mount={mount} />
+        ),
+    }
   })
   return (
     <div class="@container h-full min-h-0">
       <p class="text-chat-sm text-chat-text-3 p-3 @lg:hidden">{NARROW}</p>
-      <Suspense>
-        <Devtools />
-      </Suspense>
+      <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={readFailure(error)} />}>
+        <Suspense>
+          <Devtools />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   )
 }
@@ -136,17 +152,19 @@ function renderDevtools(load: () => Promise<Mount | null>): JSX.Element {
 type DevtoolsSpec = {
   readonly id: keyof DevtoolsAvailable
   readonly title: string
+  readonly missing: string
   readonly found: Accessor<boolean>
   readonly load: () => Promise<Mount | null>
 }
 
 function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, spec: DevtoolsSpec) {
   const tab: PanelTab = {id: `${spec.id}-devtools`, title: spec.title, pinned: true}
+  const ui = OpaqueUi.toInternal(ctx.ui)
   ctx.add(Panel, {
     id: tab.id,
     region: 'pane',
     list: () => (available()[spec.id] && spec.found() ? [tab] : []),
-    render: () => renderDevtools(spec.load),
+    render: () => renderDevtools(ui, spec),
   })
 }
 
@@ -168,12 +186,14 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
   addDevtoolsPanel(ctx, available, {
     id: 'router',
     title: 'Router',
+    missing: 'No router on this page.',
     found: () => router() !== null,
     load: loadRouterMount,
   })
   addDevtoolsPanel(ctx, available, {
     id: 'query',
     title: 'Query',
+    missing: 'No query client on this page.',
     found: () => queryClient() !== null,
     load: () => loadQueryMount(tree()),
   })
