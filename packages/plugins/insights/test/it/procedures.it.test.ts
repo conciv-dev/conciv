@@ -135,7 +135,7 @@ describe('the insights engine part answers from the store and keeps watched view
     expect(again).toEqual(watched)
     const open = Math.max(...watched.rows.map((row) => row.bucket))
     const before = watched.rows.find((row) => row.id === `${open}|checkout`)?.value ?? 0
-    const results = await engine.event('rpc.insights.results')
+    const results = await engine.event('rpc.insights.results', {data: {key: watched.key}})
     await client.logs.write({events: [errorEvent(Date.now(), 'checkout', 'charge failed again')]})
     expect(Results.parse((await results.arrived).data)).toEqual({
       key: watched.key,

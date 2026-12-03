@@ -93,7 +93,7 @@ describe('the Insights tab', () => {
     await user.tab()
     await waitFor(() => expect(within(runsBox).queryByText('Failed 1')).not.toBeInTheDocument())
     expect(within(panel).getByRole('img', {name: 'Errors by service, last 24 hours'})).toHaveFocus()
-    await user.keyboard('{Home}')
+    await user.keyboard('{End}')
     const errorsBox = within(panel).getByRole('region', {name: 'Errors by service'})
     expect(await within(errorsBox).findByText('2 errors')).toBeVisible()
 
