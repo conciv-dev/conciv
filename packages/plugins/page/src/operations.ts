@@ -1024,9 +1024,14 @@ const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
     }),
     (observer) => Effect.sync(() => observer.disconnect()),
   )
-  const scope = yield* Effect.scope
+  const vitals = {open: true}
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      vitals.open = false
+    }),
+  )
   const report = (metric: MetricType): void => {
-    if (scope.state._tag !== 'Closed') logVital(capture, metric)
+    if (vitals.open) logVital(capture, metric)
   }
   onLCP(report)
   onINP(report)
