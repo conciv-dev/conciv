@@ -15,6 +15,7 @@ import {
   getTimings,
 } from 'bippy'
 import {parseStack, hasDebugStack, getParentStack, formatOwnerStack} from 'bippy/source'
+import {from} from 'solid-js'
 import type {RefAdder} from './snapshot.js'
 import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
@@ -345,6 +346,46 @@ function reactRootFibers(): Fiber[] {
 
 export function rootFibers(): Fiber[] {
   return reactRootFibers()
+}
+
+function isRenderedRoot(root: Fiber): boolean {
+  const state = root?.current?.memoizedState
+  return state?.element != null && state.isDehydrated !== true
+}
+
+function nextRenderedRoots(roots: ReadonlySet<Fiber>, root: Fiber): ReadonlySet<Fiber> {
+  const rendered = isRenderedRoot(root)
+  if (roots.has(root) === rendered) return roots
+  const next = new Set(roots)
+  if (rendered) next.add(root)
+  else next.delete(root)
+  return next
+}
+
+function renderedKnownRoots(): ReadonlySet<Fiber> {
+  try {
+    return new Set(Array.from(_fiberRoots as Iterable<Fiber>).filter(isRenderedRoot))
+  } catch {
+    return new Set()
+  }
+}
+
+export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
+  const hook = {ok: false}
+  const roots = from<ReadonlySet<Fiber>>((set) => {
+    const subscribed = subscribeCommits(log, (root) => {
+      const current = roots()
+      const next = nextRenderedRoots(current, root)
+      if (next !== current) set(next)
+    })
+    hook.ok = subscribed.ok
+    return subscribed.unsubscribe
+  }, renderedKnownRoots())
+  if (!hook.ok) return rootFibers
+  return () => {
+    const rendered = roots()
+    return rendered.size > 0 ? Array.from(rendered, (root) => root.current) : scannedRootFibers()
+  }
 }
 
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name

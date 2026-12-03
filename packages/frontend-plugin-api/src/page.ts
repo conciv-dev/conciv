@@ -66,6 +66,12 @@ export interface ReactComponentInfo {
 }
 
 export interface ReactTree {
+  /**
+   * The fibers of the React roots the page has rendered. Reactive: a computation that reads it runs again when a root
+   * mounts, hydrates or unmounts, and not on a commit that keeps the same roots.
+   *
+   * @returns Each rendered root's current fiber.
+   */
   rootFibers(): readonly ReactFiber[]
   dehydrate(value: unknown, options?: DehydrateOptions): unknown
   describe(element: Element): ReactComponentInfo

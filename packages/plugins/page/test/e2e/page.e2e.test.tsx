@@ -9,6 +9,8 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
+import rootsReader from '../fixtures/plugins/roots-reader.js'
+import {z} from 'zod'
 
 describe('the page plugin in the widget', () => {
   type OpenPage = {
@@ -655,6 +657,44 @@ describe('the page plugin in the widget', () => {
           message: expect.stringContaining('This page does not support the requested page operation'),
         },
       )
+    })
+
+    test("a plugin's reader of the React roots runs again when the app mounts and when it unmounts, and not when it re-renders", async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {plugins: [{id: 'roots-reader', plugin: rootsReader}]})
+      expect(await screen.findByText('Roots reader ready')).toBeVisible()
+      const Reads = z.object({runs: z.number(), roots: z.number()})
+      const read = async () =>
+        Reads.parse(
+          await engine.rpc.call('experimental.page', 'operate', {
+            sessionId: engine.session.id,
+            input: {},
+            reading: true,
+            name: 'roots.read',
+          }),
+        )
+      const before = await read()
+      expect(before.roots).toBe(0)
+      const {createRoot} = await import('react-dom/client')
+      const {flushSync} = await import('react-dom')
+      const {createElement} = await import('react')
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+
+      flushSync(() => root.render(createElement('p', null, 'Boston fern')))
+      expect(screen.getByText('Boston fern')).toBeVisible()
+      expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
+
+      flushSync(() => root.render(createElement('p', null, 'Snake plant')))
+      expect(screen.getByText('Snake plant')).toBeVisible()
+      expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
+
+      root.unmount()
+      expect(screen.queryByText('Snake plant')).not.toBeInTheDocument()
+      expect(await read()).toEqual({runs: before.runs + 2, roots: 0})
+      container.remove()
     })
   })
 

@@ -62,7 +62,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:perf": "vitest run --project perf"
   },
   "dependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
