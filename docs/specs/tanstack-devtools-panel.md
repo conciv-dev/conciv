@@ -133,7 +133,7 @@ Gated by tests, not by review:
 ## Open questions
 
 Decided by Omri 2026-12-03 ("I agree to your stuff"): version floors are the catalog's `@tanstack/react-router-devtools`
-pin and `@tanstack/react-query-devtools` 5.107.1; the query panel gets no `onClose`, so no close button.
+pin and `@tanstack/react-query-devtools` 5.107.1; the query panel gets no `onClose` (its logo still renders as an inert button labelled "Close Tanstack query devtools").
 
 1. **Optimizer reload.** If the manual check sees Vite reload the page on the first open, avoiding it needs a Vite
    `config` hook (`optimizeDeps.include`), which plugin bundler hooks do not offer: a core API question, raised then.

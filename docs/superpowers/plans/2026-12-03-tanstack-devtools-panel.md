@@ -68,6 +68,8 @@ Nothing else. If a task seems to need another file in a core package, or a Vite 
   `.current`: it is the alternate after the next commit.
 - The commit handler looks only at the committed root: membership check and the predicate, constant time, and writes
   the state only when that root's membership flips. No array built per commit, no fiber walk.
+- Seed the set when it is created (R3-B1): bippy's `_fiberRoots` (already imported in `react.ts`), filtered by the
+  same predicate, as `from`'s initial value (or the store's). An app rendered before setup is in the set at once.
 - Add the handler through `subscribeCommits` (`react.ts:498-511`); bippy allows several handlers. When the hook is
   unavailable (`ok: false`) keep today's answer (known roots, else the DOM scan), never updated.
 - Primitive: Solid's `from(producer)` (preferred) or `createStore` plus `reconcile`. No raw `createSignal`/`createEffect`.
@@ -130,14 +132,19 @@ Read AGENTS.md "Testing" in full first. Write the tests; do not run them (the or
   path) so vitest's dev server serves both modules. It also counts requests for them in a `configureServer` middleware
   (requests, not `load` calls; Vite caches `load`) and serves that count at a plain HTTP path the test `fetch`es (R2-5).
   This is test config, not product code. If it needs a new export from any package, stop and report.
-- e2e, browser mode, after `packages/react/test/e2e/react.e2e.test.ts`:
+- e2e, browser mode, after `packages/react/test/e2e/react.e2e.test.ts`. Render with the fake engine and answer the
+  plugin's rpc through `plugins: {tanstack: {<procedure>: () => ({router: true, query: true})}}` (R3-B2): a
+  `createEngine` engine has no bundler bridge, so its answer is false. Order inside the file (R3-B3): the "page with
+  neither" case and the "0 requests" check come first, before any router is constructed, because
+  `window.__TSR_ROUTER__` is never cleared once set.
   - The plugin starts first; then a real React app mounts with a real `createRouter` and a real `QueryClient`
     (`import()` `react-dom/client` after the plugin starts).
   - Before any tab opens, the request count is 0 (first, in the file).
   - Both tabs list, open, and show the app's routes and cached queries (this also proves the query module resolves
     through Vite's conditions, R2-7).
   - A page with neither lists neither tab.
-- The rpc answer: an `it` case with `createEngine`, folded into `test/it/tools.it.test.ts` if it fits.
+- The rpc answer: an `it` case with `createEngine`, folded into `test/it/tools.it.test.ts` if it fits. It has no
+  bundler bridge, so it asserts `{router: false, query: false}` (R3-B2).
 - Test budget: tanstack is 6 of 6, page 28 of 32. Follow AGENTS.md's four-step account before raising either.
 
 ### 6. Manual check (required; screenshots in the report folder)
