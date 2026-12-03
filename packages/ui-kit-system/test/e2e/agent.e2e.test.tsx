@@ -16,6 +16,7 @@ import {
   createListCollection,
   Editable,
   EnvironmentProvider,
+  FieldShell,
   HoverCard,
   NumberInput,
   PasswordInput,
@@ -824,6 +825,25 @@ describe('text fields', () => {
     ))
     await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
     labelled.unmount()
+  })
+})
+
+describe('a field with an error', () => {
+  test('the agent sees a field only while it shows an error, named by its label and carrying the error', async () => {
+    const [error, setError] = createSignal<string>()
+    const checked = mountWithAgent(() => (
+      <FieldShell label="Email" error={error()}>
+        <TextField value="ada@" />
+      </FieldShell>
+    ))
+    await expect.element(page.getByRole('textbox', {name: 'Email'})).toBeVisible()
+    expect(checked.agent.snapshot().filter((entry) => entry.component === 'field')).toEqual([])
+    setError('Enter a full email address')
+    await expect.element(page.getByText('Enter a full email address')).toBeVisible()
+    expect(checked.agent.snapshot().filter((entry) => entry.component === 'field')).toEqual([
+      expect.objectContaining({label: 'Email', errors: ['Enter a full email address']}),
+    ])
+    checked.unmount()
   })
 })
 
