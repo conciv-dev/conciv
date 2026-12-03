@@ -60,17 +60,14 @@ Playwright 1.64.1). Nothing is built until it is approved.
   `window.__TSR_ROUTER__` right after it).
 - `mountImpl`: servers mode keeps its memory history at the connect path (`{history}`); a bound widget gets
   `{widget: init.id}`. `{history}` stays for hosts and tests that bring their own; `'browser'` (standalone) is unchanged.
-- Rebind starts a fresh history. `rebind` (`frontend-defaults.tsx`, `BoundApp`) calls the history's `reset('/')` before
-  its existing `navigate({to: '/', replace: true})`, so no entry of the old engine stays behind: Back would otherwise
-  resolve a session the new engine does not have (`routes/panel.$sessionId.tsx:12-20`), and Forward onto a saved
-  `/pip/...` entry would open the pop-out again (`routes/pip.$sessionId.lazy.tsx:41-42`). A host-given `{history}` is
-  not reset (the host owns it).
+- A rebind keeps the widget history (maintainer, 2026-12-04). The rebind's own `navigate({to: '/', replace: true})`
+  overwrites the old engine's current entry, and every in-app way back (settings' Back, the session menu's close) goes
+  one step, so no UI path reaches an older entry. A reset was built and removed: it had no effect a user could see.
 - `last-screen.ts` and `conciv-last-screen` are deleted.
 - `@conciv/storage-history` fixes, found in review and confirmed (`storage-history.ts:78-91`):
   - `trim` drops the oldest entries but keeps their `__TSR_index` values, so the oldest kept entry answers
     `canGoBack() === true` and `back()` does nothing. Trimming renumbers every kept state's `__TSR_index` to its
     position.
-  - `reset(href)` (new): one entry, index 0, saved.
   - `read` validates with zod (a new dependency of the package, from the catalog) (`{entries: {href: string, state?: {__TSR_index: number, key?: string}}[], index: int}`)
     and keeps only the last 100 entries before copying them.
 - Not in the engine (nothing there needs it) and not IndexedDB (shared by all tabs, async, and Chromium aborts an
@@ -203,8 +200,9 @@ The pop-out window is not a second claim: `shell/pip.ts:33` opens a blank popup 
   takes a new saved id when the lock is held, claims the same id again after release, uses the id unclaimed with no
   lock manager, and makes a fresh unsaved id when storage throws.
 - storage-history unit: trimming renumbers, so the oldest kept entry cannot go back, before and after a restore; a bad
-  stored value starts at `/`; `reset` leaves one entry that cannot go back, also after a restore.
-- frontend-defaults e2e: after a rebind, Back has nowhere to go (the existing rebind journey).
+  stored value starts at `/`.
+- frontend-defaults e2e: the named-widget journey rebinds, opens Settings and goes Back onto the new engine's chat.
+- Tests never write the widget's stored history to reach a state; they get there through the app.
 - app e2e (`mount.e2e.test.ts`): an invalid id rejects the mount with `INVALID_ID`; the remount journey passes an id.
 - New cases are folded into existing journeys where one fits; every new case is listed against the package's test
   budget in the commit body, with the existing test checked.
@@ -215,5 +213,5 @@ The pop-out window is not a second claim: `shell/pip.ts:33` opens a blank popup 
   `__root.tsx`, `restoreFocus` deleted, `tab-claim.ts`, `host-apis.tsx`, `frontend-defaults.tsx`, `platform.ts`.
 - `@conciv/app`: `ConcivInit.id`, the claim in the mount, `mountImpl` navigation. `@conciv/errors`: `INVALID_ID`.
   unplugin: `id: 'conciv'` in the dock renderer. The three wrappers: `id`.
-- `@conciv/storage-history`: `trim` renumbers, `read` validates, `reset` is new.
+- `@conciv/storage-history`: `trim` renumbers, `read` validates and reports through `onError`.
 - No engine change. One changeset naming the changed `@conciv/*` packages.

@@ -16,6 +16,13 @@ Ark/zag tabs, vitest (node and browser mode).
 
 **Spec:** `docs/specs/tab-identity-and-settings-tabs.md` (read it first; this plan does not repeat its reasons).
 
+## Revisions after the build (2026-12-04)
+
+- The rebind history reset (Task 1 `reset`, Task 4 rebind step) was built, found unreachable from the UI, and removed on
+  the maintainer's decision (commit 066864490f). Review Focus 3 is covered only as a rebind journey, not as a reset.
+- `mountShell` does not write the widget's stored history; the named-widget test opens the panel with the launcher
+  (commit 688352b27b).
+
 ## Global Constraints
 
 - Before router work: `pnpm dlx @tanstack/intent@latest load @tanstack/router-core#router-core` (AGENTS.md, TanStack
