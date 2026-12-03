@@ -1,6 +1,6 @@
 import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {isPlainObject, uniqBy} from 'es-toolkit'
-import {useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
+import {keepPreviousData, useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalDataTableColumn, InternalUi} from '@internal/frontend-app-api'
 import {CONTAINER, FittedTable, type ShownFrom} from './fitted-table.js'
@@ -261,8 +261,8 @@ function KeptCallout(props: SectionProps): JSX.Element {
 export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
   const logs = () => props.view.state.logs
   const since = createMemo(() => new Date(rangeStart(logs().range)).toISOString())
-  const events = useQuery(() =>
-    props.utils().logs.query.queryOptions({
+  const events = useQuery(() => ({
+    ...props.utils().logs.query.queryOptions({
       input: {
         since: since(),
         level: levelFilter(logs().levels),
@@ -271,7 +271,8 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
         limit: 200,
       },
     }),
-  )
+    placeholderData: keepPreviousData,
+  }))
   const levelItem = (level: EventLevel): UiMenuCheckbox => ({
     type: 'checkbox',
     label: LEVEL_LABEL[level] ?? level,
@@ -325,7 +326,14 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
           />
         </span>
       </div>
-      <Loaded ui={props.ui} what="logs" data={events.data} error={events.error} onRetry={() => void events.refetch()}>
+      <Loaded
+        ui={props.ui}
+        what="logs"
+        data={events.data}
+        error={events.error}
+        busy={events.isPlaceholderData}
+        onRetry={() => void events.refetch()}
+      >
         {(page) => (
           <Show when={logs().live} fallback={<LogList ui={props.ui} view={props.view} rows={page().events} />}>
             <LiveLogList ui={props.ui} utils={props.utils} view={props.view} stored={page().events} />

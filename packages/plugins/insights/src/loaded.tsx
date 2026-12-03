@@ -13,6 +13,7 @@ type LoadedProps<T> = {
   readonly data: T | undefined
   readonly error: Error | null
   readonly onRetry: () => void
+  readonly busy?: boolean
   readonly children: (data: () => T) => JSX.Element
 }
 
@@ -29,7 +30,16 @@ export function Loaded<T>(props: LoadedProps<T>): JSX.Element {
   return (
     <Suspense fallback={<Loading ui={props.ui} what={props.what} />}>
       <Switch fallback={<Loading ui={props.ui} what={props.what} />}>
-        <Match when={props.data}>{(data) => props.children(data)}</Match>
+        <Match when={props.data}>
+          {(data) => (
+            <div
+              aria-busy={props.busy === true ? 'true' : undefined}
+              class="flex flex-1 flex-col gap-3 min-h-0 min-w-0 aria-busy:opacity-60"
+            >
+              {props.children(data)}
+            </div>
+          )}
+        </Match>
         <Match when={props.error}>
           {(error) => (
             <div class="py-2 flex flex-col gap-2 items-start">

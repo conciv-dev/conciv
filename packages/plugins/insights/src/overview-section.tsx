@@ -6,7 +6,7 @@ import {scaleBand} from '@tanstack/charts/scales/band'
 import {scaleLinear} from '@tanstack/charts/scales/linear'
 import {Chart} from '@tanstack/charts/solid'
 import {tooltip} from '@tanstack/charts/tooltip'
-import {useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
+import {keepPreviousData, useQuery, type ConcivClient, type QueryUtils} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {bucketize, formatBucket, formatBucketSpan, type Bucket} from './buckets.js'
 import {countLabel, formatCost, formatCount, RANGES, rangeLabel, rangeStart, type Range} from './format.js'
@@ -441,11 +441,17 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
     ...props.utils().runs.list.queryOptions({input: runsInput()}),
     queryFn: ({signal}: {signal: AbortSignal}) =>
       collectRuns(props.utils().runs.list.call, runsInput(), signal, [], undefined),
+    placeholderData: keepPreviousData,
   }))
-  const errors = useQuery(() =>
-    props.utils().logs.query.queryOptions({
+  const errors = useQuery(() => ({
+    ...props.utils().logs.query.queryOptions({
       input: {since: new Date(frame().since).toISOString(), level: ['error', 'fatal'], limit: CAP},
     }),
+    placeholderData: keepPreviousData,
+  }))
+  const refreshing = () => runs.isPlaceholderData || errors.isPlaceholderData
+  const shown = createMemo((previous: Frame | undefined): Frame =>
+    refreshing() && previous !== undefined ? previous : frame(),
   )
   return (
     <div class={SECTION}>
@@ -458,7 +464,14 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
         />
       </div>
       <div class="overscroll-contain flex-1 min-h-0 overflow-y-auto">
-        <Loaded ui={props.ui} what="runs" data={runs.data} error={runs.error} onRetry={() => void runs.refetch()}>
+        <Loaded
+          ui={props.ui}
+          what="runs"
+          data={runs.data}
+          error={runs.error}
+          busy={refreshing()}
+          onRetry={() => void runs.refetch()}
+        >
           {(runPage) => (
             <Loaded
               ui={props.ui}
@@ -471,7 +484,7 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
                 <OverviewBody
                   ui={props.ui}
                   view={props.view}
-                  frame={frame()}
+                  frame={shown()}
                   runs={runPage()}
                   errors={errorPage().events}
                 />
