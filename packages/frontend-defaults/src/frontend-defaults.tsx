@@ -1,6 +1,5 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {
   makeEngineRpcClient,
@@ -9,15 +8,13 @@ import {
   type EngineConnection,
   type EngineClient,
 } from '@conciv/client'
-import type {GrabProvider} from '@conciv/grab'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig, type ConcivTimings} from './router.js'
+import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
 import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
-import type {DraftStore} from './runtime/persistence/drafts.js'
+import type {ConcivTimings, EngineBinding, Platform} from './app/platform.js'
 import {keepLastScreen, readLastScreen} from './runtime/persistence/last-screen.js'
 import {widgetErrors} from '@conciv/errors'
 
@@ -27,30 +24,7 @@ export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
 export {keepLastScreen} from './runtime/persistence/last-screen.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
-
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
-
-export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
-
-export type Platform = {
-  engine: Accessor<PlatformEngine>
-  connect?: (apiBase: string, token: string | undefined) => void
-  navigation: 'tab' | 'browser' | {history: RouterHistory}
-  root: ShadowRoot | Document
-  settings?: ConcivSettingsInit
-  plugins?: readonly ComposedPlugin[]
-  builtins?: BuiltinPlugins
-  grabProvider?: GrabProvider
-  onInteractive?: () => void
-  timings?: ConcivTimings
-  draftStore?: (writable: () => boolean) => DraftStore | undefined
-}
-
-declare global {
-  interface WindowEventMap {
-    'conciv:rebind': CustomEvent<{apiBase?: string; waitUntil?: (work: Promise<unknown>) => void} | undefined>
-  }
-}
+export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
 
 type ConcivRouter = ReturnType<typeof createConcivRouter>
 
@@ -96,10 +70,7 @@ function routerConfig(
     settings: parts.settings,
     plugins: parts.plugins,
     builtins: parts.builtins,
-    grabProvider: parts.platform.grabProvider,
-    notifyInteractive: parts.platform.onInteractive,
-    timings: parts.platform.timings,
-    draftStore: parts.platform.draftStore,
+    platform: parts.platform,
     bindActiveSession: (read: () => string | null) => {
       session.read = read
     },
@@ -178,16 +149,13 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     connection,
     connectionGeneration,
     login,
+    rebind,
   })
-  makeEventListener(window, 'conciv:rebind', (event) => {
-    const asked = event.detail?.apiBase
-    if (typeof asked !== 'string' || asked === '') return
+  async function rebind(asked: string): Promise<void> {
+    if (asked === '') return
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
-    if (platform.connect === undefined) {
-      log.error({action: 'rebind', message: 'this host cannot rebind the widget', apiBase: nextApiBase})
-      return
-    }
+    if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
     platform.connect(nextApiBase, undefined)
     router.options.context.queryClient.resetQueries().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the queries did not reset after a rebind', error})
@@ -195,7 +163,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const trusted = login.requestTrust().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the trust check after a rebind failed', error})
     })
-    event.detail?.waitUntil?.(trusted)
     const followed = router
       .navigate({
         to: '/',
@@ -209,8 +176,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
           error,
         })
       })
-    event.detail?.waitUntil?.(followed)
-  })
+    await Promise.all([trusted, followed])
+  }
   return renderRouter(router, [])
 }
 
@@ -237,6 +204,7 @@ function ServersApp(props: AppParts): JSX.Element {
     connected: () => binding() !== undefined,
     apiBase: () => binding()?.apiBase ?? '',
     connection,
+    rebind: () => Promise.reject(widgetErrors.NO_ENGINE_TO_REBIND()),
     bindApiBase: (nextApiBase, token) => {
       if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
       if (binding() !== undefined) throw widgetErrors.ALREADY_BOUND()

@@ -37,7 +37,6 @@ export type AppContextValue = {
   grabProvider?: GrabProvider
   connectionGeneration: () => number
   apiBase: () => string
-  notifyInteractive: () => void
   theme: Accessor<HostTheme>
   preferences: PreferencesApi
   localPersistence: LocalPersistence
@@ -137,10 +136,6 @@ export function useConnectionGeneration(): () => number {
 
 export function useApiBase(): () => string {
   return useAppScope('useApiBase', (app) => app.apiBase)
-}
-
-export function useNotifyInteractive(): () => void {
-  return useAppScope('useNotifyInteractive', (app) => app.notifyInteractive)
 }
 
 export function useHostTheme(): Accessor<HostTheme> {

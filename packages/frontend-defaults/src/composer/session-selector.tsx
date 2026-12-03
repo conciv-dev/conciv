@@ -17,7 +17,7 @@ import {
   VirtualList,
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
-import type {ConcivTimings} from '../router.js'
+import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'

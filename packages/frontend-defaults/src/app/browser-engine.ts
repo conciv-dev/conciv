@@ -5,7 +5,7 @@ import {
   type BrowserEngineConnection,
   type BrowserEngineConnectionOptions,
 } from '@conciv/client'
-import type {Platform, PlatformEngine} from '../frontend-defaults.js'
+import type {Platform, PlatformEngine} from './platform.js'
 
 export type BrowserEngine = {
   readonly engine: Platform['engine']
@@ -13,7 +13,7 @@ export type BrowserEngine = {
   readonly dispose: () => void
 }
 
-export type BrowserEngineOptions = Omit<BrowserEngineConnectionOptions, 'token'> & {
+type BrowserEngineOptions = Omit<BrowserEngineConnectionOptions, 'token'> & {
   readonly apiBase: string | undefined
 }
 

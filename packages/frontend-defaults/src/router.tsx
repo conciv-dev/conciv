@@ -5,15 +5,14 @@ import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
-import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
-import type {GrabProvider} from '@conciv/grab'
+import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
 import {becameTrusted, engineLock, engineLocked, type EngineLogin} from './app/engine-login.js'
-import type {DraftStore} from './runtime/persistence/drafts.js'
+import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
@@ -52,13 +51,6 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
 
 const PaneParamsSchema = z.object({sessionId: z.string()})
 
-export type ConcivTimings = {
-  engine?: Partial<EngineConnectionTimings>
-  queryRetryDelayMs?: number
-  picker?: {searchWaitMs?: number; previewWaitMs?: number}
-  logBatchMs?: number
-}
-
 export type ConcivEnvironment = {rootNode: ShadowRoot | Document; document: Document}
 
 export type PanelKeyStatus = 'listed' | 'unlisted' | 'pending'
@@ -76,14 +68,14 @@ export type ConcivRouterContext = {
   builtins: BuiltinPlugins
   servers: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
-  grabProvider?: GrabProvider
+  rebind: (apiBase: string) => Promise<void>
+  platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
   connectionGeneration: () => number
   bindActiveSession?: (read: () => string | null) => void
   timings: ConcivTimings
   dispose: () => void
-  notifyInteractive: () => void
   login?: EngineLogin
   pluginPanels: {
     bind: (lookup: PanelKeyLookup) => () => void
@@ -102,15 +94,13 @@ export type ConcivRouterConfig = {
   builtins?: BuiltinPlugins
   servers?: boolean
   bindApiBase?: (apiBase: string, token: string | undefined) => void
-  grabProvider?: GrabProvider
+  rebind: (apiBase: string) => Promise<void>
+  platform: Platform
   apiBase: () => string
   connection: () => EngineConnection | undefined
   connectionGeneration?: () => number
   bindActiveSession?: (read: () => string | null) => void
-  notifyInteractive?: () => void
   login?: EngineLogin
-  timings?: ConcivTimings
-  draftStore?: (writable: () => boolean) => DraftStore | undefined
 }
 
 type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
@@ -170,7 +160,7 @@ function wireEngine(connection: () => EngineConnection | undefined): EngineWirin
 }
 
 export function createConcivRouter(config: ConcivRouterConfig) {
-  const timings = config.timings ?? {}
+  const timings = config.platform.timings ?? {}
   const retryDelay = timings.queryRetryDelayMs
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -180,7 +170,13 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const apiBase = config.apiBase
   const engine = wireEngine(config.connection)
   const lockedOut = (): boolean => engine.locked()
-  const data = makeAppData(config.rpc, queryClient, config.draftStore?.(() => !lockedOut()) ?? null, lockedOut, apiBase)
+  const data = makeAppData(
+    config.rpc,
+    queryClient,
+    config.platform.draftStore?.(() => !lockedOut()) ?? null,
+    lockedOut,
+    apiBase,
+  )
   const connected = config.connected ?? (() => true)
   const dispose = once(() => {
     engine.dispose()
@@ -210,14 +206,14 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       builtins: config.builtins ?? withShellBuiltins(undefined),
       servers: config.servers ?? false,
       bindApiBase: config.bindApiBase,
-      grabProvider: config.grabProvider,
+      rebind: config.rebind,
+      platform: config.platform,
       apiBase,
       connection: config.connection,
       connectionGeneration: config.connectionGeneration ?? (() => 0),
       bindActiveSession: config.bindActiveSession,
       timings,
       dispose,
-      notifyInteractive: config.notifyInteractive ?? (() => {}),
       login: config.login,
       pluginPanels: createPluginPanels(),
       localPersistence: createLocalPersistence(),

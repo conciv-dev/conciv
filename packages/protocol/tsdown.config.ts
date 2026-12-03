@@ -39,6 +39,7 @@ export default defineConfig({
     'src/simulation.ts',
     'src/page.ts',
     'src/ui-agent.ts',
+    'src/widget.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
