@@ -66,8 +66,8 @@ function launch(state: State, id: Devtool): Step {
   return {
     state: withPhase(state, id, 'flying'),
     effects: [
-      {type: 'hide', id},
       {type: 'fly', id},
+      {type: 'hide', id},
     ],
   }
 }

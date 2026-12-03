@@ -11,8 +11,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'flying'},
       [
-        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
       ],
     ],
     [
@@ -24,8 +24,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'hidden'},
       [
-        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
         {type: 'hide', id: 'router'},
         {type: 'toast', id: 'router'},
         {type: 'persist', flown: ['router'], hidden: ['router']},
@@ -52,8 +52,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {query: 'flying'},
       [
-        {type: 'hide', id: 'query'},
         {type: 'fly', id: 'query'},
+        {type: 'hide', id: 'query'},
       ],
     ],
     ['the widget is closed: the button waits', [{type: 'found', id: 'router'}], {router: 'waiting'}, []],
@@ -67,8 +67,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'hidden'},
       [
-        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
         {type: 'cancel', id: 'router'},
         {type: 'hide', id: 'router'},
         {type: 'toast', id: 'router'},
@@ -115,8 +115,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {unified: 'hidden'},
       [
-        {type: 'hide', id: 'unified'},
         {type: 'fly', id: 'unified'},
+        {type: 'hide', id: 'unified'},
         {type: 'hide', id: 'unified'},
         {type: 'toast', id: 'unified'},
         {type: 'persist', flown: ['unified'], hidden: ['unified']},
@@ -132,8 +132,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'absent'},
       [
-        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
         {type: 'cancel', id: 'router'},
         {type: 'show', id: 'router'},
       ],
@@ -147,8 +147,8 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
       {router: 'shown'},
       [
-        {type: 'hide', id: 'router'},
         {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
         {type: 'cancel', id: 'router'},
         {type: 'show', id: 'router'},
       ],

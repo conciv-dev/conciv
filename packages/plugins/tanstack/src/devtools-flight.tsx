@@ -85,6 +85,10 @@ function hasSize(rect: DOMRect): boolean {
   return rect.width > 0 && rect.height > 0
 }
 
+function readButtonRect(id: Devtool): DOMRect | undefined {
+  return document.querySelector<HTMLElement>(BUTTONS[id])?.getBoundingClientRect()
+}
+
 function readButtons(): readonly Devtool[] {
   return DEVTOOLS.filter((id) => document.querySelector(BUTTONS[id]) !== null)
 }
@@ -201,10 +205,8 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
           )
         })
 
-      const fly = (id: Devtool) =>
+      const fly = (id: Devtool, from: DOMRect | undefined) =>
         Effect.gen(function* () {
-          const button = document.querySelector<HTMLElement>(BUTTONS[id])
-          const from = button?.getBoundingClientRect()
           const landing = TABS[id].map((tab) => ({tab, element: Deferred.makeUnsafe<HTMLImageElement>()}))
           yield* Effect.acquireRelease(
             Effect.sync(() =>
@@ -227,7 +229,9 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       const perform = (action: FlightMachine.Action, next: FlightMachine.State) => {
         switch (action.type) {
           case 'fly':
-            return FiberMap.run(flights, action.id, fly(action.id)).pipe(Effect.asVoid)
+            return Effect.suspend(() =>
+              FiberMap.run(flights, action.id, fly(action.id, readButtonRect(action.id))),
+            ).pipe(Effect.asVoid)
           case 'cancel':
             return FiberMap.remove(flights, action.id).pipe(
               Effect.andThen(Queue.offer(inbox, {type: 'landed', id: action.id})),
