@@ -97,7 +97,7 @@ describe('the launcher corner sets where the panel grows', () => {
 })
 
 describe('settings inside the session', () => {
-  test('settings keep the session tabs with none selected, and Tab reaches them', async () => {
+  test('settings keep the session tabs with none selected, Tab reaches them, and Back or Escape return to the board', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
@@ -112,6 +112,13 @@ describe('settings inside the session', () => {
     await user.click(general)
     await user.keyboard('{Tab>6/}')
     expect(within(views).getByRole('tab', {name: 'Chat'})).toHaveFocus()
+    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
+    await user.click(screen.getByRole('button', {name: 'Back'}))
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
   })
 })
 

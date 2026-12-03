@@ -1,4 +1,3 @@
-import {useLocation} from '@tanstack/solid-router'
 import {FocusTrap} from '@conciv/ui-kit-system'
 import {createMemo, type JSX, type ParentProps} from 'solid-js'
 import {createActiveElement} from '@solid-primitives/active-element'
@@ -29,9 +28,8 @@ export function PanelFocusTrap(props: ParentProps<{open: boolean; docked: boolea
     const widget = panelChrome.widget()
     return activeElement() !== null && widget !== undefined && hostFocusTarget(widget) !== null
   })
-  const restoringFocus = useLocation({select: (location) => location.state.restoreFocus !== undefined})
   const trapOff = (): boolean => props.docked || !props.open || layers.anyOpen() || hostHoldsFocus()
-  const focusStaysPut = (): boolean => restoringFocus() || focusInPanel(environment.rootNode) || hostHoldsFocus()
+  const focusStaysPut = (): boolean => focusInPanel(environment.rootNode) || hostHoldsFocus()
   const focusComposerOnActivate = (handle: ComposerInputHandle | undefined) => (): false => {
     if (handle && !focusStaysPut()) handle.focus()
     return false

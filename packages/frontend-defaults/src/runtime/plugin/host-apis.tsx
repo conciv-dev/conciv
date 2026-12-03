@@ -700,11 +700,16 @@ export function createPluginAttachment(apis: HostApis) {
       if (sessionId === undefined) return
       const requested = page ?? 'general'
       const tab = HostSettingsTab.safeParse(requested)
+      const replace =
+        router.matchRoute({to: '/panel/$sessionId/settings', params: {sessionId}}, {fuzzy: true}) !== false
+      const state = replace ? true : undefined
       const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}})
+        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, replace, state})
         : router.navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId, page: panelKey(plugin, requested)},
+            replace,
+            state,
           })
 
       void navigated.catch((cause: unknown) =>

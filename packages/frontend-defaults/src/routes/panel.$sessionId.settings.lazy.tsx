@@ -14,6 +14,7 @@ import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel.$sessionId.settings'
+import {leaveSettings} from '../settings/leave-settings.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const BACK = 'size-8 shrink-0'
@@ -84,7 +85,7 @@ function SettingsLayout(): JSX.Element {
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
     selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
-    open: () => void navigate({to: `./${tab.id}`}),
+    open: () => void navigate({to: `./${tab.id}`, replace: true, state: true}),
   })
   const mainTabs = MAIN_TABS.map(builtin)
   const appData = useAppData()
@@ -109,6 +110,8 @@ function SettingsLayout(): JSX.Element {
           void navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId: params().sessionId, page},
+            replace: true,
+            state: true,
           }),
       }
     }),
@@ -120,20 +123,14 @@ function SettingsLayout(): JSX.Element {
       .find((tab) => tab.id === id)
       ?.open()
   const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
-  const close = () =>
-    void navigate({
-      to: '/panel/$sessionId',
-      params: {sessionId: params().sessionId},
-      replace: true,
-      state: {restoreFocus: 'settings'},
-    })
+    void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true, state: true})
+  const close = () => leaveSettings(router, params().sessionId)
   return (
     <div class={PAGE}>
       <SettingsHeader
         title="Settings"
         leading={
-          <TooltipIconButton tooltip="Back to chat" side="bottom" class={BACK} onClick={close}>
+          <TooltipIconButton tooltip="Back" side="bottom" class={BACK} onClick={close}>
             <ChevronLeft class="size-4" strokeWidth={1.5} aria-hidden="true" />
           </TooltipIconButton>
         }

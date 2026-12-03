@@ -14,7 +14,7 @@ import Settings from 'lucide-solid/icons/settings'
 import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {useAnnounce, useAppData, useRpc, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
@@ -149,12 +149,6 @@ function SessionTitle(props: {
 }
 
 function SettingsLink(props: {sessionId: string}): JSX.Element {
-  const router = useRouter()
-  const restoring = router.state.location.state.restoreFocus === 'settings'
-  let link: HTMLAnchorElement | undefined
-  onMount(() => {
-    if (restoring) link?.focus()
-  })
   return (
     <TooltipIconButtonSlot tooltip="Settings" class={GHOST} side="bottom">
       {(buttonProps) => (
@@ -162,9 +156,6 @@ function SettingsLink(props: {sessionId: string}): JSX.Element {
           class={buttonProps().class}
           aria-label={buttonProps()['aria-label']}
           aria-describedby={buttonProps()['aria-describedby']}
-          ref={(element) => {
-            link = element
-          }}
           to="/panel/$sessionId/settings"
           params={{sessionId: props.sessionId}}
         >
