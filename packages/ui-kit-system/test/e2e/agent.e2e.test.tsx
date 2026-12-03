@@ -317,7 +317,7 @@ describe('the history of agent and person changes', () => {
 })
 
 describe('an agent moves a slider', () => {
-  test('the agent sets the volume, the app hears each commit once, and a slider remounted mid-change commits nothing', async () => {
+  test('the agent sets the volume and is told an endless one is not a number, the app hears each commit once, and a slider remounted mid-change commits nothing', async () => {
     const committed: number[][] = []
     const commits: SliderCommit[] = []
     const sliding = mountWithAgent(() =>
@@ -345,6 +345,8 @@ describe('an agent moves a slider', () => {
     const toNumber = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [45]}]})
     expect(toNumber.ok).toBe(true)
     await expect.element(page.getByRole('slider', {name: 'Volume'})).toHaveAttribute('aria-valuenow', '45')
+    const endless = await numbered.agent.act({steps: [{ref: 'Volume', action: 'setValue', args: [Infinity]}]})
+    expect(endless.error).toEqual({step: 0, message: 'setValue on Volume (c1) takes a number.'})
     numbered.unmount()
     const [round, setRound] = createSignal(1)
     const rounds: number[] = []
