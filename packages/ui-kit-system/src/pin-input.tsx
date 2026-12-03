@@ -1,5 +1,7 @@
-import {Index, type JSX} from 'solid-js'
-import {PinInput as Ark, usePinInput} from '@ark-ui/solid/pin-input'
+import {createMemo, Index, type JSX} from 'solid-js'
+import {PinInput as Ark} from '@ark-ui/solid/pin-input'
+import * as pinInput from '@zag-js/pin-input'
+import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1'
@@ -22,18 +24,29 @@ export type PinInputProps = {
 }
 
 export function PinInput(props: PinInputProps): JSX.Element {
-  const pin = usePinInput(() => ({
+  const machineProps: Partial<pinInput.Props> = {
     otp: true,
     type: 'numeric',
-    count: props.length,
-    invalid: props.invalid,
+    get count() {
+      return props.length
+    },
+    get invalid() {
+      return props.invalid
+    },
     placeholder: '',
     translations: {inputLabel: (index, length) => props.digitLabel(index + 1, length)},
-    onValueChange: (details) => props.onValueChange?.(details.value),
-    onValueComplete: (details) => props.onValueComplete(details.valueAsString, {clear: () => pin().clearValue()}),
-  }))
+    onValueChange: (details: pinInput.ValueChangeDetails) => props.onValueChange?.(details.value),
+    onValueComplete: (details: pinInput.ValueChangeDetails) =>
+      props.onValueComplete(details.valueAsString, {clear: () => api().clearValue()}),
+  }
+  const service = useMachine({
+    machine: pinInput,
+    props: machineProps,
+    agent: {actions: ['setValue', 'clearValue'], secret: true},
+  })
+  const api = createMemo(() => pinInput.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={pin} class={ROOT}>
+    <Ark.RootProvider value={api} class={ROOT}>
       <Ark.Label class={LABEL}>{props.label}</Ark.Label>
       <Ark.Control class={CONTROL}>
         <Index each={Array.from({length: props.length}, (_, index) => index)}>

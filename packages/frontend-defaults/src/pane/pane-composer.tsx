@@ -23,8 +23,9 @@ import {
 } from './composer-input-adapter.js'
 import {lockedMessage} from '../shell/engine-lock-messages.js'
 import {useReportFailure} from '../shell/notice-context.js'
+import {SENDS_AS_YOU} from '../agent/ui-agent.js'
 
-export type PaneComposerProps = {
+type PaneComposerProps = {
   draftStorage: WebStorage
   draftWriter?: ComposerDraftWriter
   draftKey: string
@@ -40,6 +41,7 @@ export type PaneComposerProps = {
   AttachmentComponent?: Component<{onRemove?: (id: string) => void}>
   notes?: JSX.Element
   menuBoundary?: () => Element | undefined
+  onSubmitted?: (draft: string) => void
 }
 
 const GHOST =
@@ -86,6 +88,7 @@ function ComposerSendControl(): JSX.Element {
           class={`${TRAILING_BTN} ${idle() ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
           disabled={blocked()}
           aria-label={sendLabel()}
+          data-agent-confirm={SENDS_AS_YOU}
         >
           Send
           <span class={TRAILING_HINT} aria-hidden="true">
@@ -132,6 +135,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
   )
   return (
     <ComposerPrimitive.Root
+      onSubmit={() => props.onSubmitted?.(composer.text())}
       attachmentAdapter={props.attachmentAdapter}
       draftStorage={props.draftStorage}
       draftWriter={props.draftWriter}
@@ -170,6 +174,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           onReady={receiveInputHandle}
           onSelectionChange={props.onSelectionChange}
           menuBoundary={props.menuBoundary}
+          onSubmitted={props.onSubmitted}
         />
         <div class="shrink-0">
           <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>

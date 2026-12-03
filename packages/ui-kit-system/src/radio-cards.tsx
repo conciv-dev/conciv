@@ -1,5 +1,7 @@
-import {createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
-import {RadioGroup as Ark} from '@ark-ui/solid/radio-group'
+import {createMemo, createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
+import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
+import * as radioGroup from '@zag-js/radio-group'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
@@ -11,14 +13,25 @@ const BODY = 'flex flex-col gap-0.5 min-w-0'
 const TITLE = 'text-[0.8125rem] leading-snug font-medium text-chat-text-hi'
 const DESCRIPTION = 'text-[0.75rem] leading-snug text-chat-text-2'
 
-const RadioGroup = Object.assign({}, Ark, {ItemHiddenInput: nativeFocusPart(Ark.ItemHiddenInput, 'input')})
+type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
+  onValueChange?: (details: RadioGroupValueChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, radioGroup.props)
+  const service = useMachine({machine: radioGroup, props: machine, agent: {actions: ['setValue'], closed: true}})
+  const api = createMemo(() => radioGroup.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
+}
+
+const RadioGroup = {...Ark, Root, ItemHiddenInput: nativeFocusPart(Ark.ItemHiddenInput, 'input')}
 
 type RadioCardOption = {value: string; title: string; description?: string; disabled?: boolean}
 
 type RadioCardsProps = {
   options: RadioCardOption[]
   value: string | undefined
-  onValueChange?: (value: string) => void
+  onValueChange?: (value: string, change: ChangeDetails) => void
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean
@@ -43,8 +56,8 @@ export function RadioCards(props: RadioCardsProps): JSX.Element {
     <RadioGroup.Root
       class={`${ROOT}  ${local.class ?? ''}`}
       value={local.value ?? null}
-      onValueChange={(details) => {
-        if (details.value !== null) local.onValueChange?.(details.value)
+      onValueChange={(details, change) => {
+        if (details.value !== null) local.onValueChange?.(details.value, change)
       }}
       disabled={local.disabled}
       readOnly={local.readOnly}

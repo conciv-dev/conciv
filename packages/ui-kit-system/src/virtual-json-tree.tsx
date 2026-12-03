@@ -135,6 +135,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
           scrollBox = element
         }}
         class={local.class}
+        data-agent-hidden=""
       >
         <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtualizer.getTotalSize()}px`}}>
           <For each={virtualizer.getVirtualItems()}>

@@ -402,6 +402,140 @@
         ],
         "maxCognitive": 24,
         "reason": "resolve and the oxc visitors walk the source in one pass each, as the whiteboard anchors were first written"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/registry.ts"],
+        "functions": ["labelOf"],
+        "maxCyclomatic": 26,
+        "maxCognitive": 21,
+        "maxCrap": 172,
+        "maxUnitSize": 66,
+        "reason": "ported from ui-sdk packages/core/src/page/observe/registry.ts: labelOf keeps the source's shape; maintainer ruling 2026-12-01"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/support.ts"],
+        "functions": ["inDocumentOrder"],
+        "maxCyclomatic": 25,
+        "maxCognitive": 43,
+        "maxUnitSize": 59,
+        "reason": "ported from ui-sdk packages/core/src/foundation/kernel/order.ts: inDocumentOrder keeps the source's shape; maintainer ruling 2026-12-01"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["perform"],
+        "maxCyclomatic": 326,
+        "maxCognitive": 446,
+        "maxCrap": 23282,
+        "maxUnitSize": 658,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: perform keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["describe"],
+        "maxCyclomatic": 64,
+        "maxCognitive": 70,
+        "maxCrap": 949,
+        "maxUnitSize": 119,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: describe keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["find"],
+        "maxCyclomatic": 43,
+        "maxCognitive": 58,
+        "maxCrap": 443,
+        "maxUnitSize": 105,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: find keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["query"],
+        "maxCyclomatic": 35,
+        "maxCognitive": 42,
+        "maxCrap": 300,
+        "maxUnitSize": 93,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: query keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["values"],
+        "maxCyclomatic": 28,
+        "maxCognitive": 29,
+        "maxCrap": 198,
+        "maxUnitSize": 70,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: values keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/protocol/src/ui-agent.ts"],
+        "functions": ["malformed"],
+        "maxCyclomatic": 25,
+        "maxCognitive": 38,
+        "maxCrap": 160,
+        "maxUnitSize": 46,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: malformed keeps the source's shape, moved next to agentTools so the engine runs it; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["since"],
+        "maxCyclomatic": 22,
+        "maxCognitive": 30,
+        "maxCrap": 127,
+        "maxUnitSize": 55,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: since keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["reveal"],
+        "maxCyclomatic": 22,
+        "maxCognitive": 41,
+        "maxCrap": 127,
+        "maxUnitSize": 57,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: reveal keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["act"],
+        "maxCyclomatic": 22,
+        "maxCognitive": 28,
+        "maxCrap": 127,
+        "maxUnitSize": 53,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: act keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["listItems"],
+        "maxCyclomatic": 21,
+        "maxCognitive": 18,
+        "maxCrap": 117,
+        "maxUnitSize": 46,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: listItems keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["add"],
+        "maxCyclomatic": 20,
+        "maxCognitive": 26,
+        "maxCrap": 57,
+        "maxUnitSize": 23,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: add (inside fromData) keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["valueFor"],
+        "maxCyclomatic": 20,
+        "maxCognitive": 16,
+        "maxCrap": 57,
+        "maxUnitSize": 27,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: valueFor keeps the source's shape; maintainer ruling 2026-12-02"
+      },
+      {
+        "files": ["packages/ui-kit-system/src/agent/agent.ts"],
+        "functions": ["behind"],
+        "maxCyclomatic": 20,
+        "maxCognitive": 22,
+        "maxCrap": 57,
+        "maxUnitSize": 66,
+        "reason": "ported from ui-sdk packages/core/src/page/agent/agent.ts: behind keeps the source's shape; maintainer ruling 2026-12-02"
       }
     ]
   },

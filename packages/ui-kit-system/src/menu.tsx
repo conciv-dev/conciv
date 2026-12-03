@@ -1,5 +1,7 @@
-import {splitProps, type ComponentProps} from 'solid-js'
-import {Menu as Ark} from '@ark-ui/solid/menu'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
+import * as menu from '@zag-js/menu'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
@@ -11,14 +13,20 @@ const SEPARATOR = 'h-px my-1 border-0 bg-chat-line'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['positioning'])
-  return (
-    <Ark.Root
-      positioning={{strategy: 'fixed', placement: 'bottom-start', gutter: 4, fitViewport: true, ...local.positioning}}
-      {...rest}
-    />
-  )
+type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
+  onOpenChange?: (details: MenuOpenChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, menu.props)
+  const machineProps = mergeProps(machine, {
+    get positioning(): menu.PositioningOptions {
+      return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, fitViewport: true, ...machine.positioning}
+    },
+  })
+  const service = useMachine({machine: menu, props: machineProps, agent: {actions: ['setOpen']}})
+  const api = createMemo(() => menu.connect(service, service.normalize))
+  return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
@@ -46,4 +54,4 @@ function Separator(props: ComponentProps<typeof Ark.Separator>) {
   return <Ark.Separator {...rest} class={[SEPARATOR, local.class].filter(Boolean).join(' ')} />
 }
 
-export const Menu = Object.assign({}, Ark, {Root, Trigger, Positioner, Content, Item, ItemGroupLabel, Separator})
+export const Menu = {...Ark, Root, Trigger, Positioner, Content, Item, ItemGroupLabel, Separator}

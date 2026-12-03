@@ -54,6 +54,7 @@ function Harness(): JSX.Element {
         setEditing: () => {},
         dictating: () => false,
         setDictating: () => {},
+        submit: () => Promise.resolve(),
       }}
     >
       <div class="flex gap-2">

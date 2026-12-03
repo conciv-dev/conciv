@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {defineChatMiddleware, withTanstackMetadata, type ModelMessage} from '@tanstack/ai'
+import {defineChatMiddleware, RUN_CANCEL_REASON, withTanstackMetadata, type ModelMessage} from '@tanstack/ai'
 import {
   ChatEventType,
   codeModeCallEvent,
@@ -144,7 +144,7 @@ export function childCards(shapeResult: ShapeResult, ids: Maker) {
   const deniedParents = new Set<string>()
   return defineChatMiddleware({
     name: 'conciv-child-cards',
-    onChunk: (_ctx, chunk) => {
+    onChunk: (ctx, chunk) => {
       if (chunk.type === ChatEventType.TOOL_CALL_START && chunk.toolCallName.endsWith(EXECUTE_TOOL_SUFFIX)) {
         execution.parent = chunk.toolCallId
       }
@@ -155,6 +155,13 @@ export function childCards(shapeResult: ShapeResult, ids: Maker) {
         failedRun(chunk.content)
       ) {
         return [withTanstackMetadata(chunk, {toolResultOutcome: 'denied'})]
+      }
+      if (
+        chunk.type === ChatEventType.TOOL_CALL_RESULT &&
+        chunk.toolCallId === execution.parent &&
+        ctx.signal?.reason === RUN_CANCEL_REASON
+      ) {
+        return [withTanstackMetadata(chunk, {toolResultOutcome: 'cancelled'})]
       }
       return childCardChunks(chunk, execution.parent, shapeResult, ids) ?? undefined
     },

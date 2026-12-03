@@ -99,6 +99,7 @@ export function TruncatedTextGroup(props: TruncatedTextGroupProps): JSX.Element 
   }
   return (
     <Tooltip.Root
+      ids={{trigger: (value) => value ?? 'tooltip-shared-trigger'}}
       positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
       closeOnPointerDown={!keepsOpen()}
       closeOnClick={!keepsOpen()}
@@ -161,7 +162,7 @@ function SharedReveal(props: {
 
 function ScopedTruncatedText(props: TruncatedTextProps & {scope: SharedTooltip}): JSX.Element {
   const [local] = splitProps(props, ['text', 'class', 'children', 'scope'])
-  const value = createUniqueId()
+  const value = `truncated-${createUniqueId()}`
   const node: {element?: HTMLElement} = {}
   onMount(() => {
     const scope = local.scope

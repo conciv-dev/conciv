@@ -1,5 +1,7 @@
-import {splitProps, type ComponentProps} from 'solid-js'
-import {Slider as Ark} from '@ark-ui/solid/slider'
+import {createMemo, splitProps, type ComponentProps} from 'solid-js'
+import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
+import * as slider from '@zag-js/slider'
+import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
@@ -12,9 +14,15 @@ const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Root {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+type RootProps = Omit<SliderRootProps, 'onValueChangeEnd'> & {
+  onValueChangeEnd?: (details: slider.ValueChangeDetails, commit: CommitDetails) => void
+}
+
+function Root(props: RootProps & {readonly getRootNode?: never}) {
+  const [local, machine, rest] = splitProps(props, ['class'], slider.props)
+  const service = useMachine({machine: slider, props: machine, agent: {actions: ['setValue']}})
+  const api = createMemo(() => slider.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 
 function Control(props: ComponentProps<typeof Ark.Control>) {
@@ -42,4 +50,4 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
 }
 
-export const Slider = Object.assign({}, Ark, {Root, Control, Track, Range, Thumb, Label})
+export const Slider = {...Ark, Root, Control, Track, Range, Thumb, Label}

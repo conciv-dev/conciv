@@ -461,7 +461,7 @@ describe('the page plugin in the widget', () => {
       await onBravo.arrived
       expect(await bravo.tool('page_route').call({})).toMatchObject({pathname: '/'})
 
-      await user.click(await screen.findByRole('button', {name: 'Bravo, session options'}))
+      await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Bravo'}))
       await user.click(await screen.findByRole('button', {name: 'Session: Bravo'}))
       const onAlpha = await pageServes(engine, alpha.id)
       const offBravo = await pageServes(engine, bravo.id, false)

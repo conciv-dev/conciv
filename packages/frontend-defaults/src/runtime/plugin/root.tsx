@@ -36,6 +36,7 @@ import {PluginServersProvider} from '@internal/frontend-app-api/plugin/servers'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
+import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -223,29 +224,33 @@ export function PluginRoot(
         }}
       >
         <IconRegistryProvider>
-          <PluginHostProvider
-            definitions={definitions}
-            installed={installed}
-            builtins={builtinIds}
-            servers={props.servers}
-            options={(id) => composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id)}
-            apis={apis.apis}
-            storeLoads={apis.storeLoads}
-            whenMounted={apis.whenMounted}
-            plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
-            unavailableClient={apis.unavailableClient}
-            queryClient={apis.queryClient}
-          >
-            <PluginStyles root={environment.rootNode} />
-            {PluginHotReload && (
-              <Suspense>
-                <PluginHotReload />
-              </Suspense>
-            )}
-            <PluginServersProvider servers={props.servers} apiBase={apiBase}>
-              {props.children}
-            </PluginServersProvider>
-          </PluginHostProvider>
+          <UiAgentHost>
+            <PluginHostProvider
+              definitions={definitions}
+              installed={installed}
+              builtins={builtinIds}
+              servers={props.servers}
+              options={(id) =>
+                composed.find(([plugin]) => plugin.id === id)?.[1] ?? untrack(bundle)?.builtinOptions(id)
+              }
+              apis={apis.apis}
+              storeLoads={apis.storeLoads}
+              whenMounted={apis.whenMounted}
+              plugin={(id) => loaded().plugins.find((plugin) => plugin.definition.id === id)}
+              unavailableClient={apis.unavailableClient}
+              queryClient={apis.queryClient}
+            >
+              <PluginStyles root={environment.rootNode} />
+              {PluginHotReload && (
+                <Suspense>
+                  <PluginHotReload />
+                </Suspense>
+              )}
+              <PluginServersProvider servers={props.servers} apiBase={apiBase}>
+                {props.children}
+              </PluginServersProvider>
+            </PluginHostProvider>
+          </UiAgentHost>
         </IconRegistryProvider>
       </PluginsContext.Provider>
     </HostApisProvider>
@@ -259,6 +264,7 @@ export function PluginAttachment(props: ParentProps) {
 
   return (
     <PluginAttachmentProvider value={attachment}>
+      <UiAgentTab />
       <Show when={plugins?.source()}>
         {(source) => (
           <PluginExperimentalLoader

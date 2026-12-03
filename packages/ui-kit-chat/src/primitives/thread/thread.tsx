@@ -18,6 +18,8 @@ import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useComposer, useThread, type TurnItem} from '../../store/chat-context.js'
 import type {Turn} from '../../store/grouping.js'
@@ -319,14 +321,32 @@ function Unstable_MessageById(props: MessageByIdProps): JSX.Element {
 
 function ScrollToBottom(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const viewport = useThreadViewport()
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return viewport.isAtBottom()
+      },
+      action: () => viewport.scrollToBottom(),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button
-      type="button"
+      {...api().getRootProps()}
       aria-label="Scroll to bottom"
-      {...props}
-      disabled={viewport.isAtBottom()}
+      {...rest}
       data-at-bottom={viewport.isAtBottom() ? '' : undefined}
-      onClick={() => viewport.scrollToBottom()}
     />
   )
 }
@@ -342,7 +362,11 @@ function Suggestion(props: SuggestionProps): JSX.Element {
   const composer = useComposer()
   const sendFromUser = useSendFromUser()
   const handlers = useComposerHandlers()
-  const [local, rest] = splitProps(props, ['prompt', 'send', 'clearComposer'])
+  const [local, machine, rest] = splitProps(
+    props,
+    ['prompt', 'send', 'clearComposer'],
+    ['id', 'type', 'disabled', 'onClick'],
+  )
   const activate = () => {
     if (local.clearComposer !== false) composer.setText('')
     if (local.send) {
@@ -354,7 +378,26 @@ function Suggestion(props: SuggestionProps): JSX.Element {
     }
     composer.setText(local.prompt)
   }
-  return <button type="button" onClick={activate} {...rest} />
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: activate}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 type SuggestionsProps =

@@ -33,7 +33,7 @@ test.describe('the browser around the widget on a vite react page', () => {
   test('the user pops the chat out to a window, the composer is there, and closing the window brings the chat back inline', async ({
     page,
   }) => {
-    await page.getByRole('button', {name: /, session options$/}).click()
+    await page.getByRole('button', {name: 'Session options', exact: true}).click()
     const popupOpened = page.waitForEvent('popup')
     await page.getByRole('button', {name: 'Pop out to a window'}).click()
     const popup = await popupOpened

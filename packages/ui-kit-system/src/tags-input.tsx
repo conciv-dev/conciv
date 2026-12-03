@@ -1,6 +1,8 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
-import {TagsInput as Ark} from '@ark-ui/solid/tags-input'
+import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
+import * as tagsInput from '@zag-js/tags-input'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
@@ -17,7 +19,7 @@ const INPUT =
 
 type TagsInputProps = {
   value: string[]
-  onValueChange?: (value: string[]) => void
+  onValueChange?: (value: string[], change: ChangeDetails) => void
   placeholder?: string
   max?: number
   disabled?: boolean
@@ -42,20 +44,36 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
+  const service = useMachine({
+    machine: tagsInput,
+    props: {
+      onValueChange: (details: TagsInputValueChangeDetails, change: ChangeDetails) =>
+        local.onValueChange?.(details.value, change),
+      get value() {
+        return local.value
+      },
+      delimiter: ',',
+      addOnPaste: true,
+      blurBehavior: 'add',
+      get max() {
+        return local.max
+      },
+      get disabled() {
+        return disabled()
+      },
+      get readOnly() {
+        return readOnly()
+      },
+      get invalid() {
+        return local.invalid ?? field?.().invalid
+      },
+      translations: {deleteTagTriggerLabel: (value) => `Remove ${value}`},
+    },
+    agent: {actions: ['setValue', 'addValue', 'clearValue']},
+  })
+  const api = createMemo(() => tagsInput.connect(service, service.normalize))
   return (
-    <Ark.Root
-      class={`min-w-0 ${local.class ?? ''}`}
-      value={local.value}
-      onValueChange={(details) => local.onValueChange?.(details.value)}
-      delimiter=","
-      addOnPaste
-      blurBehavior="add"
-      max={local.max}
-      disabled={disabled()}
-      readOnly={readOnly()}
-      invalid={local.invalid ?? field?.().invalid}
-      translations={{deleteTagTriggerLabel: (value) => `Remove ${value}`}}
-    >
+    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (
@@ -88,6 +106,6 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
         />
       </Ark.Control>
       <Ark.HiddenInput />
-    </Ark.Root>
+    </Ark.RootProvider>
   )
 }
