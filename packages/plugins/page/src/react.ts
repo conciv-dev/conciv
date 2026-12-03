@@ -21,6 +21,7 @@ import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-pl
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {causeFrom, pageErrors} from './errors/errors.js'
+import {isElement} from './elements.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
 type Fiber = any
@@ -97,7 +98,7 @@ export async function framesForElement(el: Element, log: BaseContext['log']): Pr
 
 function findHostElement(composite: Fiber): Element | null {
   const host = getNearestHostFiber(composite)
-  return host?.stateNode instanceof Element ? host.stateNode : null
+  return isElement(host?.stateNode) ? host.stateNode : null
 }
 
 function describeOwner(f: Fiber, addRef: RefAdder): Owner {
@@ -391,12 +392,13 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
 
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name
 
-export function elementByName(name: string): Element | null {
+export function elementByName(name: string, accepts: (el: Element) => boolean): Element | null {
   const found = {el: null as Element | null}
   for (const root of reactRootFibers()) {
     traverseFiber(root, (node: Fiber) => {
       if (found.el || !isNamedComposite(node, name)) return false
-      found.el = findHostElement(node)
+      const el = findHostElement(node)
+      found.el = el && accepts(el) ? el : null
       return false
     })
     if (found.el) break
@@ -407,6 +409,7 @@ export function elementByName(name: string): Element | null {
 export function find(
   name: string,
   addRef: RefAdder,
+  accepts: (el: Element) => boolean,
   limit = 20,
 ): {matches: {ref: string; component: string}[]; total: number} {
   const matches: {ref: string; component: string}[] = []
@@ -414,7 +417,7 @@ export function find(
   for (const root of reactRootFibers()) {
     traverseFiber(root, (node: Fiber) => {
       const el = isNamedComposite(node, name) ? findHostElement(node) : null
-      if (!el) return false
+      if (!el || !accepts(el)) return false
       counter.total++
       if (matches.length < limit) matches.push({ref: addRef(el), component: name})
       return false

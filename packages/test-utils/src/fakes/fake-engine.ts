@@ -125,6 +125,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     fs: {find: () => ({location, data: []})},
     plugin: plugins.handlers,
     logs,
+    runs: {list: chat.listRuns},
     event: {
       subscribe: async function* (_input, call) {
         const live = events.read(call.signal)

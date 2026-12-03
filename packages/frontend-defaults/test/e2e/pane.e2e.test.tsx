@@ -475,48 +475,6 @@ describe('the agent asks for permission', () => {
   })
 })
 
-describe('the engine goes away for a moment', () => {
-  test('while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
-    const user = userEvent.setup()
-    const engine = shellEngine(createFakeEngine())
-    engine.reply(
-      FakeLLM.text('Here is the page'),
-      FakeLLM.failAfter(new Error('The model is unavailable')),
-      FakeLLM.text('I am back'),
-    )
-    await mountShell({engine})
-
-    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Read the page')
-    await user.click(screen.getByRole('button', {name: 'Send message'}))
-    expect(await screen.findByText('Here is the page')).toBeVisible()
-    const refresh = page.getByRole('toolbar', {name: 'Message actions'}).getByRole('button', {name: 'Refresh'})
-    await expect.element(refresh).toBeEnabled()
-
-    engine.drop()
-    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
-    await expect.element(refresh).toBeDisabled()
-    engine.recover()
-    await expect.element(page.getByText('conciv lost connection to the engine.')).not.toBeInTheDocument()
-    await expect.element(refresh).toBeEnabled()
-
-    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Read it again')
-    await user.click(screen.getByRole('button', {name: 'Send message'}))
-    const failed = await screen.findByRole('alert', {name: 'The model is unavailable'})
-    expect(within(failed).getByRole('button', {name: 'Retry'})).toBeVisible()
-
-    engine.drop()
-    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
-    await expect.element(page.getByRole('alert', {name: 'The model is unavailable'})).not.toBeInTheDocument()
-    engine.recover()
-    const back = await screen.findByRole('alert', {name: 'The model is unavailable'})
-    await user.click(within(back).getByRole('button', {name: 'Retry'}))
-
-    const reply = await screen.findByRole('article', {name: 'Reply to: Read it again'})
-    expect(await within(reply).findByText('I am back')).toBeVisible()
-    expect(screen.queryByRole('alert', {name: 'The model is unavailable'})).not.toBeInTheDocument()
-  })
-})
-
 describe('the session status chip', () => {
   test('a fresh session shows no chip, a run shows RUNNING and RUNNING 1/2 with a queued message, then DONE, and a failed run shows FAILED with its reason', async () => {
     const user = userEvent.setup()

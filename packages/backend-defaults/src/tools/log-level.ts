@@ -23,7 +23,7 @@ export function setLogLevelTool(ctx: ConcivToolContext): ConcivServerTool {
   return {
     name: SET_LOG_LEVEL,
     description:
-      'Turn conciv logs on or off while you debug: sets the lowest log level kept for the engine, the widget, or both, and answers the levels now in force. Logs are off by default. Raising the widget above warn asks the user first.',
+      'Turn conciv logs on or off while you debug: sets the lowest log level kept for the engine, the widget, or both, and answers the levels now in force. Logs keep errors by default. Raising the widget above warn asks the user first.',
     inputSchema: SetLogLevelInput,
     execute: async (input) => ctx.setLogLevel(SetLogLevelInput.parse(input)),
   }

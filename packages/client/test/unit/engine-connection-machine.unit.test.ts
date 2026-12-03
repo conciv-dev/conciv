@@ -5,7 +5,9 @@ import {
   reconnectDelay,
   REVOKED_SOCKET_CLOSE_CODE,
   transitionConnection,
+  transitionPage,
   type ConnectionEvent,
+  type PageEvent,
 } from '../../src/connection/engine-connection-machine.js'
 
 describe('the connection machine', () => {
@@ -53,7 +55,7 @@ describe('the connection machine', () => {
     expect(reconnectDelay(retries, timings)).toBe(delayMs)
   })
 
-  it('a socket that keeps closing waits longer each time and starts over once it stayed open', () => {
+  it('a socket that keeps closing waits longer each time and starts over once it stayed open, and a hidden tab tries nothing until it is shown', () => {
     const called = transitionConnection(createConnectionState('token-a', timings), {type: 'call-started'})
     expect(called.effects).toEqual([{type: 'schedule-retry', attempt: 1, delayMs: 0}])
 
@@ -92,9 +94,51 @@ describe('the connection machine', () => {
       {type: 'publish', signal: {type: 'reachable', reachable: false}},
       {type: 'close-peer'},
     ])
+
+    const hiddenWhileWaiting = transitionPage(
+      {connection: closedAfterUptime.state, visible: true},
+      {type: 'page-hidden'},
+    )
+    expect(hiddenWhileWaiting).toMatchObject({effects: [], state: {connection: {socket: 'waiting', attempt: 5}}})
+    expect(transitionPage(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 4}).effects).toEqual([])
+    expect(transitionPage(hiddenWhileWaiting.state, {type: 'retry-due', attempt: 5}).effects).toEqual([])
+    expect(transitionPage(hiddenWhileWaiting.state, {type: 'call-started'}).effects).toEqual([])
+
+    const shown = transitionPage(hiddenWhileWaiting.state, {type: 'page-visible'})
+    expect(shown.effects).toEqual([{type: 'schedule-retry', attempt: 6, delayMs: 0}])
+
+    const connectingAgain = transitionPage(shown.state, {type: 'retry-due', attempt: 6})
+    const hiddenWhileConnecting = transitionPage(connectingAgain.state, {type: 'page-hidden'})
+    expect(hiddenWhileConnecting.effects).toEqual([
+      {type: 'close-socket'},
+      {type: 'publish', signal: {type: 'reachable', reachable: false}},
+      {type: 'close-peer'},
+    ])
+    expect(transitionPage(hiddenWhileConnecting.state, {type: 'socket-opened', attempt: 6}).effects).toEqual([])
+
+    const toHiddenOpen: PageEvent[] = [
+      {type: 'page-visible'},
+      {type: 'retry-due', attempt: 8},
+      {type: 'socket-opened', attempt: 8},
+      {type: 'page-hidden'},
+    ]
+    const hiddenOpen = toHiddenOpen.reduce(
+      (state, event) => transitionPage(state, event).state,
+      hiddenWhileConnecting.state,
+    )
+    expect(hiddenOpen.connection).toMatchObject({socket: 'open', attempt: 8})
+
+    const droppedWhileHidden = transitionPage(hiddenOpen, {type: 'socket-closed', attempt: 8, code: 1006})
+    expect(droppedWhileHidden.effects).toEqual([
+      {type: 'publish', signal: {type: 'reachable', reachable: false}},
+      {type: 'close-peer'},
+    ])
+    expect(transitionPage(droppedWhileHidden.state, {type: 'page-visible'}).effects).toEqual([
+      {type: 'schedule-retry', attempt: 10, delayMs: 0},
+    ])
   })
 
-  it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again', () => {
+  it('Retry from unreachable starts the wait over, drops an attempt that hangs and checks trust again, which a trusted answer settles and a late timeout leaves alone', () => {
     const failing: ConnectionEvent[] = [
       {type: 'call-started'},
       {type: 'retry-due', attempt: 1},
@@ -141,6 +185,16 @@ describe('the connection machine', () => {
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       {type: 'ask-trust'},
     ])
+
+    const trusted = transitionConnection(reopened.state, {type: 'trusted', token: 'token-a'})
+    expect(trusted.effects).toEqual([
+      {type: 'store-token', token: 'token-a'},
+      {type: 'publish', signal: {type: 'status', status: 'trusted', previous: 'unreachable'}},
+    ])
+    expect(transitionConnection(trusted.state, {type: 'trust-unanswered'})).toEqual({
+      state: trusted.state,
+      effects: [],
+    })
   })
 
   it('a socket closed for a revoked login is not opened again and the page is revoked', () => {
@@ -225,42 +279,5 @@ describe('the connection machine', () => {
     const steady = transitionConnection(opened(second.state, 4), {type: 'uptime-reached', attempt: 4}).state
     expect(transitionConnection(steady, {type: 'stream-ended'}).effects).toEqual(ended(5, 100))
     expect(transitionConnection(stalled.state, {type: 'stream-ended'})).toEqual({state: stalled.state, effects: []})
-  })
-
-  it('a trust check with no answer turns unreachable and the next open asks again', () => {
-    const toOpen: ConnectionEvent[] = [
-      {type: 'call-started'},
-      {type: 'retry-due', attempt: 1},
-      {type: 'socket-opened', attempt: 1},
-    ]
-    const open = toOpen.reduce(
-      (state, event) => transitionConnection(state, event).state,
-      createConnectionState(undefined, timings),
-    )
-
-    const unanswered = transitionConnection(open, {type: 'trust-unanswered'})
-    expect(unanswered.effects).toEqual([
-      {type: 'publish', signal: {type: 'status', status: 'unreachable', previous: 'checking'}},
-    ])
-
-    const closed = transitionConnection(unanswered.state, {type: 'socket-closed', attempt: 1, code: 1006})
-    const connecting = transitionConnection(closed.state, {type: 'retry-due', attempt: 2})
-    const reopened = transitionConnection(connecting.state, {type: 'socket-opened', attempt: 2})
-    expect(reopened.effects).toEqual([
-      {type: 'send-trust-frame', token: ''},
-      {type: 'schedule-uptime', attempt: 2},
-      {type: 'publish', signal: {type: 'reachable', reachable: true}},
-      {type: 'ask-trust'},
-    ])
-
-    const trusted = transitionConnection(reopened.state, {type: 'trusted', token: 'token-a'})
-    expect(trusted.effects).toEqual([
-      {type: 'store-token', token: 'token-a'},
-      {type: 'publish', signal: {type: 'status', status: 'trusted', previous: 'unreachable'}},
-    ])
-    expect(transitionConnection(trusted.state, {type: 'trust-unanswered'})).toEqual({
-      state: trusted.state,
-      effects: [],
-    })
   })
 })

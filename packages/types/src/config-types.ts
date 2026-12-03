@@ -23,7 +23,7 @@ export function readLogLevel(sources: {
 }): LogLevel {
   const named = [sources.flag, sources.env, sources.config].find((value) => value !== undefined && value !== '')
   const parsed = LogLevelSchema.safeParse(named?.toLowerCase())
-  return parsed.success ? parsed.data : 'off'
+  return parsed.success ? parsed.data : 'error'
 }
 
 export type Retention = {
@@ -190,7 +190,7 @@ export const ConcivConfigSchema = z.object({
     'How long the engine keeps its stored logs: a number and d, h or m, such as 24h or 60m. Default: 7d.',
   ),
   logLevel: LogLevelSchema.optional().describe(
-    'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: off.',
+    'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: error. CONCIV_LOG_LEVEL and a level set with conciv logs level win over it.',
   ),
 })
 

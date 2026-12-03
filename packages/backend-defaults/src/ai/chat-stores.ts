@@ -184,12 +184,19 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
     },
     runs: {
       get,
-      createOrResume: async ({runId, threadId, startedAt, status}) => {
+      createOrResume: async ({runId, threadId, startedAt, status, model}) => {
         const harnessId = await opts.readHarness(threadId)
         await Effect.runPromise(
           db
             .insert(chatRuns)
-            .values({runId, threadId, harnessId, status: status ?? 'running', startedAt})
+            .values({
+              runId,
+              threadId,
+              harnessId,
+              model: model === undefined || model === '' ? null : model,
+              status: status ?? 'running',
+              startedAt,
+            })
             .onConflictDoNothing({target: chatRuns.runId}),
         )
         const stored = await get(runId)

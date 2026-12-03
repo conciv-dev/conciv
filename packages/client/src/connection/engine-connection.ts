@@ -37,6 +37,7 @@ import {
   Match,
   Option,
   PubSub,
+  Queue,
   RcRef,
   Ref,
   Scope,
@@ -45,6 +46,7 @@ import {
   SubscriptionRef,
 } from 'effect'
 import {Socket} from 'effect/socket'
+import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
@@ -52,12 +54,13 @@ import {EvlogError} from 'evlog'
 import {
   createConnectionState,
   defaultEngineConnectionTimings,
-  transitionConnection,
+  transitionPage,
   type ConnectionEffect,
   type ConnectionEvent,
   type ConnectionSignal,
   type ConnectionState,
   type EngineConnectionTimings,
+  type PageEvent,
   type TrustStatus,
 } from './engine-connection-machine.js'
 import {clientErrors, engineErrors} from '@conciv/errors'
@@ -144,6 +147,19 @@ function storeToken(key: string, token: string): Effect.Effect<void> {
 function storedTokens(key: string): Stream.Stream<StorageEvent> {
   return Stream.fromEventListener<StorageEvent>(window, 'storage').pipe(
     Stream.filter((event) => event.key === tokenStorageKey(key) && event.newValue !== null),
+  )
+}
+
+function pageFocus(focused: boolean): PageEvent {
+  return focused ? {type: 'page-visible'} : {type: 'page-hidden'}
+}
+
+function focusChanges(): Stream.Stream<boolean> {
+  return Stream.callback<boolean>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => focusManager.subscribe((focused) => Queue.offerUnsafe(queue, focused))),
+      (unsubscribe) => Effect.sync(unsubscribe),
+    ),
   )
 }
 
@@ -269,16 +285,18 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const asking = yield* Ref.make(Option.none<Deferred.Deferred<boolean, unknown>>())
   const transitions = yield* Semaphore.make(1)
   const frames = yield* PubSub.sliding<void>(1)
+  const visible = yield* Ref.make(true)
 
   const current = (): ConnectionState => SubscriptionRef.getUnsafe(state)
   const disposed = (): boolean => current().socket === 'disposed'
 
-  const dispatch = (event: ConnectionEvent): Effect.Effect<void> =>
+  const dispatch = (event: PageEvent): Effect.Effect<void> =>
     transitions.withPermits(1)(
       Effect.gen(function* () {
         const before = yield* SubscriptionRef.get(state)
-        const next = transitionConnection(before, event)
-        if (next.state !== before) yield* SubscriptionRef.set(state, next.state)
+        const next = transitionPage({connection: before, visible: yield* Ref.get(visible)}, event)
+        yield* Ref.set(visible, next.state.visible)
+        if (next.state.connection !== before) yield* SubscriptionRef.set(state, next.state.connection)
         yield* Effect.forEach(next.effects, perform, {discard: true})
       }),
     )
@@ -430,15 +448,18 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       }),
     )
 
-  const listen = (handle: (signal: ConnectionSignal) => void): (() => void) => {
+  const follow = <A>(
+    source: Effect.Effect<Stream.Stream<A>, never, Scope.Scope>,
+    handle: (value: A) => void,
+  ): (() => void) => {
     const scope = Scope.makeUnsafe()
     runNow(
       Scope.provide(
-        PubSub.subscribe(signals).pipe(
-          Effect.flatMap((subscription) =>
-            Stream.fromSubscription(subscription).pipe(
-              Stream.runForEach((signal) =>
-                Effect.try({try: () => handle(signal), catch: (error) => error}).pipe(
+        source.pipe(
+          Effect.flatMap((values) =>
+            values.pipe(
+              Stream.runForEach((value) =>
+                Effect.try({try: () => handle(value), catch: (error) => error}).pipe(
                   Effect.catch((error) => Effect.logError('[conciv] a connection listener failed', error)),
                 ),
               ),
@@ -453,6 +474,15 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       runDetached(Scope.close(scope, Exit.void))
     }
   }
+
+  const listen = (handle: (signal: ConnectionSignal) => void): (() => void) =>
+    follow(Effect.map(PubSub.subscribe(signals), Stream.fromSubscription), handle)
+
+  const reachability = SubscriptionRef.changes(state).pipe(
+    Stream.filter((next) => next.attempt > 0),
+    Stream.map((next) => next.socket === 'open'),
+    Stream.changes,
+  )
 
   const refused = async <E>(error: E, credential: string | undefined): Promise<E> => {
     if (unauthorized(error)) await run(dispatch({type: 'unauthorized', token: credential}))
@@ -574,8 +604,26 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
+  const socketOpen = dispatch({type: 'call-started'}).pipe(
+    Effect.andThen(
+      SubscriptionRef.changes(state).pipe(
+        Stream.filter(
+          (next) =>
+            next.socket === 'open' || next.socket === 'disposed' || (next.socket === 'waiting' && next.retries > 0),
+        ),
+        Stream.runHead,
+      ),
+    ),
+    Effect.flatMap((reached) =>
+      Option.exists(reached, (next) => next.socket === 'waiting')
+        ? Effect.fail(engineUnreachable(SOCKET_NOT_OPEN_MESSAGE))
+        : Effect.void,
+    ),
+  )
+
   const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
-    answered(auth.trust({token}, {context: {retry: 0}})).pipe(
+    socketOpen.pipe(
+      Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
       Effect.map(({trusted}) => trusted),
       Effect.catchIf(unauthorized, () => Effect.succeed(false)),
     )
@@ -605,7 +653,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
       Effect.catch((error) =>
-        Effect.logError('[conciv] the dev server did not answer the trust check', error).pipe(
+        Effect.logError('[conciv] the dev server could not be reached for the trust check', error).pipe(
           Effect.andThen(dispatch({type: 'trust-unanswered'})),
           Effect.as(false),
         ),
@@ -658,6 +706,12 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       Effect.forkIn(lifetime),
     )
 
+  yield* dispatch(pageFocus(focusManager.isFocused()))
+  yield* focusChanges().pipe(
+    Stream.runForEach((focused) => dispatch(pageFocus(focused))),
+    Effect.forkIn(lifetime),
+  )
+
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 
   const connection: EngineConnection = {
@@ -666,10 +720,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))
     },
-    subscribeReachability: (listener) =>
-      listen((signal) => {
-        if (signal.type === 'reachable') listener(signal.reachable)
-      }),
+    subscribeReachability: (listener) => follow(Effect.succeed(reachability), listener),
     version: async () => (await fetch(`${key}/health`)).headers.get(CONCIV_VERSION_HEADER),
   }
   return connection

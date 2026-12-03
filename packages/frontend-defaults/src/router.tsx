@@ -3,7 +3,7 @@ import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
-import {QueryClient, setupEngineReachability} from '@conciv/client'
+import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineConnectionTimings, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -37,11 +37,15 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
   const onTrustChange: TrustListener = (status, previous) => {
     if (becameTrusted(status, previous)) void retry()
   }
+  const onReachable = (reachable: boolean): void => {
+    if (reachable) void retry()
+  }
   onMount(() => {
-    const trust = connection()?.()?.trust
-    if (trust === undefined) return
-    if (trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
-    onCleanup(trust.subscribe(onTrustChange))
+    const engine = connection()?.()
+    if (engine === undefined) return
+    if (classification().transportFailure) onCleanup(engine.subscribeReachability(onReachable))
+    if (engine.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
+    onCleanup(engine.trust.subscribe(onTrustChange))
   })
   return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
 }
@@ -184,7 +188,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   })
   function ConcivRouterWrap(props: {children: JSX.Element}): JSX.Element {
     onCleanup(dispose)
-    return <>{props.children}</>
+    return <QueryClientProvider client={queryClient}>{props.children}</QueryClientProvider>
   }
   const router = createRouter({
     routeTree,

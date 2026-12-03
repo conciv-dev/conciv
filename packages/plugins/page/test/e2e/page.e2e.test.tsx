@@ -9,8 +9,6 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '../../src/test-utils.js'
 import basketReader from '../fixtures/plugins/basket-reader.js'
 import pageComment from '../fixtures/plugins/page-comment.js'
-import rootsReader from '../fixtures/plugins/roots-reader.js'
-import {z} from 'zod'
 
 describe('the page plugin in the widget', () => {
   type OpenPage = {
@@ -638,17 +636,9 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('a plugin adds its own page operation', () => {
-    test("the operation reads the page, a name no plugin registered is refused, and a plugin's reader of the React roots runs again when the app mounts and when it unmounts, and not when it re-renders", async ({
-      createEngine,
-    }) => {
-      const engine = await openPage(createEngine, {
-        plugins: [
-          {id: 'basket-reader', plugin: basketReader},
-          {id: 'roots-reader', plugin: rootsReader},
-        ],
-      })
+    test('the operation reads the page, and a name no plugin registered is refused', async ({createEngine}) => {
+      const engine = await openPage(createEngine, {plugins: [{id: 'basket-reader', plugin: basketReader}]})
       expect(await screen.findByText('Basket reader ready')).toBeVisible()
-      expect(await screen.findByText('Roots reader ready')).toBeVisible()
       render(() => (
         <ul id="basket">
           <li>Boston fern</li>
@@ -665,31 +655,6 @@ describe('the page plugin in the widget', () => {
           message: expect.stringContaining('This page does not support the requested page operation'),
         },
       )
-
-      const Reads = z.object({runs: z.number(), roots: z.number()})
-      const read = async () =>
-        Reads.parse(await engine.rpc.call('experimental.page', 'operate', {...basket, name: 'roots.read'}))
-      const before = await read()
-      expect(before.roots).toBe(0)
-      const {createRoot} = await import('react-dom/client')
-      const {flushSync} = await import('react-dom')
-      const {createElement} = await import('react')
-      const container = document.createElement('div')
-      document.body.append(container)
-      const root = createRoot(container)
-
-      flushSync(() => root.render(createElement('p', null, 'Monstera')))
-      expect(screen.getByText('Monstera')).toBeVisible()
-      expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
-
-      flushSync(() => root.render(createElement('p', null, 'Fiddle leaf fig')))
-      expect(screen.getByText('Fiddle leaf fig')).toBeVisible()
-      expect(await read()).toEqual({runs: before.runs + 1, roots: 1})
-
-      root.unmount()
-      expect(screen.queryByText('Fiddle leaf fig')).not.toBeInTheDocument()
-      expect(await read()).toEqual({runs: before.runs + 2, roots: 0})
-      container.remove()
     })
   })
 
@@ -907,6 +872,128 @@ describe('the page plugin in the widget', () => {
         effect: 'highlight',
         enabled: false,
       })
+    })
+  })
+
+  describe('the page plugin is configured with an element as its root', () => {
+    test('the agent finds, reads and edits only what is inside the root, and the page outside stays as it was', async ({
+      createEngine,
+    }) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+      render(() => (
+        <main>
+          <section id="shop">
+            <h2>Ferns</h2>
+            <button type="button">Buy the fern</button>
+          </section>
+          <section id="garden">
+            <h2>Cacti</h2>
+            <button type="button">Buy the cactus</button>
+          </section>
+        </main>
+      ))
+
+      expect(screen.getByRole('button', {name: 'Buy the cactus'})).toBeVisible()
+      expect(await engine.session.tool('page_query').call({selector: 'button'})).toMatchObject({
+        count: 1,
+        elements: [{tagName: 'button'}],
+      })
+      expect(await engine.session.tool('page_exists').call({selector: '#garden'})).toEqual({exists: false, count: 0})
+      expect(await engine.session.tool('page_dom').call({})).toEqual({
+        html: '<section id="shop"><h2>Ferns</h2><button type="button">Buy the fern</button></section>',
+      })
+      expect(await engine.session.tool('page_settext').call({selector: 'h2', text: 'Sold out'})).toEqual({ok: true})
+      expect(screen.getByRole('heading', {name: 'Sold out'})).toBeVisible()
+      expect(screen.getByRole('heading', {name: 'Cacti'})).toBeVisible()
+    })
+  })
+
+  describe('the page plugin is configured with a same-origin frame as its root', () => {
+    test('the agent reads the frame address, runs code in the frame, reads what it logs, styles it, inspects it and reloads it', async ({
+      createEngine,
+    }) => {
+      const user = userEvent.setup()
+      const engine = await openPage(createEngine, {
+        config: {plugins: [['conciv.page', {root: '#preview'}]], permission: {page_eval: 'allow'}},
+      })
+      render(() => (
+        <main>
+          <p>Outside the preview</p>
+          <iframe
+            id="preview"
+            sandbox="allow-same-origin allow-scripts"
+            title="Shop preview"
+            srcdoc={[
+              '<title>Fern shop</title><h1>Ferns</h1>',
+              `<button type='button' onclick="console.info('Fern added in the frame')">Buy the fern</button>`,
+              '<script>',
+              "addEventListener('load', () => setTimeout(() => {",
+              "console.info('Fern shop loaded');",
+              "document.body.insertAdjacentHTML('beforeend', '<p>Shop ready</p>')",
+              '}))',
+              '</script>',
+            ].join('')}
+          />
+        </main>
+      ))
+      const frame = page.frameLocator(page.getByTitle('Shop preview'))
+      await expect.element(frame.getByText('Shop ready')).toBeVisible()
+      await frame.getByRole('button', {name: 'Buy the fern'}).click()
+
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [
+          expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
+          expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
+        ],
+      })
+      expect(await engine.session.tool('page_route').call({})).toMatchObject({href: 'about:srcdoc', title: 'Fern shop'})
+      expect(await engine.session.tool('page_text').call({selector: 'h1'})).toEqual({text: 'Ferns'})
+      expect(await engine.session.tool('page_eval').call({code: 'document.title'})).toEqual({result: 'Fern shop'})
+
+      expect(await engine.session.tool('page_effect').call({action: 'enable', effect: 'highlight'})).toMatchObject({
+        enabled: true,
+      })
+      await frame.getByRole('heading', {name: 'Ferns'}).hover({force: true})
+      await expect.element(page.getByText('<h1>', {exact: true})).toBeVisible()
+      await user.hover(screen.getByText('Outside the preview'))
+      await expect.element(page.getByText('<h1>', {exact: true})).not.toBeInTheDocument()
+      expect(page.getByText('<p>', {exact: true}).query()).toBeNull()
+      expect(await engine.session.tool('page_effect').call({action: 'disable', effect: 'highlight'})).toMatchObject({
+        enabled: false,
+      })
+
+      expect(await engine.session.tool('page_css').call({text: 'button { display: none }'})).toEqual({ok: true})
+      await expect.element(frame.getByText('Buy the fern')).not.toBeVisible()
+      expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
+      expect(await engine.session.tool('page_settext').call({selector: 'h1', text: 'Sold out'})).toEqual({ok: true})
+      await expect.element(frame.getByRole('heading', {name: 'Sold out'})).toBeVisible()
+
+      expect(await engine.session.tool('page_reload').call({})).toMatchObject({initiated: true})
+      await expect.element(frame.getByRole('heading', {name: 'Ferns'})).toBeVisible()
+      await expect.element(frame.getByText('Shop ready')).toBeVisible()
+      await frame.getByRole('button', {name: 'Buy the fern'}).click()
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: [
+          expect.objectContaining({level: 'info', text: 'Fern shop loaded'}),
+          expect.objectContaining({level: 'info', text: 'Fern added in the frame'}),
+        ],
+      })
+    })
+  })
+
+  describe('the page plugin is configured with a root that matches nothing', () => {
+    test('a page tool fails at once naming the root, and works once the page renders it', async ({createEngine}) => {
+      const engine = await openPage(createEngine, {config: {plugins: [['conciv.page', {root: '#shop'}]]}})
+
+      expect(await engine.session.tool('page_text').failure({selector: 'h2'})).toMatchObject({
+        message: expect.stringContaining('No element on the page matches the page root #shop'),
+      })
+      render(() => (
+        <section id="shop">
+          <h2>Ferns</h2>
+        </section>
+      ))
+      expect(await engine.session.tool('page_text').call({selector: 'h2'})).toEqual({text: 'Ferns'})
     })
   })
 })

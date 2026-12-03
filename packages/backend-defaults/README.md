@@ -25,7 +25,9 @@ The engine's Effect spans (`Effect.fn` and `Effect.withSpan`) and Effect logs ar
 - `OTEL_EXPORTER_OTLP_HEADERS`: `key=value` pairs, comma separated, sent with every export (for example an auth header).
 - `OTEL_RESOURCE_ATTRIBUTES`: `key=value` pairs, comma separated and URI encoded, added to the resource. The `conciv.*` and `service.instance.id` attributes cannot be overridden.
 
-Engine logs are off by default. The level is set once at start and can change while the engine runs
+The engine and widget log levels are `error` by default. At start each is, first found: `CONCIV_LOG_LEVEL`, the level
+last set with `conciv logs level` (`logs.setLevel`, saved per side in the engine database's `kv` table, so it outlives a
+restart), the config's `logLevel`, then `error`. It can change while the engine runs
 (`src/util/observability/log-level.ts`); a line below it is dropped before it is formatted. At any level other than
 `off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
 redacted in the widget), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
@@ -38,7 +40,7 @@ window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with
 `conciv logs` (`--level`, `--since`, `--grep`, `--follow`) and `conciv logs cleanup`. The login code a browser asks for
 is not a log: it always reaches the host sink.
 
-- `CONCIV_LOG_LEVEL`: `off` (the default), `error`, `warn`, `info`, `debug` or `trace`, in any case.
+- `CONCIV_LOG_LEVEL`: `off`, `error` (the default), `warn`, `info`, `debug` or `trace`, in any case.
 
 To look at a slow turn locally, run a viewer that accepts OTLP over HTTP, for example Jaeger:
 

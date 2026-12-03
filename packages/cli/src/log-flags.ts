@@ -9,7 +9,7 @@ export const verboseFlag = toggle(
 export const logLevelFlag = option(
   name('log-level'),
   description(
-    "print the CLI's logs at this level or above to stderr: off (the default), error, warn, info, debug, trace",
+    "print the CLI's logs at this level or above to stderr: off, error (the default), warn, info, debug, trace",
   ),
   schema(LogLevelSchema.optional()),
 )

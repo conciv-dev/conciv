@@ -47,10 +47,10 @@ describe('config', () => {
       },
     ],
     [
-      'with neither config nor environment the project folder holds the state, the harness is claude and logs are off',
+      'with neither config nor environment the project folder holds the state, the harness is claude and logs keep errors',
       {},
       {},
-      {stateRoot: '/project', harness: 'claude', sessionId: undefined, logLevel: 'off'},
+      {stateRoot: '/project', harness: 'claude', sessionId: undefined, logLevel: 'error'},
     ],
   ]
 

@@ -14,7 +14,7 @@ export function withSendRecorded(
     ...handlers,
     chat: {
       ...handlers.chat,
-      send: (input, call) => {
+      send: (input: Parameters<typeof send>[0], call: Parameters<typeof send>[1]) => {
         record(input.sessionId, input.messages)
         return send(input, call)
       },

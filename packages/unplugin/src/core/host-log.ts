@@ -1,11 +1,9 @@
-import {initLogger} from 'evlog'
+import {startLogger} from '@conciv/errors'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 
 export function startHostLog(config: LogLevel | undefined): LogLevel {
   const level = readLogLevel({env: process.env.CONCIV_LOG_LEVEL, config})
-  initLogger({
-    enabled: level !== 'off',
-    ...(level === 'off' ? {} : {minLevel: level}),
+  startLogger(level, {
     env: {service: 'conciv-unplugin'},
     pretty: false,
     silent: true,
