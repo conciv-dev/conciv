@@ -163,7 +163,7 @@ describe('the person changes a select', () => {
 })
 
 describe('an agent uses a select', () => {
-  test('the agent reads the select, is told what it cannot do, sets a value that a cascading callback carries, and the person picks after it', async () => {
+  test('the agent reads the select, is told what it cannot do, sets a value that a cascading callback carries, the person picks after it, and the agent clears it with null', async () => {
     const used = mountWithAgent(() => <Region />)
     expect(used.agent.snapshot()).toEqual([
       {
@@ -196,6 +196,9 @@ describe('an agent uses a select', () => {
     expect(await used.agent.query({within: 'Region', text: 'eur'})).toEqual([
       expect.objectContaining({ref: 'c1', items: [{value: 'eu', label: 'Europe'}]}),
     ])
+    const cleared = await used.agent.act({steps: [{ref: 'Region', action: 'setValue', args: [null]}]})
+    expect(cleared.ok).toBe(true)
+    await expect.element(region()).toHaveTextContent('Choose a region')
     used.unmount()
 
     const ignored = mountWithAgent(() => <Region value={[]} onValueChange={() => undefined} />)

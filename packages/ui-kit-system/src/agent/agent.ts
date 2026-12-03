@@ -218,12 +218,18 @@ const textOrName = (el: Element) => textOf(el) || nameOf(el)
 
 const ownerField = (entry: Entry) => (entry.agent?.owner === undefined ? {} : {owner: entry.agent.owner})
 
-function refuseUnlisted({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
-  if (Array.isArray(held) && !Array.isArray(given)) {
-    throw toolErrors.ACT_MALFORMED({
-      explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
-    })
+const singleList = ['select', 'combobox', 'listbox']
+
+function listedValue({entry, held, given}: {entry: Entry; held: unknown; given: unknown}) {
+  if (!Array.isArray(held) || Array.isArray(given)) {
+    return given
   }
+  if (given === null && singleList.includes(entry.component) && entry.instance.deref()?.get().multiple !== true) {
+    return []
+  }
+  throw toolErrors.ACT_MALFORMED({
+    explanation: `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(given) ?? 'nothing'}.`,
+  })
 }
 
 function valueFor(entry: Entry, action: string, value: unknown) {
@@ -1866,7 +1872,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         args = [[args[0]], ...args.slice(1)]
       }
       if (action === 'setValue') {
-        refuseUnlisted({entry, held: state.value, given: args[0]})
+        args = [listedValue({entry, held: state.value, given: args[0]}), ...args.slice(1)]
       }
       const listKey =
         action !== 'setValue' && /^set[A-Z]/.test(action)
