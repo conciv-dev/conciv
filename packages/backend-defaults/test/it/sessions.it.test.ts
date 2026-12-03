@@ -9,7 +9,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {insightsReader} from '../utils/insights-reader.js'
 
 describe('sessions', () => {
-  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the same runs and the stored errors, newest first", async ({
+  test("the list answers the newest session first, a page at a time, every run is listed with its model and outcome, and a plugin's engine part reads the same runs and the stored errors through a CEL where, newest first, refused as logs.query refuses a where with no SQL form", async ({
     createEngine,
     connect,
     fakeTimers,
@@ -102,12 +102,27 @@ describe('sessions', () => {
         },
       ],
     })
-    expect(await engine.rpc.call('insights-reader', 'errors', {})).toEqual({
+    expect(
+      await engine.rpc.call('insights-reader', 'errors', {where: 'level == "error" && source == "client"'}),
+    ).toEqual({
       level: 'error',
       events: [
         expect.objectContaining({level: 'error', source: 'client', message: 'second failure'}),
         expect.objectContaining({level: 'error', source: 'client', message: 'first failure'}),
       ],
+      groups: [],
+      next: null,
+    })
+    const badWhere = 'level == "error" && message.matches("^first")'
+    const refused = await client.logs.query({where: badWhere}).catch((error: unknown) => error)
+    const position = badWhere.indexOf('message.')
+    expect(refused).toMatchObject({
+      code: 'LOGS_WHERE',
+      message: `the logs where cannot run in the log store, at ${position}: matches() cannot run in the log store`,
+      data: {position, end: badWhere.length, fix: 'use startsWith, endsWith or contains'},
+    })
+    expect(await engine.rpc.call('insights-reader', 'errors', {where: badWhere})).toEqual({
+      refused: refused instanceof Error ? refused.message : 'no error',
     })
   })
 

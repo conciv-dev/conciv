@@ -1,4 +1,17 @@
+import type {Environment} from '@marcbachmann/cel-js'
+import {Result} from 'effect'
 import type {LogLevel} from '@conciv/types/config-types'
+import {contractError, engineContractErrors} from '@conciv/protocol'
+import {
+  logsWhereError,
+  makeWhereEnvironment,
+  parseWhere,
+  validateWhere,
+  type WhereComparison,
+  type WhereCondition,
+  type WhereLiteral,
+  type WhereOperand,
+} from '@conciv/protocol/log-where'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
@@ -35,11 +48,14 @@ type LogEvent = {
 type Query = {
   since?: string | undefined
   until?: string | undefined
+  text?: string | undefined
+  where?: string | undefined
+  limit: number
+}
+
+type TailQuery = {
   level?: readonly EventLevel[] | undefined
   source?: 'engine' | 'client' | undefined
-  text?: string | undefined
-  sessionId?: string | undefined
-  limit: number
 }
 
 function textField(value: unknown): string | null {
@@ -68,30 +84,123 @@ function storedRow(event: ClientEvent): LogEvent {
   }
 }
 
-function inRange(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
+function inRange(row: LogEvent, query: Query): boolean {
   return (
     (query.since === undefined || row.timestamp >= query.since) &&
     (query.until === undefined || row.timestamp <= query.until)
   )
 }
 
-function ofLevel(row: LogEvent, levels: Query['level']): boolean {
-  return levels === undefined || levels.length === 0 || levels.some((level) => level === row.level)
+function hasText(row: LogEvent, text: string | undefined): boolean {
+  if (text === undefined) return true
+  const wanted = text.toLowerCase()
+  return [row.message, row.data].some((field) => field?.toLowerCase().includes(wanted) === true)
 }
 
-function ofOrigin(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return (
-    (query.source === undefined || row.source === query.source) &&
-    (query.sessionId === undefined || row.sessionId === query.sessionId)
+function isColumn(row: LogEvent, field: string): field is keyof LogEvent {
+  return Object.hasOwn(row, field)
+}
+
+type StoredValue = string | number | null
+
+function storedValue(value: unknown): StoredValue {
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (typeof value === 'boolean') return value ? 1 : 0
+  return value === null || value === undefined ? null : JSON.stringify(value)
+}
+
+function dataPath(path: readonly string[]): readonly string[] {
+  return path[0] === 'data' && path.length > 1 ? path.slice(1) : path
+}
+
+function readPath(row: LogEvent, path: readonly string[]): {found: boolean; value: unknown} {
+  const [only, ...rest] = path
+  if (only !== undefined && rest.length === 0 && isColumn(row, only))
+    return {found: row[only] !== null, value: row[only]}
+  const data: unknown = row.data === null ? null : JSON.parse(row.data)
+  return dataPath(path).reduce<{found: boolean; value: unknown}>(
+    (reached, key) =>
+      reached.found && typeof reached.value === 'object' && reached.value !== null && Object.hasOwn(reached.value, key)
+        ? {found: true, value: Reflect.get(reached.value, key)}
+        : {found: false, value: null},
+    {found: true, value: data},
   )
 }
 
-function hasText(row: LogEvent, text: string | undefined): boolean {
-  return text === undefined || [row.message, row.data].some((field) => field?.includes(text) === true)
+function readOperand(row: LogEvent, operand: WhereOperand): StoredValue {
+  return operand.kind === 'value' ? storedValue(operand.value) : storedValue(readPath(row, operand.path).value)
 }
 
-function matches(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return inRange(row, query) && ofLevel(row, query.level) && ofOrigin(row, query) && hasText(row, query.text)
+function sqlOrder(left: string | number, right: string | number): number {
+  if (typeof left !== typeof right) return typeof left === 'number' ? -1 : 1
+  if (left === right) return 0
+  return left < right ? -1 : 1
+}
+
+const COMPARED: Record<WhereComparison, (order: number) => boolean> = {
+  '==': (order) => order === 0,
+  '!=': (order) => order !== 0,
+  '<': (order) => order < 0,
+  '<=': (order) => order <= 0,
+  '>': (order) => order > 0,
+  '>=': (order) => order >= 0,
+}
+
+function textHolds(method: 'startsWith' | 'endsWith' | 'contains', value: StoredValue, text: string): boolean {
+  if (value === null) return false
+  const target = String(value).toLowerCase()
+  const wanted = text.toLowerCase()
+  if (method === 'startsWith') return target.startsWith(wanted)
+  if (method === 'endsWith') return target.endsWith(wanted)
+  return target.includes(wanted)
+}
+
+function holds(condition: WhereCondition, row: LogEvent): boolean {
+  switch (condition.kind) {
+    case 'constant':
+      return condition.value
+    case 'and':
+      return holds(condition.left, row) && holds(condition.right, row)
+    case 'or':
+      return holds(condition.left, row) || holds(condition.right, row)
+    case 'not':
+      return !holds(condition.inner, row)
+    case 'compare': {
+      const left = readOperand(row, condition.left)
+      const right = readOperand(row, condition.right)
+      return left !== null && right !== null && COMPARED[condition.op](sqlOrder(left, right))
+    }
+    case 'null':
+      return (readOperand(row, condition.operand) !== null) === condition.present
+    case 'in': {
+      const value = readOperand(row, condition.target)
+      return value !== null && condition.values.some((literal: WhereLiteral) => storedValue(literal) === value)
+    }
+    case 'text':
+      return textHolds(condition.method, readOperand(row, condition.target), condition.text)
+    case 'has':
+      return readPath(row, condition.path).found
+  }
+}
+
+function readWhere(environment: Environment, where: string | undefined): WhereCondition | undefined {
+  if (where === undefined || where.trim().length === 0) return undefined
+  const checked = Result.flatMap(parseWhere(environment, where), (program) => validateWhere(program.ast))
+  if (Result.isFailure(checked))
+    throw contractError(logsWhereError(checked.failure), engineContractErrors('LOGS_WHERE'))
+  return checked.success
+}
+
+function matcher(environment: Environment, query: Query): (row: LogEvent) => boolean {
+  const condition = readWhere(environment, query.where)
+  return (row) => inRange(row, query) && hasText(row, query.text) && (condition === undefined || holds(condition, row))
+}
+
+function tailMatches(row: LogEvent, query: TailQuery): boolean {
+  return (
+    (query.level === undefined || query.level.length === 0 || query.level.some((level) => level === row.level)) &&
+    (query.source === undefined || row.source === query.source)
+  )
 }
 
 const SEVERITY: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
@@ -105,6 +214,7 @@ export function createLogs() {
   const changes = channel<Levels>()
   const inserted = channel<LogEvent>()
   const rows: LogEvent[] = []
+  const environment = makeWhereEnvironment()
   return {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
@@ -125,16 +235,15 @@ export function createLogs() {
     },
     query: (input: Query) => ({
       level: levels.engine,
-      events:
-        levels.engine === 'off' && levels.widget === 'off'
-          ? []
-          : rows
-              .filter((row) => matches(row, input))
-              .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
-              .slice(0, input.limit),
+      events: rows
+        .filter(matcher(environment, input))
+        .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
+        .slice(0, input.limit),
+      groups: [],
+      next: null,
     }),
-    tail: async function* (input: Omit<Query, 'limit' | 'since' | 'until' | 'text' | 'sessionId'>, call: Call) {
-      for await (const row of inserted.read(call.signal)) if (matches(row, input)) yield row
+    tail: async function* (input: TailQuery, call: Call) {
+      for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield row
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }

@@ -2442,6 +2442,9 @@ importers:
       '@lydell/node-pty':
         specifier: 'catalog:'
         version: 1.1.0
+      '@marcbachmann/cel-js':
+        specifier: 'catalog:'
+        version: 8.0.0
       '@opentelemetry/api':
         specifier: 'catalog:'
         version: 1.9.1
@@ -4803,6 +4806,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@marcbachmann/cel-js':
+        specifier: 'catalog:'
+        version: 8.0.0
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
@@ -5478,6 +5484,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@marcbachmann/cel-js':
+        specifier: 'catalog:'
+        version: 8.0.0
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
