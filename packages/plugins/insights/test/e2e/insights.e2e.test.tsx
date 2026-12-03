@@ -69,7 +69,7 @@ describe('the Insights tab', () => {
 
     await user.click(await screen.findByRole('tab', {name: 'Insights'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Insights'})
-    expect(within(panel).getByRole('radio', {name: 'Logs'})).toBeChecked()
+    expect(await within(panel).findByRole('radio', {name: 'Logs'})).toBeChecked()
     expect(await within(panel).findByText('Widget logs below error are not kept')).toBeVisible()
     const logs = await within(panel).findByRole('list', {name: 'Logs'})
     expect(await within(logs).findByRole('button', {name: 'The engine answered slowly'})).toBeVisible()
