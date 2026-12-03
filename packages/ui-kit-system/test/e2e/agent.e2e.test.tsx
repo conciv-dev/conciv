@@ -563,7 +563,7 @@ describe('a checkbox group', () => {
 })
 
 describe('an agent opens overlays and resizes panels', () => {
-  test('the agent opens a popover and a hover card and lays out a splitter that the person then moves', async () => {
+  test('the agent opens a popover and a hover card and lays out a splitter, is told a panel that cannot collapse and one it does not have changed nothing, and the person then moves it', async () => {
     const opened: string[] = []
     const popup = mountWithAgent(() => (
       <Popover.Root>
@@ -615,6 +615,16 @@ describe('an agent opens overlays and resizes panels', () => {
     const typedLayout = await split.agent.act({steps: [{ref: 'c1', action: 'setLayout', args: ['60,40']}]})
     expect(typedLayout.ok).toBe(true)
     expect(split.heard.at(-1)).toEqual(expect.objectContaining({value: [60, 40], source: 'agent'}))
+    const fixed = await split.agent.act({steps: [{ref: 'c1', action: 'collapse', args: ['files']}]})
+    expect(fixed.error).toEqual({
+      step: 0,
+      message: expect.stringContaining('collapse on Resize files (c1) changed nothing'),
+    })
+    const nowhere = await split.agent.act({steps: [{ref: 'c1', action: 'expand', args: ['preview']}]})
+    expect(nowhere.error).toEqual({
+      step: 0,
+      message: expect.stringContaining('expand on Resize files (c1) changed nothing'),
+    })
     await userEvent.click(page.getByRole('separator', {name: 'Resize files'}))
     await userEvent.keyboard('{ArrowRight}')
     expect(split.heard.map((change) => `${change.key} ${change.source}`)).toEqual([

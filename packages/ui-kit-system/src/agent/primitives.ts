@@ -1,9 +1,12 @@
 type Api = Readonly<Record<string, unknown>>
 
+type Method = (...args: unknown[]) => unknown
+
 type ActionRow = {
   readonly action: string
   readonly method: string
   readonly args?: (args: readonly unknown[], api: Api) => unknown[]
+  readonly run?: (call: Method, args: unknown[], api: Api) => unknown
 }
 
 type HeldKey = {readonly key: string; readonly change: `on${string}`; readonly commit?: `on${string}`}
@@ -16,7 +19,7 @@ type Primitive = {
 
 type OptionKind = 'boolean' | 'number' | ((attribute: string | null) => unknown)
 
-const isMethod = (value: unknown): value is (...args: unknown[]) => unknown => typeof value === 'function'
+const isMethod = (value: unknown): value is Method => typeof value === 'function'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -31,6 +34,22 @@ function readPanelId(api: Api, panel: unknown) {
 }
 
 const byPanelId = ([panel, ...rest]: readonly unknown[], api: Api) => [readPanelId(api, panel), ...rest]
+
+function hasPanel(api: Api, panel: unknown) {
+  const panels = isMethod(api.getPanels) ? api.getPanels() : undefined
+  return Array.isArray(panels) && panels.some((each: unknown) => isRecord(each) && each.id === panel)
+}
+
+const movesPanel =
+  (collapsed: boolean) =>
+  (call: Method, [panel, ...rest]: unknown[], api: Api) => {
+    const isCollapsed = api.isPanelCollapsed
+    if (!isMethod(isCollapsed) || !hasPanel(api, panel) || isCollapsed(panel) === collapsed) {
+      return false
+    }
+    call(panel, ...rest)
+    return isCollapsed(panel) === collapsed
+  }
 
 const withoutToken = ([token]: readonly unknown[], api: Api) => [
   Array.isArray(api.value) ? api.value.filter((value) => value !== token) : [],
@@ -63,8 +82,9 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
     held: [{key: 'size', change: 'onResize', commit: 'onResizeEnd'}],
     actions: [
       {action: 'setLayout', method: 'setSizes'},
-      {action: 'collapse', method: 'collapsePanel', args: byPanelId},
-      {action: 'expand', method: 'expandPanel', args: byPanelId},
+      {action: 'collapse', method: 'collapsePanel', args: byPanelId, run: movesPanel(true)},
+      {action: 'expand', method: 'expandPanel', args: byPanelId, run: movesPanel(false)},
+      {action: 'isCollapsed', method: 'isPanelCollapsed', args: byPanelId},
     ],
   },
   'checkbox-group': {name: 'checkbox'},
@@ -115,9 +135,17 @@ function withPrimitiveActions(name: string, api: object): object {
     return api
   }
   const own: Api = Object.fromEntries(Object.entries(api))
-  const calls = rows.flatMap(({action, method, args}) => {
+  const calls = rows.flatMap((row) => {
+    const {action, method, args} = row
     const call = own[method]
-    return isMethod(call) ? [[action, (...given: unknown[]) => call(...(args ? args(given, own) : given))]] : []
+    if (!isMethod(call)) {
+      return []
+    }
+    const run = (...given: unknown[]) => {
+      const passed = args ? args(given, own) : given
+      return row.run ? row.run(call, passed, own) : call(...passed)
+    }
+    return [[action, run]]
   })
   const names = new Set(rows.map((row) => row.action))
   return Object.fromEntries([...calls, ...Object.entries(own).filter(([key]) => !names.has(key))])
