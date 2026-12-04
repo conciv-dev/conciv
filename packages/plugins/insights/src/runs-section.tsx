@@ -1,6 +1,6 @@
 import {createMemo, Show, useTransition, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {median, sumBy} from 'es-toolkit'
+import {isEqual, median, sumBy} from 'es-toolkit'
 import {inArray, useLiveQuery} from '@tanstack/solid-db'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
@@ -110,14 +110,19 @@ function RunsList(props: {
 }): JSX.Element {
   const filters = () => props.view.state.runs
   const columns = createMemo(() => runColumns(props.ui))
+  const query = createMemo(
+    () => ({range: filters().range, statuses: [...filters().statuses], shown: props.shown}),
+    undefined,
+    {equals: isEqual},
+  )
   const loaded = useLiveQuery((q) => {
-    const statuses = [...filters().statuses]
-    const base = q.from({run: props.data.runs(filters().range)})
+    const {range, statuses, shown} = query()
+    const base = q.from({run: props.data.runs(range)})
     const filtered = statuses.length > 0 ? base.where(({run}) => inArray(run.status, statuses)) : base
     return filtered
       .orderBy(({run}) => run.startedAt, 'desc')
       .orderBy(({run}) => run.runId, 'desc')
-      .limit(props.shown + 1)
+      .limit(shown + 1)
   })
   const runs = createMemo(() => loaded().slice(0, props.shown))
   return (

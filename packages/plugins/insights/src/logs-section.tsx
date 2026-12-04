@@ -1,5 +1,5 @@
 import {createMemo, For, onCleanup, Show, Suspense, untrack, useTransition, type JSX} from 'solid-js'
-import {isPlainObject, keyBy} from 'es-toolkit'
+import {isEqual, isPlainObject, keyBy} from 'es-toolkit'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
@@ -114,7 +114,7 @@ function keepEntries(shown: readonly LogEntry[], next: readonly LogEntry[]): Log
   const kept = keyBy(shown, (entry) => entry.row.id)
   return next.map((entry) => {
     const previous = kept[entry.row.id]
-    return previous !== undefined && previous.row === entry.row && previous.count === entry.count ? previous : entry
+    return previous !== undefined && previous.count === entry.count ? previous : entry
   })
 }
 
@@ -208,13 +208,14 @@ function matchesFilters(row: LogRow, filters: LogFilters): boolean {
 
 function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.Element {
   const columns = createMemo(() => logColumns(props.ui))
+  const filters = createMemo(() => readFilters(props.view), undefined, {equals: isEqual})
   const rows = useLiveQuery((q) => {
-    const filters = readFilters(props.view)
-    const levels = [...filters.levels]
-    const base = q.from({log: props.data.logs(filters.range, filters.engineCalls)})
+    const {levels: chosen, range, engineCalls, source, text} = filters()
+    const levels = [...chosen]
+    const base = q.from({log: props.data.logs(range, engineCalls)})
     const leveled = levels.length > 0 ? base.where(({log}) => inArray(log.level, levels)) : base
-    const sourced = filters.source === 'all' ? leveled : leveled.where(({log}) => eq(log.source, filters.source))
-    const searched = filters.text === '' ? sourced : sourced.where(({log}) => ilike(log.message, `%${filters.text}%`))
+    const sourced = source === 'all' ? leveled : leveled.where(({log}) => eq(log.source, source))
+    const searched = text === '' ? sourced : sourced.where(({log}) => ilike(log.message, `%${text}%`))
     return searched
       .orderBy(({log}) => log.timestamp, 'desc')
       .orderBy(({log}) => log.id, 'desc')
