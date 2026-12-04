@@ -26,6 +26,7 @@ import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
 import {EvlogLogger} from 'evlog/effect'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
+import type * as History from '../../../core/history/history.js'
 import type {
   Agent,
   Bus,
@@ -76,6 +77,7 @@ export type EngineServices =
   | SessionInbox.Interface
   | Session.Interface
   | Tab.Interface
+  | History.Interface
   | Job.Interface
   | LogLevel.Interface
   | LogStore.Interface

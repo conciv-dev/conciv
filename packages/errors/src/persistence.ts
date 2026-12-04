@@ -21,6 +21,10 @@ export const persistenceErrors = /* @__PURE__ */ defineErrorCatalog('persistence
       `${refused}: it does not read back what it writes at ${field}; a converting schema needs an encode`,
     fix: 'Pass an encode that turns the stored value back into what the schema reads.',
   },
+  HISTORY_RETENTION_INVALID: {
+    message: ({reason}: {reason: string}) => `conciv: historyRetention: ${reason}`,
+    fix: 'Set historyRetention to a duration such as 30d or 12h.',
+  },
   NOT_WRITABLE: {
     status: 403,
     message: 'the draft store takes no writes while the engine does not trust this browser',
