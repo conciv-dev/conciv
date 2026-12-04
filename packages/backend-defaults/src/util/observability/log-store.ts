@@ -3,6 +3,7 @@ import {and, eq, gt, lt, type SQL} from 'drizzle-orm'
 import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
+import {isUndefined, omitBy, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
 import type {
@@ -227,10 +228,26 @@ function accepting(compiled: CompiledWhere, skipped: Skipped) {
     })
 }
 
-function reportSkipped(skipped: Skipped) {
-  if (skipped.count === 0) return Effect.void
-  return Effect.logDebug('[logs] rows the where could not evaluate do not match').pipe(
+function reportScan(scanned: number, matched: number, skipped: Skipped) {
+  const annotated = Effect.annotateCurrentSpan({scanned, matched, skipped: skipped.count})
+  if (skipped.count === 0) return annotated
+  return annotated.pipe(
+    Effect.andThen(Effect.logDebug('[logs] rows the where could not evaluate do not match')),
     Effect.annotateLogs({skipped: skipped.count, error: String(skipped.first)}),
+  )
+}
+
+function annotatePushdown(compiled: CompiledWhere) {
+  return Effect.annotateCurrentSpan({
+    complete: compiled.complete,
+    pushed: uniq(compiled.pushed.map((condition) => condition.column)).join(','),
+  })
+}
+
+function readShape(input: LogsQuery) {
+  return omitBy(
+    {where: input.where, groupBy: input.groupBy?.join(','), bucket: input.bucket, limit: input.limit},
+    isUndefined,
   )
 }
 
@@ -276,91 +293,102 @@ function rowPage(events: readonly LogRow[], limit: number) {
   return {events: kept, groups: [], next: events.length > limit && last !== undefined ? last.id : null}
 }
 
-function checkScanCap(db: ConcivDb, narrowed: SQL | undefined) {
-  return db.all(countSql(narrowed)).pipe(
-    Effect.orDie,
-    Effect.flatMap((rows) => (readCount(rows) > SCAN_CAP ? Effect.fail(engineErrors.LOGS_TOO_BROAD()) : Effect.void)),
-  )
-}
+const checkScanCap = Effect.fn('core.logs.checkScanCap')(function* (db: ConcivDb, narrowed: SQL | undefined) {
+  const count = readCount(yield* db.all(countSql(narrowed)).pipe(Effect.orDie))
+  yield* Effect.annotateCurrentSpan({count})
+  if (count > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
+})
 
-function readRows(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
-  return Effect.gen(function* () {
-    const scan = rowScan(db, input, compiled)
-    if (!compiled.complete) yield* checkScanCap(db, scan.narrowed)
-    const skipped: Skipped = {count: 0, first: undefined}
-    const accepts = accepting(compiled, skipped)
-    const readData = compiled.fields.has('data')
-    const events: LogRow[] = []
-    let cursor = yield* readCursor(db, input)
-    do {
-      const found = yield* readRowPage(scan, cursor)
-      events.push(...found.filter((row) => accepts(toRecord(row, readData))))
-      cursor = events.length > input.limit ? undefined : nextCursor(scan, found)
-    } while (cursor !== undefined)
-    yield* reportSkipped(skipped)
-    return rowPage(events, input.limit)
-  })
-}
+const readRows = Effect.fn('core.logs.readRows')(function* (db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
+  const scan = rowScan(db, input, compiled)
+  if (!compiled.complete) yield* checkScanCap(db, scan.narrowed)
+  const skipped: Skipped = {count: 0, first: undefined}
+  const accepts = accepting(compiled, skipped)
+  const readData = compiled.fields.has('data')
+  const events: LogRow[] = []
+  let scanned = 0
+  let cursor = yield* readCursor(db, input)
+  do {
+    const found = yield* readRowPage(scan, cursor)
+    scanned += found.length
+    events.push(...found.filter((row) => accepts(toRecord(row, readData))))
+    cursor = events.length > input.limit ? undefined : nextCursor(scan, found)
+  } while (cursor !== undefined)
+  yield* reportScan(scanned, events.length, skipped)
+  return rowPage(events, input.limit)
+})
 
-function scanRecords(db: ConcivDb, narrowed: SQL | undefined, compiled: CompiledWhere, fields: ReadonlySet<string>) {
-  return Effect.gen(function* () {
-    yield* checkScanCap(db, narrowed)
-    const readData = fields.has('data')
-    const columns = selectedColumns(new Set([...fields, 'id']))
-    const skipped: Skipped = {count: 0, first: undefined}
-    const accepts = accepting(compiled, skipped)
-    const records: Record<string, unknown>[] = []
-    let after = ''
-    for (;;) {
-      const found = yield* db
-        .select(columns)
-        .from(logEvents)
-        .where(and(narrowed, gt(logEvents.id, after)))
-        .orderBy(logEvents.id)
-        .limit(SCAN_PAGE)
-        .pipe(Effect.orDie)
-      records.push(...found.map((row) => toRecord(row, readData)).filter(accepts))
-      const last = found.at(-1)
-      if (found.length < SCAN_PAGE || last === undefined) break
-      after = String(last['id'])
-    }
-    yield* reportSkipped(skipped)
-    return records
-  })
-}
+const scanRecords = Effect.fn('core.logs.scan')(function* (
+  db: ConcivDb,
+  narrowed: SQL | undefined,
+  compiled: CompiledWhere,
+  fields: ReadonlySet<string>,
+) {
+  yield* checkScanCap(db, narrowed)
+  const readData = fields.has('data')
+  const columns = selectedColumns(new Set([...fields, 'id']))
+  const skipped: Skipped = {count: 0, first: undefined}
+  const accepts = accepting(compiled, skipped)
+  const records: Record<string, unknown>[] = []
+  let scanned = 0
+  let after = ''
+  for (;;) {
+    const found = yield* db
+      .select(columns)
+      .from(logEvents)
+      .where(and(narrowed, gt(logEvents.id, after)))
+      .orderBy(logEvents.id)
+      .limit(SCAN_PAGE)
+      .pipe(Effect.orDie)
+    scanned += found.length
+    records.push(...found.map((row) => toRecord(row, readData)).filter(accepts))
+    const last = found.at(-1)
+    if (found.length < SCAN_PAGE || last === undefined) break
+    after = String(last['id'])
+  }
+  yield* reportScan(scanned, records.length, skipped)
+  return records
+})
 
 function keyRoots(keys: readonly string[]): string[] {
   return keys.map((key) => key.split('.')[0] ?? key)
 }
 
-function readGroups(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
+function countGroups(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere, narrowed: SQL | undefined) {
   return Effect.gen(function* () {
-    const narrowed = narrowSql(input, compiled)
+    if (compiled.complete) return readGroupCounts(yield* db.all(groupsSql(input, narrowed)).pipe(Effect.orDie), input)
     const groupBy = input.groupBy ?? []
-    if (compiled.complete) {
-      const rows = yield* db.all(groupsSql(input, narrowed)).pipe(Effect.orDie)
-      return {events: [], groups: finishGroups(readGroupCounts(rows, input), input), next: null}
-    }
     const fields = new Set([...compiled.fields, ...keyRoots(groupBy), 'timestamp'])
     const records = yield* scanRecords(db, narrowed, compiled, fields)
-    const counts = records.map((record) => ({
+    return records.map((record) => ({
       keys: groupBy.map((key) => readKey(record, key)),
       bucket: bucketStart(String(record['timestamp']), input.bucket),
       count: 1,
     }))
-    return {events: [], groups: finishGroups(counts, input), next: null}
   })
 }
 
-function countAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | undefined) {
-  return Effect.gen(function* () {
-    if (input.key !== undefined)
-      return readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key)).pipe(Effect.orDie), input.key)
-    const fields = readFieldCounts(yield* db.all(fieldCountsSql(narrowed)).pipe(Effect.orDie))
-    const keys = readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie))
-    return [...fields, ...keys]
-  })
-}
+const readGroups = Effect.fn('core.logs.readGroups')(function* (
+  db: ConcivDb,
+  input: LogsQuery,
+  compiled: CompiledWhere,
+) {
+  const groups = finishGroups(yield* countGroups(db, input, compiled, narrowSql(input, compiled)), input)
+  yield* Effect.annotateCurrentSpan({groups: groups.length})
+  return {events: [], groups, next: null}
+})
+
+const countAttributes = Effect.fn('core.logs.countAttributes')(function* (
+  db: ConcivDb,
+  input: LogsAttributes,
+  narrowed: SQL | undefined,
+) {
+  if (input.key !== undefined)
+    return readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key)).pipe(Effect.orDie), input.key)
+  const fields = readFieldCounts(yield* db.all(fieldCountsSql(narrowed)).pipe(Effect.orDie))
+  const keys = readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie))
+  return [...fields, ...keys]
+})
 
 function scanAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | undefined, compiled: CompiledWhere) {
   return Effect.gen(function* () {
@@ -436,10 +464,13 @@ export function layer(retention: Retention, environment: string) {
         ),
       )
 
+      const flush = Effect.promise(() => batches.flush()).pipe(Effect.withSpan('core.logs.flush'))
+
       const cleanup = Effect.gen(function* () {
         const db = yield* Deferred.await(ready)
         const cutoff = new Date(Date.now() - retention.totalMs).toISOString()
         const deleted = yield* db.delete(logEvents).where(lt(logEvents.createdAt, cutoff)).returning({id: logEvents.id})
+        yield* Effect.annotateCurrentSpan({deleted: deleted.length})
         yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
           Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted: deleted.length}),
         )
@@ -451,6 +482,7 @@ export function layer(retention: Retention, environment: string) {
             Effect.as({result: 'error', deleted: 0} satisfies CleanupResult),
           ),
         ),
+        Effect.withSpan('core.logs.cleanup'),
       )
 
       yield* cleanup.pipe(
@@ -462,33 +494,37 @@ export function layer(retention: Retention, environment: string) {
       return Service.of({
         drain: (event) => batches({event}),
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
-        query: (input) =>
-          Effect.gen(function* () {
-            const compiled = yield* readWhere(where, input.where)
-            yield* checkKeys(input.groupBy ?? [])
-            const db = yield* Deferred.await(ready)
-            yield* Effect.promise(() => batches.flush())
-            const grouped = (input.groupBy?.length ?? 0) > 0 || input.bucket !== undefined
-            return yield* grouped ? readGroups(db, input, compiled) : readRows(db, input, compiled)
-          }),
-        attributes: (input) =>
-          Effect.gen(function* () {
-            const compiled = yield* readWhere(where, input.where)
-            yield* checkKeys(input.key === undefined ? [] : [input.key])
-            const db = yield* Deferred.await(ready)
-            yield* Effect.promise(() => batches.flush())
-            return yield* readAttributes(db, input, compiled)
-          }),
-        write: (events) =>
-          Effect.gen(function* () {
-            if (events.length === 0) return
-            const db = yield* Deferred.await(ready)
-            const now = yield* Clock.currentTimeMillis
-            yield* save(
-              db,
-              events.map((event) => clientEventRow(event, now, environment)),
-            )
-          }),
+        query: Effect.fn('core.logs.query')(function* (input: LogsQuery) {
+          yield* Effect.annotateCurrentSpan(readShape(input))
+          const compiled = yield* readWhere(where, input.where)
+          yield* annotatePushdown(compiled)
+          yield* checkKeys(input.groupBy ?? [])
+          const db = yield* Deferred.await(ready)
+          yield* flush
+          const grouped = (input.groupBy?.length ?? 0) > 0 || input.bucket !== undefined
+          return yield* grouped ? readGroups(db, input, compiled) : readRows(db, input, compiled)
+        }),
+        attributes: Effect.fn('core.logs.attributes')(function* (input: LogsAttributes) {
+          yield* Effect.annotateCurrentSpan(
+            omitBy({where: input.where, key: input.key, limit: input.limit}, isUndefined),
+          )
+          const compiled = yield* readWhere(where, input.where)
+          yield* annotatePushdown(compiled)
+          yield* checkKeys(input.key === undefined ? [] : [input.key])
+          const db = yield* Deferred.await(ready)
+          yield* flush
+          return yield* readAttributes(db, input, compiled)
+        }),
+        write: Effect.fn('core.logs.write')(function* (events: readonly ClientLogEvent[]) {
+          yield* Effect.annotateCurrentSpan({events: events.length})
+          if (events.length === 0) return
+          const db = yield* Deferred.await(ready)
+          const now = yield* Clock.currentTimeMillis
+          yield* save(
+            db,
+            events.map((event) => clientEventRow(event, now, environment)),
+          )
+        }),
         tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),
         cleanup,
         dropped: () => counts.dropped,

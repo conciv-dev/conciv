@@ -1,17 +1,24 @@
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {describe, expect} from 'vitest'
+import {afterAll, describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import type {LogsQueryInput} from '@conciv/protocol'
 import {concivStateDir} from '@conciv/types/state-types'
 import {test} from '../utils/engine-test.js'
 import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
+import {findSpan, spanUnder, startCollector} from '../utils/otlp-collector.js'
 
 describe('reading the stored logs', () => {
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused, for rows as for counts", async ({
+  const collector = startCollector()
+  afterAll(() => collector.close())
+
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; a where SQL cannot narrow over too many rows is refused, for rows as for counts; and each read is a named span carrying its pushdown and scan counts", async ({
     createEngine,
   }) => {
-    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/insights-reader']})
+    const engine = await createEngine(
+      {logLevel: 'info', plugins: ['./test/fixtures/plugins/insights-reader']},
+      {env: {OTEL_EXPORTER_OTLP_ENDPOINT: await collector.endpoint()}},
+    )
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const beforeWrite = new Date().toISOString()
     await rpc.logs.write({
@@ -258,5 +265,27 @@ describe('reading the stored logs', () => {
     )
     await expect(rpc.logs.attributes({where: 'service == "broad" || false'})).rejects.toMatchObject(tooBroad)
     await expect(rpc.logs.query({where: 'message.contains("zzz")'})).rejects.toMatchObject(tooBroad)
+
+    await engine.restart()
+    const spans = collector.spans()
+    const unevaluable = findSpan(spans, 'core.logs.query', `${ours} && status >= "500"`)
+    expect(unevaluable).toMatchObject({
+      attributes: {where: `${ours} && status >= "500"`, limit: 200, complete: false, pushed: 'service'},
+    })
+    expect(spanUnder(spans, unevaluable, 'core.logs.checkScanCap')).toMatchObject({attributes: {count: 10}})
+    expect(spanUnder(spans, unevaluable, 'core.logs.readRows')).toMatchObject({
+      attributes: {scanned: 10, matched: 0, skipped: 10},
+    })
+    const pushed = findSpan(spans, 'core.logs.query', 'service == "broad"')
+    expect(pushed).toMatchObject({attributes: {complete: true, pushed: 'service', groupBy: 'level'}})
+    expect(spanUnder(spans, pushed, 'core.logs.readGroups')).toMatchObject({attributes: {groups: 1}})
+    expect(spanUnder(spans, pushed, 'core.logs.scan')).toBeUndefined()
+    const broad = findSpan(spans, 'core.logs.query', 'service == "broad" || false')
+    expect(broad).toMatchObject({failed: true, attributes: {complete: false, pushed: '', groupBy: 'level'}})
+    expect(spanUnder(spans, broad, 'core.logs.checkScanCap')).toMatchObject({
+      failed: true,
+      attributes: {count: expect.toSatisfy((count: number) => count > 200_000)},
+    })
+    expect(findSpan(spans, 'core.logs.attributes', 'service == "broad" || false')).toMatchObject({failed: true})
   })
 })
