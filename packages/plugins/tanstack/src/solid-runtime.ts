@@ -1,5 +1,14 @@
-import {from, onCleanup, type Accessor} from 'solid-js'
-import {Effect, Exit, Fiber, Scope, Stream, SubscriptionRef} from 'effect'
+import {from, observable, onCleanup, type Accessor} from 'solid-js'
+import {Effect, Exit, Fiber, Queue, Scope, Stream, SubscriptionRef} from 'effect'
+
+export function observableStream<Value>(values: ReturnType<typeof observable<Value>>): Stream.Stream<Value> {
+  return Stream.callback<Value>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => values.subscribe((value) => void Queue.offerUnsafe(queue, value))),
+      (subscription) => Effect.sync(() => subscription.unsubscribe()),
+    ),
+  )
+}
 
 export function runInOwnerScope(effect: Effect.Effect<void, never, Scope.Scope>): void {
   const scope = Scope.makeUnsafe()
