@@ -46,12 +46,20 @@ export {
   LogData,
   LogEvent,
   LogField,
+  LogLevels,
   LogsAttributesInput,
   LogsAttributesOutput,
   LogsQueryInput,
   LogsQueryOutput,
 } from './schema/logs.js'
-export type {ClientLogEvent, LogGroup, LogsAttributes, LogsQuery, LogsTailInput} from './schema/logs.js'
+export type {
+  ClientLogEvent,
+  LogGroup,
+  LogsAttributes,
+  LogsQuery,
+  LogsTailInput,
+  SetLogLevelInput,
+} from './schema/logs.js'
 export {RunsListInput, RunsListOutput} from './schema/runs.js'
 
 const StreamChunkSchema = z.custom<ChatEvent>((value) => typeof value === 'object' && value !== null)
