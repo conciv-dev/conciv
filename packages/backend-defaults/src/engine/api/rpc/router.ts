@@ -336,11 +336,6 @@ function writeToPty(pty: TtySession, data: string): void {
   pty.write(data)
 }
 
-async function* harnessMenuSnapshots(chat: RpcDeps['chat'], signal: AbortSignal) {
-  for await (const harnesses of streamHarnessMenu(chat.harnesses, signal, chat.runtime))
-    yield {harnesses, defaultHarness: chat.defaultHarness.id}
-}
-
 async function* ptyEvents(events: AsyncIterable<PtyOutputEvent>) {
   for await (const event of events) {
     yield event.cursor === null ? event.item : withEventMeta(event.item, {id: String(event.cursor)})
@@ -647,7 +642,12 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       harnesses: os.meta.harnesses.handler(
         handlerGen(function* ({signal}) {
-          return yield* Effect.sync(() => harnessMenuSnapshots(chat, signal ?? chat.signal))
+          const snapshots = yield* Stream.toAsyncIterableEffect(
+            streamHarnessMenu(chat.harnesses, chat.runtime).pipe(
+              Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
+            ),
+          )
+          return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
         }),
       ),
       commands: os.meta.commands.handler(

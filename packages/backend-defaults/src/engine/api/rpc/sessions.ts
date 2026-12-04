@@ -1,6 +1,6 @@
 import {platform} from 'node:os'
 import {handlerGen} from '@orpc/effect'
-import {Effect} from 'effect'
+import {Effect, Stream} from 'effect'
 import {and, eq, isNull} from 'drizzle-orm'
 import {uniqBy} from 'es-toolkit'
 import type {ContractedRouter} from '@orpc/server'
@@ -226,24 +226,27 @@ export async function buildHarnessMenuEntry(
   return {...buildHarnessMeta(harness), ...listed, login}
 }
 
-export async function* streamHarnessMenu(
-  harnesses: readonly HarnessAdapter[],
-  signal: AbortSignal,
+const harnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(function* (
+  harness: HarnessAdapter,
   runtime: EngineRuntime,
-): AsyncGenerator<HarnessMenuEntry[]> {
-  const settled: (HarnessMenuEntry | undefined)[] = harnesses.map(() => undefined)
-  const pending = new Map(
-    harnesses.map((harness, index) => [
-      index,
-      buildHarnessMenuEntry(harness, signal, runtime).then((entry) => ({index, entry})),
-    ]),
+) {
+  return yield* Effect.promise((signal) => buildHarnessMenuEntry(harness, signal, runtime))
+})
+
+export function streamHarnessMenu(harnesses: readonly HarnessAdapter[], runtime: EngineRuntime) {
+  return Stream.fromIterable(harnesses.map((harness, index) => [index, harness] as const)).pipe(
+    Stream.mapEffect(
+      ([index, harness]) => harnessMenuEntry(harness, runtime).pipe(Effect.map((entry) => ({index, entry}))),
+      {concurrency: 'unbounded', unordered: true},
+    ),
+    Stream.mapAccum(
+      () => harnesses.map((): HarnessMenuEntry | undefined => undefined),
+      (settled, {index, entry}) => {
+        const next = settled.with(index, entry)
+        return [next, [next.filter((listed) => listed !== undefined)]] as const
+      },
+    ),
   )
-  while (pending.size > 0) {
-    const {index, entry} = await Promise.race(pending.values())
-    pending.delete(index)
-    settled[index] = entry
-    yield settled.filter((listed) => listed !== undefined)
-  }
 }
 
 const sameModel = (model: string | null) => (model === null ? isNull(sessions.model) : eq(sessions.model, model))
