@@ -2,14 +2,18 @@
 
 Status: spec for the maintainer, 2026-12-04, revised after the Codex review the same day. Investigated by reading the
 code (file:line below), TanStack Router's docs, and a browser experiment (Chromium 156, Firefox 157, WebKit 27.2 under
-Playwright 1.64.1). Nothing is built until it is approved.
+Playwright 1.64.1). Built in #1363; revised the same day for the shared session header and the Settings toggle.
 
 ## What the user gets
 
 - Settings keeps the session's tab bar (Chat and each plugin's tab) at the bottom, with no tab selected.
 - Opening settings keeps what switching to Chat keeps: the plugin region and the mounted session. A desktop plugin
   view's own content is not kept (it is not kept for Chat either; maintainer, 2026-12-04: not for now).
-- The Back button (renamed from "Back to chat") and Escape return to the view you came from.
+- Settings keeps the session header too (microlabel, title and session menu, Settings, close). Settings has a sub
+  header under it with the `Settings` title and the `All projects` switch, and no Back button (maintainer,
+  2026-12-04).
+- The Settings button is a toggle: pressed while settings is open, and pressing it again (or Escape) returns to the
+  view you came from.
 - A widget the host names keeps its history and its browser tab id across a reload of the page. The widget conciv
   mounts itself (Vite plugin, script tag, dock) is named.
 
@@ -114,44 +118,48 @@ What it does not guarantee:
 
 ### 4. Settings inside the session
 
-TanStack Router: a pathless layout route (`_` prefix) shares UI between some children and not others; the `_` suffix
-un-nests a route that shares nothing with its parent (docs, Routing Concepts).
+TanStack Router: the `_` suffix un-nests a route that shares nothing with its parent (docs, Routing Concepts);
+settings now shares the whole session layout, so it drops the suffix and nests.
 
 ```
-panel.$sessionId.tsx / .lazy.tsx            PaneContext, mounted session, PluginRegion, <Outlet/>, StatusBar, PluginWindowBottom
-├─ panel.$sessionId._rail.tsx / .lazy.tsx   header (title, session menu, Settings, close) + NoticeSurface + <Outlet/>
-│  ├─ panel.$sessionId._rail._chat.*        was panel.$sessionId._chat.*
-│  └─ panel.$sessionId._rail.$view.*        was panel.$sessionId.$view.*
-└─ panel.$sessionId.settings.*              was panel.$sessionId_.settings.*
+panel.$sessionId.tsx / .lazy.tsx   PaneContext, mounted session, SessionHeader, NoticeSurface, PluginRegion, <Outlet/>, StatusBar, PluginWindowBottom
+├─ panel.$sessionId._chat.*        unchanged
+├─ panel.$sessionId.$view.*        unchanged
+└─ panel.$sessionId.settings.*     was panel.$sessionId_.settings.*
 ```
 
-- Paths do not change, so every `to:` stays. Route ids do, in: `panel.$sessionId.lazy.tsx:455-457`,
-  `shell/plugin-surfaces.tsx:21,29`, `runtime/plugin/host-apis.tsx:733`, the settings layout's ids, the settings
-  children, `runtime/plugin/settings-page-view.tsx`, `settings/preferences-form.tsx`, and two relative imports of
-  moved files (`panel.$sessionId_.settings.lazy.tsx:16`, `panel.$sessionId_.settings.advanced.lazy.tsx:13`).
-- The parent keeps the session state (chat, status, clock, diff, mounted session, plugin tabs). `_rail` gets the header
-  and the session menu, and reads from `PaneContext`: `chat`, `refresh`, `isRefreshing`, `newSession` (there today) and
-  the new `status`. `PaneProvider` (`app/pane-provider.tsx`, used by Quick and the pop-out) fills `status` too.
-  `newSession` stays in the parent and navigates to the new session itself (today it goes through the menu's
-  `activate`).
-- The selected view comes from route matches: `'chat'` when `/panel/$sessionId/_rail/_chat` matches, the `$view` param
-  when `/panel/$sessionId/_rail/$view` matches, otherwise `null`. `createPluginTabs` and the slide index take
+- A first build put the header in a pathless `_rail` layout around Chat and the views, so settings had none. The
+  maintainer then asked for the same header on settings; with every child sharing it, `_rail` had no job and was
+  removed.
+- Paths do not change, so every `to:` stays. Route ids change only for settings (its layout, its children,
+  `runtime/plugin/settings-page-view.tsx`, `settings/preferences-form.tsx`) and two relative imports of moved files.
+- The session header is `shell/session-header.tsx` `SessionHeader` (microlabel from the pane `status`, title, session
+  menu, Settings toggle, close), drawn by the session layout. It reads from `PaneContext`: `chat`, `refresh`,
+  `isRefreshing`, `newSession` and the new `status`. `PaneProvider` (`app/pane-provider.tsx`, used by Quick and the
+  pop-out) fills `status` too.
+- The Settings toggle is one button named `Settings` with `aria-pressed` (true while a settings route matches): not
+  pressed it pushes `/panel/$sessionId/settings`, pressed it calls `leaveSettings`. The session menu opened from
+  settings opens over Chat (`/panel/$sessionId/options`); closing it goes back one entry, to settings.
+- The selected view comes from route matches: `'chat'` when `/panel/$sessionId/_chat` matches, the `$view` param
+  when `/panel/$sessionId/$view` matches, otherwise `null`. `createPluginTabs` and the slide index take
   `string | null`; `null` is checked before `isPluginView`.
 - `StatusBar` with `activeView: string | null` (zag tabs take `value: string | null`):
   - the indicator stays mounted and is hidden while `null` (zag's `syncIndicatorRect` returns early when no trigger
     matches, and also when the indicator element is absent, so unmounting it risks a stale rect on return);
   - the first trigger gets `tabIndex={0}` while `null` (zag gives every trigger `-1` without a selection,
     `tabs.connect.mjs:142`; Ark gives the caller's `tabIndex` precedence).
-- Back and Escape: `router.history.canGoBack()` → `router.history.back()` (TanStack's documented back pattern), else
+- The pressed Settings toggle and Escape (`leaveSettings`): `router.history.canGoBack()` → `router.history.back()` (TanStack's documented back pattern), else
   navigate to the session's Chat with `replace`. Every navigation inside settings uses `replace: true, state: true`:
   section tabs, plugin pages, the `All projects` switch, Reset open and close. The plugin host's `settings()`
   (`host-apis.tsx:697`) replaces when settings is already open and pushes when it is not. Settings' own redirects
   (index, unknown plugin page) already replace.
-- In the standalone shell (real browser history) Back goes to whatever was before settings. That is ordinary Back
+- In the standalone shell (real browser history) leaving settings goes to whatever was before it. That is ordinary Back
   (maintainer, 2026-12-04).
 - No focus return: `restoreFocus` is deleted (`router.tsx:254`, `panel.$sessionId.lazy.tsx:177`,
   `shell/panel-focus-trap.tsx:32`, `__root.tsx:426`, `routes/README.md:36`). After Back the panel's default focus
   applies.
+- The settings page is inset like Chat by one padding on its wrapper (`px-5`, the chat thread's inset); the sub
+  header, rail, body and footer sit inside it, and `SettingsHeader` drops its own `px-2`.
 
 ## Verified
 
@@ -193,15 +201,16 @@ The pop-out window is not a second claim: `shell/pip.ts:33` opens a blank popup 
 ## Tests
 
 - frontend-defaults e2e (fake engine): the settings journeys check the Session views tablist with no tab selected and
-  the first tab reachable with Tab, Back and Escape returning to the view they came from, Escape on the Reset dialog
-  closing only the dialog, and settings opened as the first entry going Back to Chat. `mountShell` takes `browserTab`
+  the first tab reachable with Tab, the session header still shown with the Settings toggle pressed, the pressed toggle
+  and Escape returning to the view they came from, Escape on the Reset dialog closing only the dialog, and settings
+  opened as the first entry leaving to Chat. `mountShell` takes `browserTab`
   and `navigation: {tab}`; a remount with the same widget id restores the history and the engine sees the given tab id.
 - frontend-defaults unit (node, real `navigator.locks`): `claimBrowserTab` keeps a stored id, replaces a foreign value,
   takes a new saved id when the lock is held, claims the same id again after release, uses the id unclaimed with no
   lock manager, and makes a fresh unsaved id when storage throws.
 - storage-history unit: trimming renumbers, so the oldest kept entry cannot go back, before and after a restore; a bad
   stored value starts at `/`.
-- frontend-defaults e2e: the named-widget journey rebinds, opens Settings and goes Back onto the new engine's chat.
+- frontend-defaults e2e: the named-widget journey rebinds, opens Settings and leaves it onto the new engine's chat.
 - Tests never write the widget's stored history to reach a state; they get there through the app.
 - app e2e (`mount.e2e.test.ts`): an invalid id rejects the mount with `INVALID_ID`; the remount journey passes an id.
 - New cases are folded into existing journeys where one fits; every new case is listed against the package's test
@@ -209,7 +218,7 @@ The pop-out window is not a second claim: `shell/pip.ts:33` opens a blank popup 
 
 ## Size
 
-- frontend-defaults: routes moved, `_rail` new, the session layout split, `StatusBar`, `PaneContext`/`PaneProvider`,
+- frontend-defaults: settings nested in the session layout, `shell/session-header.tsx`, the Settings toggle, `StatusBar`, `PaneContext`/`PaneProvider`,
   `__root.tsx`, `restoreFocus` deleted, `tab-claim.ts`, `host-apis.tsx`, `frontend-defaults.tsx`, `platform.ts`.
 - `@conciv/app`: `ConcivInit.id`, the claim in the mount, `mountImpl` navigation. `@conciv/errors`: `INVALID_ID`.
   unplugin: `id: 'conciv'` in the dock renderer. The three wrappers: `id`.
