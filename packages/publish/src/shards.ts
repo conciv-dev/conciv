@@ -1,13 +1,15 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 
-export type WorkspacePackage = {name: string; e2e: boolean}
+export type WorkspacePackage = {name: string; dir: string; scripts: string[]}
+
+type PlannedEntry = Pick<WorkspacePackage, 'name'>
 
 export type ShardPlan = {shard: string; packages: string[]}
 
 export type E2eShardPlan = {shard: string; harnesses: boolean; packages: string[]}
 
-export type ShardSizing = {
+type ShardSizing = {
   targetMs: number
   overheadMs: number
   minShards: number
@@ -20,7 +22,9 @@ const PACKAGE_GROUPS = ['packages', 'packages/plugins', 'apps']
 
 const E2E_GROUPS = ['e2e', 'apps']
 
-const PACKAGES_WITH_DEDICATED_JOBS = ['conciv-storybook']
+const DEDICATED_JOB_SCRIPT = 'storybook'
+
+const E2E_SCRIPT = 'test:e2e'
 
 const E2E_HARNESS_PACKAGE = 'conciv-e2e-harnesses'
 
@@ -51,9 +55,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function hasE2eScript(manifest: Record<string, unknown>): boolean {
+function readScripts(manifest: Record<string, unknown>): string[] {
   const scripts = manifest.scripts
-  return isRecord(scripts) && typeof scripts['test:e2e'] === 'string'
+  return isRecord(scripts) ? Object.keys(scripts).filter((script) => typeof scripts[script] === 'string') : []
 }
 
 function readPackage(dir: string): WorkspacePackage | null {
@@ -64,7 +68,7 @@ function readPackage(dir: string): WorkspacePackage | null {
     throw new Error(`no usable package name in ${manifestPath}`)
   if (!VALID_PACKAGE_NAME.test(manifest.name))
     throw new Error(`invalid package name in ${manifestPath}: ${manifest.name}`)
-  return {name: manifest.name, e2e: hasE2eScript(manifest)}
+  return {name: manifest.name, dir, scripts: readScripts(manifest)}
 }
 
 function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackage[] {
@@ -78,15 +82,23 @@ function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackag
   return found.toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
+export function workspacePackages(rootDir: string): WorkspacePackage[] {
+  return discoverPackages(rootDir, PACKAGE_GROUPS)
+}
+
+export function hasDedicatedJob(entry: WorkspacePackage): boolean {
+  return entry.scripts.includes(DEDICATED_JOB_SCRIPT)
+}
+
 export function plannedPackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, PACKAGE_GROUPS).filter((entry) => !PACKAGES_WITH_DEDICATED_JOBS.includes(entry.name))
+  return workspacePackages(rootDir).filter((entry) => !hasDedicatedJob(entry))
 }
 
 export function e2ePackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, E2E_GROUPS).filter((entry) => entry.e2e)
+  return discoverPackages(rootDir, E2E_GROUPS).filter((entry) => entry.scripts.includes(E2E_SCRIPT))
 }
 
-export function planE2eShards(packages: WorkspacePackage[], timings: Record<string, number>): E2eShardPlan[] {
+export function planE2eShards(packages: PlannedEntry[], timings: Record<string, number>): E2eShardPlan[] {
   return planShards(packages, timings, E2E_SHARD_SIZING).map((plan) => ({
     shard: plan.shard,
     harnesses: plan.packages.includes(E2E_HARNESS_PACKAGE),
@@ -96,7 +108,7 @@ export function planE2eShards(packages: WorkspacePackage[], timings: Record<stri
 
 const PART_SEPARATOR = '#'
 
-export type PackagePart = {name: string; part: {index: number; count: number} | null}
+type PackagePart = {name: string; part: {index: number; count: number} | null}
 
 export function readPackagePart(entry: string): PackagePart {
   const [name = entry, part] = entry.split(PART_SEPARATOR)
@@ -105,7 +117,7 @@ export function readPackagePart(entry: string): PackagePart {
   return {name, part: {index: Number(match[1]), count: Number(match[2])}}
 }
 
-type WeightedEntry = WorkspacePackage & {weightMs: number}
+type WeightedEntry = PlannedEntry & {weightMs: number}
 
 function partCount(entry: WeightedEntry, sizing: ShardSizing, limit: number): number {
   if (!sizing.splitHeavy) return 1
@@ -122,7 +134,7 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
 }
 
 export function planShards(
-  packages: WorkspacePackage[],
+  packages: PlannedEntry[],
   timings: Record<string, number>,
   sizing: ShardSizing = PACKAGE_SHARD_SIZING,
 ): ShardPlan[] {
@@ -145,7 +157,7 @@ export function planShards(
   const bins = Array.from({length: shardCount}, (_, index) => ({
     shard: `shard-${index + 1}`,
     loadMs: 0,
-    members: [] as WorkspacePackage[],
+    members: [] as PlannedEntry[],
   }))
   for (const entry of weighted) {
     const owner = readPackagePart(entry.name).name
