@@ -14,8 +14,11 @@ export type LogLevelScope = z.infer<typeof LogLevelScope>
 export const SetLogLevelInput = z.object({level: LogLevelSchema, scope: LogLevelScope})
 export type SetLogLevelInput = z.infer<typeof SetLogLevelInput>
 
+export const EventLevel = z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
+export type EventLevel = z.infer<typeof EventLevel>
+
 export const ClientLogEvent = z.object({
-  level: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal']),
+  level: EventLevel,
   timestamp: z.string().max(64),
   service: z.string().max(128),
   fields: z.record(z.string().max(256), z.unknown()),
@@ -26,8 +29,6 @@ export const LogsWriteInput = z.object({events: z.array(ClientLogEvent).max(100)
 export type LogsWriteInput = z.infer<typeof LogsWriteInput>
 
 export const LogSource = z.enum(['engine', 'client'])
-
-export const EventLevel = z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
 
 export const LogData = z.record(z.string(), z.json())
 
@@ -66,6 +67,7 @@ export const LogWhere = z.string().max(4096)
 const LogTime = z.iso.datetime({offset: true}).transform((time) => new Date(time).toISOString())
 
 export const LogBucket = z.enum(['1m', '5m', '1h', '1d'])
+export type LogBucket = z.infer<typeof LogBucket>
 
 export const ROW_ORDER: readonly string[] = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message']
 
@@ -140,3 +142,4 @@ export const LogsTailInput = z.object({
 export type LogsTailInput = z.infer<typeof LogsTailInput>
 
 export const LogsCleanupOutput = z.object({result: z.enum(['success', 'error']), deleted: z.number().int()})
+export type LogsCleanupOutput = z.infer<typeof LogsCleanupOutput>

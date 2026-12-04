@@ -43,14 +43,20 @@ import {RunsListInput, RunsListOutput} from './schema/runs.js'
 import {engineErrorEntries} from '@conciv/errors'
 
 export {
+  EventLevel,
+  LogBucket,
   LogData,
   LogEvent,
   LogField,
   LogLevels,
+  LogLevelScope,
   LogsAttributesInput,
   LogsAttributesOutput,
+  LogsCleanupOutput,
+  LogSource,
   LogsQueryInput,
   LogsQueryOutput,
+  LogWhere,
   ROW_ORDER,
 } from './schema/logs.js'
 export type {
@@ -59,6 +65,7 @@ export type {
   LogsAttributes,
   LogsQuery,
   LogsTailInput,
+  LogsWriteInput,
   SetLogLevelInput,
 } from './schema/logs.js'
 export {RunsListInput, RunsListOutput} from './schema/runs.js'

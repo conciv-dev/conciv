@@ -5,10 +5,10 @@ import {z} from 'zod'
 import type {
   ClientLogEvent,
   LogEvent,
-  LogGroup,
   LogsAttributes,
   LogsAttributesOutput,
   LogsQuery,
+  LogsQueryOutput,
   LogsTailInput,
 } from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
@@ -34,11 +34,7 @@ import {
 import {clientEventRow} from './client-event.js'
 import * as LogRows from './log-rows.js'
 
-export type LogsQueryResult = {
-  readonly events: readonly LogEvent[]
-  readonly groups: readonly LogGroup[]
-  readonly next: string | null
-}
+export type LogsQueryResult = Omit<LogsQueryOutput, 'level'>
 
 type Window = {
   readonly since?: string | undefined

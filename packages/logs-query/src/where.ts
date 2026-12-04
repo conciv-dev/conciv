@@ -3,24 +3,11 @@ import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {engineErrors} from '@conciv/errors'
+import {LogEvent} from '@conciv/protocol'
 
-export const LOG_FIELDS: readonly string[] = [
-  'data',
-  'durationMs',
-  'environment',
-  'error',
-  'id',
-  'level',
-  'message',
-  'method',
-  'path',
-  'requestId',
-  'service',
-  'sessionId',
-  'source',
-  'status',
-  'timestamp',
-]
+export const LOG_FIELDS: readonly string[] = LogEvent.keyof()
+  .options.filter((field) => field !== 'createdAt')
+  .toSorted()
 
 export type WhereRefusal = {
   readonly detail: string
@@ -29,7 +16,9 @@ export type WhereRefusal = {
   readonly end: number
 }
 
-export type PushedColumn = 'level' | 'service' | 'source' | 'sessionId' | 'status'
+export const PUSHED_COLUMNS = ['level', 'service', 'source', 'sessionId', 'status'] as const
+
+export type PushedColumn = (typeof PUSHED_COLUMNS)[number]
 
 export type PushedCondition = {readonly column: PushedColumn; readonly values: readonly (string | number)[]}
 
@@ -45,8 +34,6 @@ type Checked<Value> = Result.Result<Value, WhereRefusal>
 const LIMITS = {maxAstNodes: 500, maxDepth: 32, maxListElements: 100, maxMapEntries: 0, maxCallArguments: 4}
 
 const BINDING_MACROS: readonly string[] = ['all', 'exists', 'exists_one', 'filter', 'map']
-
-const TEXT_COLUMNS: readonly string[] = ['level', 'service', 'source', 'sessionId']
 
 const RESULT_TYPES: readonly string[] = ['bool', 'dyn']
 
@@ -102,7 +89,7 @@ function conjuncts(node: ASTNode): ASTNode[] {
 }
 
 function isPushedColumn(field: string): field is PushedColumn {
-  return TEXT_COLUMNS.includes(field) || field === 'status'
+  return PUSHED_COLUMNS.some((column) => column === field)
 }
 
 function equality(field: string, literal: unknown): PushedCondition | undefined {

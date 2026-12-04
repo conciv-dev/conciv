@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import {ROW_ORDER, type ClientLogEvent} from '@conciv/protocol'
 import {clientEventRow} from '@internal/logs-query/client-event'
+import type {GroupRequest} from '@internal/logs-query/rows'
 import type * as LogRows from '@internal/logs-query/log-rows'
 
 type Seed = readonly [ClientLogEvent['level'], string, string, Record<string, unknown>]
@@ -46,7 +47,7 @@ export const narrows: readonly LogRows.Narrow[] = [
   {text: 'e', pushed: [{column: 'service', values: ['shop']}]},
 ]
 
-const groups: readonly LogRows.GroupRequest[] = [
+const groups: readonly GroupRequest[] = [
   ...[
     ['level'],
     ['service'],
@@ -56,13 +57,13 @@ const groups: readonly LogRows.GroupRequest[] = [
     ['data.ok'],
     ['data.http'],
     ['level', 'data.kind'],
-  ].flatMap((groupBy): LogRows.GroupRequest[] => [
+  ].flatMap((groupBy): GroupRequest[] => [
     {groupBy, limit: 50},
     {groupBy, limit: 2},
     {groupBy, order: {by: 'count', dir: 'asc'}, limit: 50},
     {groupBy, order: {by: groupBy[0] ?? 'count', dir: 'desc'}, limit: 50},
   ]),
-  ...(['1m', '5m', '1h', '1d'] as const).flatMap((bucket): LogRows.GroupRequest[] => [
+  ...(['1m', '5m', '1h', '1d'] as const).flatMap((bucket): GroupRequest[] => [
     {bucket, limit: 50},
     {bucket, groupBy: ['level'], order: {by: 'bucket', dir: 'desc'}, limit: 3},
   ]),

@@ -3,15 +3,20 @@ import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
-import type {ClientLogEvent, LogEvent, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
+import type {
+  ClientLogEvent,
+  LogEvent,
+  LogsAttributes,
+  LogsAttributesOutput,
+  LogsCleanupOutput,
+  LogsQuery,
+} from '@conciv/protocol'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
 import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
 import type {ConcivDb} from '../../db/connection.js'
 import type * as LogLevel from './log-level.js'
 import {insertRows, logRows} from './log-query.js'
-
-export type CleanupResult = {readonly result: 'success' | 'error'; readonly deleted: number}
 
 export interface Interface {
   readonly drain: (event: WideEvent) => void
@@ -20,7 +25,7 @@ export interface Interface {
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogEvent>
-  readonly cleanup: Effect.Effect<CleanupResult>
+  readonly cleanup: Effect.Effect<LogsCleanupOutput>
   readonly dropped: () => number
 }
 
@@ -29,8 +34,7 @@ export const Service = Context.Service<Interface>('@conciv/LogStore')
 export function queryStored(store: Interface, levels: LogLevel.Interface, input: LogsQuery) {
   return Effect.gen(function* () {
     const {engine} = yield* levels.get
-    const found = yield* store.query(input)
-    return {level: engine, events: [...found.events], groups: [...found.groups], next: found.next}
+    return {level: engine, ...(yield* store.query(input))}
   })
 }
 
@@ -184,12 +188,12 @@ export function layer(retention: Retention, environment: string) {
         yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
           Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted}),
         )
-        return {result: 'success', deleted} satisfies CleanupResult
+        return {result: 'success', deleted} satisfies LogsCleanupOutput
       }).pipe(
         Effect.catchDefect((error) =>
           Effect.logWarning('[logs] the cleanup of the stored logs failed').pipe(
             Effect.annotateLogs({error}),
-            Effect.as({result: 'error', deleted: 0} satisfies CleanupResult),
+            Effect.as({result: 'error', deleted: 0} satisfies LogsCleanupOutput),
           ),
         ),
         Effect.withSpan('core.logs.cleanup'),

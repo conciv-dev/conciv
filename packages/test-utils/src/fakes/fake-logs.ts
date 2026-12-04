@@ -3,11 +3,13 @@ import type {LogLevel} from '@conciv/types/config-types'
 import {
   contractError,
   engineContractErrors,
+  EventLevel,
   type ClientLogEvent,
   type LogLevels,
   type LogsAttributes,
   type LogsQuery,
   type LogsTailInput,
+  type LogsWriteInput,
   type SetLogLevelInput,
 } from '@conciv/protocol'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
@@ -17,12 +19,10 @@ import {memoryRows} from '@internal/logs-query/memory-rows'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
-const SEVERITY: readonly ClientLogEvent['level'][] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
-
 const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 
 function kept(level: LogLevel, event: ClientLogEvent): boolean {
-  return level !== 'off' && SEVERITY.indexOf(event.level) >= SEVERITY.indexOf(level)
+  return level !== 'off' && EventLevel.options.indexOf(event.level) >= EventLevel.options.indexOf(level)
 }
 
 export function createLogs() {
@@ -54,7 +54,7 @@ export function createLogs() {
       changes.push({...levels})
       return {...levels}
     },
-    write: async (input: {events: readonly ClientLogEvent[]}) => {
+    write: async (input: LogsWriteInput) => {
       await run(
         Logs.write(
           input.events.filter((event) => kept(levels.widget, event)),
@@ -64,10 +64,7 @@ export function createLogs() {
       )
       return {ok: true as const}
     },
-    query: async (input: LogsQuery) => {
-      const found = await run(Logs.query(input))
-      return {level: levels.engine, events: [...found.events], groups: [...found.groups], next: found.next}
-    },
+    query: async (input: LogsQuery) => ({level: levels.engine, ...(await run(Logs.query(input)))}),
     attributes: (input: LogsAttributes) => run(Logs.attributes(input)),
     tail: async function* (input: LogsTailInput, call: Call) {
       for await (const row of inserted.read(call.signal)) if (Logs.tailMatches(row, input)) yield toLogEvent(row)

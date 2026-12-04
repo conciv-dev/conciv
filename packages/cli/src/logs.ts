@@ -2,14 +2,13 @@ import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
+import {EventLevel, LogBucket, LogLevelScope, LogSource, ROW_ORDER} from '@conciv/protocol'
 import {cliErrors} from '@conciv/errors'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {runRpc, type CliTarget} from './request.js'
 import {handler} from './router/handler.js'
 
-const ScopeSchema = z.enum(['engine', 'widget', 'all'])
-
-const LevelModelSchema = z.object({level: LogLevelSchema.optional(), scope: ScopeSchema.optional()})
+const LevelModelSchema = z.object({level: LogLevelSchema.optional(), scope: LogLevelScope.optional()})
 
 async function currentLevels(rpc: EngineClient): Promise<unknown> {
   const levels = await rpc.logs.level()
@@ -18,7 +17,7 @@ async function currentLevels(rpc: EngineClient): Promise<unknown> {
   return first.value
 }
 
-function setLevel(rpc: EngineClient, level: LogLevel, scope: z.infer<typeof ScopeSchema>): Promise<unknown> {
+function setLevel(rpc: EngineClient, level: LogLevel, scope: LogLevelScope): Promise<unknown> {
   return rpc.logs.setLevel({level, scope})
 }
 
@@ -30,7 +29,11 @@ const levelCommand = command(
     description('off, error, warn, info, debug or trace; omit it to print the levels'),
     schema(LogLevelSchema.optional()),
   ),
-  option(name('scope'), description('engine, widget or all (the default)'), schema(ScopeSchema.optional())),
+  option(
+    name('scope'),
+    description(`${either(LogLevelScope.options)} (the default)`),
+    schema(LogLevelScope.optional()),
+  ),
   envelopeFlag,
   handler((model, target) => {
     const {level, scope} = LevelModelSchema.parse(model)
@@ -38,11 +41,9 @@ const levelCommand = command(
   }),
 )
 
-const EventLevelSchema = z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
-
-const SourceSchema = z.enum(['engine', 'client'])
-
-const BucketSchema = z.enum(['1m', '5m', '1h', '1d'])
+function either(options: readonly string[]): string {
+  return new Intl.ListFormat('en', {type: 'disjunction'}).format(options)
+}
 
 const SortSchema = z
   .string()
@@ -66,12 +67,12 @@ const QueryModelSchema = z.object({
   limit: z.int().optional(),
   cursor: z.string().optional(),
   groupBy: KeysSchema.optional(),
-  bucket: BucketSchema.optional(),
+  bucket: LogBucket.optional(),
 })
 
 const FollowModelSchema = z.object({
-  level: EventLevelSchema.optional(),
-  source: SourceSchema.optional(),
+  level: EventLevel.optional(),
+  source: LogSource.optional(),
   follow: z.boolean(),
 })
 
@@ -122,7 +123,7 @@ const queryCommand = command(
   option(
     name('sort'),
     description(
-      'timestamp, level, service, status, durationMs, path or message, then :asc or :desc (desc by default); count, bucket or a --group-by field for counts',
+      `${either(ROW_ORDER)}, then :asc or :desc (desc by default); count, bucket or a --group-by field for counts`,
     ),
     schema(z.string().optional()),
   ),
@@ -145,8 +146,8 @@ const queryCommand = command(
   ),
   option(
     name('bucket'),
-    description('count events per time bucket: 1m, 5m, 1h or 1d'),
-    schema(BucketSchema.optional()),
+    description(`count events per time bucket: ${either(LogBucket.options)}`),
+    schema(LogBucket.optional()),
   ),
   envelopeFlag,
   handler((model, target) => {
@@ -194,8 +195,12 @@ export const logsRoute = command(
   description(
     'Print the newest stored events, or follow new ones with --follow; read them with a CEL predicate with query, list their fields with fields, and switch or clean them with level and cleanup.',
   ),
-  option(name('level'), description('with --follow: only events at this level'), schema(EventLevelSchema.optional())),
-  option(name('source'), description('with --follow: only engine or client events'), schema(SourceSchema.optional())),
+  option(name('level'), description('with --follow: only events at this level'), schema(EventLevel.optional())),
+  option(
+    name('source'),
+    description(`with --follow: only ${either(LogSource.options)} events`),
+    schema(LogSource.optional()),
+  ),
   toggle(name('follow'), description('print new events as JSON lines as they are stored, until stopped')),
   envelopeFlag,
   handler((model, target) => {

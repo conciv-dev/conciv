@@ -3,13 +3,13 @@ import {LOG_FIELDS} from './where.js'
 
 export type StoredLogEvent = Omit<LogEvent, 'data'> & {readonly data: string | null}
 
-export type KeyValue = string | number | boolean | null
+export type KeyValue = LogGroup['keys'][string]
 
 export type GroupCount = {readonly keys: readonly KeyValue[]; readonly bucket: string | null; readonly count: number}
 
 export type ValueCount = {readonly value: KeyValue; readonly count: number}
 
-type GroupQuery = Pick<LogsQuery, 'groupBy' | 'order' | 'limit'>
+export type GroupRequest = Pick<LogsQuery, 'groupBy' | 'bucket' | 'order' | 'limit'>
 
 export const SCAN_CAP = 200_000
 
@@ -160,7 +160,7 @@ function defaultOrder(left: GroupCount, right: GroupCount): number {
   return compareValues(left.bucket, right.bucket) || right.count - left.count || compareKeys(left.keys, right.keys)
 }
 
-function groupOrder(query: GroupQuery): (left: GroupCount, right: GroupCount) => number {
+function groupOrder(query: GroupRequest): (left: GroupCount, right: GroupCount) => number {
   const order = query.order
   if (order === undefined) return defaultOrder
   const sign = order.dir === 'desc' ? -1 : 1
@@ -185,7 +185,7 @@ function merge<Entry>(
   return [...merged.values()]
 }
 
-export function orderGroups(counts: readonly GroupCount[], query: GroupQuery): GroupCount[] {
+export function orderGroups(counts: readonly GroupCount[], query: GroupRequest): GroupCount[] {
   return merge(
     counts.filter((group) => !group.keys.includes(null)),
     (group) => JSON.stringify([group.keys, group.bucket]),
@@ -195,7 +195,7 @@ export function orderGroups(counts: readonly GroupCount[], query: GroupQuery): G
     .slice(0, query.limit)
 }
 
-export function finishGroups(counts: readonly GroupCount[], query: GroupQuery): LogGroup[] {
+export function finishGroups(counts: readonly GroupCount[], query: GroupRequest): LogGroup[] {
   const groupBy = query.groupBy ?? []
   return orderGroups(counts, query).map((group) => ({
     keys: Object.fromEntries(groupBy.map((key, index) => [key, group.keys[index] ?? null])),

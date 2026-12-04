@@ -2,11 +2,11 @@ import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
 import {Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
-import type {contract} from '@conciv/protocol'
+import type {ClientLogEvent, contract} from '@conciv/protocol'
 import {tailMatches} from '@internal/logs-query/logs'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
-import {logAtLevel, toSeverity, type LogLevel as Level} from '../../../util/observability/host-sink.js'
+import {logAtLevel, toSeverity} from '../../../util/observability/host-sink.js'
 import {os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
@@ -71,12 +71,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   }
 }
 
-function emitClientEvent(event: {
-  readonly level: Level
-  readonly timestamp: string
-  readonly service: string
-  readonly fields: Readonly<Record<string, unknown>>
-}) {
+function emitClientEvent(event: ClientLogEvent) {
   const {message, ...fields} = event.fields
   return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
     Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),

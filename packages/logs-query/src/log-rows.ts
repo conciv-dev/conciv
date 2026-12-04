@@ -1,7 +1,7 @@
 import {Context, type Effect} from 'effect'
 import type {LogsQuery} from '@conciv/protocol'
 import type {PushedCondition} from './where.js'
-import type {GroupCount, StoredLogEvent, ValueCount} from './rows.js'
+import type {GroupCount, GroupRequest, StoredLogEvent, ValueCount} from './rows.js'
 
 export type Narrow = {
   readonly since?: string | undefined
@@ -17,8 +17,6 @@ export type Cursor = {readonly value: string | number | null; readonly id: strin
 export type RowPage = {readonly order: RowOrder; readonly after: Cursor | undefined; readonly size: number}
 
 export type ScanPage = {readonly after: string; readonly size: number; readonly fields: ReadonlySet<string>}
-
-export type GroupRequest = Pick<LogsQuery, 'groupBy' | 'bucket' | 'order' | 'limit'>
 
 export interface Interface {
   readonly count: (narrow: Narrow) => Effect.Effect<number>

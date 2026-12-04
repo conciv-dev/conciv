@@ -4,10 +4,10 @@ import {setImmediate as nextTurn} from 'node:timers/promises'
 import {range} from 'es-toolkit'
 import type {EngineClient} from '@conciv/client'
 import {concivStateDir} from '@conciv/types/state-types'
-import type {LogsQueryInput} from '@conciv/protocol'
+import type {ClientLogEvent, LogsQueryInput} from '@conciv/protocol'
 
 type Written = {
-  readonly level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
+  readonly level: ClientLogEvent['level']
   readonly fields: Record<string, unknown>
 }
 

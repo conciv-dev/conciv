@@ -1,8 +1,9 @@
 import {Effect, Formatter, Logger} from 'effect'
 import {invert} from 'es-toolkit'
 import type {WideEvent} from 'evlog'
+import type {EventLevel} from '@conciv/protocol'
 
-export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
+export type LogLevel = EventLevel
 
 export type LogEntry = {
   readonly level: LogLevel

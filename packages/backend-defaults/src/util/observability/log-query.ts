@@ -1,9 +1,10 @@
-import {and, asc, desc, eq, gt, gte, inArray, lt, lte, sql, type SQL} from 'drizzle-orm'
+import {and, asc, desc, eq, getTableColumns, gt, gte, inArray, lt, lte, sql, type SQL} from 'drizzle-orm'
 import type {SQLiteColumn} from 'drizzle-orm/sqlite-core'
 import {Effect} from 'effect'
+import {omit, pick} from 'es-toolkit'
 import {z} from 'zod'
 import type {LogsQuery} from '@conciv/protocol'
-import type {PushedColumn} from '@internal/logs-query/where'
+import {PUSHED_COLUMNS, type PushedColumn} from '@internal/logs-query/where'
 import {
   ATTRIBUTE_FIELDS,
   bucketSize,
@@ -11,6 +12,7 @@ import {
   isDataKey,
   keyValue,
   type GroupCount,
+  type GroupRequest,
   type StoredLogEvent,
   type ValueCount,
 } from '@internal/logs-query/rows'
@@ -18,31 +20,9 @@ import * as LogRows from '@internal/logs-query/log-rows'
 import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
 
-const COLUMNS: Readonly<Record<string, SQLiteColumn>> = {
-  id: logEvents.id,
-  timestamp: logEvents.timestamp,
-  level: logEvents.level,
-  service: logEvents.service,
-  environment: logEvents.environment,
-  message: logEvents.message,
-  method: logEvents.method,
-  path: logEvents.path,
-  status: logEvents.status,
-  durationMs: logEvents.durationMs,
-  requestId: logEvents.requestId,
-  source: logEvents.source,
-  sessionId: logEvents.sessionId,
-  error: logEvents.error,
-  data: logEvents.data,
-}
+const COLUMNS: Readonly<Record<string, SQLiteColumn>> = omit(getTableColumns(logEvents), ['createdAt'])
 
-const PUSHED: Readonly<Record<PushedColumn, SQLiteColumn>> = {
-  level: logEvents.level,
-  service: logEvents.service,
-  source: logEvents.source,
-  sessionId: logEvents.sessionId,
-  status: logEvents.status,
-}
+const PUSHED: Readonly<Record<PushedColumn, SQLiteColumn>> = pick(getTableColumns(logEvents), PUSHED_COLUMNS)
 
 function escapeLike(text: string): string {
   return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`)
@@ -110,7 +90,7 @@ function keyOrderSql(key: string, direction: SortDirection): SQL[] {
   ]
 }
 
-function groupOrderSql(input: LogRows.GroupRequest): SQL[] {
+function groupOrderSql(input: GroupRequest): SQL[] {
   const groupBy = input.groupBy ?? []
   const defaults = [sql`b asc`, sql`n desc`, ...groupBy.flatMap((key) => keyOrderSql(key, 'asc'))]
   const order = input.order
@@ -129,7 +109,7 @@ function whereSql(narrowed: SQL | undefined, extra?: SQL): SQL {
   return condition === undefined ? sql`` : sql`where ${condition}`
 }
 
-function groupsSql(input: LogRows.GroupRequest, narrowed: SQL | undefined): SQL {
+function groupsSql(input: GroupRequest, narrowed: SQL | undefined): SQL {
   const groupBy = input.groupBy ?? []
   const keys = groupBy.map((key, index) => sql`${keySql(key)} as ${alias(index)}`)
   const names = [...groupBy.map((_, index) => alias(index)), sql.raw('b')]
@@ -147,7 +127,7 @@ const CountedSchema = z.record(z.string(), z.unknown())
 
 const CountSchema = z.number()
 
-function readGroupCounts(rows: readonly unknown[], input: LogRows.GroupRequest): GroupCount[] {
+function readGroupCounts(rows: readonly unknown[], input: GroupRequest): GroupCount[] {
   return rows.map((row) => {
     const fields = CountedSchema.parse(row)
     const bucket = fields['b']

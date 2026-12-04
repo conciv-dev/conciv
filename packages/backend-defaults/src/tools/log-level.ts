@@ -1,14 +1,14 @@
 import {z} from 'zod'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
+import {LogLevelScope, LogsQueryInput as QueryInput, LogWhere} from '@conciv/protocol'
+import {LOG_FIELDS} from '@internal/logs-query/where'
 import type {ConcivServerTool, ConcivToolContext} from './types.js'
 
 export const SET_LOG_LEVEL = 'set_log_level'
 
 const SetLogLevelInput = z.object({
   level: LogLevelSchema.describe('off, error, warn, info, debug or trace'),
-  scope: z
-    .enum(['engine', 'widget', 'all'])
-    .describe('engine logs, the widget (browser) logs, or both; widget logs can carry page data'),
+  scope: LogLevelScope.describe('engine logs, the widget (browser) logs, or both; widget logs can carry page data'),
 })
 
 export type SetLogLevelInput = z.infer<typeof SetLogLevelInput>
@@ -38,19 +38,11 @@ const LogsQueryInput = z.object({
     .optional()
     .describe('ISO-8601 time with an offset, e.g. 2026-12-04T10:00:00Z; only events at or after it'),
   until: z.string().max(64).optional().describe('ISO-8601 time with an offset; only events at or before it'),
-  where: z
-    .string()
-    .max(4096)
-    .optional()
-    .describe(
-      'a CEL condition over the fields id, timestamp, level, service, environment, source, message, method, path, status, durationMs, requestId, sessionId, error and data (the other fields, read as data.name), e.g. level in ["error", "fatal"] && source == "client"; a row where a compared field is absent does not match (write has(data.name) for data, or data.?a.?b.orValue(...))',
-    ),
-  text: z
-    .string()
-    .max(1024)
-    .optional()
-    .describe('matches the message and the text values in data, ignoring ASCII case'),
-  limit: z.number().int().min(1).max(2000).default(200),
+  where: LogWhere.optional().describe(
+    `a CEL condition over the fields ${LOG_FIELDS.filter((field) => field !== 'data').join(', ')} and data (the other fields, read as data.name), e.g. level in ["error", "fatal"] && source == "client"; a row where a compared field is absent does not match (write has(data.name) for data, or data.?a.?b.orValue(...))`,
+  ),
+  text: QueryInput.shape.text.describe('matches the message and the text values in data, ignoring ASCII case'),
+  limit: QueryInput.shape.limit,
 })
 
 export type LogsQueryInput = z.infer<typeof LogsQueryInput>
