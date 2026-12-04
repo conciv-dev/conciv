@@ -6,8 +6,8 @@ import type {createElement, ReactNode} from 'react'
 import type {createRoot} from 'react-dom/client'
 import type {QueryClient} from '@tanstack/react-query'
 import type {AnyRouter} from '@tanstack/react-router'
-import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
-import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
+import type {TanStackRouterDevtoolsPanelInProd} from '@tanstack/react-router-devtools'
+import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools/production'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
@@ -21,11 +21,16 @@ const NONE: DevtoolsAvailable = {router: false, query: false, base: '/'}
 
 type ReactModule = {readonly createElement: typeof createElement; readonly createRoot: typeof createRoot}
 
-type RouterModule = ReactModule & {readonly TanStackRouterDevtoolsPanel: typeof TanStackRouterDevtoolsPanel}
+type RouterModule = ReactModule & {readonly TanStackRouterDevtoolsPanelInProd: typeof TanStackRouterDevtoolsPanelInProd}
 
 type QueryModule = ReactModule & {readonly ReactQueryDevtoolsPanel: typeof ReactQueryDevtoolsPanel}
 
 type Mount = (element: HTMLElement) => void
+
+function readShadowRoot(element: HTMLElement): ShadowRoot | undefined {
+  const root = element.getRootNode()
+  return root instanceof ShadowRoot ? root : undefined
+}
 
 function renderReact(module: ReactModule, element: HTMLElement, view: Accessor<ReactNode>) {
   const root = module.createRoot(element)
@@ -38,7 +43,13 @@ async function loadRouterPane(url: string, router: Accessor<AnyRouter | null>): 
   return (element) =>
     renderReact(module, element, () => {
       const current = router()
-      return current && module.createElement(module.TanStackRouterDevtoolsPanel, {router: current})
+      return (
+        current &&
+        module.createElement(module.TanStackRouterDevtoolsPanelInProd, {
+          router: current,
+          shadowDOMTarget: readShadowRoot(element),
+        })
+      )
     })
 }
 
@@ -48,7 +59,14 @@ async function loadQueryPane(url: string, client: Accessor<QueryClient | null>, 
     renderReact(module, element, () => {
       const current = client()
       const theme = ctx.appearance.mode()
-      return current && module.createElement(module.ReactQueryDevtoolsPanel, {client: current, theme})
+      return (
+        current &&
+        module.createElement(module.ReactQueryDevtoolsPanel, {
+          client: current,
+          theme,
+          shadowDOMTarget: readShadowRoot(element),
+        })
+      )
     })
 }
 

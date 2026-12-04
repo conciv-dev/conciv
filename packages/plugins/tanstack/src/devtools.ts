@@ -3,8 +3,8 @@ import {Effect} from 'effect'
 const VIRTUAL_PREFIX = 'virtual:conciv-tanstack-devtools/'
 
 const PANELS = {
-  router: "export {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'",
-  query: "export {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'",
+  router: "export {TanStackRouterDevtoolsPanelInProd} from '@tanstack/react-router-devtools'",
+  query: "export {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools/production'",
 } as const
 
 type Devtool = keyof typeof PANELS
