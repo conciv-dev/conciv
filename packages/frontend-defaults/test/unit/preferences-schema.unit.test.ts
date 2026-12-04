@@ -7,6 +7,7 @@ describe('the settings screen reads a stored skin and stored shortcuts', () => {
   const CHOSEN = {
     colorScheme: 'dark',
     skin: 'terminal',
+    chatWidth: 'wide',
     launcher: 'hidden',
     openOnLoad: true,
     closeOnOutsideClick: true,

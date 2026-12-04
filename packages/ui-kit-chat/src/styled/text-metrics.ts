@@ -14,11 +14,16 @@ import {
   ANSWER_CONTENT_SETTLED_CLASS,
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
+  PROMPT_BODY_CLASS,
+  PROMPT_GUTTER_CLASS,
+  PROMPT_ROOT_CLASS,
   PROMPT_TEXT_CLASS,
+  PROMPT_TIME_CLASS,
+  THREAD_COLUMN_CLASS,
   TURN_SPACED_FRAME_CLASS,
 } from './turn-classes.js'
 
-const PROMPT_WIDTH_FRACTION = 0.94
+const WIDEST_PROMPT = 'Probe '.repeat(200)
 const MARKDOWN_SYNTAX = /[*_~`#>[\]|]|\n\s*\n|(^|\n)\s*([-+]\s|\d+[.)]\s|-{3,})/
 const PARAGRAPH_BREAK = /\n[^\S\n]*\n+/
 const COLLAPSED_TRACE_APPROX_PX = 23
@@ -48,6 +53,8 @@ type Metrics = {
   assistantActionY: number
   paragraphGapY: number
   viewportPadX: number
+  columnMaxWidth: number
+  columnPadX: number
 }
 
 export type TurnEstimatorOptions = {
@@ -95,16 +102,37 @@ function paragraphNode(): HTMLParagraphElement {
   return paragraph
 }
 
+function promptRow(text: string): {row: HTMLDivElement; bubble: HTMLSpanElement; text: HTMLSpanElement} {
+  const row = document.createElement('div')
+  row.className = PROMPT_ROOT_CLASS
+  const gutter = document.createElement('span')
+  gutter.className = PROMPT_GUTTER_CLASS
+  gutter.textContent = '❯'
+  const body = document.createElement('div')
+  body.className = PROMPT_BODY_CLASS
+  const bubble = document.createElement('span')
+  bubble.className = PROMPT_TEXT_CLASS
+  const inner = document.createElement('span')
+  inner.textContent = text
+  bubble.appendChild(inner)
+  body.appendChild(bubble)
+  const time = document.createElement('span')
+  time.className = PROMPT_TIME_CLASS
+  time.textContent = '00:00'
+  row.append(gutter, body, time)
+  return {row, bubble, text: inner}
+}
+
 function resolveMetrics(viewport: HTMLElement): Metrics {
   const probe = document.createElement('div')
   probe.setAttribute('data-thread-list', '')
   probe.style.cssText = 'position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none;'
+  const column = document.createElement('div')
+  column.className = THREAD_COLUMN_CLASS
+  probe.appendChild(column)
 
-  const userBubble = document.createElement('span')
-  userBubble.className = PROMPT_TEXT_CLASS
-  const userText = document.createElement('span')
-  userText.textContent = 'Probe'
-  userBubble.appendChild(userText)
+  const prompt = promptRow('Probe')
+  const widestPrompt = promptRow(WIDEST_PROMPT)
 
   const assistantRoot = document.createElement('div')
   assistantRoot.className = ASSISTANT_ROOT_CLASS
@@ -126,9 +154,7 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   const frame = document.createElement('div')
   frame.className = TURN_SPACED_FRAME_CLASS
 
-  probe.appendChild(userBubble)
-  probe.appendChild(assistantRoot)
-  probe.appendChild(frame)
+  column.append(prompt.row, widestPrompt.row, assistantRoot, frame)
   viewport.appendChild(probe)
 
   const viewportStyle = getComputedStyle(viewport)
@@ -137,8 +163,14 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   const rowStyle = readRowStyle(answerRow, firstParagraph)
   const assistant: RowStyle = {...rowStyle, maxWidth: measureMaxWidth(assistantRoot)}
   const proseHeight = prose.getBoundingClientRect().height
+  const columnStyle = getComputedStyle(column)
+  const promptChrome = prompt.row.getBoundingClientRect().width - prompt.bubble.getBoundingClientRect().width
+  const user: RowStyle = {
+    ...readRowStyle(prompt.bubble, prompt.text),
+    maxWidth: widestPrompt.row.getBoundingClientRect().width - promptChrome,
+  }
   const metrics: Metrics = {
-    user: readRowStyle(userBubble, userText),
+    user,
     assistant,
     turnPadY: num(frameStyle.paddingTop) + num(frameStyle.paddingBottom),
     assistantRootY:
@@ -150,6 +182,8 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
     assistantActionY: actionRow.getBoundingClientRect().height,
     paragraphGapY: Math.max(0, proseHeight - 2 * assistant.lineHeight),
     viewportPadX: num(viewportStyle.paddingLeft) + num(viewportStyle.paddingRight),
+    columnMaxWidth: measureMaxWidth(column),
+    columnPadX: num(columnStyle.paddingLeft) + num(columnStyle.paddingRight),
   }
   probe.remove()
   return metrics
@@ -221,8 +255,7 @@ export function createTurnEstimator(
     if (!turn.parts.every((part) => part.type === 'text')) return undefined
     if (turn.messages.some((message) => PromptPresentationSchema.safeParse(message.metadata).success)) return undefined
     const bubbles = turn.parts.map(
-      (part) =>
-        textHeight(readText(part) ?? '', style, containerWidth, PROMPT_WIDTH_FRACTION) + style.padY + style.borderY,
+      (part) => textHeight(readText(part) ?? '', style, containerWidth, 1) + style.padY + style.borderY,
     )
     if (bubbles.length === 0) return undefined
     const height =
@@ -268,7 +301,8 @@ export function createTurnEstimator(
     const element = viewport()
     if (!element?.isConnected) return undefined
     metrics ??= resolveMetrics(element)
-    const containerWidth = element.clientWidth - metrics.viewportPadX
+    const containerWidth =
+      Math.min(element.clientWidth - metrics.viewportPadX, metrics.columnMaxWidth) - metrics.columnPadX
     return containerWidth > 0 ? containerWidth : undefined
   }
 
