@@ -64,12 +64,11 @@ export function shortId(id: string | null): string {
   return id.length > 12 ? `${id.slice(0, 12)}…` : id
 }
 
-export function parseData(data: string | null): unknown {
-  if (data === null) return undefined
+export function parseMessageJson(text: string): unknown {
   try {
-    return JSON.parse(data)
+    return JSON.parse(text)
   } catch {
-    return data
+    return text
   }
 }
 

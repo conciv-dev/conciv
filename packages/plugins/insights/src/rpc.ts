@@ -1,59 +1,20 @@
-import type {LogEvent as ProtocolLogEvent, RunsListInput, RunsListOutput} from '@conciv/protocol'
+import type {LogEvent, RunsListInput, RunsListOutput} from '@conciv/protocol'
 import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
 
-const LogEvent = z.object({
-  id: z.string(),
-  timestamp: z.string(),
-  level: z.string(),
-  service: z.string(),
-  environment: z.string(),
-  message: z.string().nullable(),
-  method: z.string().nullable(),
-  path: z.string().nullable(),
-  status: z.number().nullable(),
-  durationMs: z.number().nullable(),
-  requestId: z.string().nullable(),
-  source: z.string().nullable(),
-  sessionId: z.string().nullable(),
-  error: z.string().nullable(),
-  data: z.string().nullable(),
-  createdAt: z.string(),
-}) satisfies z.ZodType<ProtocolLogEvent>
+export type Run = RunsListOutput['runs'][number]
 
-const RunStatus = z.enum(['running', 'interrupted', 'completed', 'failed', 'aborted']) satisfies z.ZodType<
-  NonNullable<RunsListInput['status']>[number]
->
+export type RunStatus = Run['status']
 
-const Usage = z.object({
-  modelId: z.string().optional(),
-  contextWindow: z.number().int().nonnegative().optional(),
-  inputTokens: z.number().int().nonnegative().optional(),
-  outputTokens: z.number().int().nonnegative().optional(),
-  cacheReadTokens: z.number().int().nonnegative().optional(),
-  cacheWriteTokens: z.number().int().nonnegative().optional(),
-  reasoningTokens: z.number().int().nonnegative().optional(),
-  contextTokens: z.number().int().nonnegative().optional(),
-  totalCostUsd: z.number().nonnegative().optional(),
-  numTurns: z.number().int().nonnegative().optional(),
-})
+export const RUN_STATUSES = [
+  'running',
+  'interrupted',
+  'completed',
+  'failed',
+  'aborted',
+] as const satisfies readonly RunStatus[]
 
-const Run = z.object({
-  runId: z.string(),
-  sessionId: z.string(),
-  harnessId: z.string(),
-  model: z.string().nullable(),
-  status: RunStatus,
-  startedAt: z.number(),
-  finishedAt: z.number().nullable(),
-  durationMs: z.number().nullable(),
-  error: z.string().nullable(),
-  errorCode: z.string().nullable(),
-  usage: Usage.nullable(),
-}) satisfies z.ZodType<RunsListOutput['runs'][number]>
-export type Run = z.infer<typeof Run>
-
-const RunsPage = z.object({runs: z.array(Run), next: z.string().nullable()}) satisfies z.ZodType<RunsListOutput>
+const RunStatus = z.enum(RUN_STATUSES)
 
 const RunsCursor = z
   .string()
@@ -70,23 +31,34 @@ export type Chart = z.infer<typeof Chart>
 
 const Limit = z.number().int().min(1).max(500).default(100)
 
-const Tile = z.object({value: z.number(), spark: z.array(z.number())})
+type Tile = {value: number; spark: number[]}
 
-const Overview = z.object({cost: Tile, runs: Tile, failedRuns: Tile, errors: Tile})
-export type Overview = z.infer<typeof Overview>
+export type Overview = {cost: Tile; runs: Tile; failedRuns: Tile; errors: Tile}
 
-const TileRow = Tile.extend({id: z.enum(['cost', 'runs', 'failedRuns', 'errors'])})
+type TileRow = Tile & {id: keyof Overview}
 
-const SeriesRow = z.object({id: z.string(), bucket: z.number(), group: z.string(), value: z.number()})
-export type SeriesRow = z.infer<typeof SeriesRow>
+export type SeriesRow = {id: string; bucket: number; group: string; value: number}
 
-const TotalRow = z.object({id: z.string(), group: z.string(), value: z.number()})
-export type TotalRow = z.infer<typeof TotalRow>
+export type TotalRow = {id: string; group: string; value: number}
 
-const ResultRow = z.union([TileRow, SeriesRow, TotalRow])
-export type ResultRow = z.infer<typeof ResultRow>
+export type ResultRow = TileRow | SeriesRow | TotalRow
 
-const SeriesInput = z.object({scope: Scope, chart: Chart})
+export type SessionRow = {
+  id: string
+  title: string | null
+  cost: number
+  tokens: {input: number; output: number; reasoning: number; cache: {read: number; write: number}}
+  created: number
+  updated: number
+  harnessKind: string | null
+  lastRunAt: number | null
+  running: boolean
+}
+
+type RowChanged =
+  | {table: 'runs'; upsert: Run}
+  | {table: 'sessions'; upsert: SessionRow}
+  | {table: 'sessions'; delete: string}
 
 const View = z.discriminatedUnion('kind', [
   z.object({kind: z.literal('overview'), scope: Scope}),
@@ -95,35 +67,16 @@ const View = z.discriminatedUnion('kind', [
 ])
 export type LiveView = z.infer<typeof View>
 
-const SessionRow = z.object({
-  id: z.string(),
-  title: z.string().nullable(),
-  cost: z.number(),
-  tokens: z.object({
-    input: z.number(),
-    output: z.number(),
-    reasoning: z.number(),
-    cache: z.object({read: z.number(), write: z.number()}),
-  }),
-  created: z.number(),
-  updated: z.number(),
-  harnessKind: z.string().nullable(),
-  lastRunAt: z.number().nullable(),
-  running: z.boolean(),
-})
-export type SessionRow = z.infer<typeof SessionRow>
-
-const RowChanged = z.union([
-  z.object({table: z.literal('runs'), upsert: Run}),
-  z.object({table: z.literal('sessions'), upsert: SessionRow}),
-  z.object({table: z.literal('sessions'), delete: z.string()}),
-])
+export type Results = {key: string; upserts: ResultRow[]; deletes: string[]}
 
 export const Insights = Rpc.define({
   id: 'insights',
   methods: {
-    overview: {input: Scope, output: Overview},
-    series: {input: SeriesInput, output: z.object({buckets: z.array(z.number()), rows: z.array(SeriesRow)})},
+    overview: {input: Scope, output: z.custom<Overview>()},
+    series: {
+      input: z.object({scope: Scope, chart: Chart}),
+      output: z.custom<{buckets: number[]; rows: SeriesRow[]}>(),
+    },
     rows: {
       input: z.object({
         scope: Scope,
@@ -132,7 +85,7 @@ export const Insights = Rpc.define({
         limit: Limit,
         cursor: z.string().max(512).optional(),
       }),
-      output: z.object({events: z.array(LogEvent), next: z.string().nullable()}),
+      output: z.custom<{events: LogEvent[]; next: string | null}>(),
       errors: {'invalid-where': z.undefined()},
     },
     runs: {
@@ -142,17 +95,17 @@ export const Insights = Rpc.define({
         limit: Limit,
         cursor: RunsCursor.optional(),
       }),
-      output: RunsPage,
+      output: z.custom<RunsListOutput>(),
     },
     sessions: {
       input: z.object({limit: Limit, cursor: z.string().max(512).optional()}),
-      output: z.object({sessions: z.array(SessionRow), next: z.string().nullable()}),
+      output: z.custom<{sessions: SessionRow[]; next: string | null}>(),
     },
-    watch: {input: z.object({view: View}), output: z.object({key: z.string(), rows: z.array(ResultRow)})},
-    unwatch: {input: z.object({key: z.string().max(4096)}), output: z.object({watched: z.boolean()})},
+    watch: {input: z.object({view: View}), output: z.custom<{key: string; rows: ResultRow[]}>()},
+    unwatch: {input: z.object({key: z.string().max(4096)}), output: z.custom<{watched: boolean}>()},
   },
   events: {
-    results: {schema: z.object({key: z.string(), upserts: z.array(ResultRow), deletes: z.array(z.string())})},
-    rowChanged: {schema: RowChanged},
+    results: {schema: z.custom<Results>()},
+    rowChanged: {schema: z.custom<RowChanged>()},
   },
 })

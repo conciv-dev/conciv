@@ -1,11 +1,11 @@
 import {Clock, Effect} from 'effect'
 import {groupBy, mapValues, sumBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import type {LogsQueryOutput} from '@conciv/protocol'
+import type {LogGroup, LogsQueryOutput} from '@conciv/protocol'
 import type {Chart, Overview, Range, Run, SeriesRow, SessionRow, TotalRow} from './rpc.js'
 import {bucketStart, readScope, type Scope} from './scope.js'
 
-const ERRORS = 'level == "error" || level == "fatal"'
+const ERRORS = 'level in ["error", "fatal"]'
 
 const RUN_PAGE = 500
 
@@ -36,31 +36,26 @@ function listRuns(ctx: Context, scope: Scope, cursor?: string): Effect.Effect<re
   )
 }
 
-function countErrors(ctx: Context, scope: Scope, fields?: readonly string[], topN?: number) {
+function countErrors(ctx: Context, scope: Scope, fields?: readonly string[]) {
   return ctx.logs
     .query({
       since: isoTime(scope.since),
       until: isoTime(scope.until),
       where: ERRORS,
       bucket: scope.bucket,
-      measures: [{fn: 'count'}],
       groupBy: fields === undefined ? undefined : [...fields],
-      topN,
       limit: 2000,
     })
     .pipe(Effect.orDie)
 }
 
-function readService(group: LogsQueryOutput['groups'][number]): string {
-  if (group.other) return 'other'
+function readService(group: LogGroup): string {
   return String(group.keys['service'] || 'unknown')
 }
 
-function logEntries(output: LogsQueryOutput, readGroup: (group: LogsQueryOutput['groups'][number]) => string) {
+function logEntries(output: LogsQueryOutput, readGroup: (group: LogGroup) => string) {
   return output.groups.flatMap((group): Entry[] =>
-    group.bucket === null
-      ? []
-      : [{time: Date.parse(group.bucket), group: readGroup(group), value: group.values[0] ?? 0}],
+    group.bucket === null ? [] : [{time: Date.parse(group.bucket), group: readGroup(group), value: group.count}],
   )
 }
 
@@ -119,11 +114,22 @@ export function readOverview(ctx: Context, scope: Scope): Effect.Effect<Overview
   )
 }
 
+function rankedErrorEntries(ctx: Context, scope: Scope) {
+  return Effect.all([countErrors(ctx, scope, ['service']), readServiceTotals(ctx, scope)], {concurrency: 2}).pipe(
+    Effect.map(([output, top]) => {
+      const kept = top.map((row) => row.group)
+      return logEntries(output, (group) => {
+        const service = readService(group)
+        return kept.includes(service) ? service : 'other'
+      })
+    }),
+  )
+}
+
 export function seriesEntries(ctx: Context, scope: Scope, chart: Chart, ranked: boolean) {
+  if (chart === 'errorsByService' && ranked) return rankedErrorEntries(ctx, scope)
   if (chart === 'errorsByService')
-    return Effect.map(countErrors(ctx, scope, ['service'], ranked ? TOP_SERVICES : undefined), (output) =>
-      logEntries(output, readService),
-    )
+    return Effect.map(countErrors(ctx, scope, ['service']), (output) => logEntries(output, readService))
   if (chart === 'cost')
     return Effect.map(listRuns(ctx, scope), (runs) =>
       runEntries(
@@ -187,9 +193,8 @@ export function readServiceTotals(ctx: Context, scope: Scope): Effect.Effect<Tot
       since: isoTime(scope.since),
       until: isoTime(scope.until),
       where: ERRORS,
-      measures: [{fn: 'count'}],
       groupBy: ['service'],
-      order: {by: 'measure:0', dir: 'desc'},
+      order: {by: 'count', dir: 'desc'},
       limit: TOP_SERVICES,
     })
     .pipe(
@@ -197,7 +202,7 @@ export function readServiceTotals(ctx: Context, scope: Scope): Effect.Effect<Tot
       Effect.map((output) =>
         output.groups.map((group) => {
           const service = readService(group)
-          return {id: service, group: service, value: group.values[0] ?? 0}
+          return {id: service, group: service, value: group.count}
         }),
       ),
     )

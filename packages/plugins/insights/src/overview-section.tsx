@@ -9,7 +9,7 @@ import {Chart} from '@tanstack/charts/solid'
 import {tooltip} from '@tanstack/charts/tooltip'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatBucket, formatBucketSpan, formatCost, formatCount, RANGES, rangeLabel} from './format.js'
-import {readViewId, type InsightsData, type ResultEntry} from './insights-data.js'
+import type {InsightsData, ResultEntry} from './insights-data.js'
 import type {Range} from './rpc.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import type {View} from './view-state.js'
@@ -358,10 +358,10 @@ function OverviewBody(props: {
     () => {
       const scope = {range: props.range}
       return {
-        overview: readViewId({kind: 'overview', scope}),
-        cost: readViewId({kind: 'series', scope, chart: 'cost'}),
-        runs: readViewId({kind: 'series', scope, chart: 'runs'}),
-        services: readViewId({kind: 'services', scope}),
+        overview: props.data.viewId({kind: 'overview', scope}),
+        cost: props.data.viewId({kind: 'series', scope, chart: 'cost'}),
+        runs: props.data.viewId({kind: 'series', scope, chart: 'runs'}),
+        services: props.data.viewId({kind: 'services', scope}),
       }
     },
     undefined,

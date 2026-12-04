@@ -1,13 +1,10 @@
 import {createStore, type SetStoreFunction} from 'solid-js/store'
-import type {Range} from './rpc.js'
+import type {EventLevel} from '@conciv/protocol'
+import type {Range, RunStatus} from './rpc.js'
 
 export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions'
 
-export type EventLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 export const EVENT_LEVELS: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
-
-export type RunStatus = 'running' | 'interrupted' | 'completed' | 'failed' | 'aborted'
-export const RUN_STATUSES: readonly RunStatus[] = ['running', 'interrupted', 'completed', 'failed', 'aborted']
 
 export type LogSourceChoice = 'all' | 'engine' | 'client'
 
