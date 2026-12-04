@@ -185,8 +185,7 @@ function merge<Entry>(
   return [...merged.values()]
 }
 
-export function finishGroups(counts: readonly GroupCount[], query: GroupQuery): LogGroup[] {
-  const groupBy = query.groupBy ?? []
+export function orderGroups(counts: readonly GroupCount[], query: GroupQuery): GroupCount[] {
   return merge(
     counts.filter((group) => !group.keys.includes(null)),
     (group) => JSON.stringify([group.keys, group.bucket]),
@@ -194,11 +193,15 @@ export function finishGroups(counts: readonly GroupCount[], query: GroupQuery): 
   )
     .toSorted(groupOrder(query))
     .slice(0, query.limit)
-    .map((group) => ({
-      keys: Object.fromEntries(groupBy.map((key, index) => [key, group.keys[index] ?? null])),
-      bucket: group.bucket,
-      count: group.count,
-    }))
+}
+
+export function finishGroups(counts: readonly GroupCount[], query: GroupQuery): LogGroup[] {
+  const groupBy = query.groupBy ?? []
+  return orderGroups(counts, query).map((group) => ({
+    keys: Object.fromEntries(groupBy.map((key, index) => [key, group.keys[index] ?? null])),
+    bucket: group.bucket,
+    count: group.count,
+  }))
 }
 
 export function rankCounts(counts: readonly ValueCount[], limit: number): ValueCount[] {
@@ -221,4 +224,59 @@ export function presentKeys(record: Readonly<Record<string, unknown>>): string[]
 
 export function isDataKey(key: string): boolean {
   return IDENTIFIER.test(key) && LogField.safeParse(`data.${key}`).success
+}
+
+export type KeyCount = {readonly key: readonly KeyValue[]; readonly count: number}
+
+export type ReadKeys = (record: Readonly<Record<string, unknown>>) => readonly (readonly KeyValue[])[]
+
+export function countKeys(
+  counts: Map<string, KeyCount>,
+  keys: readonly (readonly KeyValue[])[],
+): Map<string, KeyCount> {
+  return keys.reduce((found, key) => {
+    const name = JSON.stringify(key)
+    return found.set(name, {key, count: (found.get(name)?.count ?? 0) + 1})
+  }, counts)
+}
+
+export function tally(records: readonly Readonly<Record<string, unknown>>[], readKeys: ReadKeys): KeyCount[] {
+  return [
+    ...records.reduce((counts, record) => countKeys(counts, readKeys(record)), new Map<string, KeyCount>()).values(),
+  ]
+}
+
+function keyRoots(keys: readonly string[]): string[] {
+  return keys.map((key) => key.split('.')[0] ?? key)
+}
+
+export function groupFields(query: Pick<LogsQuery, 'groupBy'>): string[] {
+  return [...keyRoots(query.groupBy ?? []), 'timestamp']
+}
+
+export function groupKeys(query: Pick<LogsQuery, 'groupBy' | 'bucket'>): ReadKeys {
+  const groupBy = query.groupBy ?? []
+  return (record) => [
+    [bucketStart(String(record['timestamp']), query.bucket), ...groupBy.map((key) => readKey(record, key))],
+  ]
+}
+
+export function toGroupCounts(counts: readonly KeyCount[]): GroupCount[] {
+  return counts.map(({key: [bucket = null, ...keys], count}) => ({
+    keys,
+    bucket: typeof bucket === 'string' ? bucket : null,
+    count,
+  }))
+}
+
+export function attributeFields(key: string | undefined): string[] {
+  return key === undefined ? [...ATTRIBUTE_FIELDS, 'data'] : keyRoots([key])
+}
+
+export function attributeKeys(key: string | undefined): ReadKeys {
+  return (record) => (key === undefined ? presentKeys(record).map((present) => [present]) : [[readKey(record, key)]])
+}
+
+export function toValueCounts(counts: readonly KeyCount[]): ValueCount[] {
+  return counts.map(({key: [value = null], count}) => ({value, count}))
 }

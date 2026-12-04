@@ -2,7 +2,7 @@
   "name": "@internal/logs-query",
   "version": "0.0.25",
   "private": true,
-  "description": "The logs query rules the engine and the fake engine share: the fields, the where check, the SQL pushdown, the CEL row test, the client event row and the group and sort rules.",
+  "description": "The one logs query flow the engine and the fake engine share, as Effect over the LogRows service: the fields, the where check, the pushdown, the scan cap, paging, groups, attributes and the client event row.",
   "homepage": "https://conciv.dev",
   "license": "MIT",
   "repository": {
@@ -14,7 +14,10 @@
   "exports": {
     "./where": "./src/where.ts",
     "./rows": "./src/rows.ts",
-    "./client-event": "./src/client-event.ts"
+    "./client-event": "./src/client-event.ts",
+    "./log-rows": "./src/log-rows.ts",
+    "./logs": "./src/logs.ts",
+    "./memory-rows": "./src/memory-rows.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

@@ -137,5 +137,6 @@ export const LogsTailInput = z.object({
   level: z.array(EventLevel).max(6).optional(),
   source: LogSource.optional(),
 })
+export type LogsTailInput = z.infer<typeof LogsTailInput>
 
 export const LogsCleanupOutput = z.object({result: z.enum(['success', 'error']), deleted: z.number().int()})
