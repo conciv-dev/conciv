@@ -32,7 +32,11 @@ describe('the host page drives the widget through its handle', () => {
     handles,
   }) => {
     const bound: {token: () => Promise<string>} = {token: () => Promise.resolve(crypto.randomUUID())}
-    const handle = createConciv({apiBase: 'http://127.0.0.1:9', engineToken: () => bound.token()})
+    const handle = createConciv({
+      apiBase: 'http://127.0.0.1:9',
+      engineToken: () => bound.token(),
+      timings: {engine: {callDeadlineMs: 100}},
+    })
     handles.push(handle)
     const panel = handle.rpc(PanelDefinition)
 
