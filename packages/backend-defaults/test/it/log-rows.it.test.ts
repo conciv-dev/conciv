@@ -2,7 +2,8 @@ import {it} from '@effect/vitest'
 import {Effect} from 'effect'
 import {describe, expect} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {memoryRows} from '@internal/logs-query/memory-rows'
+import * as LogRows from '@internal/logs-query/log-rows'
+import {memoryLayer} from '@internal/logs-query/memory-rows'
 import {openDb} from '../../src/db/connection.js'
 import {logRows} from '../../src/util/observability/log-query.js'
 import {answers, narrows, rows} from '../utils/log-rows-table.js'
@@ -13,8 +14,8 @@ describe('the stored log rows', () => {
     () =>
       Effect.gen(function* () {
         const db = yield* openDb(tempDir('conciv-log-rows-'))
-        const sqlite = yield* answers(logRows(db))
-        const memory = yield* answers(memoryRows())
+        const sqlite = yield* answers.pipe(Effect.provideService(LogRows.Service, logRows(db)))
+        const memory = yield* answers.pipe(Effect.provide(memoryLayer))
         expect(memory.read.map((answer, index) => [narrows[index], answer])).toEqual(
           sqlite.read.map((answer, index) => [narrows[index], answer]),
         )

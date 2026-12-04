@@ -2,7 +2,7 @@ import {Effect, Option, Stream} from 'effect'
 import {ROW_ORDER, type ClientLogEvent} from '@conciv/protocol'
 import {clientEventRow} from '@internal/logs-query/client-event'
 import {sortValue, type GroupRequest} from '@internal/logs-query/rows'
-import type * as LogRows from '@internal/logs-query/log-rows'
+import * as LogRows from '@internal/logs-query/log-rows'
 
 type Seed = readonly [ClientLogEvent['level'], string, string, Record<string, unknown>]
 
@@ -113,34 +113,33 @@ function readAllScanned(source: LogRows.Interface, narrow: LogRows.Narrow) {
   return Stream.runCollect(scanned)
 }
 
-export function answers(source: LogRows.Interface) {
-  return Effect.gen(function* () {
-    yield* source.insert(rows)
-    const read = yield* Effect.forEach(narrows, (narrow) =>
-      Effect.all({
-        count: source.count(narrow),
-        pages: Effect.forEach(
-          ROW_ORDER.flatMap((by) => (['asc', 'desc'] as const).map((dir) => ({by, dir}))),
-          (order) => readAllPages(source, narrow, order),
-        ),
-        scanned: readAllScanned(source, narrow),
-        groups: Effect.forEach(groups, (request) => source.groupCounts(narrow, request)),
-        keys: source
-          .keyCounts(narrow)
-          .pipe(
-            Effect.map((counts) =>
-              counts.toSorted((left, right) => String(left.value).localeCompare(String(right.value))),
-            ),
+export const answers = Effect.gen(function* () {
+  const source = yield* LogRows.Service
+  yield* source.insert(rows)
+  const read = yield* Effect.forEach(narrows, (narrow) =>
+    Effect.all({
+      count: source.count(narrow),
+      pages: Effect.forEach(
+        ROW_ORDER.flatMap((by) => (['asc', 'desc'] as const).map((dir) => ({by, dir}))),
+        (order) => readAllPages(source, narrow, order),
+      ),
+      scanned: readAllScanned(source, narrow),
+      groups: Effect.forEach(groups, (request) => source.groupCounts(narrow, request)),
+      keys: source
+        .keyCounts(narrow)
+        .pipe(
+          Effect.map((counts) =>
+            counts.toSorted((left, right) => String(left.value).localeCompare(String(right.value))),
           ),
-        values: Effect.forEach(valueKeys, (key) =>
-          Effect.all([source.valueCounts(narrow, key, 50), source.valueCounts(narrow, key, 2)]),
         ),
-      }),
-    )
-    const found = yield* source.find(rows[3]?.id ?? '')
-    const missing = yield* source.find('no-such-row')
-    const deleted = yield* source.deleteBefore(new Date(base + 5000).toISOString())
-    const left = yield* source.count({pushed: []})
-    return {read, found, missing, deleted, left}
-  })
-}
+      values: Effect.forEach(valueKeys, (key) =>
+        Effect.all([source.valueCounts(narrow, key, 50), source.valueCounts(narrow, key, 2)]),
+      ),
+    }),
+  )
+  const found = yield* source.find(rows[3]?.id ?? '')
+  const missing = yield* source.find('no-such-row')
+  const deleted = yield* source.deleteBefore(new Date(base + 5000).toISOString())
+  const left = yield* source.count({pushed: []})
+  return {read, found, missing, deleted, left}
+})
