@@ -10,9 +10,11 @@ import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
 import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
-import type {ReactTree} from '@conciv/frontend-plugin-api/page'
-import {findQueryClient} from './query-adapter.js'
-import {failureMessage, findRouter} from './router-adapter.js'
+import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
+import {Effect, Stream, SubscriptionRef} from 'effect'
+import {clientFromFiber} from './query-adapter.js'
+import {failureMessage, routerFromFiber} from './router-adapter.js'
+import {follow, runInOwnerScope} from './solid-runtime.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
@@ -123,18 +125,20 @@ function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, 
   })
 }
 
-function findOnCommit<T>(tree: Accessor<ReactTree | null>, find: (tree: ReactTree) => T | null): Accessor<T | null> {
-  return createMemo(() => {
-    const current = tree()
-    if (current === null) return null
-    current.commits()
-    return find(current)
-  })
+function watchFiber<T>(tree: Accessor<ReactTree | null>, match: (fiber: ReactFiber) => T | null): Accessor<T | null> {
+  const found = Effect.runSync(SubscriptionRef.make<T | null>(null))
+  createKeyed(
+    tree,
+    (current) =>
+      runInOwnerScope(current.watch(match).pipe(Stream.runForEach((value) => SubscriptionRef.set(found, value)))),
+    {otherwise: () => Effect.runSync(SubscriptionRef.set(found, null))},
+  )
+  return follow(found)
 }
 
 export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>) {
-  const queryClient = findOnCommit(tree, findQueryClient)
-  const router = findOnCommit(tree, findRouter)
+  const queryClient = watchFiber(tree, clientFromFiber)
+  const router = watchFiber(tree, routerFromFiber)
   const answer = useQuery(() => ({
     ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
     enabled: router() !== null || queryClient() !== null,

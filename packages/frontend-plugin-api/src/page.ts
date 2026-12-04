@@ -1,5 +1,6 @@
 import type {RawFrame, SourceLoc} from '@conciv/protocol'
 import type {SnapdomPlugin} from '@zumer/snapdom'
+import type {Stream} from 'effect'
 import {Contract, Registry, type Json} from './core.js'
 import type {Grab, GrabFrame} from './grab.js'
 
@@ -74,12 +75,15 @@ export interface ReactTree {
    */
   rootFibers(): readonly ReactFiber[]
   /**
-   * How many times React has committed since the page plugin started. Reactive: a computation that reads it runs again
-   * on every commit, so one that looks for something a root renders later reads it next to `rootFibers()`.
+   * Follows the first fiber, in the rendered roots, that `match` gives a value for. Emits the current value and then
+   * only changes, for as long as it is consumed. While nothing matches it walks the roots again on each React commit;
+   * once something matches a commit only checks that the found fiber is still mounted and still gives the same value,
+   * and walks again when it does not or when a root mounts or unmounts. Without React's devtools hook it walks once.
    *
-   * @returns The commit count.
+   * @param match - Gives the value a fiber holds, or `null`.
+   * @returns The matched value, or `null` while nothing matches.
    */
-  commits(): number
+  watch<T>(match: (fiber: ReactFiber) => T | null): Stream.Stream<T | null>
   dehydrate(value: unknown, options?: DehydrateOptions): unknown
   describe(element: Element): ReactComponentInfo
   locate(element: Element): Promise<LocateResult | null>

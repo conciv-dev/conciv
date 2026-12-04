@@ -29,7 +29,7 @@ export function isTanstackRouter(candidate: unknown): candidate is AnyRouter {
   )
 }
 
-function routerFromFiber(fiber: ReactFiber): AnyRouter | null {
+export function routerFromFiber(fiber: ReactFiber): AnyRouter | null {
   const props: unknown = fiber.memoizedProps
   const candidate = Predicate.isObject(props) ? props.router : undefined
   return isTanstackRouter(candidate) ? candidate : null
@@ -58,7 +58,7 @@ export function findInFibers<T>(tree: ReactTree, pick: (fiber: ReactFiber) => T 
   return null
 }
 
-export function findRouter(tree: ReactTree): AnyRouter | null {
+function findRouter(tree: ReactTree): AnyRouter | null {
   return findInFibers(tree, routerFromFiber)
 }
 
