@@ -1,16 +1,13 @@
-export const DIALOG_EXIT_MS = 100
-
-export type DialogOpenEntry<F = unknown> = {
+type DialogOpenEntry<F = unknown> = {
   readonly status: 'open'
   readonly attempt: number
   readonly id: string
-  readonly exitMs: number
   readonly backdropDismiss: boolean
   readonly focus: F | undefined
   readonly replaced: readonly number[]
 }
 
-export type DialogClosingEntry<F = unknown> = {
+type DialogClosingEntry<F = unknown> = {
   readonly status: 'closing'
   readonly attempt: number
   readonly id: string
@@ -18,9 +15,9 @@ export type DialogClosingEntry<F = unknown> = {
   readonly replaced: readonly number[]
 }
 
-export type DialogEntry<F = unknown> = DialogOpenEntry<F> | DialogClosingEntry<F>
+type DialogEntry<F = unknown> = DialogOpenEntry<F> | DialogClosingEntry<F>
 
-export type DialogStackState<F = unknown> =
+type DialogStackState<F = unknown> =
   | {readonly status: 'active'; readonly issued: number; readonly entries: readonly DialogEntry<F>[]}
   | {readonly status: 'disposed'; readonly issued: number}
 
@@ -38,20 +35,17 @@ export type DialogStackEvent<F = unknown, R = unknown> =
   | {readonly type: 'backdrop.click'; readonly attempt: number}
   | {readonly type: 'layer.dismiss'; readonly attempt: number}
   | {readonly type: 'layer.backdrop-dismiss'; readonly attempt: number; readonly enabled: boolean}
-  | {readonly type: 'layer.exit-duration'; readonly attempt: number; readonly exitMs: number}
   | {readonly type: 'exit.completed'; readonly attempt: number}
   | {readonly type: 'disposed'}
 
 export type DialogStackEffect<F = unknown, R = unknown> =
   | {readonly type: 'mount'; readonly attempt: number; readonly id: string; readonly request: R}
   | {readonly type: 'discard'; readonly request: R; readonly notify: boolean}
-  | {readonly type: 'timer.start'; readonly attempt: number; readonly delayMs: number}
-  | {readonly type: 'timer.stop'; readonly attempt: number}
   | {readonly type: 'notify.close'; readonly attempt: number}
   | {readonly type: 'focus.return'; readonly attempt: number; readonly focus: F | undefined}
   | {readonly type: 'dispose'; readonly attempt: number; readonly notify: boolean}
 
-export type DialogStackTransition<F = unknown, R = unknown> = {
+type DialogStackTransition<F = unknown, R = unknown> = {
   readonly state: DialogStackState<F>
   readonly effects: readonly DialogStackEffect<F, R>[]
 }
@@ -90,12 +84,6 @@ export function transitionDialogStack<F, R>(
     return update(state, event.attempt, (entry) =>
       entry.backdropDismiss === event.enabled ? entry : {...entry, backdropDismiss: event.enabled},
     )
-  }
-
-  if (event.type === 'layer.exit-duration') {
-    const exitMs = Math.max(0, event.exitMs)
-
-    return update(state, event.attempt, (entry) => (entry.exitMs === exitMs ? entry : {...entry, exitMs}))
   }
 
   const target = closeTarget(state, event)
@@ -145,7 +133,6 @@ function open<F, R>(
     status: 'open',
     attempt,
     id: event.id,
-    exitMs: DIALOG_EXIT_MS,
     backdropDismiss: true,
     focus: replace && first ? first.focus : event.focus,
     replaced: replace
@@ -215,7 +202,6 @@ function beginClose<F, R>(
   return {
     state: {...state, entries: state.entries.map((entry) => (entry === target ? closing : entry))},
     effects: [
-      {type: 'timer.start', attempt: target.attempt, delayMs: target.exitMs},
       {type: 'notify.close', attempt: target.attempt},
       ...(top ? [{type: 'focus.return' as const, attempt: target.attempt, focus: target.focus}] : []),
     ],
@@ -223,12 +209,7 @@ function beginClose<F, R>(
 }
 
 function teardown<F, R>(entry: DialogEntry<F>, notify: boolean): DialogStackEffect<F, R>[] {
-  if (entry.status === 'open') return [{type: 'dispose', attempt: entry.attempt, notify}]
-
-  return [
-    {type: 'timer.stop', attempt: entry.attempt},
-    {type: 'dispose', attempt: entry.attempt, notify: false},
-  ]
+  return [{type: 'dispose', attempt: entry.attempt, notify: entry.status === 'open' && notify}]
 }
 
 function update<F, R>(
