@@ -10,6 +10,7 @@ import type {
   SessionListInput,
 } from '@conciv/backend-plugin-api'
 import type {EvlogError} from 'evlog'
+import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 import type * as SessionInbox from '@conciv/protocol/schema/session-inbox'
 import type {SessionId as ProtocolSessionId} from '@conciv/protocol/schema/session-id'
 import type * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -54,6 +55,9 @@ export interface Interface {
   readonly synthetic: (input: SyntheticInput) => Effect.Effect<SessionInbox.Synthetic, EvlogError>
   readonly wait: (id: SessionId) => Effect.Effect<void, EvlogError>
   readonly interrupt: (sessionId: SessionId, options?: {readonly resume?: boolean}) => Effect.Effect<boolean>
+  readonly runs: {
+    readonly list: (input: RunsListInput) => Effect.Effect<RunsListOutput, EvlogError>
+  }
 }
 
 export const Service = Context.Service<Interface>('@conciv/Session')

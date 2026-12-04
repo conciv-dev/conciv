@@ -78,6 +78,7 @@
     "@effect/sql-sqlite-node": "catalog:",
     "@ff-labs/fff-node": "catalog:",
     "@lydell/node-pty": "catalog:",
+    "@marcbachmann/cel-js": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/api-logs": "catalog:",
     "@opentelemetry/context-async-hooks": "catalog:",
@@ -118,6 +119,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@internal/engine-kit": "workspace:*",
+    "@internal/logs-query": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
@@ -132,6 +134,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 125
+    "testBudget": 127
   }
 }

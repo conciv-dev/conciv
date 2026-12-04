@@ -58,6 +58,16 @@ export interface InternalCollapsibleProps {
   readonly defaultOpen?: boolean
 }
 
+export interface InternalDrawerProps {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly title: string
+  readonly placement?: 'bottom' | 'top' | 'start' | 'end'
+  readonly snapPoints?: (number | string)[]
+  readonly contained?: boolean
+  readonly children: JSX.Element
+}
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -84,6 +94,7 @@ interface InternalUiMembers {
   MentionField(props: InternalMentionFieldProps): JSX.Element
   CopyButton(props: InternalCopyButtonProps): JSX.Element
   Collapsible(props: InternalCollapsibleProps): JSX.Element
+  Drawer(props: InternalDrawerProps): JSX.Element
 }
 
 type OpaqueUiShape = {

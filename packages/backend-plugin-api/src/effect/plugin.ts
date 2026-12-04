@@ -14,6 +14,7 @@ import type {PermissionDomain} from './permission.js'
 import type {RpcDomain} from './rpc.js'
 import type {SessionDomain} from './session.js'
 import type {JobDomain} from './job.js'
+import type {LogsDomain} from './logs.js'
 import type {SkillDomain} from './skill.js'
 import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
@@ -22,6 +23,7 @@ import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 
 export type {BundlerCode, BundlerDomain, BundlerEditor, BundlerHooks, SourceMap} from './bundler.js'
 export type {IntegrationMethodRegistration} from './integration.js'
+export type {LogsDomain} from './logs.js'
 
 export interface Context {
   readonly app: App
@@ -48,6 +50,7 @@ export interface Context {
   readonly rpc: RpcDomain
   readonly browserTabs: BrowserTabDomain
   readonly job: JobDomain
+  readonly logs: LogsDomain
   readonly session: SessionDomain
   readonly skill: SkillDomain
   readonly storage: StorageDomain

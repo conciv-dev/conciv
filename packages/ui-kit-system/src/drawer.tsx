@@ -1,0 +1,302 @@
+import {
+  createContext,
+  createMemo,
+  from,
+  mergeProps,
+  Show,
+  splitProps,
+  useContext,
+  type ComponentProps,
+  type JSX,
+} from 'solid-js'
+import {
+  Drawer as Ark,
+  type DrawerOpenChangeDetails,
+  type DrawerSnapPointChangeDetails,
+  type DrawerTriggerValueChangeDetails,
+  type UseDrawerProps,
+  type UseDrawerReturn,
+} from '@ark-ui/solid/drawer'
+import * as zagDrawer from '@zag-js/drawer'
+import {whenNode} from '@zag-js/dom-query'
+import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
+import X from 'lucide-solid/icons/x'
+import {Button} from './button.js'
+import {LayerPortal} from './layer-portal.js'
+
+const TOP_LAYER = 'z-[2147483647]'
+const PLACE = {page: 'fixed', contained: 'absolute'}
+const BACKDROP =
+  'inset-0 z-[2147483646] [&[hidden]]:hidden [background:var(--chat-backdrop)] data-[state=open]:anim-drawer-backdrop-in data-[state=closed]:anim-drawer-backdrop-out'
+const POSITIONER = `inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
+const CONTENT =
+  'relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=grabber]+*]:pt-0'
+const BOTTOM =
+  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-[96%] data-[swipe-direction=down]:border-t data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-[state=open]:anim-drawer-in-bottom data-[swipe-direction=down]:data-[state=closed]:anim-drawer-out-bottom'
+const TOP =
+  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-[96%] data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-[state=open]:anim-drawer-in-top data-[swipe-direction=up]:data-[state=closed]:anim-drawer-out-top'
+const LEFT =
+  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-[state=open]:anim-drawer-in-left data-[swipe-direction=left]:data-[state=closed]:anim-drawer-out-left'
+const RIGHT =
+  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-[state=open]:anim-drawer-in-right data-[swipe-direction=right]:data-[state=closed]:anim-drawer-out-right'
+const GRABBER = 'group shrink-0 flex justify-center py-5 cursor-grab active:cursor-grabbing touch-none select-none'
+const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
+const SWIPE_AREA =
+  'z-[2147483646] data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
+const INDENT_BACKGROUND = 'absolute inset-0 bg-black'
+const INDENT =
+  'relative z-0 bg-chat-panel origin-top will-change-transform transition-[transform,border-radius] ease-chat-drawer [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] motion-reduce:transition-none'
+const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
+const TITLE = 'text-chat-text-hi text-sm font-semibold m-0 flex-1 min-w-0'
+const DESCRIPTION = 'text-chat-text-2 text-chat-xs m-0'
+const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto overscroll-contain'
+const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
+
+type Placement = keyof typeof SWIPE_DIRECTION
+
+type RootProps = Omit<
+  ComponentProps<typeof Ark.Root>,
+  'onOpenChange' | 'onSnapPointChange' | 'onTriggerValueChange'
+> & {
+  onOpenChange?: (details: DrawerOpenChangeDetails, change: ChangeDetails) => void
+  onSnapPointChange?: (details: DrawerSnapPointChangeDetails, change: ChangeDetails) => void
+  onTriggerValueChange?: (details: DrawerTriggerValueChangeDetails) => void
+}
+
+type StackContextValue = {
+  readonly store: zagDrawer.DrawerStack
+  readonly api: () => zagDrawer.DrawerStackApi
+}
+
+const StackContext = createContext<StackContextValue>()
+
+const AGENT = {actions: ['setOpen', 'setSnapPoint', 'setTriggerValue']} as const
+
+type DrawerMachine = typeof zagDrawer.machine
+
+type DrawerEffect = NonNullable<NonNullable<DrawerMachine['implementations']>['effects']>[string]
+
+function afterContentMounts(effect: DrawerEffect | undefined): DrawerEffect {
+  return (params) =>
+    whenNode(
+      () => params.scope.getById(params.prop('ids')?.content ?? `drawer:${params.scope.id}:content`),
+      () => effect?.(params),
+      {defer: true, getRootNode: params.scope.getRootNode},
+    )
+}
+
+function measuredInOwnRootNode(machine: DrawerMachine): DrawerMachine {
+  const effects = machine.implementations?.effects
+  return {
+    ...machine,
+    implementations: {
+      ...machine.implementations,
+      effects: {
+        ...effects,
+        trackSizeMeasurements: afterContentMounts(effects?.trackSizeMeasurements),
+        trackNestedDrawerMetrics: afterContentMounts(effects?.trackNestedDrawerMetrics),
+      },
+    },
+  }
+}
+
+const drawer = {...zagDrawer, machine: measuredInOwnRootNode(zagDrawer.machine)}
+
+function useStacked<Props extends object>(props: Props) {
+  const stack = useContext(StackContext)
+  return mergeProps({stack: stack?.store}, props)
+}
+
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
+  const [machine, rest] = splitProps(props, drawer.props)
+  const service = useMachine({machine: drawer, props: useStacked(machine), agent: AGENT})
+  const api = createMemo(() => drawer.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
+}
+
+export function useDrawer(props: UseDrawerProps = {}): UseDrawerReturn {
+  const service = useMachine({machine: drawer, props: useStacked(props), agent: AGENT})
+  return createMemo(() => drawer.connect(service, service.normalize))
+}
+
+function Stack(props: {children?: JSX.Element}): JSX.Element {
+  const store = drawer.createStack()
+  const snapshot = from((set) => store.subscribe(() => set(store.getSnapshot())), store.getSnapshot())
+  const api = createMemo(() => drawer.connectStack(snapshot(), normalizeProps))
+  return <StackContext.Provider value={{store, api}}>{props.children}</StackContext.Provider>
+}
+
+function Indent(props: ComponentProps<'div'>): JSX.Element {
+  const stack = useContext(StackContext)
+  const [local, rest] = splitProps(props, ['class'])
+  const merged = mergePartProps(() => stack?.api().getIndentProps() ?? {}, rest)
+  return <div {...merged} class={`${INDENT}  ${local.class ?? ''}`} />
+}
+
+function IndentBackground(props: ComponentProps<'div'>): JSX.Element {
+  const stack = useContext(StackContext)
+  const [local, rest] = splitProps(props, ['class'])
+  const merged = mergePartProps(() => stack?.api().getIndentBackgroundProps() ?? {}, rest)
+  return <div {...merged} class={`${INDENT_BACKGROUND}  ${local.class ?? ''}`} />
+}
+
+function SwipeArea(props: ComponentProps<typeof Ark.SwipeArea> & {contained?: boolean}): JSX.Element {
+  const [local, rest] = splitProps(props, ['class', 'contained'])
+  return (
+    <Ark.SwipeArea
+      {...rest}
+      class={`${local.contained ? PLACE.contained : PLACE.page}  ${SWIPE_AREA}  ${local.class ?? ''}`}
+    />
+  )
+}
+
+function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: boolean}): JSX.Element {
+  const [local, rest] = splitProps(props, ['class', 'contained'])
+  return (
+    <Ark.Backdrop
+      {...rest}
+      class={`${local.contained ? PLACE.contained : PLACE.page}  ${BACKDROP}  ${local.class ?? ''}`}
+    />
+  )
+}
+
+function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
+  const [local, rest] = splitProps(props, ['class', 'contained'])
+  return (
+    <Ark.Positioner
+      {...rest}
+      class={`${local.contained ? PLACE.contained : PLACE.page}  ${POSITIONER}  ${local.class ?? ''}`}
+    />
+  )
+}
+
+function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.Content {...rest} class={`${CONTENT}  ${BOTTOM}  ${TOP}  ${LEFT}  ${RIGHT}  ${local.class ?? ''}`} />
+}
+
+function Grabber(props: ComponentProps<typeof Ark.Grabber>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.Grabber {...rest} class={`${GRABBER}  ${local.class ?? ''}`} />
+}
+
+function GrabberIndicator(props: ComponentProps<typeof Ark.GrabberIndicator>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.GrabberIndicator {...rest} class={`${GRABBER_INDICATOR}  ${local.class ?? ''}`} />
+}
+
+function Header(props: ComponentProps<'div'>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <div {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+}
+
+function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+}
+
+function Description(props: ComponentProps<typeof Ark.Description>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.Description {...rest} class={`${DESCRIPTION}  ${local.class ?? ''}`} />
+}
+
+function Body(props: ComponentProps<'div'>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <div {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+}
+
+function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asChild' | 'children'>): JSX.Element {
+  const [local, rest] = splitProps(props, ['aria-label', 'class'])
+  return (
+    <Ark.CloseTrigger
+      {...rest}
+      aria-label={local['aria-label'] ?? 'Close'}
+      asChild={(triggerProps) => (
+        <Button {...triggerProps()} variant="ghost" size="icon" class={`shrink-0 ${local.class ?? ''}`}>
+          <X size={16} aria-hidden="true" />
+        </Button>
+      )}
+    />
+  )
+}
+
+function Place(props: {contained: boolean; children: JSX.Element}): JSX.Element {
+  return (
+    <Show when={props.contained} fallback={<LayerPortal>{props.children}</LayerPortal>}>
+      {props.children}
+    </Show>
+  )
+}
+
+type DrawerName = {title: string; label?: never} | {label: string; title?: never}
+
+function ReadyMadeDrawer(
+  props: DrawerName & {
+    open: boolean
+    onOpenChange?: (open: boolean) => void
+    placement?: Placement
+    snapPoints?: zagDrawer.SnapPoint[]
+    modal?: boolean
+    contained?: boolean
+    children: JSX.Element
+  },
+): JSX.Element {
+  const placement = () => props.placement ?? 'bottom'
+  return (
+    <Root
+      open={props.open}
+      onOpenChange={(details) => props.onOpenChange?.(details.open)}
+      swipeDirection={SWIPE_DIRECTION[placement()]}
+      snapPoints={props.snapPoints}
+      modal={props.modal ?? true}
+      lazyMount
+      unmountOnExit
+    >
+      <Place contained={props.contained ?? false}>
+        <Backdrop contained={props.contained} />
+        <Positioner contained={props.contained}>
+          <Content aria-label={props.title === undefined ? props.label : undefined}>
+            <Show when={placement() === 'bottom'}>
+              <Grabber>
+                <GrabberIndicator />
+              </Grabber>
+            </Show>
+            <Header>
+              <Show when={props.title} fallback={<span class="flex-1" />}>
+                {(title) => <Title>{title()}</Title>}
+              </Show>
+              <CloseTrigger />
+            </Header>
+            <Body>{props.children}</Body>
+            <Show when={placement() === 'top'}>
+              <Grabber>
+                <GrabberIndicator />
+              </Grabber>
+            </Show>
+          </Content>
+        </Positioner>
+      </Place>
+    </Root>
+  )
+}
+
+export const Drawer = Object.assign(ReadyMadeDrawer, {
+  ...Ark,
+  Root,
+  Portal: LayerPortal,
+  Backdrop,
+  Positioner,
+  Content,
+  Grabber,
+  GrabberIndicator,
+  SwipeArea,
+  Stack,
+  Indent,
+  IndentBackground,
+  Header,
+  Title,
+  Description,
+  Body,
+  CloseTrigger,
+})

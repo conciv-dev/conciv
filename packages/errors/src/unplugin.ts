@@ -2,6 +2,7 @@ import {defineErrorCatalog} from 'evlog'
 
 export const unpluginErrors = /* @__PURE__ */ defineErrorCatalog('unplugin', {
   ENGINE_START_FAILED: {message: 'conciv: the engine failed to start'},
+  ENGINE_STOP_FAILED: {message: 'conciv: the engine failed to stop'},
   WIDGET_CLIENT_NOT_REWRITTEN: {
     message: ({port}: {port: number}) => `conciv: could not rewrite the widget client for port ${String(port)}`,
     why: 'The conciv state folder in the project could not be written.',

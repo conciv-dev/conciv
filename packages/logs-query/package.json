@@ -1,0 +1,46 @@
+{
+  "name": "@internal/logs-query",
+  "version": "0.0.25",
+  "private": true,
+  "description": "The one logs query flow the engine and the fake engine share, as Effect over the LogRows service: the fields, the where check, the pushdown, the scan cap, paging, groups, attributes and the client event row.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/logs-query"
+  },
+  "type": "module",
+  "exports": {
+    "./where": "./src/where.ts",
+    "./rows": "./src/rows.ts",
+    "./client-event": "./src/client-event.ts",
+    "./log-rows": "./src/log-rows.ts",
+    "./logs": "./src/logs.ts",
+    "./memory-rows": "./src/memory-rows.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conciv/errors": "workspace:*",
+    "@conciv/protocol": "workspace:^",
+    "@marcbachmann/cel-js": "catalog:",
+    "effect": "catalog:",
+    "es-toolkit": "catalog:",
+    "evlog": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
+  }
+}

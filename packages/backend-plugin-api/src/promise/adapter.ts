@@ -383,6 +383,12 @@ export function fromPromise(plugin: Plugin.Plugin) {
             list: adaptMethod(PluginListSchemas, host.plugin.list),
           },
           rpc: yield* rpcFromEffect(host.rpc, streams),
+          logs: {
+            query: (input) => run(host.logs.query(input)),
+            attributes: (input) => run(host.logs.attributes(input)),
+            tail: streams(host.logs.tail),
+            level: streams(host.logs.level),
+          },
           skill: {
             list: adaptMethod(SkillListSchemas, host.skill.list),
             transform: transform(host.skill),
@@ -481,6 +487,9 @@ export function fromPromise(plugin: Plugin.Plugin) {
             interrupt: adaptMethod(SessionInterruptSchemas, host.session.interrupt),
             update: adaptMethod(SessionUpdateSchemas, host.session.update),
             wait: adaptMethod(SessionIdSchemas, host.session.wait),
+            runs: {
+              list: (input) => run(host.session.runs.list(input)),
+            },
             instructions: {
               entry: {
                 list: adaptMethod(SessionIdSchemas, host.session.instructions.entry.list),

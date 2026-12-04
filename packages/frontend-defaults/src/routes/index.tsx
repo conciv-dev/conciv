@@ -1,15 +1,7 @@
-import {Navigate, createFileRoute} from '@tanstack/solid-router'
-import {Show} from 'solid-js'
-import {useConnected} from '../app/context.js'
+import {createFileRoute, redirect} from '@tanstack/solid-router'
 
-export const Route = createFileRoute('/')({component: Closed})
-
-function Closed() {
-  const search = Route.useSearch()
-  const connected = useConnected()
-  return (
-    <Show when={search().open === true && connected()}>
-      <Navigate to="/panel/latest" search={{open: true}} replace />
-    </Show>
-  )
-}
+export const Route = createFileRoute('/')({
+  beforeLoad: ({search}) => {
+    if (search.open === true) throw redirect({to: '/panel/latest', search: true, replace: true})
+  },
+})

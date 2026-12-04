@@ -58,6 +58,7 @@ import {
   useHostTheme,
   useLiveSessions,
   useLocalPersistence,
+  usePreferences,
   useRpc,
 } from '../../app/context'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -154,6 +155,7 @@ export function createHostApis() {
   const attention = useAttention()
   const announce = useAnnounce()
   const theme = useHostTheme()
+  const preferences = usePreferences()
   const systemDark = createMediaQuery('(prefers-color-scheme: dark)')
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
   const attached = createMemo(() => selectAttached(attachState()))
@@ -352,6 +354,7 @@ export function createHostApis() {
       channel: import.meta.env.DEV ? 'dev' : 'prod',
       platform: 'web',
       packaged: false,
+      inspectable: () => preferences.stored().inspectable,
     }),
     appearance: () => ({
       font: () => 'var(--chat-mono)',
@@ -548,7 +551,7 @@ export function createPluginAttachment(apis: HostApis) {
   })
 
   const browserTab = Object.freeze({
-    id: BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
+    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
     connectionId: crypto.randomUUID(),
   })
   const notices = useNotices()
@@ -700,11 +703,16 @@ export function createPluginAttachment(apis: HostApis) {
       if (sessionId === undefined) return
       const requested = page ?? 'general'
       const tab = HostSettingsTab.safeParse(requested)
+      const replace =
+        router.matchRoute({to: '/panel/$sessionId/settings', params: {sessionId}}, {fuzzy: true}) !== false
+      const state = replace ? true : undefined
       const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}})
+        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, replace, state})
         : router.navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId, page: panelKey(plugin, requested)},
+            replace,
+            state,
           })
 
       void navigated.catch((cause: unknown) =>
@@ -730,7 +738,7 @@ export function createPluginAttachment(apis: HostApis) {
     const location = router.state.location
     const views = router
       .matchRoutes(location.pathname, location.search)
-      .flatMap((match) => (match.routeId === '/panel/$sessionId/$view' ? [match.params.view] : []))
+      .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
 
     if (!views.some(isPluginView)) return
     void router

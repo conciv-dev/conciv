@@ -27,6 +27,7 @@ export const motion = {
   'anim-collapse-closed':
     'animate-chat-collapse-close animate-duration-[200ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
 
+  'anim-shake': 'animate-chat-shake animate-duration-chat-slow animate-ease-chat motion-reduce:animate-none',
   'anim-mark': 'animate-chat-mark-in animate-duration-chat-normal animate-ease-chat motion-reduce:animate-none',
   'anim-pop': 'animate-chat-fade-in-up animate-duration-[200ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-presence-in':
@@ -37,6 +38,26 @@ export const motion = {
     'animate-chat-slide-in-right animate-duration-[200ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-tab-left':
     'animate-chat-slide-in-left animate-duration-[200ms] animate-ease-chat-expo motion-reduce:animate-none',
+  'anim-drawer-in-bottom':
+    'animate-chat-drawer-in-bottom animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
+  'anim-drawer-out-bottom':
+    'animate-chat-drawer-out-bottom animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-drawer-in-top':
+    'animate-chat-drawer-in-top animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
+  'anim-drawer-out-top':
+    'animate-chat-drawer-out-top animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-drawer-in-left':
+    'animate-chat-drawer-in-left animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
+  'anim-drawer-out-left':
+    'animate-chat-drawer-out-left animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-drawer-in-right':
+    'animate-chat-drawer-in-right animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
+  'anim-drawer-out-right':
+    'animate-chat-drawer-out-right animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-drawer-backdrop-in':
+    'animate-fade-in animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
+  'anim-drawer-backdrop-out':
+    'animate-fade-out animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
   'anim-pulse': 'animate-pulse animate-duration-[1.4s] motion-reduce:animate-none',
   'anim-skel': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
   'anim-tool-spin': 'animate-spin animate-duration-[0.7s] motion-reduce:animate-none',
@@ -61,6 +82,7 @@ export const motion = {
   'trans-btn':
     '[transition:transform_100ms_var(--chat-ease),background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)]',
   'trans-lift': '[transition:transform_140ms_var(--chat-ease),box-shadow_140ms_var(--chat-ease)]',
+  'trans-drawer': 'transition-transform duration-[500ms] ease-chat-drawer motion-reduce:transition-none',
   'trans-tf150': '[transition:transform_150ms_var(--chat-ease)]',
   'trans-tf160': '[transition:transform_160ms_var(--chat-ease)]',
   'trans-tf-op':

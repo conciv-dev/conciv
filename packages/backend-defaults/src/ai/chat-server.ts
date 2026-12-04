@@ -7,6 +7,7 @@ import {
   isToolResultOutcome,
   requestRunCancel,
   RUN_CANCEL_REASON,
+  sandboxStatusActivity,
   StreamProcessor,
   uiMessageToModelMessages,
   untilFinishReason,
@@ -90,6 +91,17 @@ function compactionStamp(messages: MessageStore) {
         ),
       )
     },
+  })
+}
+
+function withoutSandboxStatus() {
+  return defineChatMiddleware({
+    name: 'conciv-without-sandbox-status',
+    onChunk: (_ctx, chunk) =>
+      (chunk.type === EventType.ACTIVITY_SNAPSHOT || chunk.type === EventType.ACTIVITY_DELTA) &&
+      chunk.activityType === sandboxStatusActivity.activityType
+        ? null
+        : undefined,
   })
 }
 
@@ -921,6 +933,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       abortController: controller,
       debug,
       middleware: [
+        withoutSandboxStatus(),
         defineChatMiddleware({
           name: 'conciv-steer',
           setup: () => endOlderRuns(turn, entry),

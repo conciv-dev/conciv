@@ -14,6 +14,7 @@ export const PreferencesSchema = z.object({
   launcher: LauncherChoiceSchema.default('mascot').catch('mascot'),
   openOnLoad: z.boolean().default(false).catch(false),
   closeOnOutsideClick: z.boolean().default(false).catch(false),
+  inspectable: z.boolean().default(false).catch(false),
   commandShortcuts: z.partialRecord(ShortcutCommandSchema, z.array(z.string())).default({}).catch({}),
 })
 

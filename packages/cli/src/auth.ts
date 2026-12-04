@@ -54,29 +54,29 @@ export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {
   return {report: 'json', data: {revoked, trusted: await readTrustedBrowsers(engine.stateDir)}}
 }
 
-const RevokeModelSchema = z.object({id: z.string().optional(), all: z.boolean()})
-
-const revokeCommand = command(
-  name('revoke'),
-  description('Stop trusting a browser that logged in to the conciv engine.'),
-  argument(name('id'), description('the browser id to revoke; omit it to list them'), schema(z.string().optional())),
-  toggle(name('all'), description('revoke every trusted browser')),
-  envelopeFlag,
-  handler((model) => runRevoke({...RevokeModelSchema.parse(model), cwd: process.cwd()})),
+const revokeCommand = handler(
+  command(
+    name('revoke'),
+    description('Stop trusting a browser that logged in to the conciv engine.'),
+    argument(name('id'), description('the browser id to revoke; omit it to list them'), schema(z.string().optional())),
+    toggle(name('all'), description('revoke every trusted browser')),
+    envelopeFlag,
+  ),
+  (model) => runRevoke({...model, cwd: process.cwd()}),
 )
 
-const LinkModelSchema = z.object({url: PageUrlSchema})
-
-const linkCommand = command(
-  name('link'),
-  description('Print a one-time login link for a page served with the conciv dev server.'),
-  argument(
-    name('url'),
-    description('the page URL to log in, for example http://localhost:3001/'),
-    schema(PageUrlSchema),
+const linkCommand = handler(
+  command(
+    name('link'),
+    description('Print a one-time login link for a page served with the conciv dev server.'),
+    argument(
+      name('url'),
+      description('the page URL to log in, for example http://localhost:3001/'),
+      schema(PageUrlSchema),
+    ),
+    envelopeFlag,
   ),
-  envelopeFlag,
-  handler((model) => runLink({...LinkModelSchema.parse(model), cwd: process.cwd()})),
+  (model) => runLink({...model, cwd: process.cwd()}),
 )
 
 export const authRoute = route(

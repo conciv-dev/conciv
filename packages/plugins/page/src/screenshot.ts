@@ -28,6 +28,7 @@ export async function screenshot(
   input: {exclude?: string[]},
   {snapdom}: typeof import('@zumer/snapdom'),
   page: Page,
+  inspectable: boolean,
 ): Promise<PageScreenshot> {
   const requested = input.exclude ?? []
   const warnings = requested
@@ -37,7 +38,10 @@ export async function screenshot(
   const capture = await snapdom(shown, {
     clip: 'viewport',
     dpr: 1,
-    exclude: [CONCIV_UI_SELECTOR, ...requested.filter((selector) => readable(page, selector))],
+    exclude: [
+      ...(inspectable ? [] : [CONCIV_UI_SELECTOR]),
+      ...requested.filter((selector) => readable(page, selector)),
+    ],
     excludeMode: 'remove',
     embedFonts: true,
     plugins: capturePlugins,

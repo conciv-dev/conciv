@@ -19,7 +19,7 @@ import * as Tab from '../tab.js'
 import * as Job from '../job.js'
 import * as Credential from '../credential.js'
 import * as Integration from '../integration.js'
-import type {IntegrationMethodRegistration} from '@conciv/backend-plugin-api/effect/plugin'
+import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import * as InstructionEntry from '../session/instruction-entry.js'
 import * as Rpc from '../rpc.js'
 import {causeFrom, engineErrors, permissionErrors, pluginHostErrors, toolErrors} from '@conciv/errors'
@@ -62,6 +62,7 @@ export const ServersSource = Context.Service<Servers>('@conciv/ServersSource')
 export const BundlerSource = Context.Service<Bundler.BundlerBridge | undefined>('@conciv/BundlerSource')
 export const EditorSource =
   Context.Service<(file: string, line?: number, column?: number) => void>('@conciv/EditorSource')
+export const LogsSource = Context.Service<LogsDomain>('@conciv/LogsSource')
 
 export const readBundler = <A>(
   bundler: Bundler.BundlerBridge | undefined,
@@ -99,6 +100,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
   const integration = yield* Integration.Service
   const servers = yield* ServersSource
   const bundler = yield* BundlerSource
+  const logs = yield* LogsSource
   const global = yield* Global.Service
   const fs = yield* FSUtil.Service
   const storageDirectory = path.join(global.state, 'plugin-storage', encodePluginId(pluginId))
@@ -293,6 +295,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         }),
     },
     storage: storage(kv, pluginId, storageDirectory),
+    logs,
     tool: {
       transform: (callback) =>
         tools.transform((editor) => {
@@ -366,6 +369,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       interrupt: (input) =>
         sessions.interrupt(input.sessionId, {resume: input.resume}).pipe(Effect.map((interrupted) => ({interrupted}))),
       wait: (input) => sessions.wait(input.sessionId),
+      runs: sessions.runs,
       instructions: {
         entry: {
           list: Effect.fn(function* (input) {

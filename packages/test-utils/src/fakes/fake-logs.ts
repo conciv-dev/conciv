@@ -1,140 +1,67 @@
-import type {LogLevel} from '@conciv/types/config-types'
+import {Effect, Layer, ManagedRuntime} from 'effect'
+import {
+  contractError,
+  engineContractErrors,
+  type LogLevels,
+  type LogsAttributes,
+  type LogsQuery,
+  type LogsTailInput,
+  type LogsWriteInput,
+  type SetLogLevelInput,
+} from '@conciv/protocol'
+import {keptAtLevel} from '@internal/logs-query/client-event'
+import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
+import * as LogRows from '@internal/logs-query/log-rows'
+import * as Logs from '@internal/logs-query/logs'
+import {memoryLayer} from '@internal/logs-query/memory-rows'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
-type EventLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
-
-type Levels = {engine: LogLevel; widget: LogLevel; dropped: number}
-
-type ClientEvent = {
-  readonly level: EventLevel
-  readonly timestamp: string
-  readonly service: string
-  readonly fields: Readonly<Record<string, unknown>>
-}
-
-type LogEvent = {
-  id: string
-  timestamp: string
-  level: string
-  service: string
-  environment: string
-  message: string | null
-  method: string | null
-  path: string | null
-  status: number | null
-  durationMs: number | null
-  requestId: string | null
-  source: string | null
-  sessionId: string | null
-  error: string | null
-  data: string | null
-  createdAt: string
-}
-
-type Query = {
-  since?: string | undefined
-  until?: string | undefined
-  level?: readonly EventLevel[] | undefined
-  source?: 'engine' | 'client' | undefined
-  text?: string | undefined
-  sessionId?: string | undefined
-  limit: number
-}
-
-function textField(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function storedRow(event: ClientEvent): LogEvent {
-  const {message, sessionId, error, ...data} = event.fields
-  return {
-    id: crypto.randomUUID(),
-    timestamp: event.timestamp,
-    level: event.level,
-    service: event.service,
-    environment: 'local',
-    message: textField(message),
-    method: null,
-    path: null,
-    status: null,
-    durationMs: null,
-    requestId: null,
-    source: 'client',
-    sessionId: textField(sessionId),
-    error: error === undefined ? null : JSON.stringify(error),
-    data: Object.keys(data).length > 0 ? JSON.stringify(data) : null,
-    createdAt: new Date().toISOString(),
-  }
-}
-
-function inRange(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return (
-    (query.since === undefined || row.timestamp >= query.since) &&
-    (query.until === undefined || row.timestamp <= query.until)
-  )
-}
-
-function ofLevel(row: LogEvent, levels: Query['level']): boolean {
-  return levels === undefined || levels.length === 0 || levels.some((level) => level === row.level)
-}
-
-function ofOrigin(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return (
-    (query.source === undefined || row.source === query.source) &&
-    (query.sessionId === undefined || row.sessionId === query.sessionId)
-  )
-}
-
-function hasText(row: LogEvent, text: string | undefined): boolean {
-  return text === undefined || [row.message, row.data].some((field) => field?.includes(text) === true)
-}
-
-function matches(row: LogEvent, query: Omit<Query, 'limit'>): boolean {
-  return inRange(row, query) && ofLevel(row, query.level) && ofOrigin(row, query) && hasText(row, query.text)
-}
-
-const SEVERITY: readonly EventLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
-
-function kept(level: LogLevel, event: ClientEvent): boolean {
-  return level !== 'off' && SEVERITY.indexOf(event.level) >= SEVERITY.indexOf(level)
-}
+const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 
 export function createLogs() {
-  const levels: Levels = {engine: 'error', widget: 'error', dropped: 0}
-  const changes = channel<Levels>()
-  const inserted = channel<LogEvent>()
-  const rows: LogEvent[] = []
+  const levels: LogLevels = {engine: 'error', widget: 'error', dropped: 0}
+  const changes = channel<LogLevels>()
+  const inserted = channel<StoredLogEvent>()
+  const rows = Layer.effect(
+    LogRows.Service,
+    LogRows.Service.useSync((memory) =>
+      LogRows.Service.of({
+        ...memory,
+        insert: (stored) =>
+          memory.insert(stored).pipe(Effect.andThen(Effect.sync(() => stored.forEach((row) => inserted.push(row))))),
+      }),
+    ),
+  ).pipe(Layer.provide(memoryLayer))
+  const runtime = ManagedRuntime.make(rows)
+  const run = <A>(flow: Effect.Effect<A, Parameters<typeof contractError>[0], LogRows.Interface>) =>
+    runtime.runPromise(flow.pipe(Effect.mapError((failure) => contractError(failure, LOGS_ERRORS))))
   return {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)
       yield {...levels}
       yield* later
     },
-    setLevel: (input: {level: LogLevel; scope: 'engine' | 'widget' | 'all'}) => {
+    setLevel: (input: SetLogLevelInput) => {
       if (input.scope !== 'widget') levels.engine = input.level
       if (input.scope !== 'engine') levels.widget = input.level
       changes.push({...levels})
       return {...levels}
     },
-    write: (input: {events: readonly ClientEvent[]}) => {
-      const stored = input.events.filter((event) => kept(levels.widget, event)).map(storedRow)
-      rows.push(...stored)
-      stored.forEach((row) => inserted.push(row))
+    write: async (input: LogsWriteInput) => {
+      await run(
+        Logs.write(
+          input.events.filter((event) => keptAtLevel(levels.widget, event)),
+          Date.now(),
+          'local',
+        ),
+      )
       return {ok: true as const}
     },
-    query: (input: Query) => ({
-      level: levels.engine,
-      events:
-        levels.engine === 'off' && levels.widget === 'off'
-          ? []
-          : rows
-              .filter((row) => matches(row, input))
-              .toSorted((left, right) => right.timestamp.localeCompare(left.timestamp))
-              .slice(0, input.limit),
-    }),
-    tail: async function* (input: Omit<Query, 'limit' | 'since' | 'until' | 'text' | 'sessionId'>, call: Call) {
-      for await (const row of inserted.read(call.signal)) if (matches(row, input)) yield row
+    query: async (input: LogsQuery) => ({level: levels.engine, ...(await run(Logs.query(input)))}),
+    attributes: (input: LogsAttributes) => run(Logs.attributes(input)),
+    tail: async function* (input: LogsTailInput, call: Call) {
+      for await (const row of inserted.read(call.signal)) if (Logs.tailMatches(row, input)) yield toLogEvent(row)
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }

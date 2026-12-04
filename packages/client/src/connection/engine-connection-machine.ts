@@ -73,6 +73,7 @@ export type ConnectionEffect =
 export type ConnectionTransition = {readonly state: ConnectionState; readonly effects: readonly ConnectionEffect[]}
 
 export const REVOKED_SOCKET_CLOSE_CODE = 1008
+const GOING_AWAY_SOCKET_CLOSE_CODE = 1001
 
 export function reconnectDelay(retries: number, timings: EngineConnectionTimings): number {
   if (retries <= 0) return 0
@@ -182,9 +183,10 @@ function close(state: ConnectionState, code: number): ConnectionTransition {
     return {state: revoked.state, effects: [...revoked.effects, {type: 'close-peer'}]}
   }
   const next = connect(state)
+  const retry = code === GOING_AWAY_SOCKET_CLOSE_CODE ? [] : next.effects
   return {
     state: next.state,
-    effects: [...next.effects, {type: 'publish', signal: {type: 'reachable', reachable: false}}, {type: 'close-peer'}],
+    effects: [...retry, {type: 'publish', signal: {type: 'reachable', reachable: false}}, {type: 'close-peer'}],
   }
 }
 

@@ -86,6 +86,7 @@
     "@conciv/types": "workspace:^",
     "@orpc/server": "catalog:",
     "@tanstack/devtools-bundler-core": "catalog:",
+    "effect": "catalog:",
     "evlog": "catalog:",
     "get-port": "catalog:",
     "launch-editor": "^2.14.2",

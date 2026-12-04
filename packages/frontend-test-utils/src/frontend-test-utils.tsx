@@ -246,7 +246,14 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
       openExternal: () => undefined,
     }),
     desktop: () => undefined,
-    app: () => ({name: 'conciv', version: '0.0.0', channel: 'dev', platform: 'web', packaged: false}),
+    app: () => ({
+      name: 'conciv',
+      version: '0.0.0',
+      channel: 'dev',
+      platform: 'web',
+      packaged: false,
+      inspectable: () => false,
+    }),
     appearance: () => ({font: () => 'monospace', mode: () => 'light'}),
     overlay: (_plugin, _owner, _context, register) => () => {
       const element = document.createElement('div')

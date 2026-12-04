@@ -77,7 +77,7 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs", async ({
+  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
     createEngine,
     expect,
   }) => {
@@ -128,7 +128,9 @@ describe.concurrent('outside agents', () => {
       expect.objectContaining({
         source: 'engine',
         message: 'rpc logs.cleanup',
-        data: expect.stringContaining('[logs] cleanup deleted the logs older than the retention'),
+        data: expect.objectContaining({
+          requestLogs: [expect.objectContaining({message: '[logs] cleanup deleted the logs older than the retention'})],
+        }),
       }),
     )
     expect(await outside.logs.setLevel({level: 'off', scope: 'all'})).toEqual({
@@ -136,7 +138,9 @@ describe.concurrent('outside agents', () => {
       widget: 'off',
       dropped: 0,
     })
-    expect(await outside.logs.query({text: 'cleanup deleted'})).toEqual({level: 'off', events: []})
+    const offWithHistory = await outside.logs.query({text: 'cleanup deleted'})
+    expect(offWithHistory.level).toBe('off')
+    expect(offWithHistory.events).toContainEqual(expect.objectContaining({message: 'rpc logs.cleanup'}))
     await levels.return()
   })
 
@@ -197,7 +201,7 @@ describe.concurrent('outside agents', () => {
 })
 
 describe.concurrent('harness listing', () => {
-  test('the harness menu lists every harness of the engine with its models, the default first', async ({
+  test('the harness menu answers the engine’s harnesses, ending with the complete snapshot, the default first', async ({
     createEngine,
     connect,
     expect,
@@ -212,7 +216,10 @@ describe.concurrent('harness listing', () => {
       },
     )
 
-    await expect(connect(engine).meta.harnesses()).resolves.toMatchObject({
+    const snapshots: unknown[] = []
+    for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
+
+    expect(snapshots.at(-1)).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
         {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
@@ -239,7 +246,9 @@ describe('a harness whose CLI fails its model list', () => {
       modelsFailed: true,
       harness: {id: 'claude', persistentPty: true},
     })
-    await expect(rpc.meta.harnesses()).resolves.toMatchObject({
+    const snapshots: unknown[] = []
+    for await (const snapshot of await rpc.meta.harnesses()) snapshots.push(snapshot)
+    expect(snapshots.at(-1)).toMatchObject({
       harnesses: [{id: 'claude', models: [], modelsFailed: true}],
     })
   })

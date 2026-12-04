@@ -47,6 +47,7 @@ import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
 import {
+  OutsideCallMetadataSchema,
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
@@ -54,7 +55,7 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useAppData, useConnected, useLiveSessions, useRpc, useArrivedFromConnect} from '../app/context.js'
+import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
@@ -178,7 +179,8 @@ function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.E
   )
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 pt-3 pb-2 [background:var(--chat-bg)]'
+const OVERLAY =
+  'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset pt-3 pb-2 [background:var(--chat-bg)]'
 const DEFERRED = 'anim-msg animate-delay-[200ms] animate-fill-mode-backwards'
 const FAILED = 'flex items-center gap-2 text-chat-danger text-[0.75rem]'
 
@@ -342,12 +344,13 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-5 ps-5 gap-x-2 [background:var(--chat-queue-bg)] [box-shadow:inset_0_1px_0_var(--chat-line-soft)] [color:var(--chat-text-3)] [font-family:var(--chat-mono)] text-chat-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 [background:var(--chat-queue-bg)] [box-shadow:inset_0_1px_0_var(--chat-line-soft)] [color:var(--chat-text-3)] [font-family:var(--chat-mono)] text-chat-xs leading-snug'
 const STATUS_TEXTS =
   'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden [&>*+*]:before:content-["·"] [&>*+*]:before:px-1 [&>*+*]:before:[color:var(--chat-separator)]'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
-const HEADER_SLOT = 'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-5 pe-5 py-2 empty:hidden'
+const HEADER_SLOT =
+  'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
 const HARNESS_LABEL =
@@ -465,7 +468,6 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 }
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const rpc = useRpc()
   const appData = useAppData()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
@@ -499,7 +501,6 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const draftStorage = makeDraftStorage(appData, liveSessions.keepDraft, sessionId)
 
   const messaging = usePaneMessaging({
-    rpc,
     sessionId,
     chat,
     appData,
@@ -579,6 +580,11 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         </div>
       )
     }
+    const actingAgent = createMemo(() =>
+      thread.isRunning
+        ? (OutsideCallMetadataSchema.safeParse(activeToolCall(lastTurn())?.metadata).data?.conciv.client ?? undefined)
+        : undefined,
+    )
     const composerPlaceholder = () => (thread.isEmpty ? 'Ask a question…' : 'Add an instruction…')
     const lastMessage = () => lastTurn()?.messages.at(-1)
     const lastMessageId = createMemo(() => lastMessage()?.id)
@@ -674,7 +680,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                             onRetry={
                               messaging.retryable() && messaging.resendAllowed() ? () => void chat.reload() : undefined
                             }
-                            onCompact={() => messaging.compact.mutate()}
+                            onCompact={() => messaging.compact.mutate({sessionId})}
                           />
                         </Show>
                       )}
@@ -689,7 +695,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                   </div>
                   <div class={PILL_GROUP}>
                     <Suspense>
-                      <ConnectedAgents onDisconnected={() => inputHandle()?.focus()} />
+                      <ConnectedAgents acting={actingAgent()} onDisconnected={() => inputHandle()?.focus()} />
                     </Suspense>
                     <SessionComposerPills pane={pluginSession} />
                   </div>
@@ -735,7 +741,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     <Suspense fallback={<ComposerActionsPending />}>
                       <ComposerActions
                         compacting={compacting()}
-                        onCompact={() => messaging.compact.mutate()}
+                        onCompact={() => messaging.compact.mutate({sessionId})}
                         onNewSession={() => pane.newSession()}
                         onGrabbed={() => inputHandle()?.focus()}
                       />

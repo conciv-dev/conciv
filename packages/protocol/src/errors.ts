@@ -20,6 +20,15 @@ const PluginRpcInternalDataSchema = PluginRpcDataSchema.extend({type: z.enum(['r
 
 const PluginInternalSchema = z.object({plugin: PluginRpcPayloadSchema})
 
+export const WherePositionSchema = z.object({
+  position: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+})
+
+const LogsWhereDataSchema = ErrorDetailSchema.extend(WherePositionSchema.shape)
+
+const WhereInternalSchema = z.object({where: WherePositionSchema})
+
 export function failureText(failure: unknown): string {
   return failure instanceof Error ? `${failure.name}: ${failure.message}` : String(failure)
 }
@@ -48,6 +57,7 @@ const declaredEngineErrors = {
   ...declareErrors(engineErrorEntries),
   PLUGIN_RPC: {message: engineErrorEntries.PLUGIN_RPC.message, data: PluginRpcDataSchema},
   PLUGIN_RPC_INTERNAL: {message: engineErrorEntries.PLUGIN_RPC_INTERNAL.message, data: PluginRpcInternalDataSchema},
+  LOGS_WHERE: {data: LogsWhereDataSchema},
 }
 
 export function engineContractErrors<const Code extends EngineErrorCode>(
@@ -76,7 +86,9 @@ function wireData(error: EvlogError): ErrorDetail & Partial<PluginRpcPayload> {
     ...(error.fix === undefined ? {} : {fix: error.fix}),
   }
   const plugin = PluginInternalSchema.safeParse(error.internal)
-  return plugin.success ? {...plugin.data.plugin, ...detail} : detail
+  if (plugin.success) return {...plugin.data.plugin, ...detail}
+  const where = WhereInternalSchema.safeParse(error.internal)
+  return where.success ? {...where.data.where, ...detail} : detail
 }
 
 export function isCatalogError(prefix: string, failure: unknown): failure is EvlogError {

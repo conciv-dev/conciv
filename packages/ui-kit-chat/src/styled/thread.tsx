@@ -64,6 +64,8 @@ import {
   ANSWER_CONTENT_SETTLED_CLASS,
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
+  GROUP_ROW_CLASS,
+  OUTSIDE_GROUP_ROW_CLASS,
   PROMPT_GUTTER_CLASS,
   PROMPT_BODY_CLASS,
   PROMPT_NOTES_ROW_CLASS,
@@ -399,19 +401,26 @@ function AssistantTurn(props: {
       <Match when={asGroupNode(nodeProps.node)}>
         {(group) => (
           <Show when={entryFor(group().key)} fallback={<NodeListView nodes={group().children} />}>
-            {(entry) => (
-              <Dynamic
-                component={entry().render}
-                node={group()}
-                parts={parts}
-                resultFor={turnParts.resultFor}
-                sessionID={config.sessionID()}
-                streaming={nodeLive(group())}
-                folded={folded()}
-              >
-                <NodeListView nodes={group().children} />
-              </Dynamic>
-            )}
+            {(entry) => {
+              const rendered = (): JSX.Element => (
+                <Dynamic
+                  component={entry().render}
+                  node={group()}
+                  parts={parts}
+                  resultFor={turnParts.resultFor}
+                  sessionID={config.sessionID()}
+                  streaming={nodeLive(group())}
+                  folded={folded()}
+                >
+                  <NodeListView nodes={group().children} />
+                </Dynamic>
+              )
+              return (
+                <Show when={group().key !== CHAIN_GROUP_KEY} fallback={rendered()}>
+                  <div class={outside() ? OUTSIDE_GROUP_ROW_CLASS : GROUP_ROW_CLASS}>{rendered()}</div>
+                </Show>
+              )
+            }}
           </Show>
         )}
       </Match>
@@ -642,7 +651,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="px-5 pb-4 pt-3 flex flex-1 flex-col gap-1.5 min-h-0 relative overflow-y-auto [&>[data-thread-list]]:gap-0"
+        class="px-chat-inset pb-4 pt-3 flex flex-1 flex-col gap-1.5 min-h-0 relative overflow-y-auto [&>[data-thread-list]]:gap-0"
         role="log"
         tabindex="-1"
         aria-live="off"

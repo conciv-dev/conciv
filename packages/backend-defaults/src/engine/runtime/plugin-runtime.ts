@@ -76,7 +76,10 @@ import * as TabProjector from '../../core/tab/projector.js'
 import * as Job from '../../core/job/job.js'
 import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
-import {provideSessions} from './plugin-sessions.js'
+import {parseInput, provideSessions} from './plugin-sessions.js'
+import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
+import * as LogLevel from '../../util/observability/log-level.js'
+import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
 import type {HarnessModel} from '@conciv/types/harness-types'
@@ -120,8 +123,27 @@ export function provideEditorSource(openInEditor: (file: string, line?: number, 
   return Layer.succeed(PluginHost.EditorSource, openInEditor)
 }
 
-export function provideApp() {
-  return Layer.succeed(App.Service, App.make({version: corePackage.version}))
+export function provideLogsSource() {
+  return Layer.effect(
+    PluginHost.LogsSource,
+    Effect.gen(function* () {
+      const store = yield* LogStore.Service
+      const levels = yield* LogLevel.Service
+      return PluginHost.LogsSource.of({
+        query: (input) =>
+          parseInput(LogsQueryInput, input).pipe(
+            Effect.flatMap((parsed) => LogStore.queryStored(store, levels, parsed)),
+          ),
+        attributes: (input) => parseInput(LogsAttributesInput, input).pipe(Effect.flatMap(store.attributes)),
+        tail: store.tail,
+        level: levels.changes,
+      })
+    }),
+  )
+}
+
+export function provideApp(inspectable: () => boolean) {
+  return Layer.succeed(App.Service, App.make({version: corePackage.version, inspectable}))
 }
 
 export function provideConfiguredPolicies(policies: ConcivConfig['policies']) {
@@ -173,22 +195,19 @@ function harnessModelInfo(harnessId: string, model: HarnessModel): HostModel.Inf
   }
 }
 
-const listedModels = Effect.fn('core.models.list')(function* (harness: HarnessAdapter, signal: AbortSignal) {
+const listedModels = Effect.fn('core.models.list')(function* (harness: HarnessAdapter) {
   yield* Effect.annotateCurrentSpan({harness: harness.id})
-  const context = yield* Effect.context<never>()
-  const entry = yield* Effect.promise(() =>
-    buildHarnessMenuEntry(harness, signal, {runFork: Effect.runForkWith(context)}),
-  )
+  const entry = yield* buildHarnessMenuEntry(harness)
   const all = entry.models.map((model) => harnessModelInfo(harness.id, model))
   return {all, available: all.filter((model) => model.enabled), defaultModel: entry.defaultModel}
 })
 
-export function provideHarnessModels(harness: HarnessAdapter, signal: AbortSignal) {
+export function provideHarnessModels(harness: HarnessAdapter) {
   return Layer.succeed(
     HostModel.Service,
     HostModel.Service.of({
       available: (types) =>
-        listedModels(harness, signal).pipe(
+        listedModels(harness).pipe(
           Effect.map(({available}) =>
             types === undefined || types.length === 0
               ? available
@@ -196,7 +215,7 @@ export function provideHarnessModels(harness: HarnessAdapter, signal: AbortSigna
           ),
         ),
       default: () =>
-        listedModels(harness, signal).pipe(
+        listedModels(harness).pipe(
           Effect.map(({all, available, defaultModel}) => {
             const requested = all.find((model) => model.id === defaultModel)
             return requested?.enabled ? requested : available[0]
@@ -217,13 +236,13 @@ export type PluginRuntimeInput = {
   plugins: readonly EffectPlugin[]
   httpClient: Layer.Layer<HttpClient.HttpClient> | undefined
   harness: HarnessAdapter
-  signal: AbortSignal
   bundler: Bundler.BundlerBridge | undefined
   openInEditor: (file: string, line?: number, column?: number) => void
   sessions: Parameters<typeof provideSessions>[0]
   configProvider: ConfigProvider.ConfigProvider
   clock: Layer.Layer<never> | undefined
   observability: EngineObservability['context']
+  inspectable: () => boolean
 }
 
 const VCS_MARKERS = [
@@ -306,14 +325,15 @@ function pluginHostLayer(input: PluginRuntimeInput) {
       Layer.mergeAll(
         locationLayer(input.cwd),
         Layer.succeed(Identifier.Service, input.ids),
-        provideApp(),
+        provideApp(input.inspectable),
         provideServersSource({home: input.home, engineId: input.engineId}),
         provideBundlerSource(input.bundler),
         provideEditorSource(input.openInEditor),
+        provideLogsSource(),
         provideConfiguredPolicies(input.config.policies),
         provideConfiguredPermissions(input.config.permissions),
         Layer.succeed(ConfigPluginSource.ConfiguredPlugins, input.config.plugins),
-        provideHarnessModels(input.harness, input.signal),
+        provideHarnessModels(input.harness),
         Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer)),
         Npm.layer.pipe(Layer.provide(EffectFlock.layer)),
       ),

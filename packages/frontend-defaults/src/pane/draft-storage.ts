@@ -16,7 +16,7 @@ import {
   readLeavingCopy,
   settleLeavingCopy,
 } from '../runtime/persistence/leaving-copy.js'
-import type {WebStorage} from '@conciv/storage-history'
+import type {WebStorage} from '@internal/storage-history'
 import type {AppData, PendingDraftAttachment} from '../data/app-data.js'
 import type {SelectionOffsets} from './composer-input-adapter.js'
 import type {DraftSink} from './pane-attachments.js'
@@ -51,11 +51,11 @@ const PersistedDraftSchema = z.object({
 
 type PersistedDraft = z.infer<typeof PersistedDraftSchema>
 
-export type RestoredDraft = {snapshot: WebStorage; selection: SelectionOffsets; attachments: AttachmentState[]}
+type RestoredDraft = {snapshot: WebStorage; selection: SelectionOffsets; attachments: AttachmentState[]}
 
-export type DraftApplyMode = 'fill' | 'merge' | 'replace'
+type DraftApplyMode = 'fill' | 'merge' | 'replace'
 
-export type DraftApply = (restored: RestoredDraft, mode: DraftApplyMode) => void
+type DraftApply = (restored: RestoredDraft, mode: DraftApplyMode) => void
 
 export type PaneDraftStorage = {
   storage: WebStorage
