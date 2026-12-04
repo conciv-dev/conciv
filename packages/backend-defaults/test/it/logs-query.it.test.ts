@@ -60,17 +60,33 @@ describe('reading the stored logs', () => {
     expect(alpha).toMatchObject({status: 200, durationMs: 10, data: {kind: 'request', http: {method: 'GET'}}})
 
     const values = `${service}-values`
+    const tooLong = 'k'.repeat(124)
     await rpc.logs.write({
       events: [
-        {level: 'info', timestamp: stamp(1), service: values, fields: {message: 'big', count: 9007199254740993n}},
+        {
+          level: 'info',
+          timestamp: stamp(1),
+          service: values,
+          fields: {message: 'big', count: 9007199254740993n, [tooLong]: 1, constructor: 'reserved'},
+        },
         {level: 'info', timestamp: stamp(0), service: values, fields: {message: 'plain'}},
       ],
     })
     expect(
       (await rpc.logs.query({where: `service == "${values}"`})).events.map((event) => [event.message, event.data]),
     ).toEqual([
-      ['big', {count: '9007199254740993'}],
+      ['big', {count: '9007199254740993', [tooLong]: 1, constructor: 'reserved'}],
       ['plain', null],
+    ])
+    const valueKeys = await rpc.logs.attributes({where: `service == "${values}"`, limit: 50})
+    expect(await rpc.logs.attributes({where: `service == "${values}" || false`, limit: 50})).toEqual(valueKeys)
+    expect(valueKeys.keys.map(({key}) => key)).toEqual([
+      'environment',
+      'level',
+      'message',
+      'service',
+      'source',
+      'data.count',
     ])
 
     await Promise.all(

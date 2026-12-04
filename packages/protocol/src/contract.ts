@@ -45,6 +45,7 @@ import {engineErrorEntries} from '@conciv/errors'
 export {
   LogData,
   LogEvent,
+  LogField,
   LogsAttributesInput,
   LogsAttributesOutput,
   LogsQueryInput,

@@ -1,4 +1,4 @@
-import {LogData, type LogEvent, type LogGroup, type LogsQuery} from '@conciv/protocol'
+import {LogData, LogField, type LogEvent, type LogGroup, type LogsQuery} from '@conciv/protocol'
 import {LOG_FIELDS} from './where.js'
 
 export type StoredLogEvent = Omit<LogEvent, 'data'> & {readonly data: string | null}
@@ -220,5 +220,5 @@ export function presentKeys(record: Readonly<Record<string, unknown>>): string[]
 }
 
 export function isDataKey(key: string): boolean {
-  return IDENTIFIER.test(key)
+  return IDENTIFIER.test(key) && LogField.safeParse(`data.${key}`).success
 }
