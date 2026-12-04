@@ -10,6 +10,8 @@ import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from '../app/start-session.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
+import {SessionHeader} from '../shell/session-header.js'
+import {NoticeSurface} from '../shell/notice-context.js'
 
 const SLIDE_CLASS = {right: 'anim-tab-right', left: 'anim-tab-left', none: ''}
 
@@ -26,9 +28,9 @@ function PanelSession(): JSX.Element {
   const chat = usePaneChat(() => params().sessionId)
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
 
-  const chatShown = useMatch({from: '/panel/$sessionId/_rail/_chat', shouldThrow: false, select: () => true})
+  const chatShown = useMatch({from: '/panel/$sessionId/_chat', shouldThrow: false, select: () => true})
   const routedView = useMatch({
-    from: '/panel/$sessionId/_rail/$view',
+    from: '/panel/$sessionId/$view',
     shouldThrow: false,
     select: (match) => match.params.view,
   })
@@ -105,10 +107,12 @@ function PanelSession(): JSX.Element {
 
   return (
     <PaneContext.Provider value={paneValue}>
-      <Outlet />
+      <SessionHeader />
+      <NoticeSurface />
       <Show when={mounted.view()}>
         {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
       </Show>
+      <Outlet />
       <StatusBar
         status={status()}
         elapsedLabel={elapsedLabel()}

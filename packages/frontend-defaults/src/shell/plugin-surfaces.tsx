@@ -18,7 +18,7 @@ import {usePluginsKnown} from '../runtime/plugin/root'
 
 type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
 
-const viewRoute = getRouteApi('/panel/$sessionId/_rail/$view')
+const viewRoute = getRouteApi('/panel/$sessionId/$view')
 
 export function createPluginTabs(input: {
   view: Accessor<string | null>
@@ -30,7 +30,7 @@ export function createPluginTabs(input: {
   const pendingView = () =>
     router
       .matchRoutes(router.latestLocation)
-      .flatMap((match) => (match.routeId === '/panel/$sessionId/_rail/$view' ? [match.params.view] : []))
+      .flatMap((match) => (match.routeId === '/panel/$sessionId/$view' ? [match.params.view] : []))
       .at(0)
 
   const routed = () => {

@@ -1,8 +1,6 @@
-import {NoticeSurface} from '../shell/notice-context.js'
 import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {For, Show, createMemo, type JSX} from 'solid-js'
-import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
-import ChevronLeft from 'lucide-solid/icons/chevron-left'
+import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
 import type {SettingsTabId} from '../settings/last-tab.js'
@@ -14,10 +12,8 @@ import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel.$sessionId.settings'
-import {leaveSettings} from '../settings/leave-settings.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
-const BACK = 'size-8 shrink-0'
 const SCOPE = 'min-h-11 px-1.5'
 const SPLIT = 'flex flex-1 min-h-0 flex-row'
 const RAIL =
@@ -124,16 +120,10 @@ function SettingsLayout(): JSX.Element {
       ?.open()
   const changeScope = (scope: SettingsScope) =>
     void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true, state: true})
-  const close = () => leaveSettings(router, params().sessionId)
   return (
     <div class={PAGE}>
       <SettingsHeader
         title="Settings"
-        leading={
-          <TooltipIconButton tooltip="Back" side="bottom" class={BACK} onClick={close}>
-            <ChevronLeft class="size-4" strokeWidth={1.5} aria-hidden="true" />
-          </TooltipIconButton>
-        }
         actions={
           <Switch.Root
             class={SCOPE}
@@ -148,7 +138,6 @@ function SettingsLayout(): JSX.Element {
           </Switch.Root>
         }
       />
-      <NoticeSurface />
       <Tabs.Root
         class={SPLIT}
         value={current()}

@@ -1,12 +1,4 @@
-import {
-  Outlet,
-  createLazyFileRoute,
-  useCanGoBack,
-  useMatch,
-  useMatchRoute,
-  useRouter,
-  getRouteApi,
-} from '@tanstack/solid-router'
+import {getRouteApi, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import X from 'lucide-solid/icons/x'
@@ -18,13 +10,13 @@ import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, type JSX} f
 import {useAnnounce, useAppData, useRpc, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
-import {Link} from '../lib/link.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {ContextSummary} from '../pane/context-tracker.js'
 import {PaneAlert} from '../pane/pane-alert.js'
-import {SessionPillPending, UsagePending} from '../shell/pending.js'
-import {NoticeSurface, useNotices} from '../shell/notice-context.js'
-import {openPipTarget} from '../shell/pip.js'
+import {SessionPillPending, UsagePending} from './pending.js'
+import {useNotices} from './notice-context.js'
+import {openPipTarget} from './pip.js'
+import {leaveSettings} from '../settings/leave-settings.js'
 import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/$sessionId')
@@ -47,6 +39,7 @@ const RAIL_TITLE_RENAME =
   'size-7 shrink-0 [&[hidden]]:hidden opacity-0 [transition:opacity_120ms_var(--chat-ease)] motion-reduce:[transition:none] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 const GHOST =
   'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm [transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line-soft)] hover:text-chat-text'
+const PRESSED = 'aria-pressed:bg-chat-fill aria-pressed:border-chat-line-soft aria-pressed:text-chat-text-hi'
 const RAIL_MENU_CONTENT = 'p-2 w-72'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
@@ -60,8 +53,6 @@ const RAIL_MENU_ROW =
   '!justify-start gap-2 px-1 py-1.5 rounded-chat-sm text-[12.5px] [color:var(--chat-text-2)] w-full text-start focus-ring [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[color:var(--chat-text-hi)] disabled:opacity-40 disabled:cursor-default'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
-export const Route = createLazyFileRoute('/panel/$sessionId/_rail')({component: SessionRail})
-
 function SessionTitle(props: {
   sessionId: string
   savedTitle: string | undefined
@@ -148,21 +139,23 @@ function SessionTitle(props: {
   )
 }
 
-function SettingsLink(props: {sessionId: string}): JSX.Element {
+function SettingsToggle(props: {sessionId: string}): JSX.Element {
+  const router = useRouter()
+  const open = useMatch({from: '/panel/$sessionId/settings', shouldThrow: false, select: () => true})
+  const toggle = () => {
+    if (open()) return leaveSettings(router, props.sessionId)
+    void router.navigate({to: '/panel/$sessionId/settings', params: {sessionId: props.sessionId}})
+  }
   return (
-    <TooltipIconButtonSlot tooltip="Settings" class={GHOST} side="bottom">
-      {(buttonProps) => (
-        <Link
-          class={buttonProps().class}
-          aria-label={buttonProps()['aria-label']}
-          aria-describedby={buttonProps()['aria-describedby']}
-          to="/panel/$sessionId/settings"
-          params={{sessionId: props.sessionId}}
-        >
-          <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
-        </Link>
-      )}
-    </TooltipIconButtonSlot>
+    <TooltipIconButton
+      tooltip="Settings"
+      side="bottom"
+      class={`${GHOST} ${PRESSED}`}
+      aria-pressed={open() === true}
+      onClick={toggle}
+    >
+      <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
+    </TooltipIconButton>
   )
 }
 
@@ -195,8 +188,8 @@ function showPopOutLost(lost: () => boolean, popOut: () => void): void {
   )
 }
 
-function SessionRail(): JSX.Element {
-  const params = Route.useParams()
+export function SessionHeader(): JSX.Element {
+  const params = sessionRoute.useParams()
   const appData = useAppData()
   const router = useRouter()
   const pane = usePane()
@@ -209,7 +202,7 @@ function SessionRail(): JSX.Element {
       .then(() => announce('Started a new session'))
       .catch(() => undefined)
   const search = sessionRoute.useSearch()
-  const chatShown = useMatch({from: '/panel/$sessionId/_rail/_chat', shouldThrow: false, select: () => true})
+  const chatShown = useMatch({from: '/panel/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = () => {
     const sessionId = params().sessionId
     if (openPipTarget()) {
@@ -235,89 +228,85 @@ function SessionRail(): JSX.Element {
   }
 
   return (
-    <>
-      <header class={RAIL}>
-        <Popover.Root
-          positioning={{placement: 'bottom-start'}}
-          open={sessionMenu.open()}
-          onOpenChange={(details) => sessionMenu.setOpen(details.open)}
-        >
-          <div class={RAIL_LEFT}>
-            <span class={RAIL_MICROLABEL}>
-              <Show when={taskContext()} fallback="CONCIV">
-                {(context) => (
-                  <>
-                    <span class="chat-rail-context-full">
-                      CONCIV <span class={RAIL_SEPARATOR}>/</span> {context()} TASK
-                    </span>
-                    <span class="chat-rail-context-narrow">{context()}</span>
-                  </>
-                )}
-              </Show>
-            </span>
-            <div class={RAIL_TITLE_LINE}>
-              <SessionTitle
-                sessionId={params().sessionId}
-                savedTitle={row()?.title}
-                loading={session.isPending}
-                failed={session.isError}
-                refreshing={pane.isRefreshing()}
-              />
-              <Show when={session.isError}>
-                <PaneAlert message={ROW_FAILED} busy={session.isFetching} onRetry={() => void session.refetch()} />
-              </Show>
-            </div>
+    <header class={RAIL}>
+      <Popover.Root
+        positioning={{placement: 'bottom-start'}}
+        open={sessionMenu.open()}
+        onOpenChange={(details) => sessionMenu.setOpen(details.open)}
+      >
+        <div class={RAIL_LEFT}>
+          <span class={RAIL_MICROLABEL}>
+            <Show when={taskContext()} fallback="CONCIV">
+              {(context) => (
+                <>
+                  <span class="chat-rail-context-full">
+                    CONCIV <span class={RAIL_SEPARATOR}>/</span> {context()} TASK
+                  </span>
+                  <span class="chat-rail-context-narrow">{context()}</span>
+                </>
+              )}
+            </Show>
+          </span>
+          <div class={RAIL_TITLE_LINE}>
+            <SessionTitle
+              sessionId={params().sessionId}
+              savedTitle={row()?.title}
+              loading={session.isPending}
+              failed={session.isError}
+              refreshing={pane.isRefreshing()}
+            />
+            <Show when={session.isError}>
+              <PaneAlert message={ROW_FAILED} busy={session.isFetching} onRetry={() => void session.refetch()} />
+            </Show>
           </div>
-          <Popover.Positioner>
-            <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT} style={RAIL_MENU_CONTENT_STYLE}>
-              <div>
-                <span class={RAIL_MENU_LABEL}>Session</span>
-                <Suspense fallback={<SessionPillPending />}>
-                  <SessionSelector
-                    activeId={() => params().sessionId}
-                    onActivate={sessionMenu.activate}
-                    onNewSession={() => void newSession()}
-                  />
-                </Suspense>
-                <hr class={RAIL_MENU_SEPARATOR} />
-                <span class={RAIL_MENU_LABEL}>Context</span>
-                <Suspense fallback={<UsagePending />}>
-                  <ContextSummary usage={usage()} />
-                </Suspense>
-                <hr class={RAIL_MENU_SEPARATOR} />
-                <Show when={chatShown()}>
-                  <Popover.CloseTrigger
-                    asChild={(closeProps) => (
-                      <Button
-                        {...closeProps({
-                          'aria-label': 'Refresh the conversation',
-                          onClick: () => pane.refresh(),
-                        })}
-                        variant="plain"
-                        size="none"
-                        class={RAIL_MENU_ROW}
-                        disabled={pane.chat().runInProgress() || pane.isRefreshing()}
-                      >
-                        <RefreshCw class="size-4 block shrink-0" aria-hidden="true" />
-                        Refresh the conversation
-                      </Button>
-                    )}
-                  />
-                </Show>
-                <Button variant="plain" size="none" class={RAIL_MENU_ROW} onClick={popOut}>
-                  <PictureInPicture2 class="size-4 block shrink-0" aria-hidden="true" />
-                  Pop out to a window
-                </Button>
-              </div>
-            </Popover.Content>
-          </Popover.Positioner>
-        </Popover.Root>
-        <SettingsLink sessionId={params().sessionId} />
-        <CloseChatButton />
-      </header>
-      <NoticeSurface />
-      <Outlet />
-    </>
+        </div>
+        <Popover.Positioner>
+          <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT} style={RAIL_MENU_CONTENT_STYLE}>
+            <div>
+              <span class={RAIL_MENU_LABEL}>Session</span>
+              <Suspense fallback={<SessionPillPending />}>
+                <SessionSelector
+                  activeId={() => params().sessionId}
+                  onActivate={sessionMenu.activate}
+                  onNewSession={() => void newSession()}
+                />
+              </Suspense>
+              <hr class={RAIL_MENU_SEPARATOR} />
+              <span class={RAIL_MENU_LABEL}>Context</span>
+              <Suspense fallback={<UsagePending />}>
+                <ContextSummary usage={usage()} />
+              </Suspense>
+              <hr class={RAIL_MENU_SEPARATOR} />
+              <Show when={chatShown()}>
+                <Popover.CloseTrigger
+                  asChild={(closeProps) => (
+                    <Button
+                      {...closeProps({
+                        'aria-label': 'Refresh the conversation',
+                        onClick: () => pane.refresh(),
+                      })}
+                      variant="plain"
+                      size="none"
+                      class={RAIL_MENU_ROW}
+                      disabled={pane.chat().runInProgress() || pane.isRefreshing()}
+                    >
+                      <RefreshCw class="size-4 block shrink-0" aria-hidden="true" />
+                      Refresh the conversation
+                    </Button>
+                  )}
+                />
+              </Show>
+              <Button variant="plain" size="none" class={RAIL_MENU_ROW} onClick={popOut}>
+                <PictureInPicture2 class="size-4 block shrink-0" aria-hidden="true" />
+                Pop out to a window
+              </Button>
+            </div>
+          </Popover.Content>
+        </Popover.Positioner>
+      </Popover.Root>
+      <SettingsToggle sessionId={params().sessionId} />
+      <CloseChatButton />
+    </header>
   )
 }
 
@@ -330,7 +319,7 @@ function useSessionMenu(sessionId: () => string): {
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({
-    from: '/panel/$sessionId/_rail/$view',
+    from: '/panel/$sessionId/$view',
     shouldThrow: false,
     select: (match) => match.params.view,
   })

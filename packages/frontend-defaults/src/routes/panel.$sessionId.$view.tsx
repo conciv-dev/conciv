@@ -1,7 +1,7 @@
 import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {isPluginView} from '@internal/frontend-app-api/plugin/panel-keys'
 
-export const Route = createFileRoute('/panel/$sessionId/_rail/$view')({
+export const Route = createFileRoute('/panel/$sessionId/$view')({
   beforeLoad: ({context, params}) => {
     if (
       isPluginView(params.view) &&

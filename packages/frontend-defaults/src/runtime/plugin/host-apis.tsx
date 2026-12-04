@@ -735,7 +735,7 @@ export function createPluginAttachment(apis: HostApis) {
     const location = router.state.location
     const views = router
       .matchRoutes(location.pathname, location.search)
-      .flatMap((match) => (match.routeId === '/panel/$sessionId/_rail/$view' ? [match.params.view] : []))
+      .flatMap((match) => (match.routeId === '/panel/$sessionId/$view' ? [match.params.view] : []))
 
     if (!views.some(isPluginView)) return
     void router
