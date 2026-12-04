@@ -7,7 +7,7 @@ import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
 import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
-import {useAnnounce, useAppData, useRpc, useSettings} from '../app/context.js'
+import {useAnnounce, useAppData, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
@@ -61,14 +61,14 @@ function SessionTitle(props: {
   refreshing: boolean
 }): JSX.Element {
   const appData = useAppData()
-  const rpc = useRpc()
   const announce = useAnnounce()
-  const rename = useMutation(() => ({
-    mutationFn: (input: {sessionId: string; title: string}) => rpc.sessions.rename(input),
-    onSuccess: (result: {title: string}) => announce(`Renamed to ${result.title}`),
-    onError: () => announce('Rename failed', true),
-    onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
-  }))
+  const rename = useMutation(() =>
+    appData.utils.sessions.rename.mutationOptions({
+      onSuccess: (result) => announce(`Renamed to ${result.title}`),
+      onError: () => announce('Rename failed', true),
+      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
+    }),
+  )
   const title = () => {
     if (rename.isPending && rename.variables?.sessionId === props.sessionId) return rename.variables.title
     if (props.loading) return ''

@@ -1,7 +1,6 @@
 import {Suspense, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import type {ReasoningEffort} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData, useLayers, useRpc} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
@@ -41,14 +40,16 @@ function useSessionChoices(sessionId: () => string) {
   const notices = useNotices()
   const pane = usePane()
   const refetchSessionHarness = useRefetchSessionHarness()
-  const setModel = useMutation(() => ({
-    mutationFn: (input: {sessionId: string; model: string}) => rpc.sessions.model(input),
-    onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
-  }))
-  const setEffort = useMutation(() => ({
-    mutationFn: (input: {sessionId: string; effort: ReasoningEffort | null}) => rpc.sessions.effort(input),
-    onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
-  }))
+  const setModel = useMutation(() =>
+    appData.utils.sessions.model.mutationOptions({
+      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
+    }),
+  )
+  const setEffort = useMutation(() =>
+    appData.utils.sessions.effort.mutationOptions({
+      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
+    }),
+  )
   const switchHarness = useMutation(() => ({
     mutationFn: (target: ModelSwitchTarget) =>
       rpc.sessions.switchHarness({sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id}),
