@@ -312,7 +312,12 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
       <Suspense>
         <KeptCallout ui={props.ui} utils={props.utils} />
       </Suspense>
-      <div role="toolbar" aria-label="Filters" class={FILTERS}>
+      <div
+        role="toolbar"
+        aria-label="Filters"
+        class={FILTERS}
+        onPointerDown={() => props.view.set('logs', 'opened', undefined)}
+      >
         <props.ui.Menu
           label="Level"
           trigger="button"

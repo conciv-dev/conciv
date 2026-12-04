@@ -1,4 +1,5 @@
 import {describe, expect} from 'vitest'
+import {userEvent as realInput} from 'vitest/browser'
 import {screen, waitFor, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
@@ -159,6 +160,12 @@ describe('the Insights tab', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(within(panel).queryByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument())
     await waitFor(() => expect(failedRow).toHaveFocus())
+    await user.keyboard('{Enter}')
+    expect(await within(panel).findByRole('dialog', {name: 'Log details'})).toBeVisible()
+    await realInput.click(within(filters).getByRole('combobox', {name: 'Time range'}))
+    await waitFor(() => expect(within(panel).queryByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument())
+    expect(screen.getByRole('option', {name: 'Last hour'})).toBeVisible()
+    await user.keyboard('{Escape}')
 
     await user.click(within(panel).getByRole('tab', {name: 'Runs'}))
     const runs = await within(panel).findByRole('table', {name: 'Runs'})
