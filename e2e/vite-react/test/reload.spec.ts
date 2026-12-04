@@ -38,6 +38,7 @@ test('after one reload the panel reopens on the settings section the user left, 
   await expect(separator).toHaveAttribute('aria-valuenow', String(opened - 24))
   await separator.press('ControlOrMeta+Backquote')
   await expect(page.getByRole('dialog', {name: 'conciv quick terminal'})).not.toBeVisible()
+  await expect(composer).toBeVisible()
 
   const app = join(import.meta.dirname, '..')
   const enginePort = async () =>
