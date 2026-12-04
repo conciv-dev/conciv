@@ -1,4 +1,5 @@
-import {For, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {Key} from '@solid-primitives/keyed'
 import type {InternalUi} from '@internal/frontend-app-api'
 
@@ -17,6 +18,7 @@ type TableProps<Row> = {
   readonly readKey: (row: Row) => string
   readonly columns: readonly Column<Row>[]
   readonly onRowClick?: (row: Row) => void
+  readonly rowHint?: string
   readonly busy?: boolean
   readonly more?: boolean
   readonly onMore?: () => void
@@ -53,12 +55,36 @@ function readWidthStyle<Row>(column: Column<Row>): JSX.CSSProperties | undefined
   return column.width === undefined ? undefined : {width: `${column.width}px`}
 }
 
+const ROW_STEP: Record<string, (index: number, last: number) => number> = {
+  ArrowDown: (index, last) => Math.min(index + 1, last),
+  ArrowUp: (index) => Math.max(index - 1, 0),
+  Home: () => 0,
+  End: (_index, last) => last,
+}
+
+function readRowAt(row: HTMLTableRowElement, index: number): HTMLElement | undefined {
+  const found = row.parentElement?.children.item(index)
+  return found instanceof HTMLElement ? found : undefined
+}
+
 export function Table<Row>(props: TableProps<Row>): JSX.Element {
+  const hintId = createUniqueId()
+  const [focus, setFocus] = createStore<{key: string | undefined}>({key: undefined})
+  const activeKey = createMemo(() => {
+    const keys = props.rows.map((row) => props.readKey(row))
+    return focus.key !== undefined && keys.includes(focus.key) ? focus.key : keys[0]
+  })
   const open = (row: Row): void => props.onRowClick?.(row)
-  const openWithKeys = (event: KeyboardEvent, row: Row): void => {
-    if (event.key !== 'Enter' && event.key !== ' ') return
+  const moveWithKeys = (event: KeyboardEvent & {currentTarget: HTMLTableRowElement}, row: Row): void => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      open(row)
+      return
+    }
+    const step = ROW_STEP[event.key]
+    if (step === undefined) return
     event.preventDefault()
-    open(row)
+    readRowAt(event.currentTarget, step(event.currentTarget.sectionRowIndex, props.rows.length - 1))?.focus()
   }
   return (
     <div class="overscroll-contain @container flex-1 min-h-0 overflow-auto">
@@ -88,9 +114,11 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
             {(row) => (
               <tr
                 class={props.onRowClick === undefined ? ROW : ACTION_ROW}
-                tabIndex={props.onRowClick === undefined ? undefined : 0}
+                tabIndex={props.onRowClick === undefined ? undefined : props.readKey(row()) === activeKey() ? 0 : -1}
+                aria-describedby={props.onRowClick === undefined || props.rowHint === undefined ? undefined : hintId}
+                onFocus={() => setFocus('key', props.readKey(row()))}
                 onClick={() => open(row())}
-                onKeyDown={(event) => openWithKeys(event, row())}
+                onKeyDown={(event) => moveWithKeys(event, row())}
               >
                 <For each={props.columns}>
                   {(column) => (
@@ -102,6 +130,13 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
           </Key>
         </tbody>
       </table>
+      <Show when={props.onRowClick !== undefined && props.rowHint}>
+        {(hint) => (
+          <span id={hintId} class="sr-only">
+            {hint()}
+          </span>
+        )}
+      </Show>
       <Show when={props.more}>
         <div class="py-2 flex justify-center">
           <props.ui.Button
