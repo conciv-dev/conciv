@@ -78,11 +78,12 @@ describe('the Tests tab', () => {
     expect(within(failing).getByText('the pruned rose blooms')).toBeVisible()
   })
 
-  test('after the engine connection drops and comes back, the tab reads the status again, and a project with no vitest says the runner could not start and why', async ({
+  test('after the engine restarts and Retry connects again, the tab reads the status again, and a project with no vitest says the runner could not start and why', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
-    const {engine} = await testsTab(createEngine)
+    const engine = await createEngine(RUNNER, {directory: 'test/fixtures/greenhouse'})
+    await renderTestApp({engine})
 
     await user.click(await screen.findByRole('tab', {name: 'Tests'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Tests'})
@@ -91,8 +92,10 @@ describe('the Tests tab', () => {
     expect(await engine.rpc.call('test-runner', 'stop')).toEqual({ok: true})
     await run
     await engine.restart()
-    expect(await within(panel).findByText('No test run yet')).toBeVisible()
-    expect(within(panel).queryByText(/^Running tests/)).not.toBeInTheDocument()
+    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Retry'}))
+    expect(await screen.findByText('No test run yet')).toBeVisible()
+    expect(screen.queryByText(/^Running tests/)).not.toBeInTheDocument()
 
     const bare = await createEngine(RUNNER)
     await renderInTestApp({engine: bare, plugins: [TEST_RUNNER]})

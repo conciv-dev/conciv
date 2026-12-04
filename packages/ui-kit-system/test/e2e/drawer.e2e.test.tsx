@@ -4,9 +4,9 @@ import {Drawer} from '../../src/ui-kit-system.js'
 import {mountWithAgent} from '../utils/agent.js'
 
 describe('an agent opens a drawer', () => {
-  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape, then opens it again with a pointer and closes it with its Close button', async () => {
+  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape, then opens it again with a pointer and closes it with its Close button, then drags it a little and it settles back, and drags it past its threshold and it closes', async () => {
     const details = mountWithAgent(() => (
-      <Drawer.Root snapPoints={[0.5, 1]}>
+      <Drawer.Root snapPoints={[0.5, 1]} lazyMount unmountOnExit>
         <Drawer.Trigger>Open log details</Drawer.Trigger>
         <Drawer.Positioner>
           <Drawer.Content>
@@ -41,6 +41,21 @@ describe('an agent opens a drawer', () => {
     await expect.element(page.getByRole('dialog', {name: 'Log details'})).toBeVisible()
     await userEvent.click(page.getByRole('button', {name: 'Close'}))
     await expect.element(page.getByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument()
+    await userEvent.click(page.getByRole('button', {name: 'Open log details'}))
+    const dialog = page.getByRole('dialog', {name: 'Log details'})
+    const dragDown = (steps: number) =>
+      userEvent.pointer([
+        {target: dialog, coords: {x: 24, y: 8}, keys: '[MouseLeft>]'},
+        ...Array.from({length: steps}, () => ({target: dialog, coords: {x: 24, y: 24}})),
+        {keys: '[/MouseLeft]'},
+      ])
+    await expect.element(dialog).toBeVisible()
+    await dragDown(1)
+    await expect.element(dialog).not.toHaveAttribute('data-dragging')
+    await expect.element(dialog).toBeVisible()
+    await dragDown(8)
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', {name: 'Open log details'})).toHaveAttribute('aria-expanded', 'false')
     details.unmount()
   })
 })
