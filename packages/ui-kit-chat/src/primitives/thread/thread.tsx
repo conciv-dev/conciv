@@ -238,17 +238,18 @@ function VirtualMessages(props: {
       scheduleEstimateRefresh()
     })
     const viewport = props.internal.element()
-    if (viewport) {
+    const list = spacer()
+    if (viewport && list) {
       measureViewportMetrics()
-      let lastWidth = viewport.clientWidth
-      createResizeObserver(viewport, ({width}) => {
-        scheduleMetricsRefresh()
+      createResizeObserver(viewport, scheduleMetricsRefresh)
+      let lastWidth = list.clientWidth
+      createResizeObserver(list, ({width}) => {
         if (width === lastWidth) return
         lastWidth = width
         scheduleEstimateRefresh()
       })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
-      siblings.observe(viewport, {childList: true})
+      siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())
       const previousAnchoring = viewport.style.overflowAnchor
       viewport.style.overflowAnchor = 'none'
