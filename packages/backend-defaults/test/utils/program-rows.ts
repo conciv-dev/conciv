@@ -25,7 +25,7 @@ export function streamedRows(events: readonly ChatEvent[]) {
 
 export async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Promise<ChatEvent[]> {
   const runId = randomUUID()
-  const messages = [{id: `${runId}-user`, role: 'user', parts: [{type: 'text', content: text}]}]
+  const messages = [{id: `${runId}-user`, role: 'user', content: text}]
   const events: ChatEvent[] = []
   for await (const event of await rpc.chat.send({sessionId, runId, messages})) events.push(event)
   return events

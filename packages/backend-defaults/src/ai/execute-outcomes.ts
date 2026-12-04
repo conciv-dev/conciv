@@ -42,27 +42,30 @@ function failedRun(content: unknown): boolean {
   }
 }
 
-type Execution = {parent: string | null; denied: string[]}
+const ExecuteCallSchema = z.looseObject({toolCallId: z.string().min(1)})
+
+type Execution = {executes: string[]; denied: string[]}
 
 function resultOutcome(execution: Execution, chunk: ChatEvent, stopped: boolean): ChatEvent[] | undefined {
   if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return undefined
   const denied = execution.denied.includes(chunk.toolCallId) && failedRun(chunk.content)
-  const cancelled = chunk.toolCallId === execution.parent && stopped
+  const cancelled = stopped && execution.executes.includes(chunk.toolCallId)
   if (!denied && !cancelled) return undefined
   return [withTanstackMetadata(chunk, {toolResultOutcome: denied ? 'denied' : 'cancelled'})]
 }
 
 export function executeOutcomes() {
-  const execution: Execution = {parent: null, denied: []}
+  const execution: Execution = {executes: [], denied: []}
   return defineChatMiddleware({
     name: 'conciv-execute-outcomes',
     onChunk: (ctx, chunk) => {
       if (chunk.type === ChatEventType.TOOL_CALL_START && chunk.toolCallName.endsWith(EXECUTE_TOOL_SUFFIX)) {
-        execution.parent = chunk.toolCallId
+        execution.executes.push(chunk.toolCallId)
       }
       const failed = codeModeErrorEvent.parse(chunk)
       if (failed !== null) {
-        if (execution.parent !== null && failed.outcome === 'denied') execution.denied.push(execution.parent)
+        const parent = ExecuteCallSchema.safeParse(failed)
+        if (parent.success && failed.outcome === 'denied') execution.denied.push(parent.data.toolCallId)
         return []
       }
       return resultOutcome(execution, chunk, ctx.signal?.reason === RUN_CANCEL_REASON)
