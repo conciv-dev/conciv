@@ -9,18 +9,18 @@ import {LayerPortal} from './layer-portal.js'
 const TOP_LAYER = 'z-[2147483647]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
 const BACKDROP =
-  'inset-0 z-[2147483646] [background:var(--chat-backdrop)] data-[state=open]:anim-drawer-backdrop-in data-[state=closed]:anim-drawer-backdrop-out'
-const POSITIONER = `inset-0 ${TOP_LAYER} flex items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
+  'inset-0 z-[2147483646] [&[hidden]]:hidden [background:var(--chat-backdrop)] data-[state=open]:anim-drawer-backdrop-in data-[state=closed]:anim-drawer-backdrop-out'
+const POSITIONER = `inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
 const CONTENT =
-  'relative flex flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none'
+  'relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none'
 const BOTTOM =
-  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-[calc(100%-2rem)] data-[swipe-direction=down]:border-t data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-[state=open]:anim-drawer-in-bottom data-[swipe-direction=down]:data-[state=closed]:anim-drawer-out-bottom'
+  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-[96%] data-[swipe-direction=down]:border-t data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-[state=open]:anim-drawer-in-bottom data-[swipe-direction=down]:data-[state=closed]:anim-drawer-out-bottom'
 const TOP =
-  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-[calc(100%-2rem)] data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-[state=open]:anim-drawer-in-top data-[swipe-direction=up]:data-[state=closed]:anim-drawer-out-top'
+  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-[96%] data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-[state=open]:anim-drawer-in-top data-[swipe-direction=up]:data-[state=closed]:anim-drawer-out-top'
 const LEFT =
-  'data-[swipe-direction=left]:w-90 data-[swipe-direction=left]:max-w-[calc(100%-2rem)] data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-[state=open]:anim-drawer-in-left data-[swipe-direction=left]:data-[state=closed]:anim-drawer-out-left'
+  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-[state=open]:anim-drawer-in-left data-[swipe-direction=left]:data-[state=closed]:anim-drawer-out-left'
 const RIGHT =
-  'data-[swipe-direction=right]:w-90 data-[swipe-direction=right]:max-w-[calc(100%-2rem)] data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-[state=open]:anim-drawer-in-right data-[swipe-direction=right]:data-[state=closed]:anim-drawer-out-right'
+  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-[state=open]:anim-drawer-in-right data-[swipe-direction=right]:data-[state=closed]:anim-drawer-out-right'
 const GRABBER = 'group shrink-0 flex justify-center py-5 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
@@ -147,7 +147,7 @@ function ReadyMadeDrawer(
         <Backdrop contained={props.contained} />
         <Positioner contained={props.contained}>
           <Content aria-label={props.title === undefined ? props.label : undefined}>
-            <Show when={placement() === 'bottom' || placement() === 'top'}>
+            <Show when={placement() === 'bottom'}>
               <Grabber>
                 <GrabberIndicator />
               </Grabber>
@@ -159,6 +159,11 @@ function ReadyMadeDrawer(
               <CloseTrigger />
             </Header>
             <Body>{props.children}</Body>
+            <Show when={placement() === 'top'}>
+              <Grabber>
+                <GrabberIndicator />
+              </Grabber>
+            </Show>
           </Content>
         </Positioner>
       </Place>

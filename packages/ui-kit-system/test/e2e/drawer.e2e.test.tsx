@@ -4,7 +4,7 @@ import {Drawer} from '../../src/ui-kit-system.js'
 import {mountWithAgent} from '../utils/agent.js'
 
 describe('an agent opens a drawer', () => {
-  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape', async () => {
+  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape, then opens it again with a pointer and closes it with its Close button', async () => {
     const details = mountWithAgent(() => (
       <Drawer.Root snapPoints={[0.5, 1]}>
         <Drawer.Trigger>Open log details</Drawer.Trigger>
@@ -37,6 +37,10 @@ describe('an agent opens a drawer', () => {
       ['open true agent', 'snapPoint 1 agent', 'open false keyboard'],
     )
     expect(details.heard[0]).toEqual(expect.objectContaining({callId: 'call-drawer'}))
+    await userEvent.click(page.getByRole('button', {name: 'Open log details'}))
+    await expect.element(page.getByRole('dialog', {name: 'Log details'})).toBeVisible()
+    await userEvent.click(page.getByRole('button', {name: 'Close'}))
+    await expect.element(page.getByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument()
     details.unmount()
   })
 })
