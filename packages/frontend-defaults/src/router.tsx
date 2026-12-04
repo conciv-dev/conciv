@@ -1,4 +1,5 @@
 import {createRouter, useRouteContext, useRouter, type ErrorComponentProps} from '@tanstack/solid-router'
+import {log} from 'evlog'
 import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-app-api/persistence/storage'
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -16,6 +17,7 @@ import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
+import {loginSearchSchema} from './lib/login-search-schemas.js'
 import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
 
 const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
@@ -178,7 +180,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     apiBase,
   )
   const connected = config.connected ?? (() => true)
-  if (config.login !== undefined) void queryClient.prefetchQuery(engineLoginQueryOptions(apiBase(), config.login))
   const dispose = once(() => {
     engine.dispose()
     data.dispose()
@@ -220,6 +221,22 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       localPersistence: createLocalPersistence(),
     },
   })
+  const openRefusedLinkLogin = (): Promise<void> => {
+    const location = router.latestLocation
+    const leaf = router.matchRoutes(location).at(-1)
+    const atLogin = leaf?.routeId === '/login'
+    const redirect = atLogin ? loginSearchSchema.parse(leaf.search).redirect : location.href
+    return router.navigate({
+      to: '/login',
+      search: {redirect: leaf?.routeId === '/' ? undefined : redirect, notice: 'linkRefused'},
+      replace: atLogin,
+    })
+  }
+  if (config.login !== undefined)
+    void queryClient
+      .fetchQuery(engineLoginQueryOptions(apiBase(), config.login))
+      .then((outcome) => (outcome === 'linkRefused' ? openRefusedLinkLogin() : undefined))
+      .catch((error: unknown) => log.error({action: 'login', message: 'the boot login failed', error}))
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.latestLocation).flatMap((match) => {

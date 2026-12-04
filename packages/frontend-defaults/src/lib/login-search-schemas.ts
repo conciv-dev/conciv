@@ -6,4 +6,5 @@ export const loginSearchSchema = z.object({
     .regex(/^\/(?![/\\])/)
     .optional()
     .catch(undefined),
+  notice: z.literal('linkRefused').optional().catch(undefined),
 })
