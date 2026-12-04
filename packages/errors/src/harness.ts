@@ -16,6 +16,16 @@ export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
     fix: 'Run `opencode models --verbose` in a terminal to see what goes wrong.',
   },
   FILE_SHRANK: {message: ({path}: {path: string}) => `${path} shrank while it was read`},
+  MODELS_NOT_LISTED: {
+    message: ({harness}: {harness: string}) => `the models of ${harness} could not be listed`,
+    fix: "Run the CLI's model list in a terminal to see what goes wrong.",
+  },
+  DEFAULT_MODEL_NOT_READ: {
+    message: ({harness}: {harness: string}) => `the default model of ${harness} could not be read`,
+  },
+  LOGIN_NOT_CHECKED: {
+    message: ({harness}: {harness: string}) => `the login of ${harness} could not be checked`,
+  },
   NO_STRUCTURED_OUTPUT: {
     message: ({name}: {name: string}) => `harness '${name}' does not support structured output`,
   },
