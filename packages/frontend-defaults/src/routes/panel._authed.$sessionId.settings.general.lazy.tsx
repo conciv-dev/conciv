@@ -17,7 +17,7 @@ const WEB_LAUNCHERS = [
   {value: 'hidden', label: 'Hidden'},
 ]
 
-export const Route = createLazyFileRoute('/panel/$sessionId/settings/general')({component: GeneralSettings})
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/general')({component: GeneralSettings})
 
 function GeneralSettings(): JSX.Element {
   const theme = useHostTheme()
