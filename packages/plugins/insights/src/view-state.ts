@@ -15,7 +15,7 @@ export type LogFilters = {
   source: LogSourceChoice
   text: string
   range: Range
-  engineCalls: boolean
+  plumbing: boolean
 }
 
 export type RunFilters = {statuses: RunStatus[]; range: Range}
@@ -34,7 +34,7 @@ export type View = {readonly state: ViewState; readonly set: SetStoreFunction<Vi
 
 export const DEFAULT_FILTERS: Filters = {
   overview: {range: '24h'},
-  logs: {levels: [], source: 'all', text: '', range: '24h', engineCalls: false},
+  logs: {levels: [], source: 'all', text: '', range: '24h', plumbing: false},
   runs: {statuses: [], range: '24h'},
 }
 

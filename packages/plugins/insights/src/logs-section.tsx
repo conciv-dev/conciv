@@ -9,6 +9,7 @@ import {countLabel, formatDuration, RANGES, parseMessageJson, shortId} from './f
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Fields, FILTERS, Loaded, NoRows, SECTION, type Field, type SectionProps} from './loaded.js'
+import {DEV_SERVER_LOADS} from './logs-where.js'
 import {Table, type Column} from './table.js'
 import {
   DEFAULT_FILTERS,
@@ -48,8 +49,11 @@ function sourceLabel(source: string | null): string {
   return source ?? ''
 }
 
-function isEngineCall(row: LogRow): boolean {
-  return row.data !== null && Object.hasOwn(row.data, 'rpc')
+function isPlumbing(row: LogRow): boolean {
+  const data = row.data
+  if (data === null) return false
+  if (Object.hasOwn(data, 'rpc')) return true
+  return data.kind === 'request' && DEV_SERVER_LOADS.some((initiator) => initiator === data.initiatorType)
 }
 
 function rowFields(row: LogRow): readonly Field[] {
@@ -169,7 +173,7 @@ function readFilters(view: View): LogFilters {
     source: applied.source,
     text: applied.text,
     range: applied.range,
-    engineCalls: applied.engineCalls,
+    plumbing: applied.plumbing,
   }
 }
 
@@ -177,7 +181,7 @@ function matchesFilters(row: LogRow, filters: LogFilters): boolean {
   return (
     (filters.levels.length === 0 || filters.levels.some((level) => level === row.level)) &&
     (filters.source === 'all' || row.source === filters.source) &&
-    (filters.engineCalls || !isEngineCall(row)) &&
+    (filters.plumbing || !isPlumbing(row)) &&
     (row.message ?? '').toLowerCase().includes(filters.text.toLowerCase())
   )
 }
@@ -192,9 +196,9 @@ function LogList(props: {
   const columns = createMemo(() => logColumns(props.ui))
   const filters = createMemo(() => readFilters(props.view), undefined, {equals: isEqual})
   const rows = useLiveQuery((q) => {
-    const {levels: chosen, range, engineCalls, source, text} = filters()
+    const {levels: chosen, range, plumbing, source, text} = filters()
     const levels = [...chosen]
-    const base = q.from({log: props.data.logs(range, engineCalls)})
+    const base = q.from({log: props.data.logs(range, plumbing)})
     const leveled = levels.length > 0 ? base.where(({log}) => inArray(log.level, levels)) : base
     const sourced = source === 'all' ? leveled : leveled.where(({log}) => eq(log.source, source))
     const searched = text === '' ? sourced : sourced.where(({log}) => ilike(log.message, `%${text}%`))
@@ -255,7 +259,7 @@ async function followTail(
     },
     {signal},
   )
-  const collection = data.logs(filters.range, filters.engineCalls)
+  const collection = data.logs(filters.range, filters.plumbing)
   for await (const event of events) {
     if (matchesFilters(event, filters)) await collection.utils.writeUpsert(event)
   }
@@ -356,9 +360,9 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
         />
         <span class="flex flex-wrap gap-x-3 gap-y-2 items-center">
           <props.ui.Switch
-            label="Engine calls"
-            checked={chosen().engineCalls}
-            onChange={(engineCalls) => refilter('logs', {engineCalls})}
+            label="Engine & dev server"
+            checked={chosen().plumbing}
+            onChange={(plumbing) => refilter('logs', {plumbing})}
           />
           <props.ui.Switch
             label="Live"

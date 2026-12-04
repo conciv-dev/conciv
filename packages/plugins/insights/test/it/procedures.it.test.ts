@@ -131,9 +131,9 @@ describe('the insights engine part answers from the store and keeps watched view
     const field = (name: string) => new IR.PropRef([name])
     const value = (literal: unknown) => new IR.Value(literal)
     const call = (name: string, ...args: IR.BasicExpression[]) => new IR.Func<boolean>(name, args)
-    const readMessages = async (where: IR.BasicExpression<boolean>, engineCalls: boolean) => {
+    const readMessages = async (where: IR.BasicExpression<boolean>, plumbing: boolean) => {
       const page = MessagesPage.parse(
-        await engine.rpc.call('insights', 'rows', {scope, where: logsWhere(where, engineCalls), limit: 50}),
+        await engine.rpc.call('insights', 'rows', {scope, where: logsWhere(where, plumbing), limit: 50}),
       )
       return page.events.map((event) => event.message).toSorted()
     }

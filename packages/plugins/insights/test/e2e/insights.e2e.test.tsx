@@ -37,6 +37,19 @@ describe('the Insights tab', () => {
           fields: {message: 'rpc checkout.lookup', rpc: {method: 'checkout.lookup'}},
         },
         {level: 'info', timestamp: minutesAgo(3), service: 'widget', fields: {message: 'Shop composer opened'}},
+        ...['script', 'fetch'].map((initiatorType) => ({
+          level: 'info' as const,
+          timestamp: minutesAgo(2),
+          service: 'widget',
+          fields: {
+            action: 'page',
+            kind: 'request',
+            message: `${initiatorType} http://localhost:5173/src/cart.ts`,
+            url: 'http://localhost:5173/src/cart.ts',
+            initiatorType,
+            durationMs: 12,
+          },
+        })),
         {
           level: 'error',
           timestamp: minutesAgo(20),
@@ -131,8 +144,11 @@ describe('the Insights tab', () => {
     expect(within(logs).getByRole('cell', {name: 'loading the checkout plugin'})).toBeVisible()
     const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
     expect(within(logs).queryByRole('cell', {name: 'rpc checkout.lookup'})).not.toBeInTheDocument()
-    await user.click(within(filters).getByRole('switch', {name: 'Engine calls'}))
+    expect(within(logs).getByRole('cell', {name: 'fetch http://localhost:5173/src/cart.ts'})).toBeVisible()
+    expect(within(logs).queryByRole('cell', {name: 'script http://localhost:5173/src/cart.ts'})).not.toBeInTheDocument()
+    await user.click(within(filters).getByRole('switch', {name: 'Engine & dev server'}))
     expect(await within(panel).findByRole('cell', {name: 'rpc checkout.lookup'})).toBeVisible()
+    expect(within(panel).getByRole('cell', {name: 'script http://localhost:5173/src/cart.ts'})).toBeVisible()
 
     expect(within(panel).getByText('Widget logs below error are not kept')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
