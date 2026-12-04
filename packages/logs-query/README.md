@@ -14,7 +14,8 @@ both give the same answers:
   the group, row and attribute orders (code-point order for text) and `SCAN_CAP`.
 - `./client-event` (`src/client-event.ts`): `clientEventRow`, one widget event as one stored row.
 
-A row missing a field the `where` reads does not match; require an optional data key with `has(data.x)`.
+A row missing a field the `where` reads does not match; require an optional data key with `has(data.x)`. A row missing
+a `groupBy` key (an absent data path, a null column) counts in no group, as a top value of `attributes` leaves it out.
 
 ## Invariants
 

@@ -138,7 +138,9 @@ const queryCommand = command(
   ),
   option(
     name('groupBy'),
-    description('count events per these comma separated fields or data paths, e.g. --group-by level,data.kind'),
+    description(
+      'count events per these comma separated fields or data paths, e.g. --group-by level,data.kind; an event missing one counts in no group',
+    ),
     schema(z.string().optional()),
   ),
   option(

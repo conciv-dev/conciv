@@ -188,7 +188,7 @@ function merge<Entry>(
 export function finishGroups(counts: readonly GroupCount[], query: GroupQuery): LogGroup[] {
   const groupBy = query.groupBy ?? []
   return merge(
-    counts,
+    counts.filter((group) => !group.keys.includes(null)),
     (group) => JSON.stringify([group.keys, group.bucket]),
     (into, group) => ({...into, count: into.count + group.count}),
   )

@@ -8,7 +8,7 @@ import {test} from '../utils/engine-test.js'
 import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
 
 describe('reading the stored logs', () => {
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused, for rows as for counts", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused, for rows as for counts", async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/insights-reader']})
@@ -126,13 +126,14 @@ describe('reading the stored logs', () => {
     expect(await rpc.logs.query({...counted, where: `(${ours}) || false`})).toEqual(inSql)
     const hour = '2026-12-02T10:00:00.000Z'
     expect(inSql.groups).toEqual([
-      {keys: {level: 'error', 'data.kind': null}, bucket: hour, count: 3},
-      {keys: {level: 'info', 'data.kind': null}, bucket: hour, count: 2},
-      {keys: {level: 'fatal', 'data.kind': null}, bucket: hour, count: 1},
       {keys: {level: 'info', 'data.kind': 'request'}, bucket: hour, count: 1},
       {keys: {level: 'info', 'data.kind': 'timing'}, bucket: hour, count: 1},
       {keys: {level: 'warn', 'data.kind': 'request'}, bucket: hour, count: 1},
     ])
+    const byStatus: LogsQueryInput = {where: ours, until: settled, groupBy: ['status']}
+    const statusGroups = await rpc.logs.query(byStatus)
+    expect(await rpc.logs.query({...byStatus, where: `(${ours}) || false`})).toEqual(statusGroups)
+    expect(statusGroups.groups.map((group) => group.keys['status'])).toEqual([200, 404, 500, 503])
     expect((await rpc.logs.query({...counted, limit: 2})).groups).toEqual(inSql.groups.slice(0, 2))
     const fewestFirst = await rpc.logs.query({...counted, groupBy: ['level'], order: {by: 'count', dir: 'asc'}})
     expect(fewestFirst.groups.map((group) => [group.keys['level'], group.count])).toEqual([
