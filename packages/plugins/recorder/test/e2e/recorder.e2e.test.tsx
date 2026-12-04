@@ -11,18 +11,11 @@ import {recordingParts} from '../../src/format.js'
 import {RrwebEventSchema} from '../../src/rpc.js'
 
 describe('the user records the page and sends it to the agent', () => {
-  function typedValues(value: unknown, key?: string): string[] {
-    if (typeof value === 'string') return key === 'text' || key === 'value' ? [value] : []
-    if (Array.isArray(value)) return value.flatMap((item) => typedValues(item))
-    if (typeof value === 'object' && value !== null)
-      return Object.entries(value).flatMap(([field, inner]) => typedValues(inner, field))
-    return []
-  }
-
   test('the Recorder tab replays the page live with the widget left out and typing masked, sends a screen recording note, and the note replays, says when there is nothing to replay and when the recording is gone', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
+    const secret = 'zq-secret-card'
     const engine = await createEngine(
       {plugins: [['@conciv/plugin-recorder', {masking: 'inputs', windowMinutes: 10, console: true}]]},
       {plugins: ['@internal/plugin-page']},
@@ -50,7 +43,7 @@ describe('the user records the page and sends it to the agent', () => {
     expect(await screen.findByText('LIVE')).toBeVisible()
     expect(within(screen.getByRole('tab', {name: /^Chat/})).getByText('Chat')).toBeVisible()
     expect(cardNumber).toHaveFocus()
-    await realInput.type(cardNumber, '4242')
+    await realInput.type(cardNumber, secret)
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await user.click(screen.getByRole('button', {name: 'Send to agent'}))
 
@@ -76,11 +69,9 @@ describe('the user records the page and sends it to the agent', () => {
       .object({kind: z.literal('found'), events: z.array(RrwebEventSchema)})
       .parse(await engine.rpc.call('recorder', 'recordings.get', {recordingId})).events
     const recordingFile = `.conciv/recorder/recordings/${recordingId}.json`
-    const typed = typedValues(saved)
-    expect(typed).toContain('****')
-    expect(typed.filter((text) => text.includes('4242'))).toEqual([])
+    expect(JSON.stringify(saved)).not.toContain(secret)
     const log = recordingParts(distill(saved), [], false).output
-    expect(log).toContain('[input] typed "****" into input')
+    expect(log).toContain(`[input] typed "${'*'.repeat(secret.length)}" into input`)
     expect(log).toContain('[click] clicked button "Pay now"')
     expect(log).not.toContain('Send to agent')
 
