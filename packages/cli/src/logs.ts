@@ -1,3 +1,4 @@
+import {once} from 'node:events'
 import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
@@ -99,7 +100,7 @@ async function followLogs(target: CliTarget, model: z.infer<typeof FollowModelSc
   await runRpc(target, async (rpc) => {
     const level = model.level === undefined ? undefined : [model.level]
     for await (const event of await rpc.logs.tail({level, source: model.source}))
-      process.stdout.write(`${JSON.stringify(event)}\n`)
+      if (!process.stdout.write(`${JSON.stringify(event)}\n`)) await once(process.stdout, 'drain')
   })
   return {report: 'none', code: 0}
 }
