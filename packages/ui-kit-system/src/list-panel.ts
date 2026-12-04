@@ -1,13 +1,13 @@
 export const LIST_PANEL =
-  'z-[2147483647] min-w-44 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 font-chat focus-visible:outline-none'
+  'z-[2147483647] min-w-44 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-[0.8125rem] optical-inset-2 font-chat focus-visible:outline-none'
 
 export const LIST_PANEL_ITEM =
-  'flex items-center gap-2 min-h-8 py-1.5 px-2.5 rounded-chat-surface-sm text-[0.8125rem] text-chat-text-2 cursor-pointer select-none outline-none'
+  'flex items-center pad-optical-2 [&_svg]:icon-line rounded-chat-surface-sm text-[0.8125rem] text-chat-text-2 cursor-pointer select-none outline-none'
 
 export const LIST_PANEL_GROUP_LABEL =
-  'py-1.5 px-2.5 text-[0.6875rem] font-chat text-chat-text-3 uppercase tracking-wide'
+  'py-1.5 px-optical-inset text-[0.6875rem] font-chat text-chat-text-3 uppercase tracking-wide'
 
-export const LIST_PANEL_MESSAGE = 'py-1.5 px-2.5 text-[0.8125rem] text-chat-text-3'
+export const LIST_PANEL_MESSAGE = 'py-1.5 px-optical-inset text-[0.8125rem] text-chat-text-3'
 
 export const LIST_PANEL_ITEM_LABEL = 'w-full truncate text-[0.8125rem] text-chat-text font-medium'
 
