@@ -10,7 +10,6 @@ import {
   untrack,
   type Accessor,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {Exit, ManagedRuntime, Scope, type Layer} from 'effect'
 import type {Live} from './core.js'
 import {isLiveAccessor, LifetimeContext} from './internal.js'
@@ -67,57 +66,6 @@ export function createKeyed<S extends KeyedSource>(
 ) {
   const callbacks: KeyedCallbacks = {run: fn, equals: options?.equals, otherwise: options?.otherwise}
   keyed(source, callbacks)
-}
-
-/**
- * The latest result of `fetch` for the source's current value. Never suspends. A new value aborts the previous request
- * through its signal and drops its reply; so does the owner going away. `latest` keeps the last result meanwhile.
- * Call it under an owner: in setup, or in a component.
- *
- * @param source - What to fetch for: a `Live` accessor from `ctx.use(token)`, or any accessor (see `KeyedValue`).
- * @param fetch - Fetches for one value. Pass `signal` on to the request.
- * @returns A store; read its fields in render or in a memo.
- *
- * @example
- * ```ts
- * const active = createLatest(ctx.use(Pairing), (pairing, signal) => pairing.screenActive({ signal }))
- * const awake = () => active.latest ?? false
- * ```
- */
-export function createLatest<S extends KeyedSource, T>(
-  source: S,
-  fetch: (value: KeyedValue<S>, signal: AbortSignal) => Promise<T>,
-): {
-  readonly latest: T | undefined
-  readonly loading: boolean
-  readonly error: unknown
-} {
-  const [state, setState] = createStore<{latest: T | undefined; loading: boolean; error: unknown}>({
-    latest: undefined,
-    loading: false,
-    error: undefined,
-  })
-
-  createKeyed(
-    source,
-    (value) => {
-      const controller = new AbortController()
-
-      onCleanup(() => controller.abort())
-      setState({loading: true, error: undefined})
-      void Promise.try(() => fetch(value, controller.signal)).then(
-        (latest) => {
-          if (!controller.signal.aborted) setState({latest, loading: false, error: undefined})
-        },
-        (cause: unknown) => {
-          if (!controller.signal.aborted) setState({loading: false, error: cause})
-        },
-      )
-    },
-    {otherwise: () => setState({loading: false, error: undefined})},
-  )
-
-  return state
 }
 
 /**
