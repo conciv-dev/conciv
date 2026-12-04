@@ -8,7 +8,6 @@ import type {SystemError} from '@conciv/protocol/schema/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {Definition as PageDefinition} from '@conciv/plugin-page/rpc'
-import {resolveDevtoolsCore} from './devtools.js'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
 import {tanstackErrors} from './errors/errors.js'
@@ -45,7 +44,7 @@ export type Options = {readonly bundlerWaitMs: number}
 type Capabilities = Effect.Success<ReturnType<typeof capabilities>>
 
 export const capabilities = Effect.fn('tanstack.capabilities')(function* (
-  ctx: Pick<Context, 'event'>,
+  ctx: Pick<Context, 'event' | 'bundler'>,
   directory: string,
   config: Options,
 ) {
@@ -70,14 +69,17 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
     if (!(yield* connected)) return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
     return [...(yield* diagnostics.list)]
   })
-  const devtools = Effect.fn('tanstack.devtools')(function* () {
-    if (!(yield* connected)) return {router: false, query: false}
-    const [router, query] = yield* Effect.all([
-      resolveDevtoolsCore(directory, 'router'),
-      resolveDevtoolsCore(directory, 'query'),
-    ])
-    return {router: router !== null, query: query !== null}
-  })
+  const devtools = Effect.fn('tanstack.devtools')(
+    function* () {
+      const [router, query, served] = yield* Effect.all([
+        ctx.bundler.resolve('@tanstack/react-router-devtools'),
+        ctx.bundler.resolve('@tanstack/react-query-devtools'),
+        ctx.bundler.config(),
+      ])
+      return {router: router.id !== null, query: query.id !== null, base: served.base}
+    },
+    Effect.orElseSucceed(() => ({router: false, query: false, base: '/'})),
+  )
   const routeManifest = Effect.fn('tanstack.routeManifest')(function* () {
     return yield* readRouteManifest(directory).pipe(Effect.provideContext(platform))
   })

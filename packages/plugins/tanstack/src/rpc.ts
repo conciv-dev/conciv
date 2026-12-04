@@ -93,7 +93,7 @@ export const ServerFnTraces = z.object({
 export type ServerFnTraces = z.infer<typeof ServerFnTraces>
 export type ServerFnTrace = ServerFnTraces['traces'][number]
 
-export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean()})
+export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean(), base: z.string()})
 export type DevtoolsAvailable = z.infer<typeof DevtoolsAvailable>
 
 const TabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)

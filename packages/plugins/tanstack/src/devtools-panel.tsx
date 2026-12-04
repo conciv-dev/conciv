@@ -20,7 +20,7 @@ const MODULE_PATH = '/@id/__x00__virtual:conciv-tanstack-devtools/'
 
 const QUERY_ONLINE_OPTION = 'onlineManager'
 
-const NONE: DevtoolsAvailable = {router: false, query: false}
+const NONE: DevtoolsAvailable = {router: false, query: false, base: '/'}
 
 type Core = {mount(element: HTMLElement): void; unmount(): void}
 

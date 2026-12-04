@@ -1,65 +1,35 @@
-import {existsSync, readFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import path from 'node:path'
 import {Effect} from 'effect'
-import {z} from 'zod'
-
-const DEVTOOLS = {
-  router: {wrapper: '@tanstack/react-router-devtools', core: '@tanstack/router-devtools-core', needs: []},
-  query: {
-    wrapper: '@tanstack/react-query-devtools',
-    core: '@tanstack/query-devtools',
-    needs: ['@tanstack/react-query'],
-  },
-} as const
-
-const Devtool = z.enum(['router', 'query'])
-export type Devtool = z.infer<typeof Devtool>
 
 const VIRTUAL_PREFIX = 'virtual:conciv-tanstack-devtools/'
 
-const Manifest = z.object({name: z.string()})
+const PANELS = {
+  router: "export {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'",
+  query: "export {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'",
+} as const
 
-function readPackageName(directory: string): string | undefined {
-  const manifest = path.join(directory, 'package.json')
-  return existsSync(manifest) ? Manifest.safeParse(JSON.parse(readFileSync(manifest, 'utf8'))).data?.name : undefined
-}
+type Devtool = keyof typeof PANELS
 
-function findPackageDirectory(directory: string, name: string): string | null {
-  if (readPackageName(directory) === name) return directory
-  const parent = path.dirname(directory)
-  return parent === directory ? null : findPackageDirectory(parent, name)
-}
-
-export function resolveDevtoolsCore(directory: string, devtool: Devtool): Effect.Effect<string | null> {
-  const spec = DEVTOOLS[devtool]
-  return Effect.try(() => {
-    const project = createRequire(path.join(directory, 'package.json'))
-    spec.needs.forEach((name) => project.resolve(name))
-    const wrapper = project.resolve(spec.wrapper)
-    return findPackageDirectory(path.dirname(createRequire(wrapper).resolve(spec.core)), spec.core)
-  }).pipe(Effect.orElseSucceed(() => null))
+function isDevtool(name: string): name is Devtool {
+  return Object.hasOwn(PANELS, name)
 }
 
 function readDevtool(id: string): Devtool | null {
-  if (!id.startsWith(`\0${VIRTUAL_PREFIX}`)) return null
-  return Devtool.safeParse(id.slice(VIRTUAL_PREFIX.length + 1)).data ?? null
+  const name = id.startsWith(VIRTUAL_PREFIX) ? id.slice(VIRTUAL_PREFIX.length) : ''
+  return isDevtool(name) ? name : null
 }
 
-function writeModule(devtool: Devtool, core: string | null): string {
-  if (core === null) return 'export const core = null'
-  const exported = `export * as core from ${JSON.stringify(core)}`
-  return devtool === 'query' ? `${exported}\nexport {onlineManager as online} from '@tanstack/react-query'` : exported
+function writeModule(devtool: Devtool): string {
+  return ["export {createElement} from 'react'", "export {createRoot} from 'react-dom/client'", PANELS[devtool]].join(
+    '\n',
+  )
 }
 
-export function devtoolsHooks(directory: string) {
+export function devtoolsHooks() {
   return {
-    resolveId: (id: string) =>
-      Effect.succeed(id.startsWith(VIRTUAL_PREFIX) && readDevtool(`\0${id}`) !== null ? `\0${id}` : null),
+    resolveId: (id: string) => Effect.succeed(readDevtool(id) === null ? null : `\0${id}`),
     load: (id: string) => {
-      const devtool = readDevtool(id)
-      if (devtool === null) return Effect.succeed(null)
-      return Effect.map(resolveDevtoolsCore(directory, devtool), (core) => writeModule(devtool, core))
+      const devtool = id.startsWith('\0') ? readDevtool(id.slice(1)) : null
+      return Effect.succeed(devtool === null ? null : writeModule(devtool))
     },
   }
 }

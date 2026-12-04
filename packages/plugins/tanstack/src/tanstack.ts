@@ -50,6 +50,6 @@ export default Plugin.define({
           ),
         )
       yield* register(ctx, tanstack)
-      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
+      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks()))
     }),
 })
