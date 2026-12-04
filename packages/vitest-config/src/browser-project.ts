@@ -102,19 +102,25 @@ function packageDirectory(name: string, from: string): string | undefined {
 const TEST_UTILS = '@internal/frontend-test-utils'
 const WIDGET = '@conciv/app'
 const WIDGET_CHUNK = 'dist/mount-impl-*.js'
+const SHELL_ROUTE_SCREENS = 'src/routes/*.lazy.tsx'
+
+type ShellDirectories = {shell: string; carriers: string[]; chain: string[]}
 
 function widgetWarmup(): string[] {
   const widget = packageDirectory(WIDGET, process.cwd())
   return widget === undefined ? [] : [join(widget, WIDGET_CHUNK)]
 }
 
-async function scannedEntries(): Promise<string[]> {
-  const directories = await shellDirectories()
+function shellWarmup(directories: ShellDirectories | undefined): string[] {
+  return directories === undefined ? [] : [join(directories.shell, SHELL_ROUTE_SCREENS)]
+}
+
+function scannedEntries(directories: ShellDirectories | undefined): string[] {
   const shell = directories === undefined || directories.shell === process.cwd() ? [] : [directories.shell]
   return [process.cwd(), ...shell].flatMap(sourcePatterns)
 }
 
-async function shellDirectories(): Promise<{shell: string; carriers: string[]; chain: string[]} | undefined> {
+async function shellDirectories(): Promise<ShellDirectories | undefined> {
   const own = ManifestNameSchema.parse(JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')))
   const direct = own.name === SHELL ? process.cwd() : packageDirectory(SHELL, process.cwd())
   const utils = packageDirectory(TEST_UTILS, process.cwd())
@@ -217,7 +223,9 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   const engines = await engineCommands()
   const styles = generatedStyles()
   const solid = hasServingPlugin(authorPlugins, 'solid') ? [] : [solidPlugin()]
-  const entries = await scannedEntries()
+  const directories = await shellDirectories()
+  const entries = scannedEntries(directories)
+  const warmup = [...widgetWarmup(), ...shellWarmup(directories)]
   const project = (
     name: string,
     include: string[],
@@ -226,7 +234,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   ): TestProjectInlineConfiguration => ({
     extends: true,
     plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
-    server: {fs: {strict: false}, warmup: {clientFiles: widgetWarmup()}},
+    server: {fs: {strict: false}, warmup: {clientFiles: warmup}},
     optimizeDeps: {entries},
     test: {
       name,
