@@ -197,7 +197,7 @@ describe('the connection machine', () => {
     })
   })
 
-  it('a socket closed for a revoked login is not opened again and the page is revoked', () => {
+  it('a socket closed for a revoked login is not opened again and the page is revoked, and one the engine closes going away is opened again only on Retry or when the page is shown again', () => {
     const toTrusted: ConnectionEvent[] = [
       {type: 'call-started'},
       {type: 'retry-due', attempt: 1},
@@ -216,6 +216,26 @@ describe('the connection machine', () => {
       {type: 'close-peer'},
     ])
     expect(closed.state).toMatchObject({socket: 'closed', trust: 'revoked', token: undefined})
+
+    const goingAway = transitionPage(
+      {connection: trusted, visible: true},
+      {type: 'socket-closed', attempt: 1, code: 1001},
+    )
+    expect(goingAway.effects).toEqual([
+      {type: 'publish', signal: {type: 'reachable', reachable: false}},
+      {type: 'close-peer'},
+    ])
+    expect(goingAway.state.connection).toMatchObject({socket: 'waiting', trust: 'trusted', attempt: 2})
+    expect(transitionPage(goingAway.state, {type: 'call-started'}).effects).toEqual([])
+    expect(transitionPage(goingAway.state, {type: 'reset-requested'}).effects).toEqual([
+      {type: 'schedule-retry', attempt: 3, delayMs: 0},
+    ])
+
+    const hidden = transitionPage(goingAway.state, {type: 'page-hidden'})
+    expect(hidden.effects).toEqual([])
+    expect(transitionPage(hidden.state, {type: 'page-visible'}).effects).toEqual([
+      {type: 'schedule-retry', attempt: 4, delayMs: 0},
+    ])
   })
 
   it("a stalled socket is closed and opened again, the old socket's events are ignored, and an event stream the engine ends backs off", () => {

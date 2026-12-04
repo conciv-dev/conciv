@@ -1,4 +1,4 @@
-import {DEV_SERVER_CHANGED_EVENT, DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
+import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
 import type {LogLevel} from '@conciv/types/config-types'
 import {existsSync} from 'node:fs'
 import {dirname, join} from 'node:path'
@@ -22,16 +22,6 @@ const HOST_WIDGET_SETTINGS = [
   `  } catch {`,
   `    return {}`,
   `  }`,
-  `}`,
-]
-
-const DEV_SERVER_REPORT = [
-  `function reportDevServer(connected) {`,
-  `  window.dispatchEvent(new CustomEvent(${JSON.stringify(DEV_SERVER_CHANGED_EVENT)}, {detail: {connected}}))`,
-  `}`,
-  `if (typeof window !== 'undefined' && import.meta.hot) {`,
-  `  import.meta.hot.on('vite:ws:disconnect', () => reportDevServer(false))`,
-  `  import.meta.hot.on('vite:ws:connect', () => reportDevServer(true))`,
   `}`,
 ]
 
@@ -84,7 +74,6 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
     `import {${surface === 'dock' ? 'createConciv' : 'mountConciv'}} from ${JSON.stringify(options.embedEntry)}`,
     `import {logWidgetFailure} from ${JSON.stringify(WIDGET_START_SPECIFIER)}`,
     ...apiBaseLine,
-    ...DEV_SERVER_REPORT,
     ...(surface === 'dock'
       ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logLevel)]
       : pageMount(options.logLevel)),
