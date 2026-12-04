@@ -3,13 +3,14 @@ import {isEqual, isPlainObject} from 'es-toolkit'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
+import type {EventLevel} from '@conciv/protocol'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {RANGES, parseData, shortId} from './format.js'
+import {RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
-import {EVENT_LEVELS, toggled, type EventLevel, type LogSourceChoice, type View} from './view-state.js'
+import {EVENT_LEVELS, toggled, type LogSourceChoice, type View} from './view-state.js'
 
 const SHOWN = 200
 
@@ -47,8 +48,7 @@ function sourceLabel(source: string | null): string {
 }
 
 function isEngineCall(row: LogRow): boolean {
-  const data = parseData(row.data)
-  return isPlainObject(data) && 'rpc' in data
+  return row.data !== null && Object.hasOwn(row.data, 'rpc')
 }
 
 function rowFields(row: LogRow): readonly {label: string; value: string}[] {
@@ -77,7 +77,7 @@ type LogEntry = {readonly row: LogRow; readonly count: number}
 function readMessageObject(row: LogRow): Readonly<Record<string, unknown>> | undefined {
   const text = row.message ?? ''
   if (!text.startsWith('{')) return undefined
-  const parsed = parseData(text)
+  const parsed = parseMessageJson(text)
   return isPlainObject(parsed) && typeof parsed.msg === 'string' ? parsed : undefined
 }
 
@@ -85,7 +85,8 @@ const MESSAGE_FIELD = /^\{"msg":("(?:[^"\\]|\\.)*")/
 
 function readMessage(row: LogRow): string {
   const text = row.message ?? row.error ?? ''
-  const msg = readMessageObject(row)?.msg ?? parseData(MESSAGE_FIELD.exec(text)?.[1] ?? null)
+  const quoted = MESSAGE_FIELD.exec(text)?.[1]
+  const msg = readMessageObject(row)?.msg ?? (quoted === undefined ? undefined : parseMessageJson(quoted))
   return typeof msg === 'string' ? msg : text
 }
 
@@ -153,7 +154,6 @@ function logColumns(ui: InternalUi): Column<LogEntry>[] {
 }
 
 function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
-  const data = createMemo(() => parseData(props.row.data))
   const messageObject = createMemo(() => readMessageObject(props.row))
   return (
     <section
@@ -171,9 +171,7 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
         </For>
       </dl>
       <Show when={messageObject()}>{(value) => <props.ui.Json value={value()} />}</Show>
-      <Show when={data() !== undefined}>
-        <props.ui.Json value={data()} />
-      </Show>
+      <Show when={props.row.data}>{(data) => <props.ui.Json value={data()} />}</Show>
     </section>
   )
 }
@@ -209,8 +207,8 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.E
     const sourced = source === 'all' ? leveled : leveled.where(({log}) => eq(log.source, source))
     const searched = text === '' ? sourced : sourced.where(({log}) => ilike(log.message, `%${text}%`))
     return searched
-      .orderBy(({log}) => log.timestamp, 'desc')
-      .orderBy(({log}) => log.id, 'desc')
+      .orderBy(({log}) => log.timestamp, {direction: 'desc', stringSort: 'lexical'})
+      .orderBy(({log}) => log.id, {direction: 'desc', stringSort: 'lexical'})
       .limit(SHOWN)
   })
   const entries = createMemo(() => collapseRepeats(rows()))

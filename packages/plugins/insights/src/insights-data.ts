@@ -1,8 +1,8 @@
 import {
+  BasicIndex,
   createCollection,
   extractSimpleComparisons,
   parseOrderByExpression,
-  parseWhereExpression,
   type Collection,
   type LoadSubsetOptions,
   type SyncConfig,
@@ -12,7 +12,17 @@ import {queryCollectionOptions} from '@tanstack/query-db-collection'
 import {onCleanup} from 'solid-js'
 import type {PluginClient, QueryClient, RpcEventPayload} from '@conciv/client'
 import {rangeStart} from './format.js'
-import {Insights, type LiveView, type Range, type ResultRow, type Run, type SessionRow} from './rpc.js'
+import {logsWhere} from './logs-where.js'
+import {
+  RUN_STATUSES,
+  type Insights,
+  type LiveView,
+  type Range,
+  type ResultRow,
+  type Run,
+  type RunStatus,
+  type SessionRow,
+} from './rpc.js'
 
 export type InsightsClient = PluginClient<typeof Insights>
 
@@ -45,14 +55,6 @@ const RENEW_MS = 30_000
 
 const PAGE_MAX = 500
 
-const WatchInput = Insights.methods.watch.input
-
-const RunStatuses = Insights.methods.runs.input.shape.status
-
-export function readViewId(view: LiveView): string {
-  return JSON.stringify(view)
-}
-
 function entryKey(entry: Pick<ResultEntry, 'key' | 'id'>): string {
   return `${entry.key}|${entry.id}`
 }
@@ -71,7 +73,7 @@ function readWatchedView(options: LoadSubsetOptions): string | undefined {
   return typeof found?.value === 'string' ? found.value : undefined
 }
 
-function watchViews(rpc: InsightsClient, params: SyncParams): SyncConfigRes {
+function watchViews(rpc: InsightsClient, known: ReadonlyMap<string, LiveView>, params: SyncParams): SyncConfigRes {
   const leases = new Map<string, Lease>()
   const views = new Map<string, string>()
 
@@ -97,7 +99,9 @@ function watchViews(rpc: InsightsClient, params: SyncParams): SyncConfigRes {
   }
 
   const watch = async (view: string) => {
-    const watched = await rpc.watch(WatchInput.parse({view: JSON.parse(view)}))
+    const live = known.get(view)
+    if (live === undefined) throw new Error(`Insights has no view ${view}`)
+    const watched = await rpc.watch({view: live})
     views.set(watched.key, view)
     const lease = leases.get(view)
     if (lease !== undefined) lease.key = watched.key
@@ -165,11 +169,11 @@ function watchViews(rpc: InsightsClient, params: SyncParams): SyncConfigRes {
   }
 }
 
-function resultsCollection(rpc: InsightsClient) {
+function resultsCollection(rpc: InsightsClient, known: ReadonlyMap<string, LiveView>) {
   return createCollection<ResultEntry, string>({
     getKey: entryKey,
     syncMode: 'on-demand',
-    sync: {rowUpdateMode: 'full', sync: (params) => watchViews(rpc, params)},
+    sync: {rowUpdateMode: 'full', sync: (params) => watchViews(rpc, known, params)},
   })
 }
 
@@ -198,55 +202,33 @@ async function readWindow<Row>(
   return rows.slice(offset, wanted)
 }
 
-function celPath(field: readonly (string | number)[]): string {
-  return field.join('.')
-}
-
-function readContained(pattern: unknown): string {
-  return String(pattern).replace(/^%/, '').replace(/%$/, '')
-}
-
-function refuse(operator: string): string {
-  throw new Error(`The Insights logs cannot filter with ${operator}`)
-}
-
-export function logsCel(options: LoadSubsetOptions | undefined, engineCalls: boolean): string | undefined {
-  const filtered = parseWhereExpression<string>(options?.where, {
-    handlers: {
-      eq: (field: readonly (string | number)[], value: unknown) => `${celPath(field)} == ${JSON.stringify(value)}`,
-      in: (field: readonly (string | number)[], values: unknown) => `${celPath(field)} in ${JSON.stringify(values)}`,
-      ilike: (field: readonly (string | number)[], pattern: unknown) =>
-        `${celPath(field)}.contains(${JSON.stringify(readContained(pattern))})`,
-      and: (...conditions: string[]) => conditions.map((condition) => `(${condition})`).join(' && '),
-    },
-    onUnknownOperator: refuse,
-  })
-  const conditions = [filtered ?? undefined, engineCalls ? undefined : '!has(data.rpc)'].filter(
-    (condition) => condition !== undefined,
-  )
-  return conditions.length > 0 ? conditions.map((condition) => `(${condition})`).join(' && ') : undefined
-}
-
 function readSort(options: LoadSubsetOptions | undefined): 'asc' | 'desc' {
   return parseOrderByExpression(options?.orderBy)[0]?.direction ?? 'desc'
 }
 
-function readStatuses(options: LoadSubsetOptions | undefined) {
+function isRunStatus(value: unknown): value is RunStatus {
+  return RUN_STATUSES.some((status) => status === value)
+}
+
+function readStatuses(options: LoadSubsetOptions | undefined): RunStatus[] | undefined {
   const found = extractSimpleComparisons(options?.where).find((comparison) => comparison.field.join('.') === 'status')
   if (found === undefined) return undefined
-  return RunStatuses.parse(found.operator === 'eq' ? [found.value] : found.value)
+  const values: unknown[] = Array.isArray(found.value) ? found.value : [found.value]
+  return values.filter(isRunStatus)
 }
 
 function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Range, engineCalls: boolean) {
   return createCollection(
     queryCollectionOptions({
-      queryKey: rpc.rows.key({input: {scope: {range}, where: logsCel(undefined, engineCalls)}}),
+      queryKey: rpc.rows.key({input: {scope: {range}, where: logsWhere(undefined, engineCalls)}}),
       syncMode: 'on-demand',
+      autoIndex: 'eager',
+      defaultIndexType: BasicIndex,
       queryClient,
       getKey: (event: LogRow) => event.id,
       queryFn: (context) => {
         const options = context.meta?.loadSubsetOptions
-        const where = logsCel(options, engineCalls)
+        const where = logsWhere(options?.where, engineCalls)
         const sort = readSort(options)
         return readWindow<LogRow>(
           (cursor, limit, signal) =>
@@ -266,6 +248,8 @@ function runsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
     queryCollectionOptions({
       queryKey: rpc.runs.key({input: {scope: {range}}}),
       syncMode: 'on-demand',
+      autoIndex: 'eager',
+      defaultIndexType: BasicIndex,
       queryClient,
       getKey: (run: Run) => run.runId,
       queryFn: (context) => {
@@ -289,6 +273,8 @@ function sessionsCollection(rpc: InsightsClient, queryClient: QueryClient) {
     queryCollectionOptions({
       queryKey: rpc.sessions.key(),
       syncMode: 'on-demand',
+      autoIndex: 'eager',
+      defaultIndexType: BasicIndex,
       queryClient,
       getKey: (session: SessionRow) => session.id,
       queryFn: (context) =>
@@ -309,6 +295,7 @@ type RunsCollection = ReturnType<typeof runsCollection>
 
 export type InsightsData = {
   readonly results: ReturnType<typeof resultsCollection>
+  readonly viewId: (view: LiveView) => string
   readonly logs: (range: Range, engineCalls: boolean) => LogsCollection
   readonly runs: (range: Range) => RunsCollection
   readonly sessions: ReturnType<typeof sessionsCollection>
@@ -319,7 +306,8 @@ function isSyncing(collection: Pick<Collection, 'status'>): boolean {
 }
 
 export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient): InsightsData {
-  const results = resultsCollection(rpc)
+  const known = new Map<string, LiveView>()
+  const results = resultsCollection(rpc, known)
   const sessions = sessionsCollection(rpc, queryClient)
   const logs = new Map<string, LogsCollection>()
   const runs = new Map<Range, RunsCollection>()
@@ -369,5 +357,11 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
     runs.forEach((collection) => void collection.cleanup())
   })
 
-  return {results, logs: readLogs, runs: readRuns, sessions}
+  const viewId = (view: LiveView): string => {
+    const id = JSON.stringify(view)
+    known.set(id, view)
+    return id
+  }
+
+  return {results, viewId, logs: readLogs, runs: readRuns, sessions}
 }

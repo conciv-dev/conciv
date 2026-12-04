@@ -2,10 +2,12 @@ import {describe} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {sumBy, uniq} from 'es-toolkit'
+import {IR} from '@tanstack/db'
 import {z} from 'zod'
+import {logsWhere} from '../../src/logs-where.js'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
-  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, and an unrenewed lease is dropped while a renewed one is kept', async ({
+  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where', async ({
     createEngine,
     expect,
   }) => {
@@ -22,6 +24,10 @@ describe('the insights engine part answers from the store and keeps watched view
     const Series = z.object({buckets: z.array(z.number()), rows: z.array(SeriesRow)})
 
     const RowsPage = z.object({events: z.array(z.object({id: z.string()})), next: z.string().nullable()})
+
+    const MessagesPage = z.object({events: z.array(z.object({message: z.string().nullable()}))})
+
+    const QUOTED = 'said "hi" \\ then\nleft'
 
     const RunsPage = z.object({
       runs: z.array(z.object({runId: z.string(), status: z.string(), startedAt: z.number()})),
@@ -63,10 +69,16 @@ describe('the insights engine part answers from the store and keeps watched view
     const client = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const scope = {range: '1h'}
 
+    const settled = (status: string) =>
+      engine.event('rpc.insights.rowChanged', {data: {table: 'runs', upsert: {sessionId: engine.session.id, status}}})
+    const completed = await settled('completed')
     await engine.reply(TestLLM.text('First answer'))
     await engine.session.send('one')
+    await completed.arrived
+    const failed = await settled('failed')
     await engine.reply(TestLLM.failAfter(new Error('the model is down')))
     await expect(engine.session.send('two')).rejects.toThrow('the model is down')
+    await failed.arrived
     const now = Date.now()
     await client.logs.write({
       events: [
@@ -75,6 +87,7 @@ describe('the insights engine part answers from the store and keeps watched view
         errorEvent(now - 20 * MINUTE - 2000, 'checkout', 'charge failed 3'),
         errorEvent(now - 40 * MINUTE, 'search', 'index missing'),
         {level: 'info', timestamp: iso(now - 10 * MINUTE), service: 'checkout', fields: {message: 'charged'}},
+        {level: 'info', timestamp: iso(now - 10 * MINUTE), service: 'search', fields: {message: QUOTED}},
       ],
     })
 
@@ -115,6 +128,35 @@ describe('the insights engine part answers from the store and keeps watched view
     const ids = await readPages(undefined, [])
     expect(ids).toHaveLength(4)
     expect(uniq(ids)).toHaveLength(4)
+    const field = (name: string) => new IR.PropRef([name])
+    const value = (literal: unknown) => new IR.Value(literal)
+    const call = (name: string, ...args: IR.BasicExpression[]) => new IR.Func<boolean>(name, args)
+    const readMessages = async (where: IR.BasicExpression<boolean>, engineCalls: boolean) => {
+      const page = MessagesPage.parse(
+        await engine.rpc.call('insights', 'rows', {scope, where: logsWhere(where, engineCalls), limit: 50}),
+      )
+      return page.events.map((event) => event.message).toSorted()
+    }
+    const recentFailures = call(
+      'and',
+      call('in', field('service'), value(['checkout', 'search'])),
+      call('not', call('eq', field('level'), value('info'))),
+      call('gte', field('timestamp'), value(iso(now - 30 * MINUTE))),
+    )
+    expect(await readMessages(recentFailures, false)).toEqual(['charge failed 1', 'charge failed 2', 'charge failed 3'])
+    const patterns = call(
+      'or',
+      call('ilike', field('message'), value('%CHARGE FAILED _')),
+      call('like', field('message'), value('index%')),
+      call('eq', field('message'), value(QUOTED)),
+    )
+    expect(await readMessages(patterns, true)).toEqual([
+      'charge failed 1',
+      'charge failed 2',
+      'charge failed 3',
+      'index missing',
+      QUOTED,
+    ])
     const firstRun = RunsPage.parse(await engine.rpc.call('insights', 'runs', {scope, limit: 1}))
     const secondRun = RunsPage.parse(
       await engine.rpc.call('insights', 'runs', {scope, limit: 1, cursor: firstRun.next ?? undefined}),

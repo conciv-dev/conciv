@@ -2,7 +2,7 @@ import {Clock, Effect, Queue} from 'effect'
 import {isEqual, keyBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {currentScope, fillRows, readOverview, readSeries, readServiceTotals, seriesEntries} from './procedures.js'
-import type {LiveView, ResultRow, SeriesRow} from './rpc.js'
+import type {LiveView, ResultRow, Results, SeriesRow} from './rpc.js'
 import {openScope} from './scope.js'
 
 const LEASE_MS = 60_000
@@ -10,8 +10,6 @@ const LEASE_MS = 60_000
 const QUIET = '1 second'
 
 type Watched = {readonly view: LiveView; readonly rows: readonly ResultRow[]; readonly expiresAt: number}
-
-export type Results = {readonly key: string; readonly upserts: ResultRow[]; readonly deletes: string[]}
 
 function isSeriesRow(row: ResultRow): row is SeriesRow {
   return 'bucket' in row
