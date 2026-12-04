@@ -21,19 +21,6 @@ const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
 
-const SHELL_DEPENDENCIES = [
-  '@solid-primitives/active-element',
-  '@solid-primitives/date',
-  '@solid-primitives/keyed',
-  '@solid-primitives/mutation-observer',
-  '@solid-primitives/resize-observer',
-  '@tanstack/hotkeys',
-  'semver/functions/lt',
-  'semver/functions/valid',
-  '@conciv/mascot > gsap',
-  '@conciv/mascot > gsap/MotionPathPlugin',
-]
-
 type BrowserName = 'chromium' | 'firefox'
 
 const UnoConfigModuleSchema = z.object({
@@ -114,27 +101,29 @@ async function scannedEntries(): Promise<string[]> {
   return [process.cwd(), ...shell].flatMap(sourcePatterns)
 }
 
-async function shellDirectories(): Promise<{shell: string; carriers: string[]; chain: string[]} | undefined> {
+async function shellDirectories(): Promise<{shell: string; carriers: string[]} | undefined> {
   const own = ManifestNameSchema.parse(JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')))
   const direct = own.name === SHELL ? process.cwd() : packageDirectory(SHELL, process.cwd())
   const utils = packageDirectory(TEST_UTILS, process.cwd())
   const shell = direct ?? (utils === undefined ? undefined : packageDirectory(SHELL, utils))
   if (shell === undefined) return undefined
-  const chain = own.name === SHELL ? [] : direct === undefined ? [TEST_UTILS, SHELL] : [SHELL]
-  return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])], chain}
+  return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])]}
 }
 
-function shellDependencies(): Plugin {
+function isLinked(name: string, root: string): boolean {
+  const link = join(root, 'node_modules', name)
+  return existsSync(link) && !realpathSync(link).split('/').includes('node_modules')
+}
+
+function scannedLinkedPackages(): Plugin {
   return {
-    name: 'conciv:test-shell-dependencies',
-    async config() {
-      const directories = await shellDirectories()
-      if (directories === undefined) return
-      return {
-        optimizeDeps: {
-          include: SHELL_DEPENDENCIES.map((dependency) => [...directories.chain, dependency].join(' > ')),
-        },
-      }
+    name: 'conciv:test-scanned-linked-packages',
+    enforce: 'post',
+    config(config) {
+      const excluded = config.optimizeDeps?.exclude
+      if (excluded === undefined) return
+      const kept = excluded.filter((name) => !isLinked(name, config.root ?? process.cwd()))
+      excluded.splice(0, excluded.length, ...kept)
     },
   }
 }
@@ -225,7 +214,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     browsers: BrowserName[],
   ): TestProjectInlineConfiguration => ({
     extends: true,
-    plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
+    plugins: [styles, scannedLinkedPackages(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}, warmup: {clientFiles: widgetWarmup()}},
     optimizeDeps: {entries},
     test: {
