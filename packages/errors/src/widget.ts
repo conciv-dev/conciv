@@ -77,6 +77,20 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     why: 'The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.',
     fix: 'Mount the widget with an apiBase, then rebind it.',
   },
+  LOGIN_CODE_MISMATCH: {
+    status: 401,
+    message: "That code didn't match. Check your terminal and try again.",
+  },
+  LOGIN_CODE_EXPIRED: {
+    status: 401,
+    message: 'That code expired. Send a new code and use the one your terminal prints.',
+  },
+  LOGIN_FAILED: {
+    message: 'Something went wrong while authorizing. Please try again.',
+  },
+  LOGIN_CODE_NOT_SENT: {
+    message: 'Could not ask the dev server for a code. Please try again.',
+  },
   PREVIEW_READ_ONLY: {
     status: 403,
     message: 'the session preview is read-only',

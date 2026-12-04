@@ -7,7 +7,7 @@ const panelSessionSearchSchema = z.object({
   popOut: z.literal('lost').optional().catch(undefined),
 })
 
-export const Route = createFileRoute('/panel/$sessionId')({
+export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   beforeLoad: async ({context, params}) => {
     const resolved = await context.queryClient
