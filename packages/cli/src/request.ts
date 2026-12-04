@@ -122,7 +122,6 @@ function rpcFailure(error: ORPCError<string, unknown>): Error {
     why: detail?.why,
     fix: detail?.fix,
     internal: rpcFields(error),
-    cause: error,
   })
 }
 
