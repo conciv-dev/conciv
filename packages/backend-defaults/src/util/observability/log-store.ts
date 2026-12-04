@@ -10,18 +10,20 @@ import type {
   LogsAttributesOutput,
   LogsCleanupOutput,
   LogsQuery,
+  LogsQueryOutput,
 } from '@conciv/protocol'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
 import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
 import type {ConcivDb} from '../../db/connection.js'
+import type {logEvents} from '../../db/schema.js'
 import type * as LogLevel from './log-level.js'
 import {insertRows, logRows} from './log-query.js'
 
 export interface Interface {
   readonly drain: (event: WideEvent) => void
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
-  readonly query: (input: LogsQuery) => Effect.Effect<Logs.LogsQueryResult, EvlogError>
+  readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogEvent>
@@ -79,7 +81,7 @@ function errorText(value: unknown): string | null {
   }
 }
 
-export function extractRow(context: DrainContext): StoredLogEvent {
+export function extractRow(context: DrainContext): typeof logEvents.$inferSelect {
   const {event, request} = context
   const data = Object.fromEntries(
     Object.entries(event).filter(([key, value]) => !INDEXED_FIELDS.includes(key) && value !== undefined),
