@@ -98,6 +98,7 @@ export type ChatPlane = {
   live: (sessionId: SessionId) => Promise<boolean>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
   saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
+  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Promise<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
@@ -304,6 +305,8 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     record: (sessionId, chunks) => server.record(sessionId, chunks),
     saveProgram: (sessionId, program) =>
       server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
+    storeProgram: (sessionId, program) =>
+      server.storeActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
     recordRunError: async (sessionId, runId, message) => {

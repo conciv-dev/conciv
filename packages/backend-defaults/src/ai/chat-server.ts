@@ -301,6 +301,7 @@ export type ChatServer = ChatDelivery & {
   hydrate: (threadId: string, window?: ChatThreadWindow) => Promise<ChatThread>
   record: (threadId: string, chunks: readonly ChatEvent[]) => Promise<void>
   saveActivity: (threadId: string, chunk: ChatEvent) => Promise<void>
+  storeActivity: (threadId: string, chunk: ChatEvent) => Promise<void>
   codeRunner: (
     codeMode: readonly ChatTool[],
     search: ((input: unknown) => Promise<unknown>) | null,
@@ -1014,6 +1015,10 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       ),
     saveActivity: (threadId, chunk) =>
       inSpan(tracer, 'ChatServer.saveActivity', {'conciv.session.id': threadId}, () => saveActivity(threadId, chunk)),
+    storeActivity: (threadId, chunk) =>
+      inSpan(tracer, 'ChatServer.storeActivity', {'conciv.session.id': threadId}, () =>
+        savingShown(threadId, () => recordActivities(threadId, [chunk])),
+      ),
     codeRunner: (codeMode, search) => {
       if (driver === null) return null
       const coded = codeModeTools({

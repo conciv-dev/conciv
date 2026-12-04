@@ -870,10 +870,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
+  const programsScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential'))
   const programs = await pluginHost.runPromise(
-    makeCodeModePrograms(async (sessionID, program) => {
-      await planeRef.current?.saveProgram(sessionID, program)
-    }),
+    makeCodeModePrograms(
+      async (sessionID, program) => {
+        await planeRef.current?.saveProgram(sessionID, program)
+      },
+      async (sessionID, program) => {
+        await planeRef.current?.storeProgram(sessionID, program)
+      },
+    ).pipe(Scope.provide(programsScope)),
   )
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})

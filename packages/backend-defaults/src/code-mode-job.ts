@@ -121,16 +121,41 @@ function readWaited(info: Job.Info): WaitedJob {
   }
 }
 
-export type CodeModePrograms = {
-  readonly live: Ref.Ref<Readonly<Record<string, SubscriptionRef.SubscriptionRef<CodeModeProgram>>>>
-  readonly save: (sessionID: SessionId, program: CodeModeProgram) => Promise<void>
+type LiveProgram = {
+  readonly sessionID: SessionId
+  readonly program: SubscriptionRef.SubscriptionRef<CodeModeProgram>
 }
 
-export function makeCodeModePrograms(save: CodeModePrograms['save']) {
-  return Ref.make<Readonly<Record<string, SubscriptionRef.SubscriptionRef<CodeModeProgram>>>>({}).pipe(
-    Effect.map((live): CodeModePrograms => ({live, save})),
-  )
+type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Promise<void>
+
+export type CodeModePrograms = {
+  readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
+  readonly save: ProgramSave
 }
+
+const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
+  SubscriptionRef.get(live.program).pipe(
+    Effect.map((row) => transitionCalls(row, {type: 'ended', status: 'cancelled', at})),
+    Effect.flatMap((row) => Effect.promise(() => store(live.sessionID, row))),
+    Effect.catchCause((cause) =>
+      Effect.logWarning('A Code Mode program could not store its row at engine stop', cause),
+    ),
+  )
+
+export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function* (
+  save: ProgramSave,
+  store: ProgramSave,
+) {
+  const live = yield* Ref.make<Readonly<Record<string, LiveProgram>>>({})
+  yield* Effect.addFinalizer(() =>
+    Effect.all([Ref.get(live), Clock.currentTimeMillis]).pipe(
+      Effect.flatMap(([programs, at]) =>
+        Effect.forEach(Object.values(programs), storeStopped(store, at), {concurrency: 'unbounded'}),
+      ),
+    ),
+  )
+  return {live, save} satisfies CodeModePrograms
+})
 
 export const liveProgramJobs = (programs: CodeModePrograms) =>
   Ref.get(programs.live).pipe(Effect.map((live): ReadonlySet<string> => new Set(Object.keys(live))))
@@ -138,13 +163,13 @@ export const liveProgramJobs = (programs: CodeModePrograms) =>
 const emitted = (emit: ProgramEmit) => (program: CodeModeProgram) => Effect.sync(() => emit(program))
 
 const followProgram = Effect.fnUntraced(function* (programs: CodeModePrograms, id: string, emit: ProgramEmit | null) {
-  const program = (yield* Ref.get(programs.live))[id]
+  const program = (yield* Ref.get(programs.live))[id]?.program
   if (emit === null || program === undefined) return
   yield* SubscriptionRef.changes(program).pipe(Stream.runForEach(emitted(emit)), Effect.forkScoped)
 })
 
 const emitSettled = Effect.fnUntraced(function* (programs: CodeModePrograms, id: string, emit: ProgramEmit | null) {
-  const program = (yield* Ref.get(programs.live))[id]
+  const program = (yield* Ref.get(programs.live))[id]?.program
   if (emit === null || program === undefined) return
   yield* Effect.flatMap(SubscriptionRef.get(program), emitted(emit))
 })
@@ -241,7 +266,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
     const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.origin))
-    yield* Ref.update(programs.live, (live) => ({...live, [id]: program}))
+    yield* Ref.update(programs.live, (live) => ({...live, [id]: {sessionID, program}}))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
       Effect.promise(() => programs.save(sessionID, row)).pipe(
