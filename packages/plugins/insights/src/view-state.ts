@@ -1,5 +1,6 @@
 import {useTransition, type Accessor} from 'solid-js'
 import {createStore, produce, type SetStoreFunction} from 'solid-js/store'
+import {isEqual} from 'es-toolkit'
 import type {EventLevel} from '@conciv/protocol'
 import type {Range, RunStatus} from './rpc.js'
 
@@ -30,7 +31,7 @@ export type ViewState = {
 
 export type View = {readonly state: ViewState; readonly set: SetStoreFunction<ViewState>}
 
-const DEFAULT_FILTERS: Filters = {
+export const DEFAULT_FILTERS: Filters = {
   overview: {range: '24h'},
   logs: {levels: [], source: 'all', text: '', range: '24h', engineCalls: false},
   runs: {statuses: [], range: '24h'},
@@ -65,6 +66,10 @@ export function useRefilter(view: () => View): Refiltering {
     void start(() => set('applied', produce(write)))
   }
   return {pending, start, refilter}
+}
+
+export function isFiltered(view: View, section: keyof Filters): boolean {
+  return !isEqual(view.state.applied[section], DEFAULT_FILTERS[section])
 }
 
 export function toggled<T>(values: readonly T[], value: T, on: boolean): T[] {

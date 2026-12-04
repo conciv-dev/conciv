@@ -2,6 +2,8 @@ import {ErrorBoundary, For, Show, Suspense, type JSX} from 'solid-js'
 import type {QueryUtils} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
 import type {InsightsData} from './insights-data.js'
+import {rangeLabel} from './format.js'
+import type {Range} from './rpc.js'
 
 export type SectionProps = {
   readonly ui: InternalUi
@@ -55,6 +57,27 @@ export function Loaded(props: LoadedProps): JSX.Element {
 
 export function Empty(props: {children: string}): JSX.Element {
   return <p class="text-chat-sm text-chat-text-3 m-0 py-6 text-center">{props.children}</p>
+}
+
+type NoRowsProps = {
+  readonly ui: InternalUi
+  readonly what: string
+  readonly range: Range
+  readonly filtered: boolean
+  readonly onClear: () => void
+}
+
+export function NoRows(props: NoRowsProps): JSX.Element {
+  return (
+    <Show when={props.filtered} fallback={<Empty>{`No ${props.what} in the ${rangeLabel(props.range)}.`}</Empty>}>
+      <div class="flex flex-col items-center">
+        <Empty>{`No ${props.what} match these filters.`}</Empty>
+        <props.ui.Button size="small" variant="neutral" onClick={() => props.onClear()}>
+          Clear filters
+        </props.ui.Button>
+      </div>
+    </Show>
+  )
 }
 
 export function Parts(props: {values: readonly string[]}): JSX.Element {

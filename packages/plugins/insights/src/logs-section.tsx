@@ -8,9 +8,18 @@ import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
-import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
+import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
-import {EVENT_LEVELS, toggled, useRefilter, type LogFilters, type LogSourceChoice, type View} from './view-state.js'
+import {
+  DEFAULT_FILTERS,
+  EVENT_LEVELS,
+  isFiltered,
+  toggled,
+  useRefilter,
+  type LogFilters,
+  type LogSourceChoice,
+  type View,
+} from './view-state.js'
 
 const SHOWN = 200
 
@@ -185,7 +194,13 @@ function matchesFilters(row: LogRow, filters: LogFilters): boolean {
   )
 }
 
-function LogList(props: {ui: InternalUi; view: View; data: InsightsData; busy: boolean}): JSX.Element {
+function LogList(props: {
+  ui: InternalUi
+  view: View
+  data: InsightsData
+  busy: boolean
+  onClear: () => void
+}): JSX.Element {
   const columns = createMemo(() => logColumns(props.ui))
   const filters = createMemo(() => readFilters(props.view), undefined, {equals: isEqual})
   const rows = useLiveQuery((q) => {
@@ -208,7 +223,18 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData; busy: b
     props.view.set('logs', 'opened', undefined)
   }
   return (
-    <Show when={rows().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
+    <Show
+      when={rows().length > 0}
+      fallback={
+        <NoRows
+          ui={props.ui}
+          what="logs"
+          range={props.view.state.applied.logs.range}
+          filtered={isFiltered(props.view, 'logs')}
+          onClear={props.onClear}
+        />
+      }
+    >
       <div class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate">
         <Table
           ui={props.ui}
@@ -289,6 +315,10 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
   const chosen = () => props.view.state.chosen.logs
   const {pending, refilter} = useRefilter(() => props.view)
   const tailFilters = createMemo(() => (props.view.state.logs.live ? readFilters(props.view) : undefined))
+  const clear = (): void => {
+    refilter('logs', DEFAULT_FILTERS.logs)
+    props.view.set('logs', 'draft', '')
+  }
   const levelItem = (level: EventLevel): UiMenuCheckbox => ({
     type: 'checkbox',
     closeOnSelect: false,
@@ -352,7 +382,7 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
         {(filters) => <LiveTail utils={props.utils} data={props.data} filters={filters} />}
       </Show>
       <Loaded ui={props.ui} what="logs">
-        <LogList ui={props.ui} view={props.view} data={props.data} busy={pending()} />
+        <LogList ui={props.ui} view={props.view} data={props.data} busy={pending()} onClear={clear} />
       </Loaded>
     </div>
   )

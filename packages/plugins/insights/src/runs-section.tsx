@@ -6,10 +6,10 @@ import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatCost, formatDuration, formatTokens, RANGES} from './format.js'
 import type {InsightsData} from './insights-data.js'
-import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
+import {FILTERS, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 import {RUN_STATUSES, type Range, type Run, type RunStatus} from './rpc.js'
-import {toggled, useRefilter, type RunFilters, type View} from './view-state.js'
+import {DEFAULT_FILTERS, isFiltered, toggled, useRefilter, type RunFilters, type View} from './view-state.js'
 
 const PAGE = 50
 
@@ -107,6 +107,7 @@ function RunsList(props: {
   shown: number
   onMore: () => void
   loadingMore: boolean
+  onClear: () => void
 }): JSX.Element {
   const filters = () => props.view.state.applied.runs
   const columns = createMemo(() => runColumns(props.ui))
@@ -126,7 +127,18 @@ function RunsList(props: {
   })
   const runs = createMemo(() => loaded().slice(0, props.shown))
   return (
-    <Show when={runs().length > 0} fallback={<Empty>No runs match these filters.</Empty>}>
+    <Show
+      when={runs().length > 0}
+      fallback={
+        <NoRows
+          ui={props.ui}
+          what="runs"
+          range={filters().range}
+          filtered={isFiltered(props.view, 'runs')}
+          onClear={props.onClear}
+        />
+      }
+    >
       <RunsSummary runs={runs()} />
       <Table
         ui={props.ui}
@@ -186,6 +198,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           shown={paging.shown}
           onMore={showMore}
           loadingMore={pending()}
+          onClear={() => rerun(DEFAULT_FILTERS.runs)}
         />
       </Loaded>
     </div>
