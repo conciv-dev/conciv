@@ -489,7 +489,7 @@ export function layer(retention: Retention, environment: string) {
         onDropped: (events) => {
           counts.dropped += events.length
         },
-      })((batch) => run(store(batch)))
+      })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
       yield* Effect.addFinalizer(() =>
         Deferred.isDone(ready).pipe(

@@ -307,6 +307,7 @@ describe('reading the stored logs', () => {
 
     await engine.restart()
     const spans = collector.spans()
+    expect(spans.find((span) => span.name === 'core.logs.cleanup')).toMatchObject({attributes: {deleted: 0}})
     const unevaluable = findSpan(spans, 'core.logs.query', `${ours} && status >= "500"`)
     expect(unevaluable).toMatchObject({
       attributes: {where: `${ours} && status >= "500"`, limit: 200, complete: false, pushed: 'service'},
