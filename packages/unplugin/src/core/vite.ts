@@ -20,10 +20,6 @@ import {z} from 'zod'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 
-function isStampedSource(id: string): boolean {
-  return STAMPED_SOURCES.include.test(id) && !STAMPED_SOURCES.exclude.some((pattern) => pattern.test(id))
-}
-
 const SOLID_SINGLETONS = [
   'solid-js',
   'solid-js/web',
@@ -282,17 +278,25 @@ async function readClaimedPackages(root: string, engine: Engine): Promise<string
   return claims.filter((name) => name !== null)
 }
 
+function readServerResolveOptions(server: ViteDevServer) {
+  return Object.values(server.environments)
+    .filter((environment) => environment.config.consumer === 'server')
+    .map((environment) => environment.config.resolve)
+}
+
 async function inlineClaimedPackages(server: ViteDevServer, engine: Engine): Promise<void> {
   const claimed = await readClaimedPackages(server.config.root, engine)
   if (claimed.length === 0) return
-  for (const environment of Object.values(server.environments)) {
-    const options = environment.config.resolve
-    if (environment.config.consumer === 'server' && options.noExternal !== true)
-      options.noExternal = [...[options.noExternal].flat(), ...claimed]
-  }
+  for (const options of readServerResolveOptions(server))
+    if (options.noExternal !== true) options.noExternal = [...[options.noExternal].flat(), ...claimed]
 }
 
-function reloadAfterBundlerChange(server: ViteDevServer) {
+async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
+  const claimed = await readClaimedPackages(server.config.root, engine)
+  const inlined = readServerResolveOptions(server).every(
+    ({noExternal}) => noExternal === true || claimed.every((name) => [noExternal].flat().includes(name)),
+  )
+  if (!inlined) return server.restart()
   for (const environment of Object.values(server.environments)) environment.moduleGraph.invalidateAll()
   server.environments.client.hot.send({type: 'full-reload', path: '*'})
 }
@@ -391,7 +395,11 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}, logLevel?: LogLevel): DevToolsPlugin {
+export function makeViteHook(
+  options: ConcivConfig = {},
+  builtins: Builtins = {},
+  logLevel?: LogLevel,
+): [DevToolsPlugin, Plugin] {
   const engines: Engine[] = []
   const deadlines: (() => void)[] = []
   const shutdown = createShutdownTracker()
@@ -417,14 +425,18 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       builtins.widgetPageDir,
     )
     await inlineClaimedPackages(server, booted)
-    booted.bundler.changes(() => reloadAfterBundlerChange(server))
+    booted.bundler.changes(() => {
+      followBundlerChange(server, booted).catch((error: unknown) =>
+        log.error({action: 'unplugin', message: 'following a plugin bundler change failed', error}),
+      )
+    })
     engines.push(stopWhenHttpServerCloses(server, booted))
     if (!server.config.server.middlewareMode) deadlines.push(installShutdownDeadline(shutdown))
     apiBase = `http://127.0.0.1:${booted.port}`
     devServer = server
     mountWidget(server, apiBase, options.widget)
   }
-  return {
+  const concivPlugin: DevToolsPlugin = {
     name: 'conciv',
     apply: 'serve',
     enforce: 'pre',
@@ -514,10 +526,12 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
       })
     },
-    async transform(code, id) {
-      if (this.environment.config.consumer === 'server') await serverReady.promise
-      if (options.enabled === false || options.widget === false || testing || !isStampedSource(id)) return null
-      return addSourceToJsx(code, id) ?? null
+    transform: {
+      filter: {id: STAMPED_SOURCES},
+      handler(code, id) {
+        if (options.enabled === false || options.widget === false || testing) return null
+        return addSourceToJsx(code, id) ?? null
+      },
     },
     transformIndexHtml: {
       order: 'pre',
@@ -546,4 +560,15 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       deadlines.shift()?.()
     },
   }
+  const serverGate: Plugin = {
+    name: 'conciv:server-gate',
+    apply: 'serve',
+    enforce: 'pre',
+    applyToEnvironment: (environment) => environment.config.consumer === 'server',
+    async transform() {
+      await serverReady.promise
+      return null
+    },
+  }
+  return [concivPlugin, serverGate]
 }
