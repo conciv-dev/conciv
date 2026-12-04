@@ -2,6 +2,15 @@ import {onTestFinished} from 'vitest'
 import type {ReactNode} from 'react'
 import type {AnyRouter} from '@tanstack/react-router'
 
+export async function importDevtools() {
+  const [devtools, router, query] = await Promise.all([
+    import('@tanstack/react-devtools'),
+    import('@tanstack/react-router-devtools'),
+    import('@tanstack/react-query-devtools'),
+  ])
+  return {devtools, router, query}
+}
+
 export async function startPlantShop() {
   const {createElement} = await import('react')
   const {createRoot} = await import('react-dom/client')

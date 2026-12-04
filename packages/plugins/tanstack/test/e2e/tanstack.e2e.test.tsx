@@ -11,7 +11,7 @@ import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/ap
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
 import {devtoolsHandlers} from '../utils/devtools-buttons.js'
-import {startPlantShop} from '../utils/plant-shop.js'
+import {importDevtools, startPlantShop} from '../utils/plant-shop.js'
 
 describe('the TanStack cards', () => {
   test('the route manifest card opens by default, counts and lists the routes, and the server-function card opens by default and says there are no calls yet', async () => {
@@ -72,6 +72,7 @@ describe("the app's own TanStack devtools in the pane", () => {
     const user = userEvent.setup()
     const engine = useFakeEngine(createFakeEngine({plugins: {'experimental.tanstack': devtoolsHandlers()}}))
     await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
+    await importDevtools()
 
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
@@ -117,13 +118,15 @@ describe("the app's own floating TanStack devtools", () => {
     const user = userEvent.setup()
     const engine = devtoolsEngine()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
+    const {
+      router: {TanStackRouterDevtools},
+      query: {ReactQueryDevtools},
+    } = await importDevtools()
     const shop = await startPlantShop()
     shop.render(() => null)
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
 
-    const {TanStackRouterDevtools} = await import('@tanstack/react-router-devtools')
-    const {ReactQueryDevtools} = await import('@tanstack/react-query-devtools')
     const devtools = (router: AnyRouter) => [
       createElement(TanStackRouterDevtools, {router, key: 'router'}),
       createElement(ReactQueryDevtools, {key: 'query'}),
@@ -173,10 +176,12 @@ describe("the app's own floating TanStack devtools", () => {
     const user = userEvent.setup()
     const engine = devtoolsEngine()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/']})
+    const {
+      devtools: {TanStackDevtools},
+      router: {TanStackRouterDevtoolsPanel},
+      query: {ReactQueryDevtoolsPanel},
+    } = await importDevtools()
     const shop = await startPlantShop()
-    const {TanStackDevtools} = await import('@tanstack/react-devtools')
-    const {TanStackRouterDevtoolsPanel} = await import('@tanstack/react-router-devtools')
-    const {ReactQueryDevtoolsPanel} = await import('@tanstack/react-query-devtools')
     shop.render((router) =>
       createElement(TanStackDevtools, {
         plugins: [
