@@ -1058,8 +1058,7 @@
     "e2e/e2e-utils/src/state-cleanup-reporter.ts",
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
-    "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}"
+    "packages/publish/turbo/generators/config.ts"
   ],
   "framework": [
     {
