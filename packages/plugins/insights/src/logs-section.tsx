@@ -5,7 +5,7 @@ import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/cl
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {EventLevel} from '@conciv/protocol'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
+import {countLabel, formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
@@ -291,6 +291,7 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
   const tailFilters = createMemo(() => (props.view.state.logs.live ? readFilters(props.view) : undefined))
   const levelItem = (level: EventLevel): UiMenuCheckbox => ({
     type: 'checkbox',
+    closeOnSelect: false,
     label: LEVEL_LABEL[level] ?? level,
     checked: chosen().levels.includes(level),
     onCheckedChange: (on) => refilter('logs', {levels: toggled(chosen().levels, level, on)}),
@@ -307,7 +308,7 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
         onPointerDown={() => props.view.set('logs', 'opened', undefined)}
       >
         <props.ui.Menu
-          label="Level"
+          label={chosen().levels.length === 0 ? 'Level' : countLabel(chosen().levels.length, 'level', 'levels')}
           trigger="button"
           icon="list-filter"
           placement="bottom-start"
