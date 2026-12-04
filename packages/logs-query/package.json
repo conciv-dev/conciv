@@ -1,0 +1,43 @@
+{
+  "name": "@internal/logs-query",
+  "version": "0.0.25",
+  "private": true,
+  "description": "The logs query rules the engine and the fake engine share: the fields, the where check, the SQL pushdown, the CEL row test, the client event row and the group and sort rules.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/logs-query"
+  },
+  "type": "module",
+  "exports": {
+    "./where": "./src/where.ts",
+    "./rows": "./src/rows.ts",
+    "./client-event": "./src/client-event.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conciv/errors": "workspace:*",
+    "@conciv/protocol": "workspace:^",
+    "@marcbachmann/cel-js": "catalog:",
+    "effect": "catalog:",
+    "es-toolkit": "catalog:",
+    "evlog": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 2
+  }
+}
