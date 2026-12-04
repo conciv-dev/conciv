@@ -576,7 +576,7 @@ describe('the agent asks a choice', () => {
 })
 
 describe('the user stops while the agent asks', () => {
-  test('the open question ends as interrupted at once and stays so after the next reply', async () => {
+  test('the open question ends as interrupted at once and stays so after the next reply, and Escape with its trace open closes the panel', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
@@ -602,6 +602,8 @@ describe('the user stops while the agent asks', () => {
     await expect.element(page.getByText('Tool execution interrupted', {exact: true})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Red'})).not.toBeInTheDocument()
     expect(screen.queryByRole('img', {name: 'running'})).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
