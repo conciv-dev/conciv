@@ -1,4 +1,5 @@
-import {createStore, type SetStoreFunction} from 'solid-js/store'
+import {useTransition, type Accessor} from 'solid-js'
+import {createStore, produce, type SetStoreFunction} from 'solid-js/store'
 import type {EventLevel} from '@conciv/protocol'
 import type {Range, RunStatus} from './rpc.js'
 
@@ -8,41 +9,62 @@ export const EVENT_LEVELS: readonly EventLevel[] = ['trace', 'debug', 'info', 'w
 
 export type LogSourceChoice = 'all' | 'engine' | 'client'
 
+export type LogFilters = {
+  levels: EventLevel[]
+  source: LogSourceChoice
+  text: string
+  range: Range
+  engineCalls: boolean
+}
+
+export type RunFilters = {statuses: RunStatus[]; range: Range}
+
+export type Filters = {overview: {range: Range}; logs: LogFilters; runs: RunFilters}
+
 export type ViewState = {
   section: Section
-  overview: {range: Range}
-  logs: {
-    levels: EventLevel[]
-    source: LogSourceChoice
-    draft: string
-    text: string
-    range: Range
-    live: boolean
-    engineCalls: boolean
-    opened: string | undefined
-  }
-  runs: {statuses: RunStatus[]; range: Range}
+  chosen: Filters
+  applied: Filters
+  logs: {draft: string; live: boolean; opened: string | undefined}
 }
 
 export type View = {readonly state: ViewState; readonly set: SetStoreFunction<ViewState>}
 
+const DEFAULT_FILTERS: Filters = {
+  overview: {range: '24h'},
+  logs: {levels: [], source: 'all', text: '', range: '24h', engineCalls: false},
+  runs: {statuses: [], range: '24h'},
+}
+
 export function createView(): View {
   const [state, set] = createStore<ViewState>({
     section: 'Overview',
-    overview: {range: '24h'},
-    logs: {
-      levels: [],
-      source: 'all',
-      draft: '',
-      text: '',
-      range: '24h',
-      live: false,
-      engineCalls: false,
-      opened: undefined,
-    },
-    runs: {statuses: [], range: '24h'},
+    chosen: structuredClone(DEFAULT_FILTERS),
+    applied: structuredClone(DEFAULT_FILTERS),
+    logs: {draft: '', live: false, opened: undefined},
   })
   return {state, set}
+}
+
+type Refilter = <Key extends keyof Filters>(section: Key, change: Partial<Filters[Key]>) => void
+
+type Refiltering = {
+  readonly pending: Accessor<boolean>
+  readonly start: (change: () => void) => Promise<void>
+  readonly refilter: Refilter
+}
+
+export function useRefilter(view: () => View): Refiltering {
+  const [pending, start] = useTransition()
+  const refilter: Refilter = (section, change) => {
+    const write = (filters: Filters): void => {
+      Object.assign(filters[section], structuredClone(change))
+    }
+    const set = view().set
+    set('chosen', produce(write))
+    void start(() => set('applied', produce(write)))
+  }
+  return {pending, start, refilter}
 }
 
 export function toggled<T>(values: readonly T[], value: T, on: boolean): T[] {

@@ -139,9 +139,12 @@ describe('the Insights tab', () => {
     )
     expect(within(panel).queryByRole('cell', {name: 'Shop composer opened'})).not.toBeInTheDocument()
 
-    await user.click(within(filters).getByRole('combobox', {name: 'Time range'}))
+    const timeRange = within(filters).getByRole('combobox', {name: 'Time range'})
+    await user.click(timeRange)
+    const busyLogs = within(panel).findByRole('table', {name: 'Logs', busy: true})
     await user.click(await screen.findByRole('option', {name: 'Last 7 days'}))
-    expect(await within(panel).findByRole('table', {name: 'Logs', busy: true})).toBeVisible()
+    expect(await busyLogs).toBeVisible()
+    expect(timeRange).toHaveTextContent('Last 7 days')
     expect(await within(panel).findByRole('table', {name: 'Logs', busy: false})).toBeVisible()
     const failed = await within(panel).findByRole('cell', {name: 'Shop upload failed'})
 
@@ -162,7 +165,7 @@ describe('the Insights tab', () => {
     await waitFor(() => expect(failedRow).toHaveFocus())
     await user.keyboard('{Enter}')
     expect(await within(panel).findByRole('dialog', {name: 'Log details'})).toBeVisible()
-    await realInput.click(within(filters).getByRole('combobox', {name: 'Time range'}))
+    await realInput.click(timeRange)
     await waitFor(() => expect(within(panel).queryByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument())
     expect(screen.getByRole('option', {name: 'Last hour'})).toBeVisible()
     await user.keyboard('{Escape}')
