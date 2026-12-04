@@ -5,7 +5,7 @@ import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/cl
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {EventLevel} from '@conciv/protocol'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {RANGES, parseMessageJson, shortId} from './format.js'
+import {formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
@@ -56,7 +56,7 @@ function rowFields(row: LogRow): readonly {label: string; value: string}[] {
     {label: 'Method', value: row.method},
     {label: 'Path', value: row.path},
     {label: 'Status', value: row.status},
-    {label: 'Duration', value: row.durationMs === null ? null : `${row.durationMs} ms`},
+    {label: 'Duration', value: formatDuration(row.durationMs)},
     {label: 'Error', value: row.error},
   ]
   return fields.flatMap((field) =>
