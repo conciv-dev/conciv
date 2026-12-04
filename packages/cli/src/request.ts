@@ -116,8 +116,14 @@ function rpcFields(error: ORPCError<string, unknown>): {code: string; type?: str
 }
 
 function rpcFailure(error: ORPCError<string, unknown>): Error {
-  const fix = ErrorDetailSchema.safeParse(error.data).data?.fix
-  return cliErrors.RPC_REJECTED({message: error.message, fix, internal: rpcFields(error), cause: error})
+  const detail = ErrorDetailSchema.safeParse(error.data).data
+  return cliErrors.RPC_REJECTED({
+    message: error.message,
+    why: detail?.why,
+    fix: detail?.fix,
+    internal: rpcFields(error),
+    cause: error,
+  })
 }
 
 function offlineFailure(origin: string): Error {

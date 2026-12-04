@@ -1,9 +1,9 @@
 import {z} from 'zod'
-import type {EvlogError} from 'evlog'
+import {createError, type EvlogError} from 'evlog'
 import {cliErrors} from '@conciv/errors'
 import {isCatalogError} from '@conciv/protocol'
 
-export type EnvelopeError = {
+type EnvelopeError = {
   kind: 'user' | 'unexpected'
   message: string
   hint?: string
@@ -29,8 +29,17 @@ function userEnvelope(error: EvlogError): EnvelopeError {
   }
 }
 
+function isUserError(error: unknown): error is EvlogError {
+  return isCatalogError(cliErrors._prefix, error) && error.status < 500
+}
+
+export function readableFailure(error: unknown): EvlogError {
+  if (isUserError(error)) return error
+  return createError({message: readFailure(error).message, fix: BUG_HINT})
+}
+
 export function readFailure(error: unknown): EnvelopeError {
-  if (isCatalogError(cliErrors._prefix, error) && error.status < 500) return userEnvelope(error)
+  if (isUserError(error)) return userEnvelope(error)
   const thrown = ThrownSchema.safeParse(error)
   if (!thrown.success) return {kind: 'unexpected', message: String(error), hint: BUG_HINT}
   return {kind: 'unexpected', message: thrown.data.message, hint: BUG_HINT, stack: thrown.data.stack}
