@@ -27,6 +27,7 @@
     "@conciv/errors": "workspace:*",
     "@testing-library/jest-dom": "catalog:",
     "@vitest/browser-playwright": "catalog:",
+    "js-yaml": "catalog:",
     "playwright": "catalog:",
     "unocss": "catalog:",
     "zod": "catalog:"

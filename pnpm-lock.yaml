@@ -6365,6 +6365,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.0(playwright@1.64.1)(vite@8.3.5)(vitest@5.1.0)
+      js-yaml:
+        specifier: 'catalog:'
+        version: 5.5.0
       playwright:
         specifier: 'catalog:'
         version: 1.64.1
