@@ -244,6 +244,7 @@ function LogList(props: {
           columns={columns()}
           busy={props.busy}
           onRowClick={(entry) => props.view.set('logs', 'opened', entry.row.id)}
+          rowHint="Opens the log details"
         />
         <props.ui.Drawer open={opened() !== undefined} onOpenChange={close} title="Log details" contained>
           <Show when={shown()}>{(row) => <LogDetails ui={props.ui} row={row()} />}</Show>
