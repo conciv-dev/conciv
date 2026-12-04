@@ -48,6 +48,7 @@ import {
 import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {DEV_SERVER_CHANGED_EVENT, type DevServerChangedDetail} from '@conciv/types/event-bus'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
 import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
 import {EvlogError} from 'evlog'
@@ -150,8 +151,8 @@ function storedTokens(key: string): Stream.Stream<StorageEvent> {
   )
 }
 
-function pageFocus(focused: boolean): PageEvent {
-  return focused ? {type: 'page-visible'} : {type: 'page-hidden'}
+function pageVisibility(visible: boolean): PageEvent {
+  return visible ? {type: 'page-visible'} : {type: 'page-hidden'}
 }
 
 function focusChanges(): Stream.Stream<boolean> {
@@ -160,6 +161,29 @@ function focusChanges(): Stream.Stream<boolean> {
       Effect.sync(() => focusManager.subscribe((focused) => Queue.offerUnsafe(queue, focused))),
       (unsubscribe) => Effect.sync(unsubscribe),
     ),
+  )
+}
+
+function devServerChanges(): Stream.Stream<boolean> {
+  if (typeof window === 'undefined') return Stream.empty
+  return Stream.fromEventListener<CustomEvent<DevServerChangedDetail>>(window, DEV_SERVER_CHANGED_EVENT).pipe(
+    Stream.map((event) => event.detail.connected),
+  )
+}
+
+type PageShown = {readonly focused: boolean; readonly devServer: boolean}
+
+function visibilityChanges(shown: PageShown): Stream.Stream<boolean> {
+  return Stream.merge(
+    focusChanges().pipe(Stream.map((focused): Partial<PageShown> => ({focused}))),
+    devServerChanges().pipe(Stream.map((devServer): Partial<PageShown> => ({devServer}))),
+  ).pipe(
+    Stream.scan(
+      () => shown,
+      (held, change): PageShown => ({...held, ...change}),
+    ),
+    Stream.drop(1),
+    Stream.map((held) => held.focused && held.devServer),
   )
 }
 
@@ -706,9 +730,10 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       Effect.forkIn(lifetime),
     )
 
-  yield* dispatch(pageFocus(focusManager.isFocused()))
-  yield* focusChanges().pipe(
-    Stream.runForEach((focused) => dispatch(pageFocus(focused))),
+  const focused = focusManager.isFocused()
+  yield* dispatch(pageVisibility(focused))
+  yield* visibilityChanges({focused, devServer: true}).pipe(
+    Stream.runForEach((shown) => dispatch(pageVisibility(shown))),
     Effect.forkIn(lifetime),
   )
 
