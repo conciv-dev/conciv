@@ -1,7 +1,6 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {isReachabilityError, useQuery, type EngineConnection} from '@conciv/client'
-import {useChildMatches, useRouteContext, useRouter} from '@tanstack/solid-router'
+import {useChildMatches, useParams, useRouteContext, useRouter} from '@tanstack/solid-router'
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
@@ -9,7 +8,6 @@ import {useApiBase, useAppData, useConnected} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useNotices} from './notice-context.js'
 import {StandingNotice} from './notices.js'
-import {EngineLoginDialog, type EngineLogin} from '../app/engine-login.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import {lockedMessage} from './engine-lock-messages.js'
 
@@ -115,40 +113,42 @@ export function EngineUnreachableNotice(): JSX.Element {
 export function EngineLockedNotice(): JSX.Element {
   const login = useRouteContext({strict: false, select: (context) => context.login})
   const reachability = useEngineReachability()
-  const lockedLogin = (): EngineLogin | undefined => {
-    const current = login()
-    return current !== undefined && reachability.locked() !== null ? current : undefined
-  }
   return (
-    <Show when={lockedLogin()}>
-      {(current) => <LockedNotice login={current()} message={lockedMessage(reachability.locked()) ?? ''} />}
+    <Show when={login() !== undefined && reachability.locked() !== null}>
+      <LockedNotice message={lockedMessage(reachability.locked()) ?? ''} />
     </Show>
   )
 }
 
-function LockedNotice(props: {login: EngineLogin; message: string}): JSX.Element {
+function LockedNotice(props: {message: string}): JSX.Element {
   const composerFocus = usePanelComposerFocus()
-  const [view, setView] = createStore({loggingIn: false})
+  const router = useRouter()
+  const params = useParams({strict: false})
+  let loggingIn = false
+  const logInOver = (sessionId: string | undefined, view: string | undefined): void => {
+    if (sessionId === undefined) return
+    loggingIn = true
+    if (view !== undefined) {
+      void router.navigate({to: '/panel/$sessionId/$view/login', params: {sessionId, view}, replace: true})
+      return
+    }
+    void router.navigate({to: '/panel/$sessionId/login', params: {sessionId}, replace: true})
+  }
   const composerHeldFocus = composerFocus?.handle()?.focused() === true
   let logIn: HTMLButtonElement | undefined
   onMount(() => {
     if (composerHeldFocus) logIn?.focus({focusVisible: true})
   })
   onCleanup(() => {
-    if (view.loggingIn) composerFocus?.handle()?.focus()
+    if (loggingIn) composerFocus?.handle()?.focus()
   })
   return (
-    <>
-      <StandingNotice
-        message={props.message}
-        action={{label: 'Log in', run: () => setView('loggingIn', true)}}
-        actionRef={(button) => {
-          logIn = button
-        }}
-      />
-      <Show when={view.loggingIn}>
-        <EngineLoginDialog trust={props.login.trust()} onClose={() => setView('loggingIn', false)} />
-      </Show>
-    </>
+    <StandingNotice
+      message={props.message}
+      action={{label: 'Log in', run: () => logInOver(params().sessionId, params().view)}}
+      actionRef={(button) => {
+        logIn = button
+      }}
+    />
   )
 }

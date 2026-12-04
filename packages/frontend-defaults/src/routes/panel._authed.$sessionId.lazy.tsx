@@ -15,7 +15,7 @@ import {NoticeSurface} from '../shell/notice-context.js'
 
 const SLIDE_CLASS = {right: 'anim-tab-right', left: 'anim-tab-left', none: ''}
 
-export const Route = createLazyFileRoute('/panel/$sessionId')({component: PanelSession})
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})
 
 function PanelSession(): JSX.Element {
   const params = Route.useParams()
@@ -28,9 +28,9 @@ function PanelSession(): JSX.Element {
   const chat = usePaneChat(() => params().sessionId)
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
 
-  const chatShown = useMatch({from: '/panel/$sessionId/_chat', shouldThrow: false, select: () => true})
+  const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const routedView = useMatch({
-    from: '/panel/$sessionId/$view',
+    from: '/panel/_authed/$sessionId/$view',
     shouldThrow: false,
     select: (match) => match.params.view,
   })

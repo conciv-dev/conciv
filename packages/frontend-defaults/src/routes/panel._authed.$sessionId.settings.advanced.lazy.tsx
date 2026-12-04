@@ -11,13 +11,13 @@ import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layou
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
 import {PreferencesForm} from '../settings/preferences-form.js'
-import {Route as AdvancedRoute} from './panel.$sessionId.settings.advanced'
+import {Route as AdvancedRoute} from './panel._authed.$sessionId.settings.advanced'
 
 const RESETS: {label: string; hint: string; action: string; keys: PreferenceKey[]}[] = [
   {label: 'Shortcuts', hint: 'Back to the default keys.', action: 'Reset shortcuts', keys: ['commandShortcuts']},
 ]
 
-export const Route = createLazyFileRoute('/panel/$sessionId/settings/advanced')({component: AdvancedSettings})
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/advanced')({component: AdvancedSettings})
 
 function AdvancedSettings(): JSX.Element {
   const preferences = usePreferences()

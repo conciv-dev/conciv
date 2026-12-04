@@ -17,8 +17,8 @@ describe('start', () => {
 
     const engine = await createEngine()
     const {apiBase, token} = engine.address
-    await expect(makeRpcClient(apiBase, {token}).meta.harnesses()).resolves.toMatchObject({
-      harnesses: expect.any(Array),
+    await expect((await makeRpcClient(apiBase, {token}).meta.harnesses()).next()).resolves.toMatchObject({
+      value: {harnesses: expect.any(Array)},
     })
     expect(await makeRpcClient(apiBase, {token}).auth.issueCode()).toEqual({
       code: expect.any(String),
@@ -26,7 +26,9 @@ describe('start', () => {
     })
     const socket = browserClient(apiBase, {token})
     try {
-      await expect(socket.rpc.meta.harnesses()).resolves.toMatchObject({harnesses: expect.any(Array)})
+      await expect((await socket.rpc.meta.harnesses()).next()).resolves.toMatchObject({
+        value: {harnesses: expect.any(Array)},
+      })
       expect(await socket.rpc.auth.issueCode()).toEqual({code: expect.any(String), expiresAt: expect.any(Number)})
     } finally {
       socket.close()

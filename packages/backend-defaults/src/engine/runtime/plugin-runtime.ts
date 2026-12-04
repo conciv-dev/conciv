@@ -173,22 +173,19 @@ function harnessModelInfo(harnessId: string, model: HarnessModel): HostModel.Inf
   }
 }
 
-const listedModels = Effect.fn('core.models.list')(function* (harness: HarnessAdapter, signal: AbortSignal) {
+const listedModels = Effect.fn('core.models.list')(function* (harness: HarnessAdapter) {
   yield* Effect.annotateCurrentSpan({harness: harness.id})
-  const context = yield* Effect.context<never>()
-  const entry = yield* Effect.promise(() =>
-    buildHarnessMenuEntry(harness, signal, {runFork: Effect.runForkWith(context)}),
-  )
+  const entry = yield* buildHarnessMenuEntry(harness)
   const all = entry.models.map((model) => harnessModelInfo(harness.id, model))
   return {all, available: all.filter((model) => model.enabled), defaultModel: entry.defaultModel}
 })
 
-export function provideHarnessModels(harness: HarnessAdapter, signal: AbortSignal) {
+export function provideHarnessModels(harness: HarnessAdapter) {
   return Layer.succeed(
     HostModel.Service,
     HostModel.Service.of({
       available: (types) =>
-        listedModels(harness, signal).pipe(
+        listedModels(harness).pipe(
           Effect.map(({available}) =>
             types === undefined || types.length === 0
               ? available
@@ -196,7 +193,7 @@ export function provideHarnessModels(harness: HarnessAdapter, signal: AbortSigna
           ),
         ),
       default: () =>
-        listedModels(harness, signal).pipe(
+        listedModels(harness).pipe(
           Effect.map(({all, available, defaultModel}) => {
             const requested = all.find((model) => model.id === defaultModel)
             return requested?.enabled ? requested : available[0]
@@ -217,7 +214,6 @@ export type PluginRuntimeInput = {
   plugins: readonly EffectPlugin[]
   httpClient: Layer.Layer<HttpClient.HttpClient> | undefined
   harness: HarnessAdapter
-  signal: AbortSignal
   bundler: Bundler.BundlerBridge | undefined
   openInEditor: (file: string, line?: number, column?: number) => void
   sessions: Parameters<typeof provideSessions>[0]
@@ -314,7 +310,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
         provideConfiguredPolicies(input.config.policies),
         provideConfiguredPermissions(input.config.permissions),
         Layer.succeed(ConfigPluginSource.ConfiguredPlugins, input.config.plugins),
-        provideHarnessModels(input.harness, input.signal),
+        provideHarnessModels(input.harness),
         Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer)),
         Npm.layer.pipe(Layer.provide(EffectFlock.layer)),
       ),

@@ -5,7 +5,7 @@ import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
 
-const pageRoute = getRouteApi('/panel/$sessionId/settings/plugins/$page')
+const pageRoute = getRouteApi('/panel/_authed/$sessionId/settings/plugins/$page')
 
 export function PluginSettingsPages() {
   const params = pageRoute.useParams()

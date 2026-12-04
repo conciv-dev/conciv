@@ -889,6 +889,34 @@ describe('an outside agent calls a tool', () => {
     expect(screen.getAllByText('from conciv-test')).toHaveLength(4)
     expect(screen.queryByRole('article', {name: /^You:/})).not.toBeInTheDocument()
   })
+
+  test("a connected agent's chip says what it is, and says it is working while that agent's call runs", async () => {
+    const user = userEvent.setup()
+    const engine = paneEngine({
+      handlers: {
+        meta: {
+          hubAgents: async function* (_input, call) {
+            yield {installs: [], connections: [{harnessId: 'claude', name: 'Claude'}]}
+            await new Promise((resolve) => call.signal?.addEventListener('abort', resolve))
+          },
+        },
+      },
+    })
+    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
+    const agents = await screen.findByRole('group', {name: 'Connected agents'})
+
+    await user.hover(within(agents).getByText('Claude'))
+    expect(await screen.findByRole('tooltip', {name: 'Claude can work in this tab from outside conciv'})).toBeVisible()
+    const shipReply = engine.outside({client: 'claude', session: PANE_SESSION}).call('release_ship', {branch: 'main'})
+
+    expect(
+      await screen.findByRole('tooltip', {name: 'Claude is working in this tab from outside conciv'}),
+    ).toBeVisible()
+    await user.click(await screen.findByRole('button', {name: 'Allow once'}))
+    expect(await shipReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('shipped')}]})
+    await user.hover(within(agents).getByText('Claude'))
+    expect(await screen.findByRole('tooltip', {name: 'Claude can work in this tab from outside conciv'})).toBeVisible()
+  })
 })
 
 describe('the agent opens a file in the editor', () => {

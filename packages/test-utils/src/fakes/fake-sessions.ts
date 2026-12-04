@@ -167,16 +167,18 @@ export function createSessions(
         const {commands: _commands, ...models} = harnessFor(sessionId)
         return models
       },
-      harnesses: () => ({
-        harnesses: (harnesses.length === 0 ? [defaultHarness] : harnesses).map((harness) => ({
-          ...harness.harness,
-          models: harness.models,
-          defaultModel: harness.defaultModel,
-          modelsFailed: harness.modelsFailed,
-          login: harness.login,
-        })),
-        defaultHarness: defaultHarness.harness.id,
-      }),
+      harnesses: async function* () {
+        yield {
+          harnesses: (harnesses.length === 0 ? [defaultHarness] : harnesses).map((harness) => ({
+            ...harness.harness,
+            models: harness.models,
+            defaultModel: harness.defaultModel,
+            modelsFailed: harness.modelsFailed,
+            login: harness.login,
+          })),
+          defaultHarness: defaultHarness.harness.id,
+        }
+      },
       commands: ({sessionId}: {sessionId: string}) => ({commands: [...(harnessFor(sessionId).commands ?? [])]}),
     },
     handlers: {
