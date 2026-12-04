@@ -1,4 +1,4 @@
-import {createMemo, createUniqueId, For, Show, useTransition, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Show, type JSX} from 'solid-js'
 import {isEqual, range as steps, sumBy} from 'es-toolkit'
 import {eq, useLiveQuery} from '@tanstack/solid-db'
 import {barX, barY, colorLegend, colorLegendItems, defineChart, lineY, stack, text} from '@tanstack/charts'
@@ -12,7 +12,7 @@ import {countLabel, formatBucket, formatBucketSpan, formatCost, formatCount, RAN
 import type {InsightsData, ResultEntry} from './insights-data.js'
 import type {Range} from './rpc.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
-import type {View} from './view-state.js'
+import {useRefilter, type View} from './view-state.js'
 
 type Bucket = {readonly start: number; readonly value: number}
 type StatusGroup = 'Completed' | 'Failed' | 'Other'
@@ -430,24 +430,26 @@ function OverviewBody(props: {
 }
 
 export function OverviewSection(props: SectionProps & {view: View}): JSX.Element {
-  const [pending, start] = useTransition()
-  const showRange = (range: Range) => {
-    const set = props.view.set
-    void start(() => set('overview', 'range', range))
-  }
+  const {pending, refilter} = useRefilter(() => props.view)
+  const showRange = (range: Range) => refilter('overview', {range})
   return (
     <div class={SECTION}>
       <div role="toolbar" aria-label="Filters" class={FILTERS}>
         <props.ui.Select<Range>
           label="Time range"
           options={RANGES}
-          value={props.view.state.overview.range}
+          value={props.view.state.chosen.overview.range}
           onChange={showRange}
         />
       </div>
       <div class="overscroll-contain flex-1 min-h-0 overflow-y-auto">
         <Loaded ui={props.ui} what="overview" busy={pending()}>
-          <OverviewBody ui={props.ui} data={props.data} range={props.view.state.overview.range} onRange={showRange} />
+          <OverviewBody
+            ui={props.ui}
+            data={props.data}
+            range={props.view.state.applied.overview.range}
+            onRange={showRange}
+          />
         </Loaded>
       </div>
     </div>

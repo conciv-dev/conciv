@@ -1,4 +1,4 @@
-import {createMemo, For, onCleanup, Show, Suspense, untrack, useTransition, type JSX} from 'solid-js'
+import {createMemo, For, onCleanup, Show, Suspense, untrack, type JSX} from 'solid-js'
 import {isEqual, isPlainObject} from 'es-toolkit'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
@@ -10,17 +10,9 @@ import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
-import {EVENT_LEVELS, toggled, type LogSourceChoice, type View} from './view-state.js'
+import {EVENT_LEVELS, toggled, useRefilter, type LogFilters, type LogSourceChoice, type View} from './view-state.js'
 
 const SHOWN = 200
-
-type LogFilters = {
-  readonly levels: readonly EventLevel[]
-  readonly source: LogSourceChoice
-  readonly text: string
-  readonly range: Range
-  readonly engineCalls: boolean
-}
 
 type LevelTone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 
@@ -174,13 +166,13 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
 }
 
 function readFilters(view: View): LogFilters {
-  const logs = view.state.logs
+  const applied = view.state.applied.logs
   return {
-    levels: [...logs.levels],
-    source: logs.source,
-    text: logs.text,
-    range: logs.range,
-    engineCalls: logs.engineCalls,
+    levels: [...applied.levels],
+    source: applied.source,
+    text: applied.text,
+    range: applied.range,
+    engineCalls: applied.engineCalls,
   }
 }
 
@@ -294,18 +286,14 @@ function KeptCallout(props: {ui: InternalUi; utils: () => QueryUtils}): JSX.Elem
 }
 
 export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
-  const logs = () => props.view.state.logs
-  const [pending, start] = useTransition()
-  const refilter = (change: Partial<View['state']['logs']>) => {
-    const set = props.view.set
-    void start(() => set('logs', change))
-  }
-  const tailFilters = createMemo(() => (logs().live ? readFilters(props.view) : undefined))
+  const chosen = () => props.view.state.chosen.logs
+  const {pending, refilter} = useRefilter(() => props.view)
+  const tailFilters = createMemo(() => (props.view.state.logs.live ? readFilters(props.view) : undefined))
   const levelItem = (level: EventLevel): UiMenuCheckbox => ({
     type: 'checkbox',
     label: LEVEL_LABEL[level] ?? level,
-    checked: logs().levels.includes(level),
-    onCheckedChange: (on) => refilter({levels: toggled(logs().levels, level, on)}),
+    checked: chosen().levels.includes(level),
+    onCheckedChange: (on) => refilter('logs', {levels: toggled(chosen().levels, level, on)}),
   })
   return (
     <div class={SECTION}>
@@ -328,33 +316,33 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
         <props.ui.Select
           label="Source"
           options={SOURCE_OPTIONS}
-          value={logs().source}
-          onChange={(source) => refilter({source})}
+          value={chosen().source}
+          onChange={(source) => refilter('logs', {source})}
         />
         <props.ui.Select<Range>
           label="Time range"
           options={RANGES}
-          value={logs().range}
-          onChange={(range) => refilter({range})}
+          value={chosen().range}
+          onChange={(range) => refilter('logs', {range})}
         />
         <props.ui.TextInput
           type="search"
           label="Search logs"
           placeholder="Search, then Enter"
           class="flex-1 min-w-40"
-          value={logs().draft}
+          value={props.view.state.logs.draft}
           onInput={(draft) => props.view.set('logs', 'draft', draft)}
-          onSubmit={(text) => refilter({text: text.trim()})}
+          onSubmit={(text) => refilter('logs', {text: text.trim()})}
         />
         <span class="flex flex-wrap gap-x-3 gap-y-2 items-center">
           <props.ui.Switch
             label="Engine calls"
-            checked={logs().engineCalls}
-            onChange={(engineCalls) => refilter({engineCalls})}
+            checked={chosen().engineCalls}
+            onChange={(engineCalls) => refilter('logs', {engineCalls})}
           />
           <props.ui.Switch
             label="Live"
-            checked={logs().live}
+            checked={props.view.state.logs.live}
             onChange={(live) => props.view.set('logs', 'live', live)}
           />
         </span>

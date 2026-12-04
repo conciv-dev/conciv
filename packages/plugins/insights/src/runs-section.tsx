@@ -1,4 +1,4 @@
-import {createMemo, Show, useTransition, type JSX} from 'solid-js'
+import {createMemo, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {isEqual, median, sumBy} from 'es-toolkit'
 import {inArray, useLiveQuery} from '@tanstack/solid-db'
@@ -9,7 +9,7 @@ import type {InsightsData} from './insights-data.js'
 import {Empty, FILTERS, Loaded, Parts, SECTION, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 import {RUN_STATUSES, type Range, type Run, type RunStatus} from './rpc.js'
-import {toggled, type View} from './view-state.js'
+import {toggled, useRefilter, type RunFilters, type View} from './view-state.js'
 
 const PAGE = 50
 
@@ -108,7 +108,7 @@ function RunsList(props: {
   onMore: () => void
   loadingMore: boolean
 }): JSX.Element {
-  const filters = () => props.view.state.runs
+  const filters = () => props.view.state.applied.runs
   const columns = createMemo(() => runColumns(props.ui))
   const query = createMemo(
     () => ({range: filters().range, statuses: [...filters().statuses], shown: props.shown}),
@@ -143,15 +143,12 @@ function RunsList(props: {
 }
 
 export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
-  const filters = () => props.view.state.runs
-  const [pending, start] = useTransition()
+  const chosen = () => props.view.state.chosen.runs
+  const {pending, start, refilter} = useRefilter(() => props.view)
   const [paging, setPaging] = createStore({shown: PAGE})
-  const refilter = (change: Partial<View['state']['runs']>) => {
-    const set = props.view.set
-    void start(() => {
-      setPaging('shown', PAGE)
-      set('runs', change)
-    })
+  const rerun = (change: Partial<RunFilters>) => {
+    refilter('runs', change)
+    void start(() => setPaging('shown', PAGE))
   }
   const showMore = () => {
     const shown = paging.shown + PAGE
@@ -160,8 +157,8 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
   const statusItem = (status: RunStatus): UiMenuCheckbox => ({
     type: 'checkbox',
     label: STATUS_LABEL[status],
-    checked: filters().statuses.includes(status),
-    onCheckedChange: (on) => refilter({statuses: toggled(filters().statuses, status, on)}),
+    checked: chosen().statuses.includes(status),
+    onCheckedChange: (on) => rerun({statuses: toggled(chosen().statuses, status, on)}),
   })
   return (
     <div class={SECTION}>
@@ -176,8 +173,8 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
         <props.ui.Select<Range>
           label="Time range"
           options={RANGES}
-          value={filters().range}
-          onChange={(range) => refilter({range})}
+          value={chosen().range}
+          onChange={(range) => rerun({range})}
         />
       </div>
       <Loaded ui={props.ui} what="runs" busy={pending()}>
