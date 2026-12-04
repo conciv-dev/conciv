@@ -6,6 +6,11 @@ export const terminalErrors = /* @__PURE__ */ defineErrorCatalog('terminal', {
     why: 'The engine did not start a terminal for this session.',
     fix: 'Check that the engine is still running, then press Retry.',
   },
+  FONT_UNAVAILABLE: {
+    message: 'The terminal font did not load.',
+    why: 'The mono font could not be resolved or did not load in time, so the terminal draws in the plain monospace font.',
+    fix: 'Check that the page can load the mono font, then reopen the terminal.',
+  },
 })
 
 export function causeFrom(

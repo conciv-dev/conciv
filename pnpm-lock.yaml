@@ -5863,6 +5863,9 @@ importers:
       '@zag-js/dom-query':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/drawer':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/editable':
         specifier: 1.47.0
         version: 1.47.0

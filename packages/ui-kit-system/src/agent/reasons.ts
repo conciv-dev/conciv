@@ -74,6 +74,13 @@ const reasons: Readonly<Partial<Record<string, Readonly<Record<string, Read>>>>>
   switch: {'CHECKED.SET': trusted('press')},
   collapsible: {open: 'trigger-press', close: 'trigger-press'},
   dialog: popup,
+  drawer: {
+    OPEN: 'trigger-press',
+    'TRIGGER_VALUE.SET': 'trigger-press',
+    CLOSE: ({event, domEvent}) =>
+      event.src === 'interact-outside' ? dismissal({domEvent}) : 'value' in event ? 'trigger-press' : 'close-press',
+    POINTER_UP: 'drag',
+  },
   popover: popup,
   'hover-card': {
     POINTER_ENTER: 'trigger-hover',
