@@ -41,7 +41,7 @@ describe('the Insights tab', () => {
           level: 'error',
           timestamp: minutesAgo(20),
           service: 'widget',
-          fields: {message: 'Shop upload failed', file: 'cart.png', attempt: 2},
+          fields: {message: 'Shop upload failed', file: 'cart.png', attempt: 2, durationMs: 248.60000002384186},
         },
         {level: 'fatal', timestamp: minutesAgo(50), service: 'engine', fields: {message: 'Shop engine crashed'}},
         {level: 'warn', timestamp: minutesAgo(1), service: 'widget', fields: {message: 'Shop engine answered slowly'}},
@@ -154,6 +154,7 @@ describe('the Insights tab', () => {
     expect(within(details).getByText('Service')).toBeVisible()
     expect(within(details).getByText('widget')).toBeVisible()
     expect(within(details).getByText('Environment')).toBeVisible()
+    expect(within(details).getByText('249ms')).toBeVisible()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(within(panel).queryByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument())
     await waitFor(() => expect(failedRow).toHaveFocus())
