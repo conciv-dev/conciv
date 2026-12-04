@@ -12,12 +12,17 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     return JSON.stringify({entries: [{href: '/'}, {href}], index: 1})
   }
 
-  test('a tab reads its own row, the last reader writes it, and a tab opened from another starts from its nearest saved ancestor', async ({
+  test('a tab reads its own row, the last reader writes it, a tab opened from another starts from its nearest saved ancestor, and a widget keeps its 200 most recently seen rows, each until it goes unseen for the retention', async ({
     createEngine,
     connect,
     expect,
   }) => {
-    const {history} = connect(await createEngine())
+    const engine = await createEngine({historyRetention: '1m'}, {clock: 'test'})
+    const {history} = connect(engine)
+    const elapse = async (seconds: number): Promise<void> => {
+      for (let passed = 0; passed < seconds; passed += 2) await engine.clock.drain()
+    }
+    const writer = crypto.randomUUID()
     const root = newTab()
     const first = crypto.randomUUID()
     const second = crypto.randomUUID()
@@ -45,19 +50,6 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     expect(await history.read({widget: 'docs', tab: grandchild, writer: crypto.randomUUID()})).toEqual({
       value: at('/settings'),
     })
-  })
-
-  test('a widget keeps its 200 most recently seen tabs, rows unseen for the retention are deleted, and a late write to a deleted row is refused', async ({
-    createEngine,
-    connect,
-    expect,
-  }) => {
-    const engine = await createEngine({historyRetention: '1m'}, {clock: 'test'})
-    const {history} = connect(engine)
-    const elapse = async (seconds: number): Promise<void> => {
-      for (let passed = 0; passed < seconds; passed += 2) await engine.clock.drain()
-    }
-    const writer = crypto.randomUUID()
 
     const revisited = newTab()
     await history.read({widget: 'crowd', tab: revisited, writer})
