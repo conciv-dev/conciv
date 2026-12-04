@@ -68,6 +68,7 @@
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@solidjs/testing-library": "catalog:",
     "solid-js": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

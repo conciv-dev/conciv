@@ -3128,6 +3128,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.20))(solid-js@1.9.20)
       solid-js:
         specifier: 1.9.20
         version: 1.9.20

@@ -1,6 +1,7 @@
-import type {JSX} from 'solid-js'
+import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
+import type {Drawer, Tabs} from '@conciv/ui-kit-system'
 import type {EngineConnection} from '@conciv/client'
 import type {Engine} from '@conciv/protocol/widget'
 import {
@@ -58,15 +59,9 @@ export interface InternalCollapsibleProps {
   readonly defaultOpen?: boolean
 }
 
-export interface InternalDrawerProps {
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly title: string
-  readonly placement?: 'bottom' | 'top' | 'start' | 'end'
-  readonly snapPoints?: (number | string)[]
-  readonly contained?: boolean
-  readonly children: JSX.Element
-}
+type OmitEach<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
+export type InternalDrawerProps = OmitEach<ComponentProps<typeof Drawer>, 'modal'>
 
 export interface InternalTabsItem<T extends string = string> {
   readonly value: T
@@ -74,7 +69,10 @@ export interface InternalTabsItem<T extends string = string> {
   readonly content: () => JSX.Element
 }
 
-export interface InternalTabsProps<T extends string = string> {
+export interface InternalTabsProps<T extends string = string> extends Omit<
+  ComponentProps<typeof Tabs.Root>,
+  'value' | 'onValueChange' | 'children'
+> {
   readonly label: string
   readonly value: T
   readonly onValueChange: (value: T) => void
