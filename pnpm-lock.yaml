@@ -3891,6 +3891,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      '@solid-primitives/keyed':
+        specifier: 'catalog:'
+        version: 1.5.3(solid-js@1.9.20)
       '@tanstack/charts':
         specifier: 'catalog:'
         version: 1.5.0(preact@11.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(svelte@5.57.3(@typescript-eslint/types@8.72.1))

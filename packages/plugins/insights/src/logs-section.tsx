@@ -1,5 +1,5 @@
 import {createMemo, For, onCleanup, Show, Suspense, untrack, useTransition, type JSX} from 'solid-js'
-import {isEqual, isPlainObject, keyBy} from 'es-toolkit'
+import {isEqual, isPlainObject} from 'es-toolkit'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
@@ -110,14 +110,6 @@ function collapseRepeats(rows: readonly LogRow[]): LogEntry[] {
   return entries
 }
 
-function keepEntries(shown: readonly LogEntry[], next: readonly LogEntry[]): LogEntry[] {
-  const kept = keyBy(shown, (entry) => entry.row.id)
-  return next.map((entry) => {
-    const previous = kept[entry.row.id]
-    return previous !== undefined && previous.count === entry.count ? previous : entry
-  })
-}
-
 function logColumns(ui: InternalUi): Column<LogEntry>[] {
   return [
     {
@@ -221,7 +213,7 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.E
       .orderBy(({log}) => log.id, 'desc')
       .limit(SHOWN)
   })
-  const entries = createMemo((shown: readonly LogEntry[]) => keepEntries(shown, collapseRepeats(rows())), [])
+  const entries = createMemo(() => collapseRepeats(rows()))
   const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
   return (
     <Show when={rows().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
@@ -229,6 +221,7 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.E
         ui={props.ui}
         label="Logs"
         rows={entries()}
+        readKey={(entry) => `${entry.row.id}|${entry.count}`}
         columns={columns()}
         onRowClick={(entry) =>
           props.view.set('logs', 'opened', props.view.state.logs.opened === entry.row.id ? undefined : entry.row.id)
