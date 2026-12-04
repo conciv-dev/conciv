@@ -7,7 +7,7 @@ import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {MAX_FILE_BYTES, type File} from './rpc.js'
+import {MAX_FILE_BYTES, type File} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 
 const Coded = z.object({code: z.string()})

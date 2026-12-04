@@ -1,4 +1,5 @@
-import {Show, type JSX} from 'solid-js'
+import {createMemo, Show, type JSX} from 'solid-js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
 
@@ -10,6 +11,16 @@ const BANNER =
   'flex items-center justify-between gap-2 m-2.5 py-2.5 px-3 rounded-[var(--chat-radius-lg)] text-[0.75rem] [background:var(--chat-frame-bg)] [border:1px_solid_var(--chat-line)] [color:var(--chat-frame-text)]'
 const BANNER_BUTTON =
   'py-1.5 px-2.5 rounded-chat-sm border-0 text-[0.6875rem] font-semibold cursor-pointer [background:var(--chat-accent)] [color:var(--chat-on-accent)]'
+
+function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
+  const service = useMachine({machine: button, props: {type: 'button', action: () => props.onBackToChat()}})
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return (
+    <button {...api().getRootProps()} class={BANNER_BUTTON}>
+      Back to chat
+    </button>
+  )
+}
 
 export function Terminal(props: {model: TerminalModel; onBackToChat?: () => void; class?: string}): JSX.Element {
   const settled = () => props.model.status() === 'exited' || props.model.status() === 'error'
@@ -30,9 +41,7 @@ export function Terminal(props: {model: TerminalModel; onBackToChat?: () => void
           <div class={BANNER} role="alert">
             <span>{state.message ?? 'Terminal session ended'}</span>
             <Show when={props.onBackToChat}>
-              <button type="button" class={BANNER_BUTTON} onClick={() => props.onBackToChat?.()}>
-                Back to chat
-              </button>
+              <BackToChatButton onBackToChat={() => props.onBackToChat?.()} />
             </Show>
           </div>
         )}

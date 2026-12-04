@@ -13,7 +13,7 @@ export type StatusBarView = {
   missing?: boolean
 }
 
-export type StatusBarProps = {
+type StatusBarProps = {
   status: SessionStatus
   elapsedLabel: string
   diff: {files: number; adds: number; dels: number}
@@ -93,7 +93,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
         activationMode="manual"
         ids={{trigger: viewTabId, content: viewTabPanelId}}
       >
-        <Tabs.List class={VIEW_LIST}>
+        <Tabs.List class={VIEW_LIST} aria-label="Session views">
           <Key each={props.views} by="id">
             {(view, index) => {
               const content = untrack(view).content

@@ -124,12 +124,15 @@ the Next.js component host does (`e2e/nextjs-component/app/conciv-widget-client.
 
 ## Manual mount: `@conciv/app`
 
-`createConciv(init)` returns a handle: `mount(el)`, `unmount()`, `open()`, `close()`, `toggle()` and
-`rebind(apiBase)` (`packages/app/src/mount.ts:25-32`, `packages/app/src/mount.ts:38-124`). `mount`
-does nothing when the handle is not `unmounted`, and a failed mount resets it and rethrows. `open`,
-`close` and `toggle` send panel commands over the window event bus, which the widget answers once it
-is mounted. `rebind` does nothing unless the widget is mounted. `ConcivInit` is
-`packages/app/src/mount.ts:12-23`.
+`createConciv(init)` returns a handle: `mount(el)`, `unmount()` and `rpc(ref)`
+(`packages/app/src/mount.ts:34-38`, `packages/app/src/mount.ts:70-137`). `mount` does nothing while a
+widget is mounted or mounting, and a failed mount tears down and rejects with `widget.MOUNT_FAILED`.
+`rpc(PanelDefinition)` (`PanelDefinition` and `EngineDefinition` are exported from `@conciv/app`) gives `open()`, `close()` and
+`toggle()`; `rpc(EngineDefinition)` gives `rebind({apiBase})`. Every call goes to this handle's own widget and
+returns a promise: before `mount()` it rejects `widget.NOT_MOUNTED`, while the widget mounts it waits
+until the widget is ready, and a call waiting or running at `unmount()` rejects `widget.UNMOUNTED`. A
+widget bound to no engine (servers mode) rejects `rebind` with `widget.NO_ENGINE_TO_REBIND`. `ConcivInit`
+is `packages/app/src/mount.ts:21-32`.
 
 `mountConciv(plugins?)` is the one-shot form: it appends a `[data-conciv-script-root]` div to
 `document.body` and mounts there, and does nothing when that element already exists or inside a

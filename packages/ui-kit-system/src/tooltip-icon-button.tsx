@@ -1,8 +1,13 @@
-import {createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
+import {mergeProps} from '@zag-js/solid'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
+import {useMachine} from './agent/use-machine.js'
+import {callHandler} from './call-handler.js'
+import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
@@ -60,10 +65,35 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
     'shared',
     'children',
     'ref',
+    'id',
+    'type',
+    'disabled',
+    'onClick',
   ])
-  const value = createUniqueId()
+  const generated = `button:${createUniqueId()}`
+  const rootId = () => local.id ?? generated
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return rootId()
+      },
+      get ids() {
+        return {root: rootId()}
+      },
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => callHandler({handler: local.onClick, event}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
   onMount(() => {
     const shared = local.shared
+    const value = rootId()
     shared.register(value, {
       kind: 'label',
       keepOpenOnClick: local.keepOpenOnClick,
@@ -73,13 +103,12 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   })
   return (
     <Tooltip.Trigger
-      value={value}
-      type="button"
+      value={rootId()}
       class={iconButtonClass(local.variant, local.class)}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
-        <button {...local.shared.describe(value, triggerProps())} ref={local.ref}>
+        <button {...mergeProps(api().getRootProps(), local.shared.describe(rootId(), triggerProps()))} ref={local.ref}>
           {local.children}
         </button>
       )}
@@ -88,18 +117,57 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
 }
 
 function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
-  const [local, rest] = splitProps(props, ['tooltip', 'shortcut', 'side', 'variant', 'class', 'keepOpenOnClick'])
+  const [local, rest] = splitProps(props, [
+    'tooltip',
+    'shortcut',
+    'side',
+    'variant',
+    'class',
+    'keepOpenOnClick',
+    'id',
+    'type',
+    'disabled',
+    'onClick',
+    'children',
+    'ref',
+  ])
+  const generated = `button:${createUniqueId()}`
+  const rootId = () => local.id ?? generated
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return rootId()
+      },
+      get ids() {
+        return {root: rootId()}
+      },
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => callHandler({handler: local.onClick, event}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <Tooltip.Root
+      ids={{trigger: rootId()}}
       positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
       closeOnPointerDown={!local.keepOpenOnClick}
       closeOnClick={!local.keepOpenOnClick}
     >
       <Tooltip.Trigger
-        type="button"
         class={iconButtonClass(local.variant, local.class)}
         {...rest}
         aria-label={local.tooltip}
+        asChild={(triggerProps) => (
+          <Dynamic component="button" {...mergeProps(api().getRootProps(), triggerProps())} ref={local.ref}>
+            {local.children}
+          </Dynamic>
+        )}
       />
       <Tooltip.Positioner>
         <Tooltip.Content>

@@ -17,7 +17,7 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
   OPAQUE_WRONG_VERSION: {
     message: ({received, expected}: {received: string; expected: string}) =>
       `Invalid opaque type instance, got version ${received}, expected ${expected}`,
-    fix: 'Rebuild the plugin against the conciv version this app runs.',
+    fix: "Pass a value made by conciv's own create function, from the same conciv version.",
   },
   OUTSIDE_PROVIDER: {
     message: ({hook, provider}: {hook: string; provider: string}) => `${hook} called outside ${provider}`,
@@ -52,6 +52,25 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
   SEND_SKIPPED: {
     message: 'The message was not sent',
     why: 'The send was withdrawn, empty, or waited on another step.',
+  },
+  NOT_MOUNTED: {
+    message: 'the conciv widget is not mounted',
+    why: 'The handle was called before mount() or after unmount().',
+    fix: 'Call mount() on the handle first, then call it again.',
+  },
+  UNMOUNTED: {
+    message: 'the conciv widget was unmounted before the call finished',
+    why: 'unmount() closed the widget while the call waited for it or ran.',
+    fix: 'Mount the widget again, then repeat the call.',
+  },
+  MOUNT_FAILED: {
+    message: 'the conciv widget did not mount',
+    fix: "Read the cause for the step that failed; the widget's logs carry it too.",
+  },
+  NO_ENGINE_TO_REBIND: {
+    message: 'this widget is bound to no engine, so it cannot rebind',
+    why: 'The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.',
+    fix: 'Mount the widget with an apiBase, then rebind it.',
   },
   PREVIEW_READ_ONLY: {
     status: 403,

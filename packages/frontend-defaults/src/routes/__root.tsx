@@ -15,15 +15,9 @@ import {createClientSettings, type TrustStatus} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {
-  CONNECTION_CHANGED_EVENT,
-  createEventBus,
-  DOCK_REVEAL_EVENT,
-  createEventBusClient,
-  PANEL_PLUGIN_ID,
-  PANEL_TOGGLED_EVENT,
-  type PanelCommandEventMap,
-} from '@conciv/types/event-bus'
+import {Deferred, Effect} from 'effect'
+import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
+import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
@@ -32,7 +26,6 @@ import {
   useLayers,
   useLiveSessions,
   useHostTheme,
-  useNotifyInteractive,
   usePreferences,
   useSettings,
   useSuppressed,
@@ -81,17 +74,12 @@ function setShutter(router: AnyRouter, open: boolean): Promise<void> {
 function openPanelOn(
   router: AnyRouter,
   input: {waitingOn: string | undefined; onPanel: boolean; warm: string | undefined; replace: boolean},
-): void {
-  if (input.waitingOn === undefined && input.onPanel) {
-    void setShutter(router, true)
-    return
-  }
+): Promise<void> {
+  if (input.waitingOn === undefined && input.onPanel) return setShutter(router, true)
   const sessionId = input.waitingOn ?? input.warm
-  if (sessionId) {
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-    return
-  }
-  void router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
+  if (sessionId)
+    return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
+  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
 }
 
 const OPEN_DISMISSABLE_LAYER_SELECTOR = '[data-scope]:not([data-scope="tabs"])[data-part="content"][data-state="open"]'
@@ -197,10 +185,9 @@ function AppRoot() {
     connected: app.connected,
     arrivedFromConnect,
     connectBind,
-    grabProvider: app.grabProvider,
+    grabProvider: app.platform.grabProvider,
     connectionGeneration: app.connectionGeneration,
     apiBase: app.apiBase,
-    notifyInteractive: app.notifyInteractive,
     theme,
     preferences,
     localPersistence: app.localPersistence,
@@ -252,7 +239,8 @@ function RootChrome(props: {
   politeMessage: () => string
   assertiveMessage: () => string
 }) {
-  const login = Route.useRouteContext()().login
+  const context = Route.useRouteContext()()
+  const login = context.login
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
@@ -260,7 +248,6 @@ function RootChrome(props: {
   const suppressed = useSuppressed()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
-  const notifyInteractive = useNotifyInteractive()
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
@@ -330,24 +317,21 @@ function RootChrome(props: {
       }),
     )
   }
-  const showPanel = () => {
+  const showPanel = (): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
-    if (awaitingLogin()) {
-      void router.navigate({to: '/', search: {open: true}, replace: Boolean(quickMatch())})
-      return
-    }
-    openPanelOn(router, {
+    if (awaitingLogin()) return router.navigate({to: '/', search: {open: true}, replace: Boolean(quickMatch())})
+    return openPanelOn(router, {
       waitingOn: waiting().at(-1)?.sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
       warm: warm.sessionId(),
       replace: Boolean(quickMatch()),
     })
   }
-  const closePanel = (restoreFocus = true) => {
-    if (settings.surface === 'dock') return
+  const closePanel = (restoreFocus = true): Promise<void> => {
+    if (settings.surface === 'dock') return Promise.resolve()
     const captured = hostRestoreTarget
     hostRestoreTarget = null
-    void setShutter(router, false).then(() => {
+    return setShutter(router, false).then(() => {
       if (!restoreFocus) return
       if (captured?.isConnected) {
         captured.focus()
@@ -360,19 +344,27 @@ function RootChrome(props: {
       pendingFabFocus = true
     })
   }
-  const togglePanel = () => (panelOpen() ? closePanel() : showPanel())
   const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) showPanel()
+    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel()
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
     if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
     const widget = root instanceof ShadowRoot ? root.host : rootEl
-    if (widget && !event.composedPath().includes(widget)) closePanel(false)
+    if (widget && !event.composedPath().includes(widget)) void closePanel(false)
   })
   const revealDock = (): boolean =>
     settings.surface === 'dock' && !window.dispatchEvent(new CustomEvent(DOCK_REVEAL_EVENT, {cancelable: true}))
+  const panel: PanelDefinition = {
+    open: () => {
+      revealDock()
+      return showPanel()
+    },
+    close: () => (panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()),
+    toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
+  }
+  const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
   createEffect(() => {
     panelOpen()
@@ -399,34 +391,12 @@ function RootChrome(props: {
     onCleanup(() => cancelAnimationFrame(frame))
   })
 
-  const eventBus = createEventBus({target: () => window})
-  const panelCommands = createEventBusClient<PanelCommandEventMap>({pluginId: PANEL_PLUGIN_ID, target: () => window})
-
   onMount(() => {
     const opensOnLoad = () =>
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
-    if (opensOnLoad()) showPanel()
+    if (opensOnLoad()) void showPanel()
     makeEventListener(window, 'resize', reportPanelState)
-    const unsubscribes = [
-      panelCommands.on('open', () => {
-        revealDock()
-        showPanel()
-      }),
-      panelCommands.on('close', () => {
-        if (panelOpen() || (closedMatch() && shutterOpen())) closePanel()
-      }),
-      panelCommands.on('toggle', () => {
-        if (!revealDock()) return togglePanel()
-        showPanel()
-      }),
-    ]
-    eventBus.start()
-    notifyInteractive()
-    onCleanup(() => {
-      for (const unsubscribe of unsubscribes) unsubscribe()
-      eventBus.stop()
-      panelCommands.dispose()
-    })
+    Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
   })
 
   let dismissableLayerOpenAtEscapeCapture = false
@@ -460,7 +430,7 @@ function RootChrome(props: {
     if (panelMatch()) {
       if (!shutterOpen()) return
       event.preventDefault()
-      closePanel()
+      void panel.close()
       return
     }
     if (closedMatch()) return
@@ -488,7 +458,7 @@ function RootChrome(props: {
     pendingPress?.()
     pendingPress = undefined
     if (engineConnected(status)) switchQuick()
-    else showPanel()
+    else void showPanel()
   }
   const toggleQuick = () => {
     if (login?.status() === 'checking') {
@@ -496,11 +466,13 @@ function RootChrome(props: {
       pendingPress = login.trust().subscribe(onTrustSettled)
       return
     }
-    if (awaitingLogin()) showPanel()
+    if (awaitingLogin()) void showPanel()
     else switchQuick()
   }
   createHotkeys(() => [
-    ...preferences.shortcut('togglePanel').map((binding) => ({hotkey: toRawHotkey(binding), callback: togglePanel})),
+    ...preferences
+      .shortcut('togglePanel')
+      .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
       ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: toggleQuick}))
       : []),
@@ -509,7 +481,7 @@ function RootChrome(props: {
   return (
     <div class={themeClasses(theme())} ref={(el) => (rootEl = el)} onKeyDown={onKeyDown}>
       <PanelChromeContext.Provider
-        value={{close: () => closePanel(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
+        value={{close: () => void panel.close(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
       >
         <Outlet />
       </PanelChromeContext.Provider>
@@ -528,7 +500,7 @@ function RootChrome(props: {
           fab={props.fab}
           locked={() => locked() && !panelOpen()}
           waiting={waiting}
-          onToggle={togglePanel}
+          onToggle={() => void panel.toggle()}
         />
       </Show>
       <Show when={loginOpen() ? login : undefined}>

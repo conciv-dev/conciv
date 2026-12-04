@@ -17,7 +17,7 @@ import {
   VirtualList,
 } from '@conciv/ui-kit-system'
 import {Markdown} from '@conciv/ui-kit-chat'
-import type {ConcivTimings} from '../router.js'
+import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
@@ -148,7 +148,7 @@ export function SessionSelector(props: {
     wait: waits().searchWaitMs,
   })
   const typed = (details: {inputValue: string; reason?: string}) => {
-    if (details.reason !== 'input-change' && details.reason !== 'clear-trigger') return
+    if (details.reason !== 'input-change' && details.reason !== 'clear-trigger' && details.reason !== 'script') return
     setPicker('typed', details.inputValue)
     dismissPreview()
     searchWriter.maybeExecute(details.inputValue.trim())
@@ -303,6 +303,9 @@ export function SessionSelector(props: {
       value={valueArr()}
       scrollToIndexFn={(details) => scrollToItem(details.index)}
       onSelect={(details) => select(details.itemValue)}
+      onValueChange={(details, change) => {
+        if (change.source === 'agent') select(details.value[0] ?? '')
+      }}
       inputValue={shownInput().text}
       onInputValueChange={typed}
       onHighlightChange={(details) => highlighted(details.highlightedValue)}

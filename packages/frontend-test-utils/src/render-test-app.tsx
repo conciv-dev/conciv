@@ -1,5 +1,7 @@
 import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
+import {Deferred, Effect} from 'effect'
+import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
@@ -80,7 +82,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
   const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
   const start = engine === undefined ? CONNECT_START : SHELL_START
-  const interactive = Promise.withResolvers<void>()
+  const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter(isBuiltin)
   const platform: Platform = {
@@ -98,7 +100,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
     },
     timings: SHELL_TIMINGS,
     draftStore: memoryDraftStore,
-    onInteractive: interactive.resolve,
+    widget,
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
@@ -111,7 +113,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   const hostRouter = window.__TSR_ROUTER__
   render(() => <ConcivApp platform={platform} />, {container})
   window.__TSR_ROUTER__ = hostRouter
-  await interactive.promise
+  await Effect.runPromise(Deferred.await(widget))
 }
 
 const SHELL_START = '/panel/latest?open=true'

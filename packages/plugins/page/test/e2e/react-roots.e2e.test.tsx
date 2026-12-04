@@ -10,7 +10,7 @@ describe("a plugin follows the page's React roots", () => {
   test("a plugin's reader of the React roots runs again when the app mounts and when it unmounts, and not when it re-renders", async ({
     createEngine,
   }) => {
-    const engine = await createEngine({}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })

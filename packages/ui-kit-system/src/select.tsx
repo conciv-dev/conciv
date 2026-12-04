@@ -1,5 +1,13 @@
-import {splitProps, type ComponentProps} from 'solid-js'
-import {Select as Ark} from '@ark-ui/solid/select'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {
+  Select as Ark,
+  type CollectionItem,
+  type SelectOpenChangeDetails,
+  type SelectRootComponentProps,
+  type SelectValueChangeDetails,
+} from '@ark-ui/solid/select'
+import * as select from '@zag-js/select'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const TRIGGER =
@@ -11,11 +19,28 @@ const ITEM =
 const ITEM_GROUP_LABEL = 'py-1.5 px-2.5 text-[0.6875rem] font-chat text-chat-text-3 uppercase tracking-wide'
 const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['positioning'])
-  return (
-    <Ark.Root positioning={{strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...local.positioning}} {...rest} />
-  )
+type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
+  Item,
+  {
+    onValueChange?: (details: SelectValueChangeDetails<Item>, change: ChangeDetails) => void
+    onOpenChange?: (details: SelectOpenChangeDetails, change: ChangeDetails) => void
+  }
+>
+
+function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, select.props)
+  const machineProps = mergeProps(machine, {
+    get positioning(): select.PositioningOptions {
+      return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...machine.positioning}
+    },
+  })
+  const service = useMachine({
+    machine: select,
+    props: machineProps,
+    agent: {actions: ['setOpen', 'setValue', 'clearValue'], closed: true},
+  })
+  const api = createMemo(() => select.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
@@ -45,5 +70,5 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
 }
 
-export const Select = Object.assign({}, Ark, {Root, Trigger, Content, Item, ItemGroupLabel, Label})
+export const Select = {...Ark, Root, Trigger, Content, Item, ItemGroupLabel, Label}
 export {createListCollection} from '@ark-ui/solid/select'

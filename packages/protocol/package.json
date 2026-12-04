@@ -145,6 +145,10 @@
       "types": "./dist/simulation.d.ts",
       "import": "./dist/simulation.js"
     },
+    "./page": {
+      "types": "./dist/page.d.ts",
+      "import": "./dist/page.js"
+    },
     "./schema/integration-id": {
       "types": "./dist/schema/integration-id.d.ts",
       "import": "./dist/schema/integration-id.js"
@@ -164,6 +168,14 @@
     "./schema/integration": {
       "types": "./dist/schema/integration.d.ts",
       "import": "./dist/schema/integration.js"
+    },
+    "./ui-agent": {
+      "types": "./dist/ui-agent.d.ts",
+      "import": "./dist/ui-agent.js"
+    },
+    "./widget": {
+      "types": "./dist/widget.d.ts",
+      "import": "./dist/widget.js"
     }
   },
   "publishConfig": {

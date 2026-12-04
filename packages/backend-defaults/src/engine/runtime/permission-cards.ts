@@ -156,7 +156,8 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
 })
 
 function formatCardTitle(request: Permission.Request): string {
-  const title = `${request.action} ${request.resources.join(', ')}`
+  const confirm = request.metadata?.confirm
+  const title = typeof confirm === 'string' ? confirm : `${request.action} ${request.resources.join(', ')}`
   return title.length > TITLE_LIMIT ? `${title.slice(0, TITLE_LIMIT - 1)}…` : title
 }
 

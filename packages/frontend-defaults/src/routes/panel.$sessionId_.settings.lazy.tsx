@@ -1,3 +1,4 @@
+import {NoticeSurface} from '../shell/notice-context.js'
 import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs, TooltipIconButton} from '@conciv/ui-kit-system'
@@ -152,6 +153,7 @@ function SettingsLayout(): JSX.Element {
           </Show>
         }
       />
+      <NoticeSurface />
       <Tabs.Root
         class={SPLIT}
         value={current()}

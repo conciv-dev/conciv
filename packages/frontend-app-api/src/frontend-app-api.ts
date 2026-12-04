@@ -1,6 +1,8 @@
 import type {JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
+import type {EngineConnection} from '@conciv/client'
+import type {Engine} from '@conciv/protocol/widget'
 import {
   Registry,
   type IconName,
@@ -56,6 +58,16 @@ export interface InternalCollapsibleProps {
   readonly defaultOpen?: boolean
 }
 
+export interface InternalDrawerProps {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  readonly title: string
+  readonly placement?: 'bottom' | 'top' | 'start' | 'end'
+  readonly snapPoints?: (number | string)[]
+  readonly contained?: boolean
+  readonly children: JSX.Element
+}
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -82,6 +94,7 @@ interface InternalUiMembers {
   MentionField(props: InternalMentionFieldProps): JSX.Element
   CopyButton(props: InternalCopyButtonProps): JSX.Element
   Collapsible(props: InternalCollapsibleProps): JSX.Element
+  Drawer(props: InternalDrawerProps): JSX.Element
 }
 
 type OpaqueUiShape = {
@@ -93,6 +106,16 @@ export type InternalUi = OpaqueUiShape['public'] & OpaqueUiShape['versions']
 
 export const OpaqueUi: OpaqueType<OpaqueUiShape> = createOpaqueType<OpaqueUiShape>({
   type: '@conciv/Ui',
+  versions: ['v1'],
+})
+
+type OpaqueEngineShape = {
+  public: Engine
+  versions: {readonly version: 'v1'; readonly connection: EngineConnection; readonly apiBase: string}
+}
+
+export const OpaqueEngine: OpaqueType<OpaqueEngineShape> = createOpaqueType<OpaqueEngineShape>({
+  type: '@conciv/Engine',
   versions: ['v1'],
 })
 

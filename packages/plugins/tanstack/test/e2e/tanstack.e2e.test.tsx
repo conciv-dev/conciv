@@ -6,7 +6,7 @@ import {z} from 'zod'
 import {createFakeEngine} from '@internal/test-utils'
 import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
-import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
 import {devtoolsHandlers} from '../utils/devtools-buttons.js'
 import {startPlainPlantShop, startPlantShop} from '../utils/plant-shop.js'
@@ -45,7 +45,7 @@ describe('the TanStack cards', () => {
 
 describe('the agent finds the tab through the TanStack plugin', () => {
   test('the TanStack tab list names the focused tab', async ({createEngine}) => {
-    const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })
@@ -135,14 +135,14 @@ describe("the app's own floating TanStack devtools", () => {
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const routerToast = await screen.findByRole('status', {name: 'TanStack Router devtools moved into conciv'})
-    expect(routerToast).toBeVisible()
+    await expect.element(routerToast).toBeVisible()
     expect(routerButton).not.toBeVisible()
 
     shop.render((router) => [
       createElement(TanStackRouterDevtoolsInProd, {router, key: 'router'}),
       createElement(ReactQueryDevtools, {key: 'query'}),
     ])
-    expect(await screen.findByText('TanStack Query devtools moved into conciv')).toBeVisible()
+    await expect.element(await screen.findByText('TanStack Query devtools moved into conciv')).toBeVisible()
     expect(screen.getByLabelText('Open Tanstack query devtools')).not.toBeVisible()
 
     await user.click(within(routerToast).getByRole('button', {name: "Show TanStack's button"}))
@@ -205,7 +205,7 @@ describe("the app's own floating TanStack devtools", () => {
 
       await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
       const toast = await screen.findByRole('status', {name: 'TanStack Devtools moved into conciv'})
-      expect(within(toast).getByText(new RegExp(`conciv's ${tabs}\\.`))).toBeVisible()
+      await expect.element(within(toast).getByText(new RegExp(`conciv's ${tabs}\\.`))).toBeVisible()
       expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
       expect(unifiedButton).not.toBeVisible()
 

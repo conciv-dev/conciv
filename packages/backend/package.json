@@ -44,10 +44,18 @@
   },
   "dependencies": {
     "@conciv/backend-defaults": "workspace:^",
-    "@conciv/plugin-page": "workspace:^",
-    "@conciv/simulation": "workspace:^"
+    "@conciv/backend-plugin-api": "workspace:^",
+    "@conciv/protocol": "workspace:^",
+    "@conciv/simulation": "workspace:^",
+    "@conciv/types": "workspace:^",
+    "@jridgewell/trace-mapping": "catalog:",
+    "effect": "catalog:",
+    "es-toolkit": "catalog:",
+    "evlog": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@internal/plugin-page": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

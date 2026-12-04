@@ -1,6 +1,7 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
-import {Effect, Stream} from 'effect'
+import {Context, Effect, Stream} from 'effect'
+import {EvlogLogger} from 'evlog/effect'
 import type {contract} from '@conciv/protocol'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
@@ -77,5 +78,6 @@ function writeClientEvent(event: {
   const {message, ...fields} = event.fields
   return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
     Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),
+    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
   )
 }

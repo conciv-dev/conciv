@@ -491,7 +491,13 @@ export const contract = {
     catalog: oc.output(z.array(ToolCommandSignatureSchema)),
     invoke: oc
       .errors(engineContractErrors('UNKNOWN_TOOL', 'INVALID_ARGS', 'HANDLER_ERROR', 'APPROVAL_DENIED'))
-      .input(z.object({name: z.string().min(1), input: z.record(z.string(), z.unknown())}))
+      .input(
+        z.object({
+          name: z.string().min(1),
+          input: z.record(z.string(), z.unknown()),
+          agentSession: SessionId.optional(),
+        }),
+      )
       .output(z.unknown()),
   },
   code: {

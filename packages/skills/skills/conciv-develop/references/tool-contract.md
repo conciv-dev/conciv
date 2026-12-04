@@ -142,7 +142,7 @@ yield * ctx.session.hook('context', (event) => Effect.sync(() => event.system.pu
 ## Page work belongs to the page plugin
 
 A tool that acts on the user's page calls the page plugin's RPC (`ctx.rpc(PageDefinition)`, with
-`Definition` imported from `@conciv/plugin-page/rpc`; `packages/plugins/tanstack/src/tools.ts:10,110`), which
+`Definition` imported from `@conciv/protocol/page`; `packages/plugins/tanstack/src/tools.ts:10,110`), which
 runs the matching `PageOperation` the plugin's browser part added. The open tabs are the engine's, not the
 page plugin's: read them with `ctx.browserTabs.list(sessionId)` and take `BrowserTabId` and `BrowserTabList` from
 `@conciv/protocol/schema/browser-tab` (`packages/plugins/tanstack/src/tools.ts:9,189-192`).

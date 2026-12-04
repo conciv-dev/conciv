@@ -291,7 +291,7 @@ describe('refreshing the conversation', () => {
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Read the page')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     await answer.started
-    await user.click(await screen.findByRole('button', {name: /, session options$/}))
+    await user.click(await screen.findByRole('button', {name: 'Session options'}))
     const options = await screen.findByRole('dialog', {name: 'Session options'})
     const refresh = within(options).getByRole('button', {name: 'Refresh the conversation'})
     expect(refresh).toBeDisabled()
@@ -323,7 +323,7 @@ describe('how full the model context is', () => {
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     expect(await screen.findByText('Counted')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: /, session options$/}))
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
 
     const options = await screen.findByRole('dialog', {name: 'Session options'})
     expect(await within(options).findByText('12%')).toBeVisible()

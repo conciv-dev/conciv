@@ -1,5 +1,6 @@
 import {createMemo, createSelector, createSignal, For, Show, splitProps, type JSX} from 'solid-js'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
+import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {FOCUS_INSET} from '../classes.js'
 import {TRACE_HOVER_INDENT, TRACE_LINE, TRACE_MICROLABEL} from './trace-row.js'
@@ -63,45 +64,49 @@ export function Trace(props: {
       return ringed(item.key)
     },
   })
+  const unreachable = createRegistry()
   return (
-    <Collapsible.Root
-      open={open()}
-      onOpenChange={(details) => change(details.open)}
-      ref={setRootEl}
-      class={local.headless ? `${ROOT} pt-px` : ROOT}
-    >
-      <TraceRail
-        root={rootEl}
-        header={headerEl}
-        list={listEl}
-        liveKey={lastLiveKey}
-        open={open}
-        joinsBelow={() => local.joinsBelow ?? false}
-      />
-      <Show when={!local.headless}>
-        <div ref={setHeaderEl} class={HEADER_ITEM}>
-          <Collapsible.Trigger class={HEADER_ROW}>
-            <Show
-              when={open()}
-              fallback={
-                <>
-                  <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
-                  <span class={TOGGLE}>Show trace</span>
-                </>
-              }
-            >
-              <span class={HEADER_LABEL}>Trace</span>
-              <TruncatedText class={SUMMARY} text={local.summary} />
-              <span class={TOGGLE}>Hide trace</span>
-            </Show>
-          </Collapsible.Trigger>
-        </div>
-      </Show>
-      <Collapsible.Content>
-        <ul ref={setListEl} class={ROWS} aria-label={local.label ?? 'Execution trace'}>
-          <For each={local.items}>{(item) => item.render(branchFor(item))}</For>
-        </ul>
-      </Collapsible.Content>
-    </Collapsible.Root>
+    <AgentRegistryProvider registry={unreachable}>
+      <Collapsible.Root
+        open={open()}
+        onOpenChange={(details) => change(details.open)}
+        ref={setRootEl}
+        class={local.headless ? `${ROOT} pt-px` : ROOT}
+        data-agent-hidden=""
+      >
+        <TraceRail
+          root={rootEl}
+          header={headerEl}
+          list={listEl}
+          liveKey={lastLiveKey}
+          open={open}
+          joinsBelow={() => local.joinsBelow ?? false}
+        />
+        <Show when={!local.headless}>
+          <div ref={setHeaderEl} class={HEADER_ITEM}>
+            <Collapsible.Trigger class={HEADER_ROW}>
+              <Show
+                when={open()}
+                fallback={
+                  <>
+                    <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
+                    <span class={TOGGLE}>Show trace</span>
+                  </>
+                }
+              >
+                <span class={HEADER_LABEL}>Trace</span>
+                <TruncatedText class={SUMMARY} text={local.summary} />
+                <span class={TOGGLE}>Hide trace</span>
+              </Show>
+            </Collapsible.Trigger>
+          </div>
+        </Show>
+        <Collapsible.Content>
+          <ul ref={setListEl} class={ROWS} aria-label={local.label ?? 'Execution trace'}>
+            <For each={local.items}>{(item) => item.render(branchFor(item))}</For>
+          </ul>
+        </Collapsible.Content>
+      </Collapsible.Root>
+    </AgentRegistryProvider>
   )
 }

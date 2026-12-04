@@ -62,8 +62,8 @@ published to npm. An `@internal/*` package is never published. It is built into 
 
 Each plugin is one package under `packages/plugins/`, with its engine part and its browser part together.
 
-- [`@conciv/plugin-page`](https://github.com/conciv-dev/conciv/tree/main/packages/plugins/page): the agent's actions
-  in an open tab.
+- [`@internal/plugin-page`](https://github.com/conciv-dev/conciv/tree/main/packages/plugins/page): the agent's actions
+  in an open tab, built into `@conciv/app` and `@conciv/backend`; its rpc contract is `@conciv/protocol/page`.
 - [`@internal/plugin-terminal`](https://github.com/conciv-dev/conciv/tree/main/packages/plugins/terminal): the
   session's **Terminal** tab.
 - [`@conciv/plugin-test-runner`](https://github.com/conciv-dev/conciv/tree/main/packages/plugins/test-runner): runs

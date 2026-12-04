@@ -13,6 +13,7 @@ Trace view components: the collapsible trace list with an SVG rail, tool and run
 - `permission-block.tsx` handles keys only while the permission is pending: Escape rejects, Ctrl/Meta+Enter approves.
 - `output-block.tsx` resets the copy state after `COPY_RESET_MS` (3000).
 - `trace.tsx:Trace` with `headless` has no header or fold toggle and is always open; its rail starts at the top of the trace. With `joinsBelow` the rail runs straight to the bottom of the trace with an arm on every row, so stacked traces read as one continuous rail.
+- `trace.tsx:Trace` renders inside its own `AgentRegistryProvider` with a registry of its own (`createRegistry` from `@conciv/ui-kit-system/agent`) that no agent reads, so none of its kit components register with the widget's agent. The trace is `data-agent-hidden` and never reachable by the agent; its rows carry the agent's own calls as labels, and in the widget's registry those labels would collide with the refs of the very call they show.
 
 ## Side Effects
 

@@ -23,7 +23,8 @@ import {
   ToolErrorCard,
   type CardChip,
 } from '@conciv/ui-kit-chat/tools'
-import {Operations, PAGE_TOOL_PREFIX, pageVerbOfTool, type Method} from './rpc.js'
+import {Operations, type Method} from '@conciv/protocol/page'
+import {PAGE_TOOL_PREFIX, pageVerbOfTool} from './page-helpers.js'
 
 type StepView = {
   readonly icon: (props: {size: number}) => JSX.Element

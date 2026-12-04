@@ -1,6 +1,8 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
-import {ColorPicker as Ark, parseColor, useColorPicker} from '@ark-ui/solid/color-picker'
+import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
+import * as colorPicker from '@zag-js/color-picker'
+import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
@@ -37,13 +39,16 @@ const HEX = /^#[0-9a-f]{6}$/i
 type ColorPickerProps = {
   value: string
   onValueChange?: (value: string) => void
-  onValueCommit?: (value: string) => void
+  onValueCommit?: (value: string, commit: CommitDetails) => void
   presets?: string[]
   disabled?: boolean
   readOnly?: boolean
   invalid?: boolean
   class?: string
 }
+
+const toCommit = ({reason, source, event}: CommitDetails): CommitDetails =>
+  event === undefined ? {reason, source} : {reason, event, source}
 
 const toHex = (details: {value: {toString: (format: 'hex') => string}}): string => details.value.toString('hex')
 
@@ -60,26 +65,39 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
   ])
   const field = useFieldContext()
   const invalid = () => local.invalid ?? field?.().invalid
-  const picker = useColorPicker(() => ({
-    value: HEX.test(local.value) ? parseColor(local.value) : undefined,
-    format: 'hsba',
-    disabled: local.disabled ?? field?.().disabled,
-    readOnly: local.readOnly ?? field?.().readOnly,
-    invalid: invalid(),
-    positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 6},
-    onValueChange: (details) => {
-      local.onValueChange?.(toHex(details))
-      if (!picker().open) local.onValueCommit?.(toHex(details))
+  const service = useMachine({
+    machine: colorPicker,
+    props: {
+      get value() {
+        return HEX.test(local.value) ? parseColor(local.value) : undefined
+      },
+      format: 'hsba',
+      get disabled() {
+        return local.disabled ?? field?.().disabled
+      },
+      get readOnly() {
+        return local.readOnly ?? field?.().readOnly
+      },
+      get invalid() {
+        return invalid()
+      },
+      positioning: {strategy: 'fixed', placement: 'bottom-start', gutter: 6},
+      onValueChange: (details: colorPicker.ValueChangeDetails, change: ChangeDetails) => {
+        local.onValueChange?.(toHex(details))
+        if (!api().open) local.onValueCommit?.(toHex(details), toCommit(change))
+      },
+      onValueChangeEnd: (details: colorPicker.ValueChangeDetails, commit: CommitDetails) => {
+        if (api().open) local.onValueCommit?.(toHex(details), commit)
+      },
+      onOpenChange: (details: colorPicker.OpenChangeDetails, change: ChangeDetails) => {
+        if (!details.open) local.onValueCommit?.(api().value.toString('hex'), toCommit(change))
+      },
     },
-    onValueChangeEnd: (details) => {
-      if (picker().open) local.onValueCommit?.(toHex(details))
-    },
-    onOpenChange: (details) => {
-      if (!details.open) local.onValueCommit?.(picker().value.toString('hex'))
-    },
-  }))
+    agent: {actions: ['setValue']},
+  })
+  const api = createMemo(() => colorPicker.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={picker} class={`${ROOT}  ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={`${ROOT}  ${local.class ?? ''}`}>
       <Ark.Control class={CONTROL}>
         <Trigger class={TRIGGER}>
           <Ark.ValueSwatch class={VALUE_SWATCH} />

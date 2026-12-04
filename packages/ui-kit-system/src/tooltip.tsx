@@ -118,7 +118,8 @@ function GroupRoot(props: RootProps & {group: TooltipGroupApi}) {
     'children',
   ])
   const environment = useEnvironmentContext()
-  const triggerId = `tooltip-trigger-${createUniqueId()}`
+  const givenTrigger = untrack(() => local.ids?.trigger)
+  const triggerId = typeof givenTrigger === 'string' ? givenTrigger : `tooltip-trigger-${createUniqueId()}`
   const [trigger, setTrigger] = createSignal<HTMLElement>()
   const [label, setLabel] = createSignal<{children?: JSX.Element}>({})
   const [hold, setHold] = createSignal<Hold>({phase: 'idle'})

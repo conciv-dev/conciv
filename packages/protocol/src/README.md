@@ -17,13 +17,15 @@ those procedures use.
   (`browser-tab-event.ts`).
 - `execute-schemas.ts`: the `execute_typescript` tool's input and output schemas.
 - `simulation.ts`: the drive contract (`uiContract`) the widget serves in drive mode.
+- `page.ts`: the page plugin's rpc contract (`Definition`, id `experimental.page`) and every schema it reaches: the page operations table (`Operations`, each with its input, output, action, `mutating` and `capture`), `Action`, `Command`, `Result` with its base64 `File` codec, `Outcome`, `Control`, the stored grab, the element captures, the action queue results and the symbolication input. The page plugin (`@internal/plugin-page`) implements it; other plugins call it through `ctx.rpc(Definition)`.
+- `widget.ts` (`./widget`): the in-page `PanelDefinition` and `EngineDefinition` interfaces a widget gives its host through the handle's `rpc` (`@conciv/app`), and `WidgetApi`, the two together; plain interfaces, the call never leaves the page. `Engine` is the public half of the opaque engine (`{$$type: '@conciv/Engine'}`) a host passes as `ConcivInit.engine`; only `OpaqueEngine` (`@internal/frontend-app-api`) makes one.
 - `protocol.ts`: the `.` entry, re-exports `rows.ts`, `source-location.ts`, `contract.ts` and `code-reply.ts`.
 
 ## Invariants
 
 - `sessions.rename` requires `title` of 1-120 characters and declares `NOT_FOUND`; `sessions.model` declares `NOT_FOUND` and `UNKNOWN_MODEL`; `sessions.effort` takes a `ReasoningEffortSchema` value or null and declares `NOT_FOUND` and `UNSUPPORTED_EFFORT`; `sessions.switchHarness` takes a non-empty `harnessId` and an optional non-empty `model` and declares `NOT_FOUND`, `UNKNOWN_HARNESS`, `UNKNOWN_MODEL` and `SESSION_RUNNING`; `SessionMetaSchema` carries a nullable `effort` and `lastRunAt: number | null`, the start of the session's newest run (null until it has run) (`contract.ts`, `rows.ts`).
 - `chat.stop` requires each of `runIds` to be a non-empty string; `chat.permissionDecision` and `chat.uiReply` declare `UNKNOWN_REQUEST` (`contract.ts`).
-- `registry.invoke` requires a non-empty `name` and `input` as `record<string, unknown>`, and declares the `registryCallErrors` set (`contract.ts`).
+- `registry.invoke` requires a non-empty `name` and `input` as `record<string, unknown>`, takes an optional `agentSession` (the session of the agent whose process makes the call), and declares the `registryCallErrors` set (`contract.ts`).
 - `ToolCommandSignatureSchema.errors` defaults to `[]` (`contract.ts`).
 - `BrowserTabId` is `tab_` plus a 36-character UUID; a tab's `url` is at most 16 384 characters and its `title` at most 2 048 (`schema/browser-tab.ts`). `jobs.wait` takes 1-256 ids and `waitMs` 0-30 000; `jobs.list` at most 256 `toolCallIds` (`contract.ts:41-43`).
 - `StreamChunkSchema` checks only that a chunk is a non-null object, then casts it to `ChatEvent` (`contract.ts`).

@@ -1,5 +1,5 @@
 import {createBackend, type BackendOptions, type Engine} from '@conciv/backend-defaults/backend'
-import {builtins as pageEngineBuiltins} from '@conciv/plugin-page/engine-builtins'
+import {builtins as pageEngineBuiltins} from '@internal/plugin-page/engine-builtins'
 import type {StartSimulation} from '@conciv/backend-defaults/backend'
 
 export type {Engine, LogEntry, LogOptions, PortRequest} from '@conciv/backend-defaults/backend'

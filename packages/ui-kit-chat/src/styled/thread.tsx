@@ -24,6 +24,7 @@ import {
   type ChatMessage,
   type ChatPart,
   type ToolCallPart,
+  UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
@@ -145,9 +146,15 @@ function promptExcerpt(turn: Turn): string {
   return characters.length > EXCERPT_LENGTH ? `${characters.slice(0, EXCERPT_LENGTH).join('')}…` : line
 }
 
+const SENT_BY_AGENT = 'Sent by the agent'
+
+function sentByAgent(turn: Turn): boolean {
+  return UiAgentOriginMetadataSchema.safeParse(turn.messages[0]?.metadata).success
+}
+
 function promptLabel(turn: Turn): string {
   const excerpt = promptExcerpt(turn)
-  if (excerpt) return `You: ${excerpt}`
+  if (excerpt) return `${sentByAgent(turn) ? SENT_BY_AGENT : 'You'}: ${excerpt}`
   const attachments = shownAttachmentParts(turn.parts)
   const notes = sentNoteCount(turn)
   if (attachments.length === 0 && notes > 0) {
@@ -466,6 +473,11 @@ function UserTurn(): JSX.Element {
       <TurnPrefix />
       <Show when={shown()}>
         <Message.Root role="article" aria-label={label()} class={USER_ROOT_CLASS}>
+          <Show when={sentByAgent(message.message())}>
+            <div class={PROMPT_NOTES_ROW_CLASS}>
+              <span class={PROMPT_TIME_CLASS}>{SENT_BY_AGENT}</span>
+            </div>
+          </Show>
           <Message.If hasAttachments>
             <div class="flex flex-wrap gap-1 self-end">
               <Message.Attachments components={{Image: AttachmentCard, Document: AttachmentCard}} />

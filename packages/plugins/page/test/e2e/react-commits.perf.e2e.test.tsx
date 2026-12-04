@@ -13,7 +13,7 @@ describe('the React app commits while the page plugin follows its roots', () => 
     const warmUpCommits = 500
     const measuredCommits = 2_000
     const addedPerCommitBudgetMs = 0.05
-    const engine = await createEngine({}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
     await renderTestApp({engine, plugins: [pageTestPlugin, {id: 'roots-reader', plugin: rootsReader}]})
     expect(await screen.findByText('Roots reader ready')).toBeVisible()
     const {createRoot} = await import('react-dom/client')

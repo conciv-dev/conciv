@@ -484,7 +484,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   const server = createMCPServer({
     name: 'conciv-hub',
     version: cliManifest.version,
-    sessions: 'memory',
+    sessions: 'stateless',
     setup: serveTools,
   })
   const served = serveMCPStdio({...server, fetch: async (request) => server.fetch(await withTaskName(request))})

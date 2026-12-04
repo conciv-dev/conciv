@@ -1,20 +1,25 @@
-# @conciv/plugin-page
+# @internal/plugin-page
 
 ## Overview
 
-conciv's built-in page plugin, both halves in one package:
-the engine part (`.`: the plugin `conciv.page`, its connection, tools, skill and queue), the RPC contract (`./rpc`),
-the browser part the widget runs eagerly (`./client`: what the widget calls directly), the window
-setup loaded lazily by the built-ins (`./renderer`), and the built-ins lists the hosts compose: the widget's (`./builtins`)
-and the engine's (`./engine-builtins`).
+conciv's built-in page plugin, both halves in one private package, like the terminal: the engine part (`.`: the
+plugin `conciv.page`, its connection, tools, skill and queue) and the built-ins lists the hosts compose, the widget's
+(`./builtins`, with the eager browser entry `src/client.ts` and the lazily loaded window setup `src/renderer.tsx`)
+and the engine's (`./engine-builtins`). It is not published: `@conciv/app` bundles `./builtins` into its mount and
+widget builds and `@conciv/backend` bundles `./engine-builtins` into `dist/start.js`. A host configures it by its id,
+`['conciv.page', options]`.
+
+The rpc contract is not here: `Definition` and every schema it reaches (the operations table, commands, outcomes,
+captures, files, grabs, queue and symbolication payloads) are `@conciv/protocol/page`, which this package implements and
+imports. The page error catalog (`src/errors/errors.ts`) stays private.
 
 `./test-utils` is for other packages' tests: the page built-in as a test app renders it, so a plugin's tests run with the page half loaded.
 
-The engine part, the plugin `conciv.page` (`.`), registers the RPC `experimental.page` (`./rpc`) and answers it: the
+The engine part, the plugin `conciv.page` (`.`), registers the RPC `experimental.page` (`@conciv/protocol/page`) and answers it: the
 commands it sends a tab, page operations, live changes, captures, action queues and `symbolicate`.
 The engine reaches the plugin only through the plugin API: `@conciv/backend` passes the plugin's engine built-ins list (`./engine-builtins`) and `@conciv/backend-defaults` imports no plugin, so without it the engine answers no tabs and no page tools. A queue starts a core job (`ctx.job.start`, type `page-queue`, recovery `{kind: 'page-queue', sessionID, queueId}`, metadata `toolCallId` and `origin`) whose output is the queue's notice: a chat-started queue's notice is posted into its session as a `session.synthetic` once the job ends (description `Queued page actions <status>`), which wakes the chat agent; a hub-started queue's job is read by the hub.
 
-The widget's entry (`./client`), inlined into the widget by `@conciv/app` through `./builtins`: the React bridge install, the element
+The widget's entry (`src/client.ts`), inlined into the widget by `@conciv/app` through `./builtins`: the React bridge install, the element
 picker, the grab preview fit, a toast, the session cards and the page tool names. They hold no
 connection to the engine themselves.
 
@@ -33,7 +38,7 @@ A built-in: it draws with the UI kits directly and is one of the two plugin pack
 
 ## Browser part
 
-The browser part of `experimental.page`: the command channel of the browser tab the shell opened, to its engine half (`@conciv/plugin-page`), the
+The browser part of `experimental.page`: the command channel of the browser tab the shell opened, to its engine half (`conciv.page`), the
 operations it runs on the page, and the members other plugins read (`Page`, `ReactTree`).
 
 The `highlight` page effect (`src/highlight.tsx`) draws in the plugin's `ctx.overlay` layer, under the widget: the
@@ -148,4 +153,4 @@ calls into steps.
 
 ## Verification
 
-- Run: `pnpm exec turbo run test --filter=@conciv/plugin-page` from the repo root (turbo builds the package and its dependencies first)
+- Run: `pnpm exec turbo run test --filter=@internal/plugin-page` from the repo root (turbo builds the package and its dependencies first)

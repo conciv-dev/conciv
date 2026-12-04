@@ -6,6 +6,8 @@ import {UndoRedo} from '@tiptap/extensions'
 import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
 import {ScrollArea} from '@conciv/ui-kit-system'
+import {useEditorAgent} from './machines/editor/editor.agent.js'
+import {createEditorInput} from './editor-input.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
 import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
@@ -174,7 +176,7 @@ function editableAttributes(options: {
 export function RichTextField(props: {
   value: string
   onValueChange: (value: string) => void
-  onSubmit?: () => void
+  onSubmit?: () => unknown
   onSelectionChange?: (selection: RichTextFieldSelection) => void
   initialSelection?: RichTextFieldSelection
   placeholder?: string
@@ -196,15 +198,29 @@ export function RichTextField(props: {
   let editorView: EditorView | undefined
   let editorInstance: Editor | undefined
   const menu = createTriggerMenu()
-  const submitDraft = () => props.onSubmit?.()
-  const editableAttributeSet = () =>
-    editableAttributes({
+  const input = createEditorInput()
+  const editorMachine = useEditorAgent({
+    props: {
+      get defaultValue() {
+        return props.value
+      },
+      getEditor: () => editorInstance,
+      onSubmit: () => props.onSubmit?.(),
+    },
+  })
+  const submitDraft = () => {
+    void Promise.resolve(props.onSubmit?.()).catch(() => undefined)
+  }
+  const editableAttributeSet = () => ({
+    ...editorMachine.rootProps(),
+    ...editableAttributes({
       label: props.label,
       disabled: props.disabled,
       editableClass: props.editableClass,
       minRows: props.minRows,
       popup: triggerPopupAttributes(menu),
-    })
+    }),
+  })
   const suggestions = [
     triggerSuggestion({char: '/', source: () => props.slashTrigger, access: menu.access}),
     triggerSuggestion({char: '@', source: () => props.mentionTrigger, access: menu.access}),
@@ -219,23 +235,36 @@ export function RichTextField(props: {
       element: host,
       content: buildDocument(props.value),
       editorProps: {
+        handleDOMEvents: input.handleDOMEvents,
         handleKeyDown: (editorState, event) => {
-          const history = chordHistoryCommand(event)
-          if (history) return applyHistory(editor, history)
-          if (insideComposition(editorState, event)) return false
-          if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: false})) return true
-          if (backspaceAtStartAction(editorState, event, props.onBackspaceAtStart)) return true
-          return enterAction(editor, event, submitDraft)
+          input.hold(event)
+          try {
+            const history = chordHistoryCommand(event)
+            if (history) return applyHistory(editor, history)
+            if (insideComposition(editorState, event)) return false
+            if (triggerMenuKeyDown(menu.access, event, {dismiss: dismissMenu, tabCommits: false})) return true
+            if (backspaceAtStartAction(editorState, event, props.onBackspaceAtStart)) return true
+            return enterAction(editor, event, submitDraft)
+          } finally {
+            input.forget()
+          }
         },
         handlePaste: (_view, event) => {
-          if (props.onPaste?.(event) === true) return true
-          const pasted = clipboardText(event.clipboardData)
-          if (pasted) editor.chain().command(replaceSelectionCommand(pasted)).run()
-          return true
+          input.hold(event)
+          try {
+            if (props.onPaste?.(event) === true) return true
+            const pasted = clipboardText(event.clipboardData)
+            if (pasted) editor.chain().command(replaceSelectionCommand(pasted)).run()
+            return true
+          } finally {
+            input.forget()
+          }
         },
       },
       onUpdate: ({editor: instance}) => {
-        props.onValueChange(projectDocument(instance.state.doc))
+        const text = projectDocument(instance.state.doc)
+        props.onValueChange(text)
+        editorMachine.api().typed(text, input.take())
       },
       onSelectionUpdate: ({editor: instance}) => {
         const handler = props.onSelectionChange
@@ -263,6 +292,7 @@ export function RichTextField(props: {
     createEffect(() => {
       const value = props.value
       if (value === projectDocument(editor.state.doc)) return
+      input.forget()
       applyExternalValue(editor, value)
     })
 
@@ -275,15 +305,18 @@ export function RichTextField(props: {
       focus: (focusOptions) => focusEditor(editor, focusOptions?.end ? 'end' : editor.state.selection.from),
       clear: () => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.commands.clearContent(true)
       },
       insertText: (text) => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.chain().command(replaceSelectionCommand(text)).run()
         focusEditor(editor)
       },
       appendText: (text) => {
         if (editor.isDestroyed) return
+        input.forget()
         editor.chain().command(appendCommand(text)).run()
       },
       select: (selection) => {

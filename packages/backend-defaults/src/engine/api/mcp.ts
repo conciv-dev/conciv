@@ -295,7 +295,7 @@ export async function openCodeSession(
   const runner = await deps.codeRunner(
     scope.id,
     publish,
-    hub ? 'hub' : 'chat',
+    hub ? 'hub' : 'mcp',
     hub && caller.outside ? await deps.outsideCapabilities(scope.id) : undefined,
   )
   if (runner === null) return null
@@ -316,7 +316,7 @@ export async function openCodeSession(
     execute: async (typescriptCode) => {
       const result = await deps.codeModeJob<CodeExecuteResult>({
         sessionID: scope.id,
-        origin: hub ? 'hub' : 'chat',
+        origin: hub ? 'hub' : 'mcp',
         callId: caller.trace.callId,
         signal: caller.signal,
         run: async (signal) => {

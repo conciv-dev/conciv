@@ -35,7 +35,7 @@ The rest:
 
 - `packages/plugins/*`: one package per plugin (page, terminal, tanstack, ios, recorder, test-runner, try-it,
   whiteboard). A plugin's code lives only in its own package, engine part and browser part together, never in core,
-  defaults or app. The page plugin's tools, rpc, connection and tab handling are in `@conciv/plugin-page`; the engine
+  defaults or app. The page plugin's tools, connection and tab handling are in `@internal/plugin-page` (private, a built-in like the terminal, configured by its id `conciv.page`), and its rpc contract is `@conciv/protocol/page`; the engine
   knows nothing about tabs. pty is the exception that stays in the engine (`backend-defaults`), as opencode keeps it in
   `packages/core/src/pty`.
 - `@conciv/protocol` (the oRPC contract and shared schemas), `@conciv/types` (wire types), `@conciv/client` (the
@@ -67,7 +67,8 @@ Rules that hold the layout:
   module-level `let`, no module-level engine, connection, store, queue or registry, no `globalThis` writes
   (`conciv/no-module-state`). State is created by its owner and passed in: an id maker made once at engine start
   (`Identifier.makeMaker()`), caches owned by the component that reads them. A constant lookup is an array or object
-  literal.
+  literal. The one exception is the input modality tracking in `ui-kit-system/src/agent/modality.ts`, ui-sdk's
+  per-page state installed once per document, disabled per declaration line.
 - No code exists for tests. A test reaches the product through what a user or host has (the rpc, the plugin API, the
   config); a test-only option, export or branch in product code is refused.
 
@@ -177,7 +178,7 @@ Rules that hold the layout:
 - No IIFEs unless explicitly required.
 - No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
   e.g. `readApprovalAsk`, not `approvalAskOf`. Files copied from opencode in `packages/backend-app-api/src`,
-  `packages/frontend-plugin-api/src` and `packages/frontend-defaults/src/runtime/{plugin,persistence}` keep the source's names.
+  `packages/frontend-plugin-api/src` and `packages/frontend-defaults/src/runtime/{plugin,persistence}` keep the source's names, as do the files ported from ui-sdk in `packages/ui-kit-system/src/agent`.
 - Zero code comments in TS/JS (only tool directives like `@ts-`/`eslint-` survive). The
   `conciv/no-comments` lint rule autofix-DELETES anything else, so don't write comments and let lint
   strip them; write self-explanatory code.
@@ -301,7 +302,7 @@ maintainer's yes.
   and `plugins: {<id>: handlers}` answers a plugin's own rpc. When the fake cannot do something a test needs, extend
   the fake to match the real engine; never drop the step.
 - A plugin's own fakes ship from the plugin, as Backstage's `@backstage/plugin-catalog-react/testUtils`
-  (`catalogApiMock`): a `./test-utils` subpath, e.g. `@conciv/plugin-page/test-utils` (`pageTestPlugin`, the page
+  (`catalogApiMock`): a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
   built-in as the test app renders it) and `@conciv/plugin-test-runner/test-utils` (`createTestRunState`). Other
   plugins' tests import them; nothing re-creates them.
 - `@internal/vitest-config`: `concivTest({environment?, browser?})` in the package's `vitest.config.ts`, or in its
@@ -421,6 +422,11 @@ maintainer's yes.
 
 ## Solid & Ark landmines
 
+- A zag-backed kit component owns its machine through `useMachine({machine: <zag package>, props, agent?})`
+  (`@conciv/ui-kit-system/agent`), builds the api with `<zag package>.connect(service, normalizeProps)` and renders Ark's
+  `RootProvider` with it; never Ark's `Root` (it hides the machine) and never zag's `splitProps` (it copies
+  values): split with Solid's `splitProps(props, <zag>.props)`. useMachine reads the app's props only in its owner, never
+  in a handler.
 - zag gates a listbox item's `data-highlighted`/`focused`/`focusVisible` on the listbox itself
   holding DOM focus (`@zag-js/listbox` `listbox.connect.mjs:47`), and marks `highlighted` deprecated
   in its own source. Under virtual focus (the editor keeps focus, listbox content is not a tab stop)
@@ -431,6 +437,9 @@ maintainer's yes.
 
 ## Plugin landmines
 
+- Nothing is added to the ui-kit packages (`ui-kit-*`) or to the internal plugin ui (`OpaqueUi.toInternal`,
+  `@internal/frontend-app-api`) without the maintainer's specific request. A plugin that misses a part builds it in
+  its own package.
 - Import CSS with `?inline` and contribute it through `ctx.add(Style, css)`.
 - Whiteboard (TanStack DB collections): never write to the db inside a collection subscription,
   effect, or render body: it triggers a re-render storm. Writes go in event handlers only.

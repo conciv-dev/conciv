@@ -1,8 +1,11 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
+import {useLocaleContext} from '@ark-ui/solid/locale'
 import {NumberInput as Ark} from '@ark-ui/solid/number-input'
+import * as numberInput from '@zag-js/number-input'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
+import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
 
@@ -18,7 +21,7 @@ const STEP =
 type NumberInputProps = {
   value: number | undefined
   onValueChange?: (value: number | undefined) => void
-  onValueCommit?: (value: number | undefined) => void
+  onValueCommit?: (value: number | undefined, commit: CommitDetails) => void
   min?: number
   max?: number
   step?: number
@@ -55,28 +58,55 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
     'aria-label',
   ])
   const field = useFieldContext()
+  const locale = useLocaleContext()
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
   const steppable = () => !disabled() && !readOnly()
   const largeStep = () => (local.step ?? 1) * 10
+  const service = useMachine({
+    machine: numberInput,
+    props: {
+      get value() {
+        return local.value === undefined ? '' : String(local.value)
+      },
+      onValueChange: (details: numberInput.ValueChangeDetails) =>
+        local.onValueChange?.(toNumber(details.valueAsNumber)),
+      onValueCommit: (details: numberInput.ValueChangeDetails, commit: CommitDetails) =>
+        local.onValueCommit?.(toNumber(details.valueAsNumber), commit),
+      get min() {
+        return local.min
+      },
+      get max() {
+        return local.max
+      },
+      get step() {
+        return local.step
+      },
+      get largeStep() {
+        return largeStep()
+      },
+      clampValueOnBlur: false,
+      allowOverflow: true,
+      get disabled() {
+        return disabled()
+      },
+      get readOnly() {
+        return readOnly()
+      },
+      get invalid() {
+        return local.invalid ?? field?.().invalid
+      },
+      get locale() {
+        return locale().locale
+      },
+      formatOptions: {useGrouping: false, maximumFractionDigits: 6},
+      translations: {valueText: (value) => (local.unit ? `${value} ${local.unit}` : value)},
+    },
+    agent: {actions: ['setValue', 'increment', 'decrement']},
+  })
+  const numberInputApi = createMemo(() => numberInput.connect(service, service.normalize))
   return (
-    <Ark.Root
-      class={`${ROOT}  ${local.class ?? 'w-36'}`}
-      value={local.value === undefined ? '' : String(local.value)}
-      onValueChange={(details) => local.onValueChange?.(toNumber(details.valueAsNumber))}
-      onValueCommit={(details) => local.onValueCommit?.(toNumber(details.valueAsNumber))}
-      min={local.min}
-      max={local.max}
-      step={local.step}
-      largeStep={largeStep()}
-      clampValueOnBlur={false}
-      allowOverflow
-      disabled={disabled()}
-      readOnly={readOnly()}
-      invalid={local.invalid ?? field?.().invalid}
-      formatOptions={{useGrouping: false, maximumFractionDigits: 6}}
-      translations={{valueText: (value) => (local.unit ? `${value} ${local.unit}` : value)}}
-    >
+    <Ark.RootProvider value={numberInputApi} class={`${ROOT}  ${local.class ?? 'w-36'}`}>
       <Ark.Control class={CONTROL}>
         <Ark.Context>
           {(api) => (
@@ -111,6 +141,6 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
           </span>
         </Show>
       </Ark.Control>
-    </Ark.Root>
+    </Ark.RootProvider>
   )
 }

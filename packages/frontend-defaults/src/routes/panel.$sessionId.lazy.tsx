@@ -1,12 +1,4 @@
-import {
-  Link,
-  Outlet,
-  createLazyFileRoute,
-  useCanGoBack,
-  useMatch,
-  useMatchRoute,
-  useRouter,
-} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import {
@@ -23,7 +15,18 @@ import Settings from 'lucide-solid/icons/settings'
 import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Show, Suspense, createEffect, createMemo, createSignal, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {
+  Show,
+  Suspense,
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  on,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js'
 import {
   useAnnounce,
   useAppData,
@@ -35,13 +38,14 @@ import {
 } from '../app/context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
+import {Link} from '../lib/link.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {ContextSummary} from '../pane/context-tracker.js'
 import {StatusBar, type StatusBarView} from '../pane/status-bar.js'
 import {PaneAlert} from '../pane/pane-alert.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
-import {useNotices} from '../shell/notice-context.js'
+import {NoticeSurface, useNotices} from '../shell/notice-context.js'
 import {useStartSession} from '../app/start-session.js'
 import {openPipTarget} from '../shell/pip.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
@@ -60,7 +64,7 @@ const RAIL_TITLE_LINE = 'flex items-center gap-2 min-w-0'
 const ROW_FAILED = 'Couldn’t load this session'
 const ROW_FAILED_LABEL = 'This session could not be loaded'
 const RAIL_TITLE_TRIGGER =
-  '!justify-start gap-1.5 min-w-0 p-0 text-start [font:inherit] [letter-spacing:inherit] [color:inherit] rounded-chat-sm focus-ring aria-busy:cursor-progress'
+  '[&[hidden]]:hidden !justify-start gap-1.5 min-w-0 p-0 text-start [font:inherit] [letter-spacing:inherit] [color:inherit] rounded-chat-sm focus-ring aria-busy:cursor-progress'
 const RAIL_TITLE_RENAME =
   'size-7 shrink-0 [&[hidden]]:hidden opacity-0 [transition:opacity_120ms_var(--chat-ease)] motion-reduce:[transition:none] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 const GHOST =
@@ -105,7 +109,8 @@ function SessionTitle(props: {
     return props.savedTitle || 'New session'
   }
   const name = () => (props.failed ? ROW_FAILED_LABEL : title() || 'Session')
-  const label = () => `${name()}, ${props.refreshing ? 'refreshing the conversation' : 'session options'}`
+  const description = () => (props.refreshing ? `${name()}, refreshing the conversation` : name())
+  const descriptionId = createUniqueId()
   const commit = (value: string) => {
     const next = value.trim()
     if (!next || next === title()) return
@@ -123,28 +128,31 @@ function SessionTitle(props: {
           <>
             <Editable.Area class={titleEditor().editing ? 'flex-1' : undefined}>
               <Editable.Input />
-              <Show when={!titleEditor().editing}>
-                <Popover.Trigger
-                  asChild={(triggerProps) => (
-                    <Button
-                      {...triggerProps()}
-                      variant="plain"
-                      size="none"
-                      class={RAIL_TITLE_TRIGGER}
-                      aria-label={label()}
-                      aria-busy={props.refreshing || rename.isPending}
-                    >
-                      <TruncatedText class={RAIL_TITLE} text={title()} side="bottom" />
-                      <Show when={props.refreshing}>
-                        <RefreshCw
-                          class="size-3.5 block shrink-0 [color:var(--chat-text-2)] [transform-origin:center] anim-tool-spin"
-                          aria-hidden="true"
-                        />
-                      </Show>
-                    </Button>
-                  )}
-                />
-              </Show>
+              <Popover.Trigger
+                asChild={(triggerProps) => (
+                  <Button
+                    {...triggerProps()}
+                    variant="plain"
+                    size="none"
+                    class={RAIL_TITLE_TRIGGER}
+                    hidden={titleEditor().editing}
+                    aria-label="Session options"
+                    aria-describedby={descriptionId}
+                    aria-busy={props.refreshing || rename.isPending}
+                  >
+                    <TruncatedText class={RAIL_TITLE} text={title()} side="bottom" />
+                    <Show when={props.refreshing}>
+                      <RefreshCw
+                        class="size-3.5 block shrink-0 [color:var(--chat-text-2)] [transform-origin:center] anim-tool-spin"
+                        aria-hidden="true"
+                      />
+                    </Show>
+                  </Button>
+                )}
+              />
+              <span id={descriptionId} hidden>
+                {description()}
+              </span>
             </Editable.Area>
             <TooltipIconButtonSlot tooltip="Rename session" class={RAIL_TITLE_RENAME} side="bottom">
               {(buttonProps) => (
@@ -417,6 +425,7 @@ function PanelSession(): JSX.Element {
         <SettingsLink sessionId={params().sessionId} />
         <CloseChatButton />
       </header>
+      <NoticeSurface />
       <Show when={mounted.view()}>
         {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
       </Show>

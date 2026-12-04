@@ -26,7 +26,7 @@ function composeNative(plugins: typeof native.builtins): PluginEntry[] {
 }
 
 const scope = Effect.runSync(Scope.make())
-const native = Effect.runSync(builtins.pipe(Scope.provide(scope)))
+const native = Effect.runSync(builtins((ref) => handle.rpc(ref)).pipe(Scope.provide(scope)))
 
 const handle = createConciv({
   plugins: composeNative(native.builtins),
