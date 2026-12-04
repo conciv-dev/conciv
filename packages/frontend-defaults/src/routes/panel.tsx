@@ -1,4 +1,4 @@
-import {Outlet, createFileRoute} from '@tanstack/solid-router'
+import {Outlet, createFileRoute, useRouter} from '@tanstack/solid-router'
 import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps} from 'solid-js'
 import {useFabAnchor, usePanelWidthCap, useSettings, useSuppressed} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
@@ -49,9 +49,13 @@ function PluginServerCover(props: ParentProps) {
   )
 }
 
+const SESSION_ROUTE_IDS = ['/panel/_authed/$sessionId', '/panel/_authed/$sessionId/_chat'] as const
+
 export const Route = createFileRoute('/panel')({component: PanelLayout})
 
 function PanelLayout(): JSX.Element {
+  const router = useRouter()
+  for (const id of SESSION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
   const fabAnchor = useFabAnchor()
   const suppressed = useSuppressed()
   const panelChrome = usePanelChrome()
