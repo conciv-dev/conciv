@@ -158,8 +158,11 @@ panel.$sessionId.tsx / .lazy.tsx   PaneContext, mounted session, SessionHeader, 
 - No focus return: `restoreFocus` is deleted (`router.tsx:254`, `panel.$sessionId.lazy.tsx:177`,
   `shell/panel-focus-trap.tsx:32`, `__root.tsx:426`, `routes/README.md:36`). After Back the panel's default focus
   applies.
-- The settings page is inset like Chat by one padding on its wrapper (`px-5`, the chat thread's inset); the sub
-  header, rail, body and footer sit inside it, and `SettingsHeader` drops its own `px-2`.
+- The panel inset is one token, `chat-inset` (`px-`/`ps-`/`pe-chat-inset`, `@internal/uno-preset`, the CSS `px-5`
+  gives). Every row on the panel's edge carries it, as Chat's rows do: the session header, thread, composer and chat
+  strips, and settings' sub header, rail, body and footer. The settings wrapper has no padding, so its lines run to the
+  panel edges (maintainer, 2026-12-04: rows carry the inset, no negative margins). `SettingsHeader` drops its own
+  `px-2` and takes an optional `class`.
 
 ## Verified
 
