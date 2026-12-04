@@ -2,4 +2,4 @@
 '@conciv/app': patch
 ---
 
-The internal plugin ui carries the kit's Tabs, so built-in plugins draw sections with the kit's parts.
+The plugin ui offers the kit's Tabs, as it offers Drawer and Collapsible, so a plugin draws tabs with the kit's own part instead of its own.
