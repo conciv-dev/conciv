@@ -15,9 +15,10 @@ export const engineErrorEntries = {
   },
   LOGS_TOO_BROAD: {
     status: 400,
-    message: 'the logs query reads more than 200 000 rows to check its where',
+    message: ({cap}: {cap: number}) =>
+      `the logs query reads more than ${cap.toLocaleString('en')} rows to check its where`,
     why: 'SQL could narrow the rows only by the parts of the where it can run, and the rest of the where runs on every row it reads',
-    fix: 'narrow it with level, service, source, sessionId or a shorter since/until',
+    fix: 'narrow it with level, service, source, sessionId or status equalities, or a shorter since/until',
   },
   UNAUTHORIZED: {
     status: 401,

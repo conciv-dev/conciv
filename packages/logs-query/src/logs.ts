@@ -114,7 +114,7 @@ const checkScanCap = Effect.fn('core.logs.checkScanCap')(function* (narrow: LogR
   const rows = yield* LogRows.Service
   const count = yield* rows.count(narrow)
   yield* record({count})
-  if (count > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
+  if (count > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD({cap: SCAN_CAP}))
 })
 
 function readOrder(order: LogsQuery['order']): LogRows.RowOrder {
