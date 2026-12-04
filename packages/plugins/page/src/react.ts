@@ -407,6 +407,16 @@ function firstMatch<T>(roots: ReadonlySet<Fiber>, match: (fiber: Fiber) => T | n
   return null
 }
 
+function renderedMatch<T>(root: Fiber, match: (fiber: Fiber) => T | null): Found<T> | null {
+  const found: {current: Found<T> | null} = {current: null}
+  traverseRenderedFibers(root, (fiber: Fiber, phase) => {
+    if (found.current !== null || phase === 'unmount') return
+    const value = match(fiber)
+    if (value !== null) found.current = {fiber, value}
+  })
+  return found.current
+}
+
 function mountedRoot(fiber: Fiber): Fiber | null {
   if (!fiber) return null
   if (fiber.tag === HostRootTag) return fiber.stateNode ?? null
@@ -439,9 +449,12 @@ export function watchFibers<T>(log: BaseContext['log'], match: (fiber: Fiber) =>
         }
         const subscribed = subscribeCommits(log, (root) => {
           const roots = nextRenderedRoots(state.roots, root)
-          const same = roots === state.roots && state.found !== null && stillMatches(roots, state.found, match)
+          const moved = roots !== state.roots
           state.roots = roots
-          if (!same) rewalk()
+          if (moved || (state.found !== null && !stillMatches(roots, state.found, match))) return rewalk()
+          if (state.found !== null || !roots.has(root)) return
+          state.found = renderedMatch(root, match)
+          if (state.found) Queue.offerUnsafe(queue, state.found.value)
         })
         rewalk()
         if (!subscribed.ok) Queue.endUnsafe(queue)

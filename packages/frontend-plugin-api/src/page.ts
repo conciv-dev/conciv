@@ -76,9 +76,10 @@ export interface ReactTree {
   rootFibers(): readonly ReactFiber[]
   /**
    * Follows the first fiber, in the rendered roots, that `match` gives a value for. Emits the current value and then
-   * only changes, for as long as it is consumed. While nothing matches it walks the roots again on each React commit;
-   * once something matches a commit only checks that the found fiber is still mounted and still gives the same value,
-   * and walks again when it does not or when a root mounts or unmounts. Without React's devtools hook it walks once.
+   * only changes, for as long as it is consumed. It walks every rendered root when it starts and when a root mounts or
+   * unmounts. While nothing matches, a commit costs only the fibers that rendered in it. Once something matches, a
+   * commit only checks that the found fiber is still mounted and still gives the same value, and walks every root once
+   * when it does not. Without React's devtools hook it walks once and ends.
    *
    * @param match - Gives the value a fiber holds, or `null`.
    * @returns The matched value, or `null` while nothing matches.
