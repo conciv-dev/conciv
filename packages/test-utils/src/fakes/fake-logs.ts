@@ -24,6 +24,7 @@ import {
   rankCounts,
   readKey,
   refuseKeys,
+  SCAN_CAP,
   toLogEvent,
   toRecord,
   type StoredLogEvent,
@@ -70,21 +71,27 @@ function inWindow(row: StoredLogEvent, window: Window): boolean {
   )
 }
 
+function isPushed(row: StoredLogEvent, compiled: CompiledWhere): boolean {
+  return compiled.pushed.every(({column, values}) => values.some((value) => value === row[column]))
+}
+
 function matching(rows: readonly StoredLogEvent[], window: Window, compiled: CompiledWhere): StoredLogEvent[] {
-  return rows.filter((row) => inWindow(row, window) && acceptsRow(compiled, toRecord(row, true)))
+  const narrowed = rows.filter((row) => inWindow(row, window) && isPushed(row, compiled))
+  if (!compiled.complete && narrowed.length > SCAN_CAP)
+    throw contractError(engineErrors.LOGS_TOO_BROAD(), engineContractErrors('LOGS_TOO_BROAD'))
+  return narrowed.filter((row) => acceptsRow(compiled, toRecord(row, true)))
 }
 
 function pageRows(rows: readonly StoredLogEvent[], input: LogsQuery, compiled: CompiledWhere) {
   const order = compareRows(input.order)
+  const matched = matching(rows, input, compiled)
   const cursor = input.cursor === undefined ? undefined : rows.find((row) => row.id === input.cursor)
   if (input.cursor !== undefined && cursor === undefined)
     throw contractError(
       engineErrors.BAD_REQUEST({message: 'the logs cursor names no stored row; query again from the first page'}),
       engineContractErrors('BAD_REQUEST'),
     )
-  const found = matching(rows, input, compiled)
-    .filter((row) => cursor === undefined || order(row, cursor) > 0)
-    .toSorted(order)
+  const found = matched.filter((row) => cursor === undefined || order(row, cursor) > 0).toSorted(order)
   const events = found.slice(0, input.limit).map(toLogEvent)
   const last = events.at(-1)
   return {events, groups: [], next: found.length > input.limit && last !== undefined ? last.id : null}
