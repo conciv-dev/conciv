@@ -53,6 +53,7 @@ export type ScriptedHarness = {
   contextTokens?: number
   contextWindow?: number
   listingFails?: boolean
+  listingHeld?: boolean
 }
 
 export const ENGINE_HARNESS: ScriptedHarness = {

@@ -459,13 +459,17 @@ describe('switching the harness', () => {
         login,
       }),
     )
+    const secondListed = Promise.withResolvers<void>()
     const engine: FakeEngine = composerEngine({
       harnesses: [ENGINE_HARNESS, secondHarness],
       handlers: {
         meta: {
           harnesses: async function* (_input, call) {
+            const aborted = new Promise<void>((resolve) => call.signal?.addEventListener('abort', () => resolve()))
+            yield {harnesses: listed.slice(0, 1), defaultHarness: ENGINE_HARNESS.harness.id}
+            await Promise.race([secondListed.promise, aborted])
             yield {harnesses: listed, defaultHarness: ENGINE_HARNESS.harness.id}
-            await new Promise<void>((resolve) => call.signal?.addEventListener('abort', () => resolve()))
+            await aborted
           },
         },
       },
@@ -480,10 +484,13 @@ describe('switching the harness', () => {
     await user.keyboard('{Enter}')
     await gate.started
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5 (engine)'}))
+    await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5'}))
+    await expect.element(page.getByRole('option', {name: /^Sonnet 5\.5/, disabled: false})).toBeVisible()
+    expect(screen.queryByRole('option', {name: 'Fast 1 (second)'})).not.toBeInTheDocument()
+    expect(screen.queryByText('second is not logged in. Run `second login` in a terminal.')).not.toBeInTheDocument()
+    secondListed.resolve()
     await expect.element(page.getByRole('option', {name: 'Fast 1 (second)', disabled: true})).toBeVisible()
     expect(screen.getByText('second is not logged in. Run `second login` in a terminal.')).toBeVisible()
-    await expect.element(page.getByRole('option', {name: /^Sonnet 5\.5/, disabled: false})).toBeVisible()
     const search = await screen.findByRole('textbox', {name: 'Search models'})
     await expect.element(search).toHaveFocus()
     await user.keyboard('{Escape}')

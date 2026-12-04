@@ -208,23 +208,31 @@ describe.concurrent('harness listing', () => {
         harnesses: [
           {id: 'claude', models: [{id: 'opus', name: 'Opus 5.5'}]},
           {id: 'broken', listingFails: true},
-          {id: 'codex', models: [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]},
+          {id: 'codex', models: [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}], listingHeld: true},
         ],
       },
     )
+    const listing = await engine.gate()
+    const claude = {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false}
+    const broken = {id: 'broken', models: [], modelsFailed: true, defaultModel: null, login: {loggedIn: true}}
 
-    const snapshots: {harnesses: unknown[]}[] = []
-    for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
+    const snapshots = (await connect(engine).meta.harnesses())[Symbol.asyncIterator]()
+    expect((await snapshots.next()).value).toMatchObject({harnesses: [expect.anything()]})
+    expect((await snapshots.next()).value).toEqual({
+      defaultHarness: 'claude',
+      harnesses: [expect.objectContaining(claude), expect.objectContaining(broken)],
+    })
+    await listing.release()
 
-    expect(snapshots.map((snapshot) => snapshot.harnesses.length)).toEqual([1, 2, 3])
-    expect(snapshots.at(-1)).toMatchObject({
+    expect((await snapshots.next()).value).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
-        {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
-        {id: 'broken', models: [], modelsFailed: true, defaultModel: null, login: {loggedIn: true}},
+        claude,
+        broken,
         {id: 'codex', models: [expect.objectContaining({id: 'gpt-5.6-sol'})], modelsFailed: false},
       ],
     })
+    expect(await snapshots.next()).toMatchObject({done: true})
   })
 })
 
