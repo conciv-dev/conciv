@@ -22,10 +22,16 @@ const row = (fields: Record<string, string | number | null>) => ({
 })
 
 export const rows = [
-  row({id: 1, level: 'error', status: 404, source: 'client', sessionId: 's1'}),
+  row({id: 1, level: 'error', status: 404, source: 'client', sessionId: 's1', message: 'event ALPHA'}),
   row({id: 2, level: 'fatal', status: 500, source: 'engine', service: 'Shop'}),
-  row({id: 3, level: 'info', sessionId: 's2', data: '{"kind":"request","http":{"method":"GET"}}'}),
-  row({id: 4, level: 'warn', status: 200, source: 'client', data: '{"status":"404"}'}),
+  row({
+    id: 3,
+    level: 'info',
+    sessionId: 's2',
+    message: 'Event alpha',
+    data: '{"kind":"request","http":{"method":"GET"}}',
+  }),
+  row({id: 4, level: 'warn', status: 200, source: 'client', data: '{"status":"404","kind":"timing"}'}),
   row({id: 5, level: 'Error', service: 'shop', status: 404}),
 ]
 

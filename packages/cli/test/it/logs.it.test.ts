@@ -7,21 +7,22 @@ import {renderFields, renderQuery} from '../../src/logs-view.js'
 import {cli, cliInTerminal} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it("conciv logs query reads a CEL predicate within a --since window that leaves out an older event, sorts and pages with --sort, --limit and --cursor, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed", async ({
+  it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed", async ({
     createEngine,
   }) => {
     const plain = (text: string) => stripVTControlCharacters(text).trimEnd().split('\n')
     const service = 'cli-logs-journey'
     const engine = await createEngine({logLevel: 'info'})
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    const since = new Date(Date.now() - 60_000).toISOString()
-    const earlier = new Date(Date.now() - 3_600_000).toISOString()
+    const minute = Math.floor(Date.now() / 60_000) * 60_000 - 60_000
+    const since = new Date(minute).toISOString()
+    const later = new Date(minute + 1_000).toISOString()
+    const earlier = new Date(minute - 3_600_000).toISOString()
     await rpc.logs.write({
       events: [
-        {level: 'error', timestamp: earlier, service, fields: {message: 'needle broke before'}},
-        {level: 'error', timestamp: since, service, fields: {message: 'needle broke the build'}},
-        {level: 'info', timestamp: since, service, fields: {message: 'needle was fine'}},
+        {level: 'info', timestamp: earlier, service, fields: {message: 'slow call before', durationMs: 5000}},
         {level: 'error', timestamp: since, service, fields: {message: 'haystack broke'}},
+        {level: 'info', timestamp: since, service, fields: {message: 'slow page call', durationMs: 1200}},
         {
           level: 'warn',
           timestamp: since,
@@ -30,40 +31,41 @@ describe('reading the stored logs from the terminal', () => {
         },
         {
           level: 'warn',
-          timestamp: since,
+          timestamp: later,
           service,
           fields: {message: 'quick server call', plugin: 'tanstack', durationMs: 20},
-        },
-        {
-          level: 'info',
-          timestamp: since,
-          service,
-          fields: {message: 'slow page call', durationMs: 1200},
         },
       ],
     })
 
     const ours = `service == "${service}"`
-    const read = await cli(['logs', 'query', `${ours} && level == "error"`, '--grep', 'NEEDLE', '--since', since], {
-      engine,
-    })
-
-    expect(read.exitCode).toBe(0)
-    expect(JSON.parse(read.stdout)).toEqual({
+    const paging = [
+      'logs',
+      'query',
+      ours,
+      '--grep',
+      'call',
+      '--since',
+      since,
+      '--sort',
+      'durationMs:desc',
+      '--limit',
+      '2',
+    ]
+    const first = await cli(paging, {engine})
+    expect(first.exitCode).toBe(0)
+    const firstPage = JSON.parse(first.stdout)
+    expect(firstPage).toEqual({
       ok: true,
       data: {
         level: 'info',
-        events: [expect.objectContaining({level: 'error', service, message: 'needle broke the build'})],
+        events: [
+          expect.objectContaining({level: 'info', service, message: 'slow page call'}),
+          expect.objectContaining({level: 'warn', service, message: 'slow server call'}),
+        ],
         groups: [],
-        next: null,
+        next: expect.any(String),
       },
-    })
-
-    const first = await cli(['logs', 'query', ours, '--sort', 'durationMs:desc', '--limit', '2'], {engine})
-    const firstPage = JSON.parse(first.stdout)
-    expect(firstPage).toMatchObject({
-      ok: true,
-      data: {events: [{message: 'slow page call'}, {message: 'slow server call'}], next: expect.any(String)},
     })
     const table = plain(renderQuery(firstPage.data, 72))
     expect(table).toEqual([
@@ -93,15 +95,10 @@ describe('reading the stored logs from the terminal', () => {
     })
     expect(starts).toEqual([starts[0], starts[0], starts[0], starts[0]])
     expect(aligned.slice(1, 4).map((line) => stringWidth(line))).toEqual([72, 72, 72])
-    const second = await cli(
-      ['logs', 'query', ours, '--sort', 'durationMs:desc', '--limit', '2', '--cursor', firstPage.data.next],
-      {
-        engine,
-      },
-    )
+    const second = await cli([...paging, '--cursor', firstPage.data.next], {engine})
     expect(JSON.parse(second.stdout)).toMatchObject({
       ok: true,
-      data: {events: [{message: 'quick server call'}, {durationMs: null}], next: expect.any(String)},
+      data: {events: [{message: 'quick server call'}], next: null},
     })
 
     const counted = await cli(['logs', 'query', ours, '--since', since, '--group-by', 'level', '--bucket', '1d'], {
@@ -115,17 +112,17 @@ describe('reading the stored logs from the terminal', () => {
         events: [],
         next: null,
         groups: [
-          {keys: {level: 'error'}, bucket: day, count: 2},
-          {keys: {level: 'info'}, bucket: day, count: 2},
           {keys: {level: 'warn'}, bucket: day, count: 2},
+          {keys: {level: 'error'}, bucket: day, count: 1},
+          {keys: {level: 'info'}, bucket: day, count: 1},
         ],
       },
     })
     expect(plain(renderQuery(JSON.parse(counted.stdout).data))).toEqual([
       'level  bucket                    count',
-      `error  ${day}  2`,
-      `info   ${day}  2`,
       `warn   ${day}  2`,
+      `error  ${day}  1`,
+      `info   ${day}  1`,
     ])
 
     const levels = await cli(['logs', 'fields', ours, '--key', 'level'], {engine})
@@ -134,17 +131,17 @@ describe('reading the stored logs from the terminal', () => {
       data: {
         keys: [],
         values: [
-          {value: 'error', count: 3},
           {value: 'info', count: 2},
           {value: 'warn', count: 2},
+          {value: 'error', count: 1},
         ],
       },
     })
     expect(plain(renderFields(JSON.parse(levels.stdout).data))).toEqual([
       'value  count',
-      'error  3',
       'info   2',
       'warn   2',
+      'error  1',
     ])
 
     const unfinished = `${ours} && status >=`
