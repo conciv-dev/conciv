@@ -60,6 +60,7 @@ import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
+import {waitForAbort} from '../util/process.js'
 import {SessionId} from '@conciv/types/chat-types'
 
 const COMPACTION: z.infer<typeof CompactionMetadataSchema> = {conciv: {compaction: true}}
@@ -540,11 +541,7 @@ async function saveShown(
 }
 
 function untilAborted<Value>(work: Promise<Value>, signal: AbortSignal): Promise<Value> {
-  const aborted = Promise.withResolvers<never>()
-  const abort = () => aborted.reject(signal.reason)
-  if (signal.aborted) abort()
-  signal.addEventListener('abort', abort, {once: true})
-  return Promise.race([work, aborted.promise]).finally(() => signal.removeEventListener('abort', abort))
+  return Effect.runPromise(Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
 }
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {
