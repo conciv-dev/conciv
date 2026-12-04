@@ -32,18 +32,25 @@ value that is not a positive integer fails the plugin's activation with `Tanstac
 On a Vite host, the plugin shows the app's own TanStack devtools as tabs in conciv's pane, against the app's live
 router and query client. Nothing is set up in the app's code.
 
+- The router and the query client are found by walking React's fibers from the page plugin's `rootFibers()`, which
+  updates as roots mount: the `router` prop of a `RouterProvider`, the `client` prop of a `QueryClientProvider`.
 - A tab lists only when the page has what it inspects and the project has the devtools package: `Router` with a
-  router on the page (`window.__TSR_ROUTER__`) and `@tanstack/react-router-devtools` installed, `Query` with a
-  `QueryClientProvider` rendered and `@tanstack/react-query-devtools` installed. Both packages are optional peer
-  dependencies; the devtools are the host's own copy, never bundled into conciv. Without them, or on a host other
-  than Vite, the tab is hidden and nothing is requested.
-- The engine part serves `virtual:conciv-tanstack-devtools/router` and `virtual:conciv-tanstack-devtools/query`
-  through the host's Vite, and `conciv plugin call experimental.tanstack devtools` prints which of the two the
-  project has while a dev server is attached.
-- Nothing loads until a tab opens. Opening a tab searches the page again, so a router or client swapped by HMR is
-  shown live; closing it unmounts the devtools.
-- The query client is found at the React roots. A `QueryClientProvider` that first renders later inside an already
-  rendered root (inside a lazy route) is not seen until a root mounts or the page reloads; put the provider at the
-  root, as TanStack apps do.
+  router found and `@tanstack/react-router-devtools` installed, `Query` with a query client found and
+  `@tanstack/react-query-devtools` installed. Both packages are optional peer dependencies; the devtools are the
+  host's own copy, never bundled into conciv. Without them, or on a host other than Vite, the tab is hidden and nothing
+  is requested.
+- Installed means the host's dev server resolves the package (`ctx.bundler.resolve`). The `devtools` rpc answers
+  `{router, query, base}`, and `conciv plugin call experimental.tanstack devtools` prints it while a dev server is
+  attached.
+- Each tab renders TanStack's own `TanStackRouterDevtoolsPanel` or `ReactQueryDevtoolsPanel` with the host's React
+  (`createRoot` from the host's `react-dom`). They come from `virtual:conciv-tanstack-devtools/router` and
+  `virtual:conciv-tanstack-devtools/query`, which the engine part serves through the host's Vite, at a URL under the
+  host's `base`.
+- Nothing loads until a tab opens. A router or client swapped by HMR is shown live; closing the tab unmounts the
+  devtools.
+- A `QueryClientProvider` that first renders later inside an already rendered root (inside a lazy route) is not seen
+  until a root mounts or the page reloads; put the provider at the root, as TanStack apps do.
 - Installing a devtools package needs a page reload to show its tab.
+- Known limit: a host that has a devtools package installed but never imports it sees one page reload the first time
+  its tab opens, because its dev server pre-bundles the package then. A host that imports its devtools does not.
 - Below 32rem the panel asks for more room: drag the pane's edge to widen it.
