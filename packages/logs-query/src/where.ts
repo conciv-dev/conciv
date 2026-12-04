@@ -115,8 +115,14 @@ function pushCondition(node: ASTNode): PushedCondition | undefined {
   return left.op === 'id' && left.args === 'level' && right.op === 'list' ? levels(right.args) : undefined
 }
 
-function checkFields(ast: ASTNode): Checked<ReadonlySet<string>> {
-  const names = rootNames(ast, new Set())
+function typeNames(environment: Environment): ReadonlySet<string> {
+  return new Set(
+    environment.getDefinitions().variables.flatMap((variable) => (variable.type === 'type' ? [variable.name] : [])),
+  )
+}
+
+function checkFields(environment: Environment, ast: ASTNode): Checked<ReadonlySet<string>> {
+  const names = rootNames(ast, typeNames(environment))
   const unknown = names.find((node) => node.op === 'id' && !LOG_FIELDS.includes(node.args))
   if (unknown !== undefined && unknown.op === 'id')
     return Result.fail(
@@ -153,7 +159,7 @@ export function compileWhere(environment: Environment, where: string | undefined
     return Result.succeed({program: undefined, pushed: [], complete: true, fields: new Set<string>()})
   return Result.gen(function* () {
     const program = yield* parse(environment, where)
-    const fields = yield* checkFields(program.ast)
+    const fields = yield* checkFields(environment, program.ast)
     yield* checkResult(program)
     const found = conjuncts(program.ast).map(pushCondition)
     const pushed = found.filter((condition) => condition !== undefined)
