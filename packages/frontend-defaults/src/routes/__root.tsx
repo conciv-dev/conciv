@@ -4,7 +4,6 @@ import {
   retainSearchParams,
   stripSearchParams,
   useMatchRoute,
-  useRouterState,
   getRouteApi,
   useRouter,
   type AnyRouter,
@@ -250,27 +249,24 @@ function RootChrome(props: {
   const preferences = usePreferences()
   const router = useRouter()
   const matchRoute = useMatchRoute()
-  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
-  const latest =
-    <T,>(pending: () => T, settled: () => T) =>
-    (): T =>
-      routerPending() ? pending() : settled()
-  const panelMatch = latest(
-    matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId', fuzzy: true}),
-  )
-  const settingsMatch = latest(
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true}),
-  )
-  const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
-  const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
-  const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
+  const panelMatch = matchRoute({to: '/panel/$sessionId', fuzzy: true})
+  const closedMatch = matchRoute({to: '/'})
+  const matchesNow = () => router.matchRoutes(router.latestLocation.pathname, router.latestLocation.search)
+  const onRouteNow = (routeId: '/' | '/panel' | '/quick') => matchesNow().some((match) => match.routeId === routeId)
+  const settingsSessionNow = () => {
+    for (const match of matchesNow()) if (match.routeId === '/panel/$sessionId_/settings') return match.params.sessionId
+    return undefined
+  }
+  const shutterOpenNow = () => router.latestLocation.search.open === true
+  const onPanelNow = () => onRouteNow('/panel')
+  const quickNow = () => onRouteNow('/quick')
+  const closedNow = () => onRouteNow('/')
+  const panelOpenNow = () => onPanelNow() && shutterOpenNow()
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = Route.useSearch({select: (search) => search.open === true})
   const locked = () => login !== undefined && engineLocked(login.status())
   const awaitingLogin = () => login !== undefined && !engineConnected(login.status())
-  const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
+  const panelOpen = () => Boolean(panelMatch()) && shutterOpen()
   const loginOpen = () => locked() && shutterOpen() && Boolean(closedMatch())
   const launcherVisible = () =>
     preferences.launcher() === 'mascot' && settings.modal.enabled && !(phone() && panelOpen())
@@ -317,13 +313,13 @@ function RootChrome(props: {
     )
   }
   const showPanel = (): Promise<void> => {
-    if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
-    if (awaitingLogin()) return router.navigate({to: '/', search: {open: true}, replace: Boolean(quickMatch())})
+    if (!panelOpenNow()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
+    if (awaitingLogin()) return router.navigate({to: '/', search: {open: true}, replace: quickNow()})
     return openPanelOn(router, {
       waitingOn: waiting().at(-1)?.sessionId,
-      onPanel: Boolean(panelMatch() || connectMatch()),
+      onPanel: onPanelNow(),
       warm: warm.sessionId(),
-      replace: Boolean(quickMatch()),
+      replace: quickNow(),
     })
   }
   const closePanel = (restoreFocus = true): Promise<void> => {
@@ -344,11 +340,11 @@ function RootChrome(props: {
     })
   }
   const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel()
+    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedNow()) void showPanel()
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
-    if (!preferences.stored().closeOnOutsideClick || !panelOpen() || settings.surface === 'dock') return
+    if (!preferences.stored().closeOnOutsideClick || !panelOpenNow() || settings.surface === 'dock') return
     const root = rootEl?.getRootNode()
     const widget = root instanceof ShadowRoot ? root.host : rootEl
     if (widget && !event.composedPath().includes(widget)) void closePanel(false)
@@ -360,8 +356,8 @@ function RootChrome(props: {
       revealDock()
       return showPanel()
     },
-    close: () => (panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()),
-    toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
+    close: () => (panelOpenNow() || (closedNow() && shutterOpenNow()) ? closePanel() : Promise.resolve()),
+    toggle: () => (revealDock() || !panelOpenNow() ? showPanel() : closePanel()),
   }
   const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
 
@@ -392,7 +388,7 @@ function RootChrome(props: {
 
   onMount(() => {
     const opensOnLoad = () =>
-      (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
+      (settings.surface === 'dock' && onPanelNow() && !shutterOpenNow()) || (settings.defaultOpen && closedNow())
     if (opensOnLoad()) void showPanel()
     makeEventListener(window, 'resize', reportPanelState)
     Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
@@ -415,24 +411,24 @@ function RootChrome(props: {
     const dismissableLayerWasOpen = dismissableLayerOpenAtEscapeCapture
     dismissableLayerOpenAtEscapeCapture = false
     if (dismissableLayerWasOpen) return
-    const settingsRoute = settingsMatch()
-    if (settingsRoute) {
+    const settingsSession = settingsSessionNow()
+    if (settingsSession !== undefined) {
       event.preventDefault()
       void router.navigate({
         to: '/panel/$sessionId',
-        params: {sessionId: settingsRoute.sessionId},
+        params: {sessionId: settingsSession},
         replace: true,
         state: {restoreFocus: 'settings'},
       })
       return
     }
-    if (panelMatch()) {
-      if (!shutterOpen()) return
+    if (onPanelNow()) {
+      if (!shutterOpenNow()) return
       event.preventDefault()
       void panel.close()
       return
     }
-    if (closedMatch()) return
+    if (closedNow()) return
     event.preventDefault()
     leaveScreen(router, props.activeSession())
   }
@@ -440,14 +436,14 @@ function RootChrome(props: {
   const switchQuick = () => {
     if (!connected()) return
     const revealed = revealDock()
-    if (quickMatch()) {
+    if (quickNow()) {
       if (!revealed) leaveScreen(router, props.activeSession())
       return
     }
     void router.navigate({
       to: '/quick',
       search: {panes: '', focus: 0},
-      replace: settings.surface !== 'dock' && Boolean(panelMatch()),
+      replace: settings.surface !== 'dock' && onPanelNow(),
     })
   }
   let pendingPress: (() => void) | undefined
