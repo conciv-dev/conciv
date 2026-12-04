@@ -39,7 +39,6 @@ export default Plugin.define({
               .routeManifest()
               .pipe(Effect.mapError((failure) => call.error('MANIFEST_UNREADABLE', failure.message, {}))),
           serverFnTrace: ({count}) => tanstack.serverFnTrace(count),
-          devtools: () => tanstack.devtools(),
         })
         .pipe(
           Effect.mapError((cause) =>
@@ -50,6 +49,6 @@ export default Plugin.define({
           ),
         )
       yield* register(ctx, tanstack)
-      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks()))
+      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(ctx.location.directory)))
     }),
 })
