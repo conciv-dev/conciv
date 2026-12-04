@@ -145,9 +145,6 @@ export const make = Effect.fn('PluginHost.make')(function* (
         plugin.bundler((editor) => {
           callback({add: (part) => editor.add(decodeBundlerPart(part, pluginId), pluginId)})
         }),
-      config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
-      resolve: (spec, importer) =>
-        readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),
     },
     credential: {
       activate: (input) => integration.connection.activate(Credential.Id.make(input.credentialId)),

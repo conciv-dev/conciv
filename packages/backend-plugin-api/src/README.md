@@ -141,7 +141,7 @@ For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc
 - Added by ruling: `servers`, `storage.directory`.
 - `servers` (engine side) lists every running conciv engine on the machine; `get(id)` is `undefined` for an id not listed, and the same ref for the same id. Before the first health check after a plugin's first read, `list()` is empty.
 - `app` is typed `App | undefined`; the engine always sets it: `name` is `conciv`, `version` is the `@conciv/backend-defaults` package version, `channel` is `unknown` (`packages/backend-defaults/src/engine/runtime/plugin-runtime.ts` `provideApp`, `App.make`).
-- `bundler` (added by ruling, as opencode's `vcs` domain reads its service): besides `transform` (the plugin's `transform`, `resolveId` and `load` hooks in the dev server), `config()` answers the attached dev server's `BundlerBridge.config()` (`root`, `base`, `mode`, `aliases`, `plugins`) and `resolve(spec, importer?)` its `BundlerBridge.resolve()` (`{id}`, `null` when the dev server cannot resolve it). Both fail with `tool.BUNDLER_UNAVAILABLE` when no dev server is attached and `tool.BUNDLER_FAILED` when the dev server throws, as the `server` tools do; the Promise API rejects with the same errors.
+- `bundler` (added by ruling): `transform` only (the plugin's `transform`, `resolveId` and `load` hooks in the dev server).
 - `plugin.list`, `skill.list`, `model.list`, `model.default`: no `location` input (one project per engine); every domain method's request options are `{signal}` only (no `headers`, no `onActivity`).
 
 ### Agent and events

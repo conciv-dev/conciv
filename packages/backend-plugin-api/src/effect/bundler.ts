@@ -1,6 +1,4 @@
-import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {Effect} from 'effect'
-import type {EvlogError} from 'evlog'
 import type {Transform} from './registration.js'
 
 export interface SourceMap {
@@ -29,11 +27,6 @@ export interface BundlerEditor {
   add(hooks: BundlerHooks): void
 }
 
-export type BundlerConfig = ReturnType<Bundler.BundlerBridge['config']>
-export type BundlerResolved = Awaited<ReturnType<Bundler.BundlerBridge['resolve']>>
-
 export interface BundlerDomain {
   readonly transform: Transform<BundlerEditor>
-  readonly config: () => Effect.Effect<BundlerConfig, EvlogError>
-  readonly resolve: (spec: string, importer?: string) => Effect.Effect<BundlerResolved, EvlogError>
 }
