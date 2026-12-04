@@ -4195,6 +4195,9 @@ importers:
 
   packages/plugins/tanstack:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:*
+        version: link:../../errors
       '@conciv/plugin-page':
         specifier: workspace:^
         version: link:../page

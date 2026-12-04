@@ -10,6 +10,7 @@ import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {Definition as PageDefinition} from '@conciv/plugin-page/rpc'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
+import {toolErrors} from '@conciv/errors'
 import {tanstackErrors} from './errors/errors.js'
 import {
   UNTRUSTED_NOTE,
@@ -78,6 +79,11 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
       ])
       return {router: router.id !== null, query: query.id !== null, base: served.base}
     },
+    Effect.tapError((failure) =>
+      failure.code === toolErrors.BUNDLER_FAILED.code
+        ? Effect.logWarning('The dev server failed to answer the devtools lookup', failure.cause ?? failure)
+        : Effect.void,
+    ),
     Effect.orElseSucceed(() => ({router: false, query: false, base: '/'})),
   )
   const routeManifest = Effect.fn('tanstack.routeManifest')(function* () {
