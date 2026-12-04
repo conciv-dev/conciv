@@ -3,6 +3,16 @@ import {Effect, Scope} from 'effect'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import type {WebStorage} from '@internal/storage-history'
+import {
+  startTabClaim,
+  transitionTabClaim,
+  type ClaimedTab,
+  type TabClaimEffect,
+  type TabClaimEvent,
+  type TabClaimTransition,
+} from './tab-claim-machine.js'
+
+export type {ClaimedTab} from './tab-claim-machine.js'
 
 type ClaimBrowserTabInput = {
   readonly widget: string
@@ -12,32 +22,37 @@ type ClaimBrowserTabInput = {
 
 type Claim = 'granted' | 'refused' | 'failed'
 
-function freshId(): BrowserTabId {
-  return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
-}
-
-function readId(storage: WebStorage, key: string) {
+function readId(storage: WebStorage | undefined, key: string): Effect.Effect<TabClaimEvent> {
+  if (storage === undefined) return Effect.succeed({type: 'id-read', read: 'unreadable'})
   return Effect.try({
     try: () => storage.getItem(key),
     catch: () => persistenceErrors.NOT_READ({key}),
   }).pipe(
-    Effect.map((value) => ({readable: true, stored: BrowserTabId.safeParse(value).data})),
+    Effect.map((value): TabClaimEvent => {
+      const stored = BrowserTabId.safeParse(value)
+      return stored.success ? {type: 'id-read', read: 'value', tab: stored.data} : {type: 'id-read', read: 'missing'}
+    }),
     Effect.catch((error) =>
-      Effect.sync(() => {
+      Effect.sync((): TabClaimEvent => {
         log.warn({action: 'persistence', message: 'the browser tab id could not be read', error})
-        return {readable: false, stored: undefined}
+        return {type: 'id-read', read: 'unreadable'}
       }),
     ),
   )
 }
 
-function saveId(storage: WebStorage, key: string, id: BrowserTabId) {
+function saveId(storage: WebStorage | undefined, key: string, id: BrowserTabId): Effect.Effect<TabClaimEvent> {
+  if (storage === undefined) return Effect.succeed({type: 'id-saved', saved: 'failed'})
   return Effect.try({
     try: () => storage.setItem(key, id),
     catch: () => persistenceErrors.NOT_STORED({key}),
   }).pipe(
+    Effect.as<TabClaimEvent>({type: 'id-saved', saved: 'ok'}),
     Effect.catch((error) =>
-      Effect.sync(() => log.warn({action: 'persistence', message: 'the browser tab id could not be saved', error})),
+      Effect.sync((): TabClaimEvent => {
+        log.warn({action: 'persistence', message: 'the browser tab id could not be saved', error})
+        return {type: 'id-saved', saved: 'failed'}
+      }),
     ),
   )
 }
@@ -72,22 +87,40 @@ function holdLock(locks: LockManager, name: string, scope: Scope.Scope) {
   )
 }
 
+function perform(input: ClaimBrowserTabInput, key: string, scope: Scope.Scope, effect: TabClaimEffect) {
+  if (effect.type === 'read-id') return readId(input.storage, key)
+  if (effect.type === 'save-id') return saveId(input.storage, key, effect.tab)
+  if (effect.type === 'make-uuid')
+    return Effect.sync((): TabClaimEvent => ({type: 'uuid-made', uuid: crypto.randomUUID()}))
+  if (input.locks === undefined) return Effect.succeed<TabClaimEvent>({type: 'lock-answered', answer: 'unavailable'})
+  return holdLock(input.locks, `conciv-tab:${effect.tab}`, scope).pipe(
+    Effect.map((answer): TabClaimEvent => ({type: 'lock-answered', answer})),
+  )
+}
+
+function settle(
+  input: ClaimBrowserTabInput,
+  key: string,
+  scope: Scope.Scope,
+  step: TabClaimTransition,
+): Effect.Effect<ClaimedTab> {
+  if (step.state.type === 'claimed') return Effect.succeed(step.state)
+  const [effect] = step.effects
+  if (effect === undefined) return Effect.succeed({tab: freshId(), persist: false})
+  const state = step.state
+  return perform(input, key, scope, effect).pipe(
+    Effect.flatMap((event) => settle(input, key, scope, transitionTabClaim(state, event))),
+  )
+}
+
+function freshId(): BrowserTabId {
+  return BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+}
+
 export const claimBrowserTab = Effect.fn('BrowserTab.claim')(function* (input: ClaimBrowserTabInput) {
   yield* Effect.annotateCurrentSpan('widget', input.widget)
-  const key = `conciv-tab-id:${input.widget}`
-  const storage = input.storage
-  const read = storage === undefined ? {readable: false, stored: undefined} : yield* readId(storage, key)
-  const settle = (id: BrowserTabId, claimed: boolean) =>
-    Effect.annotateCurrentSpan({claimed, fresh: id !== read.stored}).pipe(Effect.as(id))
-  if (storage === undefined || !read.readable) return yield* settle(freshId(), false)
-  const first = read.stored ?? freshId()
-  if (read.stored === undefined) yield* saveId(storage, key, first)
-  if (input.locks === undefined) return yield* settle(first, false)
   const scope = yield* Effect.scope
-  const claim = yield* holdLock(input.locks, `conciv-tab:${first}`, scope)
-  if (claim !== 'refused') return yield* settle(first, claim === 'granted')
-  const next = freshId()
-  yield* saveId(storage, key, next)
-  const again = yield* holdLock(input.locks, `conciv-tab:${next}`, scope)
-  return yield* settle(next, again === 'granted')
+  const claimed = yield* settle(input, `conciv-tab-id:${input.widget}`, scope, startTabClaim())
+  yield* Effect.annotateCurrentSpan({persist: claimed.persist, derived: claimed.tab.includes('.')})
+  return {tab: claimed.tab, persist: claimed.persist}
 })
