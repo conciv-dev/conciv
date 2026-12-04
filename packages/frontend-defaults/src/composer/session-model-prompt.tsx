@@ -1,7 +1,7 @@
 import {Suspense, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import {useAnnounce, useAppData, useLayers, useRpc} from '../app/context.js'
+import {useAnnounce, useAppData, useLayers} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
 import {useNotices} from '../shell/notice-context.js'
@@ -36,7 +36,6 @@ function pendingOr<Variables, Value>(
 
 function useSessionChoices(sessionId: () => string) {
   const appData = useAppData()
-  const rpc = useRpc()
   const notices = useNotices()
   const pane = usePane()
   const refetchSessionHarness = useRefetchSessionHarness()
@@ -50,20 +49,29 @@ function useSessionChoices(sessionId: () => string) {
       onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
     }),
   )
-  const switchHarness = useMutation(() => ({
-    mutationFn: (target: ModelSwitchTarget) =>
-      rpc.sessions.switchHarness({sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id}),
-    onSuccess: async () => {
-      const [, refreshed] = await Promise.allSettled([refetchSessionHarness(sessionId()), pane.chat().refresh()])
-      if (refreshed.status === 'rejected')
-        notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
-          tone: 'warn',
-        })
-    },
-    onError: (error: unknown, target: ModelSwitchTarget) =>
-      notices.notify(switchFailure(error, target), {tone: 'warn'}),
-  }))
-  return {setModel, setEffort, switchHarness}
+  const targets = new Map<string, ModelSwitchTarget>()
+  const targetKey = (input: {harnessId: string; model?: string}) => JSON.stringify([input.harnessId, input.model])
+  const switchHarness = useMutation(() =>
+    appData.utils.sessions.switchHarness.mutationOptions({
+      onSuccess: async () => {
+        const [, refreshed] = await Promise.allSettled([refetchSessionHarness(sessionId()), pane.chat().refresh()])
+        if (refreshed.status === 'rejected')
+          notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
+            tone: 'warn',
+          })
+      },
+      onError: (error: unknown, input) => {
+        const target = targets.get(targetKey(input))
+        if (target) notices.notify(switchFailure(error, target), {tone: 'warn'})
+      },
+    }),
+  )
+  const switchTo = (target: ModelSwitchTarget) => {
+    const input = {sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id}
+    targets.set(targetKey(input), target)
+    return switchHarness.mutateAsync(input)
+  }
+  return {setModel, setEffort, switchHarness, switchTo}
 }
 
 function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
@@ -74,7 +82,7 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
   const own = useSessionModels(() => props.sessionId)
   const catalog = useQuery(() => appData.utils.meta.harnesses.queryOptions())
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  const {setModel, setEffort, switchHarness} = useSessionChoices(() => props.sessionId)
+  const {setModel, setEffort, switchHarness, switchTo} = useSessionChoices(() => props.sessionId)
   const row = () => (session.isPending ? undefined : session.data)
   return (
     <HarnessModelSelector
@@ -96,7 +104,7 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
       onRetry={() => void own.refetch()}
       onModelChange={(model) => setModel.mutateAsync({sessionId: props.sessionId, model})}
       onEffortChange={(effort) => setEffort.mutateAsync({sessionId: props.sessionId, effort})}
-      onSwitchHarness={(target) => switchHarness.mutateAsync(target)}
+      onSwitchHarness={switchTo}
     />
   )
 }

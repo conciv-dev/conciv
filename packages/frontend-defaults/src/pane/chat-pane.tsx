@@ -54,7 +54,7 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useAppData, useConnected, useLiveSessions, useRpc, useArrivedFromConnect} from '../app/context.js'
+import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import type {PaneDraftSinks} from '../app/live-sessions.js'
@@ -467,7 +467,6 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
 }
 
 function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const rpc = useRpc()
   const appData = useAppData()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
@@ -501,7 +500,6 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const draftStorage = makeDraftStorage(appData, liveSessions.keepDraft, sessionId)
 
   const messaging = usePaneMessaging({
-    rpc,
     sessionId,
     chat,
     appData,
@@ -676,7 +674,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                             onRetry={
                               messaging.retryable() && messaging.resendAllowed() ? () => void chat.reload() : undefined
                             }
-                            onCompact={() => messaging.compact.mutate()}
+                            onCompact={() => messaging.compact.mutate({sessionId})}
                           />
                         </Show>
                       )}
@@ -737,7 +735,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     <Suspense fallback={<ComposerActionsPending />}>
                       <ComposerActions
                         compacting={compacting()}
-                        onCompact={() => messaging.compact.mutate()}
+                        onCompact={() => messaging.compact.mutate({sessionId})}
                         onNewSession={() => pane.newSession()}
                         onGrabbed={() => inputHandle()?.focus()}
                       />

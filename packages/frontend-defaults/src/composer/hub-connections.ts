@@ -1,18 +1,17 @@
 import {useMutation, useMutationState, useQuery} from '@conciv/client'
 import {z} from 'zod'
 import type {HubAgents} from '@conciv/types/chat-types'
-import {useAppData, useRpc} from '../app/context.js'
+import {useAppData} from '../app/context.js'
 import {useNotices} from '../shell/notice-context.js'
 
 type HubInstall = HubAgents['installs'][number]
 type HubConnection = HubAgents['connections'][number]
 
-const PendingAgentSchema = z.object({harnessId: z.string(), name: z.string()})
+const HubInputSchema = z.object({harness: z.string()})
 
-type PendingAgent = z.infer<typeof PendingAgentSchema>
+type PendingAgent = {harnessId: string; name: string}
 
 export function useHubConnections() {
-  const rpc = useRpc()
   const appData = useAppData()
   const notices = useNotices()
   const agents = useQuery(() => appData.utils.meta.hubAgents.liveOptions())
@@ -28,32 +27,41 @@ export function useHubConnections() {
     filters: {mutationKey: disconnectKey, status: 'pending'},
     select: (mutation) => mutation.state.variables,
   }))
-  const connect = useMutation(() => ({
-    mutationKey: connectKey,
-    mutationFn: (agent: HubInstall) => rpc.meta.connectHub({harness: agent.harnessId}),
-    onSuccess: (outcome, agent) => {
-      if (!outcome.ok) {
-        notices.notify(outcome.message, {tone: 'warn'})
-        return
-      }
-      notices.notify(`${agent.name} connected. Ask any ${agent.name} session for your conciv tab.`)
-    },
-    onError: (_error: unknown, agent) => notices.notify(`Couldn’t connect ${agent.name}. Try again.`, {tone: 'warn'}),
-  }))
-  const disconnect = useMutation(() => ({
-    mutationKey: disconnectKey,
-    mutationFn: (agent: HubConnection) => rpc.meta.disconnectHub({harness: agent.harnessId}),
-    onSuccess: (outcome, agent) => {
-      if (!outcome.ok) {
-        notices.notify(outcome.message, {tone: 'warn'})
-        return
-      }
-      const disconnected = `${agent.name} disconnected.`
-      notices.notify(outcome.note === undefined ? disconnected : `${disconnected} ${outcome.note}`)
-    },
-    onError: (_error: unknown, agent) =>
-      notices.notify(`Couldn’t disconnect ${agent.name}. Try again.`, {tone: 'warn'}),
-  }))
+  const readAgentName = (harness: string): string =>
+    [...installs(), ...connections()].find((agent) => agent.harnessId === harness)?.name ?? harness
+  const connect = useMutation(() =>
+    appData.utils.meta.connectHub.mutationOptions({
+      onSuccess: (outcome, input) => {
+        if (!outcome.ok) {
+          notices.notify(outcome.message, {tone: 'warn'})
+          return
+        }
+        const name = readAgentName(input.harness)
+        notices.notify(`${name} connected. Ask any ${name} session for your conciv tab.`)
+      },
+      onError: (_error: unknown, input) =>
+        notices.notify(`Couldn’t connect ${readAgentName(input.harness)}. Try again.`, {tone: 'warn'}),
+    }),
+  )
+  const disconnect = useMutation(() =>
+    appData.utils.meta.disconnectHub.mutationOptions({
+      onSuccess: (outcome, input) => {
+        if (!outcome.ok) {
+          notices.notify(outcome.message, {tone: 'warn'})
+          return
+        }
+        const disconnected = `${readAgentName(input.harness)} disconnected.`
+        notices.notify(outcome.note === undefined ? disconnected : `${disconnected} ${outcome.note}`)
+      },
+      onError: (_error: unknown, input) =>
+        notices.notify(`Couldn’t disconnect ${readAgentName(input.harness)}. Try again.`, {tone: 'warn'}),
+    }),
+  )
+  const pendingAgents = (variables: unknown[]): PendingAgent[] =>
+    variables.flatMap((value) => {
+      const parsed = HubInputSchema.safeParse(value)
+      return parsed.success ? [{harnessId: parsed.data.harness, name: readAgentName(parsed.data.harness)}] : []
+    })
   const connecting = (): PendingAgent[] => pendingAgents(pendingConnects())
   const disconnecting = (): PendingAgent[] => pendingAgents(pendingDisconnects())
   return {
@@ -63,14 +71,8 @@ export function useHubConnections() {
     disconnecting,
     busy: (harnessId: string): boolean =>
       [...connecting(), ...disconnecting()].some((agent) => agent.harnessId === harnessId),
-    connect: (install: HubInstall) => connect.mutate(install),
-    disconnect: (connection: HubConnection, onSettled: () => void) => disconnect.mutate(connection, {onSettled}),
+    connect: (install: HubInstall) => connect.mutate({harness: install.harnessId}),
+    disconnect: (connection: HubConnection, onSettled: () => void) =>
+      disconnect.mutate({harness: connection.harnessId}, {onSettled}),
   }
-}
-
-function pendingAgents(variables: unknown[]): PendingAgent[] {
-  return variables.flatMap((value) => {
-    const parsed = PendingAgentSchema.safeParse(value)
-    return parsed.success ? [parsed.data] : []
-  })
 }
