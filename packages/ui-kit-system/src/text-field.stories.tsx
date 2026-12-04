@@ -40,6 +40,20 @@ export const RefitsWhenWidthShrinks: Story = {
   },
 }
 
+export const FitsWhenThePageTransitionsTextareas: Story = {
+  render: () => (
+    <div style={{width: '600px'}}>
+      <style>{'textarea { transition: padding 60s linear !important }'}</style>
+      <TextArea placeholder="Plain note" unstyled minRows={1} maxRows={12} value={WRAPPING_TEXT} />
+      <TextArea placeholder="Padded note" unstyled class="p-5" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const padded = within(canvasElement).getByPlaceholderText('Padded note')
+    await waitFor(() => expect(padded.scrollHeight).toBeLessThanOrEqual(padded.clientHeight))
+  },
+}
+
 export const Autosize: Story = {
   render: () => {
     const [value, setValue] = createSignal('')

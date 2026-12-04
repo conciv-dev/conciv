@@ -39,6 +39,7 @@ const HIDDEN_STYLE: [string, string][] = [
   ['top', '0'],
   ['right', '0'],
   ['display', 'block'],
+  ['transition', 'none'],
 ]
 
 const CLONE_MARK = 'data-autosize-clone'

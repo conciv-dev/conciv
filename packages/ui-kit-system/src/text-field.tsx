@@ -150,7 +150,7 @@ export function TextArea(props: TextAreaProps): JSX.Element {
   let el: HTMLTextAreaElement | undefined
   let lastHeight = 0
   const grow = () => {
-    if (!el) return
+    if (!el?.isConnected) return
     const height = applyAutosize(el, local.minRows, local.maxRows)
     if (height === lastHeight) return
     lastHeight = height
