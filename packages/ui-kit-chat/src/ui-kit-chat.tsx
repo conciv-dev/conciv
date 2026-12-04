@@ -156,7 +156,6 @@ export {
   type ComposerDraftPersistenceOptions,
   type ComposerDraftWriter,
 } from './behaviors/use-composer-draft.js'
-export {useSizeHandle} from './behaviors/use-size-handle.js'
 
 export {
   Thread,

@@ -17,7 +17,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 - `Button` defaults `type` to `'button'` (`button.tsx`).
 - `AnchoredListbox`: option ids are `${listboxId}-option-${value}`; `commitHighlighted` returns false with nothing highlighted; `handleKeyDown` returns false when the hidden input is not mounted and forwards a cloned event otherwise; the first item is highlighted when `collection` changes; Escape calls `onDismiss`; `onReady` gets the handle on mount and null on cleanup.
 - `createClipboardCopy` returns to `'idle'` after `resetMs` (default `RESET_MS` 2000); its status signal uses `equals: false`, and synchronous throws from `writeText` become `'failed'` (`clipboard.ts`).
-- `fitHeight` clamps to `rowHeight * [minRows, maxRows]` and sets `overflowY: 'auto'` only above max; `observeAutosize` refits only on `clientWidth` change, once per animation frame (`autosize.ts`). `TextArea` calls `onHeightChange` only when the height changes.
+- `fitHeight` clamps to `rowHeight * [minRows, maxRows]` and sets `overflowY: 'auto'` only above max; `TextArea` refits in the next animation frame when `createResizeObserver` reports a new size (`text-field.tsx`). `TextArea` calls `onHeightChange` only when the height changes.
 - `Loader` always forces `value={null}`; `Loader.Root` pads itself with `p-8` unless `bare` is set, since a caller padding class is not sure to win over it (`loader.tsx`).
 - Every skin defines all `SKIN_SCHEME_ANCHORS` and `SKIN_SCALAR_ANCHORS` (`SkinColorPairs`, `SkinScalars` record types), and `SKIN_ANCHOR_DOCS` covers every `SkinAnchorName` (`skin-contract.ts`). `isSkinName` accepts only keys of `SKINS`.
 - `createFrameLoop` clamps frame delta to [1/240s, 1/20s]; `springSettled` uses precision 0.001 (`motion.ts`).
@@ -33,7 +33,7 @@ Source of the conciv SolidJS design system. Most files wrap `@ark-ui/solid` prim
 
 ## Side Effects
 
-- `measureTextArea` appends one hidden singleton `<textarea>` to `document.body` and keeps it; `applyAutosize` writes inline `height` / `overflowY`; `observeAutosize` adds a ResizeObserver and a `document.fonts` `loadingdone` listener (`autosize.ts`).
+- `measureTextArea` appends one hidden singleton `<textarea>` to `document.body` and keeps it; `applyAutosize` writes inline `height` / `overflowY`; `TextArea` also refits on `document.fonts` `loadingdone` (`makeEventListener`, `text-field.tsx`).
 - `writeClipboardText` writes to the clipboard through `@solid-primitives/clipboard`; `createClipboardCopy` schedules a reset timer (`clipboard.ts`).
 - `AnchoredListbox` dispatches cloned `KeyboardEvent`s on its hidden input and augments `solid-js` `JSX.ExplicitAttributes` with `tabindex` (`anchored-listbox.tsx`).
 - localStorage reads and writes (`storage.ts`; `createResizable` with `storageKey`).
