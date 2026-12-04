@@ -25,7 +25,6 @@ overrides:
   '@conciv/simulation': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-simulation-0.0.25.tgz
   '@conciv/solid-diffs': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-solid-diffs-0.0.25.tgz
   '@conciv/solid-streamdown': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-solid-streamdown-0.0.25.tgz
-  '@conciv/storage-history': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-storage-history-0.0.25.tgz
   '@conciv/types': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-types-0.0.25.tgz
   '@conciv/ui-kit-chat': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-ui-kit-chat-0.0.25.tgz
   '@conciv/ui-kit-chat-tools': file:/tmp/conciv-e2e-vite-react-packed/tarballs/conciv-ui-kit-chat-tools-0.0.25.tgz
@@ -333,10 +332,6 @@ packages:
     version: 0.0.25
     peerDependencies:
       solid-js: ^1.9.13
-
-  '@conciv/storage-history@file:../tarballs/conciv-storage-history-0.0.25.tgz':
-    resolution: {tarball: file:../tarballs/conciv-storage-history-0.0.25.tgz}
-    version: 0.0.25
 
   '@conciv/types@file:../tarballs/conciv-types-0.0.25.tgz':
     resolution: {tarball: file:../tarballs/conciv-types-0.0.25.tgz}
@@ -4194,7 +4189,6 @@ snapshots:
       '@conciv/protocol': file:../tarballs/conciv-protocol-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/storage-history': file:../tarballs/conciv-storage-history-0.0.25.tgz
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat': file:../tarballs/conciv-ui-kit-chat-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-chat-tools': file:../tarballs/conciv-ui-kit-chat-tools-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@shikijs/themes@4.6.0)(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -5399,10 +5393,6 @@ snapshots:
       - supports-color
       - vite
 
-  '@conciv/storage-history@file:../tarballs/conciv-storage-history-0.0.25.tgz':
-    dependencies:
-      '@tanstack/history': 1.162.5
-
   '@conciv/types@file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@conciv/errors': file:../tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
@@ -5484,7 +5474,6 @@ snapshots:
       '@conciv/frontend-plugin-api': file:../tarballs/conciv-frontend-plugin-api-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/ai@1.11.0(@opentelemetry/api@1.9.1)(zod@4.6.7))(crossws@0.4.17(srvx@1.0.8))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/solid-diffs': file:../tarballs/conciv-solid-diffs-0.0.25.tgz(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@conciv/solid-streamdown': file:../tarballs/conciv-solid-streamdown-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
-      '@conciv/storage-history': file:../tarballs/conciv-storage-history-0.0.25.tgz
       '@conciv/types': file:../tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@conciv/ui-kit-system': file:../tarballs/conciv-ui-kit-system-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(ofetch@1.5.1)(react@19.3.1)(solid-js@1.9.20)(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1))
       '@fontsource/archivo': 5.3.0
@@ -5563,6 +5552,7 @@ snapshots:
       '@zag-js/core': 1.47.0
       '@zag-js/dialog': 1.47.0
       '@zag-js/dom-query': 1.47.0
+      '@zag-js/drawer': 1.47.0
       '@zag-js/editable': 1.47.0
       '@zag-js/hover-card': 1.47.0
       '@zag-js/json-tree-utils': 1.47.0

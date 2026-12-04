@@ -1,7 +1,9 @@
+import {readFile, utimes} from 'node:fs/promises'
+import {join} from 'node:path'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 
-test('after one reload the panel reopens on the settings section the user left, the typed draft is still in the composer, and the quick terminal opens at the height the user left it', async ({
+test('after one reload the panel reopens on the settings section the user left, the typed draft is still in the composer, and the quick terminal opens at the height the user left it, and after the dev server restarts in process for a config change the page stays logged in to the engine on the same port', async ({
   page,
 }) => {
   const failures = collectFailures(page)
@@ -20,7 +22,7 @@ test('after one reload the panel reopens on the settings section the user left, 
 
   await expectWidgetBoots(page, failures)
   await composer.fill('a draft that outlives the reload')
-  await page.getByRole('link', {name: 'Settings'}).click()
+  await page.getByRole('button', {name: 'Settings', exact: true}).click()
   await page.getByRole('tab', {name: 'Shortcuts'}).click()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
 
@@ -28,7 +30,7 @@ test('after one reload the panel reopens on the settings section the user left, 
 
   await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-  await page.getByRole('button', {name: 'Back to chat'}).click()
+  await page.getByRole('button', {name: 'Settings', exact: true, pressed: true}).click()
   await expect(composer).toHaveText('a draft that outlives the reload')
   await composer.click()
   await expect(composer).toBeFocused()
@@ -36,6 +38,23 @@ test('after one reload the panel reopens on the settings section the user left, 
   await expect(separator).toHaveAttribute('aria-valuenow', String(opened - 24))
   await separator.press('ControlOrMeta+Backquote')
   await expect(page.getByRole('dialog', {name: 'conciv quick terminal'})).not.toBeVisible()
+  await expect(composer).toBeVisible()
+
+  const app = join(import.meta.dirname, '..')
+  const enginePort = async () =>
+    /"port":\s*(\d+)/.exec(await readFile(join(app, '.conciv', 'server.json'), 'utf8'))?.[1]
+  const before = await enginePort()
+  expect(before).toMatch(/^\d+$/)
+  const restarted = page.waitForEvent('load')
+  const now = new Date()
+  await utimes(join(app, 'vite.config.ts'), now, now)
+  await restarted
+
+  await expect(composer).toBeVisible()
+  await expect(page.getByText('Log in to use conciv on this page.')).not.toBeVisible()
+  await expect(page.getByText('this connection is not trusted')).not.toBeVisible()
+  expect(await enginePort()).toBe(before)
+  await expectWidgetBoots(page, failures)
 })
 
 test.describe('a draft typed in another browser', () => {

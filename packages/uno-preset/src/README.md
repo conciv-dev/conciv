@@ -10,6 +10,7 @@
 
 - Theme tokens (`colors.ts`, `radius.ts`, `fonts.ts`, `easing.ts`, `animation.ts`): typed with `satisfies Theme[...]`
 - Shortcut maps (`motion.ts`, `effects.ts`, `shadow.ts`, `shortcuts.ts`, `loader.ts`): `satisfies StaticShortcutMap`
+- `insetRules` (`inset.ts`): `px-chat-inset`, `ps-chat-inset`, `pe-chat-inset`, the panel's horizontal inset, one token for every row on the panel's edge; the value is `calc(var(--spacing) * 5)` written into each rule (what `px-5` gives), so it is computed where it is used and follows a skin's `--chat-space` inside `chat-density` exactly as `px-5` did. It is a rule, not a theme spacing key, because presetWind4 here declares no `--spacing-<key>` variable for theme spacing keys (the existing `chat-mark` keys resolve to an undeclared `--spacing-chat-mark`)
 - `blockRule` (`loader.ts`), `densityRules` (`density.ts`), `jsonTree` (`json-tree.ts`): match the exact class name and scope CSS with `toEscapedSelector`
 - `motion` (`motion.ts`): every anim-* shortcut has a motion-reduce fallback; loader rules include prefers-reduced-motion blocks
 - `loader-size` (`loader.ts`): `data-size` sm or lg, default 8rem

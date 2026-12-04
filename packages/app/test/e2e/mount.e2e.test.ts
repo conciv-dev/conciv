@@ -31,8 +31,10 @@ describe('the host page drives the widget through its handle', () => {
     otherElement,
     handles,
   }) => {
+    await expect(createConciv({id: 'not valid!'}).mount(element)).rejects.toMatchObject({code: 'widget.INVALID_ID'})
     const bound: {token: () => Promise<string>} = {token: () => Promise.resolve(crypto.randomUUID())}
     const handle = createConciv({
+      id: 'host',
       apiBase: 'http://127.0.0.1:9',
       engineToken: () => bound.token(),
       timings: {engine: {callDeadlineMs: 100}},

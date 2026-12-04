@@ -2,12 +2,12 @@ import {For, Show, type JSX} from 'solid-js'
 import type {QueuedMessage} from '@conciv/ui-kit-chat'
 import {QueueItem, QueueItemProvider} from '@conciv/ui-kit-chat'
 
-export type QueueStripProps = {queue: readonly QueuedMessage[]}
+type QueueStripProps = {queue: readonly QueuedMessage[]}
 
 const VISIBLE_LIMIT = 3
 
 const STRIP =
-  'flex flex-col gap-[3px] pt-[9px] pe-5 pb-[10px] ps-5 [background:var(--chat-queue-bg)] [border-block-start:1px_solid_var(--chat-line-soft)]'
+  'flex flex-col gap-[3px] pt-[9px] pe-chat-inset pb-[10px] ps-chat-inset [background:var(--chat-queue-bg)] [border-block-start:1px_solid_var(--chat-line-soft)]'
 const HEADER = 'flex items-center gap-[9px]'
 const HEADER_LABEL =
   '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.13em] [color:var(--chat-microlabel)]'
