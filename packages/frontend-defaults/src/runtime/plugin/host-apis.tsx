@@ -20,7 +20,7 @@ import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {z} from 'zod'
-import {useLocation, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -108,7 +108,6 @@ type Attached = {
   draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
-  path: Accessor<string>
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
   directory: string
@@ -364,7 +363,6 @@ export function createHostApis() {
     },
     router: () => ({
       routing: () => current()?.routing() ?? false,
-      path: () => current()?.path() ?? '',
     }),
     keybinds: () => ({
       keybind: () => [],
@@ -708,7 +706,6 @@ export function createPluginAttachment(apis: HostApis) {
     screen,
     draft,
     routing: useRouterState({select: (value) => value.status === 'pending'}),
-    path: useLocation({select: (location) => `${location.pathname}${location.searchStr}`}),
     servers: () => [engine.id],
     server: (id) => (id === engine.id ? engine : undefined),
     settings(plugin, page) {

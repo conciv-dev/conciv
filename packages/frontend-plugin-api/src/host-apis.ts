@@ -506,7 +506,6 @@ export interface Appearance {
 
 export interface Router {
   routing(): boolean
-  path(): string
 }
 
 export interface Keybinds {
