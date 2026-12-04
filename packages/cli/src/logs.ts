@@ -2,7 +2,16 @@ import {z} from 'zod'
 import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
-import {EventLevel, LogBucket, LogLevelScope, LogSource, ROW_ORDER} from '@conciv/protocol'
+import {
+  EventLevel,
+  LogBucket,
+  LogLevelScope,
+  LogOrder,
+  LogsAttributesInput,
+  LogSource,
+  LogsQueryInput,
+  ROW_ORDER,
+} from '@conciv/protocol'
 import {cliErrors} from '@conciv/errors'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {runRpc, type CliTarget} from './request.js'
@@ -45,13 +54,15 @@ function either(options: readonly string[]): string {
   return new Intl.ListFormat('en', {type: 'disjunction'}).format(options)
 }
 
-const SortSchema = z
-  .string()
-  .regex(/^[A-Za-z_][A-Za-z0-9_.]*(:(asc|desc))?$/)
-  .transform((sort) => {
-    const [by = '', dir] = sort.split(':')
-    return {by, dir: dir === 'asc' ? ('asc' as const) : ('desc' as const)}
-  })
+const SortSchema = z.preprocess((sort: string) => {
+  const [by, dir = 'desc'] = sort.split(':')
+  return {by, dir}
+}, LogOrder)
+
+function limitRange(limit: z.ZodDefault<z.ZodNumber>): string {
+  const bounds = limit.unwrap()
+  return `${bounds.minValue}-${bounds.maxValue} (${limit.def.defaultValue} by default)`
+}
 
 const KeysSchema = z.string().transform((keys) => keys.split(',').map((key) => key.trim()))
 
@@ -129,7 +140,7 @@ const queryCommand = command(
   ),
   option(
     name('limit'),
-    description('at most this many events or groups, 1-2000 (200 by default)'),
+    description(`at most this many events or groups, ${limitRange(LogsQueryInput.shape.limit)}`),
     schema(z.int().optional()),
   ),
   option(
@@ -175,7 +186,11 @@ const fieldsCommand = command(
   sinceOption,
   untilOption,
   option(name('key'), description('a field or data path, e.g. level or data.kind'), schema(z.string().optional())),
-  option(name('limit'), description('at most this many, 1-50 (20 by default)'), schema(z.int().optional())),
+  option(
+    name('limit'),
+    description(`at most this many, ${limitRange(LogsAttributesInput.shape.limit)}`),
+    schema(z.int().optional()),
+  ),
   envelopeFlag,
   handler((model, target) => {
     const {predicate, since, until, key, limit} = FieldsModelSchema.parse(model)
