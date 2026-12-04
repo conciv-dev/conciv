@@ -70,6 +70,8 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
+import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -96,7 +98,7 @@ import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, loadIsolateDriver, type Tracer} from '../ai.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {engineStaleness} from './lib/engine-stamp.js'
-import {aiErrors, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
   engineMcpUrl,
@@ -129,19 +131,6 @@ import {
 } from '../code-mode-job.js'
 
 type ServeBindings = Parameters<ServeFetch>[1]
-
-export function outsideRunCapabilities(capabilities: readonly CodeCapability[]): CodeCapability[] {
-  return capabilities.map((capability): CodeCapability => {
-    if (capability.direct === true) return capability
-    return {
-      ...capability,
-      errors: [...capability.errors, {code: aiErrors.NO_TAB.code, message: aiErrors.NO_TAB.message}],
-      execute: () => {
-        throw aiErrors.NO_TAB()
-      },
-    }
-  })
-}
 
 const SavedModelsSchema = z.array(HarnessModelSchema)
 
@@ -865,8 +854,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS))
+  const codeModeWait: CodeModeWait = (sessionID, ids, origin) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, origin))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -965,13 +954,22 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
     tracer,
   })
+  const project = {
+    root: opts.cwd,
+    instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
+  }
+  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost}
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, origin, capabilities) =>
       plane.codeRunner(sessionId, publish, origin, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
-    resolveSession: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
+    sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    forSession: (sessionId) => runtime.forSession(sessionId),
+    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
+    tabRows: (only) => readTabRows(tabRowDeps, only),
     admitOutside,
     hubRefusal: hub.refusal,
     staleness,
@@ -995,10 +993,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const rpcDeps: RpcDeps = {
     ptys,
     code: mcp,
-    project: {
-      root: opts.cwd,
-      instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
-    },
+    project,
     pluginHost,
     eventHeartbeatIntervalMs: opts.eventHeartbeatIntervalMs,
     chat: chatDeps,

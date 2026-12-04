@@ -25,22 +25,22 @@ envelope with a suggested fix.
   (`CLAUDECODE`, `CODEX_THREAD_ID`, `GEMINI_CLI`, `OPENCODE`), else `terminal`, so the engine asks the user for Allow
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
-- `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs (`serve-argv.ts`:
-  `npx -y @conciv/cli@<this version> mcp serve --agent <agent>`). It offers exactly four tools: `list_tabs`,
-  `execute_typescript`, `discover_tools` (both with an optional `tab`) and `wait_jobs` (`tab`). An
-  `execute_typescript` into a tab still running after 10 s (most often waiting for the user's Allow) answers
-  `Script <id> is still running` and runs on as an engine job; `wait_jobs` waits up to 20 s (`WAIT_JOBS_MS`) on that
-  tab's running jobs (`jobs.wait`) and answers each finished result, or says which still run; a client that
-  negotiated MCP tasks gets a task for it instead. The execute description says so (`HAND_OFF_ADVICE`). A tab open nowhere answers
-  `TAB_NOT_OPEN: tab <id> is not open; call list_tabs` only when every engine answered; otherwise the reply names each
-  engine that did not answer and runs nothing.
-- The hub re-sends a call only when nothing ran: a connection refused (`ECONNREFUSED`) or `UNAUTHORIZED` (an engine
-  restarted with a new token) is sent once more after a fresh pick; any other transport failure is never re-sent,
-  since the block may already have acted on a page (`hub.ts`).
-- Jobs a hub call started are reported once: after a run on a tab the hub lists the core jobs its calls started
-  (`jobs.list` by tool call id), and each later reply on that tab leads with the results of those that finished
-  (`jobs.wait`, which reports a finished job once); a client that negotiated MCP tasks gets a task for the jobs still
-  running, which completes once none are (`hub.ts`).
+- `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
+  `npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`, `@conciv/harness/init/hub`). It is a
+  pass-through (`hub.ts`): it offers four tools, `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`,
+  each with the description and input schema the running engines' own `/api/mcp` `tools/list` gives (merged by name;
+  one fixed sentence and a loose `{tab}` schema when no engine runs). A call goes, arguments unchanged, to the engine
+  that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine), or to the first usable engine
+  when it has no `tab`, and the engine's result comes back unchanged; progress and cancellation travel through the MCP
+  client's own `onprogress` and `signal`. `list_tabs` with no `tab` asks every usable engine and concatenates their
+  `structuredContent.tabs` (each row as the engine wrote it, the project's `instructions` included), plus the engines it cannot use under `unreachable`. The hub validates only `tab`.
+- An engine is usable when `/health` answers its row id (`checkEngines`), its row records a loopback `mcpUrl` and its
+  `hubProtocol` is not above the hub's (`HUB_PROTOCOL`, `@conciv/home`); otherwise it is listed as unreachable with the
+  reason (`NO_MCP_URL`, `MCP_NOT_LOOPBACK`, `HUB_PROTOCOL_NEWER` naming both numbers and the update command). MCP
+  clients live in an Effect `RcMap` keyed by `mcpUrl`, released after 5 idle minutes or a failed call.
+- The hub re-sends a call only when it never ran: a connection refused (`ECONNREFUSED`) or a `401` (an engine
+  restarted with a new token) is sent once more after the engines are read again; any other failure is answered as
+  `CALL_FAILED` and never re-sent, since the block may already have acted on a page.
 - `conciv mcp disconnect` revokes like the widget's: the disconnect it records in the home db voids every running
   engine's outside Allow (`mcp.ts`, `@conciv/harness/init/hub`).
 - Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal become user failures with no stack or

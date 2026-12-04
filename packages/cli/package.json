@@ -60,6 +60,7 @@
     "@tanstack/ai-mcp": "catalog:",
     "@types/node": "catalog:",
     "diff": "catalog:",
+    "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
     "nypm": "^0.6.12",
@@ -74,6 +75,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 16
+    "testBudget": 17
   }
 }

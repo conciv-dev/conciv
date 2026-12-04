@@ -2,6 +2,7 @@ import {writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
 import {ConfigProvider} from 'effect'
 import {describe} from 'vitest'
+import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
@@ -25,9 +26,11 @@ describe.concurrent('outside agents', () => {
   test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
     createEngine,
     connect,
+    openTab,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    await openTab(engine)
     const rpc = connect(engine)
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
@@ -140,46 +143,80 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test('with project access a call into a session waits until the user allows it, and one still waiting after 10 s becomes a job the user can still allow or stop', async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat", async ({
     createEngine,
+    openTab,
+    hubAgent,
     expect,
   }) => {
     const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'},
+      {plugins: ['./test/fixtures/plugins/desk', './test/fixtures/plugins/asking-notes'], hubAccess: 'project'},
       {clock: 'test'},
     )
-    const outside = engine.outside({tab: engine.session.id})
-    const hub = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'},
-    })
-    const readJobId = (reply: {content: Array<{type: string; text?: string}>}): string =>
-      /Script (cm_\S+) is still running/.exec(reply.content[0]?.text ?? '')?.[1] ?? ''
+    await openTab(engine)
+    const hub = await hubAgent(engine)
+    const tab = engine.session.id
+    const readText = (reply: unknown): unknown =>
+      JSON.parse(
+        z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
+          .text,
+      )
+    const execute = (text: string) =>
+      hub.callTool({
+        name: 'execute_typescript',
+        arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
+      })
+    const handedOffJob = (reply: unknown): string => {
+      const {result} = z.object({result: z.object({job: z.string()})}).parse(reply)
+      expect(reply).toEqual({
+        result: {job: result.job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [result.job], tab}}},
+        logs: [],
+      })
+      return result.job
+    }
 
-    const handedOff = await engine.clock.advance(outside.call('desk_echo', {text: 'Hello'}))
-    expect(handedOff).toEqual({
-      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('call wait_jobs')})],
+    expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
+      tabs: [expect.objectContaining({tab, href: 'http://localhost:5173/', state: 'visible'})],
     })
-    const job = readJobId(handedOff)
+
+    const job = handedOffJob(readText(await engine.clock.advance(execute('Hello'))))
     await engine.session.approve()
 
-    expect(await hub.jobs.wait({ids: [job], waitMs: 30_000})).toEqual({
-      data: [{id: job, status: 'completed', output: expect.stringContaining('Hello')}],
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [job], tab}}))).toEqual({
+      jobs: [{job, status: 'completed', output: expect.stringContaining('Hello')}],
     })
 
-    const again = await engine.clock.advance(outside.call('desk_echo', {text: 'Again'}))
-    const stoppedJob = readJobId(again)
+    const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))
     await engine.session.stop()
 
-    expect(await hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000})).toEqual({
-      data: [expect.objectContaining({id: stoppedJob, status: 'cancelled'})],
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], tab}}))).toEqual({
+      jobs: [expect.objectContaining({job: stoppedJob, status: 'cancelled'})],
     })
+
+    await engine.reply(
+      TestLLM.toolCall('chat-notes', 'execute_typescript', {
+        typescriptCode: "return await external_notes_publish({title: 'Chat notes'})",
+      }),
+      TestLLM.text('Publishing once you allow it'),
+    )
+    await engine.clock.advance(engine.session.send('Publish the chat notes'))
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+      jobs: [],
+    })
+    const woken = await engine.gate()
+    await engine.reply(TestLLM.text('The chat notes are out'))
+    await engine.session.approve()
+    await woken.started
+    await woken.release()
+    expect(JSON.stringify((await engine.requests()).at(-1)?.messages)).toMatch(
+      /<codemode id=\\"cm_\w+\\" state=\\"completed\\">\\n\{\\"result\\":\{\\"published\\":\\"Chat notes\\"/,
+    )
 
     const asked = await engine.event('permission.asked')
-    const early = outside.call('desk_echo', {text: 'Early'})
+    const early = execute('Early')
     await asked.arrived
     await engine.session.stop()
-    expect(await early).toEqual({
+    expect(await early).toMatchObject({
       content: [
         expect.objectContaining({type: 'text', text: expect.stringContaining('was stopped before it finished')}),
       ],
@@ -187,8 +224,9 @@ describe.concurrent('outside agents', () => {
     })
   })
 
-  test('with open access a call into a session runs without asking', async ({createEngine, expect}) => {
+  test('with open access a call into a session runs without asking', async ({createEngine, openTab, expect}) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'open'})
+    await openTab(engine)
 
     expect(await engine.outside({tab: engine.session.id}).call('desk_echo', {text: 'Hello'})).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('Hello')})],

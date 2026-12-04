@@ -48,7 +48,6 @@ import {
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {callTrace} from '../call-trace.js'
-import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
@@ -281,26 +280,6 @@ function hubTraced<Value, Failure, Services>(
       ),
     )
   })
-}
-
-type CodeCall = {context: RpcContext; signal: AbortSignal; admit?: (signal: AbortSignal) => Promise<void>}
-
-async function resolveCodeSession(
-  deps: RpcDeps,
-  sessionId: SessionId | undefined,
-  call: CodeCall,
-): Promise<CodeSandboxSession> {
-  const trace = callTrace((header) => rpcHeader(call.context, header), deps.code.ids)
-  const scope =
-    sessionId === undefined ? await deps.code.resolveSession(null, null) : deps.runtime.forSession(sessionId)
-  const code = await openCodeSession(deps.code, scope, {
-    trace,
-    outside: trace.hub !== null && sessionId === undefined,
-    signal: call.signal,
-    admit: call.admit,
-  })
-  if (code === null || code.sandbox === null) throw engineErrors.NO_CODE_MODE()
-  return code.sandbox
 }
 
 function eventStream(
@@ -588,41 +567,6 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       subscribe: os.event.subscribe.handler(
         handlerGen(function* ({input, signal}) {
           return yield* eventStream(deps.eventHeartbeatIntervalMs, input?.types, signal, deps.code.ids)
-        }),
-      ),
-    },
-    code: {
-      describe: os.code.describe.handler(
-        handlerGen(function* ({context}) {
-          return yield* Effect.promise(async (signal) =>
-            (await resolveCodeSession(deps, undefined, {context, signal})).describe(),
-          )
-        }),
-      ),
-      execute: os.code.execute.handler(
-        handlerGen(function* ({input, context, path}) {
-          const sessionId = input.sessionId
-          const admit =
-            sessionId === undefined
-              ? undefined
-              : (signal: AbortSignal) =>
-                  Effect.runPromise(
-                    admitOutsideCall(deps, context, deps.runtime.forSession(sessionId), path.join('.')),
-                    {signal},
-                  )
-          return yield* Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal, admit})
-            return (await code.execute(input.typescriptCode)).result
-          })
-        }),
-      ),
-      discover: os.code.discover.handler(
-        handlerGen(function* ({input, context}) {
-          return yield* Effect.promise(async (signal) => {
-            const code = await resolveCodeSession(deps, input.sessionId, {context, signal})
-            if (code.sandbox.discover === null) throw engineErrors.NO_CODE_MODE({message: 'no tools to discover'})
-            return code.discover(input.toolNames)
-          })
         }),
       ),
     },

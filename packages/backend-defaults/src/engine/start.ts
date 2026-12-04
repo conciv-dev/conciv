@@ -3,7 +3,7 @@ import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {setTimeout} from 'node:timers/promises'
 import {serveHono, type ServeFetch} from '@conciv/serve'
-import {checkEngines, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
+import {checkEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
 import {type ConfigProvider, Effect, type Layer, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
@@ -473,6 +473,8 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
           root: opts.root,
           apiBase: origin,
           token: agentToken,
+          mcpUrl: engineMcpUrl(origin, agentToken),
+          hubProtocol: HUB_PROTOCOL,
         },
         made.pluginHost,
       )

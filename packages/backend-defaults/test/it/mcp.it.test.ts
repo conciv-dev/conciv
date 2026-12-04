@@ -26,14 +26,22 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code', async ({
     createEngine,
+    connect,
+    hubAgent,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/shelf'], hubAccess: 'open'})
+    const widget = connect(engine)
+    const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
 
+    expect((await (await hubAgent(engine)).listTools()).tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs']),
+    )
     const described = await outside.describe()
+    expect(await widget.sessions.list({includeHidden: true})).toEqual(before)
     expect(described.execute).toMatch(
       /^Run TypeScript in a secure sandbox wired to this project\. Every capability is an async external_\* function; call discover_tools first for their typed signatures\./,
     )

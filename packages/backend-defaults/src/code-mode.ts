@@ -420,6 +420,16 @@ function valueParts(value: unknown): ChatContentPart[] {
   return [{type: 'text', content: typeof value === 'string' ? value : safeStringify(value)}]
 }
 
+export type ToolCatalog = {
+  inventory: CodeModeCatalog.Inventory | null
+  direct: CodeCapability[]
+}
+
+export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
+  const [sandboxed, direct] = partition(capabilities, (capability) => codeMode && capability.direct !== true)
+  return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct}
+}
+
 export function chatToolSet(
   capabilities: readonly CodeCapability[],
   request: ToolRequest,

@@ -102,6 +102,17 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   return yield* sessionToolDomain(sessionId)
 })
 
+export const defaultToolDomain = Effect.fn('core.permissions.defaultToolDomain')(function* (): Effect.fn.Return<
+  ToolDomain,
+  never,
+  Plugin.Interface | Tool.Interface | Agent.Interface | Identifier.Maker
+> {
+  yield* Plugin.awaitActivation
+  const agent = yield* (yield* Agent.Service).select()
+  const snapshot = yield* (yield* Tool.Service).snapshot(Permission.merge(agent.info?.permissions ?? [], []))
+  return {snapshot, agent: agent.id, ids: yield* Identifier.Service}
+})
+
 function isMarker(value: unknown): value is Instructions.Unavailable | Instructions.Removed {
   return value === Instructions.unavailable || value === Instructions.removed
 }

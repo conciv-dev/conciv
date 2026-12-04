@@ -196,7 +196,7 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
-  }).server(async (input) => waitedReply(await job.wait(job.sessionID, input.jobs)))
+  }).server(async (input) => waitedReply(await job.wait(job.sessionID, input.jobs, 'chat')))
 }
 
 const FailedRunSchema = z.object({success: z.literal(false), error: z.object({message: z.string()})})
@@ -339,7 +339,7 @@ function validated(schema: SchemaInput | undefined, value: unknown, failure: str
   }
 }
 
-const DISCOVER_DESCRIPTION =
+export const DISCOVER_DESCRIPTION =
   'Return the full TypeScript signature, description and declared errors of named sandbox capabilities. Pass toolNames: the external_* capability names listed for execute_typescript (the external_ prefix is optional). Call this as its own tool call before writing execute_typescript code that uses those capabilities; it is not available inside the sandbox.'
 
 const SEARCH_DESCRIPTION = 'Search available tools'

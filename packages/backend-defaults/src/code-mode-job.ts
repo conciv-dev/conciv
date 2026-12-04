@@ -25,7 +25,11 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
-export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
+export type CodeModeWait = (
+  sessionID: SessionId,
+  ids: readonly string[] | undefined,
+  origin: CodeModeOrigin,
+) => Promise<WaitedJob[]>
 
 export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
 
@@ -44,15 +48,19 @@ export type CodeModeJobInput<Value> = {
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
 
-export function handedOffReply(id: string) {
-  return {job: id, status: 'running', wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [id]}}}
+function waitInput(id: string, tab: SessionId | null) {
+  return {tool: WAIT_JOBS_TOOL_NAME, input: tab === null ? {jobs: [id]} : {jobs: [id], tab}}
 }
 
-export function waitedReply(waited: readonly WaitedJob[]) {
+export function handedOffReply(id: string, tab: SessionId | null = null) {
+  return {job: id, status: 'running', wait: waitInput(id, tab)}
+}
+
+export function waitedReply(waited: readonly WaitedJob[], tab: SessionId | null = null) {
   return {
     jobs: waited.map((job) =>
       job.status === 'running'
-        ? {job: job.id, status: job.status, wait: {tool: WAIT_JOBS_TOOL_NAME, input: {jobs: [job.id]}}}
+        ? {job: job.id, status: job.status, wait: waitInput(job.id, tab)}
         : {
             job: job.id,
             status: job.status,
@@ -61,10 +69,6 @@ export function waitedReply(waited: readonly WaitedJob[]) {
           },
     ),
   }
-}
-
-export function handedOffText(id: string): string {
-  return `Script ${id} is still running, likely waiting for the user to approve it in the tab. Its result is not lost: call wait_jobs with the same tab to get it.`
 }
 
 function notice(job: Job.Info) {
@@ -113,11 +117,16 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
+  origin: CodeModeOrigin,
 ) {
   const jobs = yield* Job.Service
-  const owned = (yield* jobs.pendingBackground).flatMap((row) =>
+  const pending = (yield* jobs.pendingBackground).flatMap((row) =>
     row.recovery.kind === 'codemode' && row.recovery.sessionID === sessionID ? [row.id] : [],
   )
+  const hubStarted = yield* Effect.forEach(pending, (id) =>
+    jobs.get(id).pipe(Effect.map((info) => (info?.metadata?.['origin'] === 'hub' ? [id] : []))),
+  )
+  const owned = origin === 'hub' ? hubStarted.flat() : pending
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
   const waited = yield* Effect.forEach(asked, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
   return waited.flat()

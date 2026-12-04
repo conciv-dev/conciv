@@ -1,12 +1,22 @@
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import {z} from 'zod'
-import {codeDiscoverReply, codeExecuteReply, type CodeReply} from '@conciv/protocol'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
+import type {CodeReply} from '@conciv/protocol'
+import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {externalCallProgram} from './call-tool.js'
 
 const TERMINAL_CLIENT = 'terminal'
 
-const AnsweredErrorSchema = z.object({defined: z.boolean(), code: z.string(), message: z.string()})
+const ReplySchema = z.object({
+  content: z.array(
+    z.discriminatedUnion('type', [
+      z.object({type: z.literal('text'), text: z.string()}),
+      z.object({type: z.literal('image'), data: z.string(), mimeType: z.string()}),
+    ]),
+  ),
+  isError: z.boolean().optional(),
+})
 
 export type OutsideAgent = {client?: string; tab?: string}
 
@@ -18,32 +28,50 @@ export type Outside = {
   call: (name: string, input?: unknown) => Promise<OutsideReply>
 }
 
-function failedReply(error: unknown): OutsideReply {
-  const answered = AnsweredErrorSchema.safeParse(error)
-  if (!answered.success) throw error
-  return {content: [{type: 'text', text: answered.data.message}], isError: true}
+async function connected<Value>(
+  apiBase: string,
+  token: string,
+  client: string,
+  run: (mcp: Client) => Promise<Value>,
+): Promise<Value> {
+  const url = new URL('/api/mcp', apiBase)
+  url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
+  const mcp = new Client({name: 'conciv-outside', version: '0.0.0'})
+  await mcp.connect(
+    new StreamableHTTPClientTransport(url, {
+      requestInit: {headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: client}},
+    }),
+  )
+  try {
+    return await run(mcp)
+  } finally {
+    await mcp.close()
+  }
 }
 
-function replied(sent: Promise<CodeReply>): Promise<OutsideReply> {
-  return sent.catch(failedReply)
-}
-
-function sessionInput(tab: string | undefined): {sessionId?: SessionId} {
-  return tab === undefined ? {} : {sessionId: SessionId.parse(tab)}
+function readReply(raw: unknown): OutsideReply {
+  const reply = ReplySchema.parse(raw)
+  return reply.isError === true ? {content: reply.content, isError: true} : {content: reply.content}
 }
 
 export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent = {}): Outside {
-  const rpc: EngineClient = makeRpcClient(apiBase, {
-    token,
-    headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent.client ?? TERMINAL_CLIENT},
-  })
-  const session = sessionInput(agent.tab)
+  const client = agent.client ?? TERMINAL_CLIENT
+  const tab = agent.tab === undefined ? {} : {tab: agent.tab}
+  const callTool = (name: string, args: Record<string, unknown>) =>
+    connected(apiBase, token, client, async (mcp) =>
+      readReply(await mcp.callTool({name, arguments: {...args, ...tab}})),
+    )
   return {
-    describe: () => rpc.code.describe(undefined),
-    discover: (toolNames) => replied(rpc.code.discover({...session, toolNames}).then(codeDiscoverReply)),
+    describe: () =>
+      connected(apiBase, token, client, async (mcp) => {
+        const {tools} = await mcp.listTools()
+        const described = (name: string) => tools.find((tool) => tool.name === name)?.description ?? null
+        return {execute: described('execute_typescript') ?? '', discover: described('discover_tools')}
+      }),
+    discover: (toolNames) => callTool('discover_tools', {toolNames}),
     call: (name, input) =>
       Promise.resolve()
         .then(() => externalCallProgram(name, input))
-        .then((typescriptCode) => replied(rpc.code.execute({...session, typescriptCode}).then(codeExecuteReply))),
+        .then((typescriptCode) => callTool('execute_typescript', {typescriptCode})),
   }
 }
