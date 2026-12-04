@@ -9,6 +9,7 @@ import {
 import * as select from '@zag-js/select'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
 
 const TRIGGER =
   'flex items-center justify-between w-full pad-optical-1.5 [&_svg]:icon-line rounded-chat-surface-md bg-chat-sunken text-chat-text-hi text-[0.8125rem] leading-5 font-chat [border-width:1px] [border-style:solid] border-chat-line-2 cursor-pointer trans-border focus-ring data-[state=open]:border-chat-accent data-[invalid]:border-chat-danger data-[invalid]:[box-shadow:0_0_0_0.1875rem_color-mix(in_oklch,var(--chat-danger)_14%,transparent)] data-[readonly]:bg-chat-fill-soft data-[readonly]:text-chat-text-2 data-[readonly]:cursor-default data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
@@ -56,8 +57,22 @@ function Content(props: ComponentProps<typeof Ark.Content>) {
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`}>
+      <CapText>{local.children}</CapText>
+    </Ark.Item>
+  )
+}
+
+function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`} />
+  return <Ark.ItemText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+}
+
+function ValueText(props: ComponentProps<typeof Ark.ValueText>) {
+  const [local, rest] = splitProps(props, ['class'])
+  return <Ark.ValueText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
 }
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
@@ -70,5 +85,5 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
 }
 
-export const Select = {...Ark, Root, Trigger, Content, Item, ItemGroupLabel, Label}
+export const Select = {...Ark, Root, Trigger, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}
 export {createListCollection} from '@ark-ui/solid/select'

@@ -10,7 +10,7 @@ export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 const ROOT =
   'grid grid-cols-[auto_minmax(0,1fr)] gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm text-chat-text [overflow-wrap:anywhere] [&>:not([data-part=icon])]:col-start-2'
 const ICON = 'col-start-1 row-start-1 flex [&_svg]:icon-line [&_svg]:block'
-const TITLE = 'font-medium'
+const TITLE = 'font-medium text-cap-box'
 const DESCRIPTION = 'text-chat-text-2'
 
 type ToneStyle = {surface: string; icon: string; role: 'note' | 'status' | 'alert'; glyph: typeof Info}

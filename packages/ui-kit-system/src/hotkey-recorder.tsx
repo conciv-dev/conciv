@@ -16,14 +16,15 @@ import {
 } from '@tanstack/solid-hotkeys'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
+import {Button, ButtonLabel} from './button.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
+import {CAP_TEXT} from './cap-text.js'
 
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
   'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-[0.25rem] bg-chat-fill font-chat-mono text-[0.6875rem] text-chat-text-hi [border:1px_solid_var(--chat-line-2)] [border-block-end-width:2px]'
-const EMPTY = 'text-[0.75rem] text-chat-text-3'
+const EMPTY = 'text-cap-box text-[0.75rem] text-chat-text-3'
 const PANEL =
   'flex flex-col gap-2.5 p-3 rounded-chat-surface-md [border:1px_solid_var(--chat-accent)] bg-chat-accent-08 anim-pop'
 const CAPTURE =
@@ -126,7 +127,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             aria-expanded={editing()}
             onClick={start}
           >
-            <span id={recordTextId}>{local.value ? 'Change' : 'Record'}</span>
+            <ButtonLabel id={recordTextId}>{local.value ? 'Change' : 'Record'}</ButtonLabel>
           </Button>
           <Show when={local.value}>
             <TooltipIconButton tooltip="Clear shortcut" size="icon-sm" onClick={() => finish(null)}>
@@ -145,7 +146,10 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             class={CAPTURE}
             aria-live="polite"
           >
-            <Show when={state.draft} fallback={<span class="text-chat-text-2">Press a shortcut. Esc cancels.</span>}>
+            <Show
+              when={state.draft}
+              fallback={<span class="text-cap-box text-chat-text-2">Press a shortcut. Esc cancels.</span>}
+            >
               {(draft) => <Keys hotkey={draft()} />}
             </Show>
           </div>
@@ -160,7 +164,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
                       onPressedChange={() => toggle(modifier)}
                       aria-label={modifierName(modifier)}
                     >
-                      {modifierLabel(modifier)}
+                      <span class={CAP_TEXT}>{modifierLabel(modifier)}</span>
                     </Toggle.Root>
                   )}
                 </For>
@@ -197,7 +201,7 @@ function Keys(props: {hotkey: string}): JSX.Element {
       <For each={parts()}>
         {(part) => (
           <kbd class={KBD} aria-hidden="true">
-            {part}
+            <span class={CAP_TEXT}>{part}</span>
           </kbd>
         )}
       </For>

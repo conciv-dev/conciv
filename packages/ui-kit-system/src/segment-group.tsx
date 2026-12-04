@@ -8,6 +8,7 @@ import {
 import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CapText} from './cap-text.js'
 
 const ROOT =
   'relative inline-flex items-center gap-0.5 p-0.5 rounded-chat-surface-sm bg-chat-fill-soft [border:1px_solid_var(--chat-line)] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch data-[disabled]:opacity-50'
@@ -47,8 +48,12 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 }
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={`${ITEM_TEXT}  ${local.class ?? ''}`} />
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <Ark.ItemText {...rest} class={`${ITEM_TEXT}  ${local.class ?? ''}`}>
+      <CapText>{local.children}</CapText>
+    </Ark.ItemText>
+  )
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {

@@ -22,6 +22,7 @@ import {prefersReducedMotion} from './motion.js'
 import {isDocument, isHTMLElement, isShadowRoot} from './realm.js'
 import {nativeFocusPart} from './native-focus.js'
 import {LayerPortal} from './layer-portal.js'
+import {CapText} from './cap-text.js'
 
 const CONTENT =
   'hidden data-[state=open]:flex items-center z-[2147483647] rounded-chat-surface-sm bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg pad-optical-1.5 text-[0.6875rem] font-chat max-w-60 focus-visible:outline-none'
@@ -260,11 +261,15 @@ function Content(props: ComponentProps<typeof Ark.Content>) {
       when={useContext(MemberContext)}
       fallback={
         <Ark.Content {...rest} ref={bindContent} class={`${CONTENT}  ${local.class ?? ''}`}>
-          {local.children}
+          <CapText>{local.children}</CapText>
         </Ark.Content>
       }
     >
-      {(register) => <GroupContent register={register()}>{local.children}</GroupContent>}
+      {(register) => (
+        <GroupContent register={register()}>
+          <CapText>{local.children}</CapText>
+        </GroupContent>
+      )}
     </Show>
   )
 }

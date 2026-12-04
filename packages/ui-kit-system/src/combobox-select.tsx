@@ -8,6 +8,7 @@ import Check from 'lucide-solid/icons/check'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import {INPUT_FRAME} from './input-frame.js'
 import type {ChangeDetails} from './agent/use-machine.js'
+import {CAP_TEXT} from './cap-text.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -19,7 +20,7 @@ const CONTENT =
   'hidden data-[state=open]:flex data-[state=open]:anim-combo flex-col gap-0.5 z-[2147483647] min-w-[var(--reference-width)] max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text [border:1px_solid_var(--chat-line)] shadow-chat-lg p-1 text-[0.8125rem] optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =
   'flex items-center justify-between pad-optical-2 [&_svg]:icon-line rounded-chat-surface-sm text-[0.8125rem] text-chat-text cursor-pointer select-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text-hi data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
-const META = 'font-chat-mono text-[0.6875rem] text-chat-text-3'
+const META = 'text-cap-box font-chat-mono text-[0.6875rem] text-chat-text-3'
 const EMPTY = 'py-2 px-optical-inset text-[0.75rem] text-chat-text-3'
 
 type ComboboxOption = {value: string; label: string; meta?: string}
@@ -88,7 +89,7 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
           <For each={collection().items}>
             {(item) => (
               <Combobox.Item item={item} class={ITEM}>
-                <Combobox.ItemText>{item.label}</Combobox.ItemText>
+                <Combobox.ItemText class={CAP_TEXT}>{item.label}</Combobox.ItemText>
                 <span class="inline-flex gap-2 items-center">
                   <Show when={item.meta}>{(meta) => <span class={META}>{meta()}</span>}</Show>
                   <Combobox.ItemIndicator>

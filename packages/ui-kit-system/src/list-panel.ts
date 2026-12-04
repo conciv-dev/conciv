@@ -9,7 +9,7 @@ export const LIST_PANEL_GROUP_LABEL =
 
 export const LIST_PANEL_MESSAGE = 'py-1.5 px-optical-inset text-[0.8125rem] text-chat-text-3'
 
-export const LIST_PANEL_ITEM_LABEL = 'w-full truncate text-[0.8125rem] text-chat-text font-medium'
+export const LIST_PANEL_ITEM_LABEL = 'block w-full truncate text-cap-box text-[0.8125rem] text-chat-text font-medium'
 
 export const LIST_PANEL_ITEM_DESCRIPTION =
   'w-full text-[0.75rem] leading-tight text-chat-text-3 line-clamp-2 [overflow-wrap:anywhere]'

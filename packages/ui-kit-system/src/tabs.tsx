@@ -3,6 +3,7 @@ import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark
 import * as tabs from '@zag-js/tabs'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CapText} from './cap-text.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
 const TRIGGER =
@@ -35,8 +36,12 @@ function List(props: ComponentProps<typeof Ark.List>) {
 }
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`} />
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`}>
+      <CapText>{local.children}</CapText>
+    </NativeTrigger>
+  )
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {

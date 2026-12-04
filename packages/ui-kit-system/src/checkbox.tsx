@@ -15,7 +15,7 @@ const ROOT =
 const CONTROL =
   'grid place-items-center shrink-0 size-4 rounded-[0.25rem] [border:1px_solid_var(--chat-line-2)] text-chat-on-accent trans-cbb data-[state=checked]:bg-chat-accent data-[state=checked]:border-chat-accent data-[invalid]:border-chat-danger data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem]'
 const INDICATOR = 'size-3 data-[state=checked]:anim-presence-in'
-const LABEL = 'text-[0.8125rem] text-chat-text'
+const LABEL = 'block text-cap-box text-[0.8125rem] text-chat-text'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 

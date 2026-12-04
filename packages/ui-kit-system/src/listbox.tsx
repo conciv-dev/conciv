@@ -8,6 +8,7 @@ import {
 import * as listbox from '@zag-js/listbox'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
 
 const CONTENT = 'flex flex-col outline-none rounded-chat-surface-sm focus-ring'
 const ITEM =
@@ -35,8 +36,17 @@ function Content(props: ComponentProps<typeof Ark.Content>) {
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`}>
+      <CapText>{local.children}</CapText>
+    </Ark.Item>
+  )
+}
+
+function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`} />
+  return <Ark.ItemText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
 }
 
 export const Listbox = {
@@ -44,5 +54,6 @@ export const Listbox = {
   Root,
   Content: nativeFocusPart(Content, 'div'),
   Item,
+  ItemText,
   Input: nativeFocusPart(Ark.Input, 'input'),
 }
