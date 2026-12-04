@@ -143,9 +143,17 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const router = useRouter()
   const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const leaveSettings = useLeaveSettings()
+  const matchRoute = useMatchRoute()
+  const pendingView = matchRoute({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false, pending: true})
+  const settledView = matchRoute({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false})
   const toggle = () => {
     if (open()) return leaveSettings()
-    void router.navigate({to: '/panel/$sessionId/settings', params: {sessionId: props.sessionId}})
+    const shown = router.state.status === 'pending' ? pendingView() : settledView()
+    void router.navigate({
+      to: '/panel/$sessionId/settings',
+      params: {sessionId: props.sessionId},
+      search: {from: shown ? shown.view : 'chat'},
+    })
   }
   return (
     <TooltipIconButton

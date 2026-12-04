@@ -53,9 +53,9 @@ type SettingsTab = {
 type SettingsSection = NonNullable<RouteById<RegisteredRouter['routeTree'], typeof SettingsRoute.id>['children']>
 
 const sectionLink = (sessionId: string, section: SettingsSection[keyof SettingsSection]) =>
-  linkOptions({to: section.to, params: {sessionId}})
+  linkOptions({to: section.to, params: {sessionId}, replace: true})
 const pageLink = (sessionId: string, page: string) =>
-  linkOptions({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page}})
+  linkOptions({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page}, replace: true})
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings')({component: SettingsLayout})
 
@@ -115,7 +115,7 @@ function SettingsLayout(): JSX.Element {
     if (tab) void router.navigate(tab.link)
   }
   const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
+    void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true})
   return (
     <div class={PAGE}>
       <SettingsHeader

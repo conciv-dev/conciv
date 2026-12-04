@@ -6,8 +6,10 @@ export function useLeaveSettings(): () => void {
   return () => {
     const open = settings()
     if (!open) return
-    const before = (open.search.entered ?? 0) - 1
-    if (before >= 0) return router.history.go(Math.min(before - router.history.location.state.__TSR_index, -1))
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: open.params.sessionId}, replace: true})
+    const {sessionId} = open.params
+    const view = open.search.from
+    if (view === undefined || view === 'chat')
+      return void router.navigate({to: '/panel/$sessionId', params: {sessionId}, replace: true})
+    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId, view}, replace: true})
   }
 }
