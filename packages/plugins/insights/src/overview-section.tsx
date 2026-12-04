@@ -1,5 +1,5 @@
 import {createMemo, createUniqueId, For, Show, useTransition, type JSX} from 'solid-js'
-import {range as steps, sumBy} from 'es-toolkit'
+import {isEqual, range as steps, sumBy} from 'es-toolkit'
 import {eq, useLiveQuery} from '@tanstack/solid-db'
 import {barX, barY, colorLegend, colorLegendItems, defineChart, lineY, stack, text} from '@tanstack/charts'
 import {decorative} from '@tanstack/charts/mark/decorative'
@@ -354,15 +354,19 @@ function OverviewBody(props: {
   range: Range
   onRange: (range: Range) => void
 }): JSX.Element {
-  const ids = createMemo(() => {
-    const scope = {range: props.range}
-    return {
-      overview: readViewId({kind: 'overview', scope}),
-      cost: readViewId({kind: 'series', scope, chart: 'cost'}),
-      runs: readViewId({kind: 'series', scope, chart: 'runs'}),
-      services: readViewId({kind: 'services', scope}),
-    }
-  })
+  const ids = createMemo(
+    () => {
+      const scope = {range: props.range}
+      return {
+        overview: readViewId({kind: 'overview', scope}),
+        cost: readViewId({kind: 'series', scope, chart: 'cost'}),
+        runs: readViewId({kind: 'series', scope, chart: 'runs'}),
+        services: readViewId({kind: 'services', scope}),
+      }
+    },
+    undefined,
+    {equals: isEqual},
+  )
   const tiles = useEntries(
     () => props.data,
     () => ids().overview,
