@@ -9,7 +9,8 @@ const panelSessionSearchSchema = z.object({
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
-  beforeLoad: async ({context, params}) => {
+  beforeLoad: async ({context, params, preload}) => {
+    if (preload) return
     const resolved = await context.queryClient
       .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))
       .catch((error: unknown) => {

@@ -1,4 +1,4 @@
-import {Show, createEffect, untrack, type JSX} from 'solid-js'
+import {Show, createEffect, untrack, type ComponentProps, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
 import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
 import type {IconName} from '@conciv/frontend-plugin-api'
@@ -19,8 +19,11 @@ type StatusBarProps = {
   diff: {files: number; adds: number; dels: number}
   views: readonly StatusBarView[]
   activeView: string | null
-  onSelectView: (id: string) => void
+  onSelectView: ComponentProps<typeof Tabs.Root>['onValueChange']
+  viewTrigger: (view: string, trigger: ViewTriggerProps) => JSX.Element
 }
+
+type ViewTriggerProps = Parameters<NonNullable<ComponentProps<typeof Tabs.Trigger>['asChild']>>[0]
 
 const BAR =
   'flex items-stretch select-none bg-chat-statusbar-bg border-t border-t-solid border-t-chat-line-soft font-chat-mono'
@@ -101,7 +104,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
       <Tabs.Root
         class={VIEW_GROUP}
         value={props.activeView}
-        onValueChange={(details) => props.onSelectView(details.value)}
+        onValueChange={props.onSelectView}
         activationMode="manual"
         ids={{trigger: viewTabId, content: viewTabPanelId}}
       >
@@ -114,11 +117,18 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
                     const content = untrack(view).content
                     return (
                       <Tabs.Trigger
-                        ref={(element) => revealWhenShown(element, () => props.activeView === view().id)}
                         class={VIEW_BTN}
                         value={view().id}
                         tabIndex={props.activeView === null && index() === 0 ? 0 : undefined}
                         aria-label={content ? (view().missing ? view().label : undefined) : view().label}
+                        asChild={(trigger) =>
+                          props.viewTrigger(view().id, (user) =>
+                            trigger({
+                              ...user,
+                              ref: (element: HTMLElement) => revealWhenShown(element, () => props.activeView === view().id),
+                            }),
+                          )
+                        }
                       >
                         <span class={VIEW_LINE}>
                           <Show when={view().icon}>{(icon) => <Icon name={icon()} class={VIEW_ICON} />}</Show>

@@ -1,9 +1,17 @@
-import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
+import {
+  Outlet,
+  createLazyFileRoute,
+  linkOptions,
+  useMatchRoute,
+  useRouter,
+  useRouterState,
+} from '@tanstack/solid-router'
+import {Link} from '../lib/link.js'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
-import type {SettingsTabId} from '../settings/last-tab.js'
+import {SETTINGS_TAB_ROUTES, type SettingsTabId} from '../settings/last-tab.js'
 import type {SettingsScope} from '@conciv/protocol'
 import {useAppData, useAppQueryClient} from '../app/context.js'
 import {usePluginListChange} from '../runtime/plugin/root.js'
@@ -37,36 +45,32 @@ type TabFace = {
   icon: IconName
 }
 
-type BuiltinTab = TabFace & {id: SettingsTabId; route: (typeof SECTION_ROUTE_IDS)[number]}
+type BuiltinTab = TabFace & {id: SettingsTabId}
 
-type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
-
-const SECTION_ROUTE_IDS = [
-  '/panel/_authed/$sessionId/settings/general',
-  '/panel/_authed/$sessionId/settings/shortcuts',
-  '/panel/_authed/$sessionId/settings/plugins/',
-  '/panel/_authed/$sessionId/settings/plugins/$page',
-  '/panel/_authed/$sessionId/settings/advanced',
-  '/panel/_authed/$sessionId/settings/advanced/reset',
-] as const
+type SettingsTab = TabFace & {
+  id: string
+  selected: () => unknown
+  link: (typeof SETTINGS_TAB_ROUTES)[SettingsTabId] | ReturnType<typeof pageLink>
+}
 
 const MAIN_TABS: BuiltinTab[] = [
-  {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/_authed/$sessionId/settings/general'},
-  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', route: '/panel/_authed/$sessionId/settings/shortcuts'},
-  {id: 'plugins', label: 'Plugins', icon: 'box', route: '/panel/_authed/$sessionId/settings/plugins/'},
+  {id: 'general', label: 'General', icon: 'sliders-horizontal'},
+  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard'},
+  {id: 'plugins', label: 'Plugins', icon: 'box'},
 ]
-const ADVANCED_TAB: BuiltinTab = {
-  id: 'advanced',
-  label: 'Advanced',
-  icon: 'shield',
-  route: '/panel/_authed/$sessionId/settings/advanced',
-}
+const ADVANCED_TAB: BuiltinTab = {id: 'advanced', label: 'Advanced', icon: 'shield'}
+const pageLink = (sessionId: string, page: string) =>
+  linkOptions({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page}})
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings')({component: SettingsLayout})
 
 function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
   return (
-    <Tabs.Trigger class={TAB} value={props.tab.id}>
+    <Tabs.Trigger
+      class={TAB}
+      value={props.tab.id}
+      asChild={(trigger) => <Link {...trigger()} {...props.tab.link} replace state />}
+    >
       <Icon name={props.tab.icon} class={TAB_ICON} />
       {props.tab.label}
     </Tabs.Trigger>
@@ -75,50 +79,44 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
-  const navigate = Route.useNavigate()
   const router = useRouter()
-  for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
+  const matchRoute = useMatchRoute()
+  const navigating = useRouterState({select: (state) => state.status === 'pending'})
+  const opened = (link: SettingsTab['link'], fuzzy: boolean) => {
+    const next = matchRoute({...link, fuzzy, includeSearch: false, pending: true})
+    const settled = matchRoute({...link, fuzzy, includeSearch: false})
+    return () => (navigating() ? next() : settled())
+  }
   const search = Route.useSearch()
-  const builtin = (tab: BuiltinTab): SettingsTab => ({
-    ...tab,
-    selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
-    open: () => void navigate({to: `./${tab.id}`, replace: true, state: true}),
-  })
+  const builtin = (tab: BuiltinTab): SettingsTab => {
+    const link = SETTINGS_TAB_ROUTES[tab.id]
+    return {...tab, link, selected: opened(link, true)}
+  }
   const mainTabs = MAIN_TABS.map(builtin)
   const appData = useAppData()
   const queryClient = useAppQueryClient()
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: appData.utils.plugin.list.key()}))
   const advancedTab = builtin(ADVANCED_TAB)
   const settingsPages = createSettingsPages()
-  const openPage = useMatch({
-    from: '/panel/_authed/$sessionId/settings/plugins/$page',
-    shouldThrow: false,
-    select: (match) => match.params.page,
-  })
   const pageTabs = createMemo(() =>
     settingsPages.pages().map((item): SettingsTab => {
       const page = panelKey(item.plugin, item.value.id)
+      const link = pageLink(params().sessionId, page)
       return {
         id: `plugins/${page}`,
         label: item.value.title,
         icon: item.value.icon ?? 'puzzle',
-        selected: () => openPage() === page,
-        open: () =>
-          void navigate({
-            to: '/panel/$sessionId/settings/plugins/$page',
-            params: {sessionId: params().sessionId, page},
-            replace: true,
-            state: true,
-          }),
+        link,
+        selected: opened(link, false),
       }
     }),
   )
-  const tabs = () => [...mainTabs, ...pageTabs(), advancedTab]
+  const tabs = () => [...pageTabs(), ...mainTabs, advancedTab]
   const current = () => tabs().find((tab) => tab.selected())?.id ?? 'general'
-  const select = (id: string) =>
-    tabs()
-      .find((tab) => tab.id === id)
-      ?.open()
+  const select = (id: string) => {
+    const tab = tabs().find((candidate) => candidate.id === id)
+    if (tab) void router.navigate({...tab.link, replace: true, state: true})
+  }
   const changeScope = (scope: SettingsScope) =>
     void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true, state: true})
   return (
@@ -144,7 +142,7 @@ function SettingsLayout(): JSX.Element {
         class={SPLIT}
         value={current()}
         orientation="vertical"
-        onValueChange={(details) => select(details.value)}
+        onValueChange={(details, change) => change.event?.type !== 'click' && select(details.value)}
       >
         <Tabs.List class={RAIL} aria-label="Settings sections">
           <Tabs.Indicator class={INDICATOR} />

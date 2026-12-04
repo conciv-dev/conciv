@@ -95,6 +95,7 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {SETTINGS_TAB_ROUTES} from '../../settings/last-tab.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -707,7 +708,7 @@ export function createPluginAttachment(apis: HostApis) {
         router.matchRoute({to: '/panel/$sessionId/settings', params: {sessionId}}, {fuzzy: true}) !== false
       const state = replace ? true : undefined
       const navigated = tab.success
-        ? router.navigate({to: `/panel/$sessionId/settings/${tab.data}`, params: {sessionId}, replace, state})
+        ? router.navigate({...SETTINGS_TAB_ROUTES[tab.data], params: {sessionId}, replace, state})
         : router.navigate({
             to: '/panel/$sessionId/settings/plugins/$page',
             params: {sessionId, page: panelKey(plugin, requested)},
