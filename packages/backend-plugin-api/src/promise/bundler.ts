@@ -1,4 +1,4 @@
-import type {BundlerCode} from '../effect/bundler.js'
+import type {BundlerCode, BundlerConfig, BundlerResolved} from '../effect/bundler.js'
 import type {Transform} from './registration.js'
 
 export type {BundlerCode, SourceMap} from '../effect/bundler.js'
@@ -18,4 +18,6 @@ export interface BundlerEditor {
 
 export interface BundlerDomain {
   readonly transform: Transform<BundlerEditor>
+  readonly config: () => Promise<BundlerConfig>
+  readonly resolve: (spec: string, importer?: string) => Promise<BundlerResolved>
 }
