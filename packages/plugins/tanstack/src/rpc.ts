@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import * as Rpc from '@conciv/protocol/schema/rpc'
+import {DEVTOOLS, SAVED} from './devtools-flight-machine.js'
 
 export const FrameworkInfo = z.object({
   name: z.enum(['tanstack-start']),
@@ -95,6 +96,15 @@ export type ServerFnTrace = ServerFnTraces['traces'][number]
 
 export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean(), base: z.string()})
 export type DevtoolsAvailable = z.infer<typeof DevtoolsAvailable>
+
+const SavedButtons = z.record(z.enum(DEVTOOLS), z.enum(SAVED))
+export const ButtonsRecord = z.object({buttons: SavedButtons, revision: z.number().int().nonnegative()})
+export type ButtonsRecord = z.infer<typeof ButtonsRecord>
+const ButtonsWrite = {writer: z.uuid(), write: z.number().int().positive()}
+const ButtonsInput = z.object({buttons: SavedButtons, ...ButtonsWrite})
+export type ButtonsInput = z.infer<typeof ButtonsInput>
+export const ButtonsChange = ButtonsRecord.extend(ButtonsWrite)
+export type ButtonsChange = z.infer<typeof ButtonsChange>
 
 const TabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)
 export const SHORT_MAX = 2_048
@@ -270,6 +280,14 @@ export const Definition = Rpc.define({
       input: z.undefined(),
       output: DevtoolsAvailable,
     },
+    devtoolsButtons: {
+      input: z.undefined(),
+      output: ButtonsRecord,
+    },
+    setDevtoolsButtons: {
+      input: ButtonsInput,
+      output: ButtonsRecord,
+    },
   },
-  events: {},
+  events: {devtoolsButtons: {schema: ButtonsChange}},
 })
