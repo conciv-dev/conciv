@@ -279,9 +279,9 @@ describe('reading the stored logs', () => {
     expect(await engine.rpc.call('insights-reader', 'failures', {})).toEqual(
       await rpc.logs.attributes({where: 'level == "error" && source == "client"', key: 'message'}),
     )
-    await expect
-      .poll(() => engine.rpc.call('insights-reader', 'seen', {message: 'Event alpha'}))
-      .toEqual([expect.objectContaining({service, level: 'info', data: {kind: 'request', http: {method: 'GET'}}})])
+    expect(await engine.rpc.call('insights-reader', 'seen', {message: 'Event alpha'})).toEqual([
+      expect.objectContaining({service, level: 'info', data: {kind: 'request', http: {method: 'GET'}}}),
+    ])
     await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
     expect(await engine.rpc.call('insights-reader', 'level', {})).toEqual({engine: 'info', widget: 'debug'})
 
