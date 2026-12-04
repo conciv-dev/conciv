@@ -12,8 +12,6 @@ import type {main} from './main.js'
 import {runRpc, type CliTarget} from './request.js'
 import {cliErrors} from '@conciv/errors'
 
-const ModelSchema = z.record(z.string(), z.unknown())
-
 const CatalogSchema = z.array(ToolCommandSignatureSchema)
 
 const TAB_FLAG = '--tab'
@@ -27,8 +25,6 @@ const TabModelSchema = z.object({tab: SessionId.optional()}).loose()
 const ModelsSchema = z.record(z.string(), TabModelSchema)
 
 type Parsed = ReturnType<typeof parse<typeof main>>
-
-type Settled = Exclude<Parsed, {resume: unknown}>
 
 export async function runCli(app: typeof main, argv: string[]): Promise<number> {
   try {
@@ -46,20 +42,19 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     }
     const run = readHandler(result.definition)
     if (run === null) throw cliErrors.NO_HANDLER({route: result.route})
-    const model = ModelSchema.parse(result.model)
     const tabs = Object.values(ModelsSchema.parse(result.models)).flatMap((routeModel) => routeModel.tab ?? [])
     if ((tabs[0] ?? null) !== tab || tabs.some((each) => each !== tab)) {
       throw cliErrors.TAB_REPEATED()
     }
-    return await writeOutcome(Promise.resolve().then(() => run(model, {tab})))
+    return await writeOutcome(Promise.resolve().then(() => run(result.model, {tab})))
   } catch (error) {
     return writeFailure(readFailure(error))
   }
 }
 
-async function settle(parsed: Parsed, target: CliTarget): Promise<Settled> {
+async function settle(parsed: Parsed, target: CliTarget) {
   if (!('resume' in parsed)) return parsed
-  return settle(parsed.resume(CatalogSchema.parse(await liveCatalog(target))), target)
+  return parsed.resume(CatalogSchema.parse(await liveCatalog(target)))
 }
 
 async function liveCatalog(target: CliTarget): Promise<unknown> {

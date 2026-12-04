@@ -34,12 +34,14 @@ function verbCommand(group: ToolGroup, signature: ToolCommandSignature) {
   })
 }
 
-const tabsCommand = command(
-  name('tabs'),
-  description('list the open conciv tabs of every running conciv dev server on this machine'),
-  envelopeFlag,
-  tabFlag,
-  handler(async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))})),
+const tabsCommand = handler(
+  command(
+    name('tabs'),
+    description('list the open conciv tabs of every running conciv dev server on this machine'),
+    envelopeFlag,
+    tabFlag,
+  ),
+  async () => ({report: 'json', data: await listTabs(concivHome({env: process.env}))}),
 )
 
 export const toolsRoute = route(
