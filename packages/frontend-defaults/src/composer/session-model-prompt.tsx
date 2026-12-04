@@ -1,7 +1,7 @@
 import {Suspense, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import {useAnnounce, useAppData, useAppQueryClient, useLayers} from '../app/context.js'
+import {useAnnounce, useAppData, useLayers} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
 import {useNotices} from '../shell/notice-context.js'
@@ -47,9 +47,8 @@ function pendingOr<Variables, Value>(
   return mutation.isPending && mutation.variables !== undefined ? pick(mutation.variables) : undefined
 }
 
-function useSessionChoices(sessionId: () => string) {
+function useSessionChoices(sessionId: () => string, harnesses: () => readonly HarnessMenuEntry[]) {
   const appData = useAppData()
-  const queryClient = useAppQueryClient()
   const notices = useNotices()
   const pane = usePane()
   const refetchSessionHarness = useRefetchSessionHarness()
@@ -73,8 +72,7 @@ function useSessionChoices(sessionId: () => string) {
           })
       },
       onError: (error: unknown, input) => {
-        const harnesses = queryClient.getQueryData(appData.utils.meta.harnesses.queryKey())?.harnesses ?? []
-        notices.notify(switchFailure(error, readSwitchNames(harnesses, input)), {tone: 'warn'})
+        notices.notify(switchFailure(error, readSwitchNames(harnesses(), input)), {tone: 'warn'})
       },
     }),
   )
@@ -91,7 +89,10 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
   const own = useSessionModels(() => props.sessionId)
   const catalog = useQuery(() => appData.utils.meta.harnesses.queryOptions())
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  const {setModel, setEffort, switchHarness, switchTo} = useSessionChoices(() => props.sessionId)
+  const {setModel, setEffort, switchHarness, switchTo} = useSessionChoices(
+    () => props.sessionId,
+    () => catalog.data?.harnesses ?? [],
+  )
   const row = () => (session.isPending ? undefined : session.data)
   return (
     <HarnessModelSelector
