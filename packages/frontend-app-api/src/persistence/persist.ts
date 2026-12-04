@@ -1,10 +1,11 @@
 import {log} from 'evlog'
+import {Debouncer} from '@tanstack/pacer'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import type {AsyncStorage, PersistenceSyncAPI, SyncStorage} from '@solid-primitives/storage'
 import {batch, createMemo, createSignal, getOwner, onCleanup, untrack} from 'solid-js'
 import {reconcile, type SetStoreFunction, type Store} from 'solid-js/store'
 import {
   createPersistStoreState,
-  holdsUnsavedWork,
   isPersistReady,
   needsPersistFlush,
   transitionPersistStore,
@@ -17,20 +18,6 @@ const persistSaveDelay = 100
 const EDITED: PersistStoreEvent = Object.freeze({type: 'edited', baseline: undefined})
 
 const LEFT: PersistStoreEvent = Object.freeze({type: 'left'})
-
-function flushWhenLeaving(save: (leaving: boolean) => void): () => void {
-  if (typeof document === 'undefined') return () => {}
-  const hidden = () => {
-    if (document.visibilityState === 'hidden') save(false)
-  }
-  const left = () => save(true)
-  document.addEventListener('visibilitychange', hidden)
-  window.addEventListener('pagehide', left)
-  return () => {
-    document.removeEventListener('visibilitychange', hidden)
-    window.removeEventListener('pagehide', left)
-  }
-}
 
 export function persistStore<T extends object>(input: {
   store: Store<T>
@@ -48,25 +35,11 @@ export function persistStore<T extends object>(input: {
   const init = input.storage.getItem(input.name)
   const initial = createPersistStoreState(init instanceof Promise ? {async: true} : {raw: init})
   const [persistState, setPersistState] = createSignal(initial.state)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const unload: {stop: (() => void) | undefined} = {stop: undefined}
-
-  const stopSave = () => {
-    clearTimeout(timer)
-    timer = undefined
-  }
-
   const dispatch = (event: PersistStoreEvent, write = input.write) => {
     const prev = untrack(persistState)
     const next = transitionPersistStore(prev, event)
 
     if (next.state === prev && next.effects.length === 0) return
-
-    if (holdsUnsavedWork(next.state)) unload.stop ??= flushWhenLeaving(save)
-    else {
-      unload.stop?.()
-      unload.stop = undefined
-    }
 
     batch(() => {
       setPersistState(next.state)
@@ -77,11 +50,7 @@ export function persistStore<T extends object>(input: {
   const run = (effect: PersistStoreEffect, write = input.write) => {
     if (effect.type === 'hydrate') return input.setStore(reconcile(input.deserialize(effect.raw)))
 
-    if (effect.type === 'schedule-save') {
-      timer ??= setTimeout(flush, delay)
-
-      return
-    }
+    if (effect.type === 'schedule-save') return saver.maybeExecute()
 
     input.sync?.[1](input.name, effect.serialized)
     const failed = () => dispatch({type: 'write.failed', save: effect})
@@ -102,18 +71,22 @@ export function persistStore<T extends object>(input: {
   }
 
   const flushWith = (write: typeof input.write) => () => {
-    stopSave()
+    saver.cancel()
 
     if (!needsPersistFlush(untrack(persistState))) return
     dispatch({type: 'flushed', serialized: untrack(() => input.serialize(input.store))}, write)
   }
   const flush = flushWith(input.write)
+  const saver = new Debouncer(flush, {wait: delay})
   const writeLeaving = input.writeLeaving ?? input.write
   const flushLeaving = () => {
     dispatch(LEFT, writeLeaving)
     flushWith(writeLeaving)()
   }
-  const save = (leaving: boolean) => (leaving ? flushLeaving : flush)()
+  makeEventListener(document, 'visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flush()
+  })
+  makeEventListener(window, 'pagehide', flushLeaving)
 
   const apply = input.setStore as unknown as (...values: unknown[]) => void
 
@@ -150,7 +123,7 @@ export function persistStore<T extends object>(input: {
         ? untrack(() => input.serialize(input.store))
         : undefined
 
-      stopSave()
+      saver.cancel()
       dispatch({type: 'disposed', serialized})
     })
   }
