@@ -19,11 +19,11 @@ const OUTSIDE_AGENT = 'An outside agent'
 const CLOSE_MS = 4000
 const TICK_MS = 1000
 
-const STOP = `${ACTION} [font-family:var(--chat-mono)] uppercase tracking-[0.1em] [color:var(--chat-text-2)] hover:[color:var(--chat-danger)]`
-const DOT = 'flex-none size-1.5 rounded-full [background:var(--chat-status-running)] anim-pulse'
-const NAME = 'font-semibold [color:var(--chat-text)]'
-const DONE = '[color:var(--chat-success)]'
-const FAILED = '[color:var(--chat-danger)]'
+const STOP = `${ACTION} font-chat-mono uppercase tracking-widest text-chat-text-2 hover:text-chat-danger`
+const DOT = 'flex-none size-1.5 rounded-full bg-chat-status-running anim-pulse'
+const NAME = 'font-semibold text-chat-text'
+const DONE = 'text-chat-success'
+const FAILED = 'text-chat-danger'
 
 const ChildPartSchema = z.object({metadata: z.object({parentToolCallId: z.string()})})
 
