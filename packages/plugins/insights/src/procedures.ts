@@ -228,13 +228,17 @@ export function readSessionRow(ctx: Context, session: SessionInfo): Effect.Effec
   )
 }
 
+export function hasActivity(row: SessionRow): boolean {
+  return row.title !== null || row.lastRunAt !== null
+}
+
 export function readSessions(ctx: Context, input: {readonly limit: number; readonly cursor?: string}) {
   return ctx.session.list(input).pipe(
     Effect.orDie,
     Effect.flatMap((page) =>
       Effect.map(
         Effect.forEach(page.data, (session) => readSessionRow(ctx, session), {concurrency: 4}),
-        (sessions) => ({sessions, next: page.cursor.next ?? null}),
+        (sessions) => ({sessions: sessions.filter(hasActivity), next: page.cursor.next ?? null}),
       ),
     ),
   )
