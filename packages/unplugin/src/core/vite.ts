@@ -16,8 +16,13 @@ import {createShutdownTracker, install as installShutdownDeadline} from './shutd
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
 import {unpluginErrors} from '@conciv/errors'
+import {z} from 'zod'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
+
+function isStampedSource(id: string): boolean {
+  return STAMPED_SOURCES.include.test(id) && !STAMPED_SOURCES.exclude.some((pattern) => pattern.test(id))
+}
 
 const SOLID_SINGLETONS = [
   'solid-js',
@@ -247,6 +252,46 @@ async function bootEngine(
   })
 }
 
+const DependencyMapSchema = z.record(z.string(), z.unknown()).catch({})
+const ManifestSchema = z.object({
+  dependencies: DependencyMapSchema,
+  devDependencies: DependencyMapSchema,
+  peerDependencies: DependencyMapSchema,
+  optionalDependencies: DependencyMapSchema,
+})
+
+async function readProjectPackages(root: string): Promise<string[]> {
+  try {
+    const manifest = ManifestSchema.parse(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')))
+    return [...new Set(Object.values(manifest).flatMap((dependencies) => Object.keys(dependencies)))]
+  } catch {
+    return []
+  }
+}
+
+async function readClaimedPackages(root: string, engine: Engine): Promise<string[]> {
+  const packages = await readProjectPackages(root)
+  const claims = await Promise.all(
+    packages.map((name) =>
+      engine.bundler.resolveId(name, undefined).then(
+        (id) => (id ? name : null),
+        () => null,
+      ),
+    ),
+  )
+  return claims.filter((name) => name !== null)
+}
+
+async function inlineClaimedPackages(server: ViteDevServer, engine: Engine): Promise<void> {
+  const claimed = await readClaimedPackages(server.config.root, engine)
+  if (claimed.length === 0) return
+  for (const environment of Object.values(server.environments)) {
+    const options = environment.config.resolve
+    if (environment.config.consumer === 'server' && options.noExternal !== true)
+      options.noExternal = [...[options.noExternal].flat(), ...claimed]
+  }
+}
+
 function reloadAfterBundlerChange(server: ViteDevServer) {
   for (const environment of Object.values(server.environments)) environment.moduleGraph.invalidateAll()
   server.environments.client.hot.send({type: 'full-reload', path: '*'})
@@ -359,6 +404,26 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let devServer: ViteDevServer | undefined
   let testing = false
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
+  const serverReady = Promise.withResolvers<void>()
+  const serveConciv = async (server: ViteDevServer): Promise<void> => {
+    if (testing) return
+    const {resolveConfig} = await import('@conciv/backend-defaults/backend')
+    const cfg = resolveConfig(options, server.config.root)
+    if (!cfg.enabled) return
+    const booted = await bootEngine(
+      server,
+      options,
+      await installConcivBinShim(concivStateDir(cfg.stateRoot)),
+      builtins.widgetPageDir,
+    )
+    await inlineClaimedPackages(server, booted)
+    booted.bundler.changes(() => reloadAfterBundlerChange(server))
+    engines.push(stopWhenHttpServerCloses(server, booted))
+    if (!server.config.server.middlewareMode) deadlines.push(installShutdownDeadline(shutdown))
+    apiBase = `http://127.0.0.1:${booted.port}`
+    devServer = server
+    mountWidget(server, apiBase, options.widget)
+  }
   return {
     name: 'conciv',
     apply: 'serve',
@@ -449,12 +514,10 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         logLevel: readLogLevel({flag: logLevel, env: process.env.CONCIV_LOG_LEVEL, config: options.logLevel}),
       })
     },
-    transform: {
-      filter: {id: STAMPED_SOURCES},
-      handler(code, id) {
-        if (options.enabled === false || options.widget === false || testing) return null
-        return addSourceToJsx(code, id) ?? null
-      },
+    async transform(code, id) {
+      if (this.environment.config.consumer === 'server') await serverReady.promise
+      if (options.enabled === false || options.widget === false || testing || !isStampedSource(id)) return null
+      return addSourceToJsx(code, id) ?? null
     },
     transformIndexHtml: {
       order: 'pre',
@@ -470,22 +533,11 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       },
     },
     async configureServer(server: ViteDevServer) {
-      if (testing) return
-      const {resolveConfig} = await import('@conciv/backend-defaults/backend')
-      const cfg = resolveConfig(options, server.config.root)
-      if (!cfg.enabled) return
-      const booted = await bootEngine(
-        server,
-        options,
-        await installConcivBinShim(concivStateDir(cfg.stateRoot)),
-        builtins.widgetPageDir,
-      )
-      booted.bundler.changes(() => reloadAfterBundlerChange(server))
-      engines.push(stopWhenHttpServerCloses(server, booted))
-      if (!server.config.server.middlewareMode) deadlines.push(installShutdownDeadline(shutdown))
-      apiBase = `http://127.0.0.1:${booted.port}`
-      devServer = server
-      mountWidget(server, apiBase, options.widget)
+      try {
+        await serveConciv(server)
+      } finally {
+        serverReady.resolve()
+      }
     },
     async closeServer() {
       const settle = shutdown.track('conciv engine stopping')

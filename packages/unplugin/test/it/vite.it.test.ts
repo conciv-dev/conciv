@@ -7,13 +7,14 @@ import {dirname, join, relative} from 'node:path'
 import {createInterface} from 'node:readline'
 import {text} from 'node:stream/consumers'
 import {pathToFileURL} from 'node:url'
-import {optimizeDeps, resolveConfig, type InlineConfig} from 'vite'
+import {optimizeDeps, resolveConfig, type InlineConfig, type Plugin} from 'vite'
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {concivStateDir} from '@conciv/types/state-types'
 import {makeViteHook} from '../../src/core/vite.js'
+import conciv from '../../src/vite.js'
 import {
   adapterFiles,
   agentStarted,
@@ -162,6 +163,38 @@ describe.concurrent('the vite dev server', () => {
     expect((await served('/src/app.jsx')).match(/export const stamper\w+ = true/g)).toEqual([
       'export const stamperReloaded = true',
     ])
+  })
+  test("a package the project depends on that a plugin's bundler part resolves is served from the plugin in the server environment, even to a server render that starts while the engine is still booting", async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    writeFileSync(join(root, 'package.json'), JSON.stringify({name: 'app', dependencies: {'stamped-package': '1.0.0'}}))
+    const dependency = join(root, 'node_modules', 'stamped-package')
+    mkdirSync(dependency, {recursive: true})
+    writeFileSync(
+      join(dependency, 'package.json'),
+      JSON.stringify({name: 'stamped-package', type: 'module', main: 'index.js'}),
+    )
+    writeFileSync(join(dependency, 'index.js'), "export const virtualGreeting = 'from node_modules'\n")
+    const entry = '/src/server.js'
+    writeFileSync(join(root, entry), "export {virtualGreeting} from 'stamped-package'\n")
+    const stamper = join(import.meta.dirname, '..', 'fixtures', 'plugins', 'stamper')
+    const rendered = Promise.withResolvers<Record<string, unknown>>()
+    const renderOnStart: Plugin = {
+      name: 'render-on-start',
+      enforce: 'pre',
+      configureServer(server) {
+        server.ssrLoadModule(entry).then(rendered.resolve, rendered.reject)
+      },
+    }
+    await serve({
+      root,
+      plugins: [renderOnStart, conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
+    })
+
+    expect(await rendered.promise).toMatchObject({virtualGreeting: 'from the stamper'})
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},
