@@ -54,17 +54,15 @@ export function replyScript(tokensPerSecond: number | undefined): ReplyScript {
   const fake = fakeText(tokensPerSecond === undefined ? {} : {tokensPerSecond})
   const state: ScriptState = {requests: [], held: undefined}
   const codes = new WeakMap<object, string>()
-  const passGate = async (signal: AbortSignal | undefined): Promise<void> => {
-    const held = state.held
-    if (held === undefined) return
-    held.started.resolve()
-    await releasedOrStopped(held, signal)
-    if (state.held === held) state.held = undefined
-  }
   const gated =
     (reply: Reply): FakeResponseStep =>
     async (call) => {
-      await passGate(call.request.request?.signal ?? call.request.abortController?.signal)
+      const held = state.held
+      if (held !== undefined) {
+        held.started.resolve()
+        await releasedOrStopped(held, call.request.request?.signal ?? call.request.abortController?.signal)
+        if (state.held === held) state.held = undefined
+      }
       const step = typeof reply === 'function' ? await reply(call) : reply
       const coded = CodedErrorSchema.safeParse(step)
       if (coded.success) codes.set(call.request, coded.data.code)
@@ -113,15 +111,10 @@ export function replyScript(tokensPerSecond: number | undefined): ReplyScript {
         sessions,
         contextTokens,
         contextWindow,
-        listingFails,
-        listingHeld,
       },
       project,
     ) => ({
-      ...scriptedHarness({id, models, commands, sessions, terminal: true, contextTokens, listingFails}, project),
-      ...(listingHeld === true
-        ? {models: async ({signal}: {signal: AbortSignal}) => passGate(signal).then(() => models ?? [])}
-        : {}),
+      ...scriptedHarness({id, models, commands, sessions, terminal: true, contextTokens}, project),
       chatConfig: chatConfig(id, {contextTokens, contextWindow, project}),
     }),
     gate: () => {

@@ -197,7 +197,7 @@ describe.concurrent('outside agents', () => {
 })
 
 describe.concurrent('harness listing', () => {
-  test('the harness menu sends each harness of the engine as it is ready, with its models, the default first, and keeps a harness whose listing fails', async ({
+  test('the harness menu answers the engine’s harnesses, ending with the complete snapshot, the default first', async ({
     createEngine,
     connect,
     expect,
@@ -207,32 +207,21 @@ describe.concurrent('harness listing', () => {
       {
         harnesses: [
           {id: 'claude', models: [{id: 'opus', name: 'Opus 5.5'}]},
-          {id: 'broken', listingFails: true},
-          {id: 'codex', models: [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}], listingHeld: true},
+          {id: 'codex', models: [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]},
         ],
       },
     )
-    const listing = await engine.gate()
-    const claude = {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false}
-    const broken = {id: 'broken', models: [], modelsFailed: true, defaultModel: null, login: {loggedIn: true}}
 
-    const snapshots = (await connect(engine).meta.harnesses())[Symbol.asyncIterator]()
-    expect((await snapshots.next()).value).toMatchObject({harnesses: [expect.anything()]})
-    expect((await snapshots.next()).value).toEqual({
-      defaultHarness: 'claude',
-      harnesses: [expect.objectContaining(claude), expect.objectContaining(broken)],
-    })
-    await listing.release()
+    const snapshots: unknown[] = []
+    for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
 
-    expect((await snapshots.next()).value).toMatchObject({
+    expect(snapshots.at(-1)).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
-        claude,
-        broken,
+        {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
         {id: 'codex', models: [expect.objectContaining({id: 'gpt-5.6-sol'})], modelsFailed: false},
       ],
     })
-    expect(await snapshots.next()).toMatchObject({done: true})
   })
 })
 

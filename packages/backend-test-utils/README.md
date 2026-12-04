@@ -22,10 +22,6 @@ A scripted harness takes `sessions`, plain data named as the product's `HarnessS
 
 A scripted harness also takes `contextWindow` and `contextTokens`, the two numbers the pane's context meter reads. Each run's RUN_FINISHED usage carries `providerUsageDetails.contextWindow`. For `contextTokens`, the kit writes the number to the session's transcript file under `<project>/.conciv/scripted-transcripts` before the run ends, and the harness's `history.contextTokens` reads it back, so the engine records it on the session as it does for a real CLI. `contextTokens` gives the harness a `history` (with no sessions unless `sessions` is given), so it reports `transcriptHistory` and `resume`. A session seeded through `sessions` in such a test has no transcript file until a run writes one, so it does not resume on its first turn.
 
-A scripted harness given `listingFails: true` throws `simulation.LISTING_FAILED` from its model list, its default model and its login check, as a CLI that cannot list does, while the other harnesses list as usual. Example: `createEngine({}, {harnesses: [{id: 'engine'}, {id: 'broken', listingFails: true}]})`. Every scripted harness probes its login (`capabilities.login: 'probe'`), and one without `listingFails` answers logged in, as a harness with no login probe does.
-
-A scripted harness given `listingHeld: true` holds its model list on `engine.gate()`, as a model request does: once the test has called `engine.gate()`, the next listing of that harness waits (`started` settles when it does) until `release`, so a test can read what arrives before a slow CLI has listed. Example: `const listing = await engine.gate()`, read the menu without the held harness, then `await listing.release()`.
-
 ## Invariants
 
 - The kit does not depend on a test runner at run time; its own node tests use vitest.
