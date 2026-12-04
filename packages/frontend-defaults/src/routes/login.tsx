@@ -14,10 +14,13 @@ export const Route = createFileRoute('/login')({
 
 function LoginRoute(): JSX.Element {
   const login = Route.useRouteContext({select: (context) => context.login})
+  const notice = Route.useSearch({select: (search) => search.notice})
   const panelChrome = usePanelChrome()
   return (
     <Show when={login()}>
-      {(current) => <EngineLoginDialog trust={current().trust()} onClose={() => panelChrome.close()} />}
+      {(current) => (
+        <EngineLoginDialog trust={current().trust()} notice={notice()} onClose={() => panelChrome.close()} />
+      )}
     </Show>
   )
 }
