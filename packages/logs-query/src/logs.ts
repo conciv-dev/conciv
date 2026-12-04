@@ -52,13 +52,18 @@ type Window = {
   readonly text?: string | undefined
 }
 
-type Scan = {readonly scanned: number; readonly matched: number; readonly skipped: number; readonly error: unknown}
+type Scan = {
+  readonly scanned: number
+  readonly matched: number
+  readonly skipped: number
+  readonly code: string | undefined
+}
 
 type RowScan = {readonly scan: Scan; readonly events: readonly StoredLogEvent[]}
 
 type CountScan = {readonly scan: Scan; readonly counts: Map<string, KeyCount>}
 
-const NOTHING_SCANNED: Scan = {scanned: 0, matched: 0, skipped: 0, error: undefined}
+const NOTHING_SCANNED: Scan = {scanned: 0, matched: 0, skipped: 0, code: undefined}
 
 const ROWS_PAGE = 500
 
@@ -87,20 +92,21 @@ function countScan(scan: Scan, outcome: RowOutcome): Scan {
   const scanned = scan.scanned + 1
   if (outcome.kind === 'match') return {...scan, scanned, matched: scan.matched + 1}
   if (outcome.kind === 'miss') return {...scan, scanned}
-  return {...scan, scanned, skipped: scan.skipped + 1, error: scan.skipped === 0 ? outcome.error : scan.error}
+  return {...scan, scanned, skipped: scan.skipped + 1, code: scan.skipped === 0 ? outcome.code : scan.code}
 }
 
-function reportScan({scanned, matched, skipped, error}: Scan) {
+function reportScan({scanned, matched, skipped, code}: Scan) {
   const annotated = record({scanned, matched, skipped})
   if (skipped === 0) return annotated
   return annotated.pipe(
     Effect.andThen(Effect.logDebug('[logs] rows the where could not evaluate do not match')),
-    Effect.annotateLogs({skipped, error: String(error)}),
+    Effect.annotateLogs({skipped, error: code}),
   )
 }
 
 function annotatePushdown(compiled: CompiledWhere) {
   return record({
+    whereFields: [...compiled.fields].toSorted().join(','),
     complete: compiled.complete,
     pushed: uniq(compiled.pushed.map((condition) => condition.column)).join(','),
   })
@@ -253,7 +259,12 @@ function readAttributes(
 export const query = Effect.fn('core.logs.query')(function* (input: LogsQuery) {
   yield* record(
     omitBy(
-      {where: input.where, groupBy: input.groupBy?.join(','), bucket: input.bucket, limit: input.limit},
+      {
+        whereLength: input.where?.length,
+        groupBy: input.groupBy?.join(','),
+        bucket: input.bucket,
+        limit: input.limit,
+      },
       isUndefined,
     ),
   )
@@ -265,7 +276,7 @@ export const query = Effect.fn('core.logs.query')(function* (input: LogsQuery) {
 })
 
 export const attributes = Effect.fn('core.logs.attributes')(function* (input: LogsAttributes) {
-  yield* record(omitBy({where: input.where, key: input.key, limit: input.limit}, isUndefined))
+  yield* record(omitBy({whereLength: input.where?.length, key: input.key, limit: input.limit}, isUndefined))
   const compiled = yield* readWhere(input.where)
   yield* annotatePushdown(compiled)
   yield* checkKeys(input.key === undefined ? [] : [input.key])

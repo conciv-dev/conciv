@@ -9,7 +9,7 @@ describe('reading the stored logs', () => {
   const collector = startCollector()
   afterAll(() => collector.close())
 
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and each read is a named span carrying its pushdown and scan counts", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals", async ({
     createEngine,
   }) => {
     const engine = await createEngine(
@@ -136,13 +136,30 @@ describe('reading the stored logs', () => {
       ).map(async ([where, expected]) => expect(await messages(rpc, {where: `${ours} && ${where}`})).toEqual(expected)),
     )
 
-    const textStatus = `${ours} && status >= "500"`
-    const [wide] = (
-      await rpc.logs.query({where: `data.rpc.method == "logs.query" && data.logs.where == '${textStatus}'`})
-    ).events
-    expect(wide?.data).toMatchObject({
-      logs: {where: textStatus, limit: 200, complete: false, pushed: 'service', scanned: 10, matched: 0, skipped: 10},
+    const secret = 'sk-test-secret'
+    const textStatus = `${ours} && status >= "${secret}"`
+    expect(await messages(rpc, {where: textStatus})).toEqual([])
+    const wide = await rpc.logs.query({
+      where: `data.rpc.method == "logs.query" && data.logs.whereLength == ${textStatus.length}`,
     })
+    expect(wide.events).toMatchObject([
+      {
+        data: {
+          logs: {
+            whereLength: textStatus.length,
+            whereFields: 'service,status',
+            limit: 200,
+            complete: false,
+            pushed: 'service',
+            scanned: 10,
+            matched: 0,
+            skipped: 10,
+          },
+        },
+      },
+    ])
+    const readEvents = await rpc.logs.query({where: 'has(data.logs)', limit: 2000})
+    expect(readEvents.events.filter((event) => JSON.stringify(event).includes(secret))).toEqual([])
 
     const misspelt = `${ours} && statsu >= 500`
     await expect(rpc.logs.query({where: misspelt})).rejects.toMatchObject({
@@ -306,25 +323,40 @@ describe('reading the stored logs', () => {
     await engine.restart()
     const spans = collector.spans()
     expect(spans.find((span) => span.name === 'core.logs.cleanup')).toMatchObject({attributes: {deleted: 0}})
-    const unevaluable = findSpan(spans, 'core.logs.query', textStatus)
+    expect(
+      spans.filter((span) => Object.values(span.attributes).some((value) => String(value).includes(secret))),
+    ).toEqual([])
+    const unevaluable = findSpan(spans, {name: 'core.logs.query', attributes: {whereLength: textStatus.length}})
     expect(unevaluable).toMatchObject({
-      attributes: {where: textStatus, limit: 200, complete: false, pushed: 'service'},
+      attributes: {whereFields: 'service,status', limit: 200, complete: false, pushed: 'service'},
     })
     expect(spanUnder(spans, unevaluable, 'core.logs.checkScanCap')).toMatchObject({attributes: {count: 10}})
     expect(spanUnder(spans, unevaluable, 'core.logs.readRows')).toMatchObject({
       attributes: {scanned: 10, matched: 0, skipped: 10},
     })
-    const pushed = findSpan(spans, 'core.logs.query', clientRows)
-    expect(pushed).toMatchObject({attributes: {complete: true, pushed: 'service,source', groupBy: 'id', limit: 1}})
+    const pushed = findSpan(spans, {
+      name: 'core.logs.query',
+      attributes: {whereLength: clientRows.length, groupBy: 'id'},
+    })
+    expect(pushed).toMatchObject({
+      attributes: {whereFields: 'service,source', complete: true, pushed: 'service,source', limit: 1},
+    })
     expect(spanUnder(spans, pushed, 'core.logs.readGroups')).toMatchObject({attributes: {counted: 1, groups: 1}})
     expect(spanUnder(spans, pushed, 'core.logs.scan')).toBeUndefined()
-    const scanned = findSpan(spans, 'core.logs.query', scannedRows)
-    expect(scanned).toMatchObject({attributes: {complete: false, pushed: '', groupBy: 'id'}})
+    const scanned = findSpan(spans, {
+      name: 'core.logs.query',
+      attributes: {whereLength: scannedRows.length, groupBy: 'id'},
+    })
+    expect(scanned).toMatchObject({attributes: {whereFields: 'service,source', complete: false, pushed: ''}})
     expect(spanUnder(spans, scanned, 'core.logs.scan')).toMatchObject({attributes: {matched: 9}})
     expect(spanUnder(spans, scanned, 'core.logs.readGroups')).toMatchObject({attributes: {counted: 9, groups: 1}})
-    expect(findSpan(spans, 'core.logs.query', misspelt)).toMatchObject({failed: true})
     expect(
-      spanUnder(spans, findSpan(spans, 'core.logs.attributes', clientRows), 'core.logs.countAttributes'),
-    ).toMatchObject({attributes: {counted: 1}})
+      findSpan(spans, {name: 'core.logs.query', failed: true, attributes: {whereLength: misspelt.length}}),
+    ).toMatchObject({attributes: {whereLength: misspelt.length}})
+    const topIds = findSpan(spans, {
+      name: 'core.logs.attributes',
+      attributes: {whereLength: clientRows.length, key: 'id'},
+    })
+    expect(spanUnder(spans, topIds, 'core.logs.countAttributes')).toMatchObject({attributes: {counted: 1}})
   })
 })

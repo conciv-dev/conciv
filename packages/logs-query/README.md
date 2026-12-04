@@ -29,7 +29,9 @@ give the same answers; only the rows under it differ:
   `page`, folded by one `Sink.reduceWhile` that keeps the matches and counts the rows scanned and skipped, and stops after
   `limit + 1` matches; a scan for counts pages `scan` the same way and folds the same counts with the key counts. A where
   environment is made per read (about 0.003 ms). Its named spans
-  (`core.logs.*`) and the facts it sets under `logs` on the request's wide event are recorded here once.
+  (`core.logs.*`) and the facts it sets under `logs` on the request's wide event are recorded here once: the where's
+  shape (`whereLength`, the `whereFields` it reads, the `pushed` columns, `complete`) and a skipped row's error code,
+  never the where's text or its literals, so a search for a leaked token copies it nowhere.
 - `./memory-rows` (`src/memory-rows.ts`): `memoryLayer`, the `LogRows` layer over a `Ref` of rows, for the fake engine
   (which wraps its service so an insert also feeds its tail) and the tests; its counts run the same folds the flow runs
   on a scan.

@@ -170,14 +170,22 @@ export function compileWhere(environment: Environment, where: string | undefined
 export type RowOutcome =
   | {readonly kind: 'match'}
   | {readonly kind: 'miss'}
-  | {readonly kind: 'skipped'; readonly error: unknown}
+  | {readonly kind: 'skipped'; readonly code: string}
+
+const CodeSchema = z.object({code: z.string()})
+
+function readCode(error: unknown): string {
+  const found = CodeSchema.safeParse(error)
+  if (found.success) return found.data.code
+  return error instanceof Error ? error.name : typeof error
+}
 
 export function acceptsRow(compiled: CompiledWhere, record: Readonly<Record<string, unknown>>): RowOutcome {
   if (compiled.program === undefined) return {kind: 'match'}
   try {
     return {kind: compiled.program(record) === true ? 'match' : 'miss'}
   } catch (error) {
-    return {kind: 'skipped', error}
+    return {kind: 'skipped', code: readCode(error)}
   }
 }
 

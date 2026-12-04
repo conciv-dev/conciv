@@ -80,8 +80,15 @@ export function startCollector() {
   }
 }
 
-export function findSpan(spans: readonly Span[], name: string, where: string): Span | undefined {
-  return spans.find((span) => span.name === name && span.attributes['where'] === where)
+type SpanShape = Pick<Span, 'name' | 'attributes'> & {readonly failed?: boolean}
+
+export function findSpan(spans: readonly Span[], {name, attributes, failed = false}: SpanShape): Span | undefined {
+  return spans.find(
+    (span) =>
+      span.name === name &&
+      span.failed === failed &&
+      Object.entries(attributes).every(([key, value]) => span.attributes[key] === value),
+  )
 }
 
 function hasAncestor(spans: readonly Span[], span: Span | undefined, ancestor: Span): boolean {
