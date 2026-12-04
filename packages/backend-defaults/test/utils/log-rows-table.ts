@@ -26,6 +26,12 @@ const seeds: readonly Seed[] = [
     'value',
     {value},
   ]),
+  [
+    'info',
+    '2026-12-04T00:00:00.000Z',
+    'value',
+    {message: 'big', count: 9007199254740993n, ['k'.repeat(124)]: 1, constructor: 'reserved'},
+  ],
 ]
 
 const base = Date.parse('2027-01-01T00:00:00.000Z')
@@ -56,6 +62,7 @@ export const narrows: readonly LogRows.Narrow[] = [
 
 const groups: readonly GroupRequest[] = [
   ...[
+    ['id'],
     ['level'],
     ['service'],
     ['status'],
@@ -78,6 +85,7 @@ const groups: readonly GroupRequest[] = [
 ]
 
 const valueKeys = [
+  'id',
   'level',
   'service',
   'status',
