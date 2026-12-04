@@ -70,7 +70,14 @@ function tellShown(devtool: Devtool, shown: boolean) {
 
 const TRIGGER_WAIT = 1000
 
-function waitForTriggerRect(element: HTMLElement): Effect.Effect<DOMRect | undefined> {
+const TRIGGERS: Readonly<Record<Devtool, string>> = {
+  router: 'button[aria-label="Open TanStack Router Devtools"]',
+  query: 'button[aria-label="Open Tanstack query devtools"]',
+  unified: 'button[aria-label^="Open TanStack Devtools"]',
+}
+
+function waitForTriggerRect(id: Devtool, announced: HTMLElement): Effect.Effect<DOMRect | undefined> {
+  const element = id === 'unified' ? document.body : announced
   return Stream.callback<void>((queue) =>
     Effect.acquireRelease(
       Effect.sync(() => {
@@ -82,7 +89,7 @@ function waitForTriggerRect(element: HTMLElement): Effect.Effect<DOMRect | undef
       (observer) => Effect.sync(() => observer.disconnect()),
     ),
   ).pipe(
-    Stream.map(() => element.querySelector('button')),
+    Stream.map(() => element.querySelector<HTMLButtonElement>(TRIGGERS[id])),
     Stream.filter((trigger): trigger is HTMLButtonElement => trigger !== null),
     Stream.runHead,
     Effect.timeoutOption(TRIGGER_WAIT),
@@ -151,7 +158,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
               action.id,
               Effect.gen(function* () {
                 const element = (yield* SubscriptionRef.get(announced))[action.id]
-                const from = element === undefined ? undefined : yield* waitForTriggerRect(element)
+                const from = element === undefined ? undefined : yield* waitForTriggerRect(action.id, element)
                 yield* tellShown(action.id, false)
                 yield* fly(action.id, listedTabs(action.id), from)
                 yield* Queue.offer(inbox, {type: 'landed', id: action.id})
