@@ -60,7 +60,10 @@ function createPreferencesForm(scope: SettingsScope) {
     const key = PreferenceKeySchema.safeParse(field.name)
     if (!key.success) return
     save.mutateAsync({key: key.data, value: field.state.value}).then(
-      () => field.setErrorMap({onChange: undefined}),
+      () => {
+        field.setErrorMap({onChange: undefined})
+        field.setMeta((meta) => ({...meta, isTouched: false}))
+      },
       () => {
         field.setErrorMap({onChange: 'Could not save this setting. Change it again to retry.'})
         announce('Could not save the setting', true)

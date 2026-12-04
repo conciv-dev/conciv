@@ -28,6 +28,11 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: ({sessionId}: {sessionId: string}) => `no live chat for session ${sessionId}`,
     why: 'The chat for this session was closed before it was read.',
   },
+  CONCIV_INSPECTABLE: {
+    message: 'The agent can inspect conciv',
+    why: 'Settings › Advanced › "Let the agent inspect conciv" is on, so the page tools read conciv\'s own UI and requests.',
+    fix: 'Turn it off in Settings › Advanced when you are done.',
+  },
   INVALID_ID: {
     message: 'the widget id is not valid',
     why: 'An id is 1 to 64 letters, digits, - or _.',

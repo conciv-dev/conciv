@@ -10,6 +10,7 @@ import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
+import {PreferencesForm} from '../settings/preferences-form.js'
 import {Route as AdvancedRoute} from './panel._authed.$sessionId.settings.advanced'
 
 const RESETS: {label: string; hint: string; action: string; keys: PreferenceKey[]}[] = [
@@ -29,6 +30,20 @@ function AdvancedSettings(): JSX.Element {
   }))
   return (
     <div class="flex flex-col gap-3.5">
+      <PreferencesForm label="Agent">
+        {(form) => (
+          <Group title="Agent" description="What the agent may look at">
+            <form.AppField name="inspectable">
+              {(field) => (
+                <field.SwitchField
+                  label="Let the agent inspect conciv"
+                  hint="The agent can read conciv's own panel and requests, never act on them."
+                />
+              )}
+            </form.AppField>
+          </Group>
+        )}
+      </PreferencesForm>
       <Group title="Reset" description="Put one part back to its defaults">
         <For each={RESETS}>
           {(entry) => {

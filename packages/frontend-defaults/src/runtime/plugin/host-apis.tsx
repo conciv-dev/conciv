@@ -58,6 +58,7 @@ import {
   useHostTheme,
   useLiveSessions,
   useLocalPersistence,
+  usePreferences,
   useRpc,
 } from '../../app/context'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -154,6 +155,7 @@ export function createHostApis() {
   const attention = useAttention()
   const announce = useAnnounce()
   const theme = useHostTheme()
+  const preferences = usePreferences()
   const systemDark = createMediaQuery('(prefers-color-scheme: dark)')
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
   const attached = createMemo(() => selectAttached(attachState()))
@@ -352,6 +354,7 @@ export function createHostApis() {
       channel: import.meta.env.DEV ? 'dev' : 'prod',
       platform: 'web',
       packaged: false,
+      inspectable: () => preferences.stored().inspectable,
     }),
     appearance: () => ({
       font: () => 'var(--chat-mono)',
