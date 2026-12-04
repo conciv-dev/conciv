@@ -19,7 +19,9 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
             Effect.gen(function* () {
               const levels = yield* LogLevel.Service
               const store = yield* LogStore.Service
-              return levels.changes.pipe(Stream.map((current) => ({...current, dropped: store.dropped()})))
+              return levels.changes.pipe(
+                Stream.mapEffect((current) => store.dropped.pipe(Effect.map((dropped) => ({...current, dropped})))),
+              )
             }),
           ),
         )
@@ -31,7 +33,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
         const levels = yield* LogLevel.Service
         const store = yield* LogStore.Service
         yield* levels.set(input.level, input.scope)
-        return {...(yield* levels.get), dropped: store.dropped()}
+        return {...(yield* levels.get), dropped: yield* store.dropped}
       }),
     ),
     write: os.logs.write.handler(

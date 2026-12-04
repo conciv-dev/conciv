@@ -1,4 +1,4 @@
-import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
+import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
@@ -28,7 +28,7 @@ export interface Interface {
   readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogEvent>
   readonly cleanup: Effect.Effect<LogsCleanupOutput>
-  readonly dropped: () => number
+  readonly dropped: Effect.Effect<number>
 }
 
 export const Service = Context.Service<Interface>('@conciv/LogStore')
@@ -138,7 +138,7 @@ export function layer(retention: Retention, environment: string) {
     Effect.gen(function* () {
       const ready = yield* Deferred.make<ConcivDb>()
       const inserted = yield* PubSub.unbounded<StoredLogEvent>()
-      const counts = {dropped: 0}
+      const dropped = yield* Ref.make(0)
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)
 
@@ -148,10 +148,7 @@ export function layer(retention: Retention, environment: string) {
             Effect.retry({schedule: Schedule.exponential('500 millis'), times: 2, while: (error) => isBusy(error)}),
             Effect.result,
           )
-          if (Result.isFailure(written)) {
-            counts.dropped += rows.length
-            return
-          }
+          if (Result.isFailure(written)) return yield* Ref.update(dropped, (count) => count + rows.length)
           yield* PubSub.publishAll(inserted, rows)
         })
 
@@ -163,9 +160,7 @@ export function layer(retention: Retention, environment: string) {
         })
 
       const batches = createDrainPipeline<DrainContext>({
-        onDropped: (events) => {
-          counts.dropped += events.length
-        },
+        onDropped: (events) => Effect.runSync(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
       yield* Effect.addFinalizer(() =>
@@ -185,7 +180,8 @@ export function layer(retention: Retention, environment: string) {
       const flushed = rows.pipe(Effect.tap(flush))
 
       const cleanup = Effect.gen(function* () {
-        const cutoff = new Date(Date.now() - retention.totalMs).toISOString()
+        const now = yield* Clock.currentTimeMillis
+        const cutoff = new Date(now - retention.totalMs).toISOString()
         const deleted = yield* Logs.deleteBefore(cutoff).pipe(Effect.provideServiceEffect(LogRows.Service, rows))
         yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
           Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted}),
@@ -219,7 +215,7 @@ export function layer(retention: Retention, environment: string) {
           ),
         tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),
         cleanup,
-        dropped: () => counts.dropped,
+        dropped: Ref.get(dropped),
       })
     }),
   )
