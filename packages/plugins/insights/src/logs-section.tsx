@@ -1,4 +1,4 @@
-import {createMemo, For, onCleanup, Show, Suspense, untrack, type JSX} from 'solid-js'
+import {createMemo, onCleanup, Show, Suspense, untrack, type JSX} from 'solid-js'
 import {isEqual, isPlainObject} from 'es-toolkit'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
@@ -8,7 +8,7 @@ import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
-import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
+import {Fields, FILTERS, Loaded, NoRows, SECTION, type Field, type SectionProps} from './loaded.js'
 import {Table, type Column} from './table.js'
 import {
   DEFAULT_FILTERS,
@@ -52,8 +52,8 @@ function isEngineCall(row: LogRow): boolean {
   return row.data !== null && Object.hasOwn(row.data, 'rpc')
 }
 
-function rowFields(row: LogRow): readonly {label: string; value: string}[] {
-  const fields: readonly {label: string; value: string | number | null}[] = [
+function rowFields(row: LogRow): readonly Field[] {
+  return [
     {label: 'Time', value: row.timestamp},
     {label: 'Message', value: row.message},
     {label: 'Level', value: row.level},
@@ -68,9 +68,6 @@ function rowFields(row: LogRow): readonly {label: string; value: string}[] {
     {label: 'Duration', value: formatDuration(row.durationMs)},
     {label: 'Error', value: row.error},
   ]
-  return fields.flatMap((field) =>
-    field.value === null || field.value === '' ? [] : [{label: field.label, value: String(field.value)}],
-  )
 }
 
 type LogEntry = {readonly row: LogRow; readonly count: number}
@@ -158,16 +155,7 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
   const messageObject = createMemo(() => readMessageObject(props.row))
   return (
     <div class="flex flex-col gap-2 min-w-0">
-      <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
-        <For each={rowFields(props.row)}>
-          {(field) => (
-            <>
-              <dt class="text-chat-text-3">{field.label}</dt>
-              <dd class="text-chat-text-2 font-chat-mono m-0 min-w-0 break-anywhere">{field.value}</dd>
-            </>
-          )}
-        </For>
-      </dl>
+      <Fields fields={rowFields(props.row)} />
       <Show when={messageObject()}>{(value) => <props.ui.Json value={value()} />}</Show>
       <Show when={props.row.data}>{(data) => <props.ui.Json value={data()} />}</Show>
     </div>

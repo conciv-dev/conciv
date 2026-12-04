@@ -10,7 +10,7 @@ import {
 } from '@tanstack/solid-db'
 import {queryCollectionOptions} from '@tanstack/query-db-collection'
 import {onCleanup} from 'solid-js'
-import type {PluginClient, QueryClient, RpcEventPayload} from '@conciv/client'
+import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
 import {
@@ -305,7 +305,7 @@ function isSyncing(collection: Pick<Collection, 'status'>): boolean {
   return collection.status === 'ready'
 }
 
-export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient): InsightsData {
+export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient, utils: QueryUtils): InsightsData {
   const known = new Map<string, LiveView>()
   const results = resultsCollection(rpc, known)
   const sessions = sessionsCollection(rpc, queryClient)
@@ -343,9 +343,15 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
     return sessions.has(change.delete) ? sessions.utils.writeDelete(change.delete) : Promise.resolve()
   }
 
+  const changeRun = (run: Run): Promise<unknown> =>
+    Promise.all([
+      ...writeRun(run),
+      queryClient.invalidateQueries({queryKey: utils.runs.list.key({input: {sessionId: run.sessionId}})}),
+    ])
+
   const stopRows = rpc.events.on('rowChanged', (event) =>
     event.data.table === 'runs'
-      ? Promise.all(writeRun(event.data.upsert)).then(() => undefined)
+      ? changeRun(event.data.upsert).then(() => undefined)
       : writeSession(event.data).then(() => undefined),
   )
 

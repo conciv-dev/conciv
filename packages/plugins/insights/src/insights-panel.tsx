@@ -19,6 +19,7 @@ export function InsightsPanel(props: PanelProps): JSX.Element {
   const data = createInsightsData(
     untrack(() => props.rpc),
     useQueryClient(),
+    untrack(() => props.utils()),
   )
   return (
     <div class="px-3 pb-3 flex flex-1 flex-col min-h-0">
@@ -45,7 +46,7 @@ export function InsightsPanel(props: PanelProps): JSX.Element {
           {
             value: 'Sessions',
             label: 'Sessions',
-            content: () => <SessionsSection ui={props.ui} utils={props.utils} data={data} />,
+            content: () => <SessionsSection ui={props.ui} utils={props.utils} data={data} view={props.view} />,
           },
         ]}
       />

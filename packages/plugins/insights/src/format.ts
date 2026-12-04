@@ -72,6 +72,12 @@ export function parseMessageJson(text: string): unknown {
   }
 }
 
+const MOMENT = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'})
+
+export function formatMoment(ms: number | null): string {
+  return ms === null ? '' : MOMENT.format(ms)
+}
+
 const CLOCK = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'})
 const DAY_CLOCK = new Intl.DateTimeFormat(undefined, {
   weekday: 'short',

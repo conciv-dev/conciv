@@ -80,6 +80,23 @@ export function NoRows(props: NoRowsProps): JSX.Element {
   )
 }
 
+export type Field = {readonly label: string; readonly value: string | number | null}
+
+export function Fields(props: {fields: readonly Field[]}): JSX.Element {
+  return (
+    <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
+      <For each={props.fields.filter((field) => field.value !== null && field.value !== '')}>
+        {(field) => (
+          <>
+            <dt class="text-chat-text-3">{field.label}</dt>
+            <dd class="text-chat-text-2 font-chat-mono m-0 min-w-0 break-anywhere">{String(field.value)}</dd>
+          </>
+        )}
+      </For>
+    </dl>
+  )
+}
+
 export function Parts(props: {values: readonly string[]}): JSX.Element {
   return (
     <span class="flex flex-wrap gap-x-1.5 min-w-0">
