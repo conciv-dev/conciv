@@ -1,5 +1,5 @@
 import {Context, type Effect} from 'effect'
-import type {LogsQuery} from '@conciv/protocol'
+import type {LogsQuery, RowField} from '@conciv/protocol'
 import type {PushedCondition} from './where.js'
 import type {GroupCount, GroupRequest, StoredLogEvent, ValueCount} from './rows.js'
 
@@ -10,7 +10,7 @@ export type Narrow = {
   readonly pushed: readonly PushedCondition[]
 }
 
-export type RowOrder = NonNullable<LogsQuery['order']>
+export type RowOrder = {readonly by: RowField; readonly dir: NonNullable<LogsQuery['order']>['dir']}
 
 export type Cursor = {readonly value: string | number | null; readonly id: string}
 

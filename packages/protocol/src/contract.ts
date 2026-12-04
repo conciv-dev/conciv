@@ -50,6 +50,7 @@ export {
   LogField,
   LogLevels,
   LogLevelScope,
+  LogOrder,
   LogsAttributesInput,
   LogsAttributesOutput,
   LogsCleanupOutput,
@@ -58,6 +59,7 @@ export {
   LogsQueryOutput,
   LogWhere,
   ROW_ORDER,
+  isRowField,
 } from './schema/logs.js'
 export type {
   ClientLogEvent,
@@ -66,6 +68,7 @@ export type {
   LogsQuery,
   LogsTailInput,
   LogsWriteInput,
+  RowField,
   SetLogLevelInput,
 } from './schema/logs.js'
 export {RunsListInput, RunsListOutput} from './schema/runs.js'

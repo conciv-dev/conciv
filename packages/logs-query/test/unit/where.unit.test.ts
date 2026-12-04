@@ -43,7 +43,7 @@ describe('the logs where', () => {
       const found = compiled(where)
       expect(found.pushed).toEqual(pushed)
       expect(found.complete).toBe(complete)
-      const accepted = rows.filter((stored) => acceptsRow(found, toRecord(stored, true)))
+      const accepted = rows.filter((stored) => acceptsRow(found, toRecord(stored, true)).kind === 'match')
       for (const condition of found.pushed)
         expect(rows.filter((stored) => pushedHolds(condition, stored))).toEqual(expect.arrayContaining(accepted))
     },

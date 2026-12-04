@@ -1,7 +1,7 @@
-import {Effect} from 'effect'
+import {Effect, Option, Stream} from 'effect'
 import {ROW_ORDER, type ClientLogEvent} from '@conciv/protocol'
 import {clientEventRow} from '@internal/logs-query/client-event'
-import type {GroupRequest} from '@internal/logs-query/rows'
+import {sortValue, type GroupRequest} from '@internal/logs-query/rows'
 import type * as LogRows from '@internal/logs-query/log-rows'
 
 type Seed = readonly [ClientLogEvent['level'], string, string, Record<string, unknown>]
@@ -82,34 +82,35 @@ const valueKeys = [
 ]
 
 function readAllPages(source: LogRows.Interface, narrow: LogRows.Narrow, order: LogRows.RowOrder) {
-  const next = (after: LogRows.Cursor | undefined): Effect.Effect<string[]> =>
+  const pages = Stream.paginate(undefined, (after: LogRows.Cursor | undefined) =>
     source.page(narrow, {order, after, size: 3}).pipe(
-      Effect.flatMap((found) => {
-        const ids = found.map((row) => row.id)
-        const last: Readonly<Record<string, unknown>> | undefined = found.at(-1)
-        if (found.length < 3 || last === undefined) return Effect.succeed(ids)
-        const value = last[order.by]
-        const cursor = {
-          value: typeof value === 'string' || typeof value === 'number' ? value : null,
-          id: String(last['id']),
-        }
-        return next(cursor).pipe(Effect.map((later) => [...ids, ...later]))
+      Effect.map((found) => {
+        const last = found.at(-1)
+        const next =
+          found.length < 3 || last === undefined
+            ? Option.none()
+            : Option.some({value: sortValue(last, order.by), id: last.id})
+        return [found.map((row) => row.id), next] as const
       }),
-    )
-  return next(undefined)
+    ),
+  )
+  return Stream.runCollect(pages)
 }
 
 function readAllScanned(source: LogRows.Interface, narrow: LogRows.Narrow) {
   const fields = new Set(['id', 'level', 'status', 'data'])
-  const next = (after: string): Effect.Effect<readonly Readonly<Record<string, unknown>>[]> =>
+  const scanned = Stream.paginate('', (after: string) =>
     source.scan(narrow, {after, size: 5, fields}).pipe(
-      Effect.flatMap((found) => {
+      Effect.map((found) => {
         const last = found.at(-1)
-        if (found.length < 5 || last === undefined) return Effect.succeed(found)
-        return next(String(last['id'])).pipe(Effect.map((later) => [...found, ...later]))
+        return [
+          found,
+          found.length < 5 || last === undefined ? Option.none() : Option.some(String(last['id'])),
+        ] as const
       }),
-    )
-  return next('')
+    ),
+  )
+  return Stream.runCollect(scanned)
 }
 
 export function answers(source: LogRows.Interface) {

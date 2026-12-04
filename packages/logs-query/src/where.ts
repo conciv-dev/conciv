@@ -161,17 +161,17 @@ export function compileWhere(environment: Environment, where: string | undefined
   })
 }
 
-export function acceptsRow(
-  compiled: CompiledWhere,
-  record: Readonly<Record<string, unknown>>,
-  failed?: (error: unknown) => void,
-): boolean {
-  if (compiled.program === undefined) return true
+export type RowOutcome =
+  | {readonly kind: 'match'}
+  | {readonly kind: 'miss'}
+  | {readonly kind: 'skipped'; readonly error: unknown}
+
+export function acceptsRow(compiled: CompiledWhere, record: Readonly<Record<string, unknown>>): RowOutcome {
+  if (compiled.program === undefined) return {kind: 'match'}
   try {
-    return compiled.program(record) === true
+    return {kind: compiled.program(record) === true ? 'match' : 'miss'}
   } catch (error) {
-    failed?.(error)
-    return false
+    return {kind: 'skipped', error}
   }
 }
 

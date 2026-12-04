@@ -1,18 +1,27 @@
-import {Effect, Option, Result, Stream} from 'effect'
+import {Effect, Option, Result, Sink, Stream} from 'effect'
+import type {EvlogError} from 'evlog'
 import {EvlogLogger} from 'evlog/effect'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
-import {z} from 'zod'
-import type {
-  ClientLogEvent,
-  LogEvent,
-  LogsAttributes,
-  LogsAttributesOutput,
-  LogsQuery,
-  LogsQueryOutput,
-  LogsTailInput,
+import {
+  isRowField,
+  type ClientLogEvent,
+  type LogEvent,
+  type LogsAttributes,
+  type LogsAttributesOutput,
+  type LogsQuery,
+  type LogsQueryOutput,
+  type LogsTailInput,
+  type RowField,
 } from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
-import {acceptsRow, compileWhere, logsWhereError, makeWhereEnvironment, type CompiledWhere} from './where.js'
+import {
+  acceptsRow,
+  compileWhere,
+  logsWhereError,
+  makeWhereEnvironment,
+  type CompiledWhere,
+  type RowOutcome,
+} from './where.js'
 import {
   attributeFields,
   attributeKeys,
@@ -23,6 +32,7 @@ import {
   rankCounts,
   refuseKeys,
   SCAN_CAP,
+  sortValue,
   toGroupCounts,
   toLogEvent,
   toRecord,
@@ -42,15 +52,17 @@ type Window = {
   readonly text?: string | undefined
 }
 
-type Skipped = {count: number; first: unknown}
+type Scan = {readonly scanned: number; readonly matched: number; readonly skipped: number; readonly error: unknown}
 
-type Tally = {readonly scanned: number; readonly matched: number; readonly counts: Map<string, KeyCount>}
+type RowScan = {readonly scan: Scan; readonly events: readonly StoredLogEvent[]}
+
+type CountScan = {readonly scan: Scan; readonly counts: Map<string, KeyCount>}
+
+const NOTHING_SCANNED: Scan = {scanned: 0, matched: 0, skipped: 0, error: undefined}
 
 const ROWS_PAGE = 500
 
 const SCAN_PAGE = 10_000
-
-const SortValueSchema = z.union([z.string(), z.number(), z.null()]).catch(null)
 
 function record(facts: Readonly<Record<string, unknown>>) {
   return Effect.annotateCurrentSpan(facts).pipe(
@@ -71,20 +83,19 @@ function checkKeys(keys: readonly string[]) {
   return refused === undefined ? Effect.void : Effect.fail(engineErrors.BAD_REQUEST({message: refused}))
 }
 
-function accepting(compiled: CompiledWhere, skipped: Skipped) {
-  return (row: Readonly<Record<string, unknown>>) =>
-    acceptsRow(compiled, row, (error) => {
-      skipped.first = skipped.count === 0 ? error : skipped.first
-      skipped.count += 1
-    })
+function countScan(scan: Scan, outcome: RowOutcome): Scan {
+  const scanned = scan.scanned + 1
+  if (outcome.kind === 'match') return {...scan, scanned, matched: scan.matched + 1}
+  if (outcome.kind === 'miss') return {...scan, scanned}
+  return {...scan, scanned, skipped: scan.skipped + 1, error: scan.skipped === 0 ? outcome.error : scan.error}
 }
 
-function reportScan(scanned: number, matched: number, skipped: Skipped) {
-  const annotated = record({scanned, matched, skipped: skipped.count})
-  if (skipped.count === 0) return annotated
+function reportScan({scanned, matched, skipped, error}: Scan) {
+  const annotated = record({scanned, matched, skipped})
+  if (skipped === 0) return annotated
   return annotated.pipe(
     Effect.andThen(Effect.logDebug('[logs] rows the where could not evaluate do not match')),
-    Effect.annotateLogs({skipped: skipped.count, error: String(skipped.first)}),
+    Effect.annotateLogs({skipped, error: String(error)}),
   )
 }
 
@@ -106,26 +117,30 @@ const checkScanCap = Effect.fn('core.logs.checkScanCap')(function* (narrow: LogR
   if (count > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
 })
 
-function readCursor(rows: LogRows.Interface, id: string | undefined, by: string) {
+function readOrder(order: LogsQuery['order']): LogRows.RowOrder {
+  if (order === undefined || !isRowField(order.by)) return {by: 'timestamp', dir: order?.dir ?? 'desc'}
+  return {by: order.by, dir: order.dir}
+}
+
+function readCursor(rows: LogRows.Interface, id: string | undefined, by: RowField) {
   if (id === undefined) return Effect.succeed(undefined)
   return rows.find(id).pipe(
-    Effect.flatMap((row) => {
-      const stored: Readonly<Record<string, unknown>> | undefined = row
-      return stored === undefined
+    Effect.flatMap((row) =>
+      row === undefined
         ? Effect.fail(
             engineErrors.BAD_REQUEST({
               message: 'the logs cursor names no stored row; query again from the first page',
             }),
           )
-        : Effect.succeed<LogRows.Cursor>({value: SortValueSchema.parse(stored[by]), id})
-    }),
+        : Effect.succeed<LogRows.Cursor>({value: sortValue(row, by), id}),
+    ),
   )
 }
 
-function nextCursor(found: readonly StoredLogEvent[], page: LogRows.RowPage): LogRows.Cursor | undefined {
-  const last: Readonly<Record<string, unknown>> | undefined = found.at(-1)
-  if (found.length < page.size || last === undefined) return undefined
-  return {value: SortValueSchema.parse(last[page.order.by]), id: String(last['id'])}
+function nextCursor(found: readonly StoredLogEvent[], page: LogRows.RowPage): Option.Option<LogRows.Cursor> {
+  const last = found.at(-1)
+  if (found.length < page.size || last === undefined) return Option.none()
+  return Option.some({value: sortValue(last, page.order.by), id: last.id})
 }
 
 function rowPage(events: readonly StoredLogEvent[], limit: number): LogsQueryResult {
@@ -137,24 +152,29 @@ function rowPage(events: readonly StoredLogEvent[], limit: number): LogsQueryRes
 const readRows = Effect.fn('core.logs.readRows')(function* (input: LogsQuery, compiled: CompiledWhere) {
   const rows = yield* LogRows.Service
   const narrow = readNarrow(input, compiled)
-  const order: LogRows.RowOrder = {by: input.order?.by ?? 'timestamp', dir: input.order?.dir ?? 'desc'}
+  const order = readOrder(input.order)
   const size = compiled.complete ? input.limit + 1 : Math.max(input.limit + 1, ROWS_PAGE)
   if (!compiled.complete) yield* checkScanCap(narrow)
-  const skipped: Skipped = {count: 0, first: undefined}
-  const accepts = accepting(compiled, skipped)
   const readData = compiled.fields.has('data')
-  const events: StoredLogEvent[] = []
-  let scanned = 0
-  let after = yield* readCursor(rows, input.cursor, order.by)
-  do {
+  const first = yield* readCursor(rows, input.cursor, order.by)
+  const paged = Stream.paginate(first, (after: LogRows.Cursor | undefined) => {
     const page = {order, after, size}
-    const found = yield* rows.page(narrow, page)
-    scanned += found.length
-    events.push(...found.filter((row) => accepts(toRecord(row, readData))))
-    after = events.length > input.limit ? undefined : nextCursor(found, page)
-  } while (after !== undefined)
-  yield* reportScan(scanned, events.length, skipped)
-  return rowPage(events, input.limit)
+    return rows.page(narrow, page).pipe(Effect.map((found) => [found, nextCursor(found, page)] as const))
+  })
+  const found = yield* Stream.run(
+    paged,
+    Sink.reduceWhile(
+      (): RowScan => ({scan: NOTHING_SCANNED, events: []}),
+      (state) => state.events.length <= input.limit,
+      (state, row: StoredLogEvent): RowScan => {
+        const outcome = acceptsRow(compiled, toRecord(row, readData))
+        const scan = countScan(state.scan, outcome)
+        return {scan, events: outcome.kind === 'match' ? [...state.events, row] : state.events}
+      },
+    ),
+  )
+  yield* reportScan(found.scan)
+  return rowPage(found.events, input.limit)
 })
 
 const scanCounts = Effect.fn('core.logs.scan')(function* (
@@ -167,8 +187,6 @@ const scanCounts = Effect.fn('core.logs.scan')(function* (
   yield* checkScanCap(narrow)
   const fields = new Set([...compiled.fields, ...wanted, 'id'])
   const readData = fields.has('data')
-  const skipped: Skipped = {count: 0, first: undefined}
-  const accepts = accepting(compiled, skipped)
   const scanned = Stream.paginate('', (after: string) =>
     rows.scan(narrow, {after, size: SCAN_PAGE, fields}).pipe(
       Effect.map((found) => {
@@ -182,14 +200,15 @@ const scanCounts = Effect.fn('core.logs.scan')(function* (
   )
   const counted = yield* Stream.runFold(
     scanned,
-    (): Tally => ({scanned: 0, matched: 0, counts: new Map()}),
-    (tally, row) => {
+    (): CountScan => ({scan: NOTHING_SCANNED, counts: new Map()}),
+    (state, row) => {
       const read = toRecord(row, readData)
-      if (!accepts(read)) return {...tally, scanned: tally.scanned + 1}
-      return {scanned: tally.scanned + 1, matched: tally.matched + 1, counts: countKeys(tally.counts, readKeys(read))}
+      const outcome = acceptsRow(compiled, read)
+      const scan = countScan(state.scan, outcome)
+      return {scan, counts: outcome.kind === 'match' ? countKeys(state.counts, readKeys(read)) : state.counts}
     },
   )
-  yield* reportScan(counted.scanned, counted.matched, skipped)
+  yield* reportScan(counted.scan)
   return [...counted.counts.values()]
 })
 
@@ -215,7 +234,10 @@ const countAttributes = Effect.fn('core.logs.countAttributes')(function* (
   return counts
 })
 
-function readAttributes(input: LogsAttributes, compiled: CompiledWhere) {
+function readAttributes(
+  input: LogsAttributes,
+  compiled: CompiledWhere,
+): Effect.Effect<LogsAttributesOutput, EvlogError, LogRows.Interface> {
   return Effect.gen(function* () {
     const narrow = readNarrow(input, compiled)
     const counts = compiled.complete
@@ -247,8 +269,7 @@ export const attributes = Effect.fn('core.logs.attributes')(function* (input: Lo
   const compiled = yield* readWhere(input.where)
   yield* annotatePushdown(compiled)
   yield* checkKeys(input.key === undefined ? [] : [input.key])
-  const found: LogsAttributesOutput = yield* readAttributes(input, compiled)
-  return found
+  return yield* readAttributes(input, compiled)
 })
 
 export const write = Effect.fn('core.logs.write')(function* (
@@ -267,8 +288,6 @@ export function deleteBefore(cutoff: string) {
 }
 
 export function tailMatches(row: Pick<LogEvent, 'level' | 'source'>, input: LogsTailInput): boolean {
-  return (
-    (input.source === undefined || row.source === input.source) &&
-    (input.level === undefined || input.level.some((level) => level === row.level))
-  )
+  const levels: readonly string[] | undefined = input.level
+  return (input.source === undefined || row.source === input.source) && (levels?.includes(row.level) ?? true)
 }

@@ -1,4 +1,4 @@
-import {LogData, LogField, type LogEvent, type LogGroup, type LogsQuery} from '@conciv/protocol'
+import {LogField, type LogEvent, type LogGroup, type LogsQuery, type RowField} from '@conciv/protocol'
 import {LOG_FIELDS} from './where.js'
 
 export type StoredLogEvent = Omit<LogEvent, 'data'> & {readonly data: string | null}
@@ -25,18 +25,24 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function parseData(text: unknown): Readonly<Record<string, unknown>> {
+type JsonObject = NonNullable<LogEvent['data']>
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return isRecord(value)
+}
+
+export function parseData(text: unknown): JsonObject {
   if (typeof text !== 'string') return {}
   try {
     const parsed: unknown = JSON.parse(text)
-    return isRecord(parsed) ? parsed : {}
+    return isJsonObject(parsed) ? parsed : {}
   } catch {
     return {}
   }
 }
 
 export function toLogEvent(row: StoredLogEvent): LogEvent {
-  return {...row, data: row.data === null ? null : LogData.catch({}).parse(parseData(row.data))}
+  return {...row, data: row.data === null ? null : parseData(row.data)}
 }
 
 function celValue(field: string, value: unknown): unknown {
@@ -143,6 +149,10 @@ export function compareValues(left: KeyValue, right: KeyValue): number {
 
 function compareKeys(left: readonly KeyValue[], right: readonly KeyValue[]): number {
   return left.reduce<number>((found, value, index) => found || compareValues(value, right[index] ?? null), 0)
+}
+
+export function sortValue(row: StoredLogEvent, by: RowField): string | number | null {
+  return row[by]
 }
 
 export function compareRows(

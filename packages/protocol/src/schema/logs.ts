@@ -69,9 +69,14 @@ const LogTime = z.iso.datetime({offset: true}).transform((time) => new Date(time
 export const LogBucket = z.enum(['1m', '5m', '1h', '1d'])
 export type LogBucket = z.infer<typeof LogBucket>
 
-export const ROW_ORDER: readonly string[] = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message']
+export const ROW_ORDER = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message'] as const
+export type RowField = (typeof ROW_ORDER)[number]
 
-const LogOrder = z.object({by: LogField, dir: z.enum(['asc', 'desc'])})
+export function isRowField(field: string): field is RowField {
+  return ROW_ORDER.some((row) => row === field)
+}
+
+export const LogOrder = z.object({by: LogField, dir: z.enum(['asc', 'desc'])})
 
 type Ordered = {
   readonly order?: z.infer<typeof LogOrder> | undefined
@@ -81,7 +86,7 @@ type Ordered = {
 
 function orderFits({order, groupBy = [], bucket}: Ordered): boolean {
   if (order === undefined) return true
-  if (groupBy.length === 0 && bucket === undefined) return ROW_ORDER.includes(order.by)
+  if (groupBy.length === 0 && bucket === undefined) return isRowField(order.by)
   return order.by === 'count' || order.by === 'bucket' || groupBy.includes(order.by)
 }
 
