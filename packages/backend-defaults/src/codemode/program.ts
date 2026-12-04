@@ -1,7 +1,10 @@
 import {Match} from 'effect'
 import {z} from 'zod'
 import {cappedValue} from '@conciv/protocol'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import {
+  codeModeActivity,
+  CodeModeProgramSchema,
   codeModeCallEvent,
   codeModeErrorEvent,
   codeModeResultEvent,
@@ -125,4 +128,23 @@ export function readProgramEvent(name: string, value: unknown, at: number): Prog
 
 export function isProgramEventName(name: string): boolean {
   return name.startsWith('code_mode:') || name.startsWith('conciv.code-mode-')
+}
+
+function lostProgram(part: ChatPart, live: ReadonlySet<string>, at: number): ChatPart {
+  if (part.type !== 'activity' || part.activityType !== codeModeActivity.activityType) return part
+  const program = CodeModeProgramSchema.safeParse(part.content)
+  if (!program.success || program.data.status !== 'running' || live.has(program.data.job)) return part
+  return {...part, content: transitionCalls(program.data, {type: 'ended', status: 'cancelled', at})}
+}
+
+export function withLostPrograms(
+  messages: readonly ChatMessage[],
+  live: ReadonlySet<string>,
+  at: number,
+): ChatMessage[] {
+  return messages.map((message) =>
+    message.role === 'activity'
+      ? {...message, parts: message.parts.map((part) => lostProgram(part, live, at))}
+      : message,
+  )
 }

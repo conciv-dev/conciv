@@ -130,6 +130,9 @@ export function makeCodeModePrograms(save: CodeModePrograms['save']) {
   )
 }
 
+export const liveProgramJobs = (programs: CodeModePrograms) =>
+  Ref.get(programs.live).pipe(Effect.map((live): ReadonlySet<string> => new Set(Object.keys(live))))
+
 const emitted = (emit: ProgramEmit) => (program: CodeModeProgram) => Effect.sync(() => emit(program))
 
 const followProgram = Effect.fnUntraced(function* (programs: CodeModePrograms, id: string, emit: ProgramEmit | null) {
