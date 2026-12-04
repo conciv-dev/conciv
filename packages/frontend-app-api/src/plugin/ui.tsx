@@ -512,6 +512,7 @@ export const ui = OpaqueUi.createInstance('v1', {
         title={props.title}
         placement={props.placement}
         snapPoints={props.snapPoints}
+        modal={props.contained !== true}
         contained={props.contained}
       >
         {props.children}

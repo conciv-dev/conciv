@@ -1,63 +1,57 @@
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {For} from 'solid-js'
+import {For, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {Button} from './button.js'
-import {Drawer} from './drawer.js'
+import {Drawer, useDrawer} from './drawer.js'
+import {TextField} from './text-field.js'
 
 const meta: Meta = {title: 'ui-kit-system/Drawer'}
 export default meta
 type Story = StoryObj
 
 const ROW = 'flex flex-wrap items-center gap-1.5'
-const LOG_LINES = Array.from(
-  {length: 40},
-  (_, index) => `12:04:${String(index).padStart(2, '0')} request ${index + 1} answered in ${20 + index} ms`,
-)
+const ITEM =
+  'shrink-0 flex items-center justify-center h-12 rounded-chat-surface-md border border-chat-line bg-chat-fill'
 const PLACEMENTS = ['bottom', 'top', 'start', 'end'] as const
+const USERS = [
+  {id: '1', name: 'Alice Johnson', email: 'alice@example.com'},
+  {id: '2', name: 'Bob Smith', email: 'bob@example.com'},
+  {id: '3', name: 'Carol Davis', email: 'carol@example.com'},
+]
 
-function LogDetails() {
-  const [state, setState] = createStore({open: false})
+function Sheet(props: {title: string; draggable?: boolean; children?: JSX.Element}) {
   return (
-    <Drawer.Root open={state.open} onOpenChange={(details) => setState('open', details.open)}>
-      <Drawer.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open log details</Button>} />
-      <Drawer.Portal>
-        <Drawer.Backdrop />
-        <Drawer.Positioner>
-          <Drawer.Content>
-            <Drawer.Grabber>
-              <Drawer.GrabberIndicator />
-            </Drawer.Grabber>
-            <Drawer.Header>
-              <Drawer.Title>Log details</Drawer.Title>
-              <Drawer.CloseTrigger />
-            </Drawer.Header>
-            <Drawer.Body>
-              <Drawer.Description>The request took 42 ms and returned 200.</Drawer.Description>
-            </Drawer.Body>
-          </Drawer.Content>
-        </Drawer.Positioner>
-      </Drawer.Portal>
-    </Drawer.Root>
+    <Drawer.Portal>
+      <Drawer.Backdrop />
+      <Drawer.Positioner>
+        <Drawer.Content draggable={props.draggable}>
+          <Drawer.Grabber>
+            <Drawer.GrabberIndicator />
+          </Drawer.Grabber>
+          <Drawer.Header>
+            <Drawer.Title>{props.title}</Drawer.Title>
+            <Drawer.CloseTrigger />
+          </Drawer.Header>
+          <Drawer.Body>{props.children}</Drawer.Body>
+        </Drawer.Content>
+      </Drawer.Positioner>
+    </Drawer.Portal>
   )
 }
 
-function SnapPointsExample() {
-  const [state, setState] = createStore({open: false})
+function Opener(props: {label: string}) {
+  return <Drawer.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>{props.label}</Button>} />
+}
+
+function BasicExample() {
   return (
-    <div>
-      <Button onClick={() => setState('open', true)}>Open with snap points</Button>
-      <Drawer
-        open={state.open}
-        onOpenChange={(open) => setState('open', open)}
-        title="Drawer with snap points"
-        snapPoints={[0.25, 0.5, 1]}
-      >
-        <p class="m-0">
-          It snaps at a quarter, half and all of the viewport height. Drag the grabber or swipe it away.
-        </p>
-      </Drawer>
-    </div>
+    <Drawer.Root lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Drawer Title">
+        <Drawer.Description>This is the content of the drawer.</Drawer.Description>
+      </Sheet>
+    </Drawer.Root>
   )
 }
 
@@ -69,15 +63,15 @@ function SwipeDirectionExample() {
         {(placement) => (
           <>
             <Button variant="outline" onClick={() => setState('open', placement)}>
-              Open from {placement}
+              Open {placement}
             </Button>
             <Drawer
               open={state.open === placement}
               onOpenChange={(open) => setState('open', open ? placement : null)}
-              title={`From ${placement}`}
+              title={`${placement} drawer`}
               placement={placement}
             >
-              <p class="m-0">Swipe it back toward the {placement} edge to close it.</p>
+              <p class="m-0">This drawer slides in from the {placement} side.</p>
             </Drawer>
           </>
         )}
@@ -86,15 +80,180 @@ function SwipeDirectionExample() {
   )
 }
 
-function ScrollableExample() {
+function SnapPointsExample() {
+  return (
+    <Drawer.Root snapPoints={[0.25, 0.5, 1]} defaultSnapPoint={0.5} lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Drawer with Snap Points">
+        <p class="m-0">This drawer has multiple snap points at 25%, 50%, and 100% of the viewport height.</p>
+        <p>Drag the grabber to snap between different heights, or swipe to dismiss.</p>
+      </Sheet>
+    </Drawer.Root>
+  )
+}
+
+function ModalExample() {
+  return (
+    <Drawer.Root modal lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Modal Drawer" />
+    </Drawer.Root>
+  )
+}
+
+function ControlledExample() {
   const [state, setState] = createStore({open: false})
   return (
     <div>
-      <Button onClick={() => setState('open', true)}>Open the request log</Button>
-      <Drawer open={state.open} onOpenChange={(open) => setState('open', open)} title="Request log">
-        <ul class="m-0 p-0 list-none flex flex-col gap-2">
-          <For each={LOG_LINES}>{(line) => <li>{line}</li>}</For>
-        </ul>
+      <Button onClick={() => setState('open', (open) => !open)}>{state.open ? 'Close' : 'Open'} Drawer</Button>
+      <Drawer.Root open={state.open} onOpenChange={(details) => setState('open', details.open)} lazyMount unmountOnExit>
+        <Sheet title="Controlled Drawer">
+          <p class="m-0">This drawer is controlled via state.</p>
+        </Sheet>
+      </Drawer.Root>
+    </div>
+  )
+}
+
+function ScrollableExample() {
+  return (
+    <Drawer.Root lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Scrollable Drawer">
+        <div class="flex flex-col gap-2">
+          <For each={Array.from({length: 50}, (_, index) => index + 1)}>
+            {(item) => <div class={ITEM}>Item {item}</div>}
+          </For>
+        </div>
+      </Sheet>
+    </Drawer.Root>
+  )
+}
+
+function NoDragAreaExample() {
+  return (
+    <Drawer.Root lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Drawer Title">
+        <p class="m-0" data-no-drag>
+          This is the no drag area of the drawer.
+        </p>
+      </Sheet>
+    </Drawer.Root>
+  )
+}
+
+function NonDraggableExample() {
+  return (
+    <Drawer.Root lazyMount unmountOnExit>
+      <Opener label="Open" />
+      <Sheet title="Drawer Title" draggable={false}>
+        <p class="m-0">This is the content of the drawer.</p>
+      </Sheet>
+    </Drawer.Root>
+  )
+}
+
+function IndentBackgroundExample() {
+  return (
+    <div class="border border-chat-line rounded-chat-surface-lg max-w-168 min-h-80 w-full relative overflow-hidden">
+      <Drawer.Stack>
+        <Drawer.IndentBackground />
+        <Drawer.Indent class="flex min-h-80 items-center justify-center">
+          <Drawer.Root lazyMount unmountOnExit>
+            <Opener label="Open Drawer" />
+            <Sheet title="Stacked Drawer">
+              <p class="m-0">This drawer uses indent background and indent effects when swiped.</p>
+            </Sheet>
+          </Drawer.Root>
+        </Drawer.Indent>
+      </Drawer.Stack>
+    </div>
+  )
+}
+
+function MultipleTriggersExample() {
+  const [state, setState] = createStore<{user: (typeof USERS)[number] | undefined}>({user: undefined})
+  return (
+    <Drawer.Root
+      swipeDirection="end"
+      onTriggerValueChange={(details) =>
+        setState(
+          'user',
+          USERS.find((user) => user.id === details.value),
+        )
+      }
+      lazyMount
+      unmountOnExit
+    >
+      <div class={ROW}>
+        <For each={USERS}>
+          {(user) => (
+            <Drawer.Trigger
+              value={user.id}
+              asChild={(triggerProps) => (
+                <Button {...triggerProps()} variant="outline">
+                  Edit {user.name}
+                </Button>
+              )}
+            />
+          )}
+        </For>
+      </div>
+      <Sheet title="Edit User">
+        <Show when={state.user}>
+          {(user) => (
+            <div class="flex flex-col gap-3">
+              <TextField label="Name" value={user().name} />
+              <TextField label="Email" value={user().email} />
+              <Drawer.Context>
+                {(drawer) => (
+                  <div class={ROW}>
+                    <Button variant="outline" onClick={() => drawer().setOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button onClick={() => drawer().setOpen(false)}>Save Changes</Button>
+                  </div>
+                )}
+              </Drawer.Context>
+            </div>
+          )}
+        </Show>
+      </Sheet>
+    </Drawer.Root>
+  )
+}
+
+function RootProviderExample() {
+  const drawer = useDrawer({defaultSnapPoint: 0.5, snapPoints: [0.25, 0.5, 1]})
+  return (
+    <div class="flex flex-col gap-2">
+      <div class={ROW}>
+        <Button onClick={() => drawer().setOpen(true)}>Open via API</Button>
+        <Button variant="outline" onClick={() => drawer().setSnapPoint(0.25)}>
+          Set to 25%
+        </Button>
+        <Button variant="outline" onClick={() => drawer().setSnapPoint(1)}>
+          Set to 100%
+        </Button>
+      </div>
+      <Drawer.RootProvider value={drawer} lazyMount unmountOnExit>
+        <Sheet title="Drawer with RootProvider">
+          <p class="m-0">This drawer is controlled via the useDrawer hook and RootProvider.</p>
+          <p>Active snap point: {drawer().snapPoint}</p>
+        </Sheet>
+      </Drawer.RootProvider>
+    </div>
+  )
+}
+
+function ReadyMadeExample() {
+  const [state, setState] = createStore({open: false})
+  return (
+    <div>
+      <Button onClick={() => setState('open', true)}>Open ready-made drawer</Button>
+      <Drawer open={state.open} onOpenChange={(open) => setState('open', open)} title="Log details">
+        <p class="m-0">The request took 42 ms and returned 200.</p>
       </Drawer>
     </div>
   )
@@ -110,6 +269,7 @@ function ContainedExample() {
         onOpenChange={(open) => setState('open', open)}
         title="Contained drawer"
         snapPoints={['10rem', 1]}
+        modal={false}
         contained
       >
         <p class="m-0">It sits inside its nearest positioned box, not the viewport.</p>
@@ -118,41 +278,49 @@ function ContainedExample() {
   )
 }
 
-export const Parts: Story = {
-  render: () => <LogDetails />,
+export const Basic: Story = {
+  render: () => <BasicExample />,
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
-    const trigger = canvas.getByRole('button', {name: 'Open log details'})
+    const trigger = canvas.getByRole('button', {name: 'Open'})
 
     await userEvent.click(trigger)
-    const drawer = await page.findByRole('dialog', {name: 'Log details'})
-    await expect(drawer).toHaveAccessibleDescription('The request took 42 ms and returned 200.')
+    const drawer = await page.findByRole('dialog', {name: 'Drawer Title'})
+    await expect(drawer).toHaveAccessibleDescription('This is the content of the drawer.')
     await waitFor(() => expect(within(drawer).getByRole('button', {name: 'Close'})).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
     await expect(trigger).toHaveFocus()
 
     await userEvent.click(trigger)
-    const again = await page.findByRole('dialog', {name: 'Log details'})
+    const again = await page.findByRole('dialog', {name: 'Drawer Title'})
     await userEvent.click(within(again).getByRole('button', {name: 'Close'}))
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
     await expect(trigger).toHaveFocus()
   },
 }
 
-export const SnapPoints: Story = {
-  render: () => <SnapPointsExample />,
-}
+export const SwipeDirection: Story = {render: () => <SwipeDirectionExample />}
 
-export const SwipeDirection: Story = {
-  render: () => <SwipeDirectionExample />,
-}
+export const SnapPoints: Story = {render: () => <SnapPointsExample />}
 
-export const Scrollable: Story = {
-  render: () => <ScrollableExample />,
-}
+export const Modal: Story = {render: () => <ModalExample />}
 
-export const Contained: Story = {
-  render: () => <ContainedExample />,
-}
+export const Controlled: Story = {render: () => <ControlledExample />}
+
+export const Scrollable: Story = {render: () => <ScrollableExample />}
+
+export const NoDragArea: Story = {render: () => <NoDragAreaExample />}
+
+export const NonDraggable: Story = {render: () => <NonDraggableExample />}
+
+export const IndentBackground: Story = {render: () => <IndentBackgroundExample />}
+
+export const MultipleTriggers: Story = {render: () => <MultipleTriggersExample />}
+
+export const RootProvider: Story = {render: () => <RootProviderExample />}
+
+export const ReadyMade: Story = {render: () => <ReadyMadeExample />}
+
+export const Contained: Story = {render: () => <ContainedExample />}
