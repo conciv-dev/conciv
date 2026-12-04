@@ -1,7 +1,11 @@
 import {Effect} from 'effect'
-import {devtoolsChannel} from './devtools-channel.js'
+import {
+  DEVTOOLS_ANNOUNCE_EVENT,
+  DEVTOOLS_ASK_EVENT,
+  DEVTOOLS_GONE_EVENT,
+  DEVTOOLS_SHOWN_EVENT,
+} from './devtools-channel.js'
 import {DEVTOOLS, type Devtool} from './devtools-flight-machine.js'
-import type {ButtonsRecord} from './rpc.js'
 
 const VIRTUAL_PREFIX = 'virtual:conciv-tanstack-devtools/'
 const BUTTON_PREFIX = `${VIRTUAL_PREFIX}button/`
@@ -39,7 +43,7 @@ function writePanelModule(panel: Panel): string {
   )
 }
 
-function writeButtonModule(devtool: Devtool, shown: boolean): string {
+function writeButtonModule(devtool: Devtool): string {
   const {from, component} = BUTTONS[devtool]
   const text = JSON.stringify
   const render =
@@ -52,17 +56,20 @@ function writeButtonModule(devtool: Devtool, shown: boolean): string {
     `export * from ${text(from)}`,
     `export function ${component}(props) {`,
     '  const element = useRef(null)',
-    `  const [shown, setShown] = useState(${text(shown)})`,
+    '  const [shown, setShown] = useState(null)',
     '  useEffect(() => {',
-    `    const announce = () => document.dispatchEvent(new CustomEvent(${text(devtoolsChannel.announce)}, {composed: true, detail: {devtool: ${text(devtool)}, element: element.current, show: setShown}}))`,
+    `    const announce = () => window.dispatchEvent(new CustomEvent(${text(DEVTOOLS_ANNOUNCE_EVENT)}, {detail: {devtool: ${text(devtool)}, element: element.current}}))`,
+    `    const show = (event) => { if (event.detail.devtool === ${text(devtool)}) setShown(event.detail.shown) }`,
+    `    window.addEventListener(${text(DEVTOOLS_SHOWN_EVENT)}, show)`,
+    `    window.addEventListener(${text(DEVTOOLS_ASK_EVENT)}, announce)`,
     '    announce()',
-    `    document.addEventListener(${text(devtoolsChannel.ask)}, announce)`,
     '    return () => {',
-    `      document.removeEventListener(${text(devtoolsChannel.ask)}, announce)`,
-    `      document.dispatchEvent(new CustomEvent(${text(devtoolsChannel.gone)}, {composed: true, detail: {devtool: ${text(devtool)}}}))`,
+    `      window.removeEventListener(${text(DEVTOOLS_SHOWN_EVENT)}, show)`,
+    `      window.removeEventListener(${text(DEVTOOLS_ASK_EVENT)}, announce)`,
+    `      window.dispatchEvent(new CustomEvent(${text(DEVTOOLS_GONE_EVENT)}, {detail: {devtool: ${text(devtool)}}}))`,
     '    }',
     '  }, [])',
-    `  return createElement('div', {ref: element}, ${render})`,
+    `  return createElement('div', {ref: element}, shown === null ? null : ${render})`,
     '}',
   ].join('\n')
 }
@@ -77,14 +84,13 @@ function resolveButton(id: string, importer: string | undefined): string | null 
   return devtool === undefined ? null : `\0${BUTTON_PREFIX}${devtool}`
 }
 
-export function devtoolsHooks<E>(saved: Effect.Effect<ButtonsRecord, E>) {
+export function devtoolsHooks() {
   return {
     resolveId: (id: string, importer: string | undefined) =>
       Effect.succeed(readPanel(id) === null ? resolveButton(id, importer) : `\0${id}`),
     load: (id: string) => {
       const button = readButton(id)
-      if (button !== null)
-        return saved.pipe(Effect.map((record) => writeButtonModule(button, record.buttons[button] !== 'hidden')))
+      if (button !== null) return Effect.succeed(writeButtonModule(button))
       const panel = id.startsWith('\0') ? readPanel(id.slice(1)) : null
       return Effect.succeed(panel === null ? null : writePanelModule(panel))
     },
