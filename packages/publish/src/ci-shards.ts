@@ -19,7 +19,7 @@ import {
   plannedPackages,
   readPackagePart,
   type ShardPlan,
-  type WorkspacePackage,
+  type PlannedPackage,
   workspacePackages,
 } from './shards.ts'
 import {
@@ -44,8 +44,8 @@ type TaskConfig = {
   turboRuns: string[][]
   render: Partial<RenderOptions>
   affectedTasks: string[]
-  candidates: (rootDir: string) => WorkspacePackage[]
-  pack: (packages: WorkspacePackage[], timings: Record<string, number>) => (ShardPlan | E2eShardPlan)[]
+  candidates: (rootDir: string) => PlannedPackage[]
+  pack: (packages: PlannedPackage[], timings: Record<string, number>) => (ShardPlan | E2eShardPlan)[]
 }
 
 const E2E_APPS_CONCURRENCY = '50%'

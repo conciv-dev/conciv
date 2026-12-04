@@ -17,7 +17,13 @@ const manifestSchema = z.object({
   devDependencies: z.record(z.string(), z.string()).optional(),
   optionalDependencies: z.record(z.string(), z.string()).optional(),
   peerDependencies: z.record(z.string(), z.string()).optional(),
-  conciv: z.object({builtin: z.boolean().optional(), testBudget: z.number().int().nonnegative().optional()}).optional(),
+  conciv: z
+    .object({
+      builtin: z.boolean().optional(),
+      testBudget: z.number().int().nonnegative().optional(),
+      harnessClis: z.boolean().optional(),
+    })
+    .optional(),
   engines: z.object({node: z.string().optional()}).optional(),
 })
 
@@ -106,9 +112,12 @@ function resolveWorkspacePackages(cwd: string, globs: string[]): WorkspacePackag
   })
 }
 
+export function listWorkspacePackages(cwd: string): WorkspacePackage[] {
+  return resolveWorkspacePackages(cwd, readWorkspaceGlobs(cwd))
+}
+
 export async function readWorkspacePackages(cwd: string): Promise<WorkspacePackage[]> {
-  const globs = readWorkspaceGlobs(cwd)
-  return resolveWorkspacePackages(cwd, globs)
+  return listWorkspacePackages(cwd)
 }
 
 export function findOwner(packages: WorkspacePackage[], path: string): WorkspacePackage | undefined {

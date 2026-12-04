@@ -3,13 +3,13 @@ import {fileURLToPath} from 'node:url'
 import {brandAssetsAlias} from '@internal/brand/vite-alias'
 import solid from 'vite-plugin-solid'
 import {defineConfig} from 'vitest/config'
-import {workspacePackages} from './shards.ts'
+import {isE2eApp, workspacePackages} from './shards.ts'
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 
 const REACT_COMPILER = '@vitejs/plugin-react'
 
-const PACKAGES = workspacePackages(ROOT)
+const PACKAGES = workspacePackages(ROOT).filter((entry) => !isE2eApp(entry))
 
 export default defineConfig({
   root: ROOT,

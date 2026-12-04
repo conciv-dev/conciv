@@ -1,7 +1,6 @@
-import {existsSync, readFileSync, readdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {listWorkspacePackages, type WorkspacePackage as ManifestedPackage} from './workspace.ts'
 
-export type WorkspacePackage = {
+export type PlannedPackage = {
   name: string
   dir: string
   scripts: string[]
@@ -9,7 +8,7 @@ export type WorkspacePackage = {
   harnessClis: boolean
 }
 
-type PlannedEntry = Pick<WorkspacePackage, 'name'>
+type PlannedEntry = Pick<PlannedPackage, 'name'>
 
 export type ShardPlan = {shard: string; packages: string[]}
 
@@ -23,10 +22,6 @@ type ShardSizing = {
   bootstrapShards: number
   splitHeavy: boolean
 }
-
-const PACKAGE_GROUPS = ['packages', 'packages/plugins', 'apps']
-
-const E2E_GROUPS = ['e2e', 'apps']
 
 const DEDICATED_JOB_SCRIPT = 'storybook'
 
@@ -59,67 +54,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function readDependencies(manifest: Record<string, unknown>): string[] {
-  return [manifest.dependencies, manifest.devDependencies].flatMap((field) =>
-    isRecord(field) ? Object.keys(field) : [],
-  )
-}
-
-function needsHarnessClis(manifest: Record<string, unknown>): boolean {
-  return isRecord(manifest.conciv) && manifest.conciv.harnessClis === true
-}
-
-function readScripts(manifest: Record<string, unknown>): string[] {
-  const scripts = manifest.scripts
-  return isRecord(scripts) ? Object.keys(scripts).filter((script) => typeof scripts[script] === 'string') : []
-}
-
-function readPackage(dir: string): WorkspacePackage | null {
-  const manifestPath = join(dir, 'package.json')
-  if (!existsSync(manifestPath)) return null
-  const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  if (!isRecord(manifest) || typeof manifest.name !== 'string')
-    throw new Error(`no usable package name in ${manifestPath}`)
-  if (!VALID_PACKAGE_NAME.test(manifest.name))
-    throw new Error(`invalid package name in ${manifestPath}: ${manifest.name}`)
+function readPlannedPackage({dir, manifest}: ManifestedPackage): PlannedPackage {
+  const name = manifest.name ?? ''
+  if (!VALID_PACKAGE_NAME.test(name)) throw new Error(`no valid package name in ${dir}: ${name}`)
   return {
-    name: manifest.name,
+    name,
     dir,
-    scripts: readScripts(manifest),
-    dependencies: readDependencies(manifest),
-    harnessClis: needsHarnessClis(manifest),
+    scripts: Object.keys(manifest.scripts ?? {}),
+    dependencies: Object.keys({...manifest.dependencies, ...manifest.devDependencies}),
+    harnessClis: manifest.conciv?.harnessClis === true,
   }
 }
 
-function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackage[] {
-  const found = groupDirs.flatMap((group) => {
-    const groupPath = join(rootDir, group)
-    if (!existsSync(groupPath)) return []
-    return readdirSync(groupPath, {withFileTypes: true})
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => readPackage(join(groupPath, entry.name)) ?? [])
-  })
-  return found.toSorted((a, b) => a.name.localeCompare(b.name))
+export function workspacePackages(rootDir: string): PlannedPackage[] {
+  return listWorkspacePackages(rootDir)
+    .map(readPlannedPackage)
+    .toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-export function workspacePackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, PACKAGE_GROUPS)
-}
-
-export function hasDedicatedJob(entry: WorkspacePackage): boolean {
+export function hasDedicatedJob(entry: PlannedPackage): boolean {
   return entry.scripts.includes(DEDICATED_JOB_SCRIPT)
 }
 
-export function plannedPackages(rootDir: string): WorkspacePackage[] {
-  return workspacePackages(rootDir).filter((entry) => !hasDedicatedJob(entry))
+export function isE2eApp(entry: PlannedPackage): boolean {
+  return entry.scripts.includes(E2E_SCRIPT)
 }
 
-export function e2ePackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, E2E_GROUPS).filter((entry) => entry.scripts.includes(E2E_SCRIPT))
+export function plannedPackages(rootDir: string): PlannedPackage[] {
+  return workspacePackages(rootDir).filter((entry) => !hasDedicatedJob(entry) && !isE2eApp(entry))
+}
+
+export function e2ePackages(rootDir: string): PlannedPackage[] {
+  return workspacePackages(rootDir).filter(isE2eApp)
 }
 
 export function planE2eShards(
-  packages: Pick<WorkspacePackage, 'name' | 'harnessClis'>[],
+  packages: Pick<PlannedPackage, 'name' | 'harnessClis'>[],
   timings: Record<string, number>,
 ): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
