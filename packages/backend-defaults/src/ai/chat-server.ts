@@ -7,6 +7,7 @@ import {
   isToolResultOutcome,
   requestRunCancel,
   RUN_CANCEL_REASON,
+  sandboxStatusActivity,
   StreamProcessor,
   uiMessageToModelMessages,
   untilFinishReason,
@@ -23,13 +24,7 @@ import {
 import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
 import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
 import {getPendingTurn} from '@tanstack/ai/adapter-internals'
-import {
-  defineAIPersistence,
-  reconstructChat,
-  withPersistence,
-  type ActivityStore,
-  type MessageStore,
-} from '@tanstack/ai-persistence'
+import {defineAIPersistence, reconstructChat, withPersistence, type MessageStore} from '@tanstack/ai-persistence'
 import {
   defineSandbox,
   defineSandboxPolicy,
@@ -96,6 +91,17 @@ function compactionStamp(messages: MessageStore) {
         ),
       )
     },
+  })
+}
+
+function withoutSandboxStatus() {
+  return defineChatMiddleware({
+    name: 'conciv-without-sandbox-status',
+    onChunk: (_ctx, chunk) =>
+      (chunk.type === EventType.ACTIVITY_SNAPSHOT || chunk.type === EventType.ACTIVITY_DELTA) &&
+      chunk.activityType === sandboxStatusActivity.activityType
+        ? null
+        : undefined,
   })
 }
 
@@ -208,7 +214,6 @@ export type ChatStores = {
       listRunning: () => Promise<RunRecord[]>
       known: (runId: string) => Promise<boolean>
     }
-  activities: ActivityStore
   metadata: MetadataStore
 }
 
@@ -928,6 +933,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       abortController: controller,
       debug,
       middleware: [
+        withoutSandboxStatus(),
         defineChatMiddleware({
           name: 'conciv-steer',
           setup: () => endOlderRuns(turn, entry),

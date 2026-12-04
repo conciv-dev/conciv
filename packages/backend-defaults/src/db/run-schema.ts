@@ -1,6 +1,6 @@
 import {index, integer, sqliteTable, text, primaryKey} from 'drizzle-orm/sqlite-core'
 import type {RunStatus} from '@conciv/types/chat-event-types'
-import type {ActivityRecord, ModelMessage} from '@conciv/types/chat-message-types'
+import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {TokenUsage} from '@conciv/types/usage-types'
 
 export const chatRuns = sqliteTable(
@@ -41,11 +41,6 @@ export const chatMessages = sqliteTable(
     index('chat_messages_thread_message').on(table.threadId, table.messageId),
   ],
 )
-
-export const chatActivities = sqliteTable('chat_activities', {
-  threadId: text('thread_id').primaryKey(),
-  activitiesJson: text('activities_json', {mode: 'json'}).$type<ActivityRecord[]>().notNull(),
-})
 
 export const chatMetadata = sqliteTable(
   'chat_metadata',

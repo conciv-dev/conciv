@@ -216,7 +216,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
     await server.stop(sessionId)
     const {messages} = await hydrate(sessionId)
-    const afterMessageId = messages.findLast((message) => message.role !== 'activity')?.id ?? null
+    const afterMessageId = messages.at(-1)?.id ?? null
     const marked = await Effect.runPromise(
       deps.db.transaction((tx) =>
         Effect.gen(function* () {

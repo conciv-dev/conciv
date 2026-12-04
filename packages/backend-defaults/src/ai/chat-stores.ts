@@ -3,7 +3,7 @@ import {Effect} from 'effect'
 import type {MessagePage} from '@tanstack/ai-persistence'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {ChatStores} from './chat-server.js'
-import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
+import {chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
@@ -180,25 +180,6 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
           ),
         )
         if (changed !== null) await opts.saved?.(threadId, messages, newestAt(changed))
-      },
-    },
-    activities: {
-      loadActivities: async (threadId) => {
-        const rows = await Effect.runPromise(
-          db
-            .select({activitiesJson: chatActivities.activitiesJson})
-            .from(chatActivities)
-            .where(eq(chatActivities.threadId, threadId)),
-        )
-        return rows[0]?.activitiesJson ?? []
-      },
-      saveActivities: async (threadId, activities) => {
-        await Effect.runPromise(
-          db
-            .insert(chatActivities)
-            .values({threadId, activitiesJson: activities})
-            .onConflictDoUpdate({target: chatActivities.threadId, set: {activitiesJson: activities}}),
-        )
       },
     },
     runs: {
