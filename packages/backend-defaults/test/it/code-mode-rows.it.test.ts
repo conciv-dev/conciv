@@ -84,7 +84,7 @@ describe('a program handed off after 10 s', () => {
   const AskedSchema = z.object({id: z.string()})
   const HandedOffSchema = z.object({job: z.string()})
 
-  test('the job settles before anyone waits: a reload reads the settled row from the job, and after an engine restart it still does', async ({
+  test("the job settles before anyone waits: it saves its settled row with the session's activity rows, and a reload reads it, also after an engine restart", async ({
     createEngine,
     connect,
     expect,
@@ -119,34 +119,6 @@ describe('a program handed off after 10 s', () => {
     await engine.restart()
 
     expect(await hydratedRows(connect(engine), engine.session.id)).toEqual(settled)
-  })
-
-  test('the engine restarts while the job still runs: the row it reads says the program was cancelled and its call was stopped', async ({
-    createEngine,
-    connect,
-    expect,
-  }) => {
-    const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'},
-      {clock: 'test'},
-    )
-    const asked = await engine.event('permission.asked')
-    const handedOff = HandedOffSchema.parse(
-      await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'})),
-    )
-    await asked.arrived
-
-    await engine.restart()
-
-    expect(await hydratedRows(connect(engine), engine.session.id)).toEqual([
-      {
-        id: `codemode-${handedOff.job}`,
-        program: expect.objectContaining({
-          status: 'cancelled',
-          calls: [expect.objectContaining({status: 'failed', outcome: 'cancelled'})],
-        }),
-      },
-    ])
   })
 
   test('wait_jobs in the same run follows the running job: the original call and the wait stream the same row id, from running to settled, and a reload reads one row', async ({

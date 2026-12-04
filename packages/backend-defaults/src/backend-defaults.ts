@@ -10,7 +10,6 @@ import {
   type ChatEvent,
   type CodeModeProgram,
 } from '@conciv/types/chat-event-types'
-import {keyBy} from 'es-toolkit'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
 import {
   createChatServer,
@@ -62,7 +61,6 @@ type ChatPlaneDeps = TurnDeps & {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
-  storedPrograms: (sessionId: SessionId) => Promise<readonly CodeModeProgram[]>
 }
 
 export type CodeTool = {
@@ -97,6 +95,7 @@ export type ChatPlane = {
   endAllRuns: () => Promise<void>
   live: (sessionId: SessionId) => Promise<boolean>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
+  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Promise<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
@@ -168,11 +167,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         await transcripts.sync(sessionId)
     }
     const thread = await server.hydrate(sessionId, window)
-    const programs = keyBy(await deps.storedPrograms(sessionId), (program) => codeModeRowId(program.job))
-    const messages = withStoredPrograms(
-      normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
-      programs,
-    )
+    const messages = normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId)))
     const runs = await Effect.runPromise(
       deps.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
@@ -301,6 +296,8 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     endAllRuns: () => server.endAllRuns(),
     live: async (sessionId) => (await stores.runs.findActiveRun(sessionId)) !== null,
     record: (sessionId, chunks) => server.record(sessionId, chunks),
+    saveProgram: (sessionId, program) =>
+      server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
     recordRunError: async (sessionId, runId, message) => {
@@ -338,17 +335,6 @@ function deliveredIds(messages: readonly ModelMessage[]): string[] {
 }
 
 type Emitter = (name: string, value: Record<string, unknown>) => void
-
-function withStoredPrograms(
-  messages: ChatMessage[],
-  programs: Readonly<Record<string, CodeModeProgram>>,
-): ChatMessage[] {
-  return messages.map((message) => {
-    const program = programs[message.id]
-    if (message.role !== 'activity' || program === undefined) return message
-    return {...message, parts: [{type: 'activity', activityType: codeModeActivity.activityType, content: program}]}
-  })
-}
 
 function codeTools(tools: readonly ChatTool[], capabilities: readonly CodeCapability[], emitter: Emitter): CodeTool[] {
   return tools.flatMap((tool): CodeTool[] => {

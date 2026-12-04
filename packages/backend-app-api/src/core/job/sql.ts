@@ -1,4 +1,4 @@
-import {index, integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
+import {index, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 import {Timestamps} from '../database/timestamps.js'
 import type * as Job from '../job.js'
 import type * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -17,8 +17,6 @@ export const JobTable = sqliteTable(
     output: text(),
     error: text(),
     recovery: text({mode: 'json'}).$type<Job.Recovery>().notNull(),
-    detail: text({mode: 'json'}).$type<unknown>(),
-    read_at: integer(),
     ...Timestamps,
   },
   (table) => [

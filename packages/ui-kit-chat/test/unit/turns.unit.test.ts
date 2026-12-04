@@ -68,28 +68,36 @@ describe('a code mode program row', () => {
   }
 
   it.for([
-    {link: 'the harness call id it names', toolCallId: 'c2', first: undefined, rowAt: 0},
-    {link: 'the result that names its job, after a reload', toolCallId: null, first: {job: 'cm_1'}, rowAt: 3},
-    {link: 'the call running in the stream while the program runs', toolCallId: null, first: undefined, rowAt: 3},
-  ])('shows its calls under the program it links by $link, and makes no turn', ({toolCallId, first, rowAt}) => {
+    {link: 'the harness call id it names', toolCallId: 'c2', output: undefined, parent: 'c2'},
+    {link: 'the job its result object names', toolCallId: null, output: {success: true, job: 'cm_1'}, parent: 'c1'},
+    {
+      link: 'the job its result text names',
+      toolCallId: null,
+      output: JSON.stringify({success: true, result: {job: 'cm_1', status: 'running'}, job: 'cm_1'}),
+      parent: 'c1',
+    },
+    {link: 'nothing yet, so it is under no card', toolCallId: null, output: undefined, parent: null},
+    {link: 'a result that only mentions its job', toolCallId: null, output: 'see cm_1 "job":"cm_1"', parent: null},
+  ])('links by $link, and makes no turn', ({toolCallId, output, parent}) => {
     const prompt: ChatMessage = {id: 'run-1-user', role: 'user', parts: [{type: 'text', content: 'Weather?'}]}
-    const named = toolCallId === 'c2'
-    const messages = [prompt, executeCall('c1', first), ...(named ? [executeCall('c2')] : [])]
-    const withRow = [...messages.slice(0, rowAt), programRow(toolCallId), ...messages.slice(rowAt)]
-    const parent = named ? 'c2' : 'c1'
+    const messages = [prompt, executeCall('c1', output), executeCall('c2')]
 
-    const turns = coalesceTurns(withRow)
+    const turns = coalesceTurns([...messages, programRow(toolCallId)])
 
     expect(turns.map((turn) => turn.key)).toEqual(coalesceTurns(messages).map((turn) => turn.key))
-    expect(childCallsFor(turns[1]?.parts ?? [], parent)).toEqual([
-      expect.objectContaining({
-        id: 'call_1',
-        name: 'external_forecast',
-        input: {city: 'Lisbon'},
-        state: 'complete',
-        output: {sky: 'sunny'},
-        metadata: {parentToolCallId: parent, time: {start: 1}},
-      }),
-    ])
+    expect([...childCallsFor(turns[1]?.parts ?? [], 'c1'), ...childCallsFor(turns[1]?.parts ?? [], 'c2')]).toEqual(
+      parent === null
+        ? []
+        : [
+            expect.objectContaining({
+              id: 'call_1',
+              name: 'external_forecast',
+              input: {city: 'Lisbon'},
+              state: 'complete',
+              output: {sky: 'sunny'},
+              metadata: {parentToolCallId: parent, time: {start: 1}},
+            }),
+          ],
+    )
   })
 })

@@ -1,57 +1,51 @@
 import {EventType, StreamProcessor, type StreamChunk} from '@tanstack/ai'
+import {z} from 'zod'
 import {codeModeActivity, CodeModeProgramSchema, type CodeModeCall, type CodeModeProgram} from './chat-event-types.js'
 import type {ChatMessage, ChatPart, ToolCallPart} from './chat-message-types.js'
 
 const EXECUTE_TOOL_SUFFIX = 'execute_typescript'
 
-type Row = {index: number; program: CodeModeProgram}
+type Row = {id: string; program: CodeModeProgram}
 
-function readRow(message: ChatMessage, index: number): Row[] {
+function readRow(message: ChatMessage): Row[] {
   if (message.role !== 'activity') return []
   const part = message.parts[0]
   if (part?.type !== 'activity' || part.activityType !== codeModeActivity.activityType) return []
   const program = CodeModeProgramSchema.safeParse(part.content)
-  return program.success ? [{index, program: program.data}] : []
+  return program.success ? [{id: message.id, program: program.data}] : []
 }
 
 function isExecuteCall(part: ChatPart): part is ToolCallPart {
   return part.type === 'tool-call' && part.name.endsWith(EXECUTE_TOOL_SUFFIX)
 }
 
-type Call = {id: string; index: number; output: unknown}
+const NamedJobSchema = z.looseObject({job: z.string().min(1)})
+
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function resultJob(output: unknown): string | null {
+  const value = typeof output === 'string' ? parsedJson(output) : output
+  return NamedJobSchema.safeParse(value).data?.job ?? null
+}
+
+type Call = {id: string; job: string | null}
 
 function executeCalls(messages: readonly ChatMessage[]): Call[] {
-  return messages.flatMap((message, index) =>
-    message.parts.filter(isExecuteCall).map((part) => ({id: part.id, index, output: part.output})),
+  return messages.flatMap((message) =>
+    message.parts.filter(isExecuteCall).map((part) => ({id: part.id, job: resultJob(part.output)})),
   )
 }
 
-function namesJob(output: unknown, job: string): boolean {
-  if (typeof output === 'string') return output.includes(`"job":"${job}"`)
-  return typeof output === 'object' && output !== null && 'job' in output && output.job === job
-}
-
-function exactParent(row: Row, calls: readonly Call[]): string | null {
+function linkedCall(row: Row, calls: readonly Call[]): string | null {
   const named = row.program.toolCallId
   if (named !== null && calls.some((call) => call.id === named)) return named
-  return calls.find((call) => namesJob(call.output, row.program.job))?.id ?? null
-}
-
-function streamParent(row: Row, calls: readonly Call[], taken: readonly string[]): string | null {
-  const free = calls.filter((call) => !taken.includes(call.id))
-  const before = free.filter((call) => call.index < row.index).at(-1)
-  return (before ?? free.find((call) => call.index > row.index))?.id ?? null
-}
-
-function linkRows(rows: readonly Row[], calls: readonly Call[]): Array<{row: Row; parent: string}> {
-  const exact = rows.map((row) => ({row, parent: exactParent(row, calls)}))
-  const linked = exact.flatMap(({parent}) => (parent === null ? [] : [parent]))
-  const named = calls.filter((call) => rows.some((row) => namesJob(call.output, row.program.job))).map(({id}) => id)
-  return exact.reduce<Array<{row: Row; parent: string}>>((links, {row, parent}) => {
-    const taken = [...linked, ...named, ...links.map((link) => link.parent)]
-    const found = parent ?? streamParent(row, calls, taken)
-    return found === null ? links : [...links, {row, parent: found}]
-  }, [])
+  return calls.find((call) => call.job === row.program.job)?.id ?? null
 }
 
 function serialized(value: unknown): string {
@@ -106,10 +100,13 @@ function withChildren(message: ChatMessage, children: Readonly<Record<string, Ch
 }
 
 export function foldCodeModeRows(messages: readonly ChatMessage[]): ChatMessage[] {
-  const rows = messages.flatMap(readRow)
-  const kept = messages.filter((message) => message.role !== 'activity')
-  if (rows.length === 0) return kept
-  const links = linkRows(rows, executeCalls(messages))
+  const calls = executeCalls(messages)
+  const links = messages.flatMap(readRow).flatMap((row) => {
+    const parent = linkedCall(row, calls)
+    return parent === null ? [] : [{row, parent}]
+  })
+  if (links.length === 0) return [...messages]
+  const linked = links.map(({row}) => row.id)
   const children = Object.fromEntries(links.map(({row, parent}) => [parent, childParts(row.program, parent)]))
-  return kept.map((message) => withChildren(message, children))
+  return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withChildren(message, children)]))
 }
