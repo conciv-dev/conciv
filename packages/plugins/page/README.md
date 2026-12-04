@@ -67,7 +67,7 @@ A queue hands its work to the core job service: `runQueue` (`src/connection.ts`)
 blocking queue waits on `ctx.job.block` for up to `PAGE_QUEUE_SYNC_MS` and answers the result if the job finished;
 otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and for a queue the
 hub did not start the result is posted into the session as a `session.synthetic` once `ctx.job.wait` sees the job end
-(nothing is posted for a cancelled job), then `ctx.job.completeBackground` marks it delivered.
+(nothing is posted for a cancelled job), then `ctx.job.completeBackground` marks it read (the job row stays, read, until the session is cleared).
 `conciv plugin call experimental.page queue.wait` is a peek: it waits up to `waitMs` for the result and otherwise
 answers the progress (`{status: 'playing', done, of}`). A caller who leaves (Ctrl-C) as the queue finishes may not see
 that result in their terminal; it stays in the queue's journal and card and can be read again with

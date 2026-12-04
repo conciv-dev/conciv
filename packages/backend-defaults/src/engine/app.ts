@@ -124,6 +124,7 @@ import {
   cancelCodeModeJobs,
   runCodeModeJob,
   waitSessionJobs,
+  storedPrograms,
   WAIT_JOBS_MS,
   type CodeModeJob,
   type CodeModeWait,
@@ -870,8 +871,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS))
+  const codeModeWait: CodeModeWait = (sessionID, ids, emit) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, emit))
+  const storedCodePrograms = (sessionID: SessionId) => pluginHost.runPromise(storedPrograms(sessionID))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -907,6 +909,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
+      storedPrograms: storedCodePrograms,
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(

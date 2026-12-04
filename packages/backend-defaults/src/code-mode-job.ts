@@ -1,9 +1,18 @@
-import {Cause, Deferred, Duration, Effect, Option} from 'effect'
+import {Cause, Clock, Deferred, Duration, Effect, Exit, Fiber, Option, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
+import {CodeModeProgramSchema, type CodeModeProgram} from '@conciv/types/chat-event-types'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {Session} from '@conciv/backend-app-api'
+import {
+  isProgramEventName,
+  readProgramEvent,
+  startProgram,
+  transitionCalls,
+  type ProgramEnd,
+  type ProgramEvent,
+} from './codemode/program.js'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
 
@@ -25,7 +34,15 @@ const RESTARTED = 'Interrupted by server restart.'
 
 export type WaitedJob = {id: string; status: Job.Status; output?: string; error?: string}
 
-export type CodeModeWait = (sessionID: SessionId, ids: readonly string[] | undefined) => Promise<WaitedJob[]>
+export type ProgramEmit = (program: CodeModeProgram) => void
+
+export type CodeModeWait = (
+  sessionID: SessionId,
+  ids: readonly string[] | undefined,
+  emit: ProgramEmit | null,
+) => Promise<WaitedJob[]>
+
+export type ProgramSink = (name: string, value: unknown) => boolean
 
 export type CodeModeOrigin = 'chat' | 'mcp' | 'hub'
 
@@ -34,12 +51,14 @@ export type CodeModeOutcome = {text: string; failed: boolean}
 export type CodeModeJobInput<Value> = {
   sessionID: SessionId
   origin: CodeModeOrigin
-  callId: string
+  callId: string | null
   signal?: AbortSignal
-  run: (signal: AbortSignal) => Promise<Value>
+  run: (signal: AbortSignal, report: ProgramSink) => Promise<Value>
   outcome: (value: Value) => CodeModeOutcome
   handedOff: (id: string) => Value
   stopped: () => Value
+  named: (value: Value, id: string) => Value
+  emit: ProgramEmit | null
 }
 
 export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
@@ -86,6 +105,56 @@ function readWaited(info: Job.Info): WaitedJob {
   }
 }
 
+function readProgram(detail: unknown): CodeModeProgram | null {
+  return CodeModeProgramSchema.safeParse(detail).data ?? null
+}
+
+function storedEnd(status: Job.Status): ProgramEnd {
+  if (status === 'completed') return 'succeeded'
+  return status === 'error' ? 'failed' : 'cancelled'
+}
+
+export function settledProgram(stored: Job.Stored): CodeModeProgram | null {
+  const program = readProgram(stored.detail)
+  if (program === null || stored.live) return program
+  return transitionCalls(program, {type: 'ended', status: storedEnd(stored.status), at: Date.now()})
+}
+
+export const storedPrograms = Effect.fn('CodeModeJob.storedPrograms')(function* (sessionID: SessionId) {
+  const jobs = yield* Job.Service
+  return (yield* jobs.stored(sessionID)).flatMap((stored) => {
+    const program = settledProgram(stored)
+    return program === null ? [] : [program]
+  })
+})
+
+const emitted = (emit: ProgramEmit) => (detail: unknown) =>
+  Effect.sync(() => {
+    const program = readProgram(detail)
+    if (program !== null) emit(program)
+  })
+
+const followProgram = Effect.fnUntraced(function* (jobs: Job.Interface, id: string, emit: ProgramEmit | null) {
+  if (emit === null) return
+  const detail = yield* jobs.detail(id)
+  if (detail === undefined) return
+  yield* detail.changes.pipe(Stream.runForEach(emitted(emit)), Effect.forkScoped)
+})
+
+const emitSettled = Effect.fnUntraced(function* (
+  jobs: Job.Interface,
+  sessionID: SessionId,
+  id: string,
+  emit: ProgramEmit | null,
+) {
+  if (emit === null) return
+  const live = yield* jobs.detail(id)
+  if (live !== undefined) return yield* Effect.flatMap(live.current, emitted(emit))
+  const stored = (yield* jobs.stored(sessionID)).find((row) => row.id === id)
+  const program = stored === undefined ? null : settledProgram(stored)
+  if (program !== null) emit(program)
+})
+
 export const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Interface, id: string, waitMs: number) {
   const live = yield* jobs.get(id)
   if (live !== undefined) {
@@ -109,17 +178,34 @@ export const waitJob = Effect.fn('CodeModeJob.waitJob')(function* (jobs: Job.Int
   ]
 })
 
+const waitFollowing = (
+  jobs: Job.Interface,
+  sessionID: SessionId,
+  id: string,
+  waitMs: number,
+  emit: ProgramEmit | null,
+) =>
+  Effect.scoped(
+    followProgram(jobs, id, emit).pipe(
+      Effect.andThen(waitJob(jobs, id, waitMs)),
+      Effect.tap(() => emitSettled(jobs, sessionID, id, emit)),
+    ),
+  )
+
 export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   sessionID: SessionId,
   ids: readonly string[] | undefined,
   waitMs: number,
+  emit: ProgramEmit | null,
 ) {
   const jobs = yield* Job.Service
   const owned = (yield* jobs.pendingBackground).flatMap((row) =>
     row.recovery.kind === 'codemode' && row.recovery.sessionID === sessionID ? [row.id] : [],
   )
   const asked = ids === undefined ? owned : ids.filter((id) => owned.includes(id))
-  const waited = yield* Effect.forEach(asked, (id) => waitJob(jobs, id, waitMs), {concurrency: 'unbounded'})
+  const waited = yield* Effect.forEach(asked, (id) => waitFollowing(jobs, sessionID, id, waitMs, emit), {
+    concurrency: 'unbounded',
+  })
   return waited.flat()
 })
 
@@ -139,26 +225,62 @@ const reportInSession = Effect.fn('CodeModeJob.report')(function* (id: string, s
   yield* jobs.completeBackground(info.notificationID)
 })
 
+function exitEnd<Value>(exit: Exit.Exit<Value>, outcome: (value: Value) => CodeModeOutcome): ProgramEnd {
+  if (Exit.isSuccess(exit)) return outcome(exit.value).failed ? 'failed' : 'succeeded'
+  return Cause.hasInterruptsOnly(exit.cause) ? 'cancelled' : 'failed'
+}
+
+function programSink(events: Queue.Queue<ProgramEvent, Cause.Done>): ProgramSink {
+  return (name, value) => {
+    if (!isProgramEventName(name)) return false
+    const event = readProgramEvent(name, value, Date.now())
+    if (event !== null) Queue.offerUnsafe(events, event)
+    return true
+  }
+}
+
 export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>) {
   return Effect.gen(function* () {
     const jobs = yield* Job.Service
     const id = `cm_${ids.ascending()}`
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
+    const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.origin))
+    const events = yield* Queue.unbounded<ProgramEvent, Cause.Done>()
     const settled = Deferred.await(result).pipe(
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause) ? Effect.succeed(input.stopped()) : Effect.failCause(cause),
       ),
     )
-    const run = Effect.promise((signal) => input.run(signal)).pipe(
-      Effect.interruptible,
-      Effect.onExit((exit) => Deferred.done(result, exit)),
+    const folded = (fold: Fiber.Fiber<void>, exit: Exit.Exit<Value>) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((at) => Queue.offer(events, {type: 'ended', status: exitEnd(exit, input.outcome), at})),
+        Effect.andThen(Queue.end(events)),
+        Effect.andThen(Fiber.join(fold)),
+        Effect.andThen(Deferred.done(result, exit)),
+      )
+    const run = Effect.gen(function* () {
+      const fold = yield* Stream.fromQueue(events).pipe(
+        Stream.runForEach((event) => SubscriptionRef.update(program, (current) => transitionCalls(current, event))),
+        Effect.forkChild,
+      )
+      return yield* Effect.promise((signal) => input.run(signal, programSink(events))).pipe(
+        Effect.interruptible,
+        Effect.onExit((exit) => folded(fold, exit)),
+      )
+    }).pipe(
       Effect.flatMap((value) => {
         const outcome = input.outcome(value)
         return outcome.failed ? Effect.fail(new Error(outcome.text)) : Effect.succeed(outcome.text)
       }),
     )
-    return yield* Effect.uninterruptibleMask((restore) =>
+    const emitLive = (emit: ProgramEmit | null) =>
+      emit === null
+        ? Effect.void
+        : SubscriptionRef.changes(program).pipe(Stream.runForEach(emitted(emit)), Effect.forkScoped, Effect.asVoid)
+    const emitLast = (emit: ProgramEmit | null) =>
+      emit === null ? Effect.void : Effect.flatMap(SubscriptionRef.get(program), emitted(emit))
+    const answered = yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         yield* jobs.start({
           id,
@@ -168,7 +290,9 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           recovery: {kind: 'codemode', sessionID, jobID: id},
           run,
           cancel: Deferred.interrupt(result).pipe(Effect.asVoid),
+          detail: {current: SubscriptionRef.get(program), changes: SubscriptionRef.changes(program)},
         })
+        yield* emitLive(input.emit)
         const blocked = yield* restore(jobs.block({id, sessionID}).pipe(Effect.timeoutOption(CODE_MODE_HAND_OFF))).pipe(
           Effect.onInterrupt(() => jobs.cancel(id)),
         )
@@ -184,7 +308,8 @@ export function runCodeModeJob<Value>(ids: Maker, input: CodeModeJobInput<Value>
           )
         return input.handedOff(id)
       }),
-    )
+    ).pipe(Effect.ensuring(emitLast(input.emit)), Effect.scoped)
+    return input.named(answered, id)
   }).pipe(Effect.withSpan('CodeModeJob.execute'))
 }
 

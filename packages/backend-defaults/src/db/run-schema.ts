@@ -1,5 +1,6 @@
 import {index, integer, sqliteTable, text, primaryKey} from 'drizzle-orm/sqlite-core'
 import type {RunStatus} from '@conciv/types/chat-event-types'
+import type {ActivityRecord} from '@conciv/types/chat-message-types'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {TokenUsage} from '@conciv/types/usage-types'
 
@@ -40,6 +41,16 @@ export const chatMessages = sqliteTable(
     primaryKey({columns: [table.threadId, table.position]}),
     index('chat_messages_thread_message').on(table.threadId, table.messageId),
   ],
+)
+
+export const chatActivities = sqliteTable(
+  'chat_activities',
+  {
+    threadId: text('thread_id').notNull(),
+    position: integer('position').notNull(),
+    recordJson: text('record_json', {mode: 'json'}).$type<ActivityRecord>().notNull(),
+  },
+  (table) => [primaryKey({columns: [table.threadId, table.position]})],
 )
 
 export const chatMetadata = sqliteTable(

@@ -1,4 +1,4 @@
-import {Context, type Effect, Schema} from 'effect'
+import {Context, type Effect, Schema, type Stream} from 'effect'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
 import type * as JobList from './job/list.js'
@@ -55,6 +55,18 @@ export type Info = {
   notificationID?: SessionMessage.Id
 }
 
+export type Detail = {
+  readonly current: Effect.Effect<unknown>
+  readonly changes: Stream.Stream<unknown>
+}
+
+export type Stored = {
+  readonly id: string
+  readonly status: Status
+  readonly detail: unknown
+  readonly live: boolean
+}
+
 export type StartInput = {
   id: string
   type: string
@@ -65,6 +77,7 @@ export type StartInput = {
   background?: boolean
   run: Effect.Effect<string, unknown>
   cancel?: Effect.Effect<void>
+  detail?: Detail
 }
 
 export type WaitInput = {
@@ -102,6 +115,8 @@ export interface Interface {
   readonly runningBackground: Effect.Effect<readonly Recovery[]>
   readonly backgroundJobs: Effect.Effect<readonly JobList.Item[]>
   readonly completeBackground: (notificationID: SessionMessage.Id) => Effect.Effect<void>
+  readonly detail: (id: string) => Effect.Effect<Detail | undefined>
+  readonly stored: (sessionID: SessionId) => Effect.Effect<readonly Stored[]>
   readonly isCancelled: (id: string) => Effect.Effect<boolean>
   readonly currentGeneration: (
     id: string,
