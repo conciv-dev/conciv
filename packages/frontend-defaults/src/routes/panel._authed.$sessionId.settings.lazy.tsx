@@ -1,9 +1,9 @@
 import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
-import {For, Show, createMemo, type JSX} from 'solid-js'
+import {For, Show, createMemo, onMount, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
-import type {SettingsTabId} from '../settings/last-tab.js'
+import {SETTINGS_TAB_ROUTES, type SettingsTabId} from '../settings/last-tab.js'
 import type {SettingsScope} from '@conciv/protocol'
 import {useAppData, useAppQueryClient} from '../app/context.js'
 import {usePluginListChange} from '../runtime/plugin/root.js'
@@ -37,18 +37,16 @@ type TabFace = {
   icon: IconName
 }
 
-type BuiltinTab = TabFace & {id: SettingsTabId; route: (typeof SECTION_ROUTE_IDS)[number]}
+type BuiltinTab = TabFace & {
+  id: SettingsTabId
+  route:
+    | '/panel/_authed/$sessionId/settings/general'
+    | '/panel/_authed/$sessionId/settings/shortcuts'
+    | '/panel/_authed/$sessionId/settings/plugins/'
+    | '/panel/_authed/$sessionId/settings/advanced'
+}
 
-type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
-
-const SECTION_ROUTE_IDS = [
-  '/panel/_authed/$sessionId/settings/general',
-  '/panel/_authed/$sessionId/settings/shortcuts',
-  '/panel/_authed/$sessionId/settings/plugins/',
-  '/panel/_authed/$sessionId/settings/plugins/$page',
-  '/panel/_authed/$sessionId/settings/advanced',
-  '/panel/_authed/$sessionId/settings/advanced/reset',
-] as const
+type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void; preload: () => Promise<unknown>}
 
 const MAIN_TABS: BuiltinTab[] = [
   {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/_authed/$sessionId/settings/general'},
@@ -65,6 +63,7 @@ const ADVANCED_TAB: BuiltinTab = {
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings')({component: SettingsLayout})
 
 function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
+  onMount(() => props.tab.preload())
   return (
     <Tabs.Trigger class={TAB} value={props.tab.id}>
       <Icon name={props.tab.icon} class={TAB_ICON} />
@@ -77,12 +76,12 @@ function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const navigate = Route.useNavigate()
   const router = useRouter()
-  for (const id of SECTION_ROUTE_IDS) void router.loadRouteChunk(router.routesById[id])
   const search = Route.useSearch()
   const builtin = (tab: BuiltinTab): SettingsTab => ({
     ...tab,
     selected: useMatch({from: tab.route, shouldThrow: false, select: () => true}),
     open: () => void navigate({to: `./${tab.id}`, replace: true, state: true}),
+    preload: () => router.preloadRoute({to: SETTINGS_TAB_ROUTES[tab.id], params: {sessionId: params().sessionId}}),
   })
   const mainTabs = MAIN_TABS.map(builtin)
   const appData = useAppData()
@@ -109,6 +108,11 @@ function SettingsLayout(): JSX.Element {
             params: {sessionId: params().sessionId, page},
             replace: true,
             state: true,
+          }),
+        preload: () =>
+          router.preloadRoute({
+            to: '/panel/$sessionId/settings/plugins/$page',
+            params: {sessionId: params().sessionId, page},
           }),
       }
     }),

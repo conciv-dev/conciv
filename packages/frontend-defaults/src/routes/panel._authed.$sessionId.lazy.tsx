@@ -1,7 +1,7 @@
 import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
-import {Show, createMemo, createSignal, type JSX} from 'solid-js'
+import {Show, createMemo, createSignal, onMount, type JSX} from 'solid-js'
 import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from '../app/context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from '../app/pane-context.js'
 import {createPaneStatus} from '../app/pane-status.js'
@@ -24,7 +24,7 @@ function PanelSession(): JSX.Element {
   const announce = useAnnounce()
   const router = useRouter()
   const navigate = Route.useNavigate()
-  void router.loadRouteChunk(router.routesById['/panel/_authed/$sessionId/_chat'])
+  onMount(() => router.preloadRoute({to: '/panel/$sessionId', params: {sessionId: params().sessionId}}))
 
   const chat = usePaneChat(() => params().sessionId)
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
