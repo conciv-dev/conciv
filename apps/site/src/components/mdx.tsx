@@ -26,7 +26,7 @@ import {
   DocsTableRow,
 } from './comparison-table'
 import {InstallSteps} from './landing/install-steps'
-import {OutsideAgentVideo} from './outside-agent-video'
+import {DocsVideo} from './docs-video'
 import {PermissionCheckDemo} from './permission-check-demo'
 import {CodeModeJobDemo} from './code-mode-job-demo'
 import {OutsideAgentDemo} from './outside-agent-demo'
@@ -72,7 +72,7 @@ function getMDXComponents(components?: MDXComponents) {
     OutsideAgentDemo,
     AgentPrompt,
     InstallSteps,
-    OutsideAgentVideo,
+    DocsVideo,
     ComparisonTable,
     Yes,
     Partly,
