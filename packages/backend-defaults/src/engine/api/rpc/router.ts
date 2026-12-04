@@ -26,7 +26,7 @@ import {
 import {widgetCaller} from '../../lib/cors.js'
 import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
-import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter} from './sessions.js'
+import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
 import {tabsRouter} from './tabs.js'
 import {jobsRouter} from './jobs.js'
@@ -336,6 +336,11 @@ function writeToPty(pty: TtySession, data: string): void {
   pty.write(data)
 }
 
+async function* harnessMenuSnapshots(chat: RpcDeps['chat'], signal: AbortSignal) {
+  for await (const harnesses of streamHarnessMenu(chat.harnesses, signal, chat.runtime))
+    yield {harnesses, defaultHarness: chat.defaultHarness.id}
+}
+
 async function* ptyEvents(events: AsyncIterable<PtyOutputEvent>) {
   for await (const event of events) {
     yield event.cursor === null ? event.item : withEventMeta(event.item, {id: String(event.cursor)})
@@ -641,13 +646,8 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
         }),
       ),
       harnesses: os.meta.harnesses.handler(
-        handlerGen(function* () {
-          return yield* Effect.promise(async (signal) => ({
-            harnesses: await Promise.all(
-              chat.harnesses.map((harness) => buildHarnessMenuEntry(harness, signal, chat.runtime)),
-            ),
-            defaultHarness: chat.defaultHarness.id,
-          }))
+        handlerGen(function* ({signal}) {
+          return yield* Effect.sync(() => harnessMenuSnapshots(chat, signal ?? chat.signal))
         }),
       ),
       commands: os.meta.commands.handler(

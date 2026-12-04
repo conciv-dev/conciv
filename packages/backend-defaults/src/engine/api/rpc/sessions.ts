@@ -226,6 +226,26 @@ export async function buildHarnessMenuEntry(
   return {...buildHarnessMeta(harness), ...listed, login}
 }
 
+export async function* streamHarnessMenu(
+  harnesses: readonly HarnessAdapter[],
+  signal: AbortSignal,
+  runtime: EngineRuntime,
+): AsyncGenerator<HarnessMenuEntry[]> {
+  const settled: (HarnessMenuEntry | undefined)[] = harnesses.map(() => undefined)
+  const pending = new Map(
+    harnesses.map((harness, index) => [
+      index,
+      buildHarnessMenuEntry(harness, signal, runtime).then((entry) => ({index, entry})),
+    ]),
+  )
+  while (pending.size > 0) {
+    const {index, entry} = await Promise.race(pending.values())
+    pending.delete(index)
+    settled[index] = entry
+    yield settled.filter((listed) => listed !== undefined)
+  }
+}
+
 const sameModel = (model: string | null) => (model === null ? isNull(sessions.model) : eq(sessions.model, model))
 
 const sameEffort = (effort: ReasoningEffort | null) =>

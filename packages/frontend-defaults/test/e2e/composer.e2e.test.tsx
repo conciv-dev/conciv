@@ -444,10 +444,32 @@ describe('picking a model and an effort', () => {
 })
 
 describe('switching the harness', () => {
-  test('while a reply runs the other harness’s models are disabled, a model of another harness asks first when the chat has history, the next reply runs on it, and each reply then names its harness', async () => {
+  test('the menu shows each harness as the engine sends it, while another is still listing, with the notice of one that is not logged in; while a reply runs the other harness’s models are disabled, a model of another harness asks first when the chat has history, the next reply runs on it, and each reply then names its harness', async () => {
     const user = userEvent.setup({delay: null})
-    const secondHarness = harness('second', 'second', [{id: 'second-fast', name: 'Fast 1', group: 'Second'}])
-    const engine: FakeEngine = composerEngine({harnesses: [ENGINE_HARNESS, secondHarness]})
+    const secondHarness = {
+      ...harness('second', 'second', [{id: 'second-fast', name: 'Fast 1', group: 'Second'}]),
+      login: {loggedIn: false as const, message: 'second is not logged in. Run `second login` in a terminal.'},
+    }
+    const listed = [ENGINE_HARNESS, secondHarness].map(
+      ({harness: meta, models, defaultModel, modelsFailed, login}) => ({
+        ...meta,
+        models,
+        defaultModel,
+        modelsFailed,
+        login,
+      }),
+    )
+    const engine: FakeEngine = composerEngine({
+      harnesses: [ENGINE_HARNESS, secondHarness],
+      handlers: {
+        meta: {
+          harnesses: async function* (_input, call) {
+            yield {harnesses: listed, defaultHarness: ENGINE_HARNESS.harness.id}
+            await new Promise<void>((resolve) => call.signal?.addEventListener('abort', () => resolve()))
+          },
+        },
+      },
+    })
     const gate = engine.gate()
     engine.reply(FakeLLM.text('First answer'), FakeLLM.text('Second answer'))
     await mountShell({engine})
@@ -460,6 +482,7 @@ describe('switching the harness', () => {
     expect(await screen.findByRole('button', {name: 'Stop generating'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Model: Opus 5.5 (engine)'}))
     await expect.element(page.getByRole('option', {name: 'Fast 1 (second)', disabled: true})).toBeVisible()
+    expect(screen.getByText('second is not logged in. Run `second login` in a terminal.')).toBeVisible()
     await expect.element(page.getByRole('option', {name: /^Sonnet 5\.5/, disabled: false})).toBeVisible()
     const search = await screen.findByRole('textbox', {name: 'Search models'})
     await expect.element(search).toHaveFocus()

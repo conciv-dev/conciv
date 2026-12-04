@@ -71,7 +71,7 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
   const layers = useLayers()
   const pane = usePane()
   const own = useSessionModels(() => props.sessionId)
-  const catalog = useQuery(() => appData.utils.meta.harnesses.queryOptions())
+  const catalog = useQuery(() => appData.utils.meta.harnesses.liveOptions())
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
   const {setModel, setEffort, switchHarness} = useSessionChoices(() => props.sessionId)
   const row = () => (session.isPending ? undefined : session.data)

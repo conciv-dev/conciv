@@ -197,7 +197,7 @@ describe.concurrent('outside agents', () => {
 })
 
 describe.concurrent('harness listing', () => {
-  test('the harness menu lists every harness of the engine with its models, the default first', async ({
+  test('the harness menu sends each harness of the engine as it is ready, with its models, the default first', async ({
     createEngine,
     connect,
     expect,
@@ -212,7 +212,11 @@ describe.concurrent('harness listing', () => {
       },
     )
 
-    await expect(connect(engine).meta.harnesses()).resolves.toMatchObject({
+    const snapshots: {harnesses: unknown[]}[] = []
+    for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
+
+    expect(snapshots.map((snapshot) => snapshot.harnesses.length)).toEqual([1, 2])
+    expect(snapshots.at(-1)).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
         {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
@@ -239,7 +243,9 @@ describe('a harness whose CLI fails its model list', () => {
       modelsFailed: true,
       harness: {id: 'claude', persistentPty: true},
     })
-    await expect(rpc.meta.harnesses()).resolves.toMatchObject({
+    const snapshots: unknown[] = []
+    for await (const snapshot of await rpc.meta.harnesses()) snapshots.push(snapshot)
+    expect(snapshots.at(-1)).toMatchObject({
       harnesses: [{id: 'claude', models: [], modelsFailed: true}],
     })
   })

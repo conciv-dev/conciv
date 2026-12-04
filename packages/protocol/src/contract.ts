@@ -513,7 +513,7 @@ export const contract = {
   },
   meta: {
     models: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatModelsSchema),
-    harnesses: oc.output(ChatHarnessesSchema),
+    harnesses: oc.output(asyncIteratorObject(ChatHarnessesSchema)),
     commands: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatCommandsSchema),
     tools: oc.input(SessionIdInput).output(ChatToolsSchema),
     engine: oc.output(EngineStalenessSchema),
