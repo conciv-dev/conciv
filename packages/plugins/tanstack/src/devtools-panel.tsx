@@ -7,9 +7,9 @@ import type {QueryClient} from '@tanstack/react-query'
 import type {AnyRouter} from '@tanstack/react-router'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
-import type {ReactTree} from '@conciv/frontend-plugin-api/page'
-import {findQueryClient} from './query-adapter.js'
-import {failureMessage, findRouter} from './router-adapter.js'
+import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
+import {clientFromFiber} from './query-adapter.js'
+import {failureMessage, routerFromFiber} from './router-adapter.js'
 import type {FlightTargets, Tab} from './devtools-flight-animation.js'
 import {
   DEVTOOLS_ASK_EVENT,
@@ -153,19 +153,24 @@ function addDevtoolsPanel(ctx: Context, targets: FlightTargets, spec: DevtoolsSp
   return listed
 }
 
+function watchFiber<T>(tree: Accessor<ReactTree | null>, match: (fiber: ReactFiber) => T | null): Accessor<T | null> {
+  const found = Effect.runSync(SubscriptionRef.make<T | null>(null))
+  createKeyed(
+    tree,
+    (current) =>
+      runInOwnerScope(current.watch(match).pipe(Stream.runForEach((value) => SubscriptionRef.set(found, value)))),
+    {otherwise: () => Effect.runSync(SubscriptionRef.set(found, null))},
+  )
+  return follow(found)
+}
+
 export function addDevtoolsPanels(
   ctx: Context,
   tree: Accessor<ReactTree | null>,
   targets: FlightTargets,
 ): Readonly<Record<Tab, Accessor<boolean>>> {
-  const queryClient = createMemo(() => {
-    const current = tree()
-    return current === null ? null : findQueryClient(current)
-  })
-  const router = createMemo(() => {
-    const current = tree()
-    return current === null ? null : findRouter(current)
-  })
+  const queryClient = watchFiber(tree, clientFromFiber)
+  const router = watchFiber(tree, routerFromFiber)
   const announced = followPanels()
   const routerPanel = createMemo(() => announced().router)
   const queryPanel = createMemo(() => announced().query)

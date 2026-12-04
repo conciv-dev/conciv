@@ -33,8 +33,9 @@ On a host where conciv's bundler plugin runs (Vite, webpack, Rspack; not Next.js
 the plugin shows the app's own TanStack devtools as tabs in conciv's pane, against the app's live router and query
 client. Nothing is set up in the app's code.
 
-- The router and the query client are found by walking React's fibers from the page plugin's `rootFibers()`, which
-  updates as roots mount: the `router` prop of a `RouterProvider`, the `client` prop of a `QueryClientProvider`.
+- The router and the query client are found by walking React's fibers with the page plugin's `watch()`, which follows
+  them across React commits, so providers a root renders after a loading screen are found too: the `router` prop of a
+  `RouterProvider`, the `client` prop of a `QueryClientProvider`.
 - A tab lists only when the page has what it inspects and the app imports the devtools package: `Router` with a
   router found and `@tanstack/react-router-devtools` imported, `Query` with a query client found and
   `@tanstack/react-query-devtools` imported. Both packages are optional peer dependencies; the devtools are the

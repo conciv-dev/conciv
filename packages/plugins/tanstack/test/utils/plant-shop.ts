@@ -37,6 +37,7 @@ export async function startPlantShop() {
     container.remove()
   })
   return {
+    renderLoading: () => app.render(createElement('p', null, 'Loading the shop')),
     render: (devtools: (router: AnyRouter) => ReactNode) =>
       app.render(
         createElement(

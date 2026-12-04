@@ -10,7 +10,7 @@ function isQueryClient(candidate: unknown): candidate is QueryClient {
   return Predicate.isObject(candidate) && Predicate.isFunction(candidate.getQueryCache)
 }
 
-function clientFromFiber(fiber: ReactFiber): QueryClient | null {
+export function clientFromFiber(fiber: ReactFiber): QueryClient | null {
   const props: unknown = fiber.memoizedProps
   if (!Predicate.isObject(props)) return null
   if (isQueryClient(props.client)) return props.client
@@ -18,7 +18,7 @@ function clientFromFiber(fiber: ReactFiber): QueryClient | null {
   return null
 }
 
-export function findQueryClient(tree: ReactTree): QueryClient | null {
+function findQueryClient(tree: ReactTree): QueryClient | null {
   return findInFibers(tree, clientFromFiber)
 }
 
