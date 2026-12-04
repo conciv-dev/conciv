@@ -36,7 +36,7 @@ shaped as `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline i
 print warnings and errors from it), or to stderr when it gave none, and to OTLP when an endpoint is set. An insert that
 still fails is dropped and counted (`logs.level` answers `dropped`), never logged. Stored events older than
 `logRetention` (config, `7d` by default, `<n>d`, `<n>h` or `<n>m`) are deleted once at start and then every half of the
-window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with `logs.cleanup`, and the CLI has
+window. Agents read them with `logs.query` and `logs.tail` (the same `where`, checked on each new event), run the cleanup with `logs.cleanup`, and the CLI has
 `conciv logs` (the newest events, or `--follow` with `--level` and `--source`), `conciv logs query '<predicate>'`
 (`--since`, `--until`, `--grep`, `--sort`, `--limit`, `--cursor`, `--group-by`, `--bucket`), `conciv logs fields` and
 `conciv logs cleanup`. A `where` is CEL over the fields `id`, `timestamp`, `level`, `service`, `environment`, `source`,

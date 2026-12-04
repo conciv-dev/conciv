@@ -2,6 +2,7 @@ import {Effect, Layer, ManagedRuntime} from 'effect'
 import {
   contractError,
   engineContractErrors,
+  type LogEvent,
   type LogLevels,
   type LogsAttributes,
   type LogsQuery,
@@ -60,9 +61,17 @@ export function createLogs() {
     },
     query: async (input: LogsQuery) => ({level: levels.engine, ...(await run(Logs.query(input)))}),
     attributes: (input: LogsAttributes) => run(Logs.attributes(input)),
-    tail: async function* (input: LogsTailInput, call: Call) {
-      for await (const row of inserted.read(call.signal)) if (Logs.tailMatches(row, input)) yield toLogEvent(row)
+    tail: async (input: LogsTailInput, call: Call) => {
+      const matches = await run(Logs.tail(input))
+      return tailed(inserted.read(call.signal), matches)
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
+  }
+}
+
+async function* tailed(rows: AsyncIterable<StoredLogEvent>, matches: (row: LogEvent) => boolean) {
+  for await (const row of rows) {
+    const event = toLogEvent(row)
+    if (matches(event)) yield event
   }
 }

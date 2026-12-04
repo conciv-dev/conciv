@@ -4,7 +4,7 @@ import {Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
 import type {ClientLogEvent, contract} from '@conciv/protocol'
 import {keptAtLevel} from '@internal/logs-query/client-event'
-import {tailMatches} from '@internal/logs-query/logs'
+import * as Logs from '@internal/logs-query/logs'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
 import {logAtLevel} from '../../../util/observability/host-sink.js'
@@ -59,11 +59,9 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     ),
     tail: os.logs.tail.handler(
       handlerGen(function* ({input, signal}) {
-        const rows = yield* Stream.toAsyncIterableEffect(
-          Stream.unwrap(LogStore.Service.use((store) => Effect.succeed(store.tail))).pipe(
-            Stream.filter((row) => tailMatches(row, input)),
-          ),
-        )
+        const matches = yield* Logs.tail(input)
+        const store = yield* LogStore.Service
+        const rows = yield* Stream.toAsyncIterableEffect(store.tail.pipe(Stream.filter(matches)))
         return relayEvents(rows[Symbol.asyncIterator](), signal)
       }),
     ),

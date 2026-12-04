@@ -148,6 +148,7 @@ export type LogsAttributesOutput = z.infer<typeof LogsAttributesOutput>
 export const LogsTailInput = z.object({
   level: z.array(EventLevel).max(6).optional(),
   source: LogSource.optional(),
+  where: LogWhere.optional(),
 })
 export type LogsTailInput = z.infer<typeof LogsTailInput>
 
