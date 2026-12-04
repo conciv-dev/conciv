@@ -27,6 +27,7 @@ export type ViewState = {
   chosen: Filters
   applied: Filters
   logs: {draft: string; live: boolean; opened: string | undefined}
+  sessions: {opened: string | undefined}
 }
 
 export type View = {readonly state: ViewState; readonly set: SetStoreFunction<ViewState>}
@@ -43,6 +44,7 @@ export function createView(): View {
     chosen: structuredClone(DEFAULT_FILTERS),
     applied: structuredClone(DEFAULT_FILTERS),
     logs: {draft: '', live: false, opened: undefined},
+    sessions: {opened: undefined},
   })
   return {state, set}
 }

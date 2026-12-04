@@ -31,7 +31,7 @@ const STATUS_TONE: Record<RunStatus, Tone> = {
   aborted: 'neutral',
 }
 
-function runColumns(ui: InternalUi): Column<Run>[] {
+export function runColumns(ui: InternalUi): Column<Run>[] {
   return [
     {
       id: 'started',
