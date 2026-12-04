@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createWebStorageHistory, type WebStorage} from '@conciv/storage-history'
+import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {createWebStorageHistory} from '@conciv/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -47,23 +47,21 @@ function runDisposers(disposers: ReadonlyArray<() => void>): void {
   }
 }
 
-function memoryStorage(): WebStorage {
-  const values = new Map<string, string>()
-  return {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => {
-      values.set(key, value)
-    },
-  }
-}
-
 function widgetHistory(widget: string | undefined): RouterHistory {
-  const session = widget === undefined ? undefined : readSessionStorage()
+  const storage = widget === undefined ? undefined : readSessionStorage()
+  if (widget === undefined || storage === undefined) return createMemoryHistory({initialEntries: ['/']})
   return createWebStorageHistory({
-    storage: session ?? memoryStorage(),
-    key: `conciv-history:${widget ?? ''}`,
+    storage,
+    key: `conciv-history:${widget}`,
     onError: (error) =>
-      log.warn({action: 'persistence', message: 'the widget history could not be read or saved', error}),
+      log.warn({
+        action: 'persistence',
+        message:
+          error.code === 'persistence.NOT_STORED'
+            ? 'the widget history could not be saved'
+            : 'the widget history could not be read',
+        error,
+      }),
   })
 }
 

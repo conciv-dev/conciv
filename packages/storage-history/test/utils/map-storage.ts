@@ -9,3 +9,12 @@ export function mapStorage(seed: Record<string, string> = {}): WebStorage {
     },
   }
 }
+
+export function refusingStorage(): WebStorage {
+  return {
+    getItem: () => null,
+    setItem: () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    },
+  }
+}

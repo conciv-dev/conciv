@@ -37,7 +37,9 @@
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
+    "@conciv/errors": "workspace:^",
     "@tanstack/history": "^1.162.5",
+    "evlog": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -49,6 +51,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 3
   }
 }
