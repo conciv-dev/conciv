@@ -1,6 +1,6 @@
-import {Show, untrack, type JSX} from 'solid-js'
+import {Show, createEffect, untrack, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
+import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
@@ -45,7 +45,11 @@ const DIFF_FILES = 'text-chat-text-3'
 const DIFF_ADDS = 'text-chat-success'
 const DIFF_DELS = 'text-chat-danger'
 const VIEW_GROUP = 'flex-1 flex items-stretch justify-end min-w-0'
-const VIEW_LIST = 'relative flex items-stretch min-w-0 overflow-x-auto overflow-y-hidden [scrollbar-width:none]'
+const VIEW_SCROLL = 'flex min-w-0'
+const VIEW_VIEWPORT =
+  'flex min-w-0 scroll-px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start),#000_calc(100%_-_var(--fade-end)),transparent)]'
+const VIEW_CONTENT = 'flex'
+const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
   'flex-none flex items-center px-2.5 py-3 text-chat-xs leading-3.75 font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] motion-reduce:[transition:none] hover:bg-chat-fill data-[selected]:text-chat-text-hi data-[selected]:bg-chat-fill'
 const VIEW_LINE = 'flex items-baseline gap-1.5 min-w-0'
@@ -57,6 +61,14 @@ const VIEW_HINT = 'font-chat text-chat-hint ps-1.5 border-s border-s-solid borde
 const VIEW_HINT_DIGIT = 'font-chat-mono text-chat-micro'
 const VIEW_INDICATOR =
   'chat-view-indicator top-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:200ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
+
+const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
+
+function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
+  createEffect(() => {
+    if (shown()) element.scrollIntoView(REVEAL)
+  })
+}
 
 function chipStatus(status: SessionStatus): ChipStatus | undefined {
   if (status.kind === 'unstarted') return undefined
@@ -93,34 +105,44 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
         activationMode="manual"
         ids={{trigger: viewTabId, content: viewTabPanelId}}
       >
-        <Tabs.List class={VIEW_LIST} aria-label="Session views">
-          <Key each={props.views} by="id">
-            {(view, index) => {
-              const content = untrack(view).content
-              return (
-                <Tabs.Trigger
-                  class={VIEW_BTN}
-                  value={view().id}
-                  tabIndex={props.activeView === null && index() === 0 ? 0 : undefined}
-                  aria-label={content ? (view().missing ? view().label : undefined) : view().label}
-                >
-                  <span class={VIEW_LINE}>
-                    <Show when={view().icon}>{(icon) => <Icon name={icon()} class={VIEW_ICON} />}</Show>
-                    {content ? (
-                      <span class={PLUGIN_LABEL}>{content()}</span>
-                    ) : (
-                      <TruncatedText class={VIEW_LABEL} text={view().label} />
-                    )}
-                    <span class={VIEW_HINT} aria-hidden="true">
-                      <span class={VIEW_HINT_DIGIT}>{index() + 1}</span>
-                    </span>
-                  </span>
-                </Tabs.Trigger>
-              )
-            }}
-          </Key>
-          <Tabs.Indicator class={VIEW_INDICATOR} hidden={props.activeView === null} />
-        </Tabs.List>
+        <ScrollArea.Root class={VIEW_SCROLL}>
+          <ScrollArea.Viewport class={VIEW_VIEWPORT}>
+            <ScrollArea.Content class={VIEW_CONTENT}>
+              <Tabs.List class={VIEW_LIST} aria-label="Session views">
+                <Key each={props.views} by="id">
+                  {(view, index) => {
+                    const content = untrack(view).content
+                    return (
+                      <Tabs.Trigger
+                        ref={(element) => revealWhenShown(element, () => props.activeView === view().id)}
+                        class={VIEW_BTN}
+                        value={view().id}
+                        tabIndex={props.activeView === null && index() === 0 ? 0 : undefined}
+                        aria-label={content ? (view().missing ? view().label : undefined) : view().label}
+                      >
+                        <span class={VIEW_LINE}>
+                          <Show when={view().icon}>{(icon) => <Icon name={icon()} class={VIEW_ICON} />}</Show>
+                          {content ? (
+                            <span class={PLUGIN_LABEL}>{content()}</span>
+                          ) : (
+                            <TruncatedText class={VIEW_LABEL} text={view().label} />
+                          )}
+                          <span class={VIEW_HINT} aria-hidden="true">
+                            <span class={VIEW_HINT_DIGIT}>{index() + 1}</span>
+                          </span>
+                        </span>
+                      </Tabs.Trigger>
+                    )
+                  }}
+                </Key>
+                <Tabs.Indicator class={VIEW_INDICATOR} hidden={props.activeView === null} />
+              </Tabs.List>
+            </ScrollArea.Content>
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar orientation="horizontal">
+            <ScrollArea.Thumb />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
       </Tabs.Root>
     </div>
   )
