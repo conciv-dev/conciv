@@ -153,7 +153,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-5">
+      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-chat-inset">
         <Show
           when={props.prompt}
           fallback={

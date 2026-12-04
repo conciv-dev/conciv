@@ -22,7 +22,7 @@ import {useStartSession} from '../app/start-session.js'
 const sessionRoute = getRouteApi('/panel/$sessionId')
 
 const RAIL =
-  'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-5 pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
+  'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-chat-inset pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
 const RAIL_LEFT = 'flex flex-1 flex-col justify-center min-w-0 gap-[3px]'
 const RAIL_MICROLABEL =
   '[font-family:var(--chat-mono)] text-[length:var(--chat-text-micro)] leading-[1.2] uppercase tracking-[0.14em] [color:var(--chat-microlabel)] whitespace-nowrap'
