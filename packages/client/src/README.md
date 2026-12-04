@@ -29,7 +29,7 @@ Source for @conciv/client: one client, `ConcivClient` (`Conciv.make`), over the 
 
 - `close` (`chat/chat-connection.ts`): aborts every stream the connection opened
 - `hydrate` (`chat/chat-connection.ts`): the `rpc.chat.hydrate` RPC
-- `setupEngineReachability` (`connection/reachability.ts`): sets the onlineManager event listener and window online/offline listeners
+- `setupEngineReachability` (`connection/reachability.ts`): feeds the connection's reachability into onlineManager, which keeps its own window online/offline listeners
 - `useChatSession` (`client.ts`): calls `rpc.chat.stop` and `rpc.chat.permissionDecision`
 
 ## Verification
