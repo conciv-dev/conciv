@@ -17,7 +17,7 @@ export type ButtonVariant =
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'bare' | 'none'
 
 const button = cva(
-  'inline-flex items-center justify-center gap-1.5 [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
+  'inline-flex items-center justify-center [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
   {
     variants: {
       variant: {
@@ -33,16 +33,16 @@ const button = cva(
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: 'font-chat focus-ring text-[0.6875rem] leading-4 rounded-chat-surface-sm py-0.75 px-2',
-        sm: 'font-chat focus-ring text-[0.75rem] leading-5 rounded-chat-surface-sm py-0.75 px-2.5',
-        md: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md py-1.25 px-3',
-        lg: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md py-1.75 px-4',
-        'icon-xs': 'font-chat focus-ring rounded-chat-surface-sm size-6',
-        'icon-sm': 'font-chat focus-ring rounded-chat-surface-sm size-7',
-        icon: 'font-chat focus-ring rounded-chat-surface-md size-8',
-        'icon-lg': 'font-chat focus-ring rounded-chat-surface-md size-9',
-        bare: 'font-chat focus-ring text-[0.75rem] p-0',
-        none: '',
+        xs: 'font-chat focus-ring text-[0.6875rem] leading-4 rounded-chat-surface-sm pad-optical-0.75 [&_svg]:icon-line',
+        sm: 'font-chat focus-ring text-[0.75rem] leading-5 rounded-chat-surface-sm pad-optical-0.75 [&_svg]:icon-line',
+        md: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-1.25 [&_svg]:icon-line',
+        lg: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-1.75 [&_svg]:icon-line',
+        'icon-xs': 'font-chat focus-ring gap-1.5 rounded-chat-surface-sm size-6',
+        'icon-sm': 'font-chat focus-ring gap-1.5 rounded-chat-surface-sm size-7',
+        icon: 'font-chat focus-ring gap-1.5 rounded-chat-surface-md size-8',
+        'icon-lg': 'font-chat focus-ring gap-1.5 rounded-chat-surface-md size-9',
+        bare: 'font-chat focus-ring gap-1.5 text-[0.75rem] p-0',
+        none: 'gap-1.5',
       },
     },
     defaultVariants: {variant: 'solid', size: 'md'},

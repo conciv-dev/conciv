@@ -13,7 +13,7 @@ const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
 
 const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-[readonly]:!opacity-100 data-[readonly]:bg-chat-fill-soft data-[readonly]:text-chat-text-2`
 const ITEM_PREVIEW =
-  'inline-flex items-center gap-0.5 h-6 ps-2 pe-2 has-[button]:pe-0.5 rounded-chat-chip bg-chat-fill-strong [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-hi data-[highlighted]:border-chat-accent data-[highlighted]:bg-chat-accent-20'
+  'inline-flex items-center h-6 leading-5 pad-optical-0.25 [&_button]:icon-line rounded-chat-chip bg-chat-fill-strong [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-hi data-[highlighted]:border-chat-accent data-[highlighted]:bg-chat-accent-20'
 const INPUT =
   'flex-1 min-w-24 h-6 bg-transparent [border:none] px-1 text-inherit text-[0.8125rem] focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
 
@@ -79,15 +79,11 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
           {(tag, index) => (
             <Ark.Item index={index()} value={tag}>
               <Ark.ItemPreview class={ITEM_PREVIEW}>
-                <Ark.ItemText>{tag}</Ark.ItemText>
+                <Ark.ItemText class="text-cap-box">{tag}</Ark.ItemText>
                 <Show when={!readOnly() && !disabled()}>
                   <Ark.ItemDeleteTrigger
                     asChild={(triggerProps) => (
-                      <TooltipIconButton
-                        {...triggerProps()}
-                        tooltip={`Remove ${tag}`}
-                        class="rounded-[0.1875rem] size-4.5"
-                      >
+                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="rounded-[0.1875rem]">
                         <X class="size-3" aria-hidden="true" />
                       </TooltipIconButton>
                     )}
