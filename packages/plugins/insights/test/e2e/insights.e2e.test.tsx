@@ -136,8 +136,13 @@ describe('the Insights tab', () => {
     await waitFor(() =>
       expect(within(panel).queryByRole('cell', {name: 'Shop engine answered slowly'})).not.toBeInTheDocument(),
     )
-    const failed = within(panel).getByRole('cell', {name: 'Shop upload failed'})
     expect(within(panel).queryByRole('cell', {name: 'Shop composer opened'})).not.toBeInTheDocument()
+
+    await user.click(within(filters).getByRole('combobox', {name: 'Time range'}))
+    await user.click(await screen.findByRole('option', {name: 'Last 7 days'}))
+    expect(await within(panel).findByRole('table', {name: 'Logs', busy: true})).toBeVisible()
+    expect(await within(panel).findByRole('table', {name: 'Logs', busy: false})).toBeVisible()
+    const failed = await within(panel).findByRole('cell', {name: 'Shop upload failed'})
 
     const failedRow = within(panel).getByRole('row', {name: /Shop upload failed/})
     await user.click(failed)

@@ -193,7 +193,7 @@ function matchesFilters(row: LogRow, filters: LogFilters): boolean {
   )
 }
 
-function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.Element {
+function LogList(props: {ui: InternalUi; view: View; data: InsightsData; busy: boolean}): JSX.Element {
   const columns = createMemo(() => logColumns(props.ui))
   const filters = createMemo(() => readFilters(props.view), undefined, {equals: isEqual})
   const rows = useLiveQuery((q) => {
@@ -224,6 +224,7 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.E
           rows={entries()}
           readKey={(entry) => `${entry.row.id}|${entry.count}`}
           columns={columns()}
+          busy={props.busy}
           onRowClick={(entry) => props.view.set('logs', 'opened', entry.row.id)}
         />
         <props.ui.Drawer open={opened() !== undefined} onOpenChange={close} title="Log details" contained>
@@ -356,8 +357,8 @@ export function LogsSection(props: SectionProps & {view: View}): JSX.Element {
       <Show when={tailFilters()} keyed>
         {(filters) => <LiveTail utils={props.utils} data={props.data} filters={filters} />}
       </Show>
-      <Loaded ui={props.ui} what="logs" busy={pending()}>
-        <LogList ui={props.ui} view={props.view} data={props.data} />
+      <Loaded ui={props.ui} what="logs">
+        <LogList ui={props.ui} view={props.view} data={props.data} busy={pending()} />
       </Loaded>
     </div>
   )

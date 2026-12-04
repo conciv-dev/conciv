@@ -17,6 +17,7 @@ type TableProps<Row> = {
   readonly readKey: (row: Row) => string
   readonly columns: readonly Column<Row>[]
   readonly onRowClick?: (row: Row) => void
+  readonly busy?: boolean
   readonly more?: boolean
   readonly onMore?: () => void
   readonly loadingMore?: boolean
@@ -61,7 +62,11 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
   }
   return (
     <div class="overscroll-contain @container flex-1 min-h-0 overflow-auto">
-      <table aria-label={props.label} class="text-chat-md text-chat-text font-chat w-full border-collapse table-fixed">
+      <table
+        aria-label={props.label}
+        aria-busy={props.busy === true ? 'true' : undefined}
+        class="text-chat-md text-chat-text font-chat w-full border-collapse table-fixed aria-busy:opacity-60"
+      >
         <colgroup>
           <For each={props.columns}>
             {(column) => <col class={readShownClass(column, COL_SHOWN_FROM)} style={readWidthStyle(column)} />}
