@@ -18,6 +18,7 @@ import {tanstackToolLabel, tanstackToolName, type TanstackToolName} from './tool
 import {createFlightTargets} from './devtools-flight-animation.js'
 import {addDevtoolsFlight} from './devtools-flight.js'
 import {addDevtoolsPanels} from './devtools-panel.js'
+import {addDevtoolsSettings} from './devtools-settings.js'
 import {errorRingLayer} from './error-ring.js'
 import {tanstackErrors} from './errors/errors.js'
 import {execute} from './operations.js'
@@ -565,7 +566,7 @@ const tanstack: Plugin.Definition = Plugin.define({
     )
 
     const targets = createFlightTargets()
-    addDevtoolsPanels(
+    const listed = addDevtoolsPanels(
       ctx,
       () => {
         const live = tree()
@@ -573,7 +574,7 @@ const tanstack: Plugin.Definition = Plugin.define({
       },
       targets,
     )
-    addDevtoolsFlight(ctx, targets, ctx.icons.logo)
+    addDevtoolsSettings(ctx, ctx.icons.logo, addDevtoolsFlight(ctx, targets, ctx.icons.logo), listed)
 
     ctx.add(Slot, {at: 'session.status', render: () => <InspectorChip ui={ctx.ui} logo={ctx.icons.logo} />})
 

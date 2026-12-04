@@ -18,7 +18,7 @@ import {accessorStream, runInOwnerScope} from './solid-runtime.js'
 
 type Devtool = FlightMachine.Devtool
 
-type Announced = Readonly<Partial<Record<Devtool, HTMLElement>>>
+export type Announced = Readonly<Partial<Record<Devtool, HTMLElement>>>
 
 const Announce = z.object({
   devtool: z.enum(FlightMachine.DEVTOOLS),
@@ -84,7 +84,16 @@ function readPageEvents(present: Announced, tabs: Readonly<Record<Tab, PanelStat
   })
 }
 
-export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): void {
+export type DevtoolsFlight = {
+  readonly state: SubscriptionRef.SubscriptionRef<FlightMachine.State>
+  readonly announced: SubscriptionRef.SubscriptionRef<Announced>
+  readonly send: (event: FlightMachine.Event) => void
+}
+
+export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: IconName): DevtoolsFlight {
+  const state = Effect.runSync(SubscriptionRef.make(FlightMachine.initial))
+  const announced = Effect.runSync(SubscriptionRef.make<Announced>({}))
+  const inbox = Effect.runSync(Queue.unbounded<FlightMachine.Event>())
   const tabState = (tab: Tab): PanelState => {
     const session = ctx.sessions.attached()
     return session === undefined ? 'closed' : ctx.layout.state(`${ctx.id}:${tab}-devtools`, session)
@@ -98,9 +107,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
 
   runInOwnerScope(
     Effect.gen(function* () {
-      const state = yield* SubscriptionRef.make(FlightMachine.initial)
-      const announced = yield* SubscriptionRef.make<Announced>({})
-      const inbox = yield* Queue.unbounded<FlightMachine.Event>()
       const flights = yield* FiberMap.make<Devtool>()
       const store = yield* makeSavedButtons(ctx.client)
 
@@ -194,4 +200,5 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       ).pipe(Stream.runForEach(dispatch))
     }),
   )
+  return {state, announced, send: (event) => void Queue.offerUnsafe(inbox, event)}
 }

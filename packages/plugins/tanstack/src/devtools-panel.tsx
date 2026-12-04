@@ -13,7 +13,7 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {failureMessage, findRouter} from './router-adapter.js'
-import type {FlightTargets} from './devtools-flight-animation.js'
+import type {FlightTargets, Tab} from './devtools-flight-animation.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
@@ -124,15 +124,21 @@ function addDevtoolsPanel(
     return {default: () => <DevtoolsPane mount={mount} />}
   })
   const ui = OpaqueUi.toInternal(ctx.ui)
+  const listed = () => available()[spec.id] && spec.found()
   ctx.add(Panel, {
     id: tab.id,
     region: 'pane',
-    list: () => (available()[spec.id] && spec.found() ? [tab] : []),
+    list: () => (listed() ? [tab] : []),
     render: () => renderDevtools(ui, Pane),
   })
+  return listed
 }
 
-export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>, targets: FlightTargets) {
+export function addDevtoolsPanels(
+  ctx: Context,
+  tree: Accessor<ReactTree | null>,
+  targets: FlightTargets,
+): Readonly<Record<Tab, Accessor<boolean>>> {
   const queryClient = createMemo(() => {
     const current = tree()
     return current === null ? null : findQueryClient(current)
@@ -147,18 +153,19 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
     refetchOnWindowFocus: false,
   }))
   const available = () => answer.data ?? NONE
-  addDevtoolsPanel(ctx, available, targets, {
+  const routerListed = addDevtoolsPanel(ctx, available, targets, {
     id: 'router',
     title: 'Router',
     icon: RouteIcon,
     found: () => router() !== null,
     load: (url) => loadRouterPane(url, router),
   })
-  addDevtoolsPanel(ctx, available, targets, {
+  const queryListed = addDevtoolsPanel(ctx, available, targets, {
     id: 'query',
     title: 'Query',
     icon: DatabaseIcon,
     found: () => queryClient() !== null,
     load: (url) => loadQueryPane(url, queryClient, ctx),
   })
+  return {router: routerListed, query: queryListed}
 }
