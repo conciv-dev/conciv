@@ -9,6 +9,12 @@ function servedDevtools(): Plugin {
   return {
     name: 'conciv-tanstack-devtools-test',
     apply: 'serve',
+    enforce: 'pre',
+    config: () => ({
+      optimizeDeps: {
+        include: ['@tanstack/react-devtools', '@tanstack/react-router-devtools', '@tanstack/react-query-devtools'],
+      },
+    }),
     resolveId: (id, importer) => Effect.runPromise(hooks.resolveId(id, importer)),
     load: (id) => Effect.runPromise(hooks.load(id)),
   }
