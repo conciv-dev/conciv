@@ -1,6 +1,11 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const iosErrors = /* @__PURE__ */ defineErrorCatalog('ios', {
+  WIDGET_COMMAND_FAILED: {
+    message: ({command}: {command: string}) => `the widget did not ${command}`,
+    why: 'The native app asked the widget for a step the widget could not finish.',
+    fix: "Read the cause; the widget's logs carry it too.",
+  },
   INVALID_OPTIONS: {
     status: 400,
     message: ({detail}: {detail: string}) => `Invalid ios plugin options: ${detail}`,

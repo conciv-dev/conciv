@@ -1,5 +1,5 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import {isField, isHtml, isInput, isShadowRoot} from './elements.js'
+import {isField, isHtml, isInput, isLabel, isShadowRoot} from './elements.js'
 
 export type Refs = {map: Map<string, WeakRef<Element>>; n: number}
 export type RefAdder = (el: Element) => string
@@ -123,14 +123,20 @@ function snapNode(el: Element, addRef: RefAdder): SnapNode {
   }
 }
 
+function collectInteresting(el: Element): Element[] {
+  const children = [...Array.from(pageShadowRoot(el)?.children ?? []), ...Array.from(el.children)]
+  return [...(isInteresting(el) ? [el] : []), ...children.flatMap(collectInteresting)]
+}
+
+function standsForListedControl(el: Element, listed: ReadonlySet<Element>): boolean {
+  const control = isLabel(el) ? el.control : null
+  return control !== null && listed.has(control)
+}
+
 export function buildSnapshot(root: Element, addRef: RefAdder): SnapNode[] {
-  const out: SnapNode[] = []
-  const walk = (el: Element): void => {
-    if (isInteresting(el)) out.push(snapNode(el, addRef))
-    for (const child of [...Array.from(pageShadowRoot(el)?.children ?? []), ...Array.from(el.children)]) walk(child)
-  }
-  walk(root)
-  return out
+  const elements = collectInteresting(root)
+  const listed = new Set(elements)
+  return elements.filter((el) => !standsForListedControl(el, listed)).map((el) => snapNode(el, addRef))
 }
 
 export function addRef(el: Element, refs: Refs): string {
@@ -146,7 +152,7 @@ export function selectDeep(scope: ParentNode, selector: string): Element[] {
   return [scope, ...openShadowRoots(scope)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
 }
 
-export function pageShadowRoot(element: Element): ShadowRoot | null {
+function pageShadowRoot(element: Element): ShadowRoot | null {
   if (element.shadowRoot === null) return null
   return isOurs(element) ? null : element.shadowRoot
 }

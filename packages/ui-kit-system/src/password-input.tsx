@@ -1,8 +1,10 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
+import {useMachine} from './agent/use-machine.js'
+import * as passwordField from './machines/password-field/password-field.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
@@ -41,36 +43,57 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   ])
   const field = useFieldContext()
   const disabled = () => local.disabled ?? field?.().disabled
+  const readOnly = () => local.readOnly ?? field?.().readOnly
+  const id = createUniqueId()
+  const inputId = () => field?.().ids.control ?? `p-input-${id}-input`
+  const service = useMachine({
+    machine: passwordField,
+    props: {
+      id,
+      get ids() {
+        return {input: inputId()}
+      },
+      get value() {
+        return local.value
+      },
+      onValueChange: (details: {value: string}) => local.onValueChange?.(details.value),
+      get disabled() {
+        return disabled()
+      },
+      get readOnly() {
+        return readOnly()
+      },
+      get invalid() {
+        return local.invalid ?? field?.().invalid
+      },
+      autoComplete: 'new-password',
+      // oxlint-disable-next-line conciv/banned-vocabulary
+      ignorePasswordManagers: true,
+    },
+    agent: {actions: ['setValue', 'clear', 'setVisible', 'toggleVisible'], secret: true},
+  })
+  const api = createMemo(() => passwordField.connect(service, service.normalize))
   return (
-    <Ark.Root
-      class={`min-w-0 ${local.class ?? ''}`}
-      disabled={disabled()}
-      readOnly={local.readOnly ?? field?.().readOnly}
-      invalid={local.invalid ?? field?.().invalid}
-      autoComplete="new-password"
-      ignorePasswordManagers
-    >
+    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
       <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
-          value={local.value}
           placeholder={local.placeholder}
           aria-label={local['aria-label']}
-          onInput={(event) => local.onValueChange?.(event.currentTarget.value)}
           onBlur={() => local.onBlur?.()}
         />
         <span class={ACTIONS}>
           <Ark.Context>
-            {(api) => (
+            {(current) => (
               <Ark.VisibilityTrigger
                 asChild={(triggerProps) => (
                   <TooltipIconButton
                     {...triggerProps()}
                     class={BUTTON}
-                    tooltip={api().visible ? 'Hide secret' : 'Show secret'}
+                    tooltip={current().visible ? 'Hide secret' : 'Show secret'}
                     disabled={disabled()}
                   >
-                    <Show when={api().visible} fallback={<Eye class={ICON} aria-hidden="true" />}>
+                    <Show when={current().visible} fallback={<Eye class={ICON} aria-hidden="true" />}>
                       <EyeOff class={ICON} aria-hidden="true" />
                     </Show>
                   </TooltipIconButton>
@@ -83,6 +106,6 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
           </Show>
         </span>
       </Ark.Control>
-    </Ark.Root>
+    </Ark.RootProvider>
   )
 }

@@ -16,6 +16,10 @@ export function isInput(element: Element): element is HTMLInputElement {
   return element.localName === 'input'
 }
 
+export function isLabel(element: Element): element is HTMLLabelElement {
+  return element.localName === 'label'
+}
+
 export function isTextArea(element: Element): element is HTMLTextAreaElement {
   return element.localName === 'textarea'
 }

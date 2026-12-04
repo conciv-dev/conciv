@@ -1,10 +1,12 @@
-import {mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
 import {
   Popover as Ark,
-  usePopover as useArkPopover,
+  type PopoverOpenChangeDetails,
   type UsePopoverProps,
   type UsePopoverReturn,
 } from '@ark-ui/solid/popover'
+import * as popover from '@zag-js/popover'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {LIST_PANEL} from './list-panel.js'
 
 const CONTENT =
@@ -13,21 +15,30 @@ const LIST_CONTENT = `hidden data-[state=open]:flex flex-col min-h-0 data-[state
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['positioning'])
-  return <Ark.Root positioning={{...POSITIONING, ...local.positioning}} {...rest} />
+function withPositioning<Props extends {positioning?: popover.PositioningOptions | undefined}>(props: Props) {
+  return mergeProps(props, {
+    get positioning(): popover.PositioningOptions {
+      return {...POSITIONING, ...props.positioning}
+    },
+  })
+}
+
+type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
+  onOpenChange?: (details: PopoverOpenChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, popover.props)
+  const service = useMachine({machine: popover, props: withPositioning(machine), agent: {actions: ['setOpen']}})
+  const api = createMemo(() => popover.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 export type PopoverMachine = UsePopoverReturn
 
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
-  return useArkPopover(
-    mergeProps(props, {
-      get positioning() {
-        return {...POSITIONING, ...props.positioning}
-      },
-    }),
-  )
+  const service = useMachine({machine: popover, props: withPositioning(props), agent: {actions: ['setOpen']}})
+  return createMemo(() => popover.connect(service, service.normalize))
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
@@ -45,5 +56,5 @@ function ListContent(props: ComponentProps<typeof Ark.Content>) {
   return <Ark.Content {...rest} class={[LIST_CONTENT, local.class].filter(Boolean).join(' ')} />
 }
 
-export const Popover = Object.assign({}, Ark, {Root, Positioner, Content, ListContent})
+export const Popover = {...Ark, Root, Positioner, Content, ListContent}
 export type PopoverApi = typeof Popover

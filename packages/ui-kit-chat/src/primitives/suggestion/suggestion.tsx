@@ -1,4 +1,5 @@
-import {createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {createMemo, createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {Primitive} from '../util/primitive.js'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
@@ -33,7 +34,7 @@ function Trigger(props: TriggerProps): JSX.Element {
   const chat = useChatContext()
   const composer = useComposer()
   const handlers = useComposerHandlers()
-  const [local, rest] = splitProps(props, ['send', 'clearComposer', 'onClick'])
+  const [local, machine, rest] = splitProps(props, ['send', 'clearComposer', 'onClick'], ['id', 'type', 'disabled'])
   const activate = (event: MouseEvent & {currentTarget: HTMLButtonElement; target: Element}) => {
     if (typeof local.onClick === 'function') local.onClick(event)
     if (local.clearComposer !== false) composer.setText('')
@@ -45,7 +46,26 @@ function Trigger(props: TriggerProps): JSX.Element {
     }
     composer.setText(suggestion().prompt)
   }
-  return <button type="button" onClick={activate} {...rest} />
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: activate,
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 export const Suggestion = {Title, Description, Trigger}

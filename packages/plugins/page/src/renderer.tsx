@@ -1,6 +1,6 @@
 import {Effect, Fiber, Layer, Scope} from 'effect'
 import {z} from 'zod'
-import {lazy, onCleanup} from 'solid-js'
+import {onCleanup} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
@@ -19,9 +19,10 @@ import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
 import {GrabNoteCard} from './grab-card.js'
-import {PageSessionCard} from './page-session.js'
+import {PageFailedTool, PageToolCard} from './cards.js'
 import {SessionCaptures} from './captures.js'
-import {Definition, Operations, PAGE_TOOL_PREFIX} from './rpc.js'
+import {Definition, Operations} from '@conciv/protocol/page'
+import {PAGE_TOOL_PREFIX, GRAB_NOTE_ORIGIN} from './page-helpers.js'
 import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
@@ -29,7 +30,6 @@ import {dehydrate} from './dehydrate.js'
 import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
-import {GRAB_NOTE_ORIGIN} from './rpc.js'
 import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
 import pluginCss from './.generated/css.js'
@@ -38,22 +38,11 @@ const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
   .catch({})
 
-function loadCards() {
-  return import('./cards.js')
-}
-
-const PageToolCard = lazy(() => loadCards().then((cards) => ({default: cards.PageToolCard})))
-
-const PageFailedTool = lazy(() => loadCards().then((cards) => ({default: cards.PageFailedTool})))
-
 export default Plugin.define({
   enforce: 'pre',
   beforeRegister: installReactBridge,
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    void PageToolCard.preload()
-    void PageFailedTool.preload()
-    void PageSessionCard.preload()
     const routed = () => ctx.sessions.current()
 
     const queryClient = useQueryClient()
@@ -88,6 +77,7 @@ export default Plugin.define({
       (title) => void ctx.toast.show({title, variant: 'error'}),
       ctx.log,
       root,
+      () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
     )
 
     createKeyed(
@@ -175,7 +165,7 @@ export default Plugin.define({
   },
 })
 
-export function makeReactTree(log: BaseContext['log']): ReactTree {
+function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
   return {
     rootFibers: followRootFibers(log),

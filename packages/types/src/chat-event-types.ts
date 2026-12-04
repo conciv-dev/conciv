@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {sessionErrors} from '@conciv/errors'
-import {EventType, type CustomEvent, type StreamChunk} from '@tanstack/ai'
+import {EventType, isToolResultOutcome, type CustomEvent, type StreamChunk, type ToolResultOutcome} from '@tanstack/ai'
 import type {ToolCallPart} from './chat-message-types.js'
 
 export type ChatEvent = StreamChunk
@@ -137,7 +137,11 @@ export const codeModeResultEvent = defineChatEvent(
 
 export const codeModeErrorEvent = defineChatEvent(
   'conciv.code-mode-error',
-  z.looseObject({callId: z.string().min(1), error: z.string(), outcome: z.literal('denied').optional()}),
+  z.looseObject({
+    callId: z.string().min(1),
+    error: z.string(),
+    outcome: z.custom<ToolResultOutcome>(isToolResultOutcome).optional(),
+  }),
 )
 
 export function isRunPhaseTerminal(phase: RunPhase): boolean {

@@ -13,6 +13,7 @@ export type SimulatorEvent =
   | {readonly type: 'task.started'; readonly agent: string; readonly session: string | null}
   | {readonly type: 'task.touched'}
   | {readonly type: 'task.ended'}
+  | {readonly type: 'task.settled'; readonly running: boolean}
   | {readonly type: 'run.ended'; readonly sessionId: string}
   | {readonly type: 'queue.accepted'; readonly queueId: string}
   | {readonly type: 'queue.finished'; readonly queueId: string; readonly running: boolean}
@@ -47,6 +48,11 @@ function end(state: SimulatorState): SimulatorTransition {
     state: {...state, status: 'hiding', armed: false},
     effects: [{type: 'cancel-timeout'}, ...disarm, {type: 'hide'}],
   }
+}
+
+function settle(state: SimulatorState, busy: boolean): SimulatorTransition {
+  if (busy || state.queues.length > 0) return stay(state)
+  return end(state)
 }
 
 function startTask(state: SimulatorState, agent: string, session: string | null): SimulatorTransition {
@@ -106,9 +112,10 @@ export function transitionSimulator(state: SimulatorState, event: SimulatorEvent
       return {state, effects: [{type: state.status === 'shown' ? 'start-timeout' : 'cancel-timeout'}]}
     case 'task.ended':
       return end(state)
+    case 'task.settled':
+      return settle(state, event.running)
     case 'run.ended':
-      if (state.taskSession !== event.sessionId || state.queues.length > 0) return stay(state)
-      return end(state)
+      return settle(state, state.taskSession !== event.sessionId)
     case 'queue.accepted':
       return acceptQueue(state, event.queueId)
     case 'queue.finished':

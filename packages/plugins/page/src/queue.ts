@@ -2,13 +2,15 @@ export * as PageQueue from './queue.js'
 import {Clock, Deferred, Effect} from 'effect'
 import {z} from 'zod'
 import type {SessionId} from '@conciv/types/chat-types'
+import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED} from './page-types.js'
 import {
-  PAGE_QUEUE_REFUSED,
-  PAGE_QUEUE_STOPPED,
   type PageQueueHandle,
   type PageQueueResult,
   PageRaisedErrorSchema as Raised,
-} from './page-types.js'
+  Action,
+  type Result,
+} from '@conciv/protocol/page'
+import {type PageChangeEntry} from './page-helpers.js'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import {
   createQueueState,
@@ -20,7 +22,6 @@ import {
   type QueueEvent,
   type Settled,
 } from './queue-machine.js'
-import {Action, type PageChangeEntry, type Result} from './rpc.js'
 import {pageErrors} from './errors/errors.js'
 
 export type RequestSettlement =
@@ -33,7 +34,7 @@ export type QueueStart = {agentId: string; action: Queueing; toolCallId: string;
 
 type Play = (
   sessionId: SessionId,
-  play: {action: Action; agentId: string; queueId: string; actions: readonly Action[]},
+  play: {action: Action; agentId: string; toolCallId: string; queueId: string; actions: readonly Action[]},
 ) => Effect.Effect<readonly Deferred.Deferred<RequestSettlement>[], unknown>
 
 const Unconfirmed = /^\[page\.(timeout|disconnected|tab_unavailable)\]/
@@ -124,7 +125,12 @@ export const makeQueues = Effect.fn('PageQueue.makeQueues')(function* (deps: {
       try: () => ({action: Action.parse({...given.action, type: 'queue'}), actions: actions.map(toAction)}),
       catch: (error) => error,
     })
-    const played = yield* deps.play(sessionId, {...parsed, agentId: given.agentId, queueId})
+    const played = yield* deps.play(sessionId, {
+      ...parsed,
+      agentId: given.agentId,
+      toolCallId: given.toolCallId,
+      queueId,
+    })
     const entry: QueueEntry = {
       queueId,
       sessionId,

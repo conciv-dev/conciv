@@ -6,7 +6,7 @@ The `ConcivWidget` React component (`react.ts`), which mounts the conciv widget 
 
 ## Invariants
 
-- `react.ts:ConcivWidget` - remounts when `apiBase`/`settings` change by value (`JSON.stringify` key) or `plugins`/`grabProvider`/`engineToken` change by reference.
+- `react.ts:ConcivWidget` - remounts when `apiBase`/`settings` change by value (`JSON.stringify` key) or `plugins`/`grabProvider`/`engineToken`/`engine` change by reference.
 - `react.ts:ConcivWidget` - the effect cleanup calls `handle.unmount()`.
 
 ## Side Effects

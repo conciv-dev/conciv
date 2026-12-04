@@ -1,23 +1,110 @@
-export * as Page from './rpc.js'
 import {z} from 'zod'
-import {keyBy, mapValues} from 'es-toolkit'
-import * as Rpc from '@conciv/protocol/schema/rpc'
 import {SessionId} from '@conciv/types/chat-types'
-import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import {PageCaptureBundleSchema, SessionCapturesSchema, type ToolCaptureMode} from './element-capture-types.js'
-import {
-  PAGE_QUEUE_MAX_ACTIONS,
-  PageQueueHandleSchema,
-  PageQueueProgressSchema,
-  PageQueueResultSchema,
-  PageRaisedErrorSchema,
-  SymbolicateSchema,
-  type PageQueueResult,
-} from './page-types.js'
-import {SourceLocSchema} from '@conciv/protocol'
-import {pageErrors} from './errors/errors.js'
+import * as Rpc from './schema/rpc.js'
+import {BrowserTabId, BrowserTabList} from './schema/browser-tab.js'
+import {SourceLocSchema} from './source-location.js'
 
-export const PAGE_NAMESPACE = 'page'
+export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const
+export type ElementCaptureKind = (typeof ELEMENT_CAPTURE_KINDS)[number]
+
+export const TOOL_CAPTURE_MODES = ['none', 'after', 'before-after'] as const
+export type ToolCaptureMode = (typeof TOOL_CAPTURE_MODES)[number]
+
+export const ElementRectSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number(),
+})
+export type ElementRect = z.infer<typeof ElementRectSchema>
+
+export const ElementDescriptorSchema = z.object({
+  tagName: z.string(),
+  role: z.string().optional(),
+  accessibleName: z.string().optional(),
+  value: z.string().optional(),
+  checked: z.boolean().optional(),
+  rect: ElementRectSchema.optional(),
+  selectorPath: z.string(),
+  componentName: z.string().optional(),
+  sourceFile: z.string().optional(),
+  sourceLine: z.number().int().optional(),
+})
+export type ElementDescriptor = z.infer<typeof ElementDescriptorSchema>
+
+export const ElementCaptureSchema = z.object({
+  kind: z.enum(ELEMENT_CAPTURE_KINDS),
+  ts: z.number(),
+  descriptor: ElementDescriptorSchema,
+  node: z.unknown().optional(),
+  cssBundleId: z.string().optional(),
+})
+export type ElementCapture = z.infer<typeof ElementCaptureSchema>
+
+export const CssBundleSchema = z.object({hash: z.string(), css: z.string()})
+export type CssBundle = z.infer<typeof CssBundleSchema>
+
+export const PageCaptureBundleSchema = z.object({
+  before: ElementCaptureSchema.optional(),
+  after: ElementCaptureSchema.optional(),
+  cssBundles: z.array(CssBundleSchema).optional(),
+})
+export type PageCaptureBundle = z.infer<typeof PageCaptureBundleSchema>
+
+export const ToolCaptureRowSchema = z.object({
+  toolCallId: z.string(),
+  kind: z.enum(ELEMENT_CAPTURE_KINDS),
+  capture: ElementCaptureSchema,
+})
+export type ToolCaptureRow = z.infer<typeof ToolCaptureRowSchema>
+
+export const SessionCapturesSchema = z.object({
+  captures: z.array(ToolCaptureRowSchema),
+  cssBundles: z.record(z.string(), z.string()),
+})
+export type SessionCaptures = z.infer<typeof SessionCapturesSchema>
+
+export const PAGE_QUEUE_MAX_ACTIONS = 50
+export const PageRaisedErrorSchema = z.object({
+  code: z.string().min(1),
+  message: z.string(),
+  data: z.unknown().optional(),
+})
+export type PageRaisedError = z.infer<typeof PageRaisedErrorSchema>
+
+export const SymbolicateFrameSchema = z.object({
+  fileName: z.string().min(1),
+  line: z.number().int().min(1),
+  column: z.number().int().min(0).optional(),
+})
+export const SymbolicateSchema = z.object({frames: z.array(SymbolicateFrameSchema).min(1).max(32)})
+
+export const PageQueueOutcomeSchema = z.discriminatedUnion('ok', [
+  z.object({index: z.number().int(), tool: z.string(), ok: z.literal(true), result: z.record(z.string(), z.unknown())}),
+  z.object({index: z.number().int(), tool: z.string(), ok: z.literal(false), error: z.string()}),
+])
+export type PageQueueOutcome = z.infer<typeof PageQueueOutcomeSchema>
+
+export const PageQueueResultSchema = z.object({
+  queueId: z.string(),
+  status: z.enum(['finished', 'stopped', 'lost']),
+  outcomes: z.array(PageQueueOutcomeSchema),
+  failed: z.number().int(),
+  played: z.number().int(),
+})
+export type PageQueueResult = z.infer<typeof PageQueueResultSchema>
+
+export const PageQueueHandleSchema = z.object({queueId: z.string(), actions: z.number().int()})
+export type PageQueueHandle = z.infer<typeof PageQueueHandleSchema>
+
+export const PageQueueProgressSchema = z.object({
+  queueId: z.string(),
+  status: z.literal('playing'),
+  done: z.number().int(),
+  of: z.number().int(),
+})
+export type PageQueueProgress = z.infer<typeof PageQueueProgressSchema>
+
 export const MAX_FILE_BYTES = 5 * 1024 * 1024
 export const MAX_TEXT = 100_000
 const text = z.string().max(MAX_TEXT)
@@ -31,8 +118,6 @@ const tab = {
   ),
 }
 
-export const GRAB_NOTE_ORIGIN = 'page'
-const GRAB_HREF_PREFIX = 'page-grab:'
 const MAX_PREVIEW_CHARACTERS = 1_400_000
 export const GrabId = z.string().regex(/^grab_[a-f0-9-]{36}$/u)
 export type GrabId = z.infer<typeof GrabId>
@@ -61,15 +146,6 @@ export const StoredGrab = z.object({
 })
 export type StoredGrab = z.infer<typeof StoredGrab>
 
-export function grabHref(id: GrabId): string {
-  return `${GRAB_HREF_PREFIX}${id}`
-}
-
-export function readGrabId(href: string | undefined): GrabId[] {
-  const parsed = GrabId.safeParse(href?.startsWith(GRAB_HREF_PREFIX) ? href.slice(GRAB_HREF_PREFIX.length) : undefined)
-  return parsed.success ? [parsed.data] : []
-}
-
 const FileInfo = z.object({id: FileId, name: short, mime: short, bytes: z.number().int().min(0), path: z.string()})
 export const File = z.object({
   id: FileId,
@@ -87,15 +163,6 @@ const PagePositionSchema = z.enum(['before', 'after', 'prepend', 'append'])
 const PageWaitStateSchema = z.enum(['visible', 'hidden'])
 const AnyRecord = z.record(z.string(), z.unknown())
 const OkResult = z.object({ok: z.literal(true)})
-export const PageChangeEntrySchema = z.object({
-  seq: z.number(),
-  ts: z.number(),
-  verb: z.string(),
-  ref: z.string().optional(),
-  selector: z.string().optional(),
-  args: AnyRecord,
-})
-export type PageChangeEntry = z.infer<typeof PageChangeEntrySchema>
 const ElementTarget = {
   selector: z.string().optional().describe('CSS selector for the target element'),
   ref: z.string().optional().describe('element ref from the latest snapshot'),
@@ -539,13 +606,13 @@ export const Command = z.object({
   timeoutMs: z.number().int().positive().describe("the call's own timeout: its input timeout plus a second, else 5 s"),
   inspect: z.boolean().optional(),
   target: Target.optional(),
+  toolCallId: z.string().min(1).optional().describe('the tool call the command runs for'),
   queued: z
     .object({id: z.string().min(1), index: z.number().int().min(-1), of: z.number().int().min(0)})
     .optional()
     .describe('the queue this command plays in: index -1 is its acceptance, 0 to of - 1 its actions'),
 })
 export type Command = z.infer<typeof Command>
-export type PageCommand = Omit<Command, 'action'> & {readonly action: Action}
 export const Result = z.object({value: z.json(), files: z.array(File), capture: PageCaptureBundleSchema.optional()})
 export type Result = z.infer<typeof Result>
 export const Outcome = z.discriminatedUnion('type', [
@@ -616,42 +683,3 @@ export const Definition = Rpc.define({
     },
   },
 })
-
-export type CliEntry = {
-  readonly asks: ((input: unknown) => AskedPermission) | undefined
-}
-
-export type AskedPermission = {readonly action: string; readonly resources: readonly string[]}
-
-export const CliTools: Readonly<Record<string, CliEntry>> = mapValues(
-  keyBy(Operations, (entry) => entry.name),
-  (entry): CliEntry => ({
-    asks:
-      entry.name === 'eval'
-        ? (input: unknown): AskedPermission => ({action: 'page_eval', resources: [entry.input.parse(input).code]})
-        : undefined,
-  }),
-)
-
-type NamedOperation<Name extends Method> = Extract<Operation, {readonly name: Name}>
-
-export const PAGE_TOOL_PREFIX = `${PAGE_NAMESPACE}_`
-
-export const PAGE_ACT_TOOL_NAMES: readonly string[] = Operations.filter((operation) => operation.mutating).map(
-  (operation) => `${PAGE_TOOL_PREFIX}${operation.name}`,
-)
-
-export function pageOperation<const Name extends Method>(name: Name): NamedOperation<Name> {
-  const operation = Operations.find((candidate): candidate is NamedOperation<Name> => candidate.name === name)
-  if (operation === undefined) throw pageErrors.OPERATION_UNKNOWN({name})
-  return operation
-}
-
-export function pageVerbOfTool(name: string): string {
-  if (!name.startsWith(PAGE_TOOL_PREFIX)) throw pageErrors.NOT_A_PAGE_TOOL({name})
-  return name.slice(PAGE_TOOL_PREFIX.length)
-}
-
-export function queueNotice(result: PageQueueResult): string {
-  return `queue ${result.queueId} ${result.status}: ${result.played} played, ${result.failed} failed\n${JSON.stringify(result)}`
-}

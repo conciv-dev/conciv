@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {EvlogError} from 'evlog'
 import {Effect} from 'effect'
 import {uniq} from 'es-toolkit'
 import {
@@ -10,6 +11,7 @@ import {
   type Capability,
   type DebugConfig,
   type SchemaInput,
+  type ToolResultOutcome,
 } from '@tanstack/ai'
 import {
   createCodeMode,
@@ -298,11 +300,23 @@ function runChildCall(
       context?.emitCustomEvent(codeModeErrorEvent.name, {
         callId,
         error: error instanceof Error ? error.message : String(error),
-        ...(isApprovalDenied(error) ? {outcome: 'denied'} : {}),
+        ...childOutcome(error),
       })
       throw error
     }
   }
+}
+
+function childOutcome(error: unknown): {outcome?: ToolResultOutcome} {
+  if (isApprovalDenied(error)) return {outcome: 'denied'}
+  if (isStopped(error)) return {outcome: 'cancelled'}
+  return {}
+}
+
+function isStopped(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  if (EvlogError.isEvlogError(error) && error.code === aiErrors.TOOL_STOPPED.code) return true
+  return isStopped(error.cause)
 }
 
 function cardResult(result: unknown, files: readonly ChatContentPart[]): unknown {

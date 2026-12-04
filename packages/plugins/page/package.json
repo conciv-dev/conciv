@@ -1,14 +1,9 @@
 {
-  "name": "@conciv/plugin-page",
+  "name": "@internal/plugin-page",
   "version": "0.0.25",
-  "description": "conciv's page plugin: the engine part (the connection to the page, its tools, skill and RPC contract) and the browser part the widget runs (DOM helpers, page operations, cards).",
-  "keywords": [
-    "conciv",
-    "page",
-    "plugin"
-  ],
+  "private": true,
+  "description": "conciv's page plugin: the engine part (the connection to the page, its tools and skill; its rpc contract is `@conciv/protocol/page`) and the browser part the widget runs (DOM helpers, page operations, cards).",
   "homepage": "https://conciv.dev",
-  "bugs": "https://github.com/conciv-dev/conciv/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -27,18 +22,6 @@
       "types": "./dist/page.d.ts",
       "import": "./dist/page.js"
     },
-    "./rpc": {
-      "types": "./dist/rpc.d.ts",
-      "import": "./dist/rpc.js"
-    },
-    "./client": {
-      "types": "./dist/client.d.ts",
-      "import": "./dist/client.js"
-    },
-    "./renderer": {
-      "types": "./dist/renderer.d.ts",
-      "import": "./dist/renderer.js"
-    },
     "./engine-builtins": {
       "types": "./dist/engine-builtins.d.ts",
       "import": "./dist/engine-builtins.js"
@@ -53,15 +36,10 @@
     },
     "./package.json": "./package.json"
   },
-  "publishConfig": {
-    "access": "public"
-  },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
     "build": "pnpm run build:css && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "publint": "publint",
-    "attw": "attw --pack . --profile esm-only",
     "test": "vitest run"
   },
   "dependencies": {
@@ -90,6 +68,7 @@
     "lucide-solid": "catalog:",
     "react-grab": "catalog:",
     "rrweb-snapshot": "catalog:",
+    "web-vitals": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -134,6 +113,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 35
+    "testBudget": 34
   }
 }

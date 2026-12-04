@@ -1,5 +1,7 @@
-import {Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
-import {Dialog as Ark} from '@ark-ui/solid/dialog'
+import {createMemo, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
+import * as dialog from '@zag-js/dialog'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
@@ -21,8 +23,15 @@ const CONTENT_SIZE = {
   xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
 
-function Root(props: ComponentProps<typeof Ark.Root>): JSX.Element {
-  return <Ark.Root {...props} />
+type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
+  onOpenChange?: (details: DialogOpenChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}): JSX.Element {
+  const [machine, rest] = splitProps(props, dialog.props)
+  const service = useMachine({machine: dialog, props: machine, agent: {actions: ['setOpen']}})
+  const api = createMemo(() => dialog.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
 }
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {
@@ -135,7 +144,8 @@ function ReadyMadeDialog(
   )
 }
 
-export const Dialog = Object.assign(ReadyMadeDialog, Ark, {
+export const Dialog = Object.assign(ReadyMadeDialog, {
+  ...Ark,
   Root,
   Portal: LayerPortal,
   Layer,

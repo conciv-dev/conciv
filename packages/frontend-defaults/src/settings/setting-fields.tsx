@@ -174,6 +174,7 @@ export function SwitchField(props: FieldProps): JSX.Element {
   return (
     <SettingRow label={local.label} hint={local.hint} lock={local.lock}>
       <Switch.Root
+        aria-label={local.label}
         name={field().name}
         checked={field().state.value}
         readOnly={Boolean(local.lock)}

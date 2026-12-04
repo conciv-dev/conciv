@@ -241,7 +241,6 @@ function QuickLayer(): JSX.Element {
       role="dialog"
       aria-label="conciv quick terminal"
     >
-      <NoticeSurface />
       <EngineStaleNotice />
       <EngineUnreachableNotice />
       <QuickTerminalHeader
@@ -263,6 +262,7 @@ function QuickLayer(): JSX.Element {
         onSplit={() => addFreshPane()}
         onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
       />
+      <NoticeSurface />
       <div
         class="flex flex-1 min-h-0 overflow-x-auto"
         ref={(el) => {
@@ -308,6 +308,7 @@ function QuickLayer(): JSX.Element {
                     <section
                       aria-labelledby={sessionPillId}
                       data-conciv-qt-pane
+                      data-agent-hidden={focusedIndex() === index() ? undefined : ''}
                       class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-[160ms] ease-chat relative ${focusedIndex() === index() ? "before:content-[''] before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90" : 'opacity-[0.62]'}`}
                       onPointerDown={() => focusPane(index())}
                       on:focusin={() => {

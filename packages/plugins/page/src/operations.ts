@@ -1,21 +1,23 @@
 import {Effect, Exit, Schedule, Scope, ScopedRef, Option} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
+import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
 import {
-  ok,
-  PAGE_QUEUE_STOPPED,
-  PAGE_QUEUE_STOPPED_MESSAGE,
   PageRaisedErrorSchema,
-  type PageResult,
-} from './page-types.js'
+  type CssBundle,
+  type ElementCapture,
+  type ElementCaptureKind,
+  type PageCaptureBundle,
+  type ToolCaptureMode,
+  Operations,
+  SHORT_MAX,
+  type Action,
+  type File,
+  type Outcome,
+  type Operation,
+} from '@conciv/protocol/page'
+import {type PageCommand} from './page-helpers.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
-import type {
-  CssBundle,
-  ElementCapture,
-  ElementCaptureKind,
-  PageCaptureBundle,
-  ToolCaptureMode,
-} from './element-capture-types.js'
 import {
   addRef,
   buildSnapshot,
@@ -38,14 +40,14 @@ import {
 } from './capture.js'
 import {reactBridge, type Tracker} from './react.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
-import {Operations, SHORT_MAX, type Action, type File, type Outcome, type PageCommand, type Operation} from './rpc.js'
 import {screenshot} from './screenshot.js'
-import {redactedUrl} from './redacted-url.js'
+import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
 import type {Beat, Simulator} from './simulator.js'
 import {isElement, isField, isHtml} from './elements.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type' | 'tabId'>
 
@@ -152,7 +154,12 @@ async function acting(call: Call, input: Locator, value: () => unknown, beat: Be
   if (queued === undefined) {
     call.simulator.startTask(call.agentId)
     call.simulator.touchTask()
-    return result(await value())
+    return Effect.runPromise(
+      Effect.tryPromise({try: async () => value(), catch: (error) => error}).pipe(
+        Effect.map(result),
+        Effect.ensuring(Effect.sync(() => call.simulator.settleTask())),
+      ),
+    )
   }
   return Effect.runPromise(
     playQueued({input, call, queued, beat, value}).pipe(
@@ -750,6 +757,10 @@ function failure(error: EvlogError): Outcome {
   return raised.success ? {type: 'failure', code, message, raised: raised.data} : {type: 'failure', code, message}
 }
 
+type CommandSpan = {readonly toolCallId: string; readonly start: number; end: number | undefined}
+
+const RECENT_COMMANDS = 100
+
 type FrameConsole = {readonly document: Document | null; readonly entries: ConsoleEntry[]}
 
 export function makePageOperations(
@@ -759,10 +770,17 @@ export function makePageOperations(
   notify: (message: string) => void,
   log: BaseContext['log'],
   root: () => string | undefined,
+  engines: () => readonly string[],
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
   const consoleBuf = Effect.runSync(consoleBuffer(window).pipe(Scope.provide(scope)))
+  const spans: CommandSpan[] = []
+  const toolCallAt = (time: number) =>
+    spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
+  Effect.runSync(
+    pageCapture({log, toolCallAt, ours: (url) => isConcivTraffic(url, engines())}).pipe(Scope.provide(scope)),
+  )
   const frameConsole = Effect.runSync(
     ScopedRef.make((): FrameConsole => ({document: null, entries: []})).pipe(Scope.provide(scope)),
   )
@@ -820,12 +838,20 @@ export function makePageOperations(
   })
 
   function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
+    const span: CommandSpan | undefined =
+      command.toolCallId === undefined
+        ? undefined
+        : {toolCallId: command.toolCallId, start: performance.now(), end: undefined}
+    if (span !== undefined) spans.push(span)
+    if (spans.length > RECENT_COMMANDS) spans.shift()
     return Effect.runPromise(
       dispatch(command, signal).pipe(
         Effect.catch((error) => Effect.succeed(failure(error))),
         Effect.catchDefect((defect) => Effect.succeed(failure(toPageFailure(defect)))),
       ),
-    )
+    ).finally(() => {
+      if (span !== undefined) span.end = performance.now()
+    })
   }
 
   function dispose(): void {
@@ -836,11 +862,11 @@ export function makePageOperations(
   return {execute, dispose}
 }
 
-export function fail(message: string): never {
+function fail(message: string): never {
   throw pageErrors.OPERATION_FAILED({message})
 }
 
-export function badArgs(message: string): never {
+function badArgs(message: string): never {
   throw pageErrors.INVALID_ARGS({message})
 }
 
@@ -848,7 +874,7 @@ function isSchemaRejection(error: unknown): error is Error {
   return error instanceof Error && error.name === 'ZodError' && Array.isArray(Reflect.get(error, 'issues'))
 }
 
-export function toPageFailure(error: unknown): EvlogError {
+function toPageFailure(error: unknown): EvlogError {
   if (EvlogError.isEvlogError(error)) return error
   if (isSchemaRejection(error)) return pageErrors.INVALID_ARGS({message: error.message, cause: error})
   return pageErrors.OPERATION_FAILED({
@@ -857,7 +883,7 @@ export function toPageFailure(error: unknown): EvlogError {
   })
 }
 
-export function isJsonSerializable(value: unknown): boolean {
+function isJsonSerializable(value: unknown): boolean {
   return isStructurallySerializable(value, new Set<object>())
 }
 
@@ -947,6 +973,86 @@ const consoleBuffer = Effect.fnUntraced(function* (view: Page['window']) {
   return buf
 })
 
+type Capture = {
+  readonly log: BaseContext['log']
+  readonly toolCallAt: (time: number) => string | undefined
+  readonly ours: (url: URL) => boolean
+}
+
+function isConcivTraffic(url: URL, engines: readonly string[]): boolean {
+  if (url.pathname.startsWith('/@conciv/')) return true
+  return engines.some((engine) => {
+    const base = URL.parse(engine, window.location.href)
+    return base !== null && base.origin === url.origin && url.pathname.startsWith(base.pathname)
+  })
+}
+
+function tagged(capture: Capture, time: number, fields: Record<string, unknown>): Record<string, unknown> {
+  const toolCallId = capture.toolCallAt(time)
+  return toolCallId === undefined ? fields : {...fields, toolCallId}
+}
+
+function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
+  const parsed = URL.parse(entry.name)
+  if (parsed === null || capture.ours(parsed)) return
+  const url = redactedResourceUrl(parsed)
+  const status = entry.responseStatus > 0 ? entry.responseStatus : undefined
+  const fields = tagged(capture, entry.startTime, {
+    action: 'page',
+    kind: 'request',
+    message: `${entry.initiatorType} ${url}`,
+    url,
+    initiatorType: entry.initiatorType,
+    durationMs: entry.duration,
+    transferSize: entry.transferSize,
+    ...(status === undefined ? {} : {status}),
+  })
+  capture.log[status !== undefined && status >= 400 ? 'warn' : 'info'](fields)
+}
+
+function logVital(capture: Capture, metric: MetricType): void {
+  const fields = tagged(capture, performance.now(), {
+    action: 'page',
+    kind: 'vital',
+    message: `${metric.name} ${metric.value}`,
+    name: metric.name,
+    value: metric.value,
+    rating: metric.rating,
+    navigationType: metric.navigationType,
+    url: redactedUrl(window.location.href),
+  })
+  capture.log[metric.rating === 'poor' ? 'warn' : 'info'](fields)
+}
+
+const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
+  yield* Effect.acquireRelease(
+    Effect.sync(() => {
+      const observer = new PerformanceObserver((list) =>
+        list.getEntries().forEach((entry) => {
+          if (entry instanceof PerformanceResourceTiming) logRequest(capture, entry)
+        }),
+      )
+      observer.observe({type: 'resource', buffered: true})
+      return observer
+    }),
+    (observer) => Effect.sync(() => observer.disconnect()),
+  )
+  const vitals = {open: true}
+  yield* Effect.addFinalizer(() =>
+    Effect.sync(() => {
+      vitals.open = false
+    }),
+  )
+  const report = (metric: MetricType): void => {
+    if (vitals.open) logVital(capture, metric)
+  }
+  onLCP(report)
+  onINP(report)
+  onCLS(report)
+  onFCP(report)
+  onTTFB(report)
+})
+
 function thrownText(thrown: unknown, fallback: string): string {
   if (!(thrown instanceof Error) || thrown.stack === undefined || thrown.stack === '') return fallback
   const message = String(thrown)
@@ -982,7 +1088,7 @@ function outcome(last: Settled, waitedMs: number): HotUpdateWait {
   return {supported: true, applied: last.error === null, waitedMs, error: last.error}
 }
 
-export function watchHotUpdates(hot: HotSurface | undefined): (timeoutMs: number) => Promise<HotUpdateWait> {
+function watchHotUpdates(hot: HotSurface | undefined): (timeoutMs: number) => Promise<HotUpdateWait> {
   if (hot === undefined) return async () => ({supported: false, applied: false, waitedMs: 0, error: null})
   const state: {last: Settled | null} = {last: null}
   const settled = new EventTarget()

@@ -2,7 +2,7 @@ import {Effect, Exit, FiberMap, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
 import type {AttachedSession, BaseContext} from '@conciv/frontend-plugin-api'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
-import {Command, Control, Definition, Outcome} from './rpc.js'
+import {Command, Control, Definition, Outcome} from '@conciv/protocol/page'
 import type {PageOperations} from './operations.js'
 
 export type Answering = {

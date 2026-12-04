@@ -37,6 +37,7 @@
     "@internal/test-utils": "workspace:*",
     "@solidjs/testing-library": "catalog:",
     "@tanstack/solid-router": "catalog:",
+    "effect": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

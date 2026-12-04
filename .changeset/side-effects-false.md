@@ -14,7 +14,6 @@
 '@conciv/it': patch
 '@conciv/plugin-design': patch
 '@conciv/plugin-ios': patch
-'@conciv/plugin-page': patch
 '@conciv/plugin-recorder': patch
 '@conciv/plugin-tanstack': patch
 '@conciv/plugin-test-runner': patch
