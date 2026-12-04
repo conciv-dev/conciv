@@ -42,6 +42,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     rules: [jsonTree, ...densityRules, ...insetRules, ...loaderRules],
     preflights: plugin ? [] : [loaderPreflight, spacingPreflight],
     separators: [':'],
+    postprocess: (util) => ({...util, noMerge: true}),
     theme: {colors, radius, font, ease, animation, text, duration, spacing},
     shortcuts: {...shortcuts, ...motion, ...effects, ...shadows, ...loaderShortcuts},
   }
