@@ -260,7 +260,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
       document.body.append(element)
       return {element, dispose: register(() => element.remove())}
     },
-    router: () => ({routing: () => false, path: () => '/'}),
+    router: () => ({routing: () => false}),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
     sessions: () => ({list: () => [session], current: () => session, attached: () => session}),

@@ -455,7 +455,7 @@ function RootChrome(props: {
   return (
     <div class={themeClasses(theme())} ref={(el) => (rootEl = el)} onKeyDown={onKeyDown}>
       <PanelChromeContext.Provider
-        value={{close: () => void panel.close(), frame: setPanelElement, widget: () => rootEl}}
+        value={{close: () => void panel.close(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
       >
         <Outlet />
       </PanelChromeContext.Provider>

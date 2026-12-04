@@ -13,14 +13,14 @@ import {
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber} from 'effect'
+import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
 import {z} from 'zod'
-import {useLocation, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -109,7 +109,6 @@ type Attached = {
   draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
-  path: Accessor<string>
   servers: Accessor<readonly string[]>
   server: (id: string) => ServerRef | undefined
   directory: string
@@ -367,7 +366,6 @@ export function createHostApis() {
     },
     router: () => ({
       routing: () => current()?.routing() ?? false,
-      path: () => current()?.path() ?? '',
     }),
     keybinds: () => ({
       keybind: () => [],
@@ -610,13 +608,38 @@ export function createPluginAttachment(apis: HostApis) {
 
   const [region, setRegion] = createSignal<Region>()
 
+  const motionRef = Effect.runSync(SubscriptionRef.make<Accessor<boolean> | undefined>(undefined))
+
+  const motion = from<Accessor<boolean> | undefined>((set) => {
+    const following = Effect.runFork(
+      Stream.runForEach(SubscriptionRef.changes(motionRef), (value) => Effect.sync(() => set(() => value))),
+    )
+
+    return () => void Effect.runFork(Fiber.interrupt(following))
+  }, undefined)
+
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
+
+  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+
+  const showsTab = (key: string, session: SessionRef) => {
+    const mounted = mountedRegion(session)
+
+    return (mounted ? mounted.active() : shownView(session)) === key
+  }
 
   const state = (key: string, session: SessionRef): PanelState => {
     const mounted = mountedRegion(session)
-    const shown = mounted ? mounted.active() : shownView(session)
 
-    return shown === key ? 'visible' : 'closed'
+    if (!mounted) return 'closed'
+
+    const shown = mounted.active() === key ? 'visible' : mounted.keys().includes(key) ? 'open' : 'closed'
+    const moving = motion()?.() ?? false
+
+    if (shown === 'closed') return 'closed'
+    if (!widgetOpen()) return moving ? 'closing' : 'closed'
+
+    return moving ? 'opening' : shown
   }
 
   const show = (key: string, session: SessionRef) =>
@@ -628,7 +651,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (state(key, session) === 'visible') chat(session)
+      if (showsTab(key, session)) chat(session)
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -636,13 +659,13 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (state(key, session) === 'visible') chat(session)
+    if (showsTab(key, session)) chat(session)
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
 
   const toggle = (key: string, session: SessionRef) =>
-    located.hold(session, () => (state(key, session) === 'visible' ? closeAt(key, session) : show(key, session)))
+    located.hold(session, () => (showsTab(key, session) ? closeAt(key, session) : show(key, session)))
 
   const shellTabs = createMemo((): readonly ShellTab[] =>
     sessions().map((session) => ({key: session.tab, session, active: session.id === route().routed})),
@@ -694,7 +717,6 @@ export function createPluginAttachment(apis: HostApis) {
     screen,
     draft,
     routing: useRouterState({select: (value) => value.status === 'pending'}),
-    path: useLocation({select: (location) => `${location.pathname}${location.searchStr}`}),
     servers: () => [engine.id],
     server: (id) => (id === engine.id ? engine : undefined),
     settings(plugin, page) {
@@ -784,6 +806,12 @@ export function createPluginAttachment(apis: HostApis) {
       return () => {
         if (composer() === value) setComposer(undefined)
       }
+    },
+    motion(value: Accessor<boolean>) {
+      Effect.runSync(SubscriptionRef.set(motionRef, value))
+
+      return () =>
+        Effect.runSync(SubscriptionRef.update(motionRef, (current) => (current === value ? undefined : current)))
     },
     region(value: Region) {
       setRegion(() => value)

@@ -1,9 +1,10 @@
 import {createContext, useContext} from 'solid-js'
 import {widgetErrors} from '@conciv/errors'
 
-export type PanelChrome = {
+type PanelChrome = {
   close: () => void
   frame: (element: HTMLElement) => void
+  panel: () => HTMLElement | undefined
   widget: () => HTMLElement | undefined
 }
 
