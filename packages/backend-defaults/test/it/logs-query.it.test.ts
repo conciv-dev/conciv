@@ -126,6 +126,14 @@ describe('reading the stored logs', () => {
       ).map(async ([where, expected]) => expect(await messages(rpc, {where: `${ours} && ${where}`})).toEqual(expected)),
     )
 
+    const textStatus = `${ours} && status >= "500"`
+    const [wide] = (
+      await rpc.logs.query({where: `data.rpc.method == "logs.query" && data.logs.where == '${textStatus}'`})
+    ).events
+    expect(wide?.data).toMatchObject({
+      logs: {where: textStatus, limit: 200, complete: false, pushed: 'service', scanned: 10, matched: 0, skipped: 10},
+    })
+
     const misspelt = `${ours} && statsu >= 500`
     await expect(rpc.logs.query({where: misspelt})).rejects.toMatchObject({
       code: 'LOGS_WHERE',
@@ -308,9 +316,9 @@ describe('reading the stored logs', () => {
     await engine.restart()
     const spans = collector.spans()
     expect(spans.find((span) => span.name === 'core.logs.cleanup')).toMatchObject({attributes: {deleted: 0}})
-    const unevaluable = findSpan(spans, 'core.logs.query', `${ours} && status >= "500"`)
+    const unevaluable = findSpan(spans, 'core.logs.query', textStatus)
     expect(unevaluable).toMatchObject({
-      attributes: {where: `${ours} && status >= "500"`, limit: 200, complete: false, pushed: 'service'},
+      attributes: {where: textStatus, limit: 200, complete: false, pushed: 'service'},
     })
     expect(spanUnder(spans, unevaluable, 'core.logs.checkScanCap')).toMatchObject({attributes: {count: 10}})
     expect(spanUnder(spans, unevaluable, 'core.logs.readRows')).toMatchObject({

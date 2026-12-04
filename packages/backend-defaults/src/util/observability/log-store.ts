@@ -2,6 +2,7 @@ import type {Environment} from '@marcbachmann/cel-js'
 import {and, eq, gt, lt, type SQL} from 'drizzle-orm'
 import {Clock, Context, Cron, Deferred, Effect, Layer, Option, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
+import {EvlogLogger} from 'evlog/effect'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
 import {z} from 'zod'
@@ -219,6 +220,14 @@ function checkKeys(keys: readonly string[]) {
   return refused === undefined ? Effect.void : Effect.fail(engineErrors.BAD_REQUEST({message: refused}))
 }
 
+function record(facts: Readonly<Record<string, unknown>>) {
+  return Effect.annotateCurrentSpan(facts).pipe(
+    Effect.andThen(Effect.serviceOption(EvlogLogger)),
+    Effect.map(Option.map((logger) => logger.set({logs: facts}))),
+    Effect.asVoid,
+  )
+}
+
 type Skipped = {count: number; first: unknown}
 
 function accepting(compiled: CompiledWhere, skipped: Skipped) {
@@ -230,7 +239,7 @@ function accepting(compiled: CompiledWhere, skipped: Skipped) {
 }
 
 function reportScan(scanned: number, matched: number, skipped: Skipped) {
-  const annotated = Effect.annotateCurrentSpan({scanned, matched, skipped: skipped.count})
+  const annotated = record({scanned, matched, skipped: skipped.count})
   if (skipped.count === 0) return annotated
   return annotated.pipe(
     Effect.andThen(Effect.logDebug('[logs] rows the where could not evaluate do not match')),
@@ -239,7 +248,7 @@ function reportScan(scanned: number, matched: number, skipped: Skipped) {
 }
 
 function annotatePushdown(compiled: CompiledWhere) {
-  return Effect.annotateCurrentSpan({
+  return record({
     complete: compiled.complete,
     pushed: uniq(compiled.pushed.map((condition) => condition.column)).join(','),
   })
@@ -296,7 +305,7 @@ function rowPage(events: readonly LogRow[], limit: number) {
 
 const checkScanCap = Effect.fn('core.logs.checkScanCap')(function* (db: ConcivDb, narrowed: SQL | undefined) {
   const count = readCount(yield* db.all(countSql(narrowed)).pipe(Effect.orDie))
-  yield* Effect.annotateCurrentSpan({count})
+  yield* record({count})
   if (count > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
 })
 
@@ -404,7 +413,7 @@ const readGroups = Effect.fn('core.logs.readGroups')(function* (
 ) {
   const counts = yield* countGroups(db, input, compiled, narrowSql(input, compiled))
   const groups = finishGroups(counts, input)
-  yield* Effect.annotateCurrentSpan({counted: counts.length, groups: groups.length})
+  yield* record({counted: counts.length, groups: groups.length})
   return {events: [], groups, next: null}
 })
 
@@ -420,7 +429,7 @@ const countAttributes = Effect.fn('core.logs.countAttributes')(function* (
           ...readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie)),
         ]
       : readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key, input.limit)).pipe(Effect.orDie), input.key)
-  yield* Effect.annotateCurrentSpan({counted: counts.length})
+  yield* record({counted: counts.length})
   return counts
 })
 
@@ -505,7 +514,7 @@ export function layer(retention: Retention, environment: string) {
         const db = yield* Deferred.await(ready)
         const cutoff = new Date(Date.now() - retention.totalMs).toISOString()
         const deleted = yield* db.delete(logEvents).where(lt(logEvents.createdAt, cutoff)).returning({id: logEvents.id})
-        yield* Effect.annotateCurrentSpan({deleted: deleted.length})
+        yield* record({deleted: deleted.length})
         yield* Effect.logDebug('[logs] cleanup deleted the logs older than the retention').pipe(
           Effect.annotateLogs({retentionMinutes: retention.totalMinutes, cutoff, deleted: deleted.length}),
         )
@@ -530,7 +539,7 @@ export function layer(retention: Retention, environment: string) {
         drain: (event) => batches({event}),
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: Effect.fn('core.logs.query')(function* (input: LogsQuery) {
-          yield* Effect.annotateCurrentSpan(readShape(input))
+          yield* record(readShape(input))
           const compiled = yield* readWhere(where, input.where)
           yield* annotatePushdown(compiled)
           yield* checkKeys(input.groupBy ?? [])
@@ -540,9 +549,7 @@ export function layer(retention: Retention, environment: string) {
           return yield* grouped ? readGroups(db, input, compiled) : readRows(db, input, compiled)
         }),
         attributes: Effect.fn('core.logs.attributes')(function* (input: LogsAttributes) {
-          yield* Effect.annotateCurrentSpan(
-            omitBy({where: input.where, key: input.key, limit: input.limit}, isUndefined),
-          )
+          yield* record(omitBy({where: input.where, key: input.key, limit: input.limit}, isUndefined))
           const compiled = yield* readWhere(where, input.where)
           yield* annotatePushdown(compiled)
           yield* checkKeys(input.key === undefined ? [] : [input.key])
@@ -551,7 +558,7 @@ export function layer(retention: Retention, environment: string) {
           return yield* readAttributes(db, input, compiled)
         }),
         write: Effect.fn('core.logs.write')(function* (events: readonly ClientLogEvent[]) {
-          yield* Effect.annotateCurrentSpan({events: events.length})
+          yield* record({events: events.length})
           if (events.length === 0) return
           const db = yield* Deferred.await(ready)
           const now = yield* Clock.currentTimeMillis
