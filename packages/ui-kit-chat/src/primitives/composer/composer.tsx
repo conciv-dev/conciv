@@ -17,9 +17,8 @@ import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
-import type {WebStorage} from '@conciv/storage-history'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
-import {readComposerDraft} from '../../behaviors/composer-draft-storage.js'
+import {readComposerDraft, type DraftStorage} from '../../behaviors/composer-draft-storage.js'
 import {useComposerDraftPersistence, type ComposerDraftWriter} from '../../behaviors/use-composer-draft.js'
 import {Primitive} from '../util/primitive.js'
 import type {DraftItem} from '@conciv/types/chat-types'
@@ -41,7 +40,7 @@ import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter
-  draftStorage?: WebStorage
+  draftStorage?: DraftStorage
   draftWriter?: ComposerDraftWriter
   draftKey?: string
 }

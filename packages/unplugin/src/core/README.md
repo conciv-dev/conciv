@@ -19,6 +19,7 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 - `open-editor.ts:makeOpenInEditor` - a relative path is opened only when it resolves inside `root`.
 - `vite.ts:makeViteHook` - in vitest (`mode === 'test'`) the plugin adds no config, starts no engine and stamps no JSX source. It knows no test kit: a package's test projects come from the plugin it adds for them (`concivTest()` from `@internal/vitest-config/conciv-test`).
 - `vite.ts:makeViteHook` - when the resolved config is not `enabled`, `configureServer` boots nothing, `transformIndexHtml` adds no tags and `transform` returns null.
+- `widget-module.ts` - the dock renderer mounts `createConciv({id: 'conciv', ...})`, the same widget id `mountConciv` gives the page mount (the two never run together), so the docked widget keeps its history across a reload too.
 - `vite.ts:makeViteHook` - dock settings (`launcher: false`, `surface: 'dock'`) and the dock module go only through `transformIndexHtml`, the one pipeline Vite DevTools injects its dock into; html that reaches the page through the widget middleware alone (server-rendered hosts) gets the page module and the plain widget settings, so the launcher shows.
 
 ## Side Effects

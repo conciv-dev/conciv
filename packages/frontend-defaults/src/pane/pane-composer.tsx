@@ -13,7 +13,7 @@ import {
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
 import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import type {WebStorage} from '@conciv/storage-history'
+import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/reachability.js'
 import {
   ComposerInputAdapter,
@@ -153,7 +153,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-5">
+      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-chat-inset">
         <Show
           when={props.prompt}
           fallback={

@@ -14,7 +14,7 @@ const SECTION_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const SECTION_TITLE =
   'flex items-center gap-1.75 m-0 font-chat-display text-[0.84375rem] font-semibold text-chat-text-hi'
 const SECTION_DESCRIPTION = 'm-0 text-[0.71875rem] leading-[1.35] text-chat-text-2'
-const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 px-2 [border-block-end:1px_solid_var(--chat-line-soft)]'
+const HEADER = 'flex h-13 shrink-0 items-center gap-1.5 [border-block-end:1px_solid_var(--chat-line-soft)]'
 const HEADER_TEXT = 'flex flex-1 min-w-0 flex-col gap-0.5'
 const HEADER_TITLE = 'm-0 font-chat-display text-[0.9375rem] font-semibold text-chat-text-hi leading-[1.25]'
 
@@ -23,12 +23,13 @@ type SettingsHeaderProps = {
   description?: JSX.Element
   leading?: JSX.Element
   actions?: JSX.Element
+  class?: string
 }
 
 export function SettingsHeader(props: SettingsHeaderProps): JSX.Element {
   const description = children(() => props.description)
   return (
-    <header class={HEADER}>
+    <header class={props.class === undefined ? HEADER : `${HEADER} ${props.class}`}>
       {props.leading}
       <div class={HEADER_TEXT}>
         <h2 class={HEADER_TITLE}>{props.title}</h2>

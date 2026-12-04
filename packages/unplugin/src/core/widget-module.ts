@@ -38,7 +38,7 @@ function dockRenderer(logLevel: LogLevel): string[] {
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
+    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
