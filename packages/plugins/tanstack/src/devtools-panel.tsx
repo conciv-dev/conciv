@@ -123,15 +123,18 @@ function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, 
   })
 }
 
+function findOnCommit<T>(tree: Accessor<ReactTree | null>, find: (tree: ReactTree) => T | null): Accessor<T | null> {
+  return createMemo(() => {
+    const current = tree()
+    if (current === null) return null
+    current.commits()
+    return find(current)
+  })
+}
+
 export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>) {
-  const queryClient = createMemo(() => {
-    const current = tree()
-    return current === null ? null : findQueryClient(current)
-  })
-  const router = createMemo(() => {
-    const current = tree()
-    return current === null ? null : findRouter(current)
-  })
+  const queryClient = findOnCommit(tree, findQueryClient)
+  const router = findOnCommit(tree, findRouter)
   const answer = useQuery(() => ({
     ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
     enabled: router() !== null || queryClient() !== null,

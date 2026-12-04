@@ -390,6 +390,10 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   }
 }
 
+export function followCommits(log: BaseContext['log']): () => number {
+  return from<number>((set) => subscribeCommits(log, () => set((count) => count + 1)).unsubscribe, 0)
+}
+
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name
 
 export function elementByName(name: string, accepts: (el: Element) => boolean): Element | null {

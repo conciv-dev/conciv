@@ -73,6 +73,13 @@ export interface ReactTree {
    * @returns Each rendered root's current fiber.
    */
   rootFibers(): readonly ReactFiber[]
+  /**
+   * How many times React has committed since the page plugin started. Reactive: a computation that reads it runs again
+   * on every commit, so one that looks for something a root renders later reads it next to `rootFibers()`.
+   *
+   * @returns The commit count.
+   */
+  commits(): number
   dehydrate(value: unknown, options?: DehydrateOptions): unknown
   describe(element: Element): ReactComponentInfo
   locate(element: Element): Promise<LocateResult | null>

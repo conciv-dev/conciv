@@ -62,7 +62,7 @@ describe('the agent finds the tab through the TanStack plugin', () => {
 })
 
 describe("the app's own TanStack devtools in the pane", () => {
-  test('no tab lists on a page with neither a router nor a query client, then the app mounts, both tabs list, and they open on its routes and cached queries', async () => {
+  test('no tab lists on a page with neither a router nor a query client, then the app mounts a loading screen and still none lists, then the same root renders its providers, both tabs list, and they open on its routes and cached queries', async () => {
     const user = userEvent.setup()
     const engine = useFakeEngine(
       createFakeEngine({
@@ -94,6 +94,11 @@ describe("the app's own TanStack devtools in the pane", () => {
     const container = document.createElement('div')
     document.body.append(container)
     const app = createRoot(container)
+    app.render(createElement('p', null, 'Loading the shop'))
+    expect(await screen.findByText('Loading the shop')).toBeVisible()
+    expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
+
     app.render(createElement(QueryClientProvider, {client: queryClient}, createElement(RouterProvider, {router})))
     expect(await screen.findByText('The plant shop')).toBeVisible()
 
