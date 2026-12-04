@@ -49,8 +49,6 @@ function useSessionChoices(sessionId: () => string) {
       onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
     }),
   )
-  const targets = new Map<string, ModelSwitchTarget>()
-  const targetKey = (input: {harnessId: string; model?: string}) => JSON.stringify([input.harnessId, input.model])
   const switchHarness = useMutation(() =>
     appData.utils.sessions.switchHarness.mutationOptions({
       onSuccess: async () => {
@@ -60,17 +58,13 @@ function useSessionChoices(sessionId: () => string) {
             tone: 'warn',
           })
       },
-      onError: (error: unknown, input) => {
-        const target = targets.get(targetKey(input))
-        if (target) notices.notify(switchFailure(error, target), {tone: 'warn'})
-      },
     }),
   )
-  const switchTo = (target: ModelSwitchTarget) => {
-    const input = {sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id}
-    targets.set(targetKey(input), target)
-    return switchHarness.mutateAsync(input)
-  }
+  const switchTo = (target: ModelSwitchTarget) =>
+    switchHarness.mutateAsync(
+      {sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id},
+      {onError: (error) => notices.notify(switchFailure(error, target), {tone: 'warn'})},
+    )
   return {setModel, setEffort, switchHarness, switchTo}
 }
 
