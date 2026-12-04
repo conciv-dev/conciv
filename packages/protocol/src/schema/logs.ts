@@ -67,7 +67,7 @@ const LogTime = z.iso.datetime({offset: true}).transform((time) => new Date(time
 
 export const LogBucket = z.enum(['1m', '5m', '1h', '1d'])
 
-const ROW_ORDER: readonly string[] = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message']
+export const ROW_ORDER: readonly string[] = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message']
 
 const LogOrder = z.object({by: LogField, dir: z.enum(['asc', 'desc'])})
 

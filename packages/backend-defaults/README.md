@@ -41,8 +41,10 @@ window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with
 (`--since`, `--until`, `--grep`, `--sort`, `--limit`, `--cursor`, `--group-by`, `--bucket`), `conciv logs fields` and
 `conciv logs cleanup`. A `where` is CEL over the fields `id`, `timestamp`, `level`, `service`, `environment`, `source`,
 `message`, `method`, `path`, `status`, `durationMs`, `requestId`, `sessionId`, `error` and `data` (the event's other
-fields as a map); its rules live in `@internal/logs-query`, which the fake engine shares. CEL decides every answer and
-SQL only narrows (`util/observability/log-store.ts`, `log-query.ts`): the top-level `&&` conjuncts `level == "x"`,
+fields as a map). The whole read flow lives in `@internal/logs-query` (`logs.ts`, Effect over its `LogRows` service),
+which the fake engine runs too over in-memory rows; the engine gives it the SQLite rows (`util/observability/log-query.ts`)
+and keeps the drain, the flush before a read, the cleanup cron and the busy retry (`log-store.ts`). CEL decides every
+answer and SQL only narrows: the top-level `&&` conjuncts `level == "x"`,
 `level in [...]`, `service == "x"`, `source == "x"`, `sessionId == "x"` and `status == <int>` run as bound SQL, with
 `since`, `until` and the `text` search, and cel-js runs the whole `where` on every row SQL returns. An absent field is
 missing from the row, so a row whose predicate errors (an absent field compared, a type mismatch) does not match; use

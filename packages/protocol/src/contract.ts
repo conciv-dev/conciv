@@ -51,6 +51,7 @@ export {
   LogsAttributesOutput,
   LogsQueryInput,
   LogsQueryOutput,
+  ROW_ORDER,
 } from './schema/logs.js'
 export type {
   ClientLogEvent,
