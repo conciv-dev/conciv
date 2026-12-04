@@ -295,7 +295,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <div class="flex flex-col gap-1.5">
+          <div class="flex flex-col gap-2.5">
             <ul class={RAIL}>
               <Index each={steps()}>
                 {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
