@@ -217,10 +217,10 @@ function readStatuses(options: LoadSubsetOptions | undefined): RunStatus[] | und
   return values.filter(isRunStatus)
 }
 
-function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Range, engineCalls: boolean) {
+function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Range, plumbing: boolean) {
   return createCollection(
     queryCollectionOptions({
-      queryKey: rpc.rows.key({input: {scope: {range}, where: logsWhere(undefined, engineCalls)}}),
+      queryKey: rpc.rows.key({input: {scope: {range}, where: logsWhere(undefined, plumbing)}}),
       syncMode: 'on-demand',
       autoIndex: 'eager',
       defaultIndexType: BasicIndex,
@@ -228,7 +228,7 @@ function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
       getKey: (event: LogRow) => event.id,
       queryFn: (context) => {
         const options = context.meta?.loadSubsetOptions
-        const where = logsWhere(options?.where, engineCalls)
+        const where = logsWhere(options?.where, plumbing)
         const sort = readSort(options)
         return readWindow<LogRow>(
           (cursor, limit, signal) =>
@@ -296,7 +296,7 @@ type RunsCollection = ReturnType<typeof runsCollection>
 export type InsightsData = {
   readonly results: ReturnType<typeof resultsCollection>
   readonly viewId: (view: LiveView) => string
-  readonly logs: (range: Range, engineCalls: boolean) => LogsCollection
+  readonly logs: (range: Range, plumbing: boolean) => LogsCollection
   readonly runs: (range: Range) => RunsCollection
   readonly sessions: ReturnType<typeof sessionsCollection>
 }
@@ -312,11 +312,11 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
   const logs = new Map<string, LogsCollection>()
   const runs = new Map<Range, RunsCollection>()
 
-  const readLogs = (range: Range, engineCalls: boolean): LogsCollection => {
-    const scope = `${range}|${engineCalls}`
+  const readLogs = (range: Range, plumbing: boolean): LogsCollection => {
+    const scope = `${range}|${plumbing}`
     const found = logs.get(scope)
     if (found !== undefined) return found
-    const made = logsCollection(rpc, queryClient, range, engineCalls)
+    const made = logsCollection(rpc, queryClient, range, plumbing)
     logs.set(scope, made)
     return made
   }

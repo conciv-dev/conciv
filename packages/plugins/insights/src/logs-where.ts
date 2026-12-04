@@ -76,8 +76,12 @@ function toCel(expression: IR.BasicExpression): string {
   return `(${celCall(expression.name, expression.args)})`
 }
 
-export function logsWhere(where: IR.BasicExpression<boolean> | undefined, engineCalls: boolean): string | undefined {
-  const conditions = [where === undefined ? undefined : toCel(where), engineCalls ? undefined : '!has(data.rpc)']
+export const DEV_SERVER_LOADS: readonly string[] = ['script', 'link', 'css']
+
+const PLUMBING = `!has(data.rpc) && !(has(data.kind) && data.kind == "request" && has(data.initiatorType) && data.initiatorType in ${celLiteral(DEV_SERVER_LOADS)})`
+
+export function logsWhere(where: IR.BasicExpression<boolean> | undefined, plumbing: boolean): string | undefined {
+  const conditions = [where === undefined ? undefined : toCel(where), plumbing ? undefined : PLUMBING]
   const kept = conditions.filter((condition) => condition !== undefined)
   return kept.length > 0 ? kept.join(' && ') : undefined
 }
