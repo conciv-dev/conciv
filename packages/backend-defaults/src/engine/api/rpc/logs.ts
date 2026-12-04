@@ -1,11 +1,11 @@
 import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
-import {Clock, Context, Effect, Stream} from 'effect'
+import {Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
 import type {contract} from '@conciv/protocol'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
-import {logAtLevel, type LogLevel as Level} from '../../../util/observability/host-sink.js'
+import {logAtLevel, toSeverity, type LogLevel as Level} from '../../../util/observability/host-sink.js'
 import {os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
@@ -35,7 +35,10 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     ),
     write: os.logs.write.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.forEach(input.events, writeClientEvent, {discard: true})
+        const levels = yield* LogLevel.Service
+        const kept = input.events.filter((event) => levels.enabled(toSeverity(event.level), 'widget'))
+        yield* LogStore.Service.use((store) => store.write(kept))
+        yield* Effect.forEach(input.events, emitClientEvent, {discard: true})
         return {ok: true as const}
       }),
     ),
@@ -71,29 +74,15 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   }
 }
 
-const FUTURE_LEEWAY_MS = 60_000
-
-function eventTimestamp(timestamp: string, now: number): Record<string, string> {
-  const time = Date.parse(timestamp)
-  return Number.isNaN(time) || time > now + FUTURE_LEEWAY_MS ? {} : {timestamp: new Date(time).toISOString()}
-}
-
-function writeClientEvent(event: {
+function emitClientEvent(event: {
   readonly level: Level
   readonly timestamp: string
   readonly service: string
   readonly fields: Readonly<Record<string, unknown>>
 }) {
   const {message, ...fields} = event.fields
-  return Effect.flatMap(Clock.currentTimeMillis, (now) =>
-    logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
-      Effect.annotateLogs({
-        ...fields,
-        source: 'client',
-        service: event.service,
-        ...eventTimestamp(event.timestamp, now),
-      }),
-      Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
-    ),
+  return logAtLevel(event.level, typeof message === 'string' ? message : '[client] log event').pipe(
+    Effect.annotateLogs({...fields, source: 'client', service: event.service, clientTimestamp: event.timestamp}),
+    Effect.updateContext((context: Context.Context<never>) => Context.omit(EvlogLogger)(context)),
   )
 }

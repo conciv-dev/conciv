@@ -30,6 +30,10 @@ const levels = {
 
 const levelNames: Partial<Record<Severity, LogLevel>> = invert(levels)
 
+export function toSeverity(level: LogLevel): Severity {
+  return levels[level]
+}
+
 export function logAtLevel(level: LogLevel, message: string): Effect.Effect<void> {
   return Effect.logWithLevel(levels[level])(message)
 }
@@ -86,6 +90,7 @@ export function storeLogger(drain: (event: WideEvent) => void, environment: stri
     const level = levelNames[options.logLevel]
     if (!level) return
     const entry = readEntry(options, level)
+    if (entry.attributes?.['source'] === 'client') return
     const {error, ...attributes} = entry.attributes ?? {}
     const failure = error ?? entry.cause
     drain({

@@ -1,6 +1,5 @@
 import {z} from 'zod'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
-import type {LogsQuery} from '@conciv/protocol'
 import type {ConcivServerTool, ConcivToolContext} from './types.js'
 
 export const SET_LOG_LEVEL = 'set_log_level'
@@ -33,24 +32,28 @@ export function setLogLevelTool(ctx: ConcivToolContext): ConcivServerTool {
 export const LOGS_QUERY = 'logs_query'
 
 const LogsQueryInput = z.object({
-  since: z.string().max(64).optional().describe('ISO time; only events at or after it'),
-  until: z.string().max(64).optional().describe('ISO time; only events at or before it'),
+  since: z
+    .string()
+    .max(64)
+    .optional()
+    .describe('ISO-8601 time with an offset, e.g. 2026-12-04T10:00:00Z; only events at or after it'),
+  until: z.string().max(64).optional().describe('ISO-8601 time with an offset; only events at or before it'),
   where: z
     .string()
     .max(4096)
     .optional()
     .describe(
-      'a CEL condition over the columns (level, source, sessionId, message, path, status, durationMs, plugin, kind, traceId, ...) and data paths (data.name or name), e.g. level in ["error", "fatal"] && source == "client"; it runs as SQL, so only comparisons, &&, ||, !, in [...], startsWith, endsWith, contains and has() work',
+      'a CEL condition over the fields id, timestamp, level, service, environment, source, message, method, path, status, durationMs, requestId, sessionId, error and data (the other fields, read as data.name), e.g. level in ["error", "fatal"] && source == "client"; a row where a compared field is absent does not match (write has(data.name) for data, or data.?a.?b.orValue(...))',
     ),
-  text: z.string().max(1024).optional().describe('matches the message and the other fields'),
+  text: z
+    .string()
+    .max(1024)
+    .optional()
+    .describe('matches the message and the text values in data, ignoring ASCII case'),
   limit: z.number().int().min(1).max(2000).default(200),
 })
 
 export type LogsQueryInput = z.infer<typeof LogsQueryInput>
-
-export function toolLogsQuery(input: LogsQueryInput): LogsQuery {
-  return {since: input.since, until: input.until, text: input.text, where: input.where, limit: input.limit}
-}
 
 export function logsQueryTool(ctx: ConcivToolContext): ConcivServerTool {
   return {

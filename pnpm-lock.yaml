@@ -2560,6 +2560,9 @@ importers:
       '@internal/engine-kit':
         specifier: workspace:*
         version: link:../engine-kit
+      '@internal/logs-query':
+        specifier: workspace:*
+        version: link:../logs-query
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig

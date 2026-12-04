@@ -1,31 +1,55 @@
 import type {Environment} from '@marcbachmann/cel-js'
-import {eq, getTableColumns, lt, sql, type SQL} from 'drizzle-orm'
-import {Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
+import {and, eq, gt, lt, type SQL} from 'drizzle-orm'
+import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
-import type {LogGroup, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
-import {logsWhereError, makeWhereEnvironment} from '@conciv/protocol/log-where'
+import type {ClientLogEvent, LogGroup, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
+import {
+  acceptsRow,
+  compileWhere,
+  logsWhereError,
+  makeWhereEnvironment,
+  type CompiledWhere,
+} from '@internal/logs-query/where'
+import {
+  ATTRIBUTE_FIELDS,
+  finishGroups,
+  presentKeys,
+  rankCounts,
+  readKey,
+  refuseKeys,
+  SCAN_CAP,
+  toRecord,
+  bucketStart,
+  type ValueCount,
+} from '@internal/logs-query/rows'
+import {clientEventRow} from '@internal/logs-query/client-event'
 import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
 import type * as LogLevel from './log-level.js'
 import {
-  attributeKeysSql,
-  attributeValuesSql,
-  groupedSql,
-  isGrouped,
+  afterCursor,
+  columnFor,
+  countSql,
+  dataKeyCountsSql,
+  fieldCountsSql,
+  groupsSql,
+  narrowSql,
   orderSql,
-  rawQuery,
-  readAttributeKeys,
-  readAttributeValues,
-  readGroup,
-  sortSql,
+  readCount,
+  readDataKeyCounts,
+  readFieldCounts,
+  readGroupCounts,
+  readValueCounts,
+  selectedColumns,
+  valueCountsSql,
+  type Cursor,
 } from './log-query.js'
-import {compileWhere} from './log-where.js'
 
-export type LogRow = Omit<typeof logEvents.$inferSelect, 'plugin' | 'kind' | 'traceId'>
+export type LogRow = typeof logEvents.$inferSelect
 
 export type LogsQueryResult = {
   readonly events: readonly LogRow[]
@@ -40,6 +64,7 @@ export interface Interface {
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<LogsQueryResult, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
+  readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
   readonly tail: Stream.Stream<LogRow>
   readonly cleanup: Effect.Effect<CleanupResult>
   readonly dropped: () => number
@@ -145,15 +170,17 @@ export function retentionToCron(retention: Retention): string {
   return `0 */${halfHours} * * *`
 }
 
-const {plugin: _plugin, kind: _kind, traceId: _traceId, ...storedColumns} = getTableColumns(logEvents)
-
 const SortValueSchema = z.union([z.string(), z.number(), z.null()]).catch(null)
+
+const ROWS_PAGE = 500
+
+const SCAN_PAGE = 10_000
 
 function readCursor(db: ConcivDb, input: LogsQuery) {
   const id = input.cursor
   if (id === undefined) return Effect.succeed(undefined)
   return db
-    .select({value: sql<unknown>`${sortSql(input)}`})
+    .select({value: columnFor(input.order?.by ?? 'timestamp')})
     .from(logEvents)
     .where(eq(logEvents.id, id))
     .limit(1)
@@ -166,64 +193,194 @@ function readCursor(db: ConcivDb, input: LogsQuery) {
                 message: 'the logs cursor names no stored row; query again from the first page',
               }),
             )
-          : Effect.succeed({value: SortValueSchema.parse(row.value), id}),
+          : Effect.succeed<Cursor>({value: SortValueSchema.parse(row.value), id}),
       ),
     )
 }
 
 function readWhere(environment: Environment, where: string | undefined) {
-  if (where === undefined || where.trim().length === 0) return Effect.succeed(undefined)
   const compiled = compileWhere(environment, where)
-  if (Result.isSuccess(compiled)) return Effect.succeed<SQL | undefined>(compiled.success)
+  if (Result.isSuccess(compiled)) return Effect.succeed<CompiledWhere>(compiled.success)
   return Effect.fail(logsWhereError(compiled.failure))
 }
 
-function readRows(db: ConcivDb, input: LogsQuery, where: SQL | undefined) {
+function checkKeys(keys: readonly string[]) {
+  const refused = refuseKeys(keys)
+  return refused === undefined ? Effect.void : Effect.fail(engineErrors.BAD_REQUEST({message: refused}))
+}
+
+type Skipped = {count: number; first: unknown}
+
+function accepting(compiled: CompiledWhere, skipped: Skipped) {
+  return (record: Readonly<Record<string, unknown>>) =>
+    acceptsRow(compiled, record, (error) => {
+      skipped.first = skipped.count === 0 ? error : skipped.first
+      skipped.count += 1
+    })
+}
+
+function reportSkipped(skipped: Skipped) {
+  if (skipped.count === 0) return Effect.void
+  return Effect.logDebug('[logs] rows the where could not evaluate do not match').pipe(
+    Effect.annotateLogs({skipped: skipped.count, error: String(skipped.first)}),
+  )
+}
+
+type RowScan = {
+  readonly db: ConcivDb
+  readonly narrowed: SQL | undefined
+  readonly by: string
+  readonly direction: 'asc' | 'desc'
+  readonly page: number
+}
+
+function readRowPage(scan: RowScan, cursor: Cursor | undefined) {
+  const sort = columnFor(scan.by)
+  const after = cursor === undefined ? undefined : afterCursor(sort, scan.direction, cursor)
+  return scan.db
+    .select()
+    .from(logEvents)
+    .where(and(scan.narrowed, after))
+    .orderBy(...orderSql(sort, scan.direction))
+    .limit(scan.page)
+    .pipe(Effect.orDie)
+}
+
+function nextCursor(scan: RowScan, found: readonly Readonly<Record<string, unknown>>[]): Cursor | undefined {
+  const last = found.at(-1)
+  if (found.length < scan.page || last === undefined) return undefined
+  return {value: SortValueSchema.parse(last[scan.by]), id: String(last['id'])}
+}
+
+function rowScan(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere): RowScan {
+  return {
+    db,
+    narrowed: narrowSql(input, compiled),
+    by: input.order?.by ?? 'timestamp',
+    direction: input.order?.dir ?? 'desc',
+    page: compiled.complete ? input.limit + 1 : Math.max(input.limit + 1, ROWS_PAGE),
+  }
+}
+
+function rowPage(events: readonly LogRow[], limit: number) {
+  const kept = events.slice(0, limit)
+  const last = kept.at(-1)
+  return {events: kept, groups: [], next: events.length > limit && last !== undefined ? last.id : null}
+}
+
+function readRows(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
   return Effect.gen(function* () {
-    const query = rawQuery(input, where, yield* readCursor(db, input))
-    const found = yield* db
-      .select(storedColumns)
-      .from(logEvents)
-      .where(query.where)
-      .orderBy(...orderSql(query))
-      .limit(input.limit + 1)
-      .pipe(Effect.orDie)
-    const events = found.slice(0, input.limit)
-    const last = events.at(-1)
-    const next = found.length > input.limit && last !== undefined ? last.id : null
-    return {events, groups: [], next} satisfies LogsQueryResult
+    const scan = rowScan(db, input, compiled)
+    const skipped: Skipped = {count: 0, first: undefined}
+    const accepts = accepting(compiled, skipped)
+    const readData = compiled.fields.has('data')
+    const events: LogRow[] = []
+    let cursor = yield* readCursor(db, input)
+    do {
+      const found = yield* readRowPage(scan, cursor)
+      events.push(...found.filter((row) => accepts(toRecord(row, readData))))
+      cursor = events.length > input.limit ? undefined : nextCursor(scan, found)
+    } while (cursor !== undefined)
+    yield* reportSkipped(skipped)
+    return rowPage(events, input.limit)
   })
 }
 
-function readGroups(db: ConcivDb, input: LogsQuery, where: SQL | undefined) {
-  return db.all(groupedSql(input, where)).pipe(
-    Effect.orDie,
-    Effect.map((rows) => ({events: [], groups: rows.map((row) => readGroup(row, input)), next: null})),
-  )
+function scanRecords(db: ConcivDb, narrowed: SQL | undefined, compiled: CompiledWhere, fields: ReadonlySet<string>) {
+  return Effect.gen(function* () {
+    const total = readCount(yield* db.all(countSql(narrowed)).pipe(Effect.orDie))
+    if (total > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
+    const readData = fields.has('data')
+    const columns = selectedColumns(new Set([...fields, 'id']))
+    const skipped: Skipped = {count: 0, first: undefined}
+    const accepts = accepting(compiled, skipped)
+    const records: Record<string, unknown>[] = []
+    let after = ''
+    for (;;) {
+      const found = yield* db
+        .select(columns)
+        .from(logEvents)
+        .where(and(narrowed, gt(logEvents.id, after)))
+        .orderBy(logEvents.id)
+        .limit(SCAN_PAGE)
+        .pipe(Effect.orDie)
+      records.push(...found.map((row) => toRecord(row, readData)).filter(accepts))
+      const last = found.at(-1)
+      if (found.length < SCAN_PAGE || last === undefined) break
+      after = String(last['id'])
+    }
+    yield* reportSkipped(skipped)
+    return records
+  })
 }
 
-function readAttributes(db: ConcivDb, input: LogsAttributes, where: SQL | undefined) {
-  if (input.key === undefined)
-    return db.all(attributeKeysSql(input, where)).pipe(
-      Effect.orDie,
-      Effect.map((rows) => ({keys: readAttributeKeys(rows), values: []})),
-    )
-  return db.all(attributeValuesSql(input, where, input.key)).pipe(
-    Effect.orDie,
-    Effect.map((rows) => ({keys: [], values: readAttributeValues(rows)})),
-  )
+function keyRoots(keys: readonly string[]): string[] {
+  return keys.map((key) => key.split('.')[0] ?? key)
+}
+
+function readGroups(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
+  return Effect.gen(function* () {
+    const narrowed = narrowSql(input, compiled)
+    const groupBy = input.groupBy ?? []
+    if (compiled.complete) {
+      const rows = yield* db.all(groupsSql(input, narrowed)).pipe(Effect.orDie)
+      return {events: [], groups: finishGroups(readGroupCounts(rows, input), input), next: null}
+    }
+    const fields = new Set([...compiled.fields, ...keyRoots(groupBy), 'timestamp'])
+    const records = yield* scanRecords(db, narrowed, compiled, fields)
+    const counts = records.map((record) => ({
+      keys: groupBy.map((key) => readKey(record, key)),
+      bucket: bucketStart(String(record['timestamp']), input.bucket),
+      count: 1,
+    }))
+    return {events: [], groups: finishGroups(counts, input), next: null}
+  })
+}
+
+function countAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | undefined) {
+  return Effect.gen(function* () {
+    if (input.key !== undefined)
+      return readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key)).pipe(Effect.orDie), input.key)
+    const fields = readFieldCounts(yield* db.all(fieldCountsSql(narrowed)).pipe(Effect.orDie))
+    const keys = readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie))
+    return [...fields, ...keys]
+  })
+}
+
+function scanAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | undefined, compiled: CompiledWhere) {
+  return Effect.gen(function* () {
+    const key = input.key
+    const wanted = key === undefined ? [...ATTRIBUTE_FIELDS, 'data'] : keyRoots([key])
+    const fields = new Set([...compiled.fields, ...wanted])
+    const records = yield* scanRecords(db, narrowed, compiled, fields)
+    if (key !== undefined) return records.map((record): ValueCount => ({value: readKey(record, key), count: 1}))
+    return records.flatMap((record) => presentKeys(record).map((value): ValueCount => ({value, count: 1})))
+  })
+}
+
+function readAttributes(db: ConcivDb, input: LogsAttributes, compiled: CompiledWhere) {
+  return Effect.gen(function* () {
+    const narrowed = narrowSql(input, compiled)
+    const counts = compiled.complete
+      ? yield* countAttributes(db, input, narrowed)
+      : yield* scanAttributes(db, input, narrowed, compiled)
+    const ranked = rankCounts(counts, input.limit)
+    if (input.key !== undefined)
+      return {keys: [], values: ranked.flatMap(({value, count}) => (value === null ? [] : [{value, count}]))}
+    return {keys: ranked.map(({value, count}) => ({key: String(value), count})), values: []}
+  })
 }
 
 const FLUSH_WAIT = '2 seconds'
 
-export function layer(retention: Retention) {
+export function layer(retention: Retention, environment: string) {
   return Layer.effect(
     Service,
     Effect.gen(function* () {
       const ready = yield* Deferred.make<ConcivDb>()
       const inserted = yield* PubSub.unbounded<LogRow>()
       const counts = {dropped: 0}
-      const environment = makeWhereEnvironment()
+      const where = makeWhereEnvironment()
       const services = yield* Effect.context<never>()
       const run = Effect.runPromiseWith(services)
 
@@ -233,17 +390,21 @@ export function layer(retention: Retention) {
           .values(rows)
           .pipe(Effect.retry({schedule: Schedule.exponential('500 millis'), times: 2, while: (error) => isBusy(error)}))
 
-      const store = (batch: DrainContext[]) =>
+      const save = (db: ConcivDb, rows: LogRow[]) =>
         Effect.gen(function* () {
-          if (batch.length === 0) return
-          const db = yield* Deferred.await(ready)
-          const rows = batch.map(extractRow)
           const written = yield* insert(db, rows).pipe(Effect.result)
           if (Result.isFailure(written)) {
             counts.dropped += rows.length
             return
           }
           yield* PubSub.publishAll(inserted, rows)
+        })
+
+      const store = (batch: DrainContext[]) =>
+        Effect.gen(function* () {
+          if (batch.length === 0) return
+          const db = yield* Deferred.await(ready)
+          yield* save(db, batch.map(extractRow))
         })
 
       const batches = createDrainPipeline<DrainContext>({
@@ -288,17 +449,30 @@ export function layer(retention: Retention) {
         bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
         query: (input) =>
           Effect.gen(function* () {
-            const where = yield* readWhere(environment, input.where)
+            const compiled = yield* readWhere(where, input.where)
+            yield* checkKeys(input.groupBy ?? [])
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
-            return yield* isGrouped(input) ? readGroups(db, input, where) : readRows(db, input, where)
+            const grouped = (input.groupBy?.length ?? 0) > 0 || input.bucket !== undefined
+            return yield* grouped ? readGroups(db, input, compiled) : readRows(db, input, compiled)
           }),
         attributes: (input) =>
           Effect.gen(function* () {
-            const where = yield* readWhere(environment, input.where)
+            const compiled = yield* readWhere(where, input.where)
+            yield* checkKeys(input.key === undefined ? [] : [input.key])
             const db = yield* Deferred.await(ready)
             yield* Effect.promise(() => batches.flush())
-            return yield* readAttributes(db, input, where)
+            return yield* readAttributes(db, input, compiled)
+          }),
+        write: (events) =>
+          Effect.gen(function* () {
+            if (events.length === 0) return
+            const db = yield* Deferred.await(ready)
+            const now = yield* Clock.currentTimeMillis
+            yield* save(
+              db,
+              events.map((event) => clientEventRow(event, now, environment)),
+            )
           }),
         tail: Stream.fromPubSub(inserted),
         cleanup,

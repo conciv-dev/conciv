@@ -1,274 +1,260 @@
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
 import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import type {LogsQueryInput} from '@conciv/protocol'
+import {concivStateDir} from '@conciv/types/state-types'
 import {test} from '../utils/engine-test.js'
+import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
 
 describe('reading the stored logs', () => {
-  test('rows come newest first, a CEL where filters on columns and data paths in SQL with its values bound, its text methods and the text filter ignoring case and reading % and _ as text, an expression with no SQL form is refused at its position, page without overlap, refuse hostile field names before SQL, group with measures, buckets, having, top N and a limit in SQLite, suggest the keys and top values to filter on, a dotted key included, store a future timestamp as the write time, and page a long text sort with cursors that stay reusable', async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused", async ({
     createEngine,
   }) => {
-    const service = 'logs-query-journey'
-
-    const events = [
-      {path: '/a', durationMs: 10, sessionId: 's1', status: 200, kind: 'request', plugin: 'tanstack'},
-      {path: '/a', durationMs: 20, sessionId: 's1', status: 200, kind: 'request', plugin: 'tanstack'},
-      {path: '/a', durationMs: 30, sessionId: 's2', status: 500, kind: 'request', plugin: 'tanstack'},
-      {path: '/a', durationMs: 40, sessionId: 's2', status: 503, kind: 'request', plugin: 'tanstack'},
-      {path: '/a', durationMs: 50, sessionId: 's3', status: 200, kind: 'request', plugin: 'tanstack'},
-      {path: '/b', durationMs: 100, sessionId: 's1', status: 200, kind: 'request', plugin: 'page'},
-      {path: '/b', durationMs: 200, sessionId: 's1', status: 200, kind: 'request', plugin: 'page'},
-      {path: '/b', durationMs: 300, sessionId: 's1', status: 200, kind: 'request', plugin: 'page'},
-      {path: '/b', durationMs: 400, sessionId: 's1', status: 404, kind: 'request', plugin: 'page'},
-      {path: '/c', durationMs: 5, sessionId: 's4', kind: 'timing', plugin: 'tanstack'},
-      {path: '/c', durationMs: 6, sessionId: 's5', kind: 'timing', plugin: 'tanstack'},
-      {path: '/c', durationMs: 7, sessionId: 's4', kind: 'timing', plugin: 'tanstack'},
-    ]
-
-    const ours = `service == "${service}"`
-
-    const stamp = (index: number) => `2026-12-02T10:0${index < 6 ? 0 : 1}:${10 + index}.000Z`
-
-    const engine = await createEngine({logLevel: 'info'})
+    const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/insights-reader']})
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-    await rpc.logs.write({
-      events: events.map((fields, index) => ({
-        level: 'info' as const,
-        timestamp: stamp(index),
-        service,
-        fields: {message: `event ${index}`, ...fields},
-      })),
-    })
-
-    const all = await rpc.logs.query({where: ours, limit: 2000})
-    expect(all.level).toBe('info')
-    expect(all.groups).toEqual([])
-    expect(all.next).toBeNull()
-    expect(all.events).toHaveLength(12)
-    expect(all.events.map((event) => [event.timestamp, event.message])).toEqual(
-      events.map((_, index) => [stamp(index), `event ${index}`]).toReversed(),
-    )
-
-    const failing = await rpc.logs.query({where: `${ours} && status >= 500`})
-    expect(failing.events.map((event) => event.status).toSorted()).toEqual([500, 503])
-    const requests = await rpc.logs.query({where: `${ours} && kind == "request"`})
-    expect(requests.events).toHaveLength(9)
-    const tanstack = await rpc.logs.query({where: `${ours} && data.plugin in ["tanstack"]`})
-    expect(tanstack.events).toHaveLength(8)
-    const fineOnB = await rpc.logs.query({where: `${ours} && path.endsWith("b") && !(status == 404) && has(data.kind)`})
-    expect(fineOnB.events.map((event) => event.durationMs).toSorted()).toEqual([100, 200, 300])
-    const eitherSlow = await rpc.logs.query({where: `${ours} && (durationMs >= 400 || message.contains("EVENT 9"))`})
-    expect(eitherSlow.events.map((event) => event.message).toSorted()).toEqual(['event 8', 'event 9'])
-    expect((await rpc.logs.query({where: `${ours} && message.contains("event%9")`})).events).toEqual([])
-    const textInAnyCase = await rpc.logs.query({where: ours, text: 'Event 1'})
-    expect(textInAnyCase.events.map((event) => event.message).toSorted()).toEqual(['event 1', 'event 10', 'event 11'])
-    expect((await rpc.logs.query({where: ours, text: 'event_1'})).events).toEqual([])
-    for (const injection of [`${ours} && message == "x') or 1=1 --"`, `${ours} && data["a') or 1=1 --"] == 1`]) {
-      expect((await rpc.logs.query({where: injection})).events).toEqual([])
-    }
-    const refused = `${ours} && message.matches("^event")`
-    await expect(rpc.logs.query({where: refused})).rejects.toMatchObject({
-      code: 'LOGS_WHERE',
-      data: {position: refused.indexOf('message.'), end: refused.length, fix: 'use startsWith, endsWith or contains'},
-    })
-    await expect(rpc.logs.attributes({where: `${ours} && status >=`})).rejects.toMatchObject({
-      code: 'LOGS_WHERE',
-      data: {position: `${ours} && status >=`.length},
-    })
-
-    const first = await rpc.logs.query({where: ours, limit: 5})
-    const second = await rpc.logs.query({where: ours, limit: 5, cursor: first.next ?? undefined})
-    const third = await rpc.logs.query({where: ours, limit: 5, cursor: second.next ?? undefined})
-    expect([first.events.length, second.events.length, third.events.length]).toEqual([5, 5, 2])
-    expect(third.next).toBeNull()
-    expect([...first.events, ...second.events, ...third.events].map((event) => event.id)).toEqual(
-      all.events.map((event) => event.id),
-    )
-    await expect(rpc.logs.query({where: ours, limit: 2001})).rejects.toMatchObject({code: 'BAD_REQUEST'})
-    for (const hostile of ["x') or 1=1 --", '__proto__.a', 'a..b', '$.a']) {
-      await expect(rpc.logs.query({groupBy: [hostile], measures: [{fn: 'count'}]})).rejects.toMatchObject({
-        code: 'BAD_REQUEST',
-      })
-      await expect(rpc.logs.attributes({key: hostile})).rejects.toMatchObject({code: 'BAD_REQUEST'})
-    }
-
-    const byPath = await rpc.logs.query({
-      where: ours,
-      groupBy: ['path'],
-      measures: [
-        {fn: 'count'},
-        {fn: 'p75', field: 'durationMs'},
-        {fn: 'p95', field: 'durationMs'},
-        {fn: 'count_unique', field: 'sessionId'},
-      ],
-      order: {by: 'path', dir: 'asc'},
-    })
-    expect(byPath).toEqual({
-      level: 'info',
-      events: [],
-      next: null,
-      groups: [
-        {keys: {path: '/a'}, bucket: null, values: [5, 40, 50, 3], other: false},
-        {keys: {path: '/b'}, bucket: null, values: [4, 300, 400, 1], other: false},
-        {keys: {path: '/c'}, bucket: null, values: [3, 7, 7, 2], other: false},
-      ],
-    })
-
-    const perMinute = await rpc.logs.query({where: ours, bucket: '1m', measures: [{fn: 'count'}]})
-    expect(perMinute.groups).toEqual([
-      {keys: {}, bucket: '2026-12-02T10:00:00.000Z', values: [6], other: false},
-      {keys: {}, bucket: '2026-12-02T10:01:00.000Z', values: [6], other: false},
-    ])
-
-    const busy = await rpc.logs.query({
-      where: ours,
-      groupBy: ['path'],
-      measures: [{fn: 'count'}],
-      having: [{measure: 0, op: '>', value: 3}],
-      order: {by: 'path', dir: 'asc'},
-    })
-    expect(busy.groups).toEqual([
-      {keys: {path: '/a'}, bucket: null, values: [5], other: false},
-      {keys: {path: '/b'}, bucket: null, values: [4], other: false},
-    ])
-
-    const topTwo = await rpc.logs.query({
-      where: ours,
-      groupBy: ['path'],
-      bucket: '1m',
-      measures: [{fn: 'count'}],
-      topN: 2,
-    })
-    expect(topTwo.groups).toEqual(
-      expect.arrayContaining([
-        {keys: {path: '/a'}, bucket: '2026-12-02T10:00:00.000Z', values: [5], other: false},
-        {keys: {path: '/b'}, bucket: '2026-12-02T10:00:00.000Z', values: [1], other: false},
-        {keys: {path: '/b'}, bucket: '2026-12-02T10:01:00.000Z', values: [3], other: false},
-        {keys: {path: null}, bucket: '2026-12-02T10:01:00.000Z', values: [3], other: true},
-      ]),
-    )
-    expect(topTwo.groups).toHaveLength(4)
-
-    const keys = await rpc.logs.attributes({where: ours, limit: 50})
-    expect(keys.values).toEqual([])
-    expect(keys.keys).toEqual(
-      expect.arrayContaining([
-        {key: 'plugin', count: 12},
-        {key: 'kind', count: 12},
-        {key: 'path', count: 12},
-        {key: 'status', count: 9},
-      ]),
-    )
-    const timingKeys = await rpc.logs.attributes({
-      where: `${ours} && kind == "timing"`,
-      limit: 50,
-    })
-    expect(timingKeys.keys).toEqual(expect.arrayContaining([{key: 'plugin', count: 3}]))
-    expect(timingKeys.keys.map((entry) => entry.key)).not.toContain('status')
-
-    const plugins = await rpc.logs.attributes({where: ours, key: 'plugin'})
-    expect(plugins).toEqual({
-      keys: [],
-      values: [
-        {value: 'tanstack', count: 8},
-        {value: 'page', count: 4},
-      ],
-    })
-    const failingStatus = await rpc.logs.attributes({
-      where: `${ours} && status >= 500`,
-      key: 'status',
-    })
-    expect(failingStatus.values).toEqual([
-      {value: 500, count: 1},
-      {value: 503, count: 1},
-    ])
-
-    await expect(rpc.logs.query({where: `${ours} && has(data.foo, data.bar)`})).rejects.toMatchObject({
-      code: 'LOGS_WHERE',
-      data: {fix: 'write it as has(data.name)'},
-    })
-    await expect(rpc.logs.query({where: ours, measures: [{fn: 'sum'}]})).rejects.toMatchObject({code: 'BAD_REQUEST'})
-
-    const other = 'logs-query-journey-long'
-    const theirs = `service == "${other}"`
-    const long = (letter: string) => letter.repeat(600)
     const beforeWrite = new Date().toISOString()
     await rpc.logs.write({
       events: [
-        ...['c', 'a', 'b', 'a', 'c', 'b', 'a'].map((letter, index) => ({
-          level: 'info' as const,
-          timestamp: stamp(index),
-          service: other,
-          fields: {message: long(letter), requestId: `r${index % 2}`},
-        })),
-        {
-          level: 'info' as const,
-          timestamp: '2099-01-01T00:00:00.000Z',
-          service: other,
-          fields: {message: 'from the future', 'http.method': 'GET'},
-        },
+        ...written.map(({level, fields}, index) => ({level, timestamp: stamp(index), service, fields})),
+        {level: 'info', timestamp: '2099-01-01T00:00:00.000Z', service, fields: {message: 'from the future'}},
       ],
     })
     const afterWrite = new Date().toISOString()
 
-    const [future] = (await rpc.logs.query({where: `${theirs} && message == "from the future"`})).events
-    const futureTime = future?.timestamp ?? ''
-    expect(futureTime >= beforeWrite && futureTime <= afterWrite).toBe(true)
+    const all = await rpc.logs.query({where: ours, limit: 2000})
+    expect(all.level).toBe('info')
+    expect(all.events.map((event) => event.message)).toEqual([
+      'from the future',
+      'string error',
+      'object error',
+      'spoofed',
+      null,
+      'no status',
+      'checkout timed out',
+      'checkout failed',
+      'event ALPHA',
+      'Event alpha',
+    ])
+    const [future, stringError, objectError, spoofed, numericStatus, , , , , alpha] = all.events
+    expect(future?.timestamp).toSatisfy((time: string) => time >= beforeWrite && time <= afterWrite)
+    expect(spoofed).toMatchObject({
+      timestamp: stamp(6),
+      level: 'info',
+      service,
+      environment: future?.environment,
+      source: 'client',
+      data: null,
+    })
+    expect(spoofed?.environment).not.toBe('prod')
+    expect(numericStatus).toMatchObject({status: null, message: null, data: '{"status":"404"}'})
+    expect(objectError).toMatchObject({error: null, data: '{"error":{"code":"E1"}}'})
+    expect(stringError).toMatchObject({error: 'plain string error', sessionId: 's1', data: null})
+    expect(alpha).toMatchObject({status: 200, durationMs: 10, data: '{"kind":"request","http":{"method":"GET"}}'})
 
-    expect((await rpc.logs.attributes({where: theirs, limit: 50})).keys).toEqual(
-      expect.arrayContaining([{key: 'http.method', count: 1}]),
+    await Promise.all(
+      [
+        'level == "error"',
+        'level in ["error", "fatal"]',
+        'source == "client" && status == 404',
+        'sessionId == "s1"',
+        'level == "info" && service == "other"',
+      ].map(async (where) => {
+        const pushed = await rpc.logs.query({where: `${ours} && ${where}`, limit: 2000})
+        expect(await rpc.logs.query({where: `(${ours} && ${where}) || false`, limit: 2000})).toEqual(pushed)
+      }),
     )
-    expect(await rpc.logs.attributes({where: theirs, key: 'http.method'})).toEqual({
-      keys: [],
-      values: [{value: 'GET', count: 1}],
-    })
-
-    const longOnly = `${theirs} && message != "from the future"`
-    const byMessage: LogsQueryInput = {where: longOnly, order: {by: 'message', dir: 'asc'}, limit: 2}
-    const page1 = await rpc.logs.query(byMessage)
-    const page2 = await rpc.logs.query({...byMessage, cursor: page1.next ?? undefined})
-    const page3 = await rpc.logs.query({...byMessage, cursor: page2.next ?? undefined})
-    const page4 = await rpc.logs.query({...byMessage, cursor: page3.next ?? undefined})
-    expect(page4.next).toBeNull()
-    const paged = [page1, page2, page3, page4].flatMap((page) => page.events)
-    expect(new Set(paged.map((event) => event.id)).size).toBe(7)
-    expect(paged.map((event) => event.message?.[0])).toEqual(['a', 'a', 'a', 'b', 'b', 'c', 'c'])
-
-    const now = Date.now()
-    const minutesAgo = (minutes: number, seconds = 0) => new Date(now - minutes * 60_000 - seconds * 1000).toISOString()
-    await rpc.logs.write({
-      events: [
-        ...[0, 1, 2].map((seconds) => ({
-          level: 'error' as const,
-          timestamp: minutesAgo(20, seconds),
-          service: 'checkout',
-          fields: {message: `checkout failed ${seconds}`},
-        })),
-        {level: 'info' as const, timestamp: minutesAgo(10), service: 'checkout', fields: {message: 'checkout passed'}},
-      ],
-    })
-    const checkout: LogsQueryInput = {
-      since: minutesAgo(30),
-      until: new Date(now).toISOString(),
-      where: 'service == "checkout"',
-      order: {by: 'timestamp', dir: 'desc'},
-      limit: 2,
-    }
-    const newer = await rpc.logs.query(checkout)
-    const older = await rpc.logs.query({...checkout, cursor: newer.next ?? undefined})
-    expect(older.next).toBeNull()
-    expect([...newer.events, ...older.events].map((event) => event.message)).toEqual([
-      'checkout passed',
-      'checkout failed 0',
-      'checkout failed 1',
-      'checkout failed 2',
+    expect(await messages(rpc, {where: `${ours} && level in ["error", "fatal"]`})).toEqual([
+      'string error',
+      'object error',
+      'checkout timed out',
+      'checkout failed',
     ])
 
-    const oneGroup = await rpc.logs.query({
-      where: longOnly,
-      groupBy: ['requestId'],
-      measures: [{fn: 'count'}],
-      limit: 1,
+    await Promise.all(
+      (
+        [
+          ['!(status == 404)', ['checkout timed out', 'checkout failed', 'Event alpha']],
+          ['status >= 500', ['checkout timed out', 'checkout failed']],
+          ['status >= "500"', []],
+          ['status == "404"', []],
+          ['status == 404.0', ['event ALPHA']],
+          ['data.?http.?method.orValue("") == "GET"', ['Event alpha']],
+          ['has(data.status)', [null]],
+          ['data.kind == "request"', ['no status', 'Event alpha']],
+          ['!(data.kind == "request")', ['event ALPHA']],
+          ['message.matches("^[Ee]vent")', ['event ALPHA', 'Event alpha']],
+          ['message.contains("ALPHA")', ['event ALPHA']],
+        ] as const
+      ).map(async ([where, expected]) => expect(await messages(rpc, {where: `${ours} && ${where}`})).toEqual(expected)),
+    )
+
+    const misspelt = `${ours} && statsu >= 500`
+    await expect(rpc.logs.query({where: misspelt})).rejects.toMatchObject({
+      code: 'LOGS_WHERE',
+      message: 'Unknown field "statsu" in the logs where.',
+      data: {position: misspelt.indexOf('statsu'), fix: AVAILABLE},
     })
-    expect(oneGroup.groups).toEqual([{keys: {requestId: 'r0'}, bucket: null, values: [4], other: false}])
+    await expect(rpc.logs.query({where: `${ours} && has(status)`})).rejects.toMatchObject({code: 'LOGS_WHERE'})
+    await expect(rpc.logs.query({where: `${ours} && size(level)`})).rejects.toMatchObject({code: 'LOGS_WHERE'})
+    await expect(rpc.logs.attributes({where: `${ours} && status >=`})).rejects.toMatchObject({
+      code: 'LOGS_WHERE',
+      data: {position: `${ours} && status >=`.length},
+    })
+    await expect(rpc.logs.query({groupBy: ['plugin']})).rejects.toMatchObject({code: 'BAD_REQUEST'})
+    await expect(rpc.logs.attributes({key: 'data'})).rejects.toMatchObject({code: 'BAD_REQUEST'})
+    expect(await engine.rpc.call('insights-reader', 'errors', {where: misspelt})).toEqual({
+      refused: 'Unknown field "statsu" in the logs where.',
+    })
+
+    expect(
+      await messages(rpc, {where: ours, since: '2026-12-02T12:02:00+02:00', until: '2026-12-02T12:04:00+02:00'}),
+    ).toEqual(['no status', 'checkout timed out', 'checkout failed'])
+    await expect(rpc.logs.query({since: 'yesterday'})).rejects.toMatchObject({code: 'BAD_REQUEST'})
+
+    expect(await messages(rpc, {where: ours, text: 'EVENT alpha'})).toEqual(['event ALPHA', 'Event alpha'])
+    expect(await messages(rpc, {where: ours, text: 'request'})).toEqual(['no status', 'Event alpha'])
+    expect(await messages(rpc, {where: ours, text: 'get'})).toEqual(['Event alpha'])
+    await Promise.all(
+      ['kind', '":"', 'http', '%', 'E_1'].map(async (text) =>
+        expect(await messages(rpc, {where: ours, text})).toEqual([]),
+      ),
+    )
+
+    const counted: LogsQueryInput = {where: ours, until: settled, groupBy: ['level', 'data.kind'], bucket: '1h'}
+    const inSql = await rpc.logs.query(counted)
+    expect(await rpc.logs.query({...counted, where: `(${ours}) || false`})).toEqual(inSql)
+    const hour = '2026-12-02T10:00:00.000Z'
+    expect(inSql.groups).toEqual([
+      {keys: {level: 'error', 'data.kind': null}, bucket: hour, count: 3},
+      {keys: {level: 'info', 'data.kind': null}, bucket: hour, count: 2},
+      {keys: {level: 'fatal', 'data.kind': null}, bucket: hour, count: 1},
+      {keys: {level: 'info', 'data.kind': 'request'}, bucket: hour, count: 1},
+      {keys: {level: 'info', 'data.kind': 'timing'}, bucket: hour, count: 1},
+      {keys: {level: 'warn', 'data.kind': 'request'}, bucket: hour, count: 1},
+    ])
+    expect((await rpc.logs.query({...counted, limit: 2})).groups).toEqual(inSql.groups.slice(0, 2))
+    const fewestFirst = await rpc.logs.query({...counted, groupBy: ['level'], order: {by: 'count', dir: 'asc'}})
+    expect(fewestFirst.groups.map((group) => [group.keys['level'], group.count])).toEqual([
+      ['fatal', 1],
+      ['warn', 1],
+      ['error', 3],
+      ['info', 4],
+    ])
+
+    await Promise.all(
+      (
+        [
+          undefined,
+          {by: 'message', dir: 'asc'},
+          {by: 'status', dir: 'desc'},
+          {by: 'durationMs', dir: 'asc'},
+          {by: 'level', dir: 'desc'},
+        ] as const
+      )
+        .flatMap((order) => [ours, `(${ours}) || false`].map((where) => ({where, order})))
+        .map(async ({where, order}) => {
+          const paged = await readPages(rpc, {where, order, limit: 3})
+          expect(paged).toEqual((await rpc.logs.query({where, order, limit: 2000})).events.map((event) => event.id))
+          expect(new Set(paged).size).toBe(10)
+        }),
+    )
+
+    const keys = await rpc.logs.attributes({where: ours, until: settled, limit: 50})
+    expect(await rpc.logs.attributes({where: `(${ours}) || false`, until: settled, limit: 50})).toEqual(keys)
+    expect(keys).toEqual({
+      values: [],
+      keys: [
+        {key: 'environment', count: 9},
+        {key: 'level', count: 9},
+        {key: 'service', count: 9},
+        {key: 'source', count: 9},
+        {key: 'message', count: 8},
+        {key: 'status', count: 4},
+        {key: 'data.kind', count: 3},
+        {key: 'durationMs', count: 2},
+        {key: 'sessionId', count: 2},
+        {key: 'data.error', count: 1},
+        {key: 'data.http', count: 1},
+        {key: 'data.status', count: 1},
+        {key: 'error', count: 1},
+        {key: 'path', count: 1},
+      ],
+    })
+    await Promise.all(
+      (
+        [
+          [
+            ours,
+            'data.kind',
+            [
+              {value: 'request', count: 2},
+              {value: 'timing', count: 1},
+            ],
+          ],
+          [
+            `${ours} && status >= 400`,
+            'status',
+            [
+              {value: 404, count: 1},
+              {value: 500, count: 1},
+              {value: 503, count: 1},
+            ],
+          ],
+          [
+            ours,
+            'level',
+            [
+              {value: 'info', count: 4},
+              {value: 'error', count: 3},
+              {value: 'fatal', count: 1},
+              {value: 'warn', count: 1},
+            ],
+          ],
+        ] as const
+      ).map(async ([where, key, values]) => {
+        const found = await rpc.logs.attributes({where, until: settled, key})
+        expect(found).toEqual({keys: [], values})
+        expect(await rpc.logs.attributes({where: `(${where}) || false`, until: settled, key})).toEqual(found)
+      }),
+    )
+
+    expect(await engine.rpc.call('insights-reader', 'errors', {where: `${ours} && level == "error"`})).toEqual({
+      level: 'info',
+      events: [
+        expect.objectContaining({message: 'string error'}),
+        expect.objectContaining({message: 'object error'}),
+        expect.objectContaining({message: 'checkout failed'}),
+      ],
+      groups: [],
+      next: null,
+    })
+    expect(await engine.rpc.call('insights-reader', 'failures', {})).toEqual(
+      await rpc.logs.attributes({where: 'level == "error" && source == "client"', key: 'message'}),
+    )
+    await expect
+      .poll(() => engine.rpc.call('insights-reader', 'seen', {message: 'checkout failed'}))
+      .toEqual([expect.objectContaining({message: 'checkout failed', service, level: 'error'})])
+    await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
+    expect(await engine.rpc.call('insights-reader', 'level', {})).toEqual({engine: 'info', widget: 'debug'})
+
+    const database = new DatabaseSync(join(concivStateDir(engine.root), 'conciv.db'))
+    database
+      .prepare(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200001) INSERT INTO log_events (id, timestamp, level, service, environment, created_at) SELECT 'broad-' || i, ?, 'info', 'broad', 'local', ? FROM n",
+      )
+      .run(stamp(0), new Date().toISOString())
+    database.close()
+    expect((await rpc.logs.query({where: 'service == "broad"', groupBy: ['level']})).groups).toEqual([
+      {keys: {level: 'info'}, bucket: null, count: 200001},
+    ])
+    const tooBroad = {
+      code: 'LOGS_TOO_BROAD',
+      data: {fix: 'narrow it with level, service, source, sessionId or a shorter since/until'},
+    }
+    await expect(rpc.logs.query({where: 'service == "broad" || false', groupBy: ['level']})).rejects.toMatchObject(
+      tooBroad,
+    )
+    await expect(rpc.logs.attributes({where: 'service == "broad" || false'})).rejects.toMatchObject(tooBroad)
   })
 })
