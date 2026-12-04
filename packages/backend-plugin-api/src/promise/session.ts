@@ -17,6 +17,7 @@ import type {
   TokenUsageInfo,
 } from './session-info.js'
 import type {Ref} from '@conciv/protocol/schema/model'
+import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 import type {Json} from '@conciv/types/json'
 import type {Hooks} from './registration.js'
 
@@ -167,6 +168,9 @@ export interface SessionDomain {
   ) => Promise<{interrupted: boolean}>
   readonly update: (input: SessionUpdateInput, requestOptions?: RpcCallOptions) => Promise<void>
   readonly wait: (input: SessionInput, requestOptions?: RpcCallOptions) => Promise<void>
+  readonly runs: {
+    readonly list: (input: RunsListInput) => Promise<RunsListOutput>
+  }
   readonly instructions: {
     readonly entry: {
       readonly list: (input: SessionInput, requestOptions?: RpcCallOptions) => Promise<Array<InstructionEntryInfo>>

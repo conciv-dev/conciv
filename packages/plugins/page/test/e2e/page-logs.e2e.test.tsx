@@ -1,5 +1,4 @@
 import {describe, expect} from 'vitest'
-import {z} from 'zod'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
@@ -9,14 +8,15 @@ import {widgetClient} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 
 describe('the page plugin in the widget', () => {
-  async function widgetEvents(rpc: EngineClient, text: string) {
-    const {events} = await rpc.logs.query({source: 'client', text, limit: 50})
+  async function widgetEvents(rpc: EngineClient, filter: {text?: string; where?: string}) {
+    const where = `source == "client" && (${filter.where ?? 'true'})`
+    const {events} = await rpc.logs.query({where, text: filter.text, limit: 50})
     return events.map(({level, message, status, durationMs, data}) => ({
       level,
       message,
       status,
       durationMs,
-      ...z.record(z.string(), z.unknown()).parse(JSON.parse(data ?? '{}')),
+      ...data,
     }))
   }
 
@@ -28,7 +28,7 @@ describe('the page plugin in the widget', () => {
       const engine = await openPage(createEngine, {config: {permission: {page_eval: 'allow'}}})
       const rpc = widgetClient(engine)
       await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
-      await expect.poll(() => widgetEvents(rpc, 'the widget log level is in force')).not.toHaveLength(0)
+      await expect.poll(() => widgetEvents(rpc, {text: 'the widget log level is in force'})).not.toHaveLength(0)
       render(() => (
         <main>
           <button
@@ -70,7 +70,7 @@ describe('the page plugin in the widget', () => {
         }),
       ).toEqual({result: 404})
       await expect
-        .poll(() => widgetEvents(rpc, 'fern-stock.json'))
+        .poll(() => widgetEvents(rpc, {text: 'fern-stock.json'}))
         .toContainEqual(
           expect.objectContaining({
             level: 'warn',
@@ -85,7 +85,7 @@ describe('the page plugin in the widget', () => {
 
       await realInput.click(page.getByText('Added to your cart'))
       await expect
-        .poll(() => widgetEvents(rpc, '"kind":"vital"'))
+        .poll(() => widgetEvents(rpc, {where: 'data.kind == "vital"'}))
         .toContainEqual(
           expect.objectContaining({
             kind: 'vital',
@@ -94,7 +94,7 @@ describe('the page plugin in the widget', () => {
             rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),
           }),
         )
-      expect(await widgetEvents(rpc, '"kind":"vital"')).toContainEqual(
+      expect(await widgetEvents(rpc, {where: 'data.kind == "vital"'})).toContainEqual(
         expect.not.objectContaining({toolCallId: expect.anything()}),
       )
     })

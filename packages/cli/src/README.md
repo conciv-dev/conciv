@@ -46,6 +46,13 @@ envelope with a suggested fix.
 - Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal become user failures with no stack or
   bug hint; network failures read `No conciv dev server on <host>.`; any other error is 'unexpected' with a bug-report
   hint (`request.ts`, `failure.ts`). Unknown commands and flags name the closest match (`arguments.ts`).
+- Output: results print as one JSON envelope on stdout, except `logs`, `logs query` and `logs fields`, which in a
+  terminal without `--json` print a table (rows: time, level by colour, service, message and the set columns and data
+  as `key=value`, cut to the terminal width; groups: keys, bucket, count; fields: field or value with count;
+  `logs-view.ts`). Errors in a terminal without `--json` print through clack on stderr: the message, then evlog's
+  detail lines; a failure that carries a `where` with its `position`..`end` (`logs query`, `logs fields`) adds the
+  predicate and a caret under that span first (`envelope.ts`). With `--json` or a stdout that is not a terminal,
+  errors print as the envelope; a `LOGS_WHERE` error there carries `position` and `end`.
 - Option flags accept camelCase and kebab-case; toggles accept `--x` and `--no-x`; arguments after `--` are not bound;
   `-h`/`--help` and `-v`/`--version` are claimed anywhere in argv, and only the root supports version.
 

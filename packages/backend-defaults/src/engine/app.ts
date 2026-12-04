@@ -5,7 +5,8 @@ import {join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
-import {EngineStalenessSchema, type EngineStaleness} from '@conciv/protocol'
+import {EngineStalenessSchema, LogsQueryInput, type EngineStaleness} from '@conciv/protocol'
+import {parseInput} from './runtime/plugin-sessions.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
@@ -753,9 +754,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     queryLogs: (input) =>
       pluginHost.runPromise(
         Effect.gen(function* () {
-          const {engine, widget} = yield* LogLevel.Service.use((levels) => levels.get)
-          if (engine === 'off' && widget === 'off') return {level: engine, events: []}
-          return {level: engine, events: yield* LogStore.Service.use((store) => store.query(input))}
+          const parsed = yield* parseInput(LogsQueryInput, input)
+          const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogLevel.Service, parsed)
+          return {level: found.level, events: found.events}
         }),
       ),
   })

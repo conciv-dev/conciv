@@ -805,6 +805,11 @@ packages:
   '@lydell/node-pty@1.1.0':
     resolution: {integrity: sha512-VDD8LtlMTOrPKWMXUAcB9+LTktzuunqrMwkYR1DMRBkS6LQrCt+0/Ws1o2rMml/n3guePpS7cxhHF7Nm5K4iMw==}
 
+  '@marcbachmann/cel-js@8.0.0':
+    resolution: {integrity: sha512-oaTrAziGr3zDLFiMt/yLU3nZuRMawyWQB5X1a0I7s9eGy3JYzX9l8ZXXHyMd64nzbeVFZTewuUShwsZQdK6UCA==}
+    engines: {node: '>=20.19.0'}
+    hasBin: true
+
   '@modelcontextprotocol/client@2.4.0':
     resolution: {integrity: sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww==}
     engines: {node: '>=20'}
@@ -4773,6 +4778,7 @@ snapshots:
       '@effect/sql-sqlite-node': 4.1.5(effect@4.1.5)
       '@ff-labs/fff-node': 0.10.5
       '@lydell/node-pty': 1.1.0
+      '@marcbachmann/cel-js': 8.0.0
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/api-logs': 0.219.0
       '@opentelemetry/context-async-hooks': 2.8.0(@opentelemetry/api@1.9.1)
@@ -4928,6 +4934,7 @@ snapshots:
       '@effect/sql-sqlite-node': 4.1.5(effect@4.1.5)
       '@ff-labs/fff-node': 0.10.5
       '@lydell/node-pty': 1.1.0
+      '@marcbachmann/cel-js': 8.0.0
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/api-logs': 0.219.0
       '@opentelemetry/context-async-hooks': 2.8.0(@opentelemetry/api@1.9.1)
@@ -6929,6 +6936,7 @@ snapshots:
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.10.0)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      '@marcbachmann/cel-js': 8.0.0
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@standard-schema/spec': 1.1.0
@@ -6962,6 +6970,7 @@ snapshots:
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.25.tgz(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.10.0)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      '@marcbachmann/cel-js': 8.0.0
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@standard-schema/spec': 1.1.0
@@ -6995,6 +7004,7 @@ snapshots:
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      '@marcbachmann/cel-js': 8.0.0
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@standard-schema/spec': 1.1.0
@@ -7028,6 +7038,7 @@ snapshots:
     dependencies:
       '@conciv/errors': file:tarballs/conciv-errors-0.0.25.tgz(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(effect@4.1.5)(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
       '@conciv/types': file:tarballs/conciv-types-0.0.25.tgz(@opentelemetry/api@1.9.1)(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(express@5.3.0)(h3@1.15.11)(hono@4.13.17)(next@16.4.3(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(ofetch@1.5.1)(react@19.3.1)
+      '@marcbachmann/cel-js': 8.0.0
       '@orpc/client': 2.0.0-beta.53
       '@orpc/contract': 2.0.0-beta.53
       '@standard-schema/spec': 1.1.0
@@ -9008,6 +9019,8 @@ snapshots:
       '@lydell/node-pty-linux-x64': 1.1.0
       '@lydell/node-pty-win32-arm64': 1.1.0
       '@lydell/node-pty-win32-x64': 1.1.0
+
+  '@marcbachmann/cel-js@8.0.0': {}
 
   '@modelcontextprotocol/client@2.4.0':
     dependencies:

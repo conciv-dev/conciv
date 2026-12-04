@@ -52,8 +52,10 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
   }
   const run = makeRunId()
   const level = readLogLevel({config: options.level})
+  const tracing = Layer.unwrap(Otlp.tracingLayer(options, app, run)).pipe(Layer.catchCause(() => Layer.empty))
   const levels = LogLevel.layer({engine: level, widget: level}).pipe(
-    Layer.merge(LogStore.layer(retention ?? defaultRetention())),
+    Layer.merge(LogStore.layer(retention ?? defaultRetention(), app.channel)),
+    Layer.provideMerge(tracing),
   )
   const local = Layer.unwrap(
     Effect.gen(function* () {
@@ -67,14 +69,13 @@ export function layer(options: Options, emit?: LogWriter, retention?: Retention)
       const levels = yield* LogLevel.Service
       const store = yield* LogStore.Service
       const made = [...sinks(run, app, emit, levels.enabled, store), ...Otlp.loggers(options, app, run, levels.enabled)]
-      const logs = Logger.layer(made, {mergeWithExisting: false}).pipe(
+      return Logger.layer(made, {mergeWithExisting: false}).pipe(
         Layer.provide(OtlpSerialization.layerJson),
         Layer.provide(FetchHttpClient.layer),
         Layer.provide(OtlpExporter.layerFlusher),
         Layer.orDie,
         Layer.merge(everyLevel),
       )
-      return Layer.merge(logs, yield* Otlp.tracingLayer(options, app, run))
     }),
   ).pipe(Layer.catchCause(() => local))
   return exported.pipe(Layer.provideMerge(levels))

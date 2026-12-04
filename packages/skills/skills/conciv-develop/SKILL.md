@@ -171,9 +171,10 @@ export default Plugin.define<RunnerServices>({
 
 `ctx.options` holds the `[name, options]` config value: parse it with zod. `Plugin.define<R, E>` takes
 the services the effect needs and the error it may fail with
-(`packages/backend-plugin-api/src/effect/plugin.ts:52-59`). The `ctx` fields are `app`, `location`,
-`options`, `agent`, `event`, `model`, `permission`, `plugin`, `rpc`, `session`, `skill`, `storage`,
-`tool` and `servers` (`packages/backend-plugin-api/src/effect/plugin.ts:18-43`). The promise entry,
+(`packages/backend-plugin-api/src/effect/plugin.ts:68-75`). The `ctx` fields are `app`, `location`,
+`options`, `agent`, `bundler`, `credential`, `event`, `experimental`, `integration`, `model`, `permission`, `plugin`,
+`rpc`, `browserTabs`, `job`, `logs`, `session`, `skill`, `storage`, `tool` and `servers`
+(`packages/backend-plugin-api/src/effect/plugin.ts:28-59`). The promise entry,
 `@conciv/backend-plugin-api`, has the same domains with `setup(ctx)` and `Promise`s; `setup` may
 return a cleanup.
 
@@ -287,7 +288,7 @@ and adds it with `ctx.add(Style, css)` (`packages/plugins/whiteboard/src/plugin-
 
 A mounted session's `browserTab` (`packages/frontend-plugin-api/src/host-apis.ts:213`) is the browser tab this
 widget opened for it, the id the engine lists in `tabs.list`; the engine part reads the list with
-`ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:50-53`).
+`ctx.browserTabs` (`packages/backend-plugin-api/src/effect/plugin.ts:51`).
 
 `experimental()` from `@conciv/frontend-plugin-api/vite` builds `src/plugin-experimental.tsx` into
 `dist/plugin-experimental.cjs` by default; `entry` and `outFile` change both

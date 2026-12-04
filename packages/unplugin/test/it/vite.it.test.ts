@@ -70,7 +70,7 @@ describe.concurrent('the vite dev server', () => {
     const agent = Number(readFileSync(pidFile, 'utf8'))
     started.push(agent)
     expect(adapterFiles(project)).toHaveLength(3)
-    const stored = (query: string) => browser.rpc.logs.query({text: query, source: 'engine', limit: 10})
+    const stored = (query: string) => browser.rpc.logs.query({text: query, where: 'source == "engine"', limit: 10})
     await expect
       .poll(async () => (await stored('watcher started')).events)
       .toContainEqual(expect.objectContaining({level: 'info', message: 'watcher started'}))

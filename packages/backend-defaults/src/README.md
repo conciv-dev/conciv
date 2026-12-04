@@ -26,6 +26,7 @@ image, job, plugin, ripgrep, session, skill, tool) and the browser tabs (`core/t
 
 ## Side Effects
 
+- `stores.ts:listRuns` - the one read-only select of a page of `chat_runs`, behind the `runs.list` rpc and a plugin's `ctx.session.runs.list` (`engine/runtime/plugin-sessions.ts`).
 - `stores.ts:clearThread` - one SQLite transaction deletes the thread's rows from the chat run and chat message tables, and its `chatMetadata` keys prefixed `<threadId>:`.
 - `backend-defaults.ts:ChatPlane.compact` - inserts a row with `kind: 'compact'` into the `markers` table (`db/schema.ts`). For a deleted session it rejects with `deletedSessionError` (`session.DELETED`, `session "<id>" does not exist`) before it stops anything or writes the marker.
 - `approvals.ts:createUiChannel` - sets a `setTimeout` per wait that resolves with a fallback value.

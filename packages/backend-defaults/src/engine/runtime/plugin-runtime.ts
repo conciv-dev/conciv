@@ -76,7 +76,10 @@ import * as TabProjector from '../../core/tab/projector.js'
 import * as Job from '../../core/job/job.js'
 import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
-import {provideSessions} from './plugin-sessions.js'
+import {parseInput, provideSessions} from './plugin-sessions.js'
+import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
+import * as LogLevel from '../../util/observability/log-level.js'
+import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
 import type {HarnessModel} from '@conciv/types/harness-types'
@@ -118,6 +121,25 @@ export function publishBundlerDiagnostics(bundler: Bundler.BundlerBridge | undef
 
 export function provideEditorSource(openInEditor: (file: string, line?: number, column?: number) => void) {
   return Layer.succeed(PluginHost.EditorSource, openInEditor)
+}
+
+export function provideLogsSource() {
+  return Layer.effect(
+    PluginHost.LogsSource,
+    Effect.gen(function* () {
+      const store = yield* LogStore.Service
+      const levels = yield* LogLevel.Service
+      return PluginHost.LogsSource.of({
+        query: (input) =>
+          parseInput(LogsQueryInput, input).pipe(
+            Effect.flatMap((parsed) => LogStore.queryStored(store, levels, parsed)),
+          ),
+        attributes: (input) => parseInput(LogsAttributesInput, input).pipe(Effect.flatMap(store.attributes)),
+        tail: store.tail,
+        level: levels.changes,
+      })
+    }),
+  )
 }
 
 export function provideApp(inspectable: () => boolean) {
@@ -307,6 +329,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
         provideServersSource({home: input.home, engineId: input.engineId}),
         provideBundlerSource(input.bundler),
         provideEditorSource(input.openInEditor),
+        provideLogsSource(),
         provideConfiguredPolicies(input.config.policies),
         provideConfiguredPermissions(input.config.permissions),
         Layer.succeed(ConfigPluginSource.ConfiguredPlugins, input.config.plugins),

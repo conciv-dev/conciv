@@ -1,11 +1,10 @@
 import {parse, printHelp, printVersion} from '@bomb.sh/router'
-import {isTTY} from '@clack/prompts'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 import {routeFailure} from './arguments.js'
-import {writeFailure, writeOutcome} from './envelope.js'
+import {readableOutput, writeFailure, writeOutcome} from './envelope.js'
 import {startCliLog} from './log.js'
 import {readHandler} from './router/handler.js'
 import type {main} from './main.js'
@@ -78,7 +77,7 @@ function readFlag(argv: string[], name: string): string | undefined {
 }
 
 function readableFailures(argv: string[]): boolean {
-  return isTTY(process.stdout) && !readFlags(argv).includes(JSON_FLAG)
+  return readableOutput(readFlags(argv).includes(JSON_FLAG))
 }
 
 function flaggedLogLevel(argv: string[]): LogLevel {

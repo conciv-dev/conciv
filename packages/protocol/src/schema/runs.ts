@@ -15,6 +15,7 @@ export const RunsListInput = z.object({
     .regex(/^\d+:.+$/)
     .optional(),
 })
+export type RunsListInput = z.input<typeof RunsListInput>
 
 const Run = z.object({
   runId: z.string(),
@@ -31,3 +32,4 @@ const Run = z.object({
 })
 
 export const RunsListOutput = z.object({runs: z.array(Run), next: z.string().nullable()})
+export type RunsListOutput = z.infer<typeof RunsListOutput>

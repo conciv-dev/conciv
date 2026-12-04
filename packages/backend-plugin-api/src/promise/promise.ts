@@ -51,6 +51,7 @@ export type {
   SystemPart,
 } from './session.js'
 export type {SkillDomain, SkillEditor} from './skill.js'
+export type {LogsDomain} from './logs.js'
 export type {StorageDomain} from './storage.js'
 export type {Info, ToolContext, ToolDomain, ToolEditor} from './tool.js'
 export type {
