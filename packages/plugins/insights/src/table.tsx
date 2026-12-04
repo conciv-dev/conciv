@@ -1,4 +1,5 @@
 import {For, Show, type JSX} from 'solid-js'
+import {Key} from '@solid-primitives/keyed'
 import type {InternalUi} from '@internal/frontend-app-api'
 
 export type Column<Row> = {
@@ -13,6 +14,7 @@ type TableProps<Row> = {
   readonly ui: InternalUi
   readonly label: string
   readonly rows: readonly Row[]
+  readonly readKey: (row: Row) => string
   readonly columns: readonly Column<Row>[]
   readonly onRowClick?: (row: Row) => void
   readonly more?: boolean
@@ -77,22 +79,22 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
           </tr>
         </thead>
         <tbody>
-          <For each={props.rows}>
+          <Key each={props.rows} by={props.readKey}>
             {(row) => (
               <tr
                 class={props.onRowClick === undefined ? ROW : ACTION_ROW}
                 tabIndex={props.onRowClick === undefined ? undefined : 0}
-                onClick={() => open(row)}
-                onKeyDown={(event) => openWithKeys(event, row)}
+                onClick={() => open(row())}
+                onKeyDown={(event) => openWithKeys(event, row())}
               >
                 <For each={props.columns}>
                   {(column) => (
-                    <td class={[CELL, readShownClass(column, CELL_SHOWN_FROM)].join(' ')}>{column.cell(row)}</td>
+                    <td class={[CELL, readShownClass(column, CELL_SHOWN_FROM)].join(' ')}>{column.cell(row())}</td>
                   )}
                 </For>
               </tr>
             )}
-          </For>
+          </Key>
         </tbody>
       </table>
       <Show when={props.more}>

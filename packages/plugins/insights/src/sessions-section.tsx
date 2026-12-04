@@ -76,6 +76,7 @@ function SessionsList(props: {
         ui={props.ui}
         label="Sessions"
         rows={sessions()}
+        readKey={(session) => session.id}
         columns={columns()}
         more={loaded().length > props.shown}
         onMore={props.onMore}

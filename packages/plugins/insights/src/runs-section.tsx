@@ -132,6 +132,7 @@ function RunsList(props: {
         ui={props.ui}
         label="Runs"
         rows={runs()}
+        readKey={(run) => run.runId}
         columns={columns()}
         more={loaded().length > props.shown}
         onMore={props.onMore}
