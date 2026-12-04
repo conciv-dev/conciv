@@ -27,7 +27,7 @@ type Builtin = {
 
 type LocalPlugin = {readonly id: string; readonly plugin: Plugin.Definition}
 
-const START = {launcher: '/', panel: '/panel?open=true', quick: '/quick'} as const
+const START = {launcher: '/', panel: '/panel/latest?open=true', quick: '/quick'} as const
 
 const DOCKED = {surface: 'dock', launcher: false} as const
 

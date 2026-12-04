@@ -86,7 +86,7 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: ['/panel/latest?open=true'],
     })
 
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
@@ -125,7 +125,7 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: ['/panel/latest?open=true'],
     })
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
     expect((await screen.findAllByText('replay-me')).at(-1)).toBeVisible()
@@ -182,7 +182,7 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: ['/panel/latest?open=true'],
     })
 
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
@@ -208,7 +208,7 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}, pageTestPlugin],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: ['/panel/latest?open=true'],
     })
     await served.arrived
     render(() => (

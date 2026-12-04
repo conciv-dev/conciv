@@ -114,7 +114,7 @@ export async function renderTestApp(options: RenderTestAppOptions = {}): Promise
   await Effect.runPromise(Deferred.await(widget))
 }
 
-const SHELL_START = '/panel?open=true'
+const SHELL_START = '/panel/latest?open=true'
 
 const CONNECT_START = '/panel/connect?open=true'
 

@@ -9,5 +9,5 @@ export function leaveScreen(router: RegisteredRouter, sessionId: string | null |
     void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: true})
     return
   }
-  void router.navigate({to: '/panel', search: {open: true}, replace: true})
+  void router.navigate({to: '/panel/latest', search: {open: true}, replace: true})
 }

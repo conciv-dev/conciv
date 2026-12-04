@@ -10,19 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as PanelRouteImport } from './routes/panel'
 import { Route as QuickRouteImport } from './routes/quick'
 import { Route as PanelAuthedRouteImport } from './routes/panel._authed'
 import { Route as PanelConnectRouteImport } from './routes/panel.connect'
-import { Route as PanelLoginRouteImport } from './routes/panel.login'
 import { Route as PipSessionIdRouteImport } from './routes/pip.$sessionId'
-import { Route as PanelAuthedIndexRouteImport } from './routes/panel._authed.index'
 import { Route as PanelAuthedSessionIdRouteImport } from './routes/panel._authed.$sessionId'
+import { Route as PanelAuthedLatestRouteImport } from './routes/panel._authed.latest'
 import { Route as PanelAuthedSessionIdViewRouteImport } from './routes/panel._authed.$sessionId.$view'
 import { Route as PanelAuthedSessionIdChatRouteImport } from './routes/panel._authed.$sessionId._chat'
 import { Route as PanelAuthedSessionIdSettingsRouteImport } from './routes/panel._authed.$sessionId_.settings'
 import { Route as PanelAuthedSessionIdViewOptionsRouteImport } from './routes/panel._authed.$sessionId.$view.options'
 import { Route as PanelAuthedSessionIdChatIndexRouteImport } from './routes/panel._authed.$sessionId._chat.index'
+import { Route as PanelAuthedSessionIdChatLoginRouteImport } from './routes/panel._authed.$sessionId._chat.login'
 import { Route as PanelAuthedSessionIdChatOptionsRouteImport } from './routes/panel._authed.$sessionId._chat.options'
 import { Route as PanelAuthedSessionIdSettingsIndexRouteImport } from './routes/panel._authed.$sessionId_.settings.index'
 import { Route as PanelAuthedSessionIdSettingsAdvancedRouteImport } from './routes/panel._authed.$sessionId_.settings.advanced'
@@ -36,6 +37,11 @@ import { Route as PanelAuthedSessionIdSettingsPluginsPageRouteImport } from './r
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PanelRoute = PanelRouteImport.update({
@@ -57,11 +63,6 @@ const PanelConnectRoute = PanelConnectRouteImport.update({
   path: '/connect',
   getParentRoute: () => PanelRoute,
 } as any).lazy(() => import('./routes/panel.connect.lazy').then((d) => d.Route))
-const PanelLoginRoute = PanelLoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => PanelRoute,
-} as any).lazy(() => import('./routes/panel.login.lazy').then((d) => d.Route))
 const PipSessionIdRoute = PipSessionIdRouteImport.update({
   id: '/pip/$sessionId',
   path: '/pip/$sessionId',
@@ -69,11 +70,6 @@ const PipSessionIdRoute = PipSessionIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/pip.$sessionId.lazy').then((d) => d.Route),
 )
-const PanelAuthedIndexRoute = PanelAuthedIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => PanelAuthedRoute,
-} as any)
 const PanelAuthedSessionIdRoute = PanelAuthedSessionIdRouteImport.update({
   id: '/$sessionId',
   path: '/$sessionId',
@@ -81,6 +77,11 @@ const PanelAuthedSessionIdRoute = PanelAuthedSessionIdRouteImport.update({
 } as any).lazy(() =>
   import('./routes/panel._authed.$sessionId.lazy').then((d) => d.Route),
 )
+const PanelAuthedLatestRoute = PanelAuthedLatestRouteImport.update({
+  id: '/latest',
+  path: '/latest',
+  getParentRoute: () => PanelAuthedRoute,
+} as any)
 const PanelAuthedSessionIdViewRoute =
   PanelAuthedSessionIdViewRouteImport.update({
     id: '/$view',
@@ -116,6 +117,12 @@ const PanelAuthedSessionIdChatIndexRoute =
   PanelAuthedSessionIdChatIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => PanelAuthedSessionIdChatRoute,
+  } as any)
+const PanelAuthedSessionIdChatLoginRoute =
+  PanelAuthedSessionIdChatLoginRouteImport.update({
+    id: '/login',
+    path: '/login',
     getParentRoute: () => PanelAuthedSessionIdChatRoute,
   } as any)
 const PanelAuthedSessionIdChatOptionsRoute =
@@ -199,16 +206,17 @@ const PanelAuthedSessionIdSettingsPluginsPageRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/panel': typeof PanelRouteWithChildren
   '/quick': typeof QuickRoute
   '/panel/connect': typeof PanelConnectRoute
-  '/panel/login': typeof PanelLoginRoute
   '/pip/$sessionId': typeof PipSessionIdRoute
   '/panel/$sessionId': typeof PanelAuthedSessionIdRouteWithChildren
-  '/panel/': typeof PanelAuthedIndexRoute
+  '/panel/latest': typeof PanelAuthedLatestRoute
   '/panel/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
   '/panel/$sessionId/settings': typeof PanelAuthedSessionIdSettingsRouteWithChildren
   '/panel/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
+  '/panel/$sessionId/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/$sessionId/options': typeof PanelAuthedSessionIdChatOptionsRoute
   '/panel/$sessionId/settings/advanced': typeof PanelAuthedSessionIdSettingsAdvancedRouteWithChildren
   '/panel/$sessionId/settings/general': typeof PanelAuthedSessionIdSettingsGeneralRoute
@@ -222,14 +230,16 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/panel': typeof PanelAuthedIndexRoute
+  '/login': typeof LoginRoute
+  '/panel': typeof PanelRouteWithChildren
   '/quick': typeof QuickRoute
   '/panel/connect': typeof PanelConnectRoute
-  '/panel/login': typeof PanelLoginRoute
   '/pip/$sessionId': typeof PipSessionIdRoute
   '/panel/$sessionId': typeof PanelAuthedSessionIdChatIndexRoute
+  '/panel/latest': typeof PanelAuthedLatestRoute
   '/panel/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
   '/panel/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
+  '/panel/$sessionId/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/$sessionId/options': typeof PanelAuthedSessionIdChatOptionsRoute
   '/panel/$sessionId/settings/advanced': typeof PanelAuthedSessionIdSettingsAdvancedRouteWithChildren
   '/panel/$sessionId/settings/general': typeof PanelAuthedSessionIdSettingsGeneralRoute
@@ -242,18 +252,19 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
   '/panel': typeof PanelRouteWithChildren
   '/quick': typeof QuickRoute
   '/panel/_authed': typeof PanelAuthedRouteWithChildren
   '/panel/connect': typeof PanelConnectRoute
-  '/panel/login': typeof PanelLoginRoute
   '/pip/$sessionId': typeof PipSessionIdRoute
   '/panel/_authed/$sessionId': typeof PanelAuthedSessionIdRouteWithChildren
-  '/panel/_authed/': typeof PanelAuthedIndexRoute
+  '/panel/_authed/latest': typeof PanelAuthedLatestRoute
   '/panel/_authed/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
   '/panel/_authed/$sessionId/_chat': typeof PanelAuthedSessionIdChatRouteWithChildren
   '/panel/_authed/$sessionId_/settings': typeof PanelAuthedSessionIdSettingsRouteWithChildren
   '/panel/_authed/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
+  '/panel/_authed/$sessionId/_chat/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/_authed/$sessionId/_chat/options': typeof PanelAuthedSessionIdChatOptionsRoute
   '/panel/_authed/$sessionId_/settings/advanced': typeof PanelAuthedSessionIdSettingsAdvancedRouteWithChildren
   '/panel/_authed/$sessionId_/settings/general': typeof PanelAuthedSessionIdSettingsGeneralRoute
@@ -269,16 +280,17 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/panel'
     | '/quick'
     | '/panel/connect'
-    | '/panel/login'
     | '/pip/$sessionId'
     | '/panel/$sessionId'
-    | '/panel/'
+    | '/panel/latest'
     | '/panel/$sessionId/$view'
     | '/panel/$sessionId/settings'
     | '/panel/$sessionId/$view/options'
+    | '/panel/$sessionId/login'
     | '/panel/$sessionId/options'
     | '/panel/$sessionId/settings/advanced'
     | '/panel/$sessionId/settings/general'
@@ -292,14 +304,16 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/panel'
     | '/quick'
     | '/panel/connect'
-    | '/panel/login'
     | '/pip/$sessionId'
     | '/panel/$sessionId'
+    | '/panel/latest'
     | '/panel/$sessionId/$view'
     | '/panel/$sessionId/$view/options'
+    | '/panel/$sessionId/login'
     | '/panel/$sessionId/options'
     | '/panel/$sessionId/settings/advanced'
     | '/panel/$sessionId/settings/general'
@@ -311,18 +325,19 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/login'
     | '/panel'
     | '/quick'
     | '/panel/_authed'
     | '/panel/connect'
-    | '/panel/login'
     | '/pip/$sessionId'
     | '/panel/_authed/$sessionId'
-    | '/panel/_authed/'
+    | '/panel/_authed/latest'
     | '/panel/_authed/$sessionId/$view'
     | '/panel/_authed/$sessionId/_chat'
     | '/panel/_authed/$sessionId_/settings'
     | '/panel/_authed/$sessionId/$view/options'
+    | '/panel/_authed/$sessionId/_chat/login'
     | '/panel/_authed/$sessionId/_chat/options'
     | '/panel/_authed/$sessionId_/settings/advanced'
     | '/panel/_authed/$sessionId_/settings/general'
@@ -337,6 +352,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
   PanelRoute: typeof PanelRouteWithChildren
   QuickRoute: typeof QuickRoute
   PipSessionIdRoute: typeof PipSessionIdRoute
@@ -349,6 +365,13 @@ declare module '@tanstack/solid-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/panel': {
@@ -379,13 +402,6 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PanelConnectRouteImport
       parentRoute: typeof PanelRoute
     }
-    '/panel/login': {
-      id: '/panel/login'
-      path: '/login'
-      fullPath: '/panel/login'
-      preLoaderRoute: typeof PanelLoginRouteImport
-      parentRoute: typeof PanelRoute
-    }
     '/pip/$sessionId': {
       id: '/pip/$sessionId'
       path: '/pip/$sessionId'
@@ -393,18 +409,18 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PipSessionIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/panel/_authed/': {
-      id: '/panel/_authed/'
-      path: '/'
-      fullPath: '/panel/'
-      preLoaderRoute: typeof PanelAuthedIndexRouteImport
-      parentRoute: typeof PanelAuthedRoute
-    }
     '/panel/_authed/$sessionId': {
       id: '/panel/_authed/$sessionId'
       path: '/$sessionId'
       fullPath: '/panel/$sessionId'
       preLoaderRoute: typeof PanelAuthedSessionIdRouteImport
+      parentRoute: typeof PanelAuthedRoute
+    }
+    '/panel/_authed/latest': {
+      id: '/panel/_authed/latest'
+      path: '/latest'
+      fullPath: '/panel/latest'
+      preLoaderRoute: typeof PanelAuthedLatestRouteImport
       parentRoute: typeof PanelAuthedRoute
     }
     '/panel/_authed/$sessionId/$view': {
@@ -440,6 +456,13 @@ declare module '@tanstack/solid-router' {
       path: '/'
       fullPath: '/panel/$sessionId/'
       preLoaderRoute: typeof PanelAuthedSessionIdChatIndexRouteImport
+      parentRoute: typeof PanelAuthedSessionIdChatRoute
+    }
+    '/panel/_authed/$sessionId/_chat/login': {
+      id: '/panel/_authed/$sessionId/_chat/login'
+      path: '/login'
+      fullPath: '/panel/$sessionId/login'
+      preLoaderRoute: typeof PanelAuthedSessionIdChatLoginRouteImport
       parentRoute: typeof PanelAuthedSessionIdChatRoute
     }
     '/panel/_authed/$sessionId/_chat/options': {
@@ -523,12 +546,14 @@ const PanelAuthedSessionIdViewRouteWithChildren =
   )
 
 interface PanelAuthedSessionIdChatRouteChildren {
+  PanelAuthedSessionIdChatLoginRoute: typeof PanelAuthedSessionIdChatLoginRoute
   PanelAuthedSessionIdChatOptionsRoute: typeof PanelAuthedSessionIdChatOptionsRoute
   PanelAuthedSessionIdChatIndexRoute: typeof PanelAuthedSessionIdChatIndexRoute
 }
 
 const PanelAuthedSessionIdChatRouteChildren: PanelAuthedSessionIdChatRouteChildren =
   {
+    PanelAuthedSessionIdChatLoginRoute: PanelAuthedSessionIdChatLoginRoute,
     PanelAuthedSessionIdChatOptionsRoute: PanelAuthedSessionIdChatOptionsRoute,
     PanelAuthedSessionIdChatIndexRoute: PanelAuthedSessionIdChatIndexRoute,
   }
@@ -613,13 +638,13 @@ const PanelAuthedSessionIdSettingsRouteWithChildren =
 
 interface PanelAuthedRouteChildren {
   PanelAuthedSessionIdRoute: typeof PanelAuthedSessionIdRouteWithChildren
-  PanelAuthedIndexRoute: typeof PanelAuthedIndexRoute
+  PanelAuthedLatestRoute: typeof PanelAuthedLatestRoute
   PanelAuthedSessionIdSettingsRoute: typeof PanelAuthedSessionIdSettingsRouteWithChildren
 }
 
 const PanelAuthedRouteChildren: PanelAuthedRouteChildren = {
   PanelAuthedSessionIdRoute: PanelAuthedSessionIdRouteWithChildren,
-  PanelAuthedIndexRoute: PanelAuthedIndexRoute,
+  PanelAuthedLatestRoute: PanelAuthedLatestRoute,
   PanelAuthedSessionIdSettingsRoute:
     PanelAuthedSessionIdSettingsRouteWithChildren,
 }
@@ -631,19 +656,18 @@ const PanelAuthedRouteWithChildren = PanelAuthedRoute._addFileChildren(
 interface PanelRouteChildren {
   PanelAuthedRoute: typeof PanelAuthedRouteWithChildren
   PanelConnectRoute: typeof PanelConnectRoute
-  PanelLoginRoute: typeof PanelLoginRoute
 }
 
 const PanelRouteChildren: PanelRouteChildren = {
   PanelAuthedRoute: PanelAuthedRouteWithChildren,
   PanelConnectRoute: PanelConnectRoute,
-  PanelLoginRoute: PanelLoginRoute,
 }
 
 const PanelRouteWithChildren = PanelRoute._addFileChildren(PanelRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
   PanelRoute: PanelRouteWithChildren,
   QuickRoute: QuickRoute,
   PipSessionIdRoute: PipSessionIdRoute,

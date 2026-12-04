@@ -42,7 +42,7 @@ import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {engineConnected, engineLocked, trustQuery} from '../app/engine-login.js'
+import {engineLocked} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import {createDraggablePosition, type PanelFrame} from '../lib/draggable-position.js'
 import {createElementSize} from '@solid-primitives/resize-observer'
@@ -79,7 +79,7 @@ function openPanelOn(
   const sessionId = input.waitingOn ?? input.warm
   if (sessionId)
     return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-  return router.navigate({to: '/panel', search: {open: true}, replace: input.replace})
+  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
 }
 
 const OPEN_DISMISSABLE_LAYER_SELECTOR = '[data-scope]:not([data-scope="tabs"])[data-part="content"][data-state="open"]'
@@ -267,6 +267,7 @@ function RootChrome(props: {
   const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
+  const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const locked = () => login !== undefined && engineLocked(login.status())
@@ -358,7 +359,10 @@ function RootChrome(props: {
       revealDock()
       return showPanel()
     },
-    close: () => (panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()),
+    close: () => {
+      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}, replace: true})
+      return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
+    },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
   }
   const engine: EngineDefinition = {rebind: ({apiBase}) => context.rebind(apiBase)}
@@ -436,7 +440,6 @@ function RootChrome(props: {
   }
 
   const switchQuick = () => {
-    if (!connected()) return
     const revealed = revealDock()
     if (quickMatch()) {
       if (!revealed) leaveScreen(router, props.activeSession())
@@ -448,20 +451,12 @@ function RootChrome(props: {
       replace: settings.surface !== 'dock' && Boolean(panelMatch()),
     })
   }
-  const toggleQuick = async (): Promise<void> => {
-    const status =
-      login === undefined ? 'trusted' : await context.queryClient.ensureQueryData(trustQuery(login.trust()))
-    if (engineConnected(status)) switchQuick()
-    else void showPanel()
-  }
   createHotkeys(() => [
     ...preferences
       .shortcut('togglePanel')
       .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
-      ? preferences
-          .shortcut('quickTerminal')
-          .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void toggleQuick()}))
+      ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: switchQuick}))
       : []),
   ])
 

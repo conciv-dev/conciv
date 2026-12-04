@@ -1,6 +1,6 @@
 import {Outlet, createLazyFileRoute, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
-import {Button, Editable, Popover, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
+import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import {
   coalesceTurns,
   createRunClock,
@@ -10,6 +10,7 @@ import {
   turnRollup,
   type TurnRollup,
 } from '@conciv/ui-kit-chat'
+import X from 'lucide-solid/icons/x'
 import Settings from 'lucide-solid/icons/settings'
 import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
@@ -26,11 +27,19 @@ import {
   onMount,
   type JSX,
 } from 'solid-js'
-import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat, useRpc} from '../app/context.js'
+import {
+  useAnnounce,
+  useAppData,
+  useAppQueryClient,
+  useLiveSessions,
+  usePaneChat,
+  useRpc,
+  useSettings,
+} from '../app/context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {Link} from '../lib/link.js'
-import {GHOST, PanelRail, RAIL_LEFT, RAIL_MICROLABEL, RAIL_TITLE_ROW} from '../shell/panel-rail.js'
+import {usePanelChrome} from '../app/panel-chrome.js'
 import {ContextSummary} from '../pane/context-tracker.js'
 import {StatusBar, type StatusBarView} from '../pane/status-bar.js'
 import {PaneAlert} from '../pane/pane-alert.js'
@@ -42,7 +51,14 @@ import {openPipTarget} from '../shell/pip.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
 
+const RAIL =
+  'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-5 pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
+const RAIL_LEFT = 'flex flex-1 flex-col justify-center min-w-0 gap-[3px]'
+const RAIL_MICROLABEL =
+  '[font-family:var(--chat-mono)] text-[length:var(--chat-text-micro)] leading-[1.2] uppercase tracking-[0.14em] [color:var(--chat-microlabel)] whitespace-nowrap'
 const RAIL_SEPARATOR = 'chat-rail-context-full [color:var(--chat-separator)] px-[5px]'
+const RAIL_TITLE_ROW =
+  'group flex items-center gap-1 min-w-0 min-h-7 [font-family:var(--chat-font-display)] text-[14.5px] leading-[1.25] font-semibold tracking-[-0.012em] [color:var(--chat-text-hi)]'
 const RAIL_TITLE = 'min-w-0 truncate'
 const RAIL_TITLE_LINE = 'flex items-center gap-2 min-w-0'
 const ROW_FAILED = 'Couldn’t load this session'
@@ -51,6 +67,8 @@ const RAIL_TITLE_TRIGGER =
   '[&[hidden]]:hidden !justify-start gap-1.5 min-w-0 p-0 text-start [font:inherit] [letter-spacing:inherit] [color:inherit] rounded-chat-sm focus-ring aria-busy:cursor-progress'
 const RAIL_TITLE_RENAME =
   'size-7 shrink-0 [&[hidden]]:hidden opacity-0 [transition:opacity_120ms_var(--chat-ease)] motion-reduce:[transition:none] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+const GHOST =
+  'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm [transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line-soft)] hover:text-chat-text'
 const RAIL_MENU_CONTENT = 'p-2 w-72'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
@@ -178,6 +196,18 @@ function SettingsLink(props: {sessionId: string}): JSX.Element {
         </Link>
       )}
     </TooltipIconButtonSlot>
+  )
+}
+
+function CloseChatButton(): JSX.Element {
+  const panelChrome = usePanelChrome()
+  const settings = useSettings()
+  return (
+    <Show when={settings.surface !== 'dock'}>
+      <TooltipIconButton tooltip="Close chat" class={GHOST} onClick={() => panelChrome.close()}>
+        <X class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
+      </TooltipIconButton>
+    </Show>
   )
 }
 
@@ -316,7 +346,7 @@ function PanelSession(): JSX.Element {
 
   return (
     <PaneContext.Provider value={paneValue}>
-      <PanelRail>
+      <header class={RAIL}>
         <Popover.Root
           positioning={{placement: 'bottom-start'}}
           open={sessionMenu.open()}
@@ -393,7 +423,8 @@ function PanelSession(): JSX.Element {
           </Popover.Positioner>
         </Popover.Root>
         <SettingsLink sessionId={params().sessionId} />
-      </PanelRail>
+        <CloseChatButton />
+      </header>
       <NoticeSurface />
       <Show when={mounted.view()}>
         {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}

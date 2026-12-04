@@ -31,7 +31,7 @@ describe('the engine goes away for a moment', () => {
 
     const unreachable = "conciv couldn't reach the engine. Check that the dev server is still running."
     engine.drop()
-    history.push('/panel?open=true')
+    history.push('/panel/latest?open=true')
     expect(await screen.findByText(unreachable)).toBeVisible()
     engine.recover()
     await expect.element(page.getByText(unreachable)).not.toBeInTheDocument()

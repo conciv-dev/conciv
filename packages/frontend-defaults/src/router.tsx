@@ -5,18 +5,18 @@ import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
-import type {EngineConnection, EngineTrust, EngineClient, TrustStatus} from '@conciv/client'
+import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
 import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, trustQuery, type EngineLogin} from './app/engine-login.js'
+import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import {ErrorScreen} from './shell/error-screen.js'
-import {classifyRpcError, type RpcErrorClassification} from './shell/rpc-error-message.js'
+import {classifyRpcError, rpcErrorCode, type RpcErrorClassification} from './shell/rpc-error-message.js'
 
 const ENGINE_UNREACHABLE_MESSAGE = "conciv couldn't reach the engine. Check that the dev server is still running."
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Try again.'
@@ -33,6 +33,9 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
     await login()?.requestTrust()
     await router.invalidate()
   }
+  const onTrustChange: TrustListener = (status, previous) => {
+    if (becameTrusted(status, previous)) void retry()
+  }
   const onReachable = (reachable: boolean): void => {
     if (reachable) void retry()
   }
@@ -40,6 +43,8 @@ function defaultErrorComponent(props: ErrorComponentProps): JSX.Element {
     const engine = connection()?.()
     if (engine === undefined) return
     if (classification().transportFailure) onCleanup(engine.subscribeReachability(onReachable))
+    if (engine.trust.isTrusted() && rpcErrorCode(props.error) === 'UNAUTHORIZED') void retry()
+    onCleanup(engine.trust.subscribe(onTrustChange))
   })
   return <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => void retry()} />
 }
@@ -98,12 +103,7 @@ export type ConcivRouterConfig = {
   login?: EngineLogin
 }
 
-type TrustHandlers = {
-  changed: (trust: EngineTrust, status: TrustStatus) => void
-  rerunRefused: () => void
-  trusted: () => void
-  revoked: () => void
-}
+type TrustHandlers = {rerunRefused: () => void; trusted: () => void; revoked: () => void}
 
 type EngineWiring = {dispose: () => void; locked: () => boolean; watch: (handlers: TrustHandlers) => void}
 
@@ -116,13 +116,11 @@ function holdEngine(connection: EngineConnection | undefined): EngineTrust | und
 function watchTrust(trust: EngineTrust | undefined, handlers: TrustHandlers): void {
   if (trust === undefined) return
   untrack(() => {
-    handlers.changed(trust, trust.status())
     if (trust.isTrusted()) handlers.trusted()
     if (engineLock(trust.status()) === 'revoked') handlers.revoked()
   })
   onCleanup(
     trust.subscribe((status, previous) => {
-      handlers.changed(trust, status)
       if (engineLock(status) === 'revoked') handlers.revoked()
       if (!becameTrusted(status, previous)) return
       handlers.rerunRefused()
@@ -180,6 +178,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     apiBase,
   )
   const connected = config.connected ?? (() => true)
+  if (config.login !== undefined) void queryClient.prefetchQuery(engineLoginQueryOptions(apiBase(), config.login))
   const dispose = once(() => {
     engine.dispose()
     data.dispose()
@@ -230,17 +229,9 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       }),
     )
   engine.watch({
-    changed: (trust, status) => {
-      if (config.login === undefined) return
-      if (status === 'checking') {
-        void queryClient.prefetchQuery(trustQuery(trust))
-        return
-      }
-      queryClient.setQueryData(trustQuery(trust).queryKey, status)
-      void router.invalidate()
-    },
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
+      void router.invalidate()
     },
     trusted: once(() => {
       void data.forgetGoneDrafts(shownSessions())

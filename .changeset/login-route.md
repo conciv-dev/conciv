@@ -4,4 +4,4 @@
 '@conciv/errors': patch
 ---
 
-The widget signs in on a login page (`/panel/login`) instead of a dialog: the session routes sit behind one guard that reads the trust status from the query cache, and the login page leaves for the page that asked for it once the browser is trusted. The kit `PinInput` takes a controlled `value`, gains `autoFocus`, hands `onValueComplete` a `clear` that empties the boxes and focuses the first, and accepts a pasted code with spaces or line breaks around it.
+The login dialog opens on a route: `/login` with the panel closed, and `/panel/$sessionId/login` over the chat from the locked notice's Log in. The session routes and `/quick` sit behind one guard that waits for the boot login (a query per engine) and sends a locked browser to `/login`; the login routes send the page back once it is trusted. The dialog looks as before, its error texts now come from the widget error catalog, and the kit `PinInput` keeps only digits from a paste.

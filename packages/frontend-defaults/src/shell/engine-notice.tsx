@@ -1,6 +1,6 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
 import {isReachabilityError, useQuery, type EngineConnection} from '@conciv/client'
-import {useChildMatches, useRouteContext, useRouter} from '@tanstack/solid-router'
+import {useChildMatches, useParams, useRouteContext, useRouter} from '@tanstack/solid-router'
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
@@ -111,11 +111,11 @@ export function EngineUnreachableNotice(): JSX.Element {
 }
 
 export function EngineLockedNotice(): JSX.Element {
-  const reachability = useEngineReachability()
   const login = useRouteContext({strict: false, select: (context) => context.login})
+  const reachability = useEngineReachability()
   return (
-    <Show when={login() !== undefined && lockedMessage(reachability.locked())}>
-      {(message) => <LockedNotice message={message()} />}
+    <Show when={login() !== undefined && reachability.locked() !== null}>
+      <LockedNotice message={lockedMessage(reachability.locked()) ?? ''} />
     </Show>
   )
 }
@@ -123,18 +123,25 @@ export function EngineLockedNotice(): JSX.Element {
 function LockedNotice(props: {message: string}): JSX.Element {
   const composerFocus = usePanelComposerFocus()
   const router = useRouter()
+  const sessionId = useParams({strict: false, select: (params) => params.sessionId})
+  let loggingIn = false
+  const logInOver = (current: string | undefined): void => {
+    if (current === undefined) return
+    loggingIn = true
+    void router.navigate({to: '/panel/$sessionId/login', params: {sessionId: current}})
+  }
   const composerHeldFocus = composerFocus?.handle()?.focused() === true
   let logIn: HTMLButtonElement | undefined
   onMount(() => {
     if (composerHeldFocus) logIn?.focus({focusVisible: true})
   })
+  onCleanup(() => {
+    if (loggingIn) composerFocus?.handle()?.focus()
+  })
   return (
     <StandingNotice
       message={props.message}
-      action={{
-        label: 'Log in',
-        run: () => void router.navigate({to: '/panel/login', search: {redirect: router.latestLocation.href}}),
-      }}
+      action={{label: 'Log in', run: () => logInOver(sessionId())}}
       actionRef={(button) => {
         logIn = button
       }}
