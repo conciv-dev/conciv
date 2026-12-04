@@ -172,6 +172,7 @@ describe('reading the stored logs from the terminal', () => {
       `│  ${misspelt}`,
       `│  ${' '.repeat(misspelt.indexOf('statsu'))}^^^^^^`,
     ])
+    expect(shown.lines).toContain('│  Code: LOGS_WHERE')
 
     const followed = await cli(['logs', 'query', 'data.plugin == "tanstack"', '--follow'], {engine})
 

@@ -13,6 +13,7 @@ import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import type {JsonOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
+import type {Rejection, RpcFields} from './failure.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
 
 const OFFLINE_CODES = [
@@ -113,8 +114,6 @@ function clientError(status: number | undefined): boolean {
   return status !== undefined && status >= 400 && status < 500
 }
 
-type RpcFields = {code: string; type?: string; data?: unknown; position?: number; end?: number}
-
 function rpcFields(error: ORPCError<string, unknown>): RpcFields {
   if (!PLUGIN_RPC_CODES.includes(error.code))
     return {code: error.code, ...WherePositionSchema.safeParse(error.data).data}
@@ -128,7 +127,7 @@ function rpcFailure(error: ORPCError<string, unknown>, where: string | undefined
     message: error.message,
     why: detail?.why,
     fix: detail?.fix,
-    internal: {...rpcFields(error), where},
+    internal: {rpc: rpcFields(error), where} satisfies Rejection,
   })
 }
 
