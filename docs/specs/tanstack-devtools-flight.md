@@ -34,8 +34,8 @@ promise.
     session's strip, or the session is not the one the widget shows;
   - `'open'` while the widget is open and shows the session and the tab is in its strip but another tab is active;
   - `'visible'` while the widget is open and the tab is the active one.
-  `'active'` stays unreturned (out of scope). Update the doc comment on `Layout.state` in
-  `packages/frontend-plugin-api/src/host-apis.ts` to list the three.
+    `'active'` stays unreturned (out of scope). Update the doc comment on `Layout.state` in
+    `packages/frontend-plugin-api/src/host-apis.ts` to list the three.
 - The pane's frame (`packages/frontend-defaults/src/shell/plugin-surfaces.tsx`, `shown: () => true`) follows the
   widget's open state, so `usePanel().visible()` is false while the widget is closed. Check every reader of
   `visible()` and `shown()` in core and plugins still behaves (a reader that pauses work while hidden now pauses
