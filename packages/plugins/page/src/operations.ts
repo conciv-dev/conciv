@@ -607,7 +607,7 @@ function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden)
     return el?.isConnected ? pageOwned(page, el, hidden) : null
   }
   if (locator.selector !== undefined) {
-    return selectDeep(page.scope, locator.selector, hidden).find((el) => !hidden(el)) ?? null
+    return selectDeep(page.scope, locator.selector, hidden)[0] ?? null
   }
   if (locator.name !== undefined) {
     return reactBridge.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)

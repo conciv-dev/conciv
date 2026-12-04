@@ -1,5 +1,5 @@
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
-import {isField, isHtml, isInput, isLabel, isShadowRoot} from './elements.js'
+import {isElement, isField, isHtml, isInput, isLabel, isShadowRoot} from './elements.js'
 
 export type Refs = {map: Map<string, WeakRef<Element>>; n: number}
 export type RefAdder = (el: Element) => string
@@ -59,12 +59,19 @@ function labelName(el: Element): string | undefined {
   return label === undefined ? undefined : (label.textContent ?? '').trim()
 }
 
+function spokenText(node: Node): string {
+  if (isElement(node)) {
+    return node.getAttribute('aria-hidden') === 'true' ? '' : Array.from(node.childNodes, spokenText).join('')
+  }
+  return node.nodeType === node.TEXT_NODE ? (node.textContent ?? '') : ''
+}
+
 export function readAccessibleName(el: Element): string {
   const aria = el.getAttribute('aria-label')
   if (aria) return aria.trim()
   const fromLabel = labelName(el)
   if (fromLabel !== undefined) return fromLabel
-  const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const text = spokenText(el).replace(/\s+/g, ' ').trim()
   return text.slice(0, 80)
 }
 
@@ -124,6 +131,7 @@ function snapNode(el: Element, addRef: RefAdder): SnapNode {
 }
 
 function collectInteresting(el: Element, hidden: Hidden): Element[] {
+  if (hidden(el)) return []
   const children = [...Array.from(pageShadowRoot(el, hidden)?.children ?? []), ...Array.from(el.children)]
   return [...(isInteresting(el) ? [el] : []), ...children.flatMap((child) => collectInteresting(child, hidden))]
 }
@@ -159,7 +167,9 @@ export function readHidden(inspectable: boolean): Hidden {
 }
 
 export function selectDeep(scope: ParentNode, selector: string, hidden: Hidden): Element[] {
-  return [scope, ...openShadowRoots(scope, hidden)].flatMap((root) => Array.from(root.querySelectorAll(selector)))
+  return [scope, ...openShadowRoots(scope, hidden)]
+    .flatMap((root) => Array.from(root.querySelectorAll(selector)))
+    .filter((element) => !hidden(element))
 }
 
 function pageShadowRoot(element: Element, hidden: Hidden): ShadowRoot | null {

@@ -23,12 +23,13 @@ describe('the agent inspects conciv itself', () => {
       TestLLM.text('I left the price alone'),
     )
     render(() => <p id="price">12 euros</p>)
+    expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
 
     const off = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({}))
     expect(off.nodes).not.toContainEqual(expect.objectContaining(COMPOSER))
-    expect(await engine.session.tool('page_click').failure({selector: '[aria-label="Send message"]'})).toMatchObject(
-      READ_ONLY,
-    )
+    expect(
+      await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
+    ).toMatchObject(READ_ONLY)
 
     await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
@@ -36,16 +37,17 @@ describe('the agent inspects conciv itself', () => {
     expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
 
-    await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')
+    await user.click(await screen.findByRole('button', {name: 'Send message'}))
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     const on = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({}))
     expect(on.nodes).toContainEqual(expect.objectContaining(COMPOSER))
     const deny = on.nodes.find((node) => node.role === 'button' && node.name === 'Deny')
     expect(deny).toMatchObject({ref: expect.any(String)})
     expect(await engine.session.tool('page_click').failure({ref: deny?.ref})).toMatchObject(READ_ONLY)
-    expect(await engine.session.tool('page_click').failure({selector: '[aria-label="Send message"]'})).toMatchObject(
-      READ_ONLY,
-    )
+    expect(
+      await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
+    ).toMatchObject(READ_ONLY)
 
     expect(within(ask).getByRole('button', {name: 'Deny'})).toBeVisible()
     await user.click(within(ask).getByRole('button', {name: 'Deny'}))
