@@ -20,12 +20,14 @@ const USERS = [
   {id: '3', name: 'Carol Davis', email: 'carol@example.com'},
 ]
 
-function Sheet(props: {title: string; draggable?: boolean; children?: JSX.Element}) {
+type SheetProps = {title: string; draggable?: boolean; contained?: boolean; class?: string; children?: JSX.Element}
+
+function SheetParts(props: SheetProps) {
   return (
-    <Drawer.Portal>
-      <Drawer.Backdrop />
-      <Drawer.Positioner>
-        <Drawer.Content draggable={props.draggable}>
+    <>
+      <Drawer.Backdrop contained={props.contained} />
+      <Drawer.Positioner contained={props.contained}>
+        <Drawer.Content draggable={props.draggable} class={props.class}>
           <Drawer.Grabber>
             <Drawer.GrabberIndicator />
           </Drawer.Grabber>
@@ -36,6 +38,14 @@ function Sheet(props: {title: string; draggable?: boolean; children?: JSX.Elemen
           <Drawer.Body>{props.children}</Drawer.Body>
         </Drawer.Content>
       </Drawer.Positioner>
+    </>
+  )
+}
+
+function Sheet(props: SheetProps) {
+  return (
+    <Drawer.Portal>
+      <SheetParts {...props} />
     </Drawer.Portal>
   )
 }
@@ -162,9 +172,9 @@ function IndentBackgroundExample() {
         <Drawer.Indent class="flex min-h-80 items-center justify-center">
           <Drawer.Root lazyMount unmountOnExit>
             <Opener label="Open Drawer" />
-            <Sheet title="Stacked Drawer">
+            <SheetParts title="Stacked Drawer" contained class="!h-auto !max-h-[85%]">
               <p class="m-0">This drawer uses indent background and indent effects when swiped.</p>
-            </Sheet>
+            </SheetParts>
           </Drawer.Root>
         </Drawer.Indent>
       </Drawer.Stack>
