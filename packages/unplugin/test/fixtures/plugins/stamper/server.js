@@ -8,10 +8,12 @@ export default {
           return `${code}\nexport const stamperSawSource = ${code.includes('data-tsd-source')}\n`
         },
         resolveId(id) {
-          return id === 'virtual:stamper' ? '\0virtual:stamper' : null
+          return id === 'virtual:stamper' || id === 'stamped-package' ? `\0${id}` : null
         },
         load(id) {
-          return id === '\0virtual:stamper' ? "export const virtualGreeting = 'from the stamper'\n" : null
+          return id === '\0virtual:stamper' || id === '\0stamped-package'
+            ? "export const virtualGreeting = 'from the stamper'\n"
+            : null
         },
       }),
     )

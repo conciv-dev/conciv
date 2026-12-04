@@ -161,7 +161,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       new compiler.webpack.EntryPlugin(compiler.context, client, {name: undefined}).apply(compiler)
     }
 
-    const vite = makeViteHook(options, builtins, logLevel)
+    const [vite, serverGate] = makeViteHook(options, builtins, logLevel)
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
     return [
       {
@@ -180,6 +180,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
+      {name: 'conciv:server-gate', vite: serverGate},
     ]
   })
 }

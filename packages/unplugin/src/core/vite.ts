@@ -4,6 +4,7 @@ import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:pat
 import {access, readFile, writeFile} from 'node:fs/promises'
 import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
+import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import {readLogLevel, type ConcivConfig, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
@@ -258,7 +259,64 @@ async function bootEngine(
   })
 }
 
-function reloadAfterBundlerChange(server: ViteDevServer) {
+async function readProjectPackages(root: string): Promise<string[]> {
+  const path = join(root, 'package.json')
+  const found = await access(path).then(
+    () => true,
+    () => false,
+  )
+  if (!found) return []
+  const manifest = await readPackageJSON(path)
+  const groups = [
+    manifest.dependencies,
+    manifest.devDependencies,
+    manifest.peerDependencies,
+    manifest.optionalDependencies,
+  ]
+  return [...new Set(groups.flatMap((group) => Object.keys(group ?? {})))]
+}
+
+async function readClaimedPackages(server: ViteDevServer, engine: Engine): Promise<string[]> {
+  const packages = await readProjectPackages(server.config.root)
+  const claims = await Promise.all(
+    packages.map(async (name) => ((await engine.bundler.resolveId(name, undefined)) === null ? [] : [name])),
+  )
+  return claims.flat()
+}
+
+function readServerResolveOptions(server: ViteDevServer) {
+  return Object.values(server.environments)
+    .filter((environment) => environment.config.consumer === 'server')
+    .map((environment) => environment.config.resolve)
+}
+
+function readPrebundledPackages(server: ViteDevServer, claimed: readonly string[]): string[] {
+  const {exclude = []} = server.environments.client.config.optimizeDeps
+  return claimed.filter((name) => !exclude.includes(name))
+}
+
+function applyClaimedPackages(server: ViteDevServer, claimed: readonly string[]): void {
+  for (const resolveOptions of readServerResolveOptions(server))
+    if (resolveOptions.noExternal !== true)
+      resolveOptions.noExternal = [...new Set([...[resolveOptions.noExternal].flat(), ...claimed])]
+  const optimizeDeps = server.environments.client.config.optimizeDeps
+  optimizeDeps.include = [...new Set([...(optimizeDeps.include ?? []), ...readPrebundledPackages(server, claimed)])]
+}
+
+function isClaimApplied(server: ViteDevServer, claimed: readonly string[]): boolean {
+  const inlined = readServerResolveOptions(server).every(
+    ({noExternal}) => noExternal === true || claimed.every((name) => [noExternal].flat().includes(name)),
+  )
+  const {include = []} = server.environments.client.config.optimizeDeps
+  return inlined && readPrebundledPackages(server, claimed).every((name) => include.includes(name))
+}
+
+function logClaimFailure(error: unknown): void {
+  log.error({action: 'unplugin', message: "could not read the project's packages a plugin claims", error})
+}
+
+async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
+  if (!isClaimApplied(server, await readClaimedPackages(server, engine))) return server.restart()
   for (const environment of Object.values(server.environments)) environment.moduleGraph.invalidateAll()
   server.environments.client.hot.send({type: 'full-reload', path: '*'})
 }
@@ -280,7 +338,11 @@ function acquireEngine(
     Effect.tryPromise({
       try: async () => {
         const engine = await boot()
-        engine.bundler.changes(() => reloadAfterBundlerChange(server))
+        await readClaimedPackages(server, engine).then(
+          (claimed) => applyClaimedPackages(server, claimed),
+          logClaimFailure,
+        )
+        engine.bundler.changes(() => void followBundlerChange(server, engine).catch(logClaimFailure))
         const deadline = server.config.server.middlewareMode ? () => {} : installShutdownDeadline(shutdown)
         return {engine, deadline}
       },
@@ -386,12 +448,20 @@ function widgetSettings(widget: ConcivConfig['widget'], docked: boolean): Conciv
   return {...widget, launcher: false, defaultOpen: true, surface: 'dock'}
 }
 
-export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}, logLevel?: LogLevel): DevToolsPlugin {
+export function makeViteHook(
+  options: ConcivConfig = {},
+  builtins: Builtins = {},
+  logLevel?: LogLevel,
+): [DevToolsPlugin, Plugin] {
   const shutdown = createShutdownTracker()
   let engineScope = makeEngineScope()
   let booting: {engine: Effect.Effect<Engine, EvlogError>; server: ViteDevServer} | undefined
   const runningEngine = async (): Promise<Engine | undefined> =>
     booting === undefined ? undefined : Effect.runPromise(booting.engine)
+  const engineSettled = async (): Promise<void> => {
+    if (booting === undefined) return
+    await Effect.runPromise(Effect.exit(booting.engine))
+  }
 
   let managedExcludes: string[] = []
   let widgetFiles: string[] = []
@@ -399,7 +469,17 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let docked = false
   let testing = false
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
-  return {
+  const serverGate: Plugin = {
+    name: 'conciv:server-gate',
+    apply: 'serve',
+    enforce: 'pre',
+    applyToEnvironment: (environment) => environment.config.consumer === 'server',
+    async transform() {
+      await engineSettled()
+      return null
+    },
+  }
+  const concivPlugin: DevToolsPlugin = {
     name: 'conciv',
     apply: 'serve',
     enforce: 'pre',
@@ -533,4 +613,5 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       await closing.close()
     },
   }
+  return [concivPlugin, serverGate]
 }
