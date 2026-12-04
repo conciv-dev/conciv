@@ -29,8 +29,34 @@ export function useHubConnections() {
   }))
   const readAgentName = (harness: string): string =>
     [...installs(), ...connections()].find((agent) => agent.harnessId === harness)?.name ?? harness
-  const connect = useMutation(() => appData.utils.meta.connectHub.mutationOptions())
-  const disconnect = useMutation(() => appData.utils.meta.disconnectHub.mutationOptions())
+  const connect = useMutation(() =>
+    appData.utils.meta.connectHub.mutationOptions({
+      onSuccess: (outcome, input) => {
+        if (!outcome.ok) {
+          notices.notify(outcome.message, {tone: 'warn'})
+          return
+        }
+        const name = readAgentName(input.harness)
+        notices.notify(`${name} connected. Ask any ${name} session for your conciv tab.`)
+      },
+      onError: (_error: unknown, input) =>
+        notices.notify(`Couldn’t connect ${readAgentName(input.harness)}. Try again.`, {tone: 'warn'}),
+    }),
+  )
+  const disconnect = useMutation(() =>
+    appData.utils.meta.disconnectHub.mutationOptions({
+      onSuccess: (outcome, input) => {
+        if (!outcome.ok) {
+          notices.notify(outcome.message, {tone: 'warn'})
+          return
+        }
+        const disconnected = `${readAgentName(input.harness)} disconnected.`
+        notices.notify(outcome.note === undefined ? disconnected : `${disconnected} ${outcome.note}`)
+      },
+      onError: (_error: unknown, input) =>
+        notices.notify(`Couldn’t disconnect ${readAgentName(input.harness)}. Try again.`, {tone: 'warn'}),
+    }),
+  )
   const pendingAgents = (variables: unknown[]): PendingAgent[] =>
     variables.flatMap((value) => {
       const parsed = HubInputSchema.safeParse(value)
@@ -45,35 +71,8 @@ export function useHubConnections() {
     disconnecting,
     busy: (harnessId: string): boolean =>
       [...connecting(), ...disconnecting()].some((agent) => agent.harnessId === harnessId),
-    connect: (install: HubInstall) =>
-      connect.mutate(
-        {harness: install.harnessId},
-        {
-          onSuccess: (outcome) => {
-            if (!outcome.ok) {
-              notices.notify(outcome.message, {tone: 'warn'})
-              return
-            }
-            notices.notify(`${install.name} connected. Ask any ${install.name} session for your conciv tab.`)
-          },
-          onError: () => notices.notify(`Couldn’t connect ${install.name}. Try again.`, {tone: 'warn'}),
-        },
-      ),
+    connect: (install: HubInstall) => connect.mutate({harness: install.harnessId}),
     disconnect: (connection: HubConnection, onSettled: () => void) =>
-      disconnect.mutate(
-        {harness: connection.harnessId},
-        {
-          onSuccess: (outcome) => {
-            if (!outcome.ok) {
-              notices.notify(outcome.message, {tone: 'warn'})
-              return
-            }
-            const disconnected = `${connection.name} disconnected.`
-            notices.notify(outcome.note === undefined ? disconnected : `${disconnected} ${outcome.note}`)
-          },
-          onError: () => notices.notify(`Couldn’t disconnect ${connection.name}. Try again.`, {tone: 'warn'}),
-          onSettled,
-        },
-      ),
+      disconnect.mutate({harness: connection.harnessId}, {onSettled}),
   }
 }

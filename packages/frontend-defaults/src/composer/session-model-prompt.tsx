@@ -1,11 +1,12 @@
 import {Suspense, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import {useAnnounce, useAppData, useLayers} from '../app/context.js'
+import {useAnnounce, useAppData, useAppQueryClient, useLayers} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
 import {useNotices} from '../shell/notice-context.js'
 import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
+import type {HarnessMenuEntry} from '@conciv/types/chat-types'
 
 type SessionModelPromptProps = {
   sessionId: string
@@ -13,10 +14,22 @@ type SessionModelPromptProps = {
   running: boolean
 }
 
-function switchFailure(error: unknown, target: ModelSwitchTarget): string {
+type SwitchNames = {harness: string; label: string}
+
+function readSwitchNames(
+  harnesses: readonly HarnessMenuEntry[],
+  input: {harnessId: string; model?: string},
+): SwitchNames {
+  const harness = harnesses.find((entry) => entry.id === input.harnessId)
+  const model = harness?.models.find((entry) => entry.id === input.model)
+  const harnessName = harness?.name ?? input.harnessId
+  return {harness: harnessName, label: model ? `${model.name} (${harnessName})` : (input.model ?? harnessName)}
+}
+
+function switchFailure(error: unknown, target: SwitchNames): string {
   const code = rpcErrorCode(error)
-  if (code === 'SESSION_RUNNING') return `Wait for the reply to finish, then switch to ${target.harness.name}.`
-  if (code === 'UNKNOWN_HARNESS') return `${target.harness.name} is no longer available.`
+  if (code === 'SESSION_RUNNING') return `Wait for the reply to finish, then switch to ${target.harness}.`
+  if (code === 'UNKNOWN_HARNESS') return `${target.harness} is no longer available.`
   if (code === 'UNKNOWN_MODEL') return `${target.label} is no longer available.`
   if (code === 'NOT_FOUND') return SESSION_NOT_FOUND_MESSAGE
   return `Couldn’t switch to ${target.label}.`
@@ -36,6 +49,7 @@ function pendingOr<Variables, Value>(
 
 function useSessionChoices(sessionId: () => string) {
   const appData = useAppData()
+  const queryClient = useAppQueryClient()
   const notices = useNotices()
   const pane = usePane()
   const refetchSessionHarness = useRefetchSessionHarness()
@@ -58,13 +72,14 @@ function useSessionChoices(sessionId: () => string) {
             tone: 'warn',
           })
       },
+      onError: (error: unknown, input) => {
+        const harnesses = queryClient.getQueryData(appData.utils.meta.harnesses.queryKey())?.harnesses ?? []
+        notices.notify(switchFailure(error, readSwitchNames(harnesses, input)), {tone: 'warn'})
+      },
     }),
   )
   const switchTo = (target: ModelSwitchTarget) =>
-    switchHarness.mutateAsync(
-      {sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id},
-      {onError: (error) => notices.notify(switchFailure(error, target), {tone: 'warn'})},
-    )
+    switchHarness.mutateAsync({sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id})
   return {setModel, setEffort, switchHarness, switchTo}
 }
 
