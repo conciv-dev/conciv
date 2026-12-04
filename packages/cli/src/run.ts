@@ -1,11 +1,11 @@
 import {parse, printHelp, printVersion} from '@bomb.sh/router'
+import {isTTY} from '@clack/prompts'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
 import {readLogLevel, type LogLevel} from '@conciv/types/config-types'
 import {routeFailure} from './arguments.js'
 import {writeFailure, writeOutcome} from './envelope.js'
-import {readFailure} from './failure.js'
 import {startCliLog} from './log.js'
 import {readHandler} from './router/handler.js'
 import type {main} from './main.js'
@@ -19,6 +19,8 @@ const TAB_FLAG = '--tab'
 const LOG_LEVEL_FLAG = '--log-level'
 
 const VERBOSE_FLAG = '--verbose'
+
+const JSON_FLAG = '--json'
 
 const TabModelSchema = z.object({tab: SessionId.optional()}).loose()
 
@@ -48,7 +50,7 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     }
     return await writeOutcome(Promise.resolve().then(() => run(result.model, {tab})))
   } catch (error) {
-    return writeFailure(readFailure(error))
+    return writeFailure(error, readableFailures(argv))
   }
 }
 
@@ -73,6 +75,10 @@ function readFlag(argv: string[], name: string): string | undefined {
   const index = flags.findIndex((arg) => arg === name || arg.startsWith(`${name}=`))
   const flag = flags[index]
   return flag === name ? flags[index + 1] : flag?.slice(name.length + 1)
+}
+
+function readableFailures(argv: string[]): boolean {
+  return isTTY(process.stdout) && !readFlags(argv).includes(JSON_FLAG)
 }
 
 function flaggedLogLevel(argv: string[]): LogLevel {
