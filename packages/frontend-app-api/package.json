@@ -59,6 +59,7 @@
     "@solid-primitives/media": "catalog:",
     "@solid-primitives/storage": "catalog:",
     "@standard-schema/spec": "catalog:",
+    "@tanstack/pacer": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
