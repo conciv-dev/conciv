@@ -156,10 +156,7 @@ function logColumns(ui: InternalUi): Column<LogEntry>[] {
 function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
   const messageObject = createMemo(() => readMessageObject(props.row))
   return (
-    <section
-      aria-label="Log details"
-      class="pt-3 border-t border-chat-line-soft flex shrink-0 flex-col gap-2 max-h-1/2 min-w-0 overflow-y-auto"
-    >
+    <div class="flex flex-col gap-2 min-w-0">
       <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
         <For each={rowFields(props.row)}>
           {(field) => (
@@ -172,7 +169,7 @@ function LogDetails(props: {ui: InternalUi; row: LogRow}): JSX.Element {
       </dl>
       <Show when={messageObject()}>{(value) => <props.ui.Json value={value()} />}</Show>
       <Show when={props.row.data}>{(data) => <props.ui.Json value={data()} />}</Show>
-    </section>
+    </div>
   )
 }
 
@@ -213,19 +210,26 @@ function LogList(props: {ui: InternalUi; view: View; data: InsightsData}): JSX.E
   })
   const entries = createMemo(() => collapseRepeats(rows()))
   const opened = createMemo(() => entries().find((entry) => entry.row.id === props.view.state.logs.opened)?.row)
+  const shown = createMemo((previous: LogRow | undefined) => opened() ?? previous)
+  const close = (open: boolean): void => {
+    if (open) return
+    props.view.set('logs', 'opened', undefined)
+  }
   return (
     <Show when={rows().length > 0} fallback={<Empty>No logs match these filters.</Empty>}>
-      <Table
-        ui={props.ui}
-        label="Logs"
-        rows={entries()}
-        readKey={(entry) => `${entry.row.id}|${entry.count}`}
-        columns={columns()}
-        onRowClick={(entry) =>
-          props.view.set('logs', 'opened', props.view.state.logs.opened === entry.row.id ? undefined : entry.row.id)
-        }
-      />
-      <Show when={opened()}>{(row) => <LogDetails ui={props.ui} row={row()} />}</Show>
+      <div class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate">
+        <Table
+          ui={props.ui}
+          label="Logs"
+          rows={entries()}
+          readKey={(entry) => `${entry.row.id}|${entry.count}`}
+          columns={columns()}
+          onRowClick={(entry) => props.view.set('logs', 'opened', entry.row.id)}
+        />
+        <props.ui.Drawer open={opened() !== undefined} onOpenChange={close} title="Log details" contained>
+          <Show when={shown()}>{(row) => <LogDetails ui={props.ui} row={row()} />}</Show>
+        </props.ui.Drawer>
+      </div>
     </Show>
   )
 }
