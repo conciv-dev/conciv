@@ -3,13 +3,14 @@ import {Effect} from 'effect'
 import {experimental} from '@conciv/frontend-plugin-api/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
 import {devtoolsHooks} from './src/devtools.js'
+import {unseen} from './src/devtools-flight-machine.js'
 
 function servedDevtools(): Plugin {
-  const hooks = devtoolsHooks()
+  const hooks = devtoolsHooks(Effect.succeed({buttons: unseen, revision: 0}))
   return {
     name: 'conciv-tanstack-devtools-test',
     apply: 'serve',
-    resolveId: (id) => Effect.runPromise(hooks.resolveId(id)),
+    resolveId: (id, importer) => Effect.runPromise(hooks.resolveId(id, importer)),
     load: (id) => Effect.runPromise(hooks.load(id)),
   }
 }

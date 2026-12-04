@@ -64,6 +64,6 @@ export default Plugin.define({
         Effect.forkScoped({startImmediately: true}),
       )
       yield* register(ctx, tanstack)
-      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks()))
+      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks(buttons.read)))
     }),
 })
