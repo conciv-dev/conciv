@@ -73,6 +73,7 @@ const seeds: readonly Seed[] = [
   ['info', '2026-12-03T13:00:00.000Z', 'shop', {message: 'Zebra', status: 200, durationMs: 12.5, kind: 'request'}],
   ['info', '2026-12-02T10:00:00.000Z', 'shop', {message: 'apple', status: 200}],
   ['warn', '2026-12-02T10:00:00.000Z', 'cart', {message: 'tie', status: 200, durationMs: 10}],
+  ['info', '1969-12-31T23:59:59.999Z', 'cart', {message: 'before 1970'}],
 ]
 
 const wheres = [

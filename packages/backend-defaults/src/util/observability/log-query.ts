@@ -94,7 +94,8 @@ function keySql(key: string): SQL {
 function bucketSql(bucket: LogsQuery['bucket']): SQL {
   if (bucket === undefined) return sql`null`
   const size = bucketSize(bucket)
-  return sql`cast(round(unixepoch(${logEvents.timestamp}, 'subsec') * 1000) / ${size} as integer) * ${size}`
+  const time = sql`cast(round(unixepoch(${logEvents.timestamp}, 'subsec') * 1000) as integer)`
+  return sql`${time} - (${time} % ${size} + ${size}) % ${size}`
 }
 
 function presentSql(key: string): SQL {
