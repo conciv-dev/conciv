@@ -1,6 +1,6 @@
 import type {Environment} from '@marcbachmann/cel-js'
 import {and, eq, gt, lt, type SQL} from 'drizzle-orm'
-import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Result, Schedule, Stream} from 'effect'
+import {Clock, Context, Cron, Deferred, Effect, Layer, Option, PubSub, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
@@ -33,6 +33,7 @@ import {
   toLogEvent,
   toRecord,
   bucketStart,
+  type KeyValue,
   type ValueCount,
 } from '@internal/logs-query/rows'
 import {clientEventRow} from '@internal/logs-query/client-event'
@@ -318,36 +319,62 @@ const readRows = Effect.fn('core.logs.readRows')(function* (db: ConcivDb, input:
   return rowPage(events, input.limit)
 })
 
-const scanRecords = Effect.fn('core.logs.scan')(function* (
+type KeyCount = {readonly key: readonly KeyValue[]; readonly count: number}
+
+type Tally = {readonly scanned: number; readonly matched: number; readonly counts: Map<string, KeyCount>}
+
+function countKeys(counts: Map<string, KeyCount>, keys: readonly (readonly KeyValue[])[]): Map<string, KeyCount> {
+  return keys.reduce((found, key) => {
+    const name = JSON.stringify(key)
+    return found.set(name, {key, count: (found.get(name)?.count ?? 0) + 1})
+  }, counts)
+}
+
+const scanCounts = Effect.fn('core.logs.scan')(function* (
   db: ConcivDb,
   narrowed: SQL | undefined,
   compiled: CompiledWhere,
   fields: ReadonlySet<string>,
+  readKeys: (record: Readonly<Record<string, unknown>>) => readonly (readonly KeyValue[])[],
 ) {
   yield* checkScanCap(db, narrowed)
   const readData = fields.has('data')
   const columns = selectedColumns(new Set([...fields, 'id']))
   const skipped: Skipped = {count: 0, first: undefined}
   const accepts = accepting(compiled, skipped)
-  const records: Record<string, unknown>[] = []
-  let scanned = 0
-  let after = ''
-  for (;;) {
-    const found = yield* db
+  const rows = Stream.paginate('', (after: string) =>
+    db
       .select(columns)
       .from(logEvents)
       .where(and(narrowed, gt(logEvents.id, after)))
       .orderBy(logEvents.id)
       .limit(SCAN_PAGE)
-      .pipe(Effect.orDie)
-    scanned += found.length
-    records.push(...found.map((row) => toRecord(row, readData)).filter(accepts))
-    const last = found.at(-1)
-    if (found.length < SCAN_PAGE || last === undefined) break
-    after = String(last['id'])
-  }
-  yield* reportScan(scanned, records.length, skipped)
-  return records
+      .pipe(
+        Effect.orDie,
+        Effect.map((found) => {
+          const last = found.at(-1)
+          return [
+            found,
+            found.length < SCAN_PAGE || last === undefined ? Option.none() : Option.some(String(last['id'])),
+          ] as const
+        }),
+      ),
+  )
+  const tally = yield* Stream.runFold(
+    rows,
+    (): Tally => ({scanned: 0, matched: 0, counts: new Map()}),
+    (counted, row) => {
+      const record = toRecord(row, readData)
+      if (!accepts(record)) return {...counted, scanned: counted.scanned + 1}
+      return {
+        scanned: counted.scanned + 1,
+        matched: counted.matched + 1,
+        counts: countKeys(counted.counts, readKeys(record)),
+      }
+    },
+  )
+  yield* reportScan(tally.scanned, tally.matched, skipped)
+  return [...tally.counts.values()]
 })
 
 function keyRoots(keys: readonly string[]): string[] {
@@ -359,11 +386,13 @@ function countGroups(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere, na
     if (compiled.complete) return readGroupCounts(yield* db.all(groupsSql(input, narrowed)).pipe(Effect.orDie), input)
     const groupBy = input.groupBy ?? []
     const fields = new Set([...compiled.fields, ...keyRoots(groupBy), 'timestamp'])
-    const records = yield* scanRecords(db, narrowed, compiled, fields)
-    return records.map((record) => ({
-      keys: groupBy.map((key) => readKey(record, key)),
-      bucket: bucketStart(String(record['timestamp']), input.bucket),
-      count: 1,
+    const counts = yield* scanCounts(db, narrowed, compiled, fields, (record) => [
+      [bucketStart(String(record['timestamp']), input.bucket), ...groupBy.map((key) => readKey(record, key))],
+    ])
+    return counts.map(({key: [bucket = null, ...keys], count}) => ({
+      keys,
+      bucket: typeof bucket === 'string' ? bucket : null,
+      count,
     }))
   })
 }
@@ -395,9 +424,10 @@ function scanAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | und
     const key = input.key
     const wanted = key === undefined ? [...ATTRIBUTE_FIELDS, 'data'] : keyRoots([key])
     const fields = new Set([...compiled.fields, ...wanted])
-    const records = yield* scanRecords(db, narrowed, compiled, fields)
-    if (key !== undefined) return records.map((record): ValueCount => ({value: readKey(record, key), count: 1}))
-    return records.flatMap((record) => presentKeys(record).map((value): ValueCount => ({value, count: 1})))
+    const counts = yield* scanCounts(db, narrowed, compiled, fields, (record) =>
+      key === undefined ? presentKeys(record).map((present) => [present]) : [[readKey(record, key)]],
+    )
+    return counts.map(({key: [value = null], count}): ValueCount => ({value, count}))
   })
 }
 
