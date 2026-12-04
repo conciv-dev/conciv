@@ -1,4 +1,6 @@
-import {listWorkspacePackages, type WorkspacePackage as ManifestedPackage} from './workspace.ts'
+import {execFileSync} from 'node:child_process'
+import {readFileSync, realpathSync} from 'node:fs'
+import {join, relative} from 'node:path'
 
 export type PlannedPackage = {
   name: string
@@ -54,20 +56,44 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function readPlannedPackage({dir, manifest}: ManifestedPackage): PlannedPackage {
-  const name = manifest.name ?? ''
-  if (!VALID_PACKAGE_NAME.test(name)) throw new Error(`no valid package name in ${dir}: ${name}`)
+function readKeys(value: unknown): string[] {
+  return isRecord(value) ? Object.keys(value) : []
+}
+
+function readPlannedPackage(dir: string): PlannedPackage {
+  const manifestPath = join(dir, 'package.json')
+  const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  if (!isRecord(manifest) || typeof manifest.name !== 'string' || !VALID_PACKAGE_NAME.test(manifest.name))
+    throw new Error(`no valid package name in ${manifestPath}`)
   return {
-    name,
+    name: manifest.name,
     dir,
-    scripts: Object.keys(manifest.scripts ?? {}),
-    dependencies: Object.keys({...manifest.dependencies, ...manifest.devDependencies}),
-    harnessClis: manifest.conciv?.harnessClis === true,
+    scripts: readKeys(manifest.scripts),
+    dependencies: [...readKeys(manifest.dependencies), ...readKeys(manifest.devDependencies)],
+    harnessClis: isRecord(manifest.conciv) && manifest.conciv.harnessClis === true,
   }
 }
 
+function listWorkspaceDirs(rootDir: string): string[] {
+  const listed: unknown = JSON.parse(
+    execFileSync('pnpm', ['ls', '--recursive', '--depth', '-1', '--json'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      maxBuffer: 50_000_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  )
+  if (!Array.isArray(listed)) throw new Error('pnpm ls --json did not list the workspace')
+  const root = realpathSync(rootDir)
+  return listed.flatMap((entry: unknown) =>
+    isRecord(entry) && typeof entry.path === 'string' && entry.path !== root
+      ? [join(rootDir, relative(root, entry.path))]
+      : [],
+  )
+}
+
 export function workspacePackages(rootDir: string): PlannedPackage[] {
-  return listWorkspacePackages(rootDir)
+  return listWorkspaceDirs(rootDir)
     .map(readPlannedPackage)
     .toSorted((a, b) => a.name.localeCompare(b.name))
 }
