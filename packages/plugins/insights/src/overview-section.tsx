@@ -132,11 +132,7 @@ function ChartBox(props: {title: string; empty: string | undefined; children: JS
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
-        {(sentence) => (
-          <p class="text-chat-sm text-chat-text-2 m-0 text-center flex h-40 items-center justify-center">
-            {sentence()}
-          </p>
-        )}
+        {(sentence) => <p class="text-chat-sm text-chat-text-3 m-0">{sentence()}</p>}
       </Show>
     </section>
   )
@@ -392,7 +388,7 @@ function OverviewBody(props: {
   const total = (id: string) => readTotal(tiles(), id)
   const quiet = () => total('runs') === 0 && total('errors') === 0
   const noRuns = () => (total('runs') === 0 ? `No runs in the ${label()}.` : undefined)
-  const noCost = () => noRuns() ?? (total('cost') === 0 ? `No cost recorded in the ${label()}.` : undefined)
+  const noCost = () => (total('cost') === 0 ? `No cost recorded in the ${label()}.` : undefined)
   const noErrors = () => (total('errors') === 0 ? `No errors in the ${label()}.` : undefined)
   return (
     <div class="@container flex flex-col gap-4 min-w-0">
