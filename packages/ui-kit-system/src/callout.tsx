@@ -8,8 +8,8 @@ import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 
 const ROOT =
-  'grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 px-3 py-2.5 border rounded-chat-surface-md font-chat text-chat-sm text-chat-text [overflow-wrap:anywhere] [&>:not([data-part=icon])]:col-start-2'
-const ICON = 'col-start-1 row-start-1 flex items-center h-1lh [&_svg]:size-4 [&_svg]:block'
+  'grid grid-cols-[auto_minmax(0,1fr)] gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm text-chat-text [overflow-wrap:anywhere] [&>:not([data-part=icon])]:col-start-2'
+const ICON = 'col-start-1 row-start-1 flex [&_svg]:icon-line [&_svg]:block'
 const TITLE = 'font-medium'
 const DESCRIPTION = 'text-chat-text-2'
 

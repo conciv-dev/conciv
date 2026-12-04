@@ -63,7 +63,7 @@ export const Autosize: Story = {
 }
 
 const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const COUNTER = 'self-end pt-1 font-chat-mono text-[0.6875rem] text-chat-text-3 tabular-nums'
+const COUNTER = 'self-end font-chat-mono text-[0.6875rem] text-chat-text-3 tabular-nums'
 const NOTE_LIMIT = 80
 const COUNT_FORMAT = new Intl.NumberFormat()
 

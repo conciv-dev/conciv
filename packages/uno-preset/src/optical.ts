@@ -16,6 +16,15 @@ export const opticalRules: Rule[] = [
     }),
   ],
   [
+    /^optical-inset-(\d+(?:\.\d+)?)$/,
+    ([, step], {rawSelector}) =>
+      [
+        `@property --optical-inset {\n  syntax: '<length>';\n  inherits: true;\n  initial-value: 0px;\n}`,
+        `${toEscapedSelector(rawSelector)} {\n  --optical-inset: calc(${EM_STEP} * ${step} + ${LINE_SLACK});\n}`,
+      ].join('\n'),
+  ],
+  ['px-optical-inset', {'padding-inline': 'var(--optical-inset)'}],
+  [
     'icon-line',
     {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},
   ],

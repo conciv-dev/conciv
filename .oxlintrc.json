@@ -235,6 +235,36 @@
       }
     },
     {
+      "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**", "packages/plugins/*/src/**"],
+      "rules": {
+        "conciv/optical-text-box": "error"
+      }
+    },
+    {
+      "files": [
+        "packages/frontend-defaults/src/composer/session-preview.tsx",
+        "packages/frontend-defaults/src/composer/session-selector.tsx",
+        "packages/frontend-defaults/src/pane/chat-pane.tsx",
+        "packages/frontend-defaults/src/pane/pane-composer.tsx",
+        "packages/frontend-defaults/src/pane/queue-strip.tsx",
+        "packages/frontend-defaults/src/settings/settings-ui.tsx",
+        "packages/frontend-defaults/src/settings/shortcuts-list.tsx",
+        "packages/frontend-defaults/src/shell/fab.tsx",
+        "packages/plugins/test-runner/src/plugin-experimental.tsx",
+        "packages/ui-kit-chat/src/primitives/composer/composer-actions.stories.tsx",
+        "packages/ui-kit-chat/src/styled/activity.tsx",
+        "packages/ui-kit-chat/src/styled/composer.tsx",
+        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
+        "packages/ui-kit-chat/src/styled/thread.tsx",
+        "packages/ui-kit-chat/src/tools/styled/chip.tsx",
+        "packages/ui-kit-chat/src/tools/styled/collapsible-card.tsx",
+        "packages/ui-kit-chat/src/tools/styled/tool-fallback.tsx"
+      ],
+      "rules": {
+        "conciv/optical-text-box": "off"
+      }
+    },
+    {
       "files": ["packages/client/**"],
       "rules": {
         "no-restricted-imports": [

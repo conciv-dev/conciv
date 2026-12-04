@@ -22,15 +22,15 @@ import {TooltipIconButton} from './tooltip-icon-button.js'
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 h-5.5 px-1.5 rounded-[0.25rem] bg-chat-fill font-chat-mono text-[0.6875rem] text-chat-text-hi [border:1px_solid_var(--chat-line-2)] [border-block-end-width:2px]'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-[0.25rem] bg-chat-fill font-chat-mono text-[0.6875rem] text-chat-text-hi [border:1px_solid_var(--chat-line-2)] [border-block-end-width:2px]'
 const EMPTY = 'text-[0.75rem] text-chat-text-3'
 const PANEL =
   'flex flex-col gap-2.5 p-3 rounded-chat-surface-md [border:1px_solid_var(--chat-accent)] bg-chat-accent-08 anim-pop'
 const CAPTURE =
-  'grid place-items-center min-h-10 px-2 rounded-chat-surface-sm [border:1px_dashed_var(--chat-line-2)] font-chat-mono text-[0.75rem] text-chat-text-hi focus-ring'
+  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm [border:1px_dashed_var(--chat-line-2)] font-chat-mono text-[0.75rem] text-chat-text-hi focus-ring'
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
-  'inline-grid place-items-center min-w-8 h-7 px-2 rounded-chat-surface-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-2 cursor-pointer trans-cbb focus-ring data-[state=on]:bg-chat-accent data-[state=on]:border-chat-accent data-[state=on]:text-chat-on-accent'
+  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-2 cursor-pointer trans-cbb focus-ring data-[state=on]:bg-chat-accent data-[state=on]:border-chat-accent data-[state=on]:text-chat-on-accent'
 const WARNING = 'flex items-start gap-1.5 text-[0.75rem] leading-snug text-chat-warn'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
@@ -129,8 +129,8 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
             <span id={recordTextId}>{local.value ? 'Change' : 'Record'}</span>
           </Button>
           <Show when={local.value}>
-            <TooltipIconButton tooltip="Clear shortcut" class="size-7" onClick={() => finish(null)}>
-              <X class="size-3.5" aria-hidden="true" />
+            <TooltipIconButton tooltip="Clear shortcut" size="icon-sm" onClick={() => finish(null)}>
+              <X aria-hidden="true" />
             </TooltipIconButton>
           </Show>
         </Show>
@@ -170,7 +170,7 @@ export function HotkeyRecorder(props: HotkeyRecorderProps): JSX.Element {
           <Show when={warning()}>
             {(message) => (
               <p class={WARNING} role="status">
-                <TriangleAlert class="mt-px shrink-0 size-3.5" aria-hidden="true" />
+                <TriangleAlert class="icon-line shrink-0" aria-hidden="true" />
                 <span>{message()}</span>
               </p>
             )}
