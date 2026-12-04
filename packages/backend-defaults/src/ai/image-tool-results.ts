@@ -87,13 +87,27 @@ const ToolServerMessageSchema = z
   })
   .catch({method: 'unknown'})
 
+const CLAUDE_TOOL_USE_ID = 'claudecode/toolUseId'
+
+const ToolCallMetaSchema = z
+  .object({params: z.object({_meta: z.looseObject({[CLAUDE_TOOL_USE_ID]: z.string().min(1)})})})
+  .transform((message) => message.params._meta[CLAUDE_TOOL_USE_ID])
+
+export const HarnessCallSchema = z.looseObject({harnessToolCallId: z.string().min(1)})
+
+function callContext(context: unknown, message: unknown): unknown {
+  const id = ToolCallMetaSchema.safeParse(message)
+  if (!id.success) return context
+  return {...(isRecord(context) ? context : {}), harnessToolCallId: id.data}
+}
+
 function toolServerAttributes(message: unknown): SpanAttributes {
   const {method, params} = ToolServerMessageSchema.parse(message)
   return params === undefined ? {'rpc.method': method} : {'rpc.method': method, 'conciv.tool.name': params.name}
 }
 
 async function answer(
-  core: ToolBridgeCore,
+  coreFor: (message: unknown) => ToolBridgeCore,
   request: IncomingMessage,
   response: ServerResponse,
   tracer: Tracer | undefined,
@@ -101,6 +115,7 @@ async function answer(
   if (request.method !== 'POST') return void response.writeHead(405).end()
   const message = parsed(await text(request))
   if (message === undefined) return void response.writeHead(400).end('invalid JSON body')
+  const core = coreFor(message)
   const reply =
     tracer === undefined
       ? await handleBridgeJsonRpc(core, message)
@@ -165,11 +180,13 @@ async function provisionToolServer(
       return
     }
     const signal = requestSignal(response, options.signal)
-    const core = createToolBridgeCore(tools, {
-      ...options,
-      permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
-    })
-    answer(core, request, response, tracer).catch((error: unknown) => {
+    const coreFor = (message: unknown) =>
+      createToolBridgeCore(tools, {
+        ...options,
+        context: callContext(options.context, message),
+        permission: promptPermission(options.permission, ask, options.threadId, signal, tracer),
+      })
+    answer(coreFor, request, response, tracer).catch((error: unknown) => {
       runtime.runFork(Effect.logError('[ai] the tool bridge request failed', {error}))
       if (!response.headersSent) response.writeHead(500)
       response.end()

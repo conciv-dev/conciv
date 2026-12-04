@@ -1,4 +1,4 @@
-import {asc, eq, or} from 'drizzle-orm'
+import {and, asc, eq, isNotNull, isNull, or} from 'drizzle-orm'
 import {Array, Cause, Clock, Deferred, Effect, Exit, Layer, Ref, Scope, SynchronizedRef} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -9,6 +9,7 @@ import {
   decodeBackground,
   Service,
   type BlockInput,
+  type Detail,
   type Info,
   type Interface,
   type Recovery,
@@ -34,6 +35,7 @@ type Active = {
   cancelledByCaller: boolean
   recovery?: Recovery
   cancel?: Effect.Effect<void>
+  detail?: Detail
 }
 
 type State = {
@@ -156,6 +158,7 @@ const make = Effect.gen(function* () {
       output: job.info.output ?? null,
       error: job.info.error ?? null,
       recovery: job.recovery,
+      detail: job.detail === undefined ? null : yield* job.detail.current,
       time_created: job.info.started_at,
       time_updated: now,
     }
@@ -169,6 +172,7 @@ const make = Effect.gen(function* () {
           output: values.output,
           error: values.error,
           recovery: values.recovery,
+          detail: values.detail,
           time_updated: now,
         },
       })
@@ -267,6 +271,7 @@ const make = Effect.gen(function* () {
               cancelledByCaller: false,
               recovery: input.recovery,
               cancel: input.cancel,
+              detail: input.detail,
             }
             if (job.isBackgrounded) yield* persistBackground(job)
             return [{info: snapshot(job), job}, new Map(jobs).set(input.id, job)]
@@ -456,6 +461,7 @@ const make = Effect.gen(function* () {
     const rows = yield* db
       .select()
       .from(JobTable)
+      .where(isNull(JobTable.read_at))
       .orderBy(asc(JobTable.time_created), asc(JobTable.notification_id))
       .all()
       .pipe(Effect.orDie)
@@ -485,7 +491,13 @@ const make = Effect.gen(function* () {
   const completeBackground: Interface['completeBackground'] = Effect.fn('Job.completeBackground')((notificationID) =>
     SynchronizedRef.updateEffect(state.jobs, (jobs) =>
       Effect.gen(function* () {
-        yield* db.delete(JobTable).where(eq(JobTable.notification_id, notificationID)).run().pipe(Effect.orDie)
+        const now = yield* Clock.currentTimeMillis
+        yield* db
+          .update(JobTable)
+          .set({read_at: now, time_updated: now})
+          .where(eq(JobTable.notification_id, notificationID))
+          .run()
+          .pipe(Effect.orDie)
         const entry = [...jobs].find(([, job]) => job.info.notificationID === notificationID)
         if (!entry) return jobs
         if (entry[1].info.status === 'running') return new Map(jobs).set(entry[0], {...entry[1], consumed: true})
@@ -495,6 +507,22 @@ const make = Effect.gen(function* () {
       }),
     ),
   )
+
+  const detail: Interface['detail'] = Effect.fn('Job.detail')(function* (id) {
+    return (yield* SynchronizedRef.get(state.jobs)).get(id)?.detail
+  })
+
+  const stored: Interface['stored'] = Effect.fn('Job.stored')(function* (sessionID) {
+    const rows = yield* db
+      .select({id: JobTable.id, status: JobTable.status, detail: JobTable.detail})
+      .from(JobTable)
+      .where(and(eq(JobTable.session_id, sessionID), isNotNull(JobTable.detail)))
+      .orderBy(asc(JobTable.time_created))
+      .all()
+      .pipe(Effect.orDie)
+    const jobs = yield* SynchronizedRef.get(state.jobs)
+    return rows.map((row) => ({...row, live: jobs.get(row.id)?.info.status === 'running'}))
+  })
 
   const currentGeneration: Interface['currentGeneration'] = Effect.fn('Job.currentGeneration')(function* (id) {
     const job = (yield* SynchronizedRef.get(state.jobs)).get(id)
@@ -587,6 +615,8 @@ const make = Effect.gen(function* () {
     runningBackground,
     backgroundJobs: JobList.read(db, state.jobs),
     completeBackground,
+    detail,
+    stored,
     isCancelled,
     currentGeneration,
     prepareSubagentReport,

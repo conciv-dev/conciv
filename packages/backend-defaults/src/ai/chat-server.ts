@@ -24,7 +24,13 @@ import {
 import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
 import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
 import {getPendingTurn} from '@tanstack/ai/adapter-internals'
-import {defineAIPersistence, reconstructChat, withPersistence, type MessageStore} from '@tanstack/ai-persistence'
+import {
+  defineAIPersistence,
+  reconstructChat,
+  withPersistence,
+  type ActivityStore,
+  type MessageStore,
+} from '@tanstack/ai-persistence'
 import {
   defineSandbox,
   defineSandboxPolicy,
@@ -47,7 +53,7 @@ import {
 import {type ChatMessage, type ModelMessage, CompactionMetadataSchema} from '@conciv/types/chat-message-types'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {askingToolProvisioner, type AskPermission} from './image-tool-results.js'
-import {childCards, withoutHiddenCalls} from './child-cards.js'
+import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
 import {aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
@@ -57,7 +63,7 @@ import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
 import {Effect} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {cloneDeepWith, isPlainObject, takeWhile} from 'es-toolkit'
+import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
 import {SessionId} from '@conciv/types/chat-types'
@@ -208,6 +214,7 @@ function requestOptions(options: Record<string, unknown> | undefined): Record<st
 
 export type ChatStores = {
   messages: MessageStore & {loadMessage: (threadId: string, messageId: string) => Promise<ModelMessage | null>}
+  activities: ActivityStore
   runs: Omit<RunStore, 'createOrResume'> &
     Required<Pick<RunStore, 'listByThread' | 'listReclaimable'>> & {
       createOrResume: (input: Parameters<RunStore['createOrResume']>[0] & {model?: string}) => Promise<RunRecord>
@@ -733,7 +740,10 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
               (draft, signal) => untilAborted(plan.context(draft, signal), signal),
               {
                 system: [...prepared.system, ...(next.preface === null ? [] : [next.preface])],
-                messages: [...prepared.provider, ...withoutHiddenCalls(current.messages).slice(prepared.sent)],
+                messages: [
+                  ...prepared.provider,
+                  ...withoutUnansweredOutsideCalls(current.messages).slice(prepared.sent),
+                ],
                 options: requestOptions(plan.modelOptions),
                 tools: next.tools,
               },
@@ -759,7 +769,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             ...(next.preface === null ? [] : [next.preface]),
             ...current.systemPrompts,
           ]
-          const expanded = await plan.expand(withoutHiddenCalls(current.messages))
+          const expanded = await plan.expand(withoutUnansweredOutsideCalls(current.messages))
           prepared.sent = expanded.length
           prepared.provider = await plan.providerMessages(expanded)
           return {
@@ -952,7 +962,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             view.full = current.messages
           },
         }),
-        childCards(config.codeModeResult, config.ids),
+        executeOutcomes(),
         ...(turn.kind === 'compact' ? [compactionStamp(stores.messages)] : []),
         defineChatMiddleware({
           name: 'conciv-run-record',
@@ -1069,8 +1079,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     const processor = new StreamProcessor()
     for (const chunk of chunks) followRun(processor, chunk)
     await Promise.all(filterLiveRuns(threadId).map(([, entry]) => entry.settled.promise))
-    await savingShown(threadId, () =>
-      saveShown(
+    await savingShown(threadId, async () => {
+      await saveShown(
         stores.messages,
         threadId,
         processor,
@@ -1078,7 +1088,29 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         [],
         lastToolResults,
         () => new Set<string>(),
-      ),
-    )
+      )
+      await recordActivities(threadId, chunks)
+    })
+  }
+
+  async function recordActivities(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {
+    const snapshots = chunks.filter((chunk) => chunk.type === ChatEventType.ACTIVITY_SNAPSHOT)
+    if (snapshots.length === 0) return
+    const stored = await stores.activities.loadActivities(threadId)
+    const end = (await stores.messages.loadThread(threadId)).length + stored.length
+    const latest = keyBy(snapshots, (chunk) => chunk.messageId)
+    const kept = stored.map((record) => {
+      const chunk = latest[record.id]
+      return chunk === undefined ? record : {...record, activityType: chunk.activityType, content: chunk.content}
+    })
+    const added = Object.values(latest)
+      .filter((chunk) => !stored.some((record) => record.id === chunk.messageId))
+      .map((chunk, offset) => ({
+        id: chunk.messageId,
+        activityType: chunk.activityType,
+        content: chunk.content,
+        index: end + offset,
+      }))
+    await stores.activities.saveActivities(threadId, [...kept, ...added])
   }
 }

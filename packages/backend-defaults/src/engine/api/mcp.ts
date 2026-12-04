@@ -4,7 +4,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {codeModeActivity, codeModeCallEvent, codeModeRowId, type ChatEvent} from '@conciv/types/chat-event-types'
 import {
   cappedText,
   cappedValue,
@@ -45,6 +45,8 @@ import {
   WAIT_JOBS_TOOL_NAME,
   type CodeModeJob,
   type CodeModeWait,
+  type ProgramEmit,
+  type ProgramSink,
 } from '../../code-mode-job.js'
 import {
   EXECUTE_TOOL_NAME,
@@ -170,7 +172,6 @@ type CallPublisher = {
   trace: CallTrace
   run: {threadId: string; live: boolean}
   signal: AbortSignal
-  children: () => string[]
 }
 
 function replyText(reply: CodeReply): string {
@@ -186,16 +187,23 @@ async function runExecute(
   runner: CodeSandbox,
   typescriptCode: string,
   calls: CallPublisher,
+  report: ProgramSink,
 ): Promise<CodeExecuteResult> {
   await calls.publish(calls.trace.start(calls.run, EXECUTE_TOOL_NAME, {typescriptCode}))
+  const children: string[] = []
+  const reported: ProgramSink = (name, value) => {
+    const call = codeModeCallEvent.read(name, value)
+    if (call !== null) children.push(call.callId)
+    return report(name, value)
+  }
   const raw = await runner
-    .run(typescriptCode, calls.trace.callId, calls.signal)
+    .run(typescriptCode, reported, calls.signal)
     .catch((error: unknown) => ({success: false, error: {message: failureText(error)}}))
   const parsed = ExecuteResultSchema.safeParse(raw)
   const result = parsed.success
     ? parsed.data
     : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
-  const typed = typedResult(result, runner.declaredCodes, calls.children())
+  const typed = typedResult(result, runner.declaredCodes, children)
   await publishResult(calls, codeExecuteReply(typed))
   return typed
 }
@@ -262,6 +270,7 @@ export type CodeSession = {
   runner: CodeRunner
   sandbox: CodeSandboxSession | null
   direct: (tool: CodeTool, input: unknown) => Promise<CodeReply>
+  emit: ProgramEmit
 }
 
 export async function openCodeSession(
@@ -277,21 +286,10 @@ export async function openCodeSession(
     driving: () => deps.driving(scope.id),
     runtime: deps.runtime,
   })
-  const childStarts = new Map<string, number>()
-  const timed = (chunk: ChatEvent): ChatEvent[] => {
-    if (chunk.type === ChatEventType.TOOL_CALL_START) {
-      const start = Date.now()
-      childStarts.set(chunk.toolCallId, start)
-      return [{...chunk, metadata: {...chunk.metadata, time: {start}}}]
-    }
-    if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return [chunk]
-    const start = childStarts.get(chunk.toolCallId)
-    const time = start === undefined ? {end: Date.now()} : {start, end: Date.now()}
-    return [{...chunk, metadata: {...chunk.metadata, time}}]
-  }
   const publish = (chunk: ChatEvent): void => {
-    void mirror.publish(timed(chunk).map(caller.trace.mark))
+    void mirror.publish([caller.trace.mark(chunk)])
   }
+  const emit: ProgramEmit = (program) => publish(codeModeActivity.snapshot(codeModeRowId(program.job), program))
   const runner = await deps.codeRunner(
     scope.id,
     publish,
@@ -305,7 +303,6 @@ export async function openCodeSession(
     trace: caller.trace,
     run,
     signal: caller.signal,
-    children: () => [...childStarts.keys()],
   }
   const sandbox = (code: CodeSandbox): CodeSandboxSession => ({
     sandbox: code,
@@ -319,9 +316,9 @@ export async function openCodeSession(
         origin: hub ? 'hub' : 'mcp',
         callId: caller.trace.callId,
         signal: caller.signal,
-        run: async (signal) => {
+        run: async (signal, report) => {
           await caller.admit?.(signal)
-          return runExecute(code, typescriptCode, {...calls, signal})
+          return runExecute(code, typescriptCode, {...calls, signal}, report)
         },
         outcome: (done) => {
           const reply = codeExecuteReply(done)
@@ -339,6 +336,8 @@ export async function openCodeSession(
           logs: [],
           calls: [caller.trace.callId],
         }),
+        named: (done) => done,
+        emit,
       })
       return {result, reply: codeExecuteReply(result)}
     },
@@ -351,6 +350,7 @@ export async function openCodeSession(
     runner,
     sandbox: runner.code === null ? null : sandbox(runner.code),
     direct: (tool, input) => runDirect(tool, input, calls),
+    emit,
   }
 }
 
@@ -433,7 +433,7 @@ async function sessionTools(deps: McpDeps, scope: SessionScope, caller: CodeCall
             inputSchema: WaitJobsInputSchema,
           }).server(
             gated(admit, async (args) => {
-              const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, args.jobs)))
+              const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, args.jobs, code.emit)))
               return {content: [{type: 'text', text: safeStringify(waited)}]}
             }),
           ),

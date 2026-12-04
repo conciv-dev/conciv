@@ -22,7 +22,7 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result, capped like any script result, in the same run through wait_jobs", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped on the program's row, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result, capped like any script result, in the same run through wait_jobs", async ({
     createEngine,
     connect,
     expect,
@@ -51,8 +51,18 @@ describe.concurrent('asks', () => {
     const {messages} = await connect(engine).chat.hydrate({sessionId: engine.session.id})
     expect(messages.flatMap((message) => message.parts)).toContainEqual(
       expect.objectContaining({
-        type: 'tool-result',
-        error: expect.stringContaining('The call to tool "guarded_read" was stopped before it finished'),
+        type: 'activity',
+        activityType: 'code-mode.calls',
+        content: expect.objectContaining({
+          status: 'cancelled',
+          calls: [
+            expect.objectContaining({
+              status: 'failed',
+              outcome: 'cancelled',
+              error: expect.stringContaining('The call to tool "guarded_read" was stopped before it finished'),
+            }),
+          ],
+        }),
       }),
     )
 

@@ -1,6 +1,13 @@
 import {z} from 'zod'
 import {sessionErrors} from '@conciv/errors'
-import {EventType, isToolResultOutcome, type CustomEvent, type StreamChunk, type ToolResultOutcome} from '@tanstack/ai'
+import {
+  defineActivityType,
+  EventType,
+  isToolResultOutcome,
+  type CustomEvent,
+  type StreamChunk,
+  type ToolResultOutcome,
+} from '@tanstack/ai'
 import type {ToolCallPart} from './chat-message-types.js'
 
 export type ChatEvent = StreamChunk
@@ -143,6 +150,41 @@ export const codeModeErrorEvent = defineChatEvent(
     outcome: z.custom<ToolResultOutcome>(isToolResultOutcome).optional(),
   }),
 )
+
+const CodeModeCallSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  args: z.unknown(),
+  status: z.enum(['running', 'succeeded', 'failed']),
+  result: z.unknown().optional(),
+  error: z.string().optional(),
+  outcome: z.custom<ToolResultOutcome>(isToolResultOutcome).optional(),
+  time: z.object({start: z.number(), end: z.number().optional()}),
+})
+
+export type CodeModeCall = z.infer<typeof CodeModeCallSchema>
+
+const CodeModeLineSchema = z.object({level: z.string(), message: z.string(), at: z.number()})
+
+export const CodeModeProgramSchema = z.object({
+  job: z.string().min(1),
+  toolCallId: z.string().nullable(),
+  origin: z.enum(['chat', 'mcp', 'hub']),
+  status: z.enum(['running', 'succeeded', 'failed', 'cancelled']),
+  calls: z.array(CodeModeCallSchema),
+  console: z.array(CodeModeLineSchema),
+})
+
+export type CodeModeProgram = z.infer<typeof CodeModeProgramSchema>
+
+export const codeModeActivity = defineActivityType({
+  activityType: 'code-mode.calls',
+  contentSchema: CodeModeProgramSchema,
+})
+
+export function codeModeRowId(job: string): string {
+  return `codemode-${job}`
+}
 
 export function isRunPhaseTerminal(phase: RunPhase): boolean {
   return phase === 'completed' || phase === 'failed' || phase === 'aborted'
