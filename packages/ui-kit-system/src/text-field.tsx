@@ -84,12 +84,14 @@ export function TextField(props: TextFieldProps): JSX.Element {
   )
   return (
     <Show when={!field} fallback={<div class={`min-w-0 ${local.class ?? ''}`}>{frame()}</div>}>
-      <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: local.id ?? `input:${id}`}}>
-        <Show when={local.label}>
-          <Field.Label class={LABEL}>{local.label}</Field.Label>
-        </Show>
-        {frame()}
-      </Field.Root>
+      <Show when={local.label} fallback={<div class={`${ROOT}  ${local.class ?? ''}`}>{frame()}</div>}>
+        {(label) => (
+          <Field.Root class={`${ROOT}  ${local.class ?? ''}`} ids={{control: local.id ?? `input:${id}`}}>
+            <Field.Label class={LABEL}>{label()}</Field.Label>
+            {frame()}
+          </Field.Root>
+        )}
+      </Show>
     </Show>
   )
 }
