@@ -52,15 +52,10 @@ export const LogEvent = z.object({
 })
 export type LogEvent = z.infer<typeof LogEvent>
 
-const FORBIDDEN_SEGMENTS: readonly string[] = ['__proto__', 'prototype', 'constructor']
-
 export const LogField = z
   .string()
   .max(128)
   .regex(/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/)
-  .refine((field) => field.split('.').every((segment) => !FORBIDDEN_SEGMENTS.includes(segment)), {
-    message: 'a log field may not name __proto__, prototype or constructor',
-  })
 
 export const LogWhere = z.string().max(4096)
 

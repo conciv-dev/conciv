@@ -180,10 +180,16 @@ function readCode(error: unknown): string {
   return error instanceof Error ? error.name : typeof error
 }
 
+function toCelValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(toCelValue)
+  if (typeof value !== 'object' || value === null) return value
+  return new Map(Object.entries(value).map(([key, entry]) => [key, toCelValue(entry)]))
+}
+
 export function acceptsRow(compiled: CompiledWhere, record: Readonly<Record<string, unknown>>): RowOutcome {
   if (compiled.program === undefined) return {kind: 'match'}
   try {
-    return {kind: compiled.program(record) === true ? 'match' : 'miss'}
+    return {kind: compiled.program({...record, data: toCelValue(record['data'])}) === true ? 'match' : 'miss'}
   } catch (error) {
     return {kind: 'skipped', code: readCode(error)}
   }

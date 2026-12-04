@@ -19,7 +19,7 @@ describe('reading the stored logs', () => {
   const collector = startCollector()
   afterAll(() => collector.close())
 
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals; the SQLite and memory rows give the same counts, pages, scans, groups, keys and top values for one table of windows, texts and pushed conditions, and delete the same rows; a where SQL cannot narrow over more rows than the scan cap is refused for rows, groups and attributes while a pushed one is answered; and rows ordered by anything but a row field, groups ordered by anything but count, bucket or a groupBy key, more than three groupBy keys, a field naming __proto__ and a time without an offset are refused", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals; the SQLite and memory rows give the same counts, pages, scans, groups, keys and top values for one table of windows, texts and pushed conditions, and delete the same rows; a where SQL cannot narrow over more rows than the scan cap is refused for rows, groups and attributes while a pushed one is answered; and rows ordered by anything but a row field, groups ordered by anything but count, bucket or a groupBy key, more than three groupBy keys and a time without an offset are refused, while a field may name any identifier, constructor included", async ({
     createEngine,
   }) => {
     const engine = await createEngine(
@@ -92,8 +92,17 @@ describe('reading the stored logs', () => {
       'message',
       'service',
       'source',
+      'data.constructor',
       'data.count',
     ])
+    const reserved = `service == "${values}" && data.constructor == "reserved"`
+    expect(
+      await Promise.all(
+        [reserved, `(${reserved}) || false`].map(async (where) =>
+          (await rpc.logs.query({where})).events.map(({message}) => message),
+        ),
+      ),
+    ).toEqual([['big'], ['big']])
 
     const shapes = `service == "${service}-shapes"`
     await rpc.logs.write({
@@ -187,7 +196,6 @@ describe('reading the stored logs', () => {
       {order: {by: 'error', dir: 'asc'}},
       {groupBy: ['level'], order: {by: 'timestamp', dir: 'asc'}},
       {groupBy: ['level', 'service', 'source', 'status']},
-      {groupBy: ['data.__proto__']},
       {until: '2026-12-02T10:01:00'},
     ]
     expect(await Promise.allSettled(refusedInputs.map((input) => rpc.logs.query(input)))).toEqual(

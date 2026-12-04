@@ -8,8 +8,9 @@ give the same answers; only the rows under it differ:
 - `./where` (`src/where.ts`): the log fields (`LOG_FIELDS`), the cel-js environment, `compileWhere` (parse, refuse an
   unknown field with the fields there are, refuse what does not type as true or false, and extract the top-level `&&`
   conjuncts SQL may run: `level == "x"`, `level in [...]`, `service`, `source` and `sessionId == "x"`, `status == <int>`),
-  `acceptsRow` (cel-js on one row, answering `match`, `miss` or `skipped` with the evaluation error; a skipped row does
-  not match) and `logsWhereError`.
+  `acceptsRow` (cel-js on one row, its `data` objects handed over as `Map`s because cel-js types an object by its
+  `constructor`, so a data key named `constructor` would leave the row untypeable; answering `match`, `miss` or
+  `skipped` with the evaluation error; a skipped row does not match) and `logsWhereError`.
 - `./rows` (`src/rows.ts`): `toRecord` (a stored row as a CEL record, an absent field left out, `status` an int, `data`
   parsed), `toLogEvent` (a stored row as the wire `LogEvent`, its `data` text parsed once into a JSON object), `sortValue`
   (a row's value for a `RowField` order, the cursor's value), the ASCII case-insensitive `text` match over the message and
