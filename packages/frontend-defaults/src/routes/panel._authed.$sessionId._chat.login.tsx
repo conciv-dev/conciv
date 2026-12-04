@@ -18,7 +18,9 @@ function ChatLoginRoute(): JSX.Element {
       {(current) => (
         <EngineLoginDialog
           trust={current().trust()}
-          onClose={() => void navigate({to: '/panel/$sessionId', params: {sessionId: params().sessionId}})}
+          onClose={() =>
+            void navigate({to: '/panel/$sessionId', params: {sessionId: params().sessionId}, replace: true})
+          }
         />
       )}
     </Show>

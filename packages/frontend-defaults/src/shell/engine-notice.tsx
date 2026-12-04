@@ -123,12 +123,16 @@ export function EngineLockedNotice(): JSX.Element {
 function LockedNotice(props: {message: string}): JSX.Element {
   const composerFocus = usePanelComposerFocus()
   const router = useRouter()
-  const sessionId = useParams({strict: false, select: (params) => params.sessionId})
+  const params = useParams({strict: false})
   let loggingIn = false
-  const logInOver = (current: string | undefined): void => {
-    if (current === undefined) return
+  const logInOver = (sessionId: string | undefined, view: string | undefined): void => {
+    if (sessionId === undefined) return
     loggingIn = true
-    void router.navigate({to: '/panel/$sessionId/login', params: {sessionId: current}})
+    if (view !== undefined) {
+      void router.navigate({to: '/panel/$sessionId/$view/login', params: {sessionId, view}, replace: true})
+      return
+    }
+    void router.navigate({to: '/panel/$sessionId/login', params: {sessionId}, replace: true})
   }
   const composerHeldFocus = composerFocus?.handle()?.focused() === true
   let logIn: HTMLButtonElement | undefined
@@ -141,7 +145,7 @@ function LockedNotice(props: {message: string}): JSX.Element {
   return (
     <StandingNotice
       message={props.message}
-      action={{label: 'Log in', run: () => logInOver(sessionId())}}
+      action={{label: 'Log in', run: () => logInOver(params().sessionId, params().view)}}
       actionRef={(button) => {
         logIn = button
       }}

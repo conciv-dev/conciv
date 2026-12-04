@@ -21,6 +21,7 @@ import { Route as PanelAuthedLatestRouteImport } from './routes/panel._authed.la
 import { Route as PanelAuthedSessionIdViewRouteImport } from './routes/panel._authed.$sessionId.$view'
 import { Route as PanelAuthedSessionIdChatRouteImport } from './routes/panel._authed.$sessionId._chat'
 import { Route as PanelAuthedSessionIdSettingsRouteImport } from './routes/panel._authed.$sessionId_.settings'
+import { Route as PanelAuthedSessionIdViewLoginRouteImport } from './routes/panel._authed.$sessionId.$view.login'
 import { Route as PanelAuthedSessionIdViewOptionsRouteImport } from './routes/panel._authed.$sessionId.$view.options'
 import { Route as PanelAuthedSessionIdChatIndexRouteImport } from './routes/panel._authed.$sessionId._chat.index'
 import { Route as PanelAuthedSessionIdChatLoginRouteImport } from './routes/panel._authed.$sessionId._chat.login'
@@ -107,6 +108,12 @@ const PanelAuthedSessionIdSettingsRoute =
       (d) => d.Route,
     ),
   )
+const PanelAuthedSessionIdViewLoginRoute =
+  PanelAuthedSessionIdViewLoginRouteImport.update({
+    id: '/login',
+    path: '/login',
+    getParentRoute: () => PanelAuthedSessionIdViewRoute,
+  } as any)
 const PanelAuthedSessionIdViewOptionsRoute =
   PanelAuthedSessionIdViewOptionsRouteImport.update({
     id: '/options',
@@ -215,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/panel/latest': typeof PanelAuthedLatestRoute
   '/panel/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
   '/panel/$sessionId/settings': typeof PanelAuthedSessionIdSettingsRouteWithChildren
+  '/panel/$sessionId/$view/login': typeof PanelAuthedSessionIdViewLoginRoute
   '/panel/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
   '/panel/$sessionId/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/$sessionId/options': typeof PanelAuthedSessionIdChatOptionsRoute
@@ -238,6 +246,7 @@ export interface FileRoutesByTo {
   '/panel/$sessionId': typeof PanelAuthedSessionIdChatIndexRoute
   '/panel/latest': typeof PanelAuthedLatestRoute
   '/panel/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
+  '/panel/$sessionId/$view/login': typeof PanelAuthedSessionIdViewLoginRoute
   '/panel/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
   '/panel/$sessionId/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/$sessionId/options': typeof PanelAuthedSessionIdChatOptionsRoute
@@ -263,6 +272,7 @@ export interface FileRoutesById {
   '/panel/_authed/$sessionId/$view': typeof PanelAuthedSessionIdViewRouteWithChildren
   '/panel/_authed/$sessionId/_chat': typeof PanelAuthedSessionIdChatRouteWithChildren
   '/panel/_authed/$sessionId_/settings': typeof PanelAuthedSessionIdSettingsRouteWithChildren
+  '/panel/_authed/$sessionId/$view/login': typeof PanelAuthedSessionIdViewLoginRoute
   '/panel/_authed/$sessionId/$view/options': typeof PanelAuthedSessionIdViewOptionsRoute
   '/panel/_authed/$sessionId/_chat/login': typeof PanelAuthedSessionIdChatLoginRoute
   '/panel/_authed/$sessionId/_chat/options': typeof PanelAuthedSessionIdChatOptionsRoute
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/panel/latest'
     | '/panel/$sessionId/$view'
     | '/panel/$sessionId/settings'
+    | '/panel/$sessionId/$view/login'
     | '/panel/$sessionId/$view/options'
     | '/panel/$sessionId/login'
     | '/panel/$sessionId/options'
@@ -312,6 +323,7 @@ export interface FileRouteTypes {
     | '/panel/$sessionId'
     | '/panel/latest'
     | '/panel/$sessionId/$view'
+    | '/panel/$sessionId/$view/login'
     | '/panel/$sessionId/$view/options'
     | '/panel/$sessionId/login'
     | '/panel/$sessionId/options'
@@ -336,6 +348,7 @@ export interface FileRouteTypes {
     | '/panel/_authed/$sessionId/$view'
     | '/panel/_authed/$sessionId/_chat'
     | '/panel/_authed/$sessionId_/settings'
+    | '/panel/_authed/$sessionId/$view/login'
     | '/panel/_authed/$sessionId/$view/options'
     | '/panel/_authed/$sessionId/_chat/login'
     | '/panel/_authed/$sessionId/_chat/options'
@@ -444,6 +457,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PanelAuthedSessionIdSettingsRouteImport
       parentRoute: typeof PanelAuthedRoute
     }
+    '/panel/_authed/$sessionId/$view/login': {
+      id: '/panel/_authed/$sessionId/$view/login'
+      path: '/login'
+      fullPath: '/panel/$sessionId/$view/login'
+      preLoaderRoute: typeof PanelAuthedSessionIdViewLoginRouteImport
+      parentRoute: typeof PanelAuthedSessionIdViewRoute
+    }
     '/panel/_authed/$sessionId/$view/options': {
       id: '/panel/_authed/$sessionId/$view/options'
       path: '/options'
@@ -532,11 +552,13 @@ declare module '@tanstack/solid-router' {
 }
 
 interface PanelAuthedSessionIdViewRouteChildren {
+  PanelAuthedSessionIdViewLoginRoute: typeof PanelAuthedSessionIdViewLoginRoute
   PanelAuthedSessionIdViewOptionsRoute: typeof PanelAuthedSessionIdViewOptionsRoute
 }
 
 const PanelAuthedSessionIdViewRouteChildren: PanelAuthedSessionIdViewRouteChildren =
   {
+    PanelAuthedSessionIdViewLoginRoute: PanelAuthedSessionIdViewLoginRoute,
     PanelAuthedSessionIdViewOptionsRoute: PanelAuthedSessionIdViewOptionsRoute,
   }
 
