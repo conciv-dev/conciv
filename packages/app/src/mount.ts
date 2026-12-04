@@ -72,10 +72,10 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
   }).pipe(
     Effect.flatMap(({mountImpl, claimWidgetTab}) =>
       claimWidgetTab(init.id).pipe(
-        Effect.flatMap((browserTab) =>
+        Effect.flatMap((claimed) =>
           Effect.acquireRelease(
             Effect.try({
-              try: () => mountImpl(init, el, widget, browserTab),
+              try: () => mountImpl(init, el, widget, claimed),
               catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
             }),
             (teardown) => Effect.sync(teardown),
