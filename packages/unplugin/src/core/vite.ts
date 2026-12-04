@@ -458,6 +458,10 @@ export function makeViteHook(
   let booting: {engine: Effect.Effect<Engine, EvlogError>; server: ViteDevServer} | undefined
   const runningEngine = async (): Promise<Engine | undefined> =>
     booting === undefined ? undefined : Effect.runPromise(booting.engine)
+  const engineSettled = async (): Promise<void> => {
+    if (booting === undefined) return
+    await Effect.runPromise(Effect.exit(booting.engine))
+  }
 
   let managedExcludes: string[] = []
   let widgetFiles: string[] = []
@@ -471,7 +475,7 @@ export function makeViteHook(
     enforce: 'pre',
     applyToEnvironment: (environment) => environment.config.consumer === 'server',
     async transform() {
-      await runningEngine().catch(() => undefined)
+      await engineSettled()
       return null
     },
   }
