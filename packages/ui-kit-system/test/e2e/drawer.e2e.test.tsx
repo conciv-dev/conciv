@@ -1,10 +1,12 @@
+import {render} from '@solidjs/testing-library'
+import {createSignal} from 'solid-js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {Drawer} from '../../src/ui-kit-system.js'
 import {mountWithAgent} from '../utils/agent.js'
 
 describe('an agent opens a drawer', () => {
-  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape, then opens it again with a pointer and closes it with its Close button, then drags it a little and it settles back, and drags it past its threshold and it closes', async () => {
+  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape, then opens it again with a pointer and closes it with its Close button, then drags it a little and it settles back, and drags it past its threshold and it closes, and a non-modal drawer that traps focus keeps Tab inside it and still closes with Escape', async () => {
     const details = mountWithAgent(() => (
       <Drawer.Root snapPoints={[0.5, 1]} lazyMount unmountOnExit>
         <Drawer.Trigger>Open log details</Drawer.Trigger>
@@ -57,5 +59,21 @@ describe('an agent opens a drawer', () => {
     await expect.element(dialog).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: 'Open log details'})).toHaveAttribute('aria-expanded', 'false')
     details.unmount()
+    const [open, setOpen] = createSignal(true)
+    const trapped = render(() => (
+      <>
+        <Drawer title="Run output" open={open()} onOpenChange={setOpen} modal={false} trapFocus contained>
+          <button type="button">Copy output</button>
+        </Drawer>
+        <button type="button">Back to runs</button>
+      </>
+    ))
+    await userEvent.click(page.getByRole('button', {name: 'Copy output'}))
+    await expect.element(page.getByRole('button', {name: 'Copy output'})).toHaveFocus()
+    await userEvent.tab()
+    await expect.element(page.getByRole('button', {name: 'Close'})).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Run output'})).not.toBeInTheDocument()
+    trapped.unmount()
   })
 })

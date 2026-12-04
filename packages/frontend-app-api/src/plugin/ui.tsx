@@ -507,7 +507,7 @@ export const ui = OpaqueUi.createInstance('v1', {
       <Show when={props.open}>
         <OpenLayer />
       </Show>
-      <Drawer {...props} modal={props.contained !== true} />
+      <Drawer trapFocus {...props} modal={props.contained !== true} />
     </>
   ),
   Tabs: (props) => {

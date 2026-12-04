@@ -238,6 +238,7 @@ function ReadyMadeDrawer(
     placement?: Placement
     snapPoints?: zagDrawer.SnapPoint[]
     modal?: boolean
+    trapFocus?: boolean
     contained?: boolean
     children: JSX.Element
   },
@@ -250,6 +251,7 @@ function ReadyMadeDrawer(
       swipeDirection={SWIPE_DIRECTION[placement()]}
       snapPoints={props.snapPoints}
       modal={props.modal ?? true}
+      trapFocus={props.trapFocus ?? props.modal ?? true}
       lazyMount
       unmountOnExit
     >
