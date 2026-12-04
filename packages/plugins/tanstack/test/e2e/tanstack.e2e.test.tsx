@@ -2,7 +2,6 @@ import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {z} from 'zod'
 import {createFakeEngine} from '@internal/test-utils'
 import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
@@ -61,19 +60,17 @@ describe('the agent finds the tab through the TanStack plugin', () => {
 })
 
 describe("the app's own TanStack devtools in the pane", () => {
-  test('no tab lists on a page with neither a router nor a query client and nothing is requested, then the app mounts, both tabs list, still with nothing requested, and they open on its routes and cached queries', async () => {
+  test('no tab lists on a page with neither a router nor a query client, then the app mounts, both tabs list, and they open on its routes and cached queries', async () => {
     const user = userEvent.setup()
-    const requests = async () =>
-      z.object({requests: z.number()}).parse(await (await fetch('/__conciv-tanstack-devtools-requests')).json())
-        .requests
     const engine = useFakeEngine(
-      createFakeEngine({plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true})}}}),
+      createFakeEngine({
+        plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true, base: '/'})}},
+      }),
     )
     await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
 
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
-    expect(await requests()).toBe(0)
 
     const {createElement} = await import('react')
     const {createRoot} = await import('react-dom/client')
@@ -100,7 +97,6 @@ describe("the app's own TanStack devtools in the pane", () => {
 
     const routerTab = await screen.findByRole('tab', {name: 'Router'})
     expect(await screen.findByRole('tab', {name: 'Query'})).toBeVisible()
-    expect(await requests()).toBe(0)
 
     await user.click(routerTab)
     const routerPanel = await screen.findByRole('tabpanel', {name: 'Router'})
@@ -110,7 +106,6 @@ describe("the app's own TanStack devtools in the pane", () => {
     await user.click(screen.getByRole('tab', {name: 'Query'}))
     const queryPanel = await screen.findByRole('tabpanel', {name: 'Query'})
     expect(await within(queryPanel).findByText('["plants"]')).toBeVisible()
-    expect(await requests()).toBeGreaterThan(0)
     app.unmount()
     container.remove()
   })

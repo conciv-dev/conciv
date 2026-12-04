@@ -58,7 +58,7 @@ export function findInFibers<T>(tree: ReactTree, pick: (fiber: ReactFiber) => T 
   return null
 }
 
-function findRouter(tree: ReactTree): AnyRouter | null {
+export function findRouter(tree: ReactTree): AnyRouter | null {
   return findInFibers(tree, routerFromFiber)
 }
 
