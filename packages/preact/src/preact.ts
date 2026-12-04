@@ -29,8 +29,14 @@ export function ConcivWidget(props: ConcivWidgetProps): JSX.Element {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [portals, setPortals] = useState<readonly Portal[]>([])
   const nextKey = useRef(0)
-  const configKey = JSON.stringify({apiBase: props.apiBase, settings: props.settings, logLevel: props.logLevel})
+  const configKey = JSON.stringify({
+    id: props.id,
+    apiBase: props.apiBase,
+    settings: props.settings,
+    logLevel: props.logLevel,
+  })
   const init: ConcivInit = {
+    id: props.id,
     apiBase: props.apiBase,
     settings: props.settings,
     plugins: props.plugins,

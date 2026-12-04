@@ -174,16 +174,17 @@ function QuickLayer(): JSX.Element {
     }),
   )
 
-  const deletePaneSession = useMutation(() => ({
-    scope: PANE_SESSIONS_SCOPE,
-    mutationFn: (sessionId: string) => rpc.sessions.delete({sessionId}),
-    onSettled: (_outcome: unknown, _error: unknown, sessionId: string) => appData.invalidateSession(sessionId),
-  }))
+  const deletePaneSession = useMutation(() =>
+    appData.utils.sessions.delete.mutationOptions({
+      scope: PANE_SESSIONS_SCOPE,
+      onSettled: (_outcome, _error, input) => appData.invalidateSession(input.sessionId),
+    }),
+  )
 
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    if (closed) deletePaneSession.mutate(closed)
+    if (closed) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
       leaveScreen(router, closed)

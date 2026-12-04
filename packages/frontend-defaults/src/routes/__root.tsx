@@ -50,6 +50,7 @@ import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {quickPaneIds} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
+import {leaveSettings} from '../settings/leave-settings.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -419,12 +420,7 @@ function RootChrome(props: {
     const settingsRoute = settingsMatch()
     if (settingsRoute) {
       event.preventDefault()
-      void router.navigate({
-        to: '/panel/$sessionId',
-        params: {sessionId: settingsRoute.sessionId},
-        replace: true,
-        state: {restoreFocus: 'settings'},
-      })
+      leaveSettings(router, settingsRoute.sessionId)
       return
     }
     if (panelMatch()) {
@@ -445,11 +441,7 @@ function RootChrome(props: {
       if (!revealed) leaveScreen(router, props.activeSession())
       return
     }
-    void router.navigate({
-      to: '/quick',
-      search: {panes: '', focus: 0},
-      replace: settings.surface !== 'dock' && Boolean(panelMatch()),
-    })
+    void router.navigate({to: '/quick', search: {panes: '', focus: 0}})
   }
   let pendingPress: (() => void) | undefined
   onCleanup(() => pendingPress?.())

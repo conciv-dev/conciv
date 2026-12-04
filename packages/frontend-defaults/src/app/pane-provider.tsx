@@ -1,9 +1,11 @@
 import type {JSX} from 'solid-js'
 import {useRouter} from '@tanstack/solid-router'
+import {useQuery} from '@conciv/client'
 import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from './context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
 import {useStartSession} from './start-session.js'
+import {createPaneStatus} from './pane-status.js'
 
 export function PaneProvider(props: {
   sessionId: string
@@ -24,6 +26,8 @@ export function PaneProvider(props: {
       .catch(() => undefined)
 
   const chat = usePaneChat(() => props.sessionId)
+  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
+  const {status} = createPaneStatus({chat, ranBefore: () => (session.data?.lastRunAt ?? null) !== null})
   const coordinator = makeRefreshCoordinator({
     chat,
     liveSessions: useLiveSessions(),
@@ -51,6 +55,7 @@ export function PaneProvider(props: {
     chat,
     refresh: coordinator.refresh,
     isRefreshing: coordinator.isRefreshing,
+    status,
   }
 
   return <PaneContext.Provider value={value}>{props.children}</PaneContext.Provider>

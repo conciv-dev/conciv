@@ -7,6 +7,11 @@ export const tabErrors = /* @__PURE__ */ defineErrorCatalog('tab', {
     why: 'The session was started in another project folder than this engine serves.',
     fix: 'Open the tab on the engine that serves the session folder.',
   },
+  NOT_CLAIMED: {
+    message: ({name}: {name: string}) => `the browser tab lock ${name} could not be requested`,
+    why: 'The browser refused the Web Lock request.',
+    fix: 'Nothing to do: the widget keeps the id without the lock.',
+  },
   NOT_OPEN: {
     status: 503,
     message: 'The browser tab is not open on this engine.',

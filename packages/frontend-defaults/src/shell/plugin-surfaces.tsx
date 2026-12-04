@@ -20,7 +20,11 @@ type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
 
 const viewRoute = getRouteApi('/panel/$sessionId/$view')
 
-export function createPluginTabs(input: {view: Accessor<string>; chat: () => void; show: (view: string) => void}) {
+export function createPluginTabs(input: {
+  view: Accessor<string | null>
+  chat: () => void
+  show: (view: string) => void
+}) {
   const attachment = usePluginAttachment()
   const router = useRouter()
   const pendingView = () =>
@@ -32,7 +36,7 @@ export function createPluginTabs(input: {view: Accessor<string>; chat: () => voi
   const routed = () => {
     const view = input.view()
 
-    return isPluginView(view) ? view : undefined
+    return view !== null && isPluginView(view) ? view : undefined
   }
 
   const tabs = {

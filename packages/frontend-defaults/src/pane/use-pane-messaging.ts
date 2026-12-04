@@ -2,7 +2,6 @@ import {createMemo} from 'solid-js'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
-import type {EngineClient} from '@conciv/client'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {AppData} from '../data/app-data.js'
@@ -63,7 +62,6 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 }
 
 type PaneMessagingDeps = {
-  rpc: EngineClient
   sessionId: string
   chat: ChatSession
   appData: AppData
@@ -72,9 +70,9 @@ type PaneMessagingDeps = {
   refetchMarkers: () => Promise<unknown>
 }
 
-export type PaneMessaging = {
+type PaneMessaging = {
   onAnswer: (toolCallId: string, value: UiAnswerValue) => Promise<void>
-  compact: CreateMutationResult<unknown, Error, void, CompactContext>
+  compact: CreateMutationResult<unknown, Error, {sessionId: string}, CompactContext>
   compacting: () => boolean
   visibleError: () => Error | undefined
   retryable: () => boolean
@@ -86,27 +84,28 @@ export type PaneMessaging = {
 }
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
-  const uiReply = useMutation(() => ({
-    mutationFn: (input: {toolCallId: string; value: UiAnswerValue}) =>
-      deps.rpc.chat.uiReply({sessionId: deps.sessionId, toolCallId: input.toolCallId, value: input.value}),
-    onError: () =>
-      notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
-        deps.notices.notify('That question is no longer waiting for an answer.'),
-      ),
-  }))
+  const uiReply = useMutation(() =>
+    deps.appData.utils.chat.uiReply.mutationOptions({
+      onError: () =>
+        notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
+          deps.notices.notify('That question is no longer waiting for an answer.'),
+        ),
+    }),
+  )
 
-  const compact = useMutation(() => ({
-    mutationFn: () => deps.rpc.sessions.compact({sessionId: deps.sessionId}),
-    onMutate: (): CompactContext => ({resolving: runError()}),
-    onError: (error) =>
-      notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
-        deps.notices.notify(compactFailureMessage(error)),
-      ),
-    onSettled: () => {
-      void deps.appData.invalidateSession(deps.sessionId)
-      void deps.refetchMarkers()
-    },
-  }))
+  const compact = useMutation(() =>
+    deps.appData.utils.sessions.compact.mutationOptions({
+      onMutate: (): CompactContext => ({resolving: runError()}),
+      onError: (error) =>
+        notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
+          deps.notices.notify(compactFailureMessage(error)),
+        ),
+      onSettled: () => {
+        void deps.appData.invalidateSession(deps.sessionId)
+        void deps.refetchMarkers()
+      },
+    }),
+  )
   const compacting = () => compact.isPending
 
   const lastRunFailure = createMemo(() => recordedFailure(deps.chat), undefined, {equals: sameFailure})
@@ -147,7 +146,7 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
       onSendError(rejection)
       throw rejection
     }
-    uiReply.mutate({toolCallId, value})
+    uiReply.mutate({sessionId: deps.sessionId, toolCallId, value})
   }
 
   const onSteer = (): void => {

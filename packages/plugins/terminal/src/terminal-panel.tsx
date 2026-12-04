@@ -30,15 +30,8 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
   const ctx = usePlugin()
   const key = createMemo(() => props.terminal.key(props.session.id))
   const failure = createMemo(() => props.terminal.failure(props.session.id))
-  let host: HTMLDivElement | undefined
-  const themeHost = () => host ?? document.body
   return (
-    <div
-      ref={(element) => {
-        host = element
-      }}
-      class="flex flex-1 flex-col min-h-0"
-    >
+    <div class="flex flex-1 flex-col min-h-0">
       <TerminalToolbar session={props.session} terminal={props.terminal} />
       <Show
         when={failure()}
@@ -62,12 +55,7 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
                     )
                   }}
                 >
-                  <TerminalSurface
-                    session={props.session}
-                    terminal={props.terminal}
-                    terminalKey={current}
-                    themeHost={themeHost}
-                  />
+                  <TerminalSurface session={props.session} terminal={props.terminal} terminalKey={current} />
                 </ErrorBoundary>
               )}
             </Show>

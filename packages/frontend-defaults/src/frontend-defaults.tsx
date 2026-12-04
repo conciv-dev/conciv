@@ -1,6 +1,7 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {createWebStorageHistory} from '@internal/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -15,13 +16,14 @@ import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import type {ConcivTimings, EngineBinding, Platform} from './app/platform.js'
-import {keepLastScreen, readLastScreen} from './runtime/persistence/last-screen.js'
+import {readSessionStorage} from './runtime/persistence/session-storage.js'
 import {widgetErrors} from '@conciv/errors'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
 export {WIDGET_LAYER} from './lib/widget-layer.js'
 export {createBrowserEngine, type BrowserEngine} from './app/browser-engine.js'
-export {keepLastScreen} from './runtime/persistence/last-screen.js'
+export {claimBrowserTab} from './runtime/browser-tab/tab-claim.js'
+export {readSessionStorage} from './runtime/persistence/session-storage.js'
 export type {BuiltinPlugins, DeclaredToolGroup} from './runtime/plugin/builtins.js'
 export type {ComposedPlugin} from './runtime/plugin/root.js'
 export type {EngineBinding, Platform, PlatformEngine} from './app/platform.js'
@@ -45,15 +47,27 @@ function runDisposers(disposers: ReadonlyArray<() => void>): void {
   }
 }
 
-function tabHistory(): RouterHistory {
-  const history = createMemoryHistory({initialEntries: [readLastScreen()]})
-  history.subscribe(({location}) => keepLastScreen(location.href))
-  return history
+function widgetHistory(widget: string | undefined): RouterHistory {
+  const storage = widget === undefined ? undefined : readSessionStorage()
+  if (widget === undefined || storage === undefined) return createMemoryHistory({initialEntries: ['/']})
+  return createWebStorageHistory({
+    storage,
+    key: `conciv-history:${widget}`,
+    onError: (error) =>
+      log.warn({
+        action: 'persistence',
+        message:
+          error.code === 'persistence.NOT_STORED'
+            ? 'the widget history could not be saved'
+            : 'the widget history could not be read',
+        error,
+      }),
+  })
 }
 
 function navigationHistory(navigation: Platform['navigation']): RouterHistory {
   if (navigation === 'browser') return createBrowserHistory()
-  if (navigation === 'tab') return tabHistory()
+  if ('widget' in navigation) return widgetHistory(navigation.widget)
   return navigation.history
 }
 

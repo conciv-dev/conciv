@@ -25,7 +25,6 @@
 '@conciv/skills': patch
 '@conciv/solid-diffs': patch
 '@conciv/solid-streamdown': patch
-'@conciv/storage-history': patch
 '@conciv/try': patch
 '@conciv/types': patch
 '@conciv/ui-kit-chat-tools': patch

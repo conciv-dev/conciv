@@ -38,7 +38,7 @@ function dockRenderer(logLevel: LogLevel): string[] {
     `  const entry = context.current`,
     `  const settings = {...hostWidgetSettings(), launcher: false, defaultOpen: true, surface: 'dock'}`,
     `  const engineToken = () => context.rpc.call('conciv:engine-token')`,
-    `  const conciv = createConciv({settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
+    `  const conciv = createConciv({id: 'conciv', settings, engineToken, logLevel: ${JSON.stringify(logLevel)}})`,
     `  const setInert = (inert) => {`,
     `    if (entry.domElements.panel) entry.domElements.panel.inert = inert`,
     `  }`,
@@ -98,6 +98,10 @@ export function resolveWidgetModule(id: string): string | null {
   const bareId = cut === -1 ? id : id.slice(0, cut)
   if (bareId === WIDGET_DOCK_ROUTE) return WIDGET_DOCK_RESOLVED_ID
   return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
+}
+
+export function isWidgetModule(id: string): boolean {
+  return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID
 }
 
 export function loadWidgetModule(id: string, options: WidgetModuleOptions): string | null {
