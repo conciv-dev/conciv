@@ -29,7 +29,8 @@
       "import": "./dist/solid.js"
     },
     "./logos.json": "./assets/manifest.json",
-    "./assets/*": "./assets/*"
+    "./assets/*": "./assets/*",
+    "./vite-alias": "./src/vite-alias.ts"
   },
   "scripts": {
     "build": "tsdown",

@@ -4938,6 +4938,9 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.8.1
+      '@internal/brand':
+        specifier: workspace:*
+        version: link:../brand
       citty:
         specifier: 'catalog:'
         version: 0.2.2

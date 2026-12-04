@@ -1,7 +1,7 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 
-export type WorkspacePackage = {name: string; dir: string; scripts: string[]}
+export type WorkspacePackage = {name: string; dir: string; scripts: string[]; dependencies: string[]}
 
 type PlannedEntry = Pick<WorkspacePackage, 'name'>
 
@@ -55,6 +55,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function readDependencies(manifest: Record<string, unknown>): string[] {
+  return [manifest.dependencies, manifest.devDependencies].flatMap((field) =>
+    isRecord(field) ? Object.keys(field) : [],
+  )
+}
+
 function readScripts(manifest: Record<string, unknown>): string[] {
   const scripts = manifest.scripts
   return isRecord(scripts) ? Object.keys(scripts).filter((script) => typeof scripts[script] === 'string') : []
@@ -68,7 +74,7 @@ function readPackage(dir: string): WorkspacePackage | null {
     throw new Error(`no usable package name in ${manifestPath}`)
   if (!VALID_PACKAGE_NAME.test(manifest.name))
     throw new Error(`invalid package name in ${manifestPath}: ${manifest.name}`)
-  return {name: manifest.name, dir, scripts: readScripts(manifest)}
+  return {name: manifest.name, dir, scripts: readScripts(manifest), dependencies: readDependencies(manifest)}
 }
 
 function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackage[] {
