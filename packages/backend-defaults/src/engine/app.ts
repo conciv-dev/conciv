@@ -2,7 +2,6 @@ import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
 import {access, readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {setTimeout as delay} from 'node:timers/promises'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
 import {EngineStalenessSchema, LogsQueryInput, type EngineStaleness} from '@conciv/protocol'
@@ -586,18 +585,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     earlyRuntime,
   )
   const harnesses = listings.map((listing) => listing.harness)
-  const endListing = async (listing: SavedModelsHarness): Promise<void> => {
-    const ended = listing.settled().then(() => true)
-    if (await Promise.race([ended, delay(opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS, false, {ref: false})])) return
-    earlyRuntime.runFork(
-      Effect.logWarning('[core] the model listing did not end when the engine stopped; closing without it', {
-        harness: listing.harness.id,
+  const endListing = (listing: SavedModelsHarness) =>
+    Effect.promise(listing.settled).pipe(
+      Effect.timeoutOrElse({
+        duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
+        orElse: () =>
+          Effect.logWarning('[core] the model listing did not end when the engine stopped; closing without it', {
+            harness: listing.harness.id,
+          }),
       }),
     )
-  }
   const endListings = async (): Promise<void> => {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
-    await Promise.all(listings.map(endListing))
+    await Effect.runPromiseWith(observability.context)(
+      Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
+    )
   }
   const staleness = async (): Promise<EngineStaleness> => opts.staleness?.() ?? engineStaleness()
   const home = await Effect.runPromiseWith(observability.context)(

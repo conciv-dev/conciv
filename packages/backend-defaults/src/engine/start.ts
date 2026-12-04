@@ -1,10 +1,9 @@
 import type {EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
-import {setTimeout} from 'node:timers/promises'
 import {serveHono, type ServeFetch} from '@conciv/serve'
 import {checkEngines, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
-import {type ConfigProvider, Effect, type Layer, Stream} from 'effect'
+import {type ConfigProvider, Effect, type Layer, Schedule, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
@@ -183,16 +182,17 @@ function assertAccessToken(accessToken: string | undefined): void {
   if (!parsed.success) throw engineRuntimeErrors.ACCESS_TOKEN_INVALID()
 }
 
-async function reservePort(fetchHandler: FetchHandler, port: number): Promise<Served | undefined> {
-  for (let attempt = 0; attempt < PERSISTED_PORT_ATTEMPTS; attempt++) {
-    try {
-      return await serveHono({fetch: fetchHandler, port})
-    } catch (error) {
-      if (!isAddressInUse(error)) throw error
-      if (attempt < PERSISTED_PORT_ATTEMPTS - 1) await setTimeout(PERSISTED_PORT_RETRY_MS)
-    }
-  }
-  return undefined
+function reservePort(fetchHandler: FetchHandler, port: number): Promise<Served | undefined> {
+  return Effect.runPromise(
+    Effect.tryPromise({try: () => serveHono({fetch: fetchHandler, port}), catch: (error) => error}).pipe(
+      Effect.retry({
+        while: isAddressInUse,
+        schedule: Schedule.spaced(PERSISTED_PORT_RETRY_MS),
+        times: PERSISTED_PORT_ATTEMPTS - 1,
+      }),
+      Effect.catchIf(isAddressInUse, () => Effect.succeed(undefined)),
+    ),
+  )
 }
 
 async function servePersistedPort(fetchHandler: FetchHandler, stateFile: string): Promise<Served> {
