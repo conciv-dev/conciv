@@ -108,6 +108,12 @@ function widgetWarmup(): string[] {
   return widget === undefined ? [] : [join(widget, WIDGET_CHUNK)]
 }
 
+async function scannedEntries(): Promise<string[]> {
+  const directories = await shellDirectories()
+  const shell = directories === undefined || directories.shell === process.cwd() ? [] : [directories.shell]
+  return [process.cwd(), ...shell].flatMap(sourcePatterns)
+}
+
 async function shellDirectories(): Promise<{shell: string; carriers: string[]; chain: string[]} | undefined> {
   const own = ManifestNameSchema.parse(JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')))
   const direct = own.name === SHELL ? process.cwd() : packageDirectory(SHELL, process.cwd())
@@ -211,6 +217,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   const engines = await engineCommands()
   const styles = generatedStyles()
   const solid = hasServingPlugin(authorPlugins, 'solid') ? [] : [solidPlugin()]
+  const entries = await scannedEntries()
   const project = (
     name: string,
     include: string[],
@@ -220,6 +227,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     extends: true,
     plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}, warmup: {clientFiles: widgetWarmup()}},
+    optimizeDeps: {entries},
     test: {
       name,
       include,
