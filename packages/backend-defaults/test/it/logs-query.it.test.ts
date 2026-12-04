@@ -1,11 +1,18 @@
-import {join} from 'node:path'
-import {DatabaseSync} from 'node:sqlite'
 import {afterAll, describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
 import type {LogsQueryInput} from '@conciv/protocol'
-import {concivStateDir} from '@conciv/types/state-types'
 import {test} from '../utils/engine-test.js'
-import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
+import {
+  AVAILABLE,
+  messages,
+  ours,
+  readPages,
+  service,
+  settled,
+  stamp,
+  storeBroadRows,
+  written,
+} from '../utils/logs-journey.js'
 import {findSpan, spanUnder, startCollector} from '../utils/otlp-collector.js'
 
 describe('reading the stored logs', () => {
@@ -293,13 +300,7 @@ describe('reading the stored logs', () => {
     await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
     expect(await engine.rpc.call('insights-reader', 'level', {})).toEqual({engine: 'info', widget: 'debug'})
 
-    const database = new DatabaseSync(join(concivStateDir(engine.root), 'conciv.db'))
-    database
-      .prepare(
-        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200001) INSERT INTO log_events (id, timestamp, level, service, environment, created_at) SELECT 'broad-' || i, ?, 'info', 'broad', 'local', ? FROM n",
-      )
-      .run(stamp(0), new Date().toISOString())
-    database.close()
+    await storeBroadRows(engine.root, 200_001)
     expect((await rpc.logs.query({where: 'service == "broad"', groupBy: ['level']})).groups).toEqual([
       {keys: {level: 'info'}, bucket: null, count: 200001},
     ])

@@ -1,4 +1,9 @@
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
+import {setImmediate as nextTurn} from 'node:timers/promises'
+import {range} from 'es-toolkit'
 import type {EngineClient} from '@conciv/client'
+import {concivStateDir} from '@conciv/types/state-types'
 import type {LogsQueryInput} from '@conciv/protocol'
 
 type Written = {
@@ -49,4 +54,19 @@ export async function readPages(rpc: EngineClient, input: LogsQueryInput, cursor
 
 export async function messages(rpc: EngineClient, input: LogsQueryInput): Promise<(string | null)[]> {
   return (await rpc.logs.query(input)).events.map((event) => event.message)
+}
+
+const BROAD_CHUNK = 20_000
+
+export async function storeBroadRows(root: string, count: number): Promise<void> {
+  const database = new DatabaseSync(join(concivStateDir(root), 'conciv.db'))
+  const insert = database.prepare(
+    "WITH RECURSIVE n(i) AS (SELECT ? UNION ALL SELECT i + 1 FROM n WHERE i < ?) INSERT INTO log_events (id, timestamp, level, service, environment, created_at) SELECT 'broad-' || i, ?, 'info', 'broad', 'local', ? FROM n",
+  )
+  const createdAt = new Date().toISOString()
+  for (const first of range(1, count + 1, BROAD_CHUNK)) {
+    insert.run(first, Math.min(first + BROAD_CHUNK - 1, count), stamp(0), createdAt)
+    await nextTurn()
+  }
+  database.close()
 }
