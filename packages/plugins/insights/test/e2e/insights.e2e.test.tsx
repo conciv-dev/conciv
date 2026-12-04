@@ -134,6 +134,10 @@ describe('the Insights tab', () => {
 
     await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
+    await user.click(screen.getByRole('menuitemcheckbox', {name: 'Fatal'}))
+    expect(screen.getByRole('menuitemcheckbox', {name: 'Error', checked: true})).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(within(filters).getByRole('button', {name: '2 levels'})).toBeVisible()
     await waitFor(() =>
       expect(within(panel).queryByRole('cell', {name: 'Shop engine answered slowly'})).not.toBeInTheDocument(),
     )

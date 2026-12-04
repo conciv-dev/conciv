@@ -156,6 +156,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
   }
   const statusItem = (status: RunStatus): UiMenuCheckbox => ({
     type: 'checkbox',
+    closeOnSelect: false,
     label: STATUS_LABEL[status],
     checked: chosen().statuses.includes(status),
     onCheckedChange: (on) => rerun({statuses: toggled(chosen().statuses, status, on)}),
@@ -164,7 +165,7 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
     <div class={SECTION}>
       <div role="toolbar" aria-label="Filters" class={FILTERS}>
         <props.ui.Menu
-          label="Status"
+          label={chosen().statuses.length === 0 ? 'Status' : countLabel(chosen().statuses.length, 'status', 'statuses')}
           trigger="button"
           icon="list-filter"
           placement="bottom-start"
