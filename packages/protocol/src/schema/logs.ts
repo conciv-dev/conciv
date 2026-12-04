@@ -61,69 +61,49 @@ export const LogField = z
 
 export const LogWhere = z.string().max(4096)
 
-export const LogMeasure = z
-  .object({
-    fn: z.enum(['count', 'count_unique', 'sum', 'avg', 'min', 'max', 'median', 'p75', 'p95', 'p99']),
-    field: LogField.optional(),
-  })
-  .refine((measure) => measure.fn === 'count' || measure.field !== undefined, {
-    message: 'only a count measure may leave out field; name the field to measure',
-    path: ['field'],
-  })
-
-export const LogHaving = z.object({
-  measure: z.number().int().min(0).max(5),
-  op: z.enum(['=', '!=', '<', '<=', '>', '>=']),
-  value: z.number(),
-})
+const LogTime = z.iso.datetime({offset: true}).transform((time) => new Date(time).toISOString())
 
 export const LogBucket = z.enum(['1m', '5m', '1h', '1d'])
 
-export const LogOrder = z.object({
-  by: z.union([LogField, z.templateLiteral(['measure:', z.number().int().min(0).max(5)])]),
-  dir: z.enum(['asc', 'desc']),
-})
+const ROW_ORDER: readonly string[] = ['timestamp', 'level', 'service', 'status', 'durationMs', 'path', 'message']
 
-function measureIndexFits(by: string | undefined, measures: number): boolean {
-  if (by === undefined || !by.startsWith('measure:')) return true
-  return Number(by.slice('measure:'.length)) < measures
+const LogOrder = z.object({by: LogField, dir: z.enum(['asc', 'desc'])})
+
+type Ordered = {
+  readonly order?: z.infer<typeof LogOrder> | undefined
+  readonly groupBy?: readonly string[] | undefined
+  readonly bucket?: string | undefined
+}
+
+function orderFits({order, groupBy = [], bucket}: Ordered): boolean {
+  if (order === undefined) return true
+  if (groupBy.length === 0 && bucket === undefined) return ROW_ORDER.includes(order.by)
+  return order.by === 'count' || order.by === 'bucket' || groupBy.includes(order.by)
 }
 
 export const LogsQueryInput = z
   .object({
-    since: z.string().max(64).optional(),
-    until: z.string().max(64).optional(),
+    since: LogTime.optional(),
+    until: LogTime.optional(),
     text: z.string().max(1024).optional(),
     where: LogWhere.optional(),
     groupBy: z.array(LogField).max(3).optional(),
     bucket: LogBucket.optional(),
-    measures: z.array(LogMeasure).max(6).optional(),
-    having: z.array(LogHaving).max(6).optional(),
-    topN: z.number().int().min(1).max(20).optional(),
     order: LogOrder.optional(),
     limit: z.number().int().min(1).max(2000).default(200),
     cursor: z.string().max(512).optional(),
   })
-  .refine((input) => input.topN === undefined || (input.bucket !== undefined && (input.groupBy?.length ?? 0) > 0), {
-    message: 'topN needs a bucket and at least one groupBy field',
-    path: ['topN'],
-  })
-  .refine((input) => (input.having ?? []).every((having) => having.measure < (input.measures?.length ?? 0)), {
-    message: 'having names a measure the query does not have',
-    path: ['having'],
-  })
-  .refine((input) => measureIndexFits(input.order?.by, input.measures?.length ?? 0), {
-    message: 'order names a measure the query does not have',
+  .refine(orderFits, {
+    message: `rows order by ${ROW_ORDER.join(', ')}; groups order by count, bucket or a groupBy key`,
     path: ['order'],
   })
 export type LogsQueryInput = z.input<typeof LogsQueryInput>
 export type LogsQuery = z.output<typeof LogsQueryInput>
 
 export const LogGroup = z.object({
-  keys: z.record(z.string(), z.union([z.string(), z.number(), z.null()])),
+  keys: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
   bucket: z.string().nullable(),
-  values: z.array(z.number().nullable()),
-  other: z.boolean(),
+  count: z.number(),
 })
 export type LogGroup = z.infer<typeof LogGroup>
 
@@ -136,8 +116,8 @@ export const LogsQueryOutput = z.object({
 export type LogsQueryOutput = z.infer<typeof LogsQueryOutput>
 
 export const LogsAttributesInput = z.object({
-  since: z.string().max(64).optional(),
-  until: z.string().max(64).optional(),
+  since: LogTime.optional(),
+  until: LogTime.optional(),
   where: LogWhere.optional(),
   key: LogField.optional(),
   limit: z.number().int().min(1).max(50).default(20),
@@ -147,7 +127,7 @@ export type LogsAttributes = z.output<typeof LogsAttributesInput>
 
 export const LogsAttributesOutput = z.object({
   keys: z.array(z.object({key: z.string(), count: z.number()})),
-  values: z.array(z.object({value: z.union([z.string(), z.number(), z.boolean(), z.null()]), count: z.number()})),
+  values: z.array(z.object({value: z.union([z.string(), z.number(), z.boolean()]), count: z.number()})),
 })
 export type LogsAttributesOutput = z.infer<typeof LogsAttributesOutput>
 

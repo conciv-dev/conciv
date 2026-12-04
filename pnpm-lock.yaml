@@ -4849,9 +4849,6 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
-      '@marcbachmann/cel-js':
-        specifier: 'catalog:'
-        version: 8.0.0
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
