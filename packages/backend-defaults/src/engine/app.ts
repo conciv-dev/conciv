@@ -776,7 +776,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       plugins: [...(opts.plugins ?? []), ...(opts.simulation?.plugins ?? [])],
       httpClient: opts.simulation?.httpClient,
       harness,
-      signal: engineLife.signal,
       bundler: opts.bridge,
       openInEditor: opts.openInEditor,
       sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),

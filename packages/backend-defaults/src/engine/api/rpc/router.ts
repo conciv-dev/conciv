@@ -629,21 +629,15 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     meta: {
       models: os.meta.models.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(async (signal) => {
-            const harness = await chat.harnessFor(input.sessionId)
-            const {models, defaultModel, modelsFailed, login} = await buildHarnessMenuEntry(
-              harness,
-              signal,
-              chat.runtime,
-            )
-            return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
-          })
+          const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
+          const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
+          return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
         }),
       ),
       harnesses: os.meta.harnesses.handler(
         handlerGen(function* ({signal}) {
           const snapshots = yield* Stream.toAsyncIterableEffect(
-            streamHarnessMenu(chat.harnesses, chat.runtime).pipe(
+            streamHarnessMenu(chat.harnesses).pipe(
               Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
             ),
           )
