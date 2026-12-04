@@ -10,12 +10,20 @@ type EnvelopeError = {
   code?: string
   type?: string
   data?: unknown
+  position?: number
+  end?: number
   stack?: string
 }
 
 const BUG_HINT = 'this looks like a bug: please report it at https://github.com/conciv-dev/conciv/issues'
 
-const RpcFieldsSchema = z.object({code: z.string(), type: z.string().optional(), data: z.unknown().optional()})
+const RpcFieldsSchema = z.object({
+  code: z.string(),
+  type: z.string().optional(),
+  data: z.unknown().optional(),
+  position: z.number().optional(),
+  end: z.number().optional(),
+})
 
 const ThrownSchema = z.object({message: z.string(), stack: z.string().optional()})
 

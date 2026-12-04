@@ -1,12 +1,15 @@
+import {stripVTControlCharacters} from 'node:util'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
-import {cli} from '../utils/cli.js'
+import {renderFields, renderQuery} from '../../src/logs-view.js'
+import {cli, cliInTerminal} from '../utils/cli.js'
 
 describe('reading the stored logs from the terminal', () => {
-  it("conciv logs query reads a CEL predicate within a --since window that leaves out an older event, sorts and pages with --sort, --limit and --cursor, counts with --group-by and --bucket, lists a field's top values with fields --key, and a predicate cannot be followed", async ({
+  it("conciv logs query reads a CEL predicate within a --since window that leaves out an older event, sorts and pages with --sort, --limit and --cursor, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed", async ({
     createEngine,
   }) => {
+    const plain = (text: string) => stripVTControlCharacters(text).trimEnd().split('\n')
     const service = 'cli-logs-journey'
     const engine = await createEngine({logLevel: 'info'})
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
@@ -61,6 +64,16 @@ describe('reading the stored logs from the terminal', () => {
       ok: true,
       data: {events: [{message: 'slow page call'}, {message: 'slow server call'}], next: expect.any(String)},
     })
+    const table = plain(renderQuery(firstPage.data, 72))
+    expect(table).toEqual([
+      expect.stringMatching(/^time \(UTC\) +level +service +message$/),
+      expect.stringMatching(
+        new RegExp(`^\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d  info   ${service}  slow page call  durationMs=1200$`),
+      ),
+      expect.stringMatching(new RegExp(`warn   ${service}  slow server call  durationMs=9…$`)),
+      `more: add --cursor ${firstPage.data.next}`,
+    ])
+    expect(table.slice(1, 3).map((line) => line.length)).toEqual([72, 72])
     const second = await cli(
       ['logs', 'query', ours, '--sort', 'durationMs:desc', '--limit', '2', '--cursor', firstPage.data.next],
       {
@@ -89,6 +102,12 @@ describe('reading the stored logs from the terminal', () => {
         ],
       },
     })
+    expect(plain(renderQuery(JSON.parse(counted.stdout).data))).toEqual([
+      'level  bucket                    count',
+      `error  ${day}  2`,
+      `info   ${day}  2`,
+      `warn   ${day}  2`,
+    ])
 
     const levels = await cli(['logs', 'fields', ours, '--key', 'level'], {engine})
     expect(JSON.parse(levels.stdout)).toEqual({
@@ -102,6 +121,38 @@ describe('reading the stored logs from the terminal', () => {
         ],
       },
     })
+    expect(plain(renderFields(JSON.parse(levels.stdout).data))).toEqual([
+      'value  count',
+      'error  3',
+      'info   2',
+      'warn   2',
+    ])
+
+    const unfinished = `${ours} && status >=`
+    const refused = await cli(['logs', 'query', unfinished], {engine})
+    expect(refused.exitCode).toBe(1)
+    const refusal = JSON.parse(refused.stdout)
+    expect(refusal).toEqual({
+      ok: false,
+      error: {
+        kind: 'user',
+        code: 'LOGS_WHERE',
+        message: 'The logs where ends before the expression is complete.',
+        hint: 'check the expression where the position points',
+        position: unfinished.length,
+        end: unfinished.length,
+      },
+    })
+    const misspelt = `${ours} && statsu == 1`
+    const unknown = JSON.parse((await cli(['logs', 'query', misspelt], {engine})).stdout)
+    expect(unknown.error).toMatchObject({position: misspelt.indexOf('statsu'), end: misspelt.indexOf('statsu') + 6})
+    const shown = await cliInTerminal(['logs', 'query', misspelt], engine)
+    expect(shown.exitCode).toBe(1)
+    const said = shown.lines.findIndex((line) => line.endsWith('Unknown field "statsu" in the logs where.'))
+    expect(shown.lines.slice(said + 1, said + 3)).toEqual([
+      `│  ${misspelt}`,
+      `│  ${' '.repeat(misspelt.indexOf('statsu'))}^^^^^^`,
+    ])
 
     const followed = await cli(['logs', 'query', 'data.plugin == "tanstack"', '--follow'], {engine})
 

@@ -147,10 +147,17 @@ function checkResult(program: ParseResult): Checked<ParseResult> {
   return Result.succeed(program)
 }
 
+function readParseSummary(error: unknown, where: string): string {
+  if (readCode(error) !== 'unexpected_token') return readSummary(error)
+  if (readRange(error).start >= where.length) return 'The logs where ends before the expression is complete.'
+  return 'The logs where has a token that does not belong here.'
+}
+
 function parse(environment: Environment, where: string): Checked<ParseResult> {
   return Result.try({
     try: () => environment.parse(where),
-    catch: (error) => refusal(readSummary(error), 'check the expression where the position points', readRange(error)),
+    catch: (error) =>
+      refusal(readParseSummary(error, where), 'check the expression where the position points', readRange(error)),
   })
 }
 

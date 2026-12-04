@@ -2838,6 +2838,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@lydell/node-pty':
+        specifier: 'catalog:'
+        version: 1.1.0
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53

@@ -14,7 +14,8 @@ import {
   ROW_ORDER,
 } from '@conciv/protocol'
 import {cliErrors} from '@conciv/errors'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
+import {envelopeFlag, viewFlag, type CliOutcome} from './envelope.js'
+import {present, renderFields, renderQuery} from './logs-view.js'
 import {runRpc, type CliTarget} from './request.js'
 import {handler} from './router/handler.js'
 
@@ -137,21 +138,28 @@ const queryCommand = handler(
       description(`count events per time bucket: ${either(LogBucket.options)}`),
       schema(LogBucket.optional()),
     ),
-    envelopeFlag,
+    viewFlag,
   ),
   (query, target) =>
-    runRpc(target, (rpc) =>
-      rpc.logs.query({
-        where: query.predicate,
-        since: query.since,
-        until: query.until,
-        text: query.grep,
-        order: query.sort,
-        limit: query.limit,
-        cursor: query.cursor,
-        groupBy: query.groupBy,
-        bucket: query.bucket,
-      }),
+    present(
+      query.json,
+      runRpc(
+        target,
+        (rpc) =>
+          rpc.logs.query({
+            where: query.predicate,
+            since: query.since,
+            until: query.until,
+            text: query.grep,
+            order: query.sort,
+            limit: query.limit,
+            cursor: query.cursor,
+            groupBy: query.groupBy,
+            bucket: query.bucket,
+          }),
+        query.predicate,
+      ),
+      renderQuery,
     ),
 )
 
@@ -168,10 +176,14 @@ const fieldsCommand = handler(
       description(`at most this many, ${limitRange(LogsAttributesInput.shape.limit)}`),
       schema(z.int().optional()),
     ),
-    envelopeFlag,
+    viewFlag,
   ),
-  ({predicate, since, until, key, limit}, target) =>
-    runRpc(target, (rpc) => rpc.logs.attributes({where: predicate, since, until, key, limit})),
+  ({predicate, since, until, key, limit, json}, target) =>
+    present(
+      json,
+      runRpc(target, (rpc) => rpc.logs.attributes({where: predicate, since, until, key, limit}), predicate),
+      renderFields,
+    ),
 )
 
 const cleanupCommand = handler(
@@ -195,7 +207,7 @@ const logsCommand = command(
     schema(LogSource.optional()),
   ),
   toggle(name('follow'), description('print new events as JSON lines as they are stored, until stopped')),
-  envelopeFlag,
+  viewFlag,
   queryCommand,
   levelCommand,
   fieldsCommand,
@@ -210,5 +222,9 @@ export const logsRoute = handler(logsCommand, (model, target) => {
     throw cliErrors.ARGUMENTS_INVALID({
       problems: '--level and --source apply to --follow; read stored logs with conciv logs query \'level == "error"\'',
     })
-  return runRpc(target, (rpc) => rpc.logs.query({}))
+  return present(
+    model.json,
+    runRpc(target, (rpc) => rpc.logs.query({})),
+    renderQuery,
+  )
 })

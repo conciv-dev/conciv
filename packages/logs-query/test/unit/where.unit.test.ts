@@ -61,8 +61,8 @@ describe('the logs where', () => {
     ['cel.bind(x, 1, x == 1)', 'Unknown field "cel" in the logs where.', 0],
     ['has(status)', 'has() invalid argument', 4],
     ['1 + 1', 'the where gives int, not true or false', 0],
-    ['status >=', 'Unexpected token: EOF', 9],
-    ['level == "x" &&', 'Unexpected token: EOF', 15],
+    ['status >=', 'The logs where ends before the expression is complete.', 9],
+    ['level == "x" && == 1', 'The logs where has a token that does not belong here.', 16],
   ])('%s is refused: %s, at %i', (where, detail, position) => {
     const result = compileWhere(makeWhereEnvironment(), where)
     expect(Result.isFailure(result) ? result.failure : undefined).toMatchObject({detail, position})

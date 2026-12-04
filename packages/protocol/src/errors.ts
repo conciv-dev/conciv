@@ -20,7 +20,10 @@ const PluginRpcInternalDataSchema = PluginRpcDataSchema.extend({type: z.enum(['r
 
 const PluginInternalSchema = z.object({plugin: PluginRpcPayloadSchema})
 
-const WherePositionSchema = z.object({position: z.number().int().nonnegative(), end: z.number().int().nonnegative()})
+export const WherePositionSchema = z.object({
+  position: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+})
 
 const LogsWhereDataSchema = ErrorDetailSchema.extend(WherePositionSchema.shape)
 
