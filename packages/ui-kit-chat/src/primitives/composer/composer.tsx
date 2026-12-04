@@ -15,6 +15,8 @@ import {differenceWith, isEqual, uniqBy} from 'es-toolkit'
 import {Dynamic} from 'solid-js/web'
 import type {SendContent} from '@conciv/types/chat-message-types'
 import {TextArea, type TextAreaProps} from '@conciv/ui-kit-system'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import type {WebStorage} from '@conciv/storage-history'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
 import {readComposerDraft} from '../../behaviors/composer-draft-storage.js'
@@ -35,7 +37,7 @@ import {QueueItemProvider, type QueuedMessage} from '../queue-item/queue-item.js
 import {createActionButton, type ActionButtonState} from '../util/create-action-button.js'
 import {useComposerHandlers} from './composer-handlers.js'
 import {useSendFromUser} from '../thread/viewport-context.js'
-import {chatKitErrors} from '@conciv/errors'
+import {causeFrom, chatKitErrors} from '@conciv/errors'
 
 type FormProps = JSX.HTMLAttributes<HTMLFormElement> & {
   attachmentAdapter?: AttachmentAdapter
@@ -327,13 +329,15 @@ function Root(props: FormProps): JSX.Element {
   const markSendFailed = (error: unknown) => {
     setState('attachments', (current) => restoredAttachments(current, error))
   }
-  const completedContent = async (original: ComposerDraft): Promise<string | SendContent | null> => {
+  const completedContent = async (
+    original: ComposerDraft,
+  ): Promise<{content: string | SendContent} | {failure: unknown}> => {
     try {
       const complete = await completeAll(attachmentAdapter(), original.attachments)
-      return buildContent(original.draft.trim(), complete)
+      return {content: buildContent(original.draft.trim(), complete)}
     } catch (error) {
       markSendFailed(error)
-      return null
+      return {failure: error}
     } finally {
       setState('sendingAttachments', false)
     }
@@ -348,22 +352,27 @@ function Root(props: FormProps): JSX.Element {
     const after = chat.error()
     return {failure: after === before ? undefined : after, left: true}
   }
-  const deliverDraft = async (): Promise<void> => {
+  const deliverDraft = async (): Promise<unknown> => {
     const original = snapshotDraft()
     setState('sendingAttachments', true)
-    const content = await completedContent(original)
-    if (content === null) return
+    const prepared = await completedContent(original)
+    if ('failure' in prepared) return prepared.failure
     clearSent(deliversItems() ? original : {...original, items: []})
-    const outcome = await runSend(content, original)
-    if (!outcome.failure) return
+    const outcome = await runSend(prepared.content, original)
+    if (!outcome.failure) return undefined
     if (!outcome.left) putBackUnsentMessage(original)
     handlers.onSendError?.(outcome.failure)
+    return outcome.failure
+  }
+  const send = async (): Promise<void> => {
+    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
+    const failure = await sendFromUser(deliverDraft)
+    if (failure !== undefined) throw chatKitErrors.SEND_FAILED(causeFrom(failure))
   }
   const submit = async (event: SubmitEvent) => {
     event.preventDefault()
     invokeSubmit(local.onSubmit, event)
-    if (!canSubmit(composer.canSend(), staged(), state.sendingAttachments || composer.isStopping())) return
-    await sendFromUser(deliverDraft)
+    await send().catch(() => undefined)
   }
   return (
     <ComposerProvider
@@ -389,6 +398,7 @@ function Root(props: FormProps): JSX.Element {
         setEditing: (value) => setState('editing', value),
         dictating: () => state.dictating,
         setDictating: (value) => setState('dictating', value),
+        submit: send,
       }}
     >
       <Primitive.form onSubmit={(event) => void submit(event)} {...rest} on:focusout={flushDraft} />
@@ -484,30 +494,66 @@ function Input(props: InputProps): JSX.Element {
 function Send(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
-  const [local, rest] = splitProps(props, ['disabled'])
-  return (
-    <button
-      disabled={
-        local.disabled ||
-        context.sendingAttachments() ||
-        composer.isStopping() ||
-        (!composer.canSend() && context.staged() === 0)
-      }
-      {...rest}
-      type="submit"
-    />
-  )
+  const [local, rest] = splitProps(props, ['disabled', 'id', 'type', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return local.id
+      },
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
+      type: 'submit',
+      get disabled() {
+        return (
+          local.disabled ||
+          context.sendingAttachments() ||
+          composer.isStopping() ||
+          (!composer.canSend() && context.staged() === 0)
+        )
+      },
+      action: (event) => runClick({handler: local.onClick, event}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 function Cancel(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const composer = useComposer()
-  const handlers = useComposerHandlers()
-  const cancel = () => (handlers.onCancel ? handlers.onCancel() : composer.cancel())
   return (
     <Show when={composer.isRunning()}>
-      <button type="button" aria-label="Stop" onClick={cancel} {...props} disabled={composer.isStopping()} />
+      <CancelButton {...props} />
     </Show>
   )
+}
+
+function CancelButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
+  const composer = useComposer()
+  const handlers = useComposerHandlers()
+  const cancel = () => (handlers.onCancel ? handlers.onCancel() : composer.cancel())
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return composer.isStopping()
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: cancel}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} aria-label="Stop" {...rest} />
 }
 
 type AddAttachmentProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {multiple?: boolean; accept?: string}
@@ -526,8 +572,27 @@ function attachmentDisabled(value: boolean | undefined, adapter: AttachmentAdapt
 
 function AddAttachment(props: AddAttachmentProps): JSX.Element {
   const context = useComposerContext()
-  const [local, rest] = splitProps(props, ['multiple', 'accept', 'disabled'])
+  const [local, machine, rest] = splitProps(props, ['multiple', 'accept', 'disabled'], ['id', 'type', 'onClick'])
   let input: HTMLInputElement | undefined
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return attachmentDisabled(local.disabled, context.attachmentAdapter())
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => input?.click()}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
   const onPick = async (event: Event & {currentTarget: HTMLInputElement}) => {
     const inputElement = event.currentTarget
     const files = Array.from(inputElement.files ?? [])
@@ -546,13 +611,7 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
         accept={attachmentAccept(local.accept, context.attachmentAdapter())}
         onChange={(event) => void onPick(event)}
       />
-      <button
-        type="button"
-        aria-label="Add attachment"
-        disabled={attachmentDisabled(local.disabled, context.attachmentAdapter())}
-        onClick={() => input?.click()}
-        {...rest}
-      />
+      <button {...api().getRootProps()} aria-label="Add attachment" {...rest} />
     </>
   )
 }
@@ -623,9 +682,34 @@ function QuoteDismiss(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.E
   const context = useComposerContext()
   return (
     <Show when={context.quote()}>
-      <button type="button" aria-label="Dismiss quote" onClick={() => context.setQuote(null)} {...props} />
+      <QuoteDismissButton {...props} />
     </Show>
   )
+}
+
+function QuoteDismissButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
+  const context = useComposerContext()
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => context.setQuote(null)}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} aria-label="Dismiss quote" {...rest} />
 }
 
 const Dictate = createActionButton('Dictate', () => {

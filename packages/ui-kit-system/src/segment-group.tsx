@@ -1,5 +1,12 @@
-import {splitProps, type ComponentProps} from 'solid-js'
-import {SegmentGroup as Ark} from '@ark-ui/solid/segment-group'
+import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {
+  SegmentGroup as Ark,
+  segmentGroupAnatomy,
+  type SegmentGroupRootProps,
+  type SegmentGroupValueChangeDetails,
+} from '@ark-ui/solid/segment-group'
+import * as radioGroup from '@zag-js/radio-group'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
@@ -11,9 +18,22 @@ const ITEM =
 const ITEM_TEXT = 'inline-flex items-center gap-1.5'
 const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
 
-function Root(props: ComponentProps<typeof Ark.Root>) {
-  const [local, rest] = splitProps(props, ['class', 'orientation'])
-  return <Ark.Root orientation={local.orientation ?? 'horizontal'} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+const segmentGroup = {...radioGroup, anatomy: segmentGroupAnatomy}
+
+type RootProps = Omit<SegmentGroupRootProps, 'onValueChange'> & {
+  onValueChange?: (details: SegmentGroupValueChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly getRootNode?: never}) {
+  const [local, machine, rest] = splitProps(props, ['class'], radioGroup.props)
+  const machineProps = mergeProps(machine, {
+    get orientation(): NonNullable<radioGroup.Props['orientation']> {
+      return machine.orientation ?? 'horizontal'
+    },
+  })
+  const service = useMachine({machine: segmentGroup, props: machineProps, agent: {actions: ['setValue'], closed: true}})
+  const api = createMemo(() => radioGroup.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 
 function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
@@ -36,11 +56,12 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
 }
 
-export const SegmentGroup = Object.assign({}, Ark, {
+export const SegmentGroup = {
+  ...Ark,
   Root,
   Indicator,
   Item,
   ItemText,
   Label,
   ItemHiddenInput: nativeFocusPart(Ark.ItemHiddenInput, 'input'),
-})
+}

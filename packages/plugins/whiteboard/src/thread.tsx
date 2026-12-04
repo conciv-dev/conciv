@@ -165,7 +165,7 @@ function ThreadReply(props: {onReady: (field: HTMLElement) => void}): JSX.Elemen
   return (
     <div class="pt-2 border-t border-chat-line-soft flex gap-2 items-end">
       <ui.Avatar name="You" />
-      <div class="flex-1 min-w-0">
+      <div class="flex-1 min-w-0" data-agent-confirm="Posts this reply as you">
         <ui.MentionField
           ariaLabel="Reply"
           placeholder="Reply, @mention someone…"

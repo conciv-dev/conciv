@@ -1,5 +1,7 @@
-import {splitProps, type ComponentProps} from 'solid-js'
-import {Tabs as Ark} from '@ark-ui/solid/tabs'
+import {createMemo, splitProps, type ComponentProps} from 'solid-js'
+import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
+import * as tabs from '@zag-js/tabs'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
@@ -8,6 +10,21 @@ const TRIGGER =
 const CONTENT = 'pt-3 focus-visible:outline-none'
 const INDICATOR =
   'absolute bottom-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:240ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
+
+type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
+  onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void
+}
+
+function Root(props: RootProps & {readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, tabs.props)
+  const service = useMachine({
+    machine: tabs,
+    props: machine,
+    agent: {actions: ['setValue'], closed: true, reveals: true},
+  })
+  const api = createMemo(() => tabs.connect(service, service.normalize))
+  return <Ark.RootProvider value={api} {...rest} />
+}
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
 
@@ -31,6 +48,6 @@ function Indicator(props: ComponentProps<typeof Ark.Indicator>) {
   return <Ark.Indicator {...rest} class={`${INDICATOR}  ${local.class ?? ''}`} />
 }
 
-export const Tabs = Object.assign({}, Ark, {List, Trigger, Content, Indicator})
+export const Tabs = {...Ark, Root, List, Trigger, Content, Indicator}
 
-export const TabsPrimitive = Object.assign({}, Ark, {Trigger: NativeTrigger})
+export const TabsPrimitive = {...Ark, Root, Trigger: NativeTrigger}

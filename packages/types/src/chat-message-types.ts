@@ -49,6 +49,8 @@ export const OutsideCallMetadataSchema = z.object({
   conciv: z.object({origin: z.literal('hub'), client: z.string().nullable(), run: z.string().optional()}),
 })
 
+export const UiAgentOriginMetadataSchema = z.object({conciv: z.object({origin: z.literal('ui-agent')})})
+
 const OUTSIDE_CALL_MESSAGE_PREFIX = 'call-'
 
 export function outsideCallMessageId(callId: string): string {

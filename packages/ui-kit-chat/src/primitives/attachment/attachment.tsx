@@ -1,4 +1,6 @@
-import {createContext, useContext, type JSX} from 'solid-js'
+import {createMemo, createContext, splitProps, useContext, type JSX} from 'solid-js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
 import {useComposerContext} from '../composer/composer-context.js'
 import type {Attachment as AttachmentState} from './attachment-adapter.js'
@@ -41,14 +43,28 @@ function Thumb(props: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
 function Remove(props: JSX.ButtonHTMLAttributes<HTMLButtonElement>): JSX.Element {
   const attachment = useAttachment()
   const composer = useComposerContext()
-  return (
-    <button
-      type="button"
-      aria-label={`Remove ${attachment.name}`}
-      onClick={() => void composer.removeAttachment(attachment.id)}
-      {...props}
-    />
-  )
+  const [machine, rest] = splitProps(props, ['id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) =>
+        runClick({handler: machine.onClick, event, fallback: () => void composer.removeAttachment(attachment.id)}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} aria-label={`Remove ${attachment.name}`} {...rest} />
 }
 
 export const Attachment = Object.assign(Root, {Root, Name, Thumb, Remove})

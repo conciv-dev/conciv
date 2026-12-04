@@ -1,5 +1,17 @@
-import {createContext, createSignal, onCleanup, Show, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {
+  createMemo,
+  createContext,
+  createSignal,
+  onCleanup,
+  Show,
+  splitProps,
+  useContext,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {runClick} from '../util/run-click.js'
 import {Primitive, type Slottable} from '../util/primitive.js'
 import {useChatContext, useThread} from '../../store/chat-context.js'
 import {useMessage} from '../message/message-context.js'
@@ -179,16 +191,53 @@ function Copy(props: CopyProps): JSX.Element {
   })
   return (
     <CopyStatusContext.Provider value={clipboard.status}>
-      <Primitive.button
-        type="button"
-        aria-label="Copy"
-        data-copied={clipboard.copied() ? '' : undefined}
-        data-copy-failed={clipboard.failed() ? '' : undefined}
-        onClick={clipboard.copy}
-        {...rest}
-      />
+      <Show
+        when={rest.as === undefined && rest.render === undefined}
+        fallback={
+          <Primitive.button
+            type="button"
+            aria-label="Copy"
+            data-copied={clipboard.copied() ? '' : undefined}
+            data-copy-failed={clipboard.failed() ? '' : undefined}
+            onClick={clipboard.copy}
+            {...rest}
+          />
+        }
+      >
+        <CopyButtonElement
+          aria-label="Copy"
+          data-copied={clipboard.copied() ? '' : undefined}
+          data-copy-failed={clipboard.failed() ? '' : undefined}
+          copy={clipboard.copy}
+          {...rest}
+        />
+      </Show>
     </CopyStatusContext.Provider>
   )
+}
+
+function CopyButtonElement(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {copy: () => void}): JSX.Element {
+  const [local, machine, rest] = splitProps(props, ['copy'], ['id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: button,
+    props: {
+      get id() {
+        return machine.id
+      },
+      get ids() {
+        return machine.id === undefined ? undefined : {root: machine.id}
+      },
+      get type() {
+        return machine.type ?? 'button'
+      },
+      get disabled() {
+        return machine.disabled
+      },
+      action: (event) => runClick({handler: machine.onClick, event, fallback: () => local.copy()}),
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return <button {...api().getRootProps()} {...rest} />
 }
 
 export const ActionBar = Object.assign(Root, {

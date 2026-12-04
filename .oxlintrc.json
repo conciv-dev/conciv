@@ -147,6 +147,11 @@
           {
             "name": "@orpc/tanstack-query",
             "message": "Import TanStack Query from @conciv/client, never @orpc/tanstack-query directly. @conciv/client bundles the one solid-query + query-core copy the widget and every plugin share, and that copy carries our TanStack/query#11230 patch; a direct import resolves a second, unpatched copy with its own QueryClient context and onlineManager."
+          },
+          {
+            "name": "@tanstack/solid-router",
+            "importNames": ["Link"],
+            "message": "Import the shell's Link from frontend-defaults src/lib/link.tsx (createLink over the kit Anchor), never @tanstack/solid-router's Link: the kit Anchor registers the link with the widget agent so it can press it."
           }
         ],
         "patterns": [
@@ -183,7 +188,6 @@
     },
     {
       "files": [
-        "packages/plugins/page/src/rpc.ts",
         "packages/plugins/page/src/machine.ts",
         "packages/plugins/page/src/connection.ts",
         "packages/plugins/tanstack/src/rpc.ts"
@@ -197,7 +201,9 @@
         "packages/backend-plugin-api/src/**",
         "packages/client/src/plugin/**",
         "packages/frontend-plugin-api/src/**",
-        "packages/protocol/src/schema/**"
+        "packages/protocol/src/schema/**",
+        "packages/protocol/src/widget.ts",
+        "packages/app/src/mount.ts"
       ],
       "rules": {
         "conciv/no-comments": ["error", {"keepDocComments": true}],
@@ -214,6 +220,12 @@
       "files": ["packages/ui-kit-system/**"],
       "rules": {
         "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": ["packages/ui-kit-system/src/agent/**"],
+      "rules": {
+        "conciv/no-of-suffix": "off"
       }
     },
     {

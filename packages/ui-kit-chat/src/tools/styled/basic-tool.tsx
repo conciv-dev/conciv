@@ -132,7 +132,11 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
                     )}
                   </Show>
                   <For each={title().args}>
-                    {(arg) => <span class={`${ARG}  ${title().argsClass ?? ''}`}>{arg}</span>}
+                    {(arg) => (
+                      <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
+                        {arg}
+                      </span>
+                    )}
                   </For>
                 </Show>
                 <Show when={!pending() && title().action}>

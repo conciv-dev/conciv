@@ -49,7 +49,7 @@ Shared contracts:
 
 Plugins (`plugins/*`, one plugin per package, each with its engine part and its browser part):
 
-- plugins/page: [plugins/page/README.md](./plugins/page/README.md) - `@conciv/plugin-page`, the built-in page plugin: the connection to the page, its tools, cards and DOM helpers.
+- plugins/page: [plugins/page/README.md](./plugins/page/README.md) - `@internal/plugin-page`, the built-in page plugin (private, built into `@conciv/app` and `@conciv/backend`; its rpc contract is `@conciv/protocol/page`): the connection to the page, its tools, cards and DOM helpers.
 - plugins/terminal: [plugins/terminal/README.md](./plugins/terminal/README.md) - `@internal/plugin-terminal`, the built-in terminal tab over the engine's persistent pty.
 - plugins/ios: [plugins/ios/README.md](./plugins/ios/README.md) - `@conciv/plugin-ios`, builds, runs and reads a native iOS app on the simulator.
 - plugins/recorder: [plugins/recorder/README.md](./plugins/recorder/README.md) - `@conciv/plugin-recorder`, the page's rrweb recording and a distilled action log for the agent.

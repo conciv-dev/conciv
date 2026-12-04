@@ -20,32 +20,28 @@ import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {SessionId} from '@conciv/types/chat-types'
+import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
 import {
-  PAGE_QUEUE_REFUSED,
-  PAGE_QUEUE_STOPPED,
-  PAGE_QUEUE_SYNC_MS,
   PageRaisedErrorSchema,
   type PageQueueHandle,
   type PageQueueResult,
-} from './page-types.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
-import {PageQueue} from './queue.js'
-import type {GrabStore} from './grabs.js'
-import {
   Definition,
-  PageChangeEntrySchema,
   type Action,
   type Command,
   type Outcome,
-  type PageChangeEntry,
   type Result,
   type Work,
-  queueNotice,
-} from './rpc.js'
+  PageCaptureBundleSchema,
+  type PageCaptureBundle,
+  type SessionCaptures,
+} from '@conciv/protocol/page'
+import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
+import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions, selectTarget} from './machine.js'
+import {PageQueue} from './queue.js'
+import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
 import {SESSION_NOT_FOUND_CODE, pageErrors} from './errors/errors.js'
 import {EvlogError} from 'evlog'
-import {PageCaptureBundleSchema, type PageCaptureBundle, type SessionCaptures} from './element-capture-types.js'
 import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
 
 const TAB_RETURN_MS = 5000
@@ -87,6 +83,7 @@ export type Call = {
   readonly action: Work
   readonly reading: boolean
   readonly agentId: string
+  readonly toolCallId?: string
   readonly timeoutMs?: number
 }
 
@@ -101,7 +98,7 @@ export function toolFailure(error: PageError): Tool.Error {
   return goneAfterDispatch(error) ? disconnectedAfterDispatch() : disconnectedBeforeDispatch()
 }
 
-export function readPageCode(error: Tool.Error): string {
+function readPageCode(error: Tool.Error): string {
   return PAGE_CODE.exec(error.message)?.[1] ?? Coded.safeParse(error.metadata).data?.code ?? 'failed'
 }
 
@@ -341,6 +338,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
         action: call.action,
         agentId: call.agentId,
         timeoutMs: call.timeoutMs ?? callTimeout(call.action, pageReplyTimeoutMs),
+        ...(call.toolCallId === undefined ? {} : {toolCallId: call.toolCallId}),
       }
       const deadline = Date.now() + command.timeoutMs
       const sent = deliver(target, command)
@@ -353,6 +351,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
     play: {
       readonly action: Action
       readonly agentId: string
+      readonly toolCallId: string
       readonly queueId: string
       readonly actions: readonly Action[]
     },
@@ -368,10 +367,13 @@ export const make = Effect.fn('PageConnection.make')(function* (
     const playing = Effect.gen(function* () {
       const target = yield* selected(sessionId, tabId)
       const send = (action: Action, index: number, timeoutMs: number) =>
-        deliver(target, {action, agentId: play.agentId, timeoutMs, queued: {id: play.queueId, index, of}}).pipe(
-          Effect.exit,
-          Effect.map(settlement),
-        )
+        deliver(target, {
+          action,
+          agentId: play.agentId,
+          toolCallId: play.toolCallId,
+          timeoutMs,
+          queued: {id: play.queueId, index, of},
+        }).pipe(Effect.exit, Effect.map(settlement))
       const acceptance = yield* send(play.action, -1, pageReplyTimeoutMs)
       yield* Effect.forEach(
         played,
@@ -595,7 +597,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
 const Change = PageChangeEntrySchema.omit({seq: true})
 const Stored = z.json()
 
-export function fromStorage(storage: Context['storage']) {
+function fromStorage(storage: Context['storage']) {
   const every = (prefix: string, after?: string): Effect.Effect<StorageEntry[]> =>
     storage
       .scan({prefix, ...(after === undefined ? {} : {after})})

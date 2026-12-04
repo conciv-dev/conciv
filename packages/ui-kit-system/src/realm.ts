@@ -10,6 +10,10 @@ export function isDocument(node: Node | null | undefined): node is Document {
   return node !== undefined && node !== null && node.nodeType === DOCUMENT_NODE
 }
 
+export function isElement(node: Node | null | undefined): node is Element {
+  return node !== undefined && node !== null && node.nodeType === ELEMENT_NODE
+}
+
 export function isHTMLElement(node: Node | null | undefined): node is HTMLElement {
   return node !== undefined && node !== null && node.nodeType === ELEMENT_NODE && 'style' in node
 }

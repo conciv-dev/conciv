@@ -1,0 +1,102 @@
+import {describe, expect} from 'vitest'
+import {z} from 'zod'
+import {page, userEvent as realInput} from 'vitest/browser'
+import {render, screen} from '@solidjs/testing-library'
+import userEvent from '@testing-library/user-event'
+import {test} from '@conciv/backend-test-utils'
+import type {EngineClient} from '@conciv/client'
+import {widgetClient} from '../utils/page-attachment.js'
+import {openPage} from '../utils/widget-page.js'
+
+describe('the page plugin in the widget', () => {
+  async function widgetEvents(rpc: EngineClient, text: string) {
+    const {events} = await rpc.logs.query({source: 'client', text, limit: 50})
+    return events.map(({level, message, status, durationMs, data}) => ({
+      level,
+      message,
+      status,
+      durationMs,
+      ...z.record(z.string(), z.unknown()).parse(JSON.parse(data ?? '{}')),
+    }))
+  }
+
+  describe('the agent works on a page that is open', () => {
+    test('the agent reads what the page logged and waits for a toast the user brings up, and the page requests and vitals reach the log store', async ({
+      createEngine,
+    }) => {
+      const user = userEvent.setup()
+      const engine = await openPage(createEngine, {config: {permission: {page_eval: 'allow'}}})
+      const rpc = widgetClient(engine)
+      await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
+      await expect.poll(() => widgetEvents(rpc, 'the widget log level is in force')).not.toHaveLength(0)
+      render(() => (
+        <main>
+          <button
+            type="button"
+            onClick={(event) => {
+              console.info('Fern added to cart')
+              event.currentTarget.nextElementSibling?.removeAttribute('hidden')
+            }}
+          >
+            Add the fern
+          </button>
+          <p id="toast" hidden>
+            Added to your cart
+          </p>
+        </main>
+      ))
+
+      const waited = engine.session.tool('page_wait').call({selector: '#toast', state: 'visible'})
+      await user.click(screen.getByRole('button', {name: 'Add the fern'}))
+
+      expect(screen.getByText('Added to your cart')).toBeVisible()
+      expect(await waited).toEqual({ok: true, state: 'visible'})
+      expect(await engine.session.tool('page_console').call({})).toMatchObject({
+        entries: expect.arrayContaining([expect.objectContaining({level: 'info', text: 'Fern added to cart'})]),
+      })
+
+      expect(
+        await engine.session.tool('page_eval').call({
+          code: [
+            'const seen = new Promise((resolve) => new PerformanceObserver((list, observer) => {',
+            '  observer.disconnect()',
+            '  resolve()',
+            "}).observe({type: 'resource'}))",
+            "const response = await fetch('/fern-stock.json', {headers: {accept: 'application/json'}})",
+            'await response.text()',
+            'await seen',
+            'return response.status',
+          ].join('\n'),
+        }),
+      ).toEqual({result: 404})
+      await expect
+        .poll(() => widgetEvents(rpc, 'fern-stock.json'))
+        .toContainEqual(
+          expect.objectContaining({
+            level: 'warn',
+            kind: 'request',
+            initiatorType: 'fetch',
+            url: expect.stringMatching(/\/fern-stock\.json$/),
+            status: 404,
+            durationMs: expect.any(Number),
+            toolCallId: expect.any(String),
+          }),
+        )
+
+      await realInput.click(page.getByText('Added to your cart'))
+      await expect
+        .poll(() => widgetEvents(rpc, '"kind":"vital"'))
+        .toContainEqual(
+          expect.objectContaining({
+            kind: 'vital',
+            name: expect.stringMatching(/^(LCP|FCP)$/),
+            value: expect.any(Number),
+            rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),
+          }),
+        )
+      expect(await widgetEvents(rpc, '"kind":"vital"')).toContainEqual(
+        expect.not.objectContaining({toolCallId: expect.anything()}),
+      )
+    })
+  })
+})

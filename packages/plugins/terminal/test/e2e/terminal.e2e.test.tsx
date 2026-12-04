@@ -7,7 +7,7 @@ import {test} from '@conciv/backend-test-utils'
 import {useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import type {ChatModels} from '@conciv/types/chat-types'
-import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import terminal from '../../src/client.js'
 
 describe('view tabs', () => {
@@ -151,20 +151,20 @@ describe('the terminal', () => {
     await user.click(await screen.findByRole('option', {name: /^Sonnet 5\.5/}))
     expect((await screen.findAllByText(/^model sonnet \d+x\d+$/)).at(-1)).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Alpha, session options'}))
+    await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(await screen.findByRole('option', {name: /Beta/}))
-    expect(await screen.findByRole('button', {name: 'Beta, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Beta'})).toBeVisible()
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
     expect((await screen.findAllByText(/^model sonnet \d+x\d+$/)).at(-1)).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Select model'}))
     await user.click(await screen.findByRole('option', {name: /^Opus 5\.5/}))
     expect((await screen.findAllByText(/^model opus \d+x\d+$/)).at(-1)).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Beta, session options'}))
+    await user.click(screen.getByRole('button', {name: 'Session options', description: 'Beta'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     await user.click(await screen.findByRole('option', {name: /Alpha/}))
-    expect(await screen.findByRole('button', {name: 'Alpha, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'})).toBeVisible()
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
     const input = await screen.findByRole('textbox', {name: 'Terminal input'})
     expect((await screen.findAllByText(/^model sonnet \d+x\d+$/)).at(-1)).toBeVisible()
@@ -201,7 +201,7 @@ describe('the terminal', () => {
     createEngine,
   }) => {
     const user = userEvent.setup()
-    const engine = await createEngine({}, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
     const served = await engine.event('rpc.experimental.page.permissions.synced', {
       data: {sessionId: engine.session.id, allow: true},
     })

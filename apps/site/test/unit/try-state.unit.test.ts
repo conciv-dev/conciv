@@ -3,12 +3,10 @@ import {readPanelToggle, shouldAutoOpen, tryButtonLabel} from '../../src/lib/try
 
 describe('the try panel state', () => {
   test.each([
-    {connected: true, pending: false, label: 'Open agent panel'},
-    {connected: true, pending: true, label: 'Open agent panel'},
-    {connected: false, pending: true, label: 'Opening…'},
-    {connected: false, pending: false, label: 'Try it live'},
-  ])('connected $connected and pending $pending labels the try button $label', ({connected, pending, label}) => {
-    expect(tryButtonLabel({connected, pending})).toBe(label)
+    {connected: true, label: 'Open agent panel'},
+    {connected: false, label: 'Try it live'},
+  ])('connected $connected labels the try button $label', ({connected, label}) => {
+    expect(tryButtonLabel({connected})).toBe(label)
   })
 
   test.each([

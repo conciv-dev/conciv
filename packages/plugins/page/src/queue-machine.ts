@@ -2,7 +2,7 @@ import type {Deferred} from 'effect'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import {RESULT_CAP_CHARS} from '@conciv/protocol'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {PageQueueOutcome, PageQueueProgress, PageQueueResult} from './page-types.js'
+import {type PageQueueOutcome, type PageQueueProgress, type PageQueueResult} from '@conciv/protocol/page'
 
 export type Landed = 'played' | 'stopped' | 'lost'
 
@@ -31,7 +31,7 @@ export type QueueEffect = {readonly type: 'resolve'; readonly entry: QueueEntry;
 
 export type QueueTransition = {readonly state: QueueState; readonly effects: readonly QueueEffect[]}
 
-export const KEPT_QUEUES = 200
+const KEPT_QUEUES = 200
 
 const QUEUE_RESULT_CHARS = RESULT_CAP_CHARS - 5000
 

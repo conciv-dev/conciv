@@ -4,7 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import {pageTestPlugin} from '@conciv/plugin-page/test-utils'
+import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {boardCall, insertComment, nextWrite, seedComments, showBoard, WHITEBOARD} from '../utils/board-comment.js'
 
 describe('the agent draws on the open canvas', () => {
@@ -315,10 +315,10 @@ describe('each session has its own board', () => {
     expect(within(alphaInbox).queryByText('Beta header note')).not.toBeInTheDocument()
     await user.click(within(alphaInbox).getByRole('button', {name: 'Close inbox'}))
 
-    await user.click(await screen.findByRole('button', {name: 'Alpha, session options'}))
+    await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(await screen.findByRole('option', {name: /Beta/}))
-    expect(await screen.findByRole('button', {name: 'Beta, session options'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Beta'})).toBeVisible()
     await user.click(await screen.findByRole('button', {name: /^Comments\s*2/}))
     const betaInbox = await screen.findByRole('complementary', {name: 'Comments inbox'})
     expect(await within(betaInbox).findByText('Beta header note')).toBeVisible()
@@ -377,7 +377,7 @@ describe('the user comments on an element of the page', () => {
   }) => {
     const user = userEvent.setup()
     await page.viewport(1280, 800)
-    const engine = await createEngine(WHITEBOARD, {plugins: ['@conciv/plugin-page']})
+    const engine = await createEngine(WHITEBOARD, {plugins: ['@internal/plugin-page']})
     const room = engine.session.id
     await renderTestApp({
       engine,

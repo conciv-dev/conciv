@@ -25,10 +25,10 @@ import {
   clip,
   GENERIC_TOOL_ICON,
 } from '@conciv/ui-kit-chat/tools'
-import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './rpc.js'
+import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
+import {type ToolCaptureView} from './element-capture-types.js'
 import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerund, toolInput} from './shared.js'
 import {CaptureContext, SessionCaptures} from './captures.js'
-import type {ToolCaptureView} from './element-capture-types.js'
 
 const SESSION_LABEL = {
   edit: {running: 'Editing the page', done: 'Edited the page'},
@@ -350,7 +350,7 @@ function firstMeaningfulLine(text: string): string | undefined {
   return undefined
 }
 
-export function pageSessionScripted(steps: ReadonlyArray<PageSessionStep>): boolean {
+function pageSessionScripted(steps: ReadonlyArray<PageSessionStep>): boolean {
   return steps.length > 0 && steps.every((step) => SCRIPT_VERBS.includes(step.verb))
 }
 
@@ -409,7 +409,7 @@ function stepState(result: ToolResultPart | undefined, streaming: boolean): Page
   return streaming ? 'streaming' : 'aborted'
 }
 
-export function pageSessionSteps(
+function pageSessionSteps(
   parts: ReadonlyArray<ToolCallPart>,
   resultFor: (toolCallId: string) => ToolResultPart | undefined,
   captureFor: (toolCallId: string) => ToolCaptureView | undefined,

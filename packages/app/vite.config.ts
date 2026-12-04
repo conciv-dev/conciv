@@ -35,7 +35,7 @@ export default defineConfig({
             /^solid-js(\/|$)(?!.*\?inline)/,
             /^effect(\/|$)(?!.*\?inline)/,
             /^@ark-ui\/(?!.*\?inline)/,
-            /^@conciv\/(?!plugin-page\/builtins)(?!.*\?inline)/,
+            /^@conciv\/(?!.*\?inline)/,
           ],
         },
       },

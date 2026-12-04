@@ -1,5 +1,8 @@
-import {splitProps, type JSX} from 'solid-js'
+import {createMemo, splitProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
+import {useMachine} from './agent/use-machine.js'
+import {callHandler} from './call-handler.js'
+import * as zagButton from './machines/button/button.js'
 
 export type ButtonVariant =
   | 'solid'
@@ -49,10 +52,29 @@ const button = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'type'])
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick'])
+  const service = useMachine({
+    machine: zagButton,
+    props: {
+      get id() {
+        return local.id
+      },
+      get ids() {
+        return local.id === undefined ? undefined : {root: local.id}
+      },
+      get type() {
+        return local.type ?? 'button'
+      },
+      get disabled() {
+        return local.disabled
+      },
+      action: (event) => callHandler({handler: local.onClick, event}),
+    },
+  })
+  const api = createMemo(() => zagButton.connect(service, service.normalize))
   return (
     <button
-      type={local.type ?? 'button'}
+      {...api().getRootProps()}
       class={button({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
     />

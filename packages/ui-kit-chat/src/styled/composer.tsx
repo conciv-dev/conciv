@@ -1,8 +1,9 @@
 import {log} from 'evlog'
-import {Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
+import {createMemo, Show, type Component, type JSX, children, type ParentProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import Paperclip from 'lucide-solid/icons/paperclip'
 import {Tooltip, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {Composer as ComposerPrimitive} from '../primitives/composer/composer.js'
 import {useComposerContext} from '../primitives/composer/composer-context.js'
 import {useComposerHandlers} from '../primitives/composer/composer-handlers.js'
@@ -70,6 +71,53 @@ export function ComposerAttachment(props: {
   )
 }
 
+function TrailingSend(props: {disabled: boolean}): JSX.Element {
+  const service = useMachine({
+    machine: button,
+    props: {
+      type: 'submit',
+      get disabled() {
+        return props.disabled
+      },
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return (
+    <button
+      {...api().getRootProps()}
+      class={`${TRAILING_BTN}  ${props.disabled ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
+      aria-label={SEND_LABEL}
+    >
+      Send
+      <span class={TRAILING_HINT} aria-hidden="true">
+        ⏎
+      </span>
+    </button>
+  )
+}
+
+function TrailingStop(props: {onStop: () => void}): JSX.Element {
+  const service = useMachine({
+    machine: button,
+    props: {
+      type: 'button',
+      action: (event) => {
+        event.preventDefault()
+        props.onStop()
+      },
+    },
+  })
+  const api = createMemo(() => button.connect(service, service.normalize))
+  return (
+    <button {...api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
+      Stop
+      <span class={TRAILING_HINT} aria-hidden="true">
+        ^C
+      </span>
+    </button>
+  )
+}
+
 function TrailingControls(): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
@@ -77,36 +125,8 @@ function TrailingControls(): JSX.Element {
   const cancel = () => (handlers.onCancel ? handlers.onCancel() : composer.cancel())
   const sendDisabled = () => context.sendingAttachments() || (!composer.canSend() && context.staged() === 0)
   return (
-    <Show
-      when={composer.isRunning()}
-      fallback={
-        <button
-          type="submit"
-          class={`${TRAILING_BTN}  ${sendDisabled() ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
-          disabled={sendDisabled()}
-          aria-label={SEND_LABEL}
-        >
-          Send
-          <span class={TRAILING_HINT} aria-hidden="true">
-            ⏎
-          </span>
-        </button>
-      }
-    >
-      <button
-        type="button"
-        class={`${TRAILING_BTN}  ${TRAILING_STOP}`}
-        aria-label={STOP_LABEL}
-        onClick={(event) => {
-          event.preventDefault()
-          cancel()
-        }}
-      >
-        Stop
-        <span class={TRAILING_HINT} aria-hidden="true">
-          ^C
-        </span>
-      </button>
+    <Show when={composer.isRunning()} fallback={<TrailingSend disabled={sendDisabled()} />}>
+      <TrailingStop onStop={cancel} />
     </Show>
   )
 }

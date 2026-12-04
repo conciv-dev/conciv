@@ -1,6 +1,6 @@
 import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
 import {Dynamic} from 'solid-js/web'
-import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './rpc.js'
+import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {Show, type JSX, For, Match, Switch} from 'solid-js'
 import {
   DANGER_TEXT_CLASS,
@@ -489,7 +489,7 @@ export function PageValueChip(props: {value: string}): JSX.Element {
   return <Chip kind="pill" tone="accent" value={props.value} />
 }
 
-export function formatHtml(src: string): string {
+function formatHtml(src: string): string {
   try {
     return html(src, {indent_size: 2, wrap_line_length: 0, preserve_newlines: false})
   } catch {

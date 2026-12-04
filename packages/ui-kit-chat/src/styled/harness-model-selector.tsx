@@ -540,7 +540,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
                   collection={collection()}
                   value={selected()}
                   defaultHighlightedValue={selected()[0] ?? null}
-                  onSelect={(details) => select(collection().find(details.value))}
+                  onValueChange={(details) => select(details.items[0] ?? null)}
                   loopFocus
                 >
                   <Listbox.Label class="sr-only">{MENU_LABEL}</Listbox.Label>

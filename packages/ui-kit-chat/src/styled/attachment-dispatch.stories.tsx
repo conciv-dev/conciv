@@ -70,6 +70,7 @@ function Frame(): JSX.Element {
         setEditing: () => {},
         dictating: () => false,
         setDictating: () => {},
+        submit: () => Promise.resolve(),
       }}
     >
       <div class="p-3 flex gap-2 [background:var(--chat-bg)]">

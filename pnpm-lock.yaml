@@ -298,8 +298,8 @@ catalogs:
       specifier: 1.168.48
       version: 1.168.48
     '@tanstack/solid-db':
-      specifier: ^0.2.28
-      version: 0.2.28
+      specifier: 1.0.0-rc.1.7
+      version: 1.0.0-rc.1.7
     '@tanstack/solid-hotkeys':
       specifier: ^0.17.0
       version: 0.17.0
@@ -399,6 +399,12 @@ catalogs:
     '@vitest/coverage-v8':
       specifier: ^5.1.0
       version: 5.1.0
+    '@zag-js/anatomy':
+      specifier: 1.47.0
+      version: 1.47.0
+    '@zag-js/core':
+      specifier: 1.47.0
+      version: 1.47.0
     '@zag-js/highlight-word':
       specifier: ^1.47.0
       version: 1.47.0
@@ -663,6 +669,9 @@ catalogs:
     vitest:
       specifier: ^5.1.0
       version: 5.1.0
+    web-vitals:
+      specifier: ^6.2.3
+      version: 6.2.3
     webpack:
       specifier: 5.112.2
       version: 5.112.2
@@ -1060,9 +1069,6 @@ importers:
       '@conciv/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../../packages/plugins/page
       '@conciv/plugin-test-runner':
         specifier: workspace:*
         version: link:../../packages/plugins/test-runner
@@ -1081,6 +1087,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../packages/frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../../packages/plugins/page
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../../packages/plugins/terminal
@@ -2103,9 +2112,6 @@ importers:
       '@conciv/plugin-ios':
         specifier: workspace:^
         version: link:../plugins/ios
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../plugins/page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../protocol
@@ -2158,9 +2164,15 @@ importers:
       '@internal/frontend-defaults':
         specifier: workspace:*
         version: link:../frontend-defaults
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../plugins/page
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../plugins/terminal
+      '@internal/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -2209,13 +2221,37 @@ importers:
       '@conciv/backend-defaults':
         specifier: workspace:^
         version: link:../backend-defaults
-      '@conciv/plugin-page':
+      '@conciv/backend-plugin-api':
         specifier: workspace:^
-        version: link:../plugins/page
+        version: link:../backend-plugin-api
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../protocol
       '@conciv/simulation':
         specifier: workspace:^
         version: link:../simulation
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../types
+      '@jridgewell/trace-mapping':
+        specifier: 'catalog:'
+        version: 0.3.31
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
+      es-toolkit:
+        specifier: 'catalog:'
+        version: 1.53.0
+      evlog:
+        specifier: 'catalog:'
+        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../plugins/page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -3382,6 +3418,9 @@ importers:
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.17)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.5
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -3702,9 +3741,6 @@ importers:
       '@blazediff/core':
         specifier: 'catalog:'
         version: 1.10.0
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -3841,15 +3877,15 @@ importers:
 
   packages/plugins/ios:
     dependencies:
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/grab':
         specifier: workspace:^
         version: link:../../grab
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
-      '@conciv/types':
-        specifier: workspace:^
-        version: link:../../types
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -3992,6 +4028,9 @@ importers:
       rrweb-snapshot:
         specifier: 'catalog:'
         version: 2.2.0
+      web-vitals:
+        specifier: 'catalog:'
+        version: 6.2.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4129,15 +4168,15 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@internal/frontend-app-api':
         specifier: workspace:*
         version: link:../../frontend-app-api
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -4198,9 +4237,6 @@ importers:
       '@conciv/errors':
         specifier: workspace:*
         version: link:../../errors
-      '@conciv/plugin-page':
-        specifier: workspace:^
-        version: link:../page
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -4244,6 +4280,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/test-utils':
         specifier: workspace:*
         version: link:../../test-utils
@@ -4359,12 +4398,12 @@ importers:
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/test-utils':
         specifier: workspace:*
         version: link:../../test-utils
@@ -4638,9 +4677,6 @@ importers:
       '@conciv/harness':
         specifier: workspace:*
         version: link:../../harness
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../page
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../../unplugin
@@ -4656,6 +4692,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/plugin-page':
+        specifier: workspace:*
+        version: link:../page
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -4673,7 +4712,7 @@ importers:
         version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)
       '@tanstack/solid-db':
         specifier: 'catalog:'
-        version: 0.2.28(solid-js@1.9.17)(typescript@7.0.2)
+        version: 1.0.0-rc.1.7(solid-js@1.9.17)(typescript@7.0.2)
       '@testing-library/user-event':
         specifier: 'catalog:'
         version: 14.6.8(@testing-library/dom@10.4.2)
@@ -5017,9 +5056,6 @@ importers:
       '@conciv/plugin-ios':
         specifier: workspace:*
         version: link:../plugins/ios
-      '@conciv/plugin-page':
-        specifier: workspace:*
-        version: link:../plugins/page
       '@conciv/plugin-recorder':
         specifier: workspace:*
         version: link:../plugins/recorder
@@ -5786,6 +5822,12 @@ importers:
       '@ark-ui/solid':
         specifier: 'catalog:'
         version: 5.40.0(solid-js@1.9.17)
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../errors
+      '@conciv/protocol':
+        specifier: workspace:^
+        version: link:../protocol
       '@solid-primitives/clipboard':
         specifier: ^1.6.6
         version: 1.6.6(solid-js@1.9.17)
@@ -5813,25 +5855,112 @@ importers:
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.17)
+      '@zag-js/anatomy':
+        specifier: 'catalog:'
+        version: 1.47.0
+      '@zag-js/checkbox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/collapsible':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/collection':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/color-picker':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/combobox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/core':
+        specifier: 'catalog:'
+        version: 1.47.0
+      '@zag-js/dialog':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/dom-query':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/editable':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/hover-card':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/json-tree-utils':
         specifier: ^1.47.0
+        version: 1.47.0
+      '@zag-js/listbox':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/live-region':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/menu':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/number-input':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/password-input':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/pin-input':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/popover':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/radio-group':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/select':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/slider':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/solid':
+        specifier: 1.47.0
+        version: 1.47.0(solid-js@1.9.17)
+      '@zag-js/splitter':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/switch':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/tabs':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/tags-input':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/types':
+        specifier: 1.47.0
         version: 1.47.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
+      evlog:
+        specifier: 'catalog:'
+        version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.17)
     devDependencies:
-      '@conciv/errors':
-        specifier: workspace:*
-        version: link:../errors
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@internal/uno-preset':
         specifier: workspace:*
         version: link:../uno-preset
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -5865,6 +5994,9 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
 
   packages/ui-kit-tap:
     dependencies:
@@ -5901,6 +6033,12 @@ importers:
       '@tiptap/suggestion':
         specifier: ^3.32.0
         version: 3.32.1(@floating-ui/dom@1.8.0)(@tiptap/core@3.32.1(@tiptap/pm@3.32.1))(@tiptap/pm@3.32.1)
+      '@zag-js/anatomy':
+        specifier: 'catalog:'
+        version: 1.47.0
+      '@zag-js/core':
+        specifier: 'catalog:'
+        version: 1.47.0
     devDependencies:
       '@conciv/errors':
         specifier: workspace:*
@@ -5911,6 +6049,12 @@ importers:
       '@internal/uno-preset':
         specifier: workspace:*
         version: link:../uno-preset
+      '@internal/vitest-config':
+        specifier: workspace:*
+        version: link:../vitest-config
+      '@solidjs/testing-library':
+        specifier: 'catalog:'
+        version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.17))(solid-js@1.9.17)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -5941,6 +6085,12 @@ importers:
       unplugin-solid:
         specifier: 'catalog:'
         version: 2.0.0(@rspack/core@2.3.2(@swc/helpers@0.5.23))(@testing-library/jest-dom@6.9.1)(esbuild@0.28.2)(rolldown@1.3.3)(rollup@4.62.2)(solid-js@1.9.17)(vite@8.3.5)(webpack@5.112.2(esbuild@0.28.2)(postcss@8.5.32))
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.5(@types/node@26.6.6)(@vitejs/devtools@0.8.0)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.51.0)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(happy-dom@21.0.4)(jsdom@28.1.0(@noble/hashes@1.8.0))(vite@8.3.5)
 
   packages/ui-kit-terminal:
     dependencies:
@@ -5950,6 +6100,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@conciv/ui-kit-system':
+        specifier: workspace:^
+        version: link:../ui-kit-system
       '@tanstack/pacer':
         specifier: 'catalog:'
         version: 0.23.1
@@ -12018,8 +12171,8 @@ packages:
     peerDependencies:
       solid-js: 1.9.17
 
-  '@solid-primitives/props@3.2.4':
-    resolution: {integrity: sha512-MXXdvi2TSB6d+0N6ueA/HP1j/Kh9SEc4WdF1ZDMLwPagxW6pIHHSS9xbRO0RjqSVpNP4j0nxCWT1hx3CkJNhNA==}
+  '@solid-primitives/props@3.2.6':
+    resolution: {integrity: sha512-IvtsQLuWw+1oHq6F1sHLHoMUmoWDft1K0oHLv/VWUVQvyK7SnhegtOtN4UsR8b5CBDQ2KwdTX9exGl6VKWVeWg==}
     peerDependencies:
       solid-js: 1.9.17
 
@@ -12082,6 +12235,11 @@ packages:
 
   '@solid-primitives/utils@6.4.1':
     resolution: {integrity: sha512-ISSB5QX1qP2ynrheIpYwc4oKR5Ny4siNuUyf1qZniy+Il+p/PtDB0QK1Dnle8noiHpwRD3gpPdubOC3qI/Zamg==}
+    peerDependencies:
+      solid-js: 1.9.17
+
+  '@solid-primitives/utils@6.4.3':
+    resolution: {integrity: sha512-pA2KlF4s+tQEFWB403KY7+iRxykvd6GFjzTazgGSV54hi+p+Q52cChe4kU2+z0ietQu67VmHh7xxNmU1NEqUnw==}
     peerDependencies:
       solid-js: 1.9.17
 
@@ -12573,15 +12731,21 @@ packages:
       '@opentelemetry/api':
         optional: true
 
-  '@tanstack/db-ivm@0.1.18':
-    resolution: {integrity: sha512-+pZJiRKdoKRM5Epq9T7otD9ZJl82pRFauo7LKuJGrarjVKQ7r+QQlPe3kGdN9LEKSnuNGIWjX9OOY4M8kH4eLw==}
+  '@tanstack/db-ivm@1.0.0-rc.1.5':
+    resolution: {integrity: sha512-sbqG4Gveqq9Ivrqapan0CaYAqrplYXVYmqv5bG2lw85/Y8QvUrlUbOFm2Dx7aEHOs6grE5H7G9S+TxPdK5E59A==}
     peerDependencies:
       typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
-  '@tanstack/db@0.6.14':
-    resolution: {integrity: sha512-Kqma/PcWhn2e21iJPM/FMKwdMuJUYII9zkKPUsD42/ceEOYRtimbBSe+xll7EY805xE2HuQ3NGSSU8UiYXpHUw==}
+  '@tanstack/db@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-Su40m34/IhJv+EUZHGbS5Qc9/3HQt559c9CexmvUSKfLzZclTzmmZ2lO4VGMAzp5DyxTZzgpRP2aQKve+FDxiA==}
     peerDependencies:
       typescript: '>=4.7'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   '@tanstack/devtools-bundler-core@0.1.3':
     resolution: {integrity: sha512-F0tlxIyfFqXkZ1mJP1EjtkiSeJA+ztXY2AYOHf7r4goCIEAOp86N9PFJ/yv8vu1TnmxGS6vKsZCS3Kyls9xQQA==}
@@ -12660,9 +12824,9 @@ packages:
     resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
     engines: {node: '>=18'}
 
-  '@tanstack/pacer-lite@0.2.2':
-    resolution: {integrity: sha512-eQ1MyLKCHyXiH7NbdmB80W77OhiMgGBUb+qDx/8WMGbwg5Lf/NlfD0TfNYAqY77i8V3AxoDoYdICrQE5ADw4Yw==}
-    engines: {node: '>=18'}
+  '@tanstack/pacer-lite@0.3.0':
+    resolution: {integrity: sha512-+YeHKWX5Zd1Irga2smwAolGtzOcf8VVYhM2QI5XEA5TN58iKKufTjhvrbTCEgLLglR1ynHMGVT/l4m5PkwOdaw==}
+    engines: {node: '>=20'}
 
   '@tanstack/pacer@0.23.1':
     resolution: {integrity: sha512-ROZj19aPPGYebeRPhFZNRlqNaR2e4vkcLbgiXfbi5uJu8WiW/etsYmkcAcoSQRGOwGZbbioWRX7xssewDRVRhw==}
@@ -12866,8 +13030,8 @@ packages:
     resolution: {integrity: sha512-3TSH3rwAQTqQOtTBF8IXMFXmGNJWnjwIm+l87uguyC/of0pSRKcU9GJrozaf0fY9it8dLQvUZJA2MOlfqbW1sA==}
     engines: {node: '>=20.19'}
 
-  '@tanstack/solid-db@0.2.28':
-    resolution: {integrity: sha512-RYwo1MUVVfOZs/ccClYWiEMZR24MBo4vDoFpHGZ7UBhnegp1UJd8rvP/mVKmCHCn6yfeU0UK1TCQUav6Xm52Dw==}
+  '@tanstack/solid-db@1.0.0-rc.1.7':
+    resolution: {integrity: sha512-rCgwt80PF65YFV1F4b607KvNTT11VHlH5ff1fqPj0cBoPwRPRVzoWfFSCR/xLPzvtnpWwgsozOAJwSGqGjThlw==}
     peerDependencies:
       solid-js: 1.9.17
 
@@ -12909,8 +13073,8 @@ packages:
     peerDependencies:
       solid-js: 1.9.17
 
-  '@tanstack/solid-virtual@3.13.58':
-    resolution: {integrity: sha512-7VxvbFNkK1efxQig1ciVCViyfB+UnF5S8naFQEKgVCkfMyPvjNjy5yRALi6xCgQfS9OWRbg9gSrYAxQ4OYlblw==}
+  '@tanstack/solid-virtual@3.13.59':
+    resolution: {integrity: sha512-FzT0GQwoS5bKeG/OchN5dlauuJjjzfYRASNfTyyTCQ2necVeTak//KNWoISqfvPUzZAuWcGj6B+eNTqzbzZ02w==}
     peerDependencies:
       solid-js: 1.9.17
 
@@ -12945,8 +13109,8 @@ packages:
   '@tanstack/store@0.11.2':
     resolution: {integrity: sha512-sJ4mjol8uQsHV0gOJzzjwXfh2Fwm+Sz0+8deqiTm4jGbMdjzNSW+xZCFm0kUa870uhd8yi+DpKnZb5Kc4apa0Q==}
 
-  '@tanstack/virtual-core@3.19.16':
-    resolution: {integrity: sha512-bdHBFIYGLvR/yb7slnoR+PdbgxBnLG2emsjxpOrXBbY9scz6hNyCYJqA2oXEF/xOYcy8iyxO413qMgBbwkBjmQ==}
+  '@tanstack/virtual-core@3.19.17':
+    resolution: {integrity: sha512-oPqgWxdEaEVPdksi76yQ0IuLWA/mPv/ThES3pbTVicrnHOhDAYJMWOrigfPwgTZO0LrebMM/TEW8/VqZWpNCrw==}
 
   '@tanstack/virtual-core@3.19.9':
     resolution: {integrity: sha512-Syiaf3w69dFyYv4o2mqJ1/2VtBJTNq5Hu5cVXfnzOuJKFpUojukQR13ZW+5NvdMJM7GFHeNPmveMNhoIubiFyA==}
@@ -20016,9 +20180,6 @@ packages:
     peerDependencies:
       solid-js: 1.9.17
 
-  sorted-btree@1.8.1:
-    resolution: {integrity: sha512-395+XIP+wqNn3USkFSrNz7G3Ss/MXlZEqesxvzCRFwL14h6e8LukDHdLBePn5pwbm5OQ9vGu8mDyz2lLDIqamQ==}
-
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
@@ -23365,7 +23526,7 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       '@internationalized/number': 3.6.9
       '@kobalte/utils': 0.9.3(solid-js@1.9.17)
-      '@solid-primitives/props': 3.2.4(solid-js@1.9.17)
+      '@solid-primitives/props': 3.2.6(solid-js@1.9.17)
       '@solid-primitives/resize-observer': 2.2.0(solid-js@1.9.17)
       solid-js: 1.9.17
       solid-presence: 0.2.0(solid-js@1.9.17)
@@ -23377,7 +23538,7 @@ snapshots:
       '@solid-primitives/keyed': 1.5.3(solid-js@1.9.17)
       '@solid-primitives/map': 0.4.13(solid-js@1.9.17)
       '@solid-primitives/media': 2.3.6(solid-js@1.9.17)
-      '@solid-primitives/props': 3.2.4(solid-js@1.9.17)
+      '@solid-primitives/props': 3.2.6(solid-js@1.9.17)
       '@solid-primitives/refs': 1.1.4(solid-js@1.9.17)
       '@solid-primitives/utils': 6.4.1(solid-js@1.9.17)
       solid-js: 1.9.17
@@ -26688,9 +26849,9 @@ snapshots:
       '@solid-primitives/utils': 6.4.1(solid-js@1.9.17)
       solid-js: 1.9.17
 
-  '@solid-primitives/props@3.2.4(solid-js@1.9.17)':
+  '@solid-primitives/props@3.2.6(solid-js@1.9.17)':
     dependencies:
-      '@solid-primitives/utils': 6.4.1(solid-js@1.9.17)
+      '@solid-primitives/utils': 6.4.3(solid-js@1.9.17)
       solid-js: 1.9.17
 
   '@solid-primitives/refs@1.1.4(solid-js@1.9.17)':
@@ -26744,6 +26905,10 @@ snapshots:
       solid-js: 1.9.17
 
   '@solid-primitives/utils@6.4.1(solid-js@1.9.17)':
+    dependencies:
+      solid-js: 1.9.17
+
+  '@solid-primitives/utils@6.4.3(solid-js@1.9.17)':
     dependencies:
       solid-js: 1.9.17
 
@@ -27235,17 +27400,16 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@tanstack/db-ivm@0.1.18(typescript@7.0.2)':
-    dependencies:
-      fractional-indexing: 3.2.0
-      sorted-btree: 1.8.1
+  '@tanstack/db-ivm@1.0.0-rc.1.5(typescript@7.0.2)':
+    optionalDependencies:
       typescript: 7.0.2
 
-  '@tanstack/db@0.6.14(typescript@7.0.2)':
+  '@tanstack/db@1.0.0-rc.1.7(typescript@7.0.2)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@tanstack/db-ivm': 0.1.18(typescript@7.0.2)
-      '@tanstack/pacer-lite': 0.2.2
+      '@tanstack/db-ivm': 1.0.0-rc.1.5(typescript@7.0.2)
+      '@tanstack/pacer-lite': 0.3.0
+    optionalDependencies:
       typescript: 7.0.2
 
   '@tanstack/devtools-bundler-core@0.1.3(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)':
@@ -27370,7 +27534,7 @@ snapshots:
 
   '@tanstack/pacer-lite@0.1.1': {}
 
-  '@tanstack/pacer-lite@0.2.2': {}
+  '@tanstack/pacer-lite@0.3.0': {}
 
   '@tanstack/pacer@0.23.1':
     dependencies:
@@ -27387,7 +27551,7 @@ snapshots:
       '@solid-primitives/storage': 1.3.11(solid-js@1.9.17)
       '@tanstack/match-sorter-utils': 9.2.6
       '@tanstack/query-core': 5.107.1
-      '@tanstack/solid-virtual': 3.13.58(solid-js@1.9.17)
+      '@tanstack/solid-virtual': 3.13.59(solid-js@1.9.17)
       clsx: 2.1.1
       goober: 2.1.19(csstype@3.2.3)
       solid-js: 1.9.17
@@ -27774,10 +27938,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@tanstack/solid-db@0.2.28(solid-js@1.9.17)(typescript@7.0.2)':
+  '@tanstack/solid-db@1.0.0-rc.1.7(solid-js@1.9.17)(typescript@7.0.2)':
     dependencies:
       '@solid-primitives/map': 0.7.4(solid-js@1.9.17)
-      '@tanstack/db': 0.6.14(typescript@7.0.2)
+      '@tanstack/db': 1.0.0-rc.1.7(typescript@7.0.2)
       solid-js: 1.9.17
     transitivePeerDependencies:
       - typescript
@@ -27824,9 +27988,9 @@ snapshots:
       '@tanstack/virtual-core': 3.19.9
       solid-js: 1.9.17
 
-  '@tanstack/solid-virtual@3.13.58(solid-js@1.9.17)':
+  '@tanstack/solid-virtual@3.13.59(solid-js@1.9.17)':
     dependencies:
-      '@tanstack/virtual-core': 3.19.16
+      '@tanstack/virtual-core': 3.19.17
       solid-js: 1.9.17
 
   '@tanstack/start-client-core@1.170.39':
@@ -27968,7 +28132,7 @@ snapshots:
 
   '@tanstack/store@0.11.2': {}
 
-  '@tanstack/virtual-core@3.19.16': {}
+  '@tanstack/virtual-core@3.19.17': {}
 
   '@tanstack/virtual-core@3.19.9': {}
 
@@ -36346,8 +36510,6 @@ snapshots:
   solid-use@0.9.1(solid-js@1.9.17):
     dependencies:
       solid-js: 1.9.17
-
-  sorted-btree@1.8.1: {}
 
   source-map-js@1.2.2: {}
 

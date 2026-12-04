@@ -72,6 +72,13 @@ export default Plugin.define({
         },
       })
       tools.add({
+        name: 'shelf_caller',
+        description: 'Say whose agent a call on the shelf runs as',
+        input: z.object({}),
+        output: z.object({origin: z.string()}),
+        execute: async (_input, tool) => ({output: {origin: tool.origin}}),
+      })
+      tools.add({
         name: 'shelf_restock',
         description: 'Restock a plant on the shelf, after the user allows it',
         input: Plant,

@@ -9,7 +9,7 @@ export type Metadata = Readonly<Record<string, any>>
 export const CallId = Schema.String.pipe(Schema.brand('Tool.CallID'))
 export type CallId = typeof CallId.Type
 
-export type Origin = 'hub' | 'chat'
+export type Origin = 'hub' | 'mcp' | 'chat'
 
 export interface Context {
   readonly sessionId: Session.Id

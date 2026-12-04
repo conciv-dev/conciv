@@ -6,4 +6,5 @@ export default defineConfig({
   tsconfig: 'tsconfig.build.json',
   dts: true,
   fixedExtension: false,
+  deps: {alwaysBundle: [/^@internal\/plugin-page(\/|$)/]},
 })

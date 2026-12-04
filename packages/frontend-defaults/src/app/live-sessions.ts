@@ -17,10 +17,10 @@ import {
 } from '../pane/draft-storage.js'
 import {becameTrusted} from './engine-login.js'
 import type {Notify} from '../shell/notices.js'
-import type {ConcivTimings} from '../router.js'
+import type {ConcivTimings} from './platform.js'
 import {widgetErrors} from '@conciv/errors'
 
-export type PaneActivity = 'unmounted' | 'idle' | 'running'
+type PaneActivity = 'unmounted' | 'idle' | 'running'
 
 export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 
@@ -36,7 +36,7 @@ export type LiveSessions = {
   keepDraft: DraftWriteChain
 }
 
-export type LiveSessionsDeps = {
+type LiveSessionsDeps = {
   active: Accessor<string | null>
   rpc: EngineClient
   connection: Accessor<EngineConnection | undefined>

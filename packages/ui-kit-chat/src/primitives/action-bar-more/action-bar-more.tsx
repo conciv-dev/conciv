@@ -23,9 +23,9 @@ function Root(props: RootProps): JSX.Element {
   })
   return (
     <Menu.Root
-      onOpenChange={(details) => {
+      onOpenChange={(details, change) => {
         setOpen(details.open)
-        local.onOpenChange?.(details)
+        local.onOpenChange?.(details, change)
       }}
       {...rest}
     />

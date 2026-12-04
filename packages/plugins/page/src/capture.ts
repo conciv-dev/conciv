@@ -3,7 +3,12 @@ import type {createMirror, Mirror, serializeNodeWithId, stringifyStylesheet} fro
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {isElement, isImage} from './elements.js'
 import {isDangerousTag, neutralizeSubtree} from './element-capture-sanitize.js'
-import type {ElementCapture, ElementCaptureKind, CssBundle, ElementDescriptor} from './element-capture-types.js'
+import {
+  type ElementCapture,
+  type ElementCaptureKind,
+  type CssBundle,
+  type ElementDescriptor,
+} from '@conciv/protocol/page'
 import {MASKED_VALUE, readAccessibleName, readCheckedState, readRole, readValue} from './snapshot.js'
 import {componentHostAt, describe, sourceFromAttr} from './react.js'
 
@@ -232,7 +237,7 @@ function collectCssText(doc: Document, stylesheetText: StylesheetText): string {
   return sheets.join('\n')
 }
 
-export function collectPendingCss(doc: Document, stylesheetText: StylesheetText): PendingCssText | null {
+function collectPendingCss(doc: Document, stylesheetText: StylesheetText): PendingCssText | null {
   const css = collectCssText(doc, stylesheetText)
   if (css === '' || new TextEncoder().encode(css).byteLength > CSS_BUNDLE_CAP) return null
   return {css}
@@ -281,7 +286,7 @@ function describeComponent(el: Element): {componentName?: string; sourceFile?: s
   }
 }
 
-export function elementDescriptor(el: Element): ElementDescriptor {
+function elementDescriptor(el: Element): ElementDescriptor {
   const rect = el.getBoundingClientRect()
   const name = readAccessibleName(el)
   const value = readValue(el)

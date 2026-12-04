@@ -206,6 +206,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
         role="group"
         aria-label={local.label}
         data-code-surface=""
+        data-agent-hidden=""
       >
         {local.children}
       </div>

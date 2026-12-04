@@ -27,6 +27,7 @@ export type ComposerContextValue = {
   setEditing: (value: boolean) => void
   dictating: Accessor<boolean>
   setDictating: (value: boolean) => void
+  submit: () => Promise<void>
 }
 
 const ComposerContext = createContext<ComposerContextValue>()

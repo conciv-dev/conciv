@@ -56,9 +56,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@conciv/errors": "workspace:^",
     "@conciv/grab": "workspace:^",
     "@conciv/protocol": "workspace:^",
-    "@conciv/types": "workspace:^",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",

@@ -7,6 +7,7 @@ import {useFilter} from '@ark-ui/solid/locale'
 import Check from 'lucide-solid/icons/check'
 import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import {INPUT_FRAME} from './input-frame.js'
+import type {ChangeDetails} from './agent/use-machine.js'
 
 const ROOT = 'min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full min-w-48`
@@ -26,7 +27,7 @@ type ComboboxOption = {value: string; label: string; meta?: string}
 type ComboboxSelectProps = {
   options: ComboboxOption[]
   value: string | undefined
-  onValueChange?: (value: string) => void
+  onValueChange?: (value: string, change: ChangeDetails) => void
   placeholder?: string
   emptyText?: string
   disabled?: boolean
@@ -60,9 +61,9 @@ export function ComboboxSelect(props: ComboboxSelectProps): JSX.Element {
       class={`${ROOT}  ${local.class ?? ''}`}
       collection={collection()}
       value={local.value === undefined ? [] : [local.value]}
-      onValueChange={(details) => {
+      onValueChange={(details, change) => {
         const [next] = details.value
-        if (next !== undefined) local.onValueChange?.(next)
+        if (next !== undefined) local.onValueChange?.(next, change)
       }}
       onInputValueChange={(details) => setSearch('term', details.inputValue)}
       onOpenChange={(details) => {

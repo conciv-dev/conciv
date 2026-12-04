@@ -1,6 +1,7 @@
 import type {JSX} from 'solid-js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import type {ElementCapture, ToolCaptureView} from './element-capture-types.js'
+import {type ElementCapture} from '@conciv/protocol/page'
+import {type ToolCaptureView} from './element-capture-types.js'
 import type {ToolProps} from '@conciv/frontend-plugin-api'
 import {ToolDisplay, Trace, type TraceItem} from '@conciv/ui-kit-chat/tools'
 import {pageToolCards} from './cards.js'

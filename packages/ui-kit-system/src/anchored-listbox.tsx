@@ -1,5 +1,13 @@
-import {Show, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {Listbox, useListbox, useListboxContext, type CollectionItem, type ListCollection} from '@ark-ui/solid/listbox'
+import {Show, createEffect, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {
+  Listbox,
+  useListboxContext,
+  type CollectionItem,
+  type ListboxSelectionDetails,
+  type ListCollection,
+} from '@ark-ui/solid/listbox'
+import * as zagListbox from '@zag-js/listbox'
+import {useMachine} from './agent/use-machine.js'
 import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
@@ -42,13 +50,20 @@ function Root(props: {
 }): JSX.Element {
   let inputElement: HTMLInputElement | undefined
   const listboxId = createUniqueId()
-  const listbox = useListbox(() => ({
-    collection: props.collection,
-    value: [],
-    loopFocus: true,
-    ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
-    onSelect: (details) => props.onSelect(details.value),
-  }))
+  const service = useMachine({
+    machine: zagListbox,
+    props: {
+      get collection() {
+        return props.collection
+      },
+      value: [],
+      loopFocus: true,
+      ids: {content: listboxId, item: (value: string | number) => `${listboxId}-option-${value}`},
+      onSelect: (details: ListboxSelectionDetails) => props.onSelect(details.value),
+    },
+    agent: {actions: ['selectValue']},
+  })
+  const listbox = createMemo(() => zagListbox.connect(service, service.normalize))
 
   const activeOptionId = (): string | undefined => {
     const value = listbox().highlightedValue
