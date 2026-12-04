@@ -268,9 +268,17 @@ function rowPage(events: readonly LogRow[], limit: number) {
   return {events: kept, groups: [], next: events.length > limit && last !== undefined ? last.id : null}
 }
 
+function checkScanCap(db: ConcivDb, narrowed: SQL | undefined) {
+  return db.all(countSql(narrowed)).pipe(
+    Effect.orDie,
+    Effect.flatMap((rows) => (readCount(rows) > SCAN_CAP ? Effect.fail(engineErrors.LOGS_TOO_BROAD()) : Effect.void)),
+  )
+}
+
 function readRows(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
   return Effect.gen(function* () {
     const scan = rowScan(db, input, compiled)
+    if (!compiled.complete) yield* checkScanCap(db, scan.narrowed)
     const skipped: Skipped = {count: 0, first: undefined}
     const accepts = accepting(compiled, skipped)
     const readData = compiled.fields.has('data')
@@ -288,8 +296,7 @@ function readRows(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere) {
 
 function scanRecords(db: ConcivDb, narrowed: SQL | undefined, compiled: CompiledWhere, fields: ReadonlySet<string>) {
   return Effect.gen(function* () {
-    const total = readCount(yield* db.all(countSql(narrowed)).pipe(Effect.orDie))
-    if (total > SCAN_CAP) return yield* Effect.fail(engineErrors.LOGS_TOO_BROAD())
+    yield* checkScanCap(db, narrowed)
     const readData = fields.has('data')
     const columns = selectedColumns(new Set([...fields, 'id']))
     const skipped: Skipped = {count: 0, first: undefined}

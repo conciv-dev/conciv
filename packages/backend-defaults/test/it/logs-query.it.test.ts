@@ -8,7 +8,7 @@ import {test} from '../utils/engine-test.js'
 import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
 
 describe('reading the stored logs', () => {
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and a where SQL cannot narrow over too many rows is refused, for rows as for counts", async ({
     createEngine,
   }) => {
     const engine = await createEngine({logLevel: 'info', plugins: ['./test/fixtures/plugins/insights-reader']})
@@ -256,5 +256,6 @@ describe('reading the stored logs', () => {
       tooBroad,
     )
     await expect(rpc.logs.attributes({where: 'service == "broad" || false'})).rejects.toMatchObject(tooBroad)
+    await expect(rpc.logs.query({where: 'message.contains("zzz")'})).rejects.toMatchObject(tooBroad)
   })
 })
