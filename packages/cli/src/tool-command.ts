@@ -51,13 +51,15 @@ export function wireToolCommand(signature: WireToolSignature, options: ToolComma
   const positional = fields.some((field) => field.name === signature.positional) ? signature.positional : undefined
   const envelope: Element[] = fields.some((field) => field.name === 'json') ? [] : [envelopeFlag]
   const tab: Element[] = fields.some((field) => field.name === 'tab') ? [] : [tabFlag]
-  return command(
-    name(options.name),
-    description(signature.summary),
-    ...fields.map((field) => fieldElement(field, positional)),
-    ...envelope,
-    ...tab,
-    handler(async (model, target) => options.run(await suppliedInput(fields, model), target)),
+  return handler(
+    command(
+      name(options.name),
+      description(signature.summary),
+      ...fields.map((field) => fieldElement(field, positional)),
+      ...envelope,
+      ...tab,
+    ),
+    async (model, target) => options.run(await suppliedInput(fields, model), target),
   )
 }
 

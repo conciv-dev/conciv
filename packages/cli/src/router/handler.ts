@@ -1,11 +1,13 @@
-import type {AnyRoute} from '@bomb.sh/router'
+import type {AnyRoute, ModelOf} from '@bomb.sh/router'
 import type {CliOutcome} from '../envelope.js'
 import type {CliTarget} from '../request.js'
 
-export type Handler = (model: Record<string, unknown>, target: CliTarget) => Promise<CliOutcome> | CliOutcome
+type Run<Model> = (model: Model, target: CliTarget) => Promise<CliOutcome> | CliOutcome
 
-export function handler(run: Handler) {
-  return <R extends AnyRoute>(route: R): R & {run: Handler} => ({...route, run})
+type Handler = Run<object>
+
+export function handler<R extends AnyRoute>(route: R, run: Run<ModelOf<R>>): R & {run: Run<ModelOf<R>>} {
+  return {...route, run}
 }
 
 export function readHandler(definition: AnyRoute): Handler | null {
