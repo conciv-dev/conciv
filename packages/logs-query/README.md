@@ -53,6 +53,6 @@ value of `attributes` leaves it out the same way, whether SQL or the scan counts
 ## Verification
 
 - `pnpm turbo run typecheck --filter=@internal/logs-query`, then `pnpm turbo run test --filter=@internal/logs-query`
-  (`test/unit/where.unit.test.ts`; `test/unit/logs.unit.test.ts`, the scan cap for rows, groups and attributes on
-  `SCAN_CAP + 1` rows in `memoryLayer`). The SQLite and in-memory `LogRows` are held equal by `backend-defaults`'
-  `test/it/log-rows.it.test.ts`.
+  (`test/unit/where.unit.test.ts`). The SQLite and in-memory `LogRows` are held equal, and the scan cap for rows,
+  groups and attributes on `SCAN_CAP + 1` rows in `memoryLayer` is held, by `backend-defaults`' logs journey
+  (`test/it/logs-query.it.test.ts`).

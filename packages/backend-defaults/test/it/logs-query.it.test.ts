@@ -1,7 +1,17 @@
+import {Effect} from 'effect'
 import {afterAll, describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
-import type {LogsQueryInput} from '@conciv/protocol'
+import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import {clientEventRow} from '@internal/logs-query/client-event'
+import * as LogRows from '@internal/logs-query/log-rows'
+import * as Logs from '@internal/logs-query/logs'
+import {memoryLayer} from '@internal/logs-query/memory-rows'
+import {SCAN_CAP} from '@internal/logs-query/rows'
+import {openDb} from '../../src/db/connection.js'
+import {logRows} from '../../src/util/observability/log-query.js'
 import {test} from '../utils/engine-test.js'
+import {answers, narrows, rows} from '../utils/log-rows-table.js'
 import {AVAILABLE, messages, ours, readPages, service, settled, stamp, written} from '../utils/logs-journey.js'
 import {findSpan, spanUnder, startCollector} from '../utils/otlp-collector.js'
 
@@ -9,7 +19,7 @@ describe('reading the stored logs', () => {
   const collector = startCollector()
   afterAll(() => collector.close())
 
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals; the SQLite and memory rows give the same counts, pages, scans, groups, keys and top values for one table of windows, texts and pushed conditions, and delete the same rows; and a where SQL cannot narrow over more rows than the scan cap is refused for rows, groups and attributes while a pushed one is answered", async ({
     createEngine,
   }) => {
     const engine = await createEngine(
@@ -358,5 +368,72 @@ describe('reading the stored logs', () => {
       attributes: {whereLength: clientRows.length, key: 'id'},
     })
     expect(spanUnder(spans, topIds, 'core.logs.countAttributes')).toMatchObject({attributes: {counted: 1}})
+
+    const sqlite = await Effect.runPromise(
+      Effect.gen(function* () {
+        const db = yield* openDb(tempDir('conciv-log-rows-'))
+        return yield* answers.pipe(Effect.provideService(LogRows.Service, logRows(db)))
+      }).pipe(Effect.scoped),
+    )
+    const memory = await Effect.runPromise(answers.pipe(Effect.provide(memoryLayer)))
+    const pushedAndScanned = [
+      [
+        {keys: [], values: [{value: 'other', count: 3}]},
+        {keys: [], values: [{value: 'other', count: 3}]},
+      ],
+      [
+        {events: [], groups: [{keys: {'data.value': 'other'}, bucket: null, count: 3}], next: null},
+        {events: [], groups: [{keys: {'data.value': 'other'}, bucket: null, count: 3}], next: null},
+      ],
+    ]
+    expect({sqlite: sqlite.top, memory: memory.top}).toEqual({sqlite: pushedAndScanned, memory: pushedAndScanned})
+    expect(memory.read.map((answer, index) => [narrows[index], answer])).toEqual(
+      sqlite.read.map((answer, index) => [narrows[index], answer]),
+    )
+    expect(memory.found).toEqual(sqlite.found)
+    expect({missing: memory.missing, deleted: memory.deleted, left: memory.left}).toEqual({
+      missing: undefined,
+      deleted: 5,
+      left: rows.length - 5,
+    })
+    expect({missing: sqlite.missing, deleted: sqlite.deleted, left: sqlite.left}).toEqual({
+      missing: undefined,
+      deleted: 5,
+      left: rows.length - 5,
+    })
+    expect(sqlite.read.slice(1, 6).map(({count}) => count)).toEqual([1, 1, 1, 1, 1])
+
+    const broad = clientEventRow(
+      {level: 'info', timestamp: '2026-12-02T10:00:00.000Z', service: 'broad', fields: {}},
+      Date.parse('2026-12-02T10:00:00.000Z'),
+      'local',
+    )
+    const capped = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* LogRows.Service.use((source) =>
+          source.insert(Array.from({length: SCAN_CAP + 1}, (_, index) => ({...broad, id: `broad-${index}`}))),
+        )
+        const query = (input: LogsQueryInput) => Logs.query(LogsQueryInput.parse(input))
+        const attributes = (input: LogsAttributesInput) => Logs.attributes(LogsAttributesInput.parse(input))
+        return yield* Effect.all({
+          groups: query({where: 'service == "broad"', groupBy: ['level']}),
+          page: query({where: 'service == "broad"', limit: 1}),
+          values: attributes({where: 'service == "broad"', key: 'level'}),
+          refused: Effect.all([
+            Effect.flip(query({where: 'service == "broad" || false', groupBy: ['level']})),
+            Effect.flip(query({where: 'message.contains("zzz")'})),
+            Effect.flip(attributes({where: 'service == "broad" || false'})),
+          ]),
+        })
+      }).pipe(Effect.provide(memoryLayer)),
+    )
+    expect(capped.groups.groups).toEqual([{keys: {level: 'info'}, bucket: null, count: SCAN_CAP + 1}])
+    expect(capped.page.events).toHaveLength(1)
+    expect(capped.values.values).toEqual([{value: 'info', count: SCAN_CAP + 1}])
+    const tooBroad = expect.objectContaining({
+      code: 'engine.LOGS_TOO_BROAD',
+      message: `the logs query reads more than ${SCAN_CAP.toLocaleString('en')} rows to check its where`,
+    })
+    expect(capped.refused).toEqual([tooBroad, tooBroad, tooBroad])
   })
 })

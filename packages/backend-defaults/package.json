@@ -134,6 +134,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 126
+    "testBudget": 127
   }
 }
