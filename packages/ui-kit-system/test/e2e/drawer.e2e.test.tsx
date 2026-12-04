@@ -26,7 +26,10 @@ describe('an agent opens a drawer', () => {
     await expect.element(page.getByRole('dialog', {name: 'Log details'})).toBeVisible()
     const snapped = await details.agent.act({steps: [{ref: drawer?.ref ?? '', action: 'setSnapPoint', args: [1]}]})
     expect(snapped.ok).toBe(true)
-    expect(details.agent.snapshot()).toEqual([expect.objectContaining({component: 'drawer', open: true, snapPoint: 1})])
+    expect(details.agent.snapshot()).toEqual([
+      expect.objectContaining({component: 'drawer', open: true, snapPoint: 1}),
+      expect.objectContaining({component: 'button', label: 'Close', actions: ['press']}),
+    ])
     await userEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: 'Open log details'})).toHaveAttribute('aria-expanded', 'false')
