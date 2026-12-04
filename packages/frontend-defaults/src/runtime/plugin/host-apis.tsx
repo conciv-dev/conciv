@@ -61,7 +61,8 @@ import {
   usePreferences,
   useRpc,
 } from '../../app/context'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickPaneIds, quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
 import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
@@ -156,7 +157,7 @@ export function createHostApis() {
   const announce = useAnnounce()
   const theme = useHostTheme()
   const preferences = usePreferences()
-  const systemDark = createMediaQuery('(prefers-color-scheme: dark)')
+  const systemDark = createPrefersDark()
   const [attachState, setAttachState] = createSignal(createHostApiAttachState<Attached>())
   const attached = createMemo(() => selectAttached(attachState()))
   const memory = new Map<string, ReturnType<Storage['memory']>>()

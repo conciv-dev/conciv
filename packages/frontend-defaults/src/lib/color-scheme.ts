@@ -3,15 +3,13 @@ import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {DEFAULT_SKIN_NAME, SKIN_NAMES, isSkinName, skinClassName, type SkinName} from '@conciv/ui-kit-system'
-import {createMediaQuery} from '@internal/frontend-app-api/lib/media-query'
+import {createPrefersDark} from '@solid-primitives/media'
 
-export type ColorScheme = 'light' | 'dark'
+type ColorScheme = 'light' | 'dark'
 
 export type HostTheme = {scheme: ColorScheme; skin: SkinName; skinFromPage: boolean}
 
-export type ThemeChoice = {colorScheme: ColorScheme | 'page'; skin: SkinName}
-
-const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
+type ThemeChoice = {colorScheme: ColorScheme | 'page'; skin: SkinName}
 
 const THEME_ATTRIBUTES = ['class', 'style', 'data-theme']
 
@@ -89,7 +87,7 @@ export function themeClasses(theme: HostTheme): string {
 
 export function createHostTheme(mountHost: Element | undefined, choice: Accessor<ThemeChoice>): Accessor<HostTheme> {
   const roots = themeRoots(mountHost)
-  const prefersDark = createMediaQuery(DARK_MEDIA_QUERY)
+  const prefersDark = createPrefersDark()
   const [host, setHost] = createStore<HostSignals>(readHostSignals(roots))
   createMutationObserver(
     () => roots,

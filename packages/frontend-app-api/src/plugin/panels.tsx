@@ -7,7 +7,8 @@ import {
   type SessionScreen,
 } from '@conciv/frontend-plugin-api'
 import {PanelContext} from '@conciv/frontend-plugin-api/host'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '../lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '../lib/media-query'
 import {viewTabId, viewTabPanelId} from '../lib/view-tab-ids'
 import {same} from '../persistence/equality'
 import {usePluginHost} from './host'
