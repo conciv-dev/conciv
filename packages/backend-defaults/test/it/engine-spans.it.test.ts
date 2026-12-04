@@ -1,59 +1,11 @@
-import {once} from 'node:events'
-import {createServer} from 'node:http'
-import {text} from 'node:stream/consumers'
 import {countBy} from 'es-toolkit'
 import {afterAll, beforeAll, describe, expect} from 'vitest'
 import {test} from '../utils/engine-test.js'
-import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {TestLLM} from '../utils/engine.js'
+import {startCollector, type Span} from '../utils/otlp-collector.js'
 
 describe('engine spans', () => {
-  const SpanSchema = z.object({
-    spanId: z.string(),
-    parentSpanId: z.string().optional(),
-    name: z.string(),
-  })
-
-  const AttributeSchema = z.object({key: z.string(), value: z.object({stringValue: z.string().optional()})})
-
-  const TracesSchema = z.object({
-    resourceSpans: z.array(
-      z.object({
-        resource: z.object({attributes: z.array(AttributeSchema)}),
-        scopeSpans: z.array(z.object({spans: z.array(SpanSchema)})),
-      }),
-    ),
-  })
-
-  type Span = z.infer<typeof SpanSchema> & {engine: string | undefined}
-
-  function startCollector() {
-    const received: Span[] = []
-    const server = createServer(async (request, response) => {
-      const body = await text(request)
-      if (request.url === '/v1/traces') {
-        for (const resource of TracesSchema.parse(JSON.parse(body)).resourceSpans) {
-          const engine = resource.resource.attributes.find((attribute) => attribute.key === 'conciv.engine.id')
-          for (const scope of resource.scopeSpans) {
-            received.push(...scope.spans.map((span) => ({...span, engine: engine?.value.stringValue})))
-          }
-        }
-      }
-      response.writeHead(200, {'content-type': 'application/json'}).end('{}')
-    })
-    server.listen(0, '127.0.0.1')
-    return {
-      endpoint: async () => {
-        if (!server.listening) await once(server, 'listening')
-        const address = server.address()
-        return `http://127.0.0.1:${typeof address === 'object' && address !== null ? address.port : 0}`
-      },
-      spans: (): readonly Span[] => [...received],
-      close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-    }
-  }
-
   const CLIENT_CALL_STEPS = ['encode_input', 'send_request', 'decode_response']
   function stoppedRunSpans(spans: readonly Span[]): Span[] {
     const stops = spans.filter((span) => span.name === 'Engine.stop')

@@ -18,7 +18,6 @@ import {
   parseInput,
   parseResultPayload,
   SHIMMER,
-  SUNKEN_SURFACE,
   StatusVisual,
   ToolCard,
   type ToolStatus,
@@ -49,9 +48,10 @@ const HEAD_STATE_LIVE = '[color:var(--chat-accent)]'
 const HEAD_STATE_SETTLED = 'text-chat-text-3'
 const ACTING_LABEL = 'acting'
 
-const RAIL = `m-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full ${SUNKEN_SURFACE} overflow-hidden`
+const RAIL =
+  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full bg-chat-sunken border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
-  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [&:not(:first-child)]:[border-top:1px_solid_var(--chat-line-soft)] [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)]'
+  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)]'
 const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-[0ms]',
@@ -295,31 +295,29 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <div class="flex flex-col gap-1.5">
-            <ul class={RAIL}>
-              <Index each={steps()}>
-                {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
-              </Index>
-            </ul>
-            <Show when={thinking().length > 0 || scripts().length > 0}>
-              <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
-                <div class="flex flex-col gap-2 min-w-0">
-                  <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
-                  <Index each={scripts()}>
-                    {(script) => (
-                      <CodeBlock label="session.ts" text={script()}>
-                        <CodeBlockActions>
-                          <CodeBlockCopyButton />
-                        </CodeBlockActions>
-                        <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
-                      </CodeBlock>
-                    )}
-                  </Index>
-                </div>
-              </CollapsibleSection>
-            </Show>
-            <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
-          </div>
+          <ul class={RAIL}>
+            <Index each={steps()}>
+              {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
+            </Index>
+          </ul>
+          <Show when={thinking().length > 0 || scripts().length > 0}>
+            <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
+              <div class="flex flex-col gap-2 min-w-0">
+                <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
+                <Index each={scripts()}>
+                  {(script) => (
+                    <CodeBlock label="session.ts" text={script()}>
+                      <CodeBlockActions>
+                        <CodeBlockCopyButton />
+                      </CodeBlockActions>
+                      <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
+                    </CodeBlock>
+                  )}
+                </Index>
+              </div>
+            </CollapsibleSection>
+          </Show>
+          <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
         </ToolCard>
       )}
     </Show>

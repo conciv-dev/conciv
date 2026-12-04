@@ -1,5 +1,6 @@
-import {onCleanup, onMount, untrack, type JSX} from 'solid-js'
+import {createMemo, createSignal, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import {useQuery} from '@conciv/client'
 import {createTerminalModel, Terminal, type TerminalTheme} from '@conciv/ui-kit-terminal'
 import {createKeyed, usePlugin, type MountedSession, type ServerRef} from '@conciv/frontend-plugin-api'
 import {causeFrom, terminalErrors} from './errors/errors.js'
@@ -7,6 +8,7 @@ import {PANEL_KEY, type TerminalState} from './terminal-state.js'
 import type {HeldPty} from './terminal-transport.js'
 
 const ESCAPE_KEY = String.fromCharCode(27)
+const FALLBACK_FONT = 'monospace'
 
 type TerminalSize = {readonly cols: number; readonly rows: number}
 
@@ -32,13 +34,21 @@ function readTerminalTheme(element: Element, scheme: 'light' | 'dark'): Terminal
   }
 }
 
-function readTerminalFont(element: Element, font: string): string {
+function readTerminalFont(element: Element, font: string): string | undefined {
   const probe = document.createElement('span')
   probe.style.fontFamily = font
   element.append(probe)
   const family = getComputedStyle(probe).fontFamily
   probe.remove()
-  return family === '' ? font : family
+  return family === '' || family.includes('var(') ? undefined : family
+}
+
+async function loadTerminalFont(fonts: FontFaceSet, family: string | undefined, size: number): Promise<string> {
+  if (family === undefined) throw terminalErrors.FONT_UNAVAILABLE({internal: {size}})
+  await fonts.load(`${size}px ${family}`).catch((cause: unknown) => {
+    throw terminalErrors.FONT_UNAVAILABLE(causeFrom(cause, {font: family}))
+  })
+  return family
 }
 
 function takesFocusOnPress(node: EventTarget, element: HTMLElement, view: Window & typeof globalThis): boolean {
@@ -77,13 +87,13 @@ export default function TerminalSurface(props: {
   session: MountedSession
   terminal: TerminalState
   terminalKey: string
-  themeHost: () => Element
 }): JSX.Element {
   const ctx = usePlugin()
   const server = untrack(() => props.session.server)
   const sessionId = untrack(() => props.session.id)
   const terminalKey = untrack(() => props.terminalKey)
   const held: HeldPty = {ptyId: '', cursor: undefined}
+  const [mounted, setMounted] = createSignal<HTMLDivElement>()
   const model = createTerminalModel({
     transport: untrack(() => props.terminal.transport(server.client.experimental.persistentPty, held)),
     beforeConnect: async (size) => {
@@ -98,21 +108,50 @@ export default function TerminalSurface(props: {
       if (held.ptyId !== ptyId) Object.assign(held, {ptyId, cursor: undefined})
       props.terminal.opened({key: terminalKey, ptyId, model: request.model, busy: model.busy})
     },
-    theme: () =>
-      readTerminalTheme(
-        props.themeHost(),
-        untrack(() => ctx.appearance.mode()),
-      ),
+    theme: () => {
+      const element = untrack(mounted)
+      return element
+        ? readTerminalTheme(
+            element,
+            untrack(() => ctx.appearance.mode()),
+          )
+        : {}
+    },
   })
-  model.terminal.options.fontFamily = readTerminalFont(
-    untrack(() => props.themeHost()),
-    ctx.appearance.font('mono'),
+  const fontSize = model.terminal.options.fontSize ?? 13
+  const family = createMemo(() => {
+    const element = mounted()
+    return element && readTerminalFont(element, ctx.appearance.font('mono'))
+  })
+  const font = useQuery(() => ({
+    queryKey: ['terminal-font', family(), fontSize] as const,
+    queryFn: ({queryKey: [, name, size]}) => loadTerminalFont(document.fonts, name, size),
+    enabled: mounted() !== undefined,
+    staleTime: Infinity,
+    retry: false,
+  }))
+  const drawnFont = createMemo(() => {
+    if (font.isSuccess) return font.data
+    return font.isError ? FALLBACK_FONT : undefined
+  })
+  createKeyed(drawnFont, (drawn) => {
+    model.terminal.options.fontFamily = drawn
+    const element = mounted()
+    if (element && element.clientWidth > 0 && element.clientHeight > 0) model.fit()
+  })
+  createKeyed(
+    () => font.error,
+    (error) => ctx.log.warn({action: 'terminal', message: 'the terminal font did not load', sessionId, error}),
   )
   createKeyed(
-    () => ctx.appearance.mode(),
-    (scheme) => {
-      model.terminal.options.theme = readTerminalTheme(props.themeHost(), scheme)
+    () => {
+      const element = mounted()
+      return element && {element, scheme: ctx.appearance.mode()}
     },
+    ({element, scheme}) => {
+      model.terminal.options.theme = readTerminalTheme(element, scheme)
+    },
+    {equals: (previous, next) => previous.element === next.element && previous.scheme === next.scheme},
   )
   onCleanup(() => props.terminal.closed(terminalKey))
   const terminal = untrack(() => props.terminal)
@@ -148,7 +187,13 @@ export default function TerminalSurface(props: {
     )
   }
   return (
-    <div ref={interruptOnEscape} class="flex flex-1 flex-col min-h-0">
+    <div
+      ref={(element) => {
+        onMount(() => setMounted(element))
+        interruptOnEscape(element)
+      }}
+      class="flex flex-1 flex-col min-h-0"
+    >
       <Terminal model={model} onBackToChat={() => ctx.layout.close(PANEL_KEY, props.session)} class="flex-1 min-h-0" />
     </div>
   )

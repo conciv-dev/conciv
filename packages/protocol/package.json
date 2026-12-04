@@ -133,10 +133,6 @@
       "types": "./dist/schema/provider.d.ts",
       "import": "./dist/schema/provider.js"
     },
-    "./log-where": {
-      "types": "./dist/log-where.d.ts",
-      "import": "./dist/log-where.js"
-    },
     "./options": {
       "types": "./dist/options.d.ts",
       "import": "./dist/options.js"
@@ -188,13 +184,13 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "publint": "publint",
     "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
-    "@marcbachmann/cel-js": "catalog:",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@standard-schema/spec": "catalog:",

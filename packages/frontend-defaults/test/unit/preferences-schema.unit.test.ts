@@ -10,6 +10,7 @@ describe('the settings screen reads a stored skin and stored shortcuts', () => {
     launcher: 'hidden',
     openOnLoad: true,
     closeOnOutsideClick: true,
+    inspectable: true,
     commandShortcuts: {togglePanel: ['Mod+K']},
   }
 

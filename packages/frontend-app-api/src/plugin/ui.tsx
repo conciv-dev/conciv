@@ -31,6 +31,7 @@ import {
   Collapsible,
   createListCollection,
   Dialog,
+  Drawer,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -524,6 +525,24 @@ export const ui = OpaqueUi.createInstance('v1', {
         )}
       </For>
     </Tabs.Root>
+  ),
+  Drawer: (props) => (
+    <>
+      <Show when={props.open}>
+        <OpenLayer />
+      </Show>
+      <Drawer
+        open={props.open}
+        onOpenChange={props.onOpenChange}
+        title={props.title}
+        placement={props.placement}
+        snapPoints={props.snapPoints}
+        modal={props.contained !== true}
+        contained={props.contained}
+      >
+        {props.children}
+      </Drawer>
+    </>
   ),
 })
 

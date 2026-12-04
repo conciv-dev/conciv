@@ -26,7 +26,7 @@ import {
 import {widgetCaller} from '../../lib/cors.js'
 import {engineMcpUrl} from '../../engine-login.js'
 import {rowById} from '../../sessions/session-rows.js'
-import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter} from './sessions.js'
+import {buildHarnessMenuEntry, buildHarnessMeta, sessionsRouter, streamHarnessMenu} from './sessions.js'
 import {relayEvents} from './relay-events.js'
 import {tabsRouter} from './tabs.js'
 import {jobsRouter} from './jobs.js'
@@ -629,25 +629,19 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     meta: {
       models: os.meta.models.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(async (signal) => {
-            const harness = await chat.harnessFor(input.sessionId)
-            const {models, defaultModel, modelsFailed, login} = await buildHarnessMenuEntry(
-              harness,
-              signal,
-              chat.runtime,
-            )
-            return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
-          })
+          const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
+          const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
+          return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
         }),
       ),
       harnesses: os.meta.harnesses.handler(
-        handlerGen(function* () {
-          return yield* Effect.promise(async (signal) => ({
-            harnesses: await Promise.all(
-              chat.harnesses.map((harness) => buildHarnessMenuEntry(harness, signal, chat.runtime)),
+        handlerGen(function* ({signal}) {
+          const snapshots = yield* Stream.toAsyncIterableEffect(
+            streamHarnessMenu(chat.harnesses).pipe(
+              Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
             ),
-            defaultHarness: chat.defaultHarness.id,
-          }))
+          )
+          return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
         }),
       ),
       commands: os.meta.commands.handler(

@@ -1,140 +1,66 @@
-import {
-  createHistory,
-  parseHref,
-  type NavigationBlocker,
-  type ParsedHistoryState,
-  type RouterHistory,
-} from '@tanstack/history'
+import {createHistory, parseHref, type NavigationBlocker, type RouterHistory} from '@tanstack/history'
+import type {EvlogError} from 'evlog'
+import {causeFrom, persistenceErrors} from '@conciv/errors'
+import {decodeStack, encodeStack} from './codec.js'
+import {emptyStack, step, type Stack, type StackEvent} from './stack.js'
 
 export type WebStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-const DEFAULT_KEY = 'conciv-history'
-const MAX_ENTRIES = 100
-
-type PersistedEntry = {href: string; state?: ParsedHistoryState}
-type Persisted = {entries: PersistedEntry[]; index: number}
-
-function isEntryState(value: unknown): value is ParsedHistoryState {
-  return typeof value === 'object' && value !== null && '__TSR_index' in value && typeof value.__TSR_index === 'number'
+type WebStorageHistoryOptions = {
+  readonly storage: WebStorage
+  readonly key: string
+  readonly onError: (error: EvlogError) => void
 }
 
-function isPersistedEntry(value: unknown): value is PersistedEntry {
-  if (typeof value !== 'object' || value === null) return false
-  if (!('href' in value) || typeof value.href !== 'string') return false
-  return !('state' in value) || value.state === undefined || isEntryState(value.state)
+function readStack(opts: WebStorageHistoryOptions): Stack {
+  const raw = readRaw(opts)
+  if (!raw.ok) return emptyStack()
+  const decoded = decodeStack(raw.value)
+  if (decoded.ok) return decoded.stack
+  opts.onError(persistenceErrors.NOT_READ({key: opts.key, ...causeFrom(decoded.cause)}))
+  return emptyStack()
 }
 
-function isPersisted(value: unknown): value is Persisted {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'entries' in value &&
-    Array.isArray(value.entries) &&
-    value.entries.length > 0 &&
-    value.entries.every(isPersistedEntry) &&
-    'index' in value &&
-    typeof value.index === 'number' &&
-    Number.isInteger(value.index)
-  )
-}
-
-function readPersisted(storage: WebStorage, key: string): Persisted {
+function readRaw(
+  opts: WebStorageHistoryOptions,
+): {readonly ok: true; readonly value: string | null} | {readonly ok: false} {
   try {
-    const raw = storage.getItem(key)
-    if (!raw) return {entries: [{href: '/'}], index: 0}
-    const parsed: unknown = JSON.parse(raw)
-    if (!isPersisted(parsed)) return {entries: [{href: '/'}], index: 0}
-    return {entries: parsed.entries, index: Math.min(Math.max(parsed.index, 0), parsed.entries.length - 1)}
-  } catch {
-    return {entries: [{href: '/'}], index: 0}
+    return {ok: true, value: opts.storage.getItem(opts.key)}
+  } catch (cause) {
+    opts.onError(persistenceErrors.NOT_READ({key: opts.key, ...causeFrom(cause)}))
+    return {ok: false}
   }
 }
 
-function freshState(position: number): ParsedHistoryState {
-  return {key: crypto.randomUUID().slice(0, 8), __TSR_index: position}
+function save(opts: WebStorageHistoryOptions, stack: Stack): void {
+  try {
+    opts.storage.setItem(opts.key, encodeStack(stack))
+  } catch (cause) {
+    opts.onError(persistenceErrors.NOT_STORED({key: opts.key, ...causeFrom(cause)}))
+  }
 }
 
-function rehydratedState(entry: PersistedEntry, position: number): ParsedHistoryState {
-  return entry.state ? {...entry.state, __TSR_index: position} : freshState(position)
-}
-
-export type WebStorageHistory = RouterHistory & {restore: () => void}
-
-export function createWebStorageHistory(opts: {storage: WebStorage; key?: string}): WebStorageHistory {
-  const key = opts.key ?? DEFAULT_KEY
-  const entries: string[] = []
-  const states: ParsedHistoryState[] = []
-  let index = 0
-
-  const persist = (): void => {
-    try {
-      const combined = entries.map((href, position) => ({href, state: states[position]}))
-      opts.storage.setItem(key, JSON.stringify({entries: combined, index}))
-    } catch {
-      return
-    }
+export function createWebStorageHistory(opts: WebStorageHistoryOptions): RouterHistory {
+  const current = {stack: readStack(opts), blockers: Array.of<NavigationBlocker>()}
+  const apply = (event: StackEvent): void => {
+    current.stack = step(current.stack, event)
+    save(opts, current.stack)
   }
-
-  const trim = (): void => {
-    if (entries.length <= MAX_ENTRIES) return
-    const excess = entries.length - MAX_ENTRIES
-    entries.splice(0, excess)
-    states.splice(0, excess)
-    index = Math.max(index - excess, 0)
-  }
-
-  const read = (): void => {
-    const persisted = readPersisted(opts.storage, key)
-    entries.splice(0, entries.length, ...persisted.entries.map((entry) => entry.href))
-    states.splice(0, states.length, ...persisted.entries.map(rehydratedState))
-    index = persisted.index
-    trim()
-  }
-
-  read()
-
-  let blockers: Array<NavigationBlocker> = []
-
-  const history = createHistory({
-    getLocation: () => parseHref(entries[index] ?? '/', states[index]),
-    getLength: () => entries.length,
-    pushState: (path, state) => {
-      if (index < entries.length - 1) {
-        entries.splice(index + 1)
-        states.splice(index + 1)
-      }
-      entries.push(path)
-      states.push(state)
-      index = entries.length - 1
-      trim()
-      persist()
+  return createHistory({
+    getLocation: () => {
+      const entry = current.stack.entries[current.stack.index]
+      return parseHref(entry?.href ?? '/', entry?.state)
     },
-    replaceState: (path, state) => {
-      entries[index] = path
-      states[index] = state
-      persist()
-    },
-    back: () => {
-      index = Math.max(index - 1, 0)
-      persist()
-    },
-    forward: () => {
-      index = Math.min(index + 1, entries.length - 1)
-      persist()
-    },
-    go: (n) => {
-      index = Math.min(Math.max(index + n, 0), entries.length - 1)
-      persist()
-    },
+    getLength: () => current.stack.entries.length,
+    pushState: (href, state) => apply({type: 'push', href, state}),
+    replaceState: (href, state) => apply({type: 'replace', href, state}),
+    back: () => apply({type: 'go', delta: -1}),
+    forward: () => apply({type: 'go', delta: 1}),
+    go: (delta) => apply({type: 'go', delta}),
     createHref: (path) => path,
-    getBlockers: () => blockers,
+    getBlockers: () => current.blockers,
     setBlockers: (next) => {
-      blockers = next
+      current.blockers = next
     },
   })
-  const restore = (): void => {
-    read()
-    history.notify({type: 'REPLACE'})
-  }
-  return Object.assign(history, {restore})
 }

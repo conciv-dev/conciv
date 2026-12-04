@@ -9,10 +9,16 @@ export const engineErrorEntries = {
   },
   LOGS_WHERE: {
     status: 400,
-    message: ({detail, position}: {detail: string; position: number}) =>
-      `the logs where cannot run in the log store, at ${position}: ${detail}`,
-    why: 'the where expression is compiled to SQL, and this part of it has no SQL form',
-    fix: 'use ==, !=, <, <=, >, >=, &&, ||, !, in [...], startsWith, endsWith, contains and has() on columns and data paths',
+    message: ({detail}: {detail: string; position: number}) => detail,
+    why: 'the where is checked before it runs: it must parse as CEL, name only log fields and give true or false',
+    fix: 'check the expression where the position points',
+  },
+  LOGS_TOO_BROAD: {
+    status: 400,
+    message: ({cap}: {cap: number}) =>
+      `the logs query reads more than ${cap.toLocaleString('en')} rows to check its where`,
+    why: 'SQL could narrow the rows only by the parts of the where it can run, and the rest of the where runs on every row it reads',
+    fix: 'narrow it with level, service, source, sessionId or status equalities, or a shorter since/until',
   },
   UNAUTHORIZED: {
     status: 401,

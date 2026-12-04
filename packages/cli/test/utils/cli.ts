@@ -6,6 +6,8 @@ import {createRequire} from 'node:module'
 import {createServer} from 'node:net'
 import {constants} from 'node:os'
 import {join} from 'node:path'
+import {stripVTControlCharacters} from 'node:util'
+import {spawn as spawnTerminal} from '@lydell/node-pty'
 import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 
@@ -43,13 +45,20 @@ async function engineEnv(options: CliOptions): Promise<Record<string, string>> {
   return {CONCIV_PORT: await closedPort()}
 }
 
-function runChild(args: string[], options: CliOptions, home: string, reach: Record<string, string>): Promise<CliRun> {
+function childEnv(home: string, reach: Record<string, string>, options: CliOptions): NodeJS.ProcessEnv {
   const temporary = join(home, 'tmp')
   mkdirSync(temporary, {recursive: true})
-  const bin = createRequire(import.meta.url).resolve('@conciv/cli/bin')
-  const child = spawn(process.execPath, [bin, ...args], {
+  return {...isolatedEnv(process.env, home, temporary), ...reach, ...options.env}
+}
+
+function cliBin(): string {
+  return createRequire(import.meta.url).resolve('@conciv/cli/bin')
+}
+
+function runChild(args: string[], options: CliOptions, home: string, reach: Record<string, string>): Promise<CliRun> {
+  const child = spawn(process.execPath, [cliBin(), ...args], {
     cwd: options.cwd ?? home,
-    env: {...isolatedEnv(process.env, home, temporary), ...reach, ...options.env},
+    env: childEnv(home, reach, options),
     stdio: ['ignore', 'pipe', 'pipe'],
     signal: AbortSignal.timeout(CLI_DEADLINE_MS),
   })
@@ -80,4 +89,19 @@ export async function cli(args: string[], options: CliOptions = {}): Promise<Cli
   } finally {
     await rm(home, {recursive: true, force: true, maxRetries: 10, retryDelay: 50})
   }
+}
+
+type TerminalRun = {lines: string[]; exitCode: number}
+
+export async function cliInTerminal(args: string[], engine: CliEngine): Promise<TerminalRun> {
+  const terminal = spawnTerminal(process.execPath, [cliBin(), ...args], {
+    cols: 110,
+    rows: 40,
+    cwd: engine.home,
+    env: childEnv(engine.home, await engineEnv({engine}), {}),
+  })
+  const output: string[] = []
+  terminal.onData((chunk) => output.push(chunk))
+  const {exitCode} = await new Promise<{exitCode: number}>((resolve) => terminal.onExit(resolve))
+  return {lines: stripVTControlCharacters(output.join('')).trimEnd().split(/\r?\n/), exitCode}
 }

@@ -16,6 +16,18 @@ export interface App {
   readonly channel: 'local' | 'dev' | 'beta' | 'prod'
   readonly platform: 'web' | 'desktop'
   readonly packaged: boolean
+  /**
+   * Whether the user lets the agent inspect conciv itself: Settings › Advanced › "Let the agent inspect conciv", off
+   * by default, per project or for all projects. While it is on, a plugin that reads or records the page includes
+   * conciv's own UI and requests, read-only: the agent never acts on conciv, and the permission cards are never a
+   * target. Reactive.
+   *
+   * @example
+   * ```ts
+   * const hidden = () => (ctx.app.inspectable() ? [] : [CONCIV_UI_SELECTOR])
+   * ```
+   */
+  inspectable(): boolean
 }
 
 declare const brand: unique symbol

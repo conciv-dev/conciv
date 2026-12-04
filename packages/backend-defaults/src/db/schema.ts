@@ -1,4 +1,3 @@
-import {sql} from 'drizzle-orm'
 import {index, integer, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {DraftItem, SessionId} from '@conciv/types/chat-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -65,9 +64,6 @@ export const logEvents = sqliteTable(
     error: text('error'),
     data: text('data'),
     createdAt: text('created_at').notNull(),
-    plugin: text('plugin').generatedAlwaysAs(sql`json_extract(data, '$.plugin')`, {mode: 'virtual'}),
-    kind: text('kind').generatedAlwaysAs(sql`json_extract(data, '$.kind')`, {mode: 'virtual'}),
-    traceId: text('trace_id').generatedAlwaysAs(sql`json_extract(data, '$.traceId')`, {mode: 'virtual'}),
   },
   (table) => [
     index('log_events_timestamp_idx').on(table.timestamp),
@@ -77,8 +73,5 @@ export const logEvents = sqliteTable(
     index('log_events_request_id_idx').on(table.requestId),
     index('log_events_session_id_idx').on(table.sessionId),
     index('log_events_created_at_idx').on(table.createdAt),
-    index('log_events_plugin_idx').on(table.plugin),
-    index('log_events_kind_idx').on(table.kind),
-    index('log_events_trace_id_idx').on(table.traceId),
   ],
 )

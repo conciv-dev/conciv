@@ -2,11 +2,16 @@ import {describe, expect, test, it} from 'vitest'
 import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
+import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {browserTabsOnceCounted} from '../utils/engine-client.js'
+import {createORPCClient} from '@orpc/client'
+import type {EngineClient} from '@conciv/client'
+import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
 
 describe('the panel size', () => {
@@ -96,21 +101,31 @@ describe('the launcher corner sets where the panel grows', () => {
   })
 })
 
-describe('Escape keeps its place', () => {
-  test('Escape on settings goes back to the chat with focus on Settings', async () => {
+describe('settings inside the session', () => {
+  test('settings keep the session header and the session tabs with none selected, Tab reaches them, and the pressed Settings button or Escape return to the board', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
-
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await mountShell({engine: boardEngine()})
+    expect(await screen.findByRole('button', {name: 'Settings', pressed: false})).toBeVisible()
+    await user.click(await screen.findByRole('tab', {name: 'Board'}))
+    await user.click(screen.getByRole('button', {name: 'Settings'}))
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
+    const views = screen.getByRole('tablist', {name: 'Session views'})
+    expect(views).toBeVisible()
+    expect(within(views).queryByRole('tab', {selected: true})).not.toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'Session options'})).toBeVisible()
+    expect(screen.getByRole('button', {name: 'Settings'})).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
+    await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
-    expect(general).toHaveFocus()
+    await user.keyboard('{Tab>6/}')
+    expect(within(views).getByRole('tab', {name: 'Chat'})).toHaveFocus()
+    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
     await user.keyboard('{Escape}')
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    const settings = screen.getByRole('link', {name: 'Settings'})
-    await expect.element(settings).toHaveFocus()
-    expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
   })
 })
 
@@ -354,6 +369,39 @@ describe('where the app opens', () => {
   })
 })
 
+describe('a named widget across a remount', () => {
+  test('a named widget comes back where it was with the way back, and an unnamed one starts over', async () => {
+    const user = userEvent.setup()
+    const engine = boardEngine()
+    const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    await user.click(await screen.findByRole('tab', {name: 'Board'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    cleanup()
+
+    const second = shellEngine()
+    const widget = await mountShell({engine, browserTab, navigation: {widget: 'docs'}, rebinds: [second]})
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
+    expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
+    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await widget.engine.rebind({apiBase: second.apiBase})
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('button', {name: 'Settings', pressed: true}))
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
+    cleanup()
+
+    await mountShell({engine, navigation: {widget: undefined}})
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
+  })
+})
+
 describe('a page that docks the chat', () => {
   test('the docked chat opens on load with no close control', async () => {
     await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel/latest']})
@@ -397,11 +445,13 @@ describe('logging in', () => {
   test('a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
-    await mountShell({engine, initialEntries: ['/']})
+    const history = createMemoryHistory({initialEntries: ['/']})
+    await mountShell({engine, history})
 
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()
+    expect(history.location.pathname).toBe('/login')
 
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard('000000')
@@ -434,6 +484,8 @@ describe('logging in', () => {
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
     await expect.element(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    const session = history.location.pathname
+    expect(session).toMatch(/^\/panel\/ses_[^/]+$/)
     engine.revokeBrowsers()
     expect(await screen.findByText('This browser is no longer authorized to use conciv.')).toBeVisible()
     expect(screen.getByRole('button', {name: 'This browser is no longer authorized to use conciv.'})).toBeDisabled()
@@ -447,9 +499,11 @@ describe('logging in', () => {
 
     await user.click(logIn)
     const again = await screen.findByRole('dialog', {name: 'Authorize conciv'})
+    expect(history.location.pathname).toBe(`${session}/login`)
     await user.click(within(again).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard(engine.loginCode())
     await expect.element(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    expect(history.location.pathname).toBe(session)
     expect(screen.queryByRole('button', {name: 'Log in'})).not.toBeInTheDocument()
   })
 })

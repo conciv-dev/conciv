@@ -1,291 +1,267 @@
-import {and, asc, desc, gte, lte, or, sql, type SQL, type SQLWrapper} from 'drizzle-orm'
-import {z} from 'zod'
-import type {LogGroup, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
+import {and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, lt, lte, sql, type SQL} from 'drizzle-orm'
+import type {SQLiteColumn} from 'drizzle-orm/sqlite-core'
+import {Effect} from 'effect'
+import {omit, pick} from 'es-toolkit'
+import type {LogsQuery} from '@conciv/protocol'
+import {PUSHED_COLUMNS, type PushedColumn} from '@internal/logs-query/where'
+import {
+  ATTRIBUTE_FIELDS,
+  bucketSize,
+  dataPath,
+  isDataKey,
+  keyValue,
+  type GroupCount,
+  type GroupRequest,
+  type StoredLogEvent,
+  type ValueCount,
+} from '@internal/logs-query/rows'
+import * as LogRows from '@internal/logs-query/log-rows'
+import type {ConcivDb} from '../../db/connection.js'
 import {logEvents} from '../../db/schema.js'
 
-type Measure = NonNullable<LogsQuery['measures']>[number]
+const COLUMNS: Readonly<Record<string, SQLiteColumn>> = omit(getTableColumns(logEvents), ['createdAt'])
 
-type SortDirection = 'asc' | 'desc'
+const PUSHED: Readonly<Record<PushedColumn, SQLiteColumn>> = pick(getTableColumns(logEvents), PUSHED_COLUMNS)
 
-const COLUMNS = {
-  id: logEvents.id,
-  timestamp: logEvents.timestamp,
-  level: logEvents.level,
-  service: logEvents.service,
-  environment: logEvents.environment,
-  message: logEvents.message,
-  method: logEvents.method,
-  path: logEvents.path,
-  status: logEvents.status,
-  durationMs: logEvents.durationMs,
-  requestId: logEvents.requestId,
-  source: logEvents.source,
-  sessionId: logEvents.sessionId,
-  error: logEvents.error,
-  data: logEvents.data,
-  createdAt: logEvents.createdAt,
-  plugin: logEvents.plugin,
-  kind: logEvents.kind,
-  traceId: logEvents.traceId,
-}
-
-const BUCKET_MS = {'1m': 60_000, '5m': 300_000, '1h': 3_600_000, '1d': 86_400_000}
-
-const PERCENTILES = {median: 50, p75: 75, p95: 95, p99: 99}
-
-const COMPARISONS = {'=': '=', '!=': '!=', '<': '<', '<=': '<=', '>': '>', '>=': '>='}
-
-function isColumn(field: string): field is keyof typeof COLUMNS {
-  return Object.hasOwn(COLUMNS, field)
-}
-
-export function columnSql(column: string): SQL | undefined {
-  return isColumn(column) ? sql`${COLUMNS[column]}` : undefined
-}
-
-function fieldSql(field: string): SQL {
-  const column = columnSql(field)
-  if (column !== undefined) return column
-  const path = sql`json_extract(${logEvents.data}, ${`$.${field}`})`
-  if (!field.includes('.')) return path
-  return sql`coalesce(json_extract(${logEvents.data}, ${`$."${field}"`}), ${path})`
-}
-
-type Window = Pick<LogsQuery, 'since' | 'until' | 'text'>
-
-export function escapeLike(text: string): string {
+function escapeLike(text: string): string {
   return text.replaceAll(/[\\%_]/g, (match) => `\\${match}`)
 }
 
-export function likeSql(target: SQLWrapper, pattern: string): SQL {
-  return sql`${target} like ${pattern} escape '\\'`
+function textSql(text: string): SQL {
+  const pattern = `%${escapeLike(text)}%`
+  return sql`(${logEvents.message} like ${pattern} escape '\\' or exists (select 1 from json_tree(${logEvents.data}) as leaf where leaf.type = 'text' and leaf.value like ${pattern} escape '\\'))`
 }
 
-function whereSql(input: Window, where: SQL | undefined): SQL | undefined {
-  const text = input.text === undefined ? undefined : `%${escapeLike(input.text)}%`
+function narrowSql(narrow: LogRows.Narrow): SQL | undefined {
   return and(
-    input.since === undefined ? undefined : gte(logEvents.timestamp, input.since),
-    input.until === undefined ? undefined : lte(logEvents.timestamp, input.until),
-    text === undefined ? undefined : or(likeSql(logEvents.message, text), likeSql(logEvents.data, text)),
-    where,
+    narrow.since === undefined ? undefined : gte(logEvents.timestamp, narrow.since),
+    narrow.until === undefined ? undefined : lte(logEvents.timestamp, narrow.until),
+    narrow.text === undefined ? undefined : textSql(narrow.text),
+    ...narrow.pushed.map((condition) => inArray(PUSHED[condition.column], [...condition.values])),
   )
 }
 
-export type Cursor = {readonly value: string | number | null; readonly id: string}
+function columnFor(field: string): SQLiteColumn {
+  return COLUMNS[field] ?? logEvents.timestamp
+}
 
-function afterCursor(expression: SQL, direction: SortDirection, cursor: Cursor): SQL | undefined {
+type SortDirection = LogRows.RowOrder['dir']
+
+function afterCursor(sort: SQLiteColumn, direction: SortDirection, cursor: LogRows.Cursor): SQL {
   const {value, id} = cursor
-  if (direction === 'desc' && value === null) return sql`(${expression} is null and ${logEvents.id} < ${id})`
+  if (direction === 'desc' && value === null) return sql`(${sort} is null and ${logEvents.id} < ${id})`
   if (direction === 'desc')
-    return sql`(${expression} < ${value} or (${expression} = ${value} and ${logEvents.id} < ${id}) or ${expression} is null)`
-  if (value === null) return sql`((${expression} is null and ${logEvents.id} > ${id}) or ${expression} is not null)`
-  return sql`(${expression} > ${value} or (${expression} = ${value} and ${logEvents.id} > ${id}))`
+    return sql`(${sort} < ${value} or (${sort} = ${value} and ${logEvents.id} < ${id}) or ${sort} is null)`
+  if (value === null) return sql`((${sort} is null and ${logEvents.id} > ${id}) or ${sort} is not null)`
+  return sql`(${sort} > ${value} or (${sort} = ${value} and ${logEvents.id} > ${id}))`
 }
 
-export type RawQuery = {where: SQL | undefined; sort: SQL; direction: SortDirection}
-
-export function sortSql(input: LogsQuery): SQL {
-  const by = input.order?.by ?? 'timestamp'
-  return fieldSql(by.startsWith('measure:') ? 'timestamp' : by)
+function orderSql(sort: SQLiteColumn, direction: SortDirection): SQL[] {
+  const order = direction === 'desc' ? desc : asc
+  return [order(sort), order(logEvents.id)]
 }
 
-export function rawQuery(input: LogsQuery, where: SQL | undefined, cursor: Cursor | undefined): RawQuery {
-  const sort = sortSql(input)
-  const direction = input.order?.dir ?? 'desc'
-  const after = cursor === undefined ? undefined : afterCursor(sort, direction, cursor)
-  return {where: and(whereSql(input, where), after), sort, direction}
+type StoredKey = string | number | null
+
+type GroupRow = {
+  readonly k0: StoredKey
+  readonly k1: StoredKey
+  readonly k2: StoredKey
+  readonly b: number | null
+  readonly n: number
 }
 
-export function orderSql(query: RawQuery): SQL[] {
-  const order = query.direction === 'desc' ? desc : asc
-  return [order(query.sort), order(logEvents.id)]
+function keySql(key: string): SQL<StoredKey> {
+  const path = dataPath(key)
+  return path === undefined ? sql<StoredKey>`${columnFor(key)}` : sql<StoredKey>`${logEvents.data} -> ${path}`
 }
 
-export function isGrouped(input: LogsQuery): boolean {
-  return (input.measures?.length ?? 0) > 0
+function slotSql(groupBy: readonly string[], index: number): SQL<StoredKey> {
+  const key = groupBy[index]
+  return key === undefined ? sql<null>`null` : keySql(key)
 }
 
-function name(prefix: string, index: number): SQL {
-  return sql.raw(`${prefix}${index}`)
+function bucketSql(bucket: LogsQuery['bucket']): SQL<number | null> {
+  if (bucket === undefined) return sql<null>`null`
+  const size = bucketSize(bucket)
+  const time = sql`cast(round(unixepoch(${logEvents.timestamp}, 'subsec') * 1000) as integer)`
+  return sql<number>`${time} - (${time} % ${size} + ${size}) % ${size}`
 }
 
-function bucketSql(size: number): SQL {
-  return sql`strftime('%Y-%m-%dT%H:%M:%fZ', (cast(unixepoch(${logEvents.timestamp}, 'subsec') * 1000 as integer) / ${sql.raw(String(size))} * ${sql.raw(String(size))}) / 1000.0, 'unixepoch')`
+function presentSql(key: string): SQL {
+  const path = dataPath(key)
+  if (path === undefined) return sql`${columnFor(key)} is not null`
+  return sql`coalesce(json_type(${logEvents.data}, ${path}), 'null') not in ('null', 'object', 'array')`
 }
 
-function percentile(measure: Measure): number | undefined {
-  if (measure.fn === 'median' || measure.fn === 'p75' || measure.fn === 'p95' || measure.fn === 'p99')
-    return PERCENTILES[measure.fn]
-  return undefined
-}
-
-function aggregateSql(measure: Measure, index: number): SQL {
-  const value = name('v', index)
-  const rank = percentile(measure)
-  if (rank !== undefined)
-    return sql`max(case when ${name('r', index)} = (${name('n', index)} * ${sql.raw(String(rank))} + 99) / 100 then ${value} end)`
-  if (measure.fn === 'count') return measure.field === undefined ? sql`count(*)` : sql`count(${value})`
-  if (measure.fn === 'count_unique') return sql`count(distinct ${value})`
-  return sql`${sql.raw(measure.fn)}(${value})`
-}
-
-function partitionSql(partition: readonly SQL[], extra: SQL | undefined): SQL {
-  const parts = extra === undefined ? [...partition] : [...partition, extra]
-  return parts.length === 0 ? sql`` : sql`partition by ${sql.join(parts, sql`, `)}`
-}
-
-function windowsSql(measures: readonly Measure[], partition: readonly SQL[]): SQL[] {
-  return measures.flatMap((measure, index) => {
-    if (percentile(measure) === undefined) return []
-    const value = name('v', index)
-    return [
-      sql`case when ${value} is null then null else row_number() over (${partitionSql(partition, sql`${value} is null`)} order by ${value}) end as ${name('r', index)}`,
-      sql`count(${value}) over (${partitionSql(partition, undefined)}) as ${name('n', index)}`,
-    ]
-  })
-}
-
-function havingSql(input: LogsQuery, measures: readonly Measure[]): SQL {
-  const having = (input.having ?? []).flatMap((condition) => {
-    const measure = measures[condition.measure]
-    if (measure === undefined) return []
-    return [sql`${aggregateSql(measure, condition.measure)} ${sql.raw(COMPARISONS[condition.op])} ${condition.value}`]
-  })
-  return having.length === 0 ? sql`` : sql`having ${sql.join(having, sql` and `)}`
-}
-
-function aggregatedSql(source: SQL, partition: readonly SQL[], measures: readonly Measure[], having: SQL): SQL {
-  const windows = windowsSql(measures, partition)
-  const ranked = windows.length === 0 ? source : sql`(select *, ${sql.join(windows, sql`, `)} from ${source})`
-  const columns = [
-    ...partition,
-    ...measures.map((measure, index) => sql`${aggregateSql(measure, index)} as ${name('m', index)}`),
-  ]
-  const grouping = partition.length === 0 ? sql`` : sql`group by ${sql.join([...partition], sql`, `)}`
-  return sql`select ${sql.join(columns, sql`, `)} from ${ranked} ${grouping} ${having}`
-}
-
-function baseSql(input: LogsQuery, where: SQL | undefined, measures: readonly Measure[]): SQL {
-  const groups = input.groupBy ?? []
-  const columns = [
-    ...groups.map((key, index) => sql`${fieldSql(key)} as ${name('g', index)}`),
-    sql`${input.bucket === undefined ? sql`null` : bucketSql(BUCKET_MS[input.bucket])} as b`,
-    ...measures.map(
-      (measure, index) => sql`${measure.field === undefined ? sql`1` : fieldSql(measure.field)} as ${name('v', index)}`,
+function keyOrderSql(key: string, direction: SortDirection): SQL[] {
+  const path = dataPath(key)
+  const order = direction === 'desc' ? desc : asc
+  if (path === undefined) return [order(columnFor(key))]
+  return [
+    order(
+      sql`case json_type(${logEvents.data}, ${path}) when 'true' then 1 when 'false' then 1 when 'integer' then 2 when 'real' then 2 else 3 end`,
     ),
+    order(sql`${logEvents.data} ->> ${path}`),
   ]
-  const condition = whereSql(input, where)
-  return sql`select ${sql.join(columns, sql`, `)} from ${logEvents} ${condition === undefined ? sql`` : sql`where ${condition}`}`
 }
 
-function foldedSql(groupKeys: readonly SQL[], measures: readonly Measure[]): SQL {
-  const matches = sql.join(
-    groupKeys.map((key) => sql`top.${key} is base.${key}`),
-    sql` and `,
-  )
-  const kept = sql`exists (select 1 from top where ${matches})`
-  const columns = [
-    ...groupKeys.map((key) => sql`case when ${kept} then base.${key} end as ${key}`),
-    sql`base.b as b`,
-    sql`case when ${kept} then 0 else 1 end as other`,
-    ...measures.map((_, index) => sql`base.${name('v', index)} as ${name('v', index)}`),
-  ]
-  return sql`(select ${sql.join(columns, sql`, `)} from base)`
-}
-
-function groupOrderSql(input: LogsQuery): SQL {
+function groupOrderSql(input: GroupRequest, bucket: SQL, counted: SQL): SQL[] {
+  const groupBy = input.groupBy ?? []
+  const defaults = [asc(bucket), desc(counted), ...groupBy.flatMap((key) => keyOrderSql(key, 'asc'))]
   const order = input.order
-  if (order === undefined) return sql`order by b asc, m0 desc`
-  const direction = sql.raw(order.dir)
-  if (order.by.startsWith('measure:'))
-    return sql`order by ${name('m', Number(order.by.slice('measure:'.length)))} ${direction}`
-  const groupIndex = (input.groupBy ?? []).indexOf(order.by)
-  return sql`order by ${groupIndex >= 0 ? name('g', groupIndex) : sql`b`} ${direction}`
+  if (order === undefined) return defaults
+  const direction = order.dir === 'desc' ? desc : asc
+  if (order.by === 'count') return [direction(counted), ...defaults]
+  if (groupBy.includes(order.by)) return [...keyOrderSql(order.by, order.dir), ...defaults]
+  return [direction(bucket), ...defaults]
 }
 
-export function groupedSql(input: LogsQuery, where: SQL | undefined): SQL {
-  const groups = input.groupBy ?? []
-  const measures = input.measures ?? []
-  const groupKeys = groups.map((_, index) => name('g', index))
-  const base = sql`base as (${baseSql(input, where, measures)})`
-  const order = groupOrderSql(input)
-  const having = havingSql(input, measures)
-  if (input.topN === undefined || groupKeys.length === 0) {
-    const grouped = aggregatedSql(sql`base`, [...groupKeys, sql`b`], measures, having)
-    return sql`with ${base} select * from (${grouped}) ${order} limit ${input.limit}`
-  }
-  const firstMeasure = measures.slice(0, 1)
-  const ranking = aggregatedSql(sql`base`, groupKeys, firstMeasure, sql``)
-  const top = sql`top as (select ${sql.join(groupKeys, sql`, `)} from (${ranking}) order by m0 desc limit ${input.topN})`
-  const grouped = aggregatedSql(foldedSql(groupKeys, measures), [...groupKeys, sql`b`, sql`other`], measures, having)
-  return sql`with ${base}, ${top} select * from (${grouped}) ${order} limit ${input.limit}`
+function storedValue(stored: StoredKey, key: string): unknown {
+  if (dataPath(key) === undefined || typeof stored !== 'string') return stored
+  const parsed: unknown = JSON.parse(stored)
+  return parsed
 }
 
-const GroupRowSchema = z.record(z.string(), z.unknown())
+function readGroupCounts(rows: readonly GroupRow[], input: GroupRequest): GroupCount[] {
+  return rows.map((row) => {
+    const slots = [row.k0, row.k1, row.k2]
+    return {
+      keys: (input.groupBy ?? []).map((key, index) => keyValue(storedValue(slots[index] ?? null, key))),
+      bucket: row.b === null ? null : new Date(row.b).toISOString(),
+      count: row.n,
+    }
+  })
+}
 
-const KeySchema = z.union([z.string(), z.number(), z.null()]).catch(null)
+function readFieldCounts(rows: readonly Readonly<Record<string, number>>[]): ValueCount[] {
+  const [first] = rows
+  return ATTRIBUTE_FIELDS.flatMap((field) => {
+    const counted = first?.[field] ?? 0
+    return counted > 0 ? [{value: field, count: counted}] : []
+  })
+}
 
-const ValueSchema = z.number().nullable().catch(null)
-
-export function readGroup(row: unknown, input: LogsQuery): LogGroup {
-  const fields = GroupRowSchema.parse(row)
-  const groups = input.groupBy ?? []
-  const other = fields['other'] === 1
-  const keys = Object.fromEntries(
-    groups.map((key, index) => [key, other ? null : KeySchema.parse(fields[`g${index}`])]),
+function readDataKeyCounts(rows: readonly {readonly key: string | number; readonly n: number}[]): ValueCount[] {
+  return rows.flatMap(({key, n}) =>
+    typeof key === 'string' && isDataKey(key) ? [{value: `data.${key}`, count: n}] : [],
   )
-  return {
-    keys,
-    bucket: z.string().nullable().catch(null).parse(fields['b']),
-    values: (input.measures ?? []).map((_, index) => ValueSchema.parse(fields[`m${index}`])),
-    other,
-  }
 }
 
-const ATTRIBUTE_COLUMNS = [
-  'level',
-  'service',
-  'environment',
-  'message',
-  'method',
-  'path',
-  'status',
-  'durationMs',
-  'requestId',
-  'source',
-  'sessionId',
-  'error',
-] as const
-
-function attributesWhereSql(input: LogsAttributes, where: SQL | undefined, extra: SQL): SQL {
-  return and(whereSql(input, where), extra) ?? extra
-}
-
-export function attributeKeysSql(input: LogsAttributes, where: SQL | undefined): SQL {
-  const columns = sql.join(
-    ATTRIBUTE_COLUMNS.map((column) => sql`${column}, ${COLUMNS[column]}`),
-    sql`, `,
+function selectedColumns(fields: Iterable<string>): Record<string, SQLiteColumn> {
+  return Object.fromEntries(
+    [...fields].flatMap((field) => (COLUMNS[field] === undefined ? [] : [[field, columnFor(field)]])),
   )
-  const fields = sql`json_patch(json_object(${columns}), coalesce(${logEvents.data}, '{}'))`
-  return sql`select attribute.key as "key", count(*) as "count" from ${logEvents}, json_each(${fields}) as attribute where ${attributesWhereSql(input, where, sql`attribute.type != 'null'`)} group by "key" order by "count" desc, "key" asc limit ${input.limit}`
 }
 
-export function attributeValuesSql(input: LogsAttributes, where: SQL | undefined, key: string): SQL {
-  const value = fieldSql(key)
-  return sql`select ${value} as "value", count(*) as "count" from ${logEvents} where ${attributesWhereSql(input, where, sql`${value} is not null`)} group by "value" order by "count" desc, "value" asc limit ${input.limit}`
+export function insertRows(db: ConcivDb, rows: readonly StoredLogEvent[]) {
+  return db.insert(logEvents).values([...rows])
 }
 
-const AttributeKeySchema = z.object({key: z.string(), count: z.number()})
-
-const AttributeValueSchema = z.object({
-  value: z.union([z.string(), z.number(), z.boolean(), z.null()]).catch(null),
-  count: z.number(),
-})
-
-export function readAttributeKeys(rows: readonly unknown[]): LogsAttributesOutput['keys'] {
-  return rows.map((row) => AttributeKeySchema.parse(row))
+function selectGroups(db: ConcivDb, narrow: LogRows.Narrow, input: GroupRequest) {
+  const groupBy = input.groupBy ?? []
+  const bucket = bucketSql(input.bucket)
+  const counted = count()
+  return db
+    .select({k0: slotSql(groupBy, 0), k1: slotSql(groupBy, 1), k2: slotSql(groupBy, 2), b: bucket, n: counted})
+    .from(logEvents)
+    .where(and(narrowSql(narrow), ...groupBy.map(presentSql)))
+    .groupBy(...groupBy.map(keySql), bucket)
+    .orderBy(...groupOrderSql(input, bucket, counted))
+    .limit(input.limit)
 }
 
-export function readAttributeValues(rows: readonly unknown[]): LogsAttributesOutput['values'] {
-  return rows.map((row) => AttributeValueSchema.parse(row))
+function selectFieldCounts(db: ConcivDb, narrow: LogRows.Narrow) {
+  const counts: Record<string, SQL<number>> = Object.fromEntries(
+    ATTRIBUTE_FIELDS.map((field) => [field, count(columnFor(field))]),
+  )
+  return db.select(counts).from(logEvents).where(narrowSql(narrow))
+}
+
+function selectDataKeyCounts(db: ConcivDb, narrow: LogRows.Narrow) {
+  const key = sql<string | number>`entry.key`
+  return db
+    .select({key, n: count()})
+    .from(sql`${logEvents}, json_each(${logEvents.data}) as entry`)
+    .where(and(narrowSql(narrow), sql`entry.type != 'null'`))
+    .groupBy(key)
+}
+
+function selectValueCounts(db: ConcivDb, narrow: LogRows.Narrow, key: string, limit: number) {
+  const value = keySql(key)
+  const counted = count()
+  return db
+    .select({value, n: counted})
+    .from(logEvents)
+    .where(and(narrowSql(narrow), presentSql(key)))
+    .groupBy(value)
+    .orderBy(desc(counted), ...keyOrderSql(key, 'asc'))
+    .limit(limit)
+}
+
+export function logRows(db: ConcivDb): LogRows.Interface {
+  return LogRows.Service.of({
+    count: (narrow) =>
+      db
+        .select({n: count()})
+        .from(logEvents)
+        .where(narrowSql(narrow))
+        .pipe(
+          Effect.orDie,
+          Effect.map(([row]) => row?.n ?? 0),
+        ),
+    find: (id) =>
+      db
+        .select()
+        .from(logEvents)
+        .where(eq(logEvents.id, id))
+        .limit(1)
+        .pipe(
+          Effect.orDie,
+          Effect.map(([row]) => row),
+        ),
+    page: (narrow, {order, after, size}) => {
+      const sort = columnFor(order.by)
+      return db
+        .select()
+        .from(logEvents)
+        .where(and(narrowSql(narrow), after === undefined ? undefined : afterCursor(sort, order.dir, after)))
+        .orderBy(...orderSql(sort, order.dir))
+        .limit(size)
+        .pipe(Effect.orDie)
+    },
+    scan: (narrow, {after, size, fields}) =>
+      db
+        .select(selectedColumns(fields))
+        .from(logEvents)
+        .where(and(narrowSql(narrow), gt(logEvents.id, after)))
+        .orderBy(logEvents.id)
+        .limit(size)
+        .pipe(Effect.orDie),
+    groupCounts: (narrow, request) =>
+      selectGroups(db, narrow, request).pipe(
+        Effect.orDie,
+        Effect.map((rows) => readGroupCounts(rows, request)),
+      ),
+    keyCounts: (narrow) =>
+      Effect.all([selectFieldCounts(db, narrow), selectDataKeyCounts(db, narrow)]).pipe(
+        Effect.orDie,
+        Effect.map(([fields, keys]) => [...readFieldCounts(fields), ...readDataKeyCounts(keys)]),
+      ),
+    valueCounts: (narrow, key, limit) =>
+      selectValueCounts(db, narrow, key, limit).pipe(
+        Effect.orDie,
+        Effect.map((rows) => rows.map(({value, n}) => ({value: keyValue(storedValue(value, key)), count: n}))),
+      ),
+    insert: (rows) => insertRows(db, rows).pipe(Effect.orDie, Effect.asVoid),
+    deleteBefore: (cutoff) =>
+      db
+        .delete(logEvents)
+        .where(lt(logEvents.createdAt, cutoff))
+        .returning({id: logEvents.id})
+        .pipe(
+          Effect.orDie,
+          Effect.map((deleted) => deleted.length),
+        ),
+  })
 }

@@ -23,7 +23,7 @@
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
-    "@marcbachmann/cel-js": "catalog:",
+    "@internal/logs-query": "workspace:*",
     "@orpc/client": "catalog:",
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",

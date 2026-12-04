@@ -35,6 +35,12 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: 'No effect is registered under that name',
     fix: 'Call the effect tool with action list to see the registered effects.',
   },
+  CONCIV_UI_READ_ONLY: {
+    status: 403,
+    message: "That element is part of conciv's own UI, which the agent can read but never act on",
+    why: 'Page actions only reach the page. Settings › Advanced › "Let the agent inspect conciv" lets the agent read conciv, never click, type or change it, so it can never answer its own permission request.',
+    fix: 'Act on an element of the page instead; ask the user to do anything inside conciv.',
+  },
   INVALID_ARGS: {
     status: 400,
     message: 'The page operation was given invalid arguments',

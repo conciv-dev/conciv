@@ -38,7 +38,6 @@ export function SegmentField(props: FieldProps & {options: readonly Option[]}): 
         onValueChange={(details) => {
           if (details.value) field().handleChange(details.value)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <SegmentGroup.Indicator class={SEGMENT_INDICATOR} />
         <For each={local.options}>
@@ -104,7 +103,6 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
           const next = local.skins.find((name) => name === details.value)
           if (next) field().handleChange(next)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <For each={local.skins}>
           {(name) => (
@@ -141,7 +139,6 @@ export function SelectField(props: FieldProps & {options: readonly Option[]}): J
           const next = details.value.at(0)
           if (next) field().handleChange(next)
         }}
-        on:focusout={() => field().handleBlur()}
       >
         <Select.Control>
           <Select.Trigger class={SELECT_TRIGGER}>
@@ -179,7 +176,6 @@ export function SwitchField(props: FieldProps): JSX.Element {
         checked={field().state.value}
         readOnly={Boolean(local.lock)}
         onCheckedChange={(details) => field().handleChange(details.checked)}
-        on:focusout={() => field().handleBlur()}
       >
         <Switch.Control>
           <Switch.Thumb />

@@ -11,7 +11,7 @@ import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
-import {becameTrusted, engineLock, engineLocked, type EngineLogin} from './app/engine-login.js'
+import {becameTrusted, engineLock, engineLocked, engineLoginQueryOptions, type EngineLogin} from './app/engine-login.js'
 import type {ConcivTimings, Platform} from './app/platform.js'
 import type {ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
@@ -178,6 +178,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     apiBase,
   )
   const connected = config.connected ?? (() => true)
+  if (config.login !== undefined) void queryClient.prefetchQuery(engineLoginQueryOptions(apiBase(), config.login))
   const dispose = once(() => {
     engine.dispose()
     data.dispose()
@@ -230,6 +231,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   engine.watch({
     rerunRefused: () => {
       void queryClient.invalidateQueries({predicate: (query) => query.state.status === 'error'})
+      void router.invalidate()
     },
     trusted: once(() => {
       void data.forgetGoneDrafts(shownSessions())
@@ -251,6 +253,5 @@ declare module '@tanstack/solid-router' {
   }
   interface HistoryState {
     sessionMenuOpened?: true
-    restoreFocus?: 'settings'
   }
 }

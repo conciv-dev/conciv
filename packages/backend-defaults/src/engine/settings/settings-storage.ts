@@ -10,13 +10,15 @@ import {Effect, Schema} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema/schema'
 import {SettingsNamespaceSchema, type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
-import type {SettingsState} from '@conciv/client'
+import {mergeSettings, type SettingsState} from '@conciv/client'
 import type {EngineRuntime} from '../lib/logging.js'
 import {engineRuntimeErrors} from '@conciv/errors'
 
 const WRITE_DEBOUNCE_MS = 100
 
 const SavedSettingsSchema = z.record(z.string(), z.unknown())
+
+const InspectableSchema = z.boolean().catch(false)
 
 export type SettingsStorages = Record<SettingsScope, Storage>
 
@@ -64,6 +66,10 @@ export function createSettingsStorage(storages: SettingsStorages, runtime: Engin
   }
   return {
     file,
+    inspectable: async (): Promise<() => boolean> => {
+      const [project, global] = await Promise.all([file('project', 'conciv'), file('global', 'conciv')])
+      return () => InspectableSchema.parse(mergeSettings(project.current().value, global.current().value).inspectable)
+    },
     close: async (): Promise<void> => {
       await Promise.all([...files.values()].map(async (opened) => (await opened).flush()))
     },
@@ -114,6 +120,7 @@ async function openSettingsFile(storage: Storage, key: string, generation: strin
   }
   return {
     ...settings,
+    current: () => state.value(),
     async *changes(signal: AbortSignal | undefined): AsyncGenerator<SettingsSnapshot, void, void> {
       const relay = new EventEmitter()
       const stop = state.on('updated', () => relay.emit('updated'))

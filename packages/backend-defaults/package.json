@@ -119,6 +119,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@internal/engine-kit": "workspace:*",
+    "@internal/logs-query": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
@@ -133,6 +134,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 126
+    "testBudget": 127
   }
 }

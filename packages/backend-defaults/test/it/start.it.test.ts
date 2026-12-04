@@ -17,8 +17,8 @@ describe('start', () => {
 
     const engine = await createEngine()
     const {apiBase, token} = engine.address
-    await expect(makeRpcClient(apiBase, {token}).meta.harnesses()).resolves.toMatchObject({
-      harnesses: expect.any(Array),
+    await expect((await makeRpcClient(apiBase, {token}).meta.harnesses()).next()).resolves.toMatchObject({
+      value: {harnesses: expect.any(Array)},
     })
     expect(await makeRpcClient(apiBase, {token}).auth.issueCode()).toEqual({
       code: expect.any(String),
@@ -26,7 +26,9 @@ describe('start', () => {
     })
     const socket = browserClient(apiBase, {token})
     try {
-      await expect(socket.rpc.meta.harnesses()).resolves.toMatchObject({harnesses: expect.any(Array)})
+      await expect((await socket.rpc.meta.harnesses()).next()).resolves.toMatchObject({
+        value: {harnesses: expect.any(Array)},
+      })
       expect(await socket.rpc.auth.issueCode()).toEqual({code: expect.any(String), expiresAt: expect.any(Number)})
     } finally {
       socket.close()
@@ -88,22 +90,19 @@ describe('start', () => {
           source: 'client',
           level: 'debug',
           message: 'tool card opened',
-          data: expect.stringContaining('"toolCallId":"call-widget-1"'),
+          data: {toolCallId: 'call-widget-1'},
         }),
         expect.objectContaining({
           source: 'client',
           level: 'warn',
           message: 'page fetch failed',
-          data: expect.stringContaining('"url":"https://example.test/widget-page"'),
+          data: {url: 'https://example.test/widget-page'},
         }),
       ]),
     )
-    expect((await after.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events).toEqual([
-      expect.objectContaining({
-        message: 'rpc logs.write',
-        data: expect.not.stringMatching(/tool card opened|page fetch failed/),
-      }),
-    ])
+    const writeRows = (await after.logs.query({text: 'rpc logs.write', where: 'source == "engine"', limit: 10})).events
+    expect(writeRows).toEqual([expect.objectContaining({message: 'rpc logs.write'})])
+    expect(JSON.stringify(writeRows[0]?.data)).not.toMatch(/tool card opened|page fetch failed/)
 
     const pinned = await createEngine({logLevel: 'info'}, {env: {CONCIV_LOG_LEVEL: 'warn'}})
     const pinnedRpc = makeRpcClient(pinned.address.apiBase, {token: pinned.address.token})

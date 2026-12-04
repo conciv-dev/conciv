@@ -270,6 +270,27 @@ export const Scripted: Story = {
   },
 }
 
+const SCRIPT_ROW_STEPS = [
+  storyPart('execute_typescript', {typescriptCode: "await page.click('#save')"}, 'complete', 'x1'),
+  storyPart('page_click', {selector: '#save'}, 'complete', 'c1'),
+]
+
+const SCRIPT_ROW_RESULTS: Record<string, ToolResultPart> = {
+  x1: storyResult({ok: true}, 'complete', 'x1'),
+  c1: storyResult({ok: true}, 'complete', 'c1'),
+}
+
+export const OneActionWithScript: Story = {
+  render: () => sessionFrame(SCRIPT_ROW_STEPS, SCRIPT_ROW_RESULTS, {c1: fieldCapture('Save')}, false),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getByText('1 action')).toBeVisible()
+    await expect(canvas.getByText('Save')).toBeVisible()
+    await expect(canvas.getByRole('button', {name: 'Script'})).toHaveAttribute('aria-expanded', 'false')
+  },
+}
+
 export const ScriptedNarrow: Story = {
   parameters: {cardSplit: [68, 32]},
   render: () => sessionFrame(SCRIPT_STEPS, SCRIPT_RESULTS, {}, false),

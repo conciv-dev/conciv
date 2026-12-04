@@ -146,7 +146,7 @@ describe('a user connects a plugin integration', () => {
     symlinkSync(realHome, linkedHome)
     const homeless = await createEngine({plugins}, {home: linkedHome})
     const homelessRpc = connect(homeless)
-    expect(await homelessRpc.meta.harnesses()).toMatchObject({harnesses: expect.any(Array)})
+    expect(await (await homelessRpc.meta.harnesses()).next()).toMatchObject({value: {harnesses: expect.any(Array)}})
     await expect(homelessRpc.credential.list()).rejects.toMatchObject({code: 'HOME_UNREACHABLE'})
     await expect(homelessRpc.integration.connect.key({integrationId: 'figma', key: TYPED_KEY})).rejects.toMatchObject({
       code: 'HOME_UNREACHABLE',

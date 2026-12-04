@@ -157,7 +157,7 @@ export function Composer(props: ComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="pb-2.25 pe-3 ps-5 pt-2.25 flex gap-2 items-start">
+      <div class="ps-chat-inset pb-2.25 pe-3 pt-2.25 flex gap-2 items-start">
         <Tooltip.Group>
           <span class={GUTTER} aria-hidden="true">
             ❯

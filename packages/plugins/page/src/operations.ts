@@ -23,10 +23,13 @@ import {
   buildSnapshot,
   describeElement,
   DOM_CAP,
-  isOurs,
+  insideConciv,
   isSensitiveField,
   MASKED_VALUE,
+  nothingHidden,
+  readHidden,
   selectDeep,
+  type Hidden,
   type Refs,
 } from './snapshot.js'
 import {dehydrate, navigatePath} from './dehydrate.js'
@@ -61,6 +64,9 @@ type Call = {
   queued?: Queued
   signal?: AbortSignal
   page: Page
+  inspectable: boolean
+  hidden: Hidden
+  read: (locator: Locator) => Element
   target: (locator: Locator) => Element
   resolve: (locator: Locator) => Element | null
   addRef: (el: Element) => string
@@ -93,6 +99,7 @@ function serialize(value: unknown): unknown {
 
 function waitFor(
   page: Page,
+  hidden: Hidden,
   selector: string,
   state: 'visible' | 'hidden',
   timeout: number,
@@ -101,7 +108,7 @@ function waitFor(
   const reached = Effect.try({
     try: () => {
       signal?.throwIfAborted()
-      const el = selectDeep(page.scope, selector)[0]
+      const el = selectDeep(page.scope, selector, hidden)[0]
       const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
       return state === 'visible' ? visible : !visible
     },
@@ -197,7 +204,7 @@ function stillQueued(call: Call): void {
 
 function paceTarget(input: Locator, call: Call): Element | null {
   const element = hasLocator(input) ? call.resolve(input) : focusedElement(call.page.document)
-  if (element === null || element === call.page.body) return null
+  if (element === null || element === call.page.body || insideConciv(element)) return null
   return typeof actionable(element) === 'string' ? null : element
 }
 
@@ -276,7 +283,7 @@ const INSERT_POS: Record<NonNullable<Extract<Action, {type: 'insert'}>['position
 }
 
 function resolveRoot(call: Call, selector: string | undefined): Element | null {
-  return selector ? (selectDeep(call.page.scope, selector)[0] ?? null) : call.page.body
+  return selector ? (selectDeep(call.page.scope, selector, call.hidden)[0] ?? null) : call.page.body
 }
 
 function hasLocator(input: Locator): boolean {
@@ -321,7 +328,7 @@ function evaluate(code: string, view: Page['window']): unknown {
 
 async function shot(input: {exclude?: string[]}, call: Call): Promise<Answer> {
   call.simulator.touchTask()
-  const {data, ...value} = await screenshot(input, await call.snapdom(), call.page)
+  const {data, ...value} = await screenshot(input, await call.snapdom(), call.page, call.inspectable)
   const file: File = {id: `file_${crypto.randomUUID()}`, name: 'screenshot.webp', mime: 'image/webp', data}
   return result(value, [file])
 }
@@ -348,17 +355,17 @@ function perform(
       return touching(call, () => ({entries: call.consoleEntries(action.since)}))
     case 'dom':
       return touching(call, () => {
-        const root = hasLocator(action) ? call.target(action) : call.page.body
+        const root = hasLocator(action) ? call.read(action) : call.page.body
         return {html: maskedOuterHtml(root).slice(0, DOM_CAP)}
       })
     case 'query':
       return touching(call, () => {
-        const matches = action.selector ? selectDeep(call.page.scope, action.selector) : []
+        const matches = action.selector ? selectDeep(call.page.scope, action.selector, call.hidden) : []
         return {count: matches.length, elements: matches.slice(0, 20).map(describeElement)}
       })
     case 'exists':
       return touching(call, () => {
-        const matches = action.selector ? selectDeep(call.page.scope, action.selector) : []
+        const matches = action.selector ? selectDeep(call.page.scope, action.selector, call.hidden) : []
         return {exists: matches.length > 0, count: matches.length}
       })
     case 'snapshot':
@@ -366,7 +373,7 @@ function perform(
         const root = resolveRoot(call, action.selector)
         if (!root) return {nodes: []}
         call.resetRefs()
-        return {nodes: buildSnapshot(root, call.addRef)}
+        return {nodes: buildSnapshot(root, call.addRef, call.hidden)}
       })
     case 'screenshot':
       return shot(action, call)
@@ -374,12 +381,12 @@ function perform(
       return touchingAsync(call, () => waitForHotUpdate(action.timeout))
     case 'locate':
       return touchingAsync(call, async () => {
-        const located = await reactBridge.locate(call.target(action), call.addRef)
+        const located = await reactBridge.locate(call.read(action), call.addRef)
         return located ?? fail('no React fiber: element may be outside a React tree or not hydrated yet')
       })
     case 'inspect':
       return touchingAsync(call, async () => {
-        const inspected = await reactBridge.inspect(call.target(action))
+        const inspected = await reactBridge.inspect(call.read(action))
         if (!inspected) fail('no React fiber for element')
         const root = {props: inspected.props, state: inspected.state, hooks: inspected.hooks}
         if (action.path) {
@@ -417,7 +424,7 @@ function perform(
       })
     case 'find':
       return touchingAsync(call, async () =>
-        reactBridge.find(action.name, call.addRef, (el) => pageOwned(call.page, el) !== null),
+        reactBridge.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null),
       )
     case 'track':
       return touching(call, () => {
@@ -440,7 +447,7 @@ function perform(
     case 'wait':
       return touchingAsync(call, () =>
         action.selector
-          ? waitFor(call.page, action.selector, action.state ?? 'visible', action.timeout ?? 5000, signal)
+          ? waitFor(call.page, call.hidden, action.selector, action.state ?? 'visible', action.timeout ?? 5000, signal)
           : badArgs('wait requires a selector'),
       )
     case 'reload':
@@ -449,15 +456,15 @@ function perform(
         return ok({initiated: true})
       })
     case 'text':
-      return touching(call, () => ({text: (call.target(action).textContent ?? '').slice(0, DOM_CAP)}))
+      return touching(call, () => ({text: (call.read(action).textContent ?? '').slice(0, DOM_CAP)}))
     case 'value':
       return touching(call, () => {
-        const el = call.target(action)
+        const el = call.read(action)
         if (!isField(el)) return {value: null}
         return {value: isSensitiveField(el) ? MASKED_VALUE : el.value}
       })
     case 'attr':
-      return touching(call, () => ({value: maskedValueAttribute(call.target(action), action.attribute)}))
+      return touching(call, () => ({value: maskedValueAttribute(call.read(action), action.attribute)}))
     case 'click':
       return acting(call, action, () => {
         call.simulator.simulateClick({element: actionableTarget(call, action), agent: call.agentId})
@@ -590,19 +597,21 @@ function perform(
   }
 }
 
-function pageOwned(page: Page, el: Element | null | undefined): Element | null {
-  return el && !isOurs(el) && insidePage(page, el) ? el : null
+function pageOwned(page: Page, el: Element | null | undefined, hidden: Hidden): Element | null {
+  return el && !hidden(el) && insidePage(page, el) ? el : null
 }
 
-function locatorTarget(locator: Locator, refs: Refs, page: Page): Element | null {
+function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden): Element | null {
   if (locator.ref !== undefined) {
     const el = refs.map.get(locator.ref)?.deref()
-    return el?.isConnected ? pageOwned(page, el) : null
+    return el?.isConnected ? pageOwned(page, el, hidden) : null
   }
   if (locator.selector !== undefined) {
-    return selectDeep(page.scope, locator.selector).find((el) => !isOurs(el)) ?? null
+    return selectDeep(page.scope, locator.selector, hidden)[0] ?? null
   }
-  if (locator.name !== undefined) return reactBridge.elementByName(locator.name, (el) => pageOwned(page, el) !== null)
+  if (locator.name !== undefined) {
+    return reactBridge.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
+  }
   return null
 }
 
@@ -630,6 +639,7 @@ function callCtx(
   agentId: string,
   refs: Refs,
   page: Page,
+  inspectable: boolean,
   consoleBuf: ConsoleEntry[],
   slot: TargetSlot,
   queued: Queued | undefined,
@@ -640,7 +650,8 @@ function callCtx(
     if (el !== null) slot.el = el
     return el
   }
-  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page))
+  const hidden = readHidden(inspectable)
+  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden))
   return {
     simulator,
     tracker,
@@ -649,11 +660,19 @@ function callCtx(
     ...(queued === undefined ? {} : {queued}),
     ...(signal === undefined ? {} : {signal}),
     page,
+    inspectable,
+    hidden,
     resolve,
-    target: (locator) => {
+    read: (locator) => {
       const el = resolve(locator)
       if (!el) missingTarget(locator)
       return el
+    },
+    target: (locator) => {
+      const el = remember(locatorTarget(locator, refs, page, insideConciv))
+      if (el) return el
+      if (locatorTarget(locator, refs, page, nothingHidden)) throw pageErrors.CONCIV_UI_READ_ONLY()
+      return missingTarget(locator)
     },
     addRef: (el) => addRef(el, refs),
     resetRefs: () => refs.map.clear(),
@@ -678,6 +697,7 @@ type CaptureCollector = {
 function makeCaptureCollector(
   operation: string,
   page: Page,
+  inspectable: boolean,
   snapshot: () => SnapshotLibrary | null,
   log: BaseContext['log'],
 ): CaptureCollector {
@@ -687,7 +707,7 @@ function makeCaptureCollector(
     take: (kind, el) => {
       if (el === null || seen.has(kind)) return
       try {
-        const taken = takeElementCapture(el, kind, {document: page.document, snapshot: snapshot()})
+        const taken = takeElementCapture(el, kind, {document: page.document, snapshot: snapshot(), inspectable})
         if (taken === null) return
         seen.add(kind)
         entries.push({kind, capture: taken.capture, pendingCss: taken.pendingCss})
@@ -738,6 +758,11 @@ function capturingCall(call: Call, mode: ToolCaptureMode, captures: CaptureColle
       captures.take('before', el)
       return el
     },
+    read: (locator) => {
+      const el = call.read(locator)
+      captures.take('before', el)
+      return el
+    },
     target: (locator) => {
       const el = call.target(locator)
       captures.take('before', el)
@@ -771,6 +796,7 @@ export function makePageOperations(
   log: BaseContext['log'],
   root: () => string | undefined,
   engines: () => readonly string[],
+  inspectable: () => boolean,
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
@@ -779,7 +805,9 @@ export function makePageOperations(
   const toolCallAt = (time: number) =>
     spans.findLast((span) => span.start <= time && (span.end === undefined || time <= span.end))?.toolCallId
   Effect.runSync(
-    pageCapture({log, toolCallAt, ours: (url) => isConcivTraffic(url, engines())}).pipe(Scope.provide(scope)),
+    pageCapture({log, toolCallAt, ours: (url) => !inspectable() && isConcivTraffic(url, engines())}).pipe(
+      Scope.provide(scope),
+    ),
   )
   const frameConsole = Effect.runSync(
     ScopedRef.make((): FrameConsole => ({document: null, entries: []})).pipe(Scope.provide(scope)),
@@ -815,9 +843,20 @@ export function makePageOperations(
     const {action} = command
     const mode = captureMode(action)
     const slot: TargetSlot = {el: null}
-    const captures = makeCaptureCollector(action.type, page, snapshots.loaded, log)
-    const call = callCtx(simulator, tracker, command.agentId, refs, page, entries, slot, command.queued, signal, () =>
-      Effect.runPromise(snapdom),
+    const shown = inspectable()
+    const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
+    const call = callCtx(
+      simulator,
+      tracker,
+      command.agentId,
+      refs,
+      page,
+      shown,
+      entries,
+      slot,
+      command.queued,
+      signal,
+      () => Effect.runPromise(snapdom),
     )
     const answer = yield* Effect.tryPromise({
       try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),

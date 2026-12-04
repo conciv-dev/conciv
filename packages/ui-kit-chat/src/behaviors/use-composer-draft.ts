@@ -1,22 +1,21 @@
 import {createEffect, onCleanup} from 'solid-js'
 import {AsyncDebouncer} from '@tanstack/pacer'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import type {WebStorage} from '@conciv/storage-history'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
-import {writeComposerDraft} from './composer-draft-storage.js'
+import {writeComposerDraft, type DraftStorage} from './composer-draft-storage.js'
 
 const DRAFT_WRITE_DELAY_MS = 300
 
 export type ComposerDraftWriter = (key: string, draft: ComposerDraft) => void
 
 export type ComposerDraftPersistenceOptions = {
-  storage: () => WebStorage | undefined
+  storage: () => DraftStorage | undefined
   writer?: () => ComposerDraftWriter | undefined
   key: () => string
   draft: () => ComposerDraft
 }
 
-type DraftWrite = (storage: WebStorage, key: string, draft: ComposerDraft) => Promise<void>
+type DraftWrite = (storage: DraftStorage, key: string, draft: ComposerDraft) => Promise<void>
 
 type DraftDebouncer = AsyncDebouncer<DraftWrite>
 
@@ -41,7 +40,7 @@ function writeToDocument(
 function writeToStorage(
   debouncer: DraftDebouncer,
   write: DraftWrite,
-  storage: WebStorage,
+  storage: DraftStorage,
   key: string,
   draft: ComposerDraft,
   previous: ComposerDraft | undefined,
