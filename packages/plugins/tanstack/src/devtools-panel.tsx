@@ -13,6 +13,7 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {failureMessage, findRouter} from './router-adapter.js'
+import type {FlightTargets} from './devtools-flight-animation.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
@@ -97,17 +98,25 @@ function renderDevtools(ui: InternalUi, Pane: () => JSX.Element): JSX.Element {
   )
 }
 
-function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, spec: DevtoolsSpec) {
+function addDevtoolsPanel(
+  ctx: Context,
+  available: Accessor<DevtoolsAvailable>,
+  targets: FlightTargets,
+  spec: DevtoolsSpec,
+) {
   const tab: PanelTab = {
     id: `${spec.id}-devtools`,
     title: spec.title,
     pinned: true,
-    label: () => (
-      <>
-        <spec.icon aria-hidden="true" />
-        {spec.title}
-      </>
-    ),
+    label: () => {
+      onCleanup(() => targets.set(spec.id, undefined))
+      return (
+        <span class="inline-flex gap-1 items-center" ref={(element) => targets.set(spec.id, element)}>
+          <spec.icon aria-hidden="true" />
+          {spec.title}
+        </span>
+      )
+    },
   }
   const Pane = lazy(async () => {
     const path = `${available().base}@id/__x00__virtual:conciv-tanstack-devtools/${spec.id}`
@@ -123,7 +132,7 @@ function addDevtoolsPanel(ctx: Context, available: Accessor<DevtoolsAvailable>, 
   })
 }
 
-export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>) {
+export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>, targets: FlightTargets) {
   const queryClient = createMemo(() => {
     const current = tree()
     return current === null ? null : findQueryClient(current)
@@ -138,14 +147,14 @@ export function addDevtoolsPanels(ctx: Context, tree: Accessor<ReactTree | null>
     refetchOnWindowFocus: false,
   }))
   const available = () => answer.data ?? NONE
-  addDevtoolsPanel(ctx, available, {
+  addDevtoolsPanel(ctx, available, targets, {
     id: 'router',
     title: 'Router',
     icon: RouteIcon,
     found: () => router() !== null,
     load: (url) => loadRouterPane(url, router),
   })
-  addDevtoolsPanel(ctx, available, {
+  addDevtoolsPanel(ctx, available, targets, {
     id: 'query',
     title: 'Query',
     icon: DatabaseIcon,
