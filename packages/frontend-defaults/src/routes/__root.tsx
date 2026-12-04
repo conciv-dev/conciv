@@ -441,11 +441,7 @@ function RootChrome(props: {
       if (!revealed) leaveScreen(router, props.activeSession())
       return
     }
-    void router.navigate({
-      to: '/quick',
-      search: {panes: '', focus: 0},
-      replace: settings.surface !== 'dock' && Boolean(panelMatch()),
-    })
+    void router.navigate({to: '/quick', search: {panes: '', focus: 0}})
   }
   let pendingPress: (() => void) | undefined
   onCleanup(() => pendingPress?.())
