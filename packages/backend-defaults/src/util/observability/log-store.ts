@@ -402,8 +402,9 @@ const readGroups = Effect.fn('core.logs.readGroups')(function* (
   input: LogsQuery,
   compiled: CompiledWhere,
 ) {
-  const groups = finishGroups(yield* countGroups(db, input, compiled, narrowSql(input, compiled)), input)
-  yield* Effect.annotateCurrentSpan({groups: groups.length})
+  const counts = yield* countGroups(db, input, compiled, narrowSql(input, compiled))
+  const groups = finishGroups(counts, input)
+  yield* Effect.annotateCurrentSpan({counted: counts.length, groups: groups.length})
   return {events: [], groups, next: null}
 })
 
@@ -412,11 +413,15 @@ const countAttributes = Effect.fn('core.logs.countAttributes')(function* (
   input: LogsAttributes,
   narrowed: SQL | undefined,
 ) {
-  if (input.key !== undefined)
-    return readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key)).pipe(Effect.orDie), input.key)
-  const fields = readFieldCounts(yield* db.all(fieldCountsSql(narrowed)).pipe(Effect.orDie))
-  const keys = readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie))
-  return [...fields, ...keys]
+  const counts =
+    input.key === undefined
+      ? [
+          ...readFieldCounts(yield* db.all(fieldCountsSql(narrowed)).pipe(Effect.orDie)),
+          ...readDataKeyCounts(yield* db.all(dataKeyCountsSql(narrowed)).pipe(Effect.orDie)),
+        ]
+      : readValueCounts(yield* db.all(valueCountsSql(narrowed, input.key, input.limit)).pipe(Effect.orDie), input.key)
+  yield* Effect.annotateCurrentSpan({counted: counts.length})
+  return counts
 })
 
 function scanAttributes(db: ConcivDb, input: LogsAttributes, narrowed: SQL | undefined, compiled: CompiledWhere) {

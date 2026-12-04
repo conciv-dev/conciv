@@ -163,6 +163,15 @@ describe('reading the stored logs', () => {
       ['error', 3],
       ['info', 4],
     ])
+    const clientRows = `${ours} && source == "client"`
+    const scannedRows = `(${clientRows}) || false`
+    const firstId: LogsQueryInput = {where: clientRows, until: settled, groupBy: ['id'], limit: 1}
+    const oneGroup = await rpc.logs.query(firstId)
+    expect(oneGroup.groups).toHaveLength(1)
+    expect(await rpc.logs.query({...firstId, where: scannedRows})).toEqual(oneGroup)
+    const topId = await rpc.logs.attributes({where: clientRows, until: settled, key: 'id', limit: 1})
+    expect(topId.values).toHaveLength(1)
+    expect(await rpc.logs.attributes({where: scannedRows, until: settled, key: 'id', limit: 1})).toEqual(topId)
 
     await Promise.all(
       (
@@ -301,5 +310,14 @@ describe('reading the stored logs', () => {
       attributes: {count: expect.toSatisfy((count: number) => count > 200_000)},
     })
     expect(findSpan(spans, 'core.logs.attributes', 'service == "broad" || false')).toMatchObject({failed: true})
+    expect(spanUnder(spans, findSpan(spans, 'core.logs.query', clientRows), 'core.logs.readGroups')).toMatchObject({
+      attributes: {counted: 1, groups: 1},
+    })
+    expect(spanUnder(spans, findSpan(spans, 'core.logs.query', scannedRows), 'core.logs.readGroups')).toMatchObject({
+      attributes: {counted: 9, groups: 1},
+    })
+    expect(
+      spanUnder(spans, findSpan(spans, 'core.logs.attributes', clientRows), 'core.logs.countAttributes'),
+    ).toMatchObject({attributes: {counted: 1}})
   })
 })

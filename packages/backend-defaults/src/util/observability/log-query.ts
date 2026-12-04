@@ -97,6 +97,32 @@ function bucketSql(bucket: LogsQuery['bucket']): SQL {
   return sql`cast(round(unixepoch(${logEvents.timestamp}, 'subsec') * 1000) / ${size} as integer) * ${size}`
 }
 
+function presentSql(key: string): SQL {
+  const path = dataPath(key)
+  if (path === undefined) return sql`${columnFor(key)} is not null`
+  return sql`coalesce(json_type(${logEvents.data}, ${path}), 'null') != 'null'`
+}
+
+function keyOrderSql(key: string, direction: SortDirection): SQL[] {
+  const path = dataPath(key)
+  const order = sql.raw(direction)
+  if (path === undefined) return [sql`${columnFor(key)} ${order}`]
+  return [
+    sql`case json_type(${logEvents.data}, ${path}) when 'true' then 1 when 'false' then 1 when 'integer' then 2 when 'real' then 2 else 3 end ${order}`,
+    sql`${logEvents.data} ->> ${path} ${order}`,
+  ]
+}
+
+function groupOrderSql(input: LogsQuery): SQL[] {
+  const groupBy = input.groupBy ?? []
+  const defaults = [sql`b asc`, sql`n desc`, ...groupBy.flatMap((key) => keyOrderSql(key, 'asc'))]
+  const order = input.order
+  if (order === undefined) return defaults
+  if (order.by === 'count') return [sql`n ${sql.raw(order.dir)}`, ...defaults]
+  if (groupBy.includes(order.by)) return [...keyOrderSql(order.by, order.dir), ...defaults]
+  return [sql`b ${sql.raw(order.dir)}`, ...defaults]
+}
+
 function alias(index: number): SQL {
   return sql.raw(`k${index}`)
 }
@@ -110,7 +136,8 @@ export function groupsSql(input: LogsQuery, narrowed: SQL | undefined): SQL {
   const groupBy = input.groupBy ?? []
   const keys = groupBy.map((key, index) => sql`${keySql(key)} as ${alias(index)}`)
   const names = [...groupBy.map((_, index) => alias(index)), sql.raw('b')]
-  return sql`select ${sql.join([...keys, sql`${bucketSql(input.bucket)} as b`], sql`, `)}, count(*) as n from ${logEvents} ${whereSql(narrowed)} group by ${sql.join(names, sql`, `)}`
+  const present = and(...groupBy.map(presentSql))
+  return sql`select ${sql.join([...keys, sql`${bucketSql(input.bucket)} as b`], sql`, `)}, count(*) as n from ${logEvents} ${whereSql(narrowed, present)} group by ${sql.join(names, sql`, `)} order by ${sql.join(groupOrderSql(input), sql`, `)} limit ${input.limit}`
 }
 
 function storedValue(stored: unknown, key: string): unknown {
@@ -144,8 +171,8 @@ export function dataKeyCountsSql(narrowed: SQL | undefined): SQL {
   return sql`select entry.key as value, count(*) as n from ${logEvents}, json_each(${logEvents.data}) as entry ${whereSql(narrowed, sql`entry.type != 'null'`)} group by entry.key`
 }
 
-export function valueCountsSql(narrowed: SQL | undefined, key: string): SQL {
-  return sql`select ${keySql(key)} as value, count(*) as n from ${logEvents} ${whereSql(narrowed)} group by 1`
+export function valueCountsSql(narrowed: SQL | undefined, key: string, limit: number): SQL {
+  return sql`select ${keySql(key)} as value, count(*) as n from ${logEvents} ${whereSql(narrowed, presentSql(key))} group by 1 order by n desc, ${sql.join(keyOrderSql(key, 'asc'), sql`, `)} limit ${limit}`
 }
 
 export function readFieldCounts(rows: readonly unknown[]): ValueCount[] {
