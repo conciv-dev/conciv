@@ -3,6 +3,7 @@ import type {ContractedRouter} from '@orpc/server'
 import {Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
 import type {contract} from '@conciv/protocol'
+import {tailMatches} from '@internal/logs-query/logs'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
 import {logAtLevel, toSeverity, type LogLevel as Level} from '../../../util/observability/host-sink.js'
@@ -56,11 +57,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       handlerGen(function* ({input, signal}) {
         const rows = yield* Stream.toAsyncIterableEffect(
           Stream.unwrap(LogStore.Service.use((store) => Effect.succeed(store.tail))).pipe(
-            Stream.filter(
-              (row) =>
-                (input.source === undefined || row.source === input.source) &&
-                (input.level === undefined || input.level.some((level) => level === row.level)),
-            ),
+            Stream.filter((row) => tailMatches(row, input)),
           ),
         )
         return relayEvents(rows[Symbol.asyncIterator](), signal)

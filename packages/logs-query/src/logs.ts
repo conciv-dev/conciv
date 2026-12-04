@@ -266,6 +266,10 @@ export const write = Effect.fn('core.logs.write')(function* (
   yield* rows.insert(events.map((event) => clientEventRow(event, now, environment)))
 })
 
+export function deleteBefore(cutoff: string) {
+  return LogRows.Service.use((rows) => rows.deleteBefore(cutoff)).pipe(Effect.tap((deleted) => record({deleted})))
+}
+
 export function tailMatches(row: Pick<LogEvent, 'level' | 'source'>, input: LogsTailInput): boolean {
   return (
     (input.source === undefined || row.source === input.source) &&
