@@ -41,7 +41,6 @@ export default Plugin.define({
               .routeManifest()
               .pipe(Effect.mapError((failure) => call.error('MANIFEST_UNREADABLE', failure.message, {}))),
           serverFnTrace: ({count}) => tanstack.serverFnTrace(count),
-          devtools: () => tanstack.devtools(),
           devtoolsButtons: () => buttons.read,
           setDevtoolsButtons: (input) => buttons.write(input),
         })

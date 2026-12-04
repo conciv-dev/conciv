@@ -94,9 +94,6 @@ export const ServerFnTraces = z.object({
 export type ServerFnTraces = z.infer<typeof ServerFnTraces>
 export type ServerFnTrace = ServerFnTraces['traces'][number]
 
-export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean(), base: z.string()})
-export type DevtoolsAvailable = z.infer<typeof DevtoolsAvailable>
-
 const SavedButtons = z.record(z.enum(DEVTOOLS), z.enum(SAVED))
 export const ButtonsRecord = z.object({buttons: SavedButtons, revision: z.number().int().nonnegative()})
 export type ButtonsRecord = z.infer<typeof ButtonsRecord>
@@ -275,10 +272,6 @@ export const Definition = Rpc.define({
     serverFnTrace: {
       input: z.object({count: z.number().int().positive().max(100).optional()}),
       output: ServerFnTraces,
-    },
-    devtools: {
-      input: z.undefined(),
-      output: DevtoolsAvailable,
     },
     devtoolsButtons: {
       input: z.undefined(),

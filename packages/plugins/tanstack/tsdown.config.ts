@@ -19,7 +19,7 @@ export default defineConfig([
       dts: false,
       clean: false,
       fixedExtension: false,
-      deps: {neverBundle: ['react', /^@tanstack\//]},
+      deps: {neverBundle: ['react', 'react-dom/client', /^@tanstack\//]},
     }),
   ),
   {

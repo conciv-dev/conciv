@@ -31,12 +31,6 @@ describe("the host's floating TanStack devtools render through conciv's wrapper"
       wrapper('router'),
       null,
     ],
-    [
-      "a panel module's import resolves from the host's root",
-      '@tanstack/react-query-devtools',
-      '\0virtual:conciv-tanstack-devtools/query',
-      null,
-    ],
     ['another package is left alone', '@tanstack/react-router', '/app/src/main.tsx', null],
   ])('%s', async ([, id, importer, resolved]) => {
     expect(await Effect.runPromise(hooks.resolveId(id, importer))).toBe(resolved)

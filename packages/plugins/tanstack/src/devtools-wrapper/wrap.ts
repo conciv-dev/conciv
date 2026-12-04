@@ -3,7 +3,9 @@ import {
   DEVTOOLS_ANNOUNCE_EVENT,
   DEVTOOLS_ASK_EVENT,
   DEVTOOLS_GONE_EVENT,
+  DEVTOOLS_PANEL_EVENT,
   DEVTOOLS_SHOWN_EVENT,
+  type DevtoolsPanel,
 } from '../devtools-channel.js'
 import type {Devtool} from '../devtools-flight-machine.js'
 
@@ -34,4 +36,11 @@ export function wrapDevtools<Props>(devtool: Devtool, render: (shown: boolean, p
     }, [])
     return createElement('div', {ref: element}, shown === null ? null : render(shown, props))
   }
+}
+
+export function announcePanel(panel: DevtoolsPanel): void {
+  if (typeof window === 'undefined') return
+  const announce = () => window.dispatchEvent(new CustomEvent<DevtoolsPanel>(DEVTOOLS_PANEL_EVENT, {detail: panel}))
+  window.addEventListener(DEVTOOLS_ASK_EVENT, announce)
+  announce()
 }

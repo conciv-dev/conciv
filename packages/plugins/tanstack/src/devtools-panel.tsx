@@ -1,52 +1,82 @@
-import {createMemo, ErrorBoundary, lazy, onCleanup, onMount, Suspense, type Accessor, type JSX} from 'solid-js'
-import {useQuery} from '@conciv/client'
+import {createMemo, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import RouteIcon from 'lucide-solid/icons/route'
-import type {createElement, ReactNode} from 'react'
-import type {createRoot} from 'react-dom/client'
+import type {ReactNode} from 'react'
 import type {QueryClient} from '@tanstack/react-query'
 import type {AnyRouter} from '@tanstack/react-router'
-import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
-import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
 import {findQueryClient} from './query-adapter.js'
 import {failureMessage, findRouter} from './router-adapter.js'
 import type {FlightTargets, Tab} from './devtools-flight-animation.js'
-import {Definition, type DevtoolsAvailable} from './rpc.js'
+import {
+  DEVTOOLS_ASK_EVENT,
+  DEVTOOLS_PANEL_EVENT,
+  isDevtoolsPanel,
+  type DevtoolsPanel,
+  type QueryPanel,
+  type RouterPanel,
+} from './devtools-channel.js'
+import {follow, runInOwnerScope} from './solid-runtime.js'
 
 const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
 
-const NONE: DevtoolsAvailable = {router: false, query: false, base: '/'}
-
-type ReactModule = {readonly createElement: typeof createElement; readonly createRoot: typeof createRoot}
-
-type RouterModule = ReactModule & {readonly TanStackRouterDevtoolsPanel: typeof TanStackRouterDevtoolsPanel}
-
-type QueryModule = ReactModule & {readonly ReactQueryDevtoolsPanel: typeof ReactQueryDevtoolsPanel}
+type Announced = {readonly router?: RouterPanel; readonly query?: QueryPanel}
 
 type Mount = (element: HTMLElement) => void
+
+function listenForPanels(): Stream.Stream<DevtoolsPanel> {
+  return Stream.callback<DevtoolsPanel>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const announce = (event: Event) => {
+          const detail: unknown = event instanceof CustomEvent ? event.detail : undefined
+          if (isDevtoolsPanel(detail)) Queue.offerUnsafe(queue, detail)
+        }
+        window.addEventListener(DEVTOOLS_PANEL_EVENT, announce)
+        window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
+        return () => window.removeEventListener(DEVTOOLS_PANEL_EVENT, announce)
+      }),
+      (stop) => Effect.sync(stop),
+    ),
+  )
+}
+
+function addPanel(current: Announced, panel: DevtoolsPanel): Announced {
+  if (current[panel.devtool] === panel) return current
+  return panel.devtool === 'router' ? {...current, router: panel} : {...current, query: panel}
+}
+
+function followPanels(): Accessor<Announced> {
+  const announced = Effect.runSync(SubscriptionRef.make<Announced>({}))
+  runInOwnerScope(
+    listenForPanels().pipe(
+      Stream.runForEach((panel) => SubscriptionRef.update(announced, (current) => addPanel(current, panel))),
+    ),
+  )
+  return follow(announced)
+}
 
 function readShadowRoot(element: HTMLElement): ShadowRoot | undefined {
   const root = element.getRootNode()
   return root instanceof ShadowRoot ? root : undefined
 }
 
-function renderReact(module: ReactModule, element: HTMLElement, view: Accessor<ReactNode>) {
+function renderReact(module: DevtoolsPanel, element: HTMLElement, view: Accessor<ReactNode>) {
   const root = module.createRoot(element)
   onCleanup(() => root.unmount())
   createKeyed(createMemo(view), (node) => root.render(node), {otherwise: () => root.render(null)})
 }
 
-async function loadRouterPane(url: string, router: Accessor<AnyRouter | null>): Promise<Mount> {
-  const module: RouterModule = await import(url)
+function mountRouterPane(module: RouterPanel, router: Accessor<AnyRouter | null>): Mount {
   return (element) =>
     renderReact(module, element, () => {
       const current = router()
       return (
         current &&
-        module.createElement(module.TanStackRouterDevtoolsPanel, {
+        module.createElement(module.Panel, {
           router: current,
           shadowDOMTarget: readShadowRoot(element),
         })
@@ -54,15 +84,14 @@ async function loadRouterPane(url: string, router: Accessor<AnyRouter | null>): 
     })
 }
 
-async function loadQueryPane(url: string, client: Accessor<QueryClient | null>, ctx: Context): Promise<Mount> {
-  const module: QueryModule = await import(url)
+function mountQueryPane(module: QueryPanel, client: Accessor<QueryClient | null>, ctx: Context): Mount {
   return (element) =>
     renderReact(module, element, () => {
       const current = client()
       const theme = ctx.appearance.mode()
       return (
         current &&
-        module.createElement(module.ReactQueryDevtoolsPanel, {
+        module.createElement(module.Panel, {
           client: current,
           theme,
           shadowDOMTarget: readShadowRoot(element),
@@ -82,28 +111,23 @@ type DevtoolsSpec = {
   readonly title: string
   readonly icon: (props: {'aria-hidden': 'true'}) => JSX.Element
   readonly found: Accessor<boolean>
-  readonly load: (url: string) => Promise<Mount>
+  readonly mount: Accessor<Mount | null>
 }
 
-function renderDevtools(ui: InternalUi, Pane: () => JSX.Element): JSX.Element {
+function renderDevtools(ui: InternalUi, mount: Accessor<Mount | null>): JSX.Element {
   return (
     <div class="@container h-full min-h-0">
       <p class="text-chat-sm text-chat-text-3 p-3 @lg:hidden">{NARROW}</p>
       <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={failureMessage(error)} />}>
-        <Suspense>
-          <Pane />
-        </Suspense>
+        <Show when={mount()} keyed>
+          {(current) => <DevtoolsPane mount={current} />}
+        </Show>
       </ErrorBoundary>
     </div>
   )
 }
 
-function addDevtoolsPanel(
-  ctx: Context,
-  available: Accessor<DevtoolsAvailable>,
-  targets: FlightTargets,
-  spec: DevtoolsSpec,
-) {
+function addDevtoolsPanel(ctx: Context, targets: FlightTargets, spec: DevtoolsSpec) {
   const tab: PanelTab = {
     id: `${spec.id}-devtools`,
     title: spec.title,
@@ -118,18 +142,13 @@ function addDevtoolsPanel(
       )
     },
   }
-  const Pane = lazy(async () => {
-    const path = `${available().base}@id/__x00__virtual:conciv-tanstack-devtools/${spec.id}`
-    const mount = await spec.load(new URL(path, location.origin).href)
-    return {default: () => <DevtoolsPane mount={mount} />}
-  })
   const ui = OpaqueUi.toInternal(ctx.ui)
-  const listed = () => available()[spec.id] && spec.found()
+  const listed = () => spec.found() && spec.mount() !== null
   ctx.add(Panel, {
     id: tab.id,
     region: 'pane',
     list: () => (listed() ? [tab] : []),
-    render: () => renderDevtools(ui, Pane),
+    render: () => renderDevtools(ui, spec.mount),
   })
   return listed
 }
@@ -147,25 +166,30 @@ export function addDevtoolsPanels(
     const current = tree()
     return current === null ? null : findRouter(current)
   })
-  const answer = useQuery(() => ({
-    ...ctx.client.rpc(Definition).devtools.queryOptions({input: undefined}),
-    enabled: router() !== null || queryClient() !== null,
-    refetchOnWindowFocus: false,
-  }))
-  const available = () => answer.data ?? NONE
-  const routerListed = addDevtoolsPanel(ctx, available, targets, {
+  const announced = followPanels()
+  const routerPanel = createMemo(() => announced().router)
+  const queryPanel = createMemo(() => announced().query)
+  const routerMount = createMemo(() => {
+    const panel = routerPanel()
+    return panel === undefined ? null : mountRouterPane(panel, router)
+  })
+  const queryMount = createMemo(() => {
+    const panel = queryPanel()
+    return panel === undefined ? null : mountQueryPane(panel, queryClient, ctx)
+  })
+  const routerListed = addDevtoolsPanel(ctx, targets, {
     id: 'router',
     title: 'Router',
     icon: RouteIcon,
     found: () => router() !== null,
-    load: (url) => loadRouterPane(url, router),
+    mount: routerMount,
   })
-  const queryListed = addDevtoolsPanel(ctx, available, targets, {
+  const queryListed = addDevtoolsPanel(ctx, targets, {
     id: 'query',
     title: 'Query',
     icon: DatabaseIcon,
     found: () => queryClient() !== null,
-    load: (url) => loadQueryPane(url, queryClient, ctx),
+    mount: queryMount,
   })
   return {router: routerListed, query: queryListed}
 }

@@ -108,12 +108,15 @@ there is nothing to configure.
 
 ![TanStack's Router devtools in conciv's Router tab](/images/docs/tanstack-router-tab.png)
 
-A tab shows only when the page has what it inspects and your project has the devtools package:
+A tab shows only when the page has what it inspects and your app imports the devtools package:
 
-- The **Router** tab needs a TanStack Router in the page and `@tanstack/react-router-devtools` in your project.
-- The **Query** tab needs a TanStack Query client in the page and `@tanstack/react-query-devtools` in your project.
+- The **Router** tab needs a TanStack Router in the page and an import of `@tanstack/react-router-devtools` in your
+  app.
+- The **Query** tab needs a TanStack Query client in the page and an import of `@tanstack/react-query-devtools` in
+  your app.
 
-The tabs work on a Vite dev server only. After you install a devtools package, reload the page to see its tab.
+The tabs work with Vite, webpack and Rspack, the bundlers where conciv's plugin runs. They do not show on Next.js,
+where conciv does not hook into the bundler.
 
 ## TanStack's floating devtools
 
@@ -134,14 +137,14 @@ panel is closed.
 
 ## Settings
 
-**Settings → TanStack** has one switch per devtools button your app has:
+**Settings → TanStack** has one row with a switch per devtools button your app has:
 
-- **Show TanStack Router's button**
-- **Show TanStack Query's button**
-- **Show TanStack Devtools' button**
+- **TanStack Router**: Off: conciv's tab replaces it.
+- **TanStack Query**: Off: conciv's tab replaces it.
+- **TanStack Devtools**: Off: conciv's tab replaces it.
 
-Off: conciv's tab replaces that button. On: the button is back on the page. conciv keeps your choice per project, so
-it holds across reloads and browsers. A hidden button is never rendered, so nothing flashes on reload.
+On: the button is back on the page. conciv keeps your choice per project, so it holds across reloads and browsers. A
+hidden button is never rendered, so nothing flashes on reload.
 
 ![Settings → TanStack with one switch per devtools button](/images/docs/tanstack-settings.png)
 
