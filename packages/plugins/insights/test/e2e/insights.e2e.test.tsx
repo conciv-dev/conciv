@@ -22,28 +22,28 @@ describe('the Insights tab', () => {
           level: 'info',
           timestamp: minutesAgo(9),
           service: 'conciv-engine',
-          fields: {message: '{"msg":"loading plugin","id":"insights"}'},
+          fields: {message: '{"msg":"loading the checkout plugin","id":"insights"}'},
         },
-        {level: 'info', timestamp: inSecond(-5_000), service: 'widget', fields: {message: 'The cache missed'}},
-        {level: 'info', timestamp: inSecond(100), service: 'widget', fields: {message: 'The cache warmed'}},
-        {level: 'info', timestamp: inSecond(200), service: 'widget', fields: {message: 'The cache missed'}},
-        {level: 'info', timestamp: inSecond(300), service: 'widget', fields: {message: 'The cache warmed'}},
-        {level: 'info', timestamp: inSecond(500), service: 'widget', fields: {message: 'The cache warmed'}},
+        {level: 'info', timestamp: inSecond(-5_000), service: 'widget', fields: {message: 'Shop cache missed'}},
+        {level: 'info', timestamp: inSecond(100), service: 'widget', fields: {message: 'Shop cache warmed'}},
+        {level: 'info', timestamp: inSecond(200), service: 'widget', fields: {message: 'Shop cache missed'}},
+        {level: 'info', timestamp: inSecond(300), service: 'widget', fields: {message: 'Shop cache warmed'}},
+        {level: 'info', timestamp: inSecond(500), service: 'widget', fields: {message: 'Shop cache warmed'}},
         {
           level: 'info',
           timestamp: minutesAgo(4),
           service: 'engine',
-          fields: {message: 'rpc sessions.list', rpc: {method: 'sessions.list'}},
+          fields: {message: 'rpc checkout.lookup', rpc: {method: 'checkout.lookup'}},
         },
-        {level: 'info', timestamp: minutesAgo(3), service: 'widget', fields: {message: 'The composer opened'}},
+        {level: 'info', timestamp: minutesAgo(3), service: 'widget', fields: {message: 'Shop composer opened'}},
         {
           level: 'error',
           timestamp: minutesAgo(20),
           service: 'widget',
-          fields: {message: 'The upload failed', file: 'cart.png', attempt: 2},
+          fields: {message: 'Shop upload failed', file: 'cart.png', attempt: 2},
         },
-        {level: 'fatal', timestamp: minutesAgo(50), service: 'engine', fields: {message: 'The engine crashed'}},
-        {level: 'warn', timestamp: minutesAgo(1), service: 'widget', fields: {message: 'The engine answered slowly'}},
+        {level: 'fatal', timestamp: minutesAgo(50), service: 'engine', fields: {message: 'Shop engine crashed'}},
+        {level: 'warn', timestamp: minutesAgo(1), service: 'widget', fields: {message: 'Shop engine answered slowly'}},
       ],
     })
     await rpc.logs.setLevel({level: 'error', scope: 'all'})
@@ -67,7 +67,9 @@ describe('the Insights tab', () => {
     expect(within(panel).getByRole('img', {name: 'Errors by service, last 24 hours'})).toBeVisible()
 
     await rpc.logs.write({
-      events: [{level: 'error', timestamp: minutesAgo(0), service: 'widget', fields: {message: 'The checkout failed'}}],
+      events: [
+        {level: 'error', timestamp: minutesAgo(0), service: 'widget', fields: {message: 'Shop checkout failed'}},
+      ],
     })
     await rpc.logs.query({limit: 1})
     expect(await within(tile('Errors')).findByText('3')).toBeVisible()
@@ -101,27 +103,27 @@ describe('the Insights tab', () => {
     expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
     expect(await within(panel).findByText('Widget logs below error are not kept')).toBeVisible()
     const logs = await within(panel).findByRole('table', {name: 'Logs'})
-    expect(await within(logs).findByRole('cell', {name: 'The engine answered slowly'})).toBeVisible()
+    expect(await within(logs).findByRole('cell', {name: 'Shop engine answered slowly'})).toBeVisible()
     expect(within(logs).getByRole('columnheader', {name: 'Message'})).toBeVisible()
     expect(
       within(logs)
-        .getAllByRole('cell', {name: /^The /})
+        .getAllByRole('cell', {name: /^Shop /})
         .map((cell) => cell.textContent),
     ).toEqual([
-      'The checkout failed',
-      'The engine answered slowly',
-      'The composer opened',
-      'The cache warmed ×3',
-      'The cache missed',
-      'The cache missed',
-      'The upload failed',
-      'The engine crashed',
+      'Shop checkout failed',
+      'Shop engine answered slowly',
+      'Shop composer opened',
+      'Shop cache warmed ×3',
+      'Shop cache missed',
+      'Shop cache missed',
+      'Shop upload failed',
+      'Shop engine crashed',
     ])
-    expect(within(logs).getByRole('cell', {name: 'loading plugin'})).toBeVisible()
+    expect(within(logs).getByRole('cell', {name: 'loading the checkout plugin'})).toBeVisible()
     const filters = within(panel).getByRole('toolbar', {name: 'Filters'})
-    expect(within(logs).queryByRole('cell', {name: 'rpc sessions.list'})).not.toBeInTheDocument()
+    expect(within(logs).queryByRole('cell', {name: 'rpc checkout.lookup'})).not.toBeInTheDocument()
     await user.click(within(filters).getByRole('switch', {name: 'Engine calls'}))
-    expect(await within(panel).findByRole('cell', {name: 'rpc sessions.list'})).toBeVisible()
+    expect(await within(panel).findByRole('cell', {name: 'rpc checkout.lookup'})).toBeVisible()
 
     expect(within(panel).getByText('Widget logs below error are not kept')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Keep info logs'}))
@@ -132,10 +134,10 @@ describe('the Insights tab', () => {
     await user.click(within(filters).getByRole('button', {name: 'Level'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Error'}))
     await waitFor(() =>
-      expect(within(panel).queryByRole('cell', {name: 'The engine answered slowly'})).not.toBeInTheDocument(),
+      expect(within(panel).queryByRole('cell', {name: 'Shop engine answered slowly'})).not.toBeInTheDocument(),
     )
-    const failed = within(panel).getByRole('cell', {name: 'The upload failed'})
-    expect(within(panel).queryByRole('cell', {name: 'The composer opened'})).not.toBeInTheDocument()
+    const failed = within(panel).getByRole('cell', {name: 'Shop upload failed'})
+    expect(within(panel).queryByRole('cell', {name: 'Shop composer opened'})).not.toBeInTheDocument()
 
     await user.click(failed)
     const details = await within(panel).findByRole('region', {name: 'Log details'})
