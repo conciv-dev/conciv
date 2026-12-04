@@ -100,6 +100,76 @@ tabs open, the agent works on the tab you focused last unless it names another.
 
 These tools need page control. Learn more in [Page control](/docs/usage/page-control).
 
+## Router and Query tabs
+
+With the plugin on, conciv's panel gets a **Router** tab and a **Query** tab. They show TanStack's own Router and
+Query devtools for the app open in the page. conciv finds the router and the query client in your running app, so
+there is nothing to configure.
+
+<DocsImage
+  name="tanstack-router-tab"
+  alt="TanStack's Router devtools in conciv's Router tab"
+  width={1402}
+  height={752}
+/>
+
+A tab shows only when the page has what it inspects and your app imports the devtools package:
+
+- The **Router** tab needs a TanStack Router in the page and an import of `@tanstack/react-router-devtools` in your
+  app.
+- The **Query** tab needs a TanStack Query client in the page and an import of `@tanstack/react-query-devtools` in
+  your app.
+
+The tabs work with Vite, webpack and Rspack, the bundlers where conciv's plugin runs. They do not show on Next.js,
+where conciv does not hook into the bundler.
+
+## TanStack's floating devtools
+
+<DocsVideo
+  name="tanstack-devtools"
+  label="TanStack's floating devtools buttons fly into conciv's Router and Query tabs"
+/>
+
+If your app renders TanStack's floating devtools, they keep working. That is `<TanStackRouterDevtools />`,
+`<ReactQueryDevtools />` or the unified `<TanStackDevtools />`.
+
+The first time you open conciv's panel, each button's logo flies into its conciv tab and the button leaves the page.
+One toast shows per button, such as **TanStack Router devtools moved into conciv**, with a **Show TanStack's button**
+action. The unified button's logo goes to both tabs.
+
+With reduced motion on, there is no flight: the button leaves the page and the toast shows. Nothing happens while the
+panel is closed.
+
+## Settings
+
+**Settings → TanStack** has one row with a switch per devtools button your app has:
+
+- **TanStack Router**: Off: conciv's tab replaces it.
+- **TanStack Query**: Off: conciv's tab replaces it.
+- **TanStack Devtools**: Off: conciv's tab replaces it.
+
+On: the button is back on the page. conciv keeps your choice per project, so it holds across reloads and browsers. A
+hidden button is never rendered, so nothing flashes on reload.
+
+<DocsImage
+  name="tanstack-settings"
+  alt="Settings → TanStack with one switch per devtools button"
+  width={1402}
+  height={752}
+/>
+
+With no devtools button in the page, the section says **No TanStack devtools buttons on this page.**
+
+## Limits
+
+- A button you show appears once conciv has loaded, about half a second after the page.
+- Once you save TanStack's own devtools settings, its stored "hide trigger" setting wins over conciv's for the
+  unified button.
+- With `widget: false`, conciv adds no widget because you render `<ConcivWidget>` yourself; TanStack's buttons follow
+  that widget and the choices above. On a page with no conciv widget at all, they stay hidden: they wait for a widget
+  to say whether to show.
+- `enabled: false` turns conciv off and leaves TanStack's devtools untouched.
+
 ## When it goes wrong
 
 | The agent says           | Why                                                  | What to do                                          |
