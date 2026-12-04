@@ -5,7 +5,14 @@ import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
 import type {Retention} from '@conciv/types/config-types'
-import type {ClientLogEvent, LogGroup, LogsAttributes, LogsAttributesOutput, LogsQuery} from '@conciv/protocol'
+import type {
+  ClientLogEvent,
+  LogEvent,
+  LogGroup,
+  LogsAttributes,
+  LogsAttributesOutput,
+  LogsQuery,
+} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
 import {
   acceptsRow,
@@ -22,6 +29,7 @@ import {
   readKey,
   refuseKeys,
   SCAN_CAP,
+  toLogEvent,
   toRecord,
   bucketStart,
   type ValueCount,
@@ -49,10 +57,10 @@ import {
   type Cursor,
 } from './log-query.js'
 
-export type LogRow = typeof logEvents.$inferSelect
+type LogRow = typeof logEvents.$inferSelect
 
 export type LogsQueryResult = {
-  readonly events: readonly LogRow[]
+  readonly events: readonly LogEvent[]
   readonly groups: readonly LogGroup[]
   readonly next: string | null
 }
@@ -65,7 +73,7 @@ export interface Interface {
   readonly query: (input: LogsQuery) => Effect.Effect<LogsQueryResult, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly write: (events: readonly ClientLogEvent[]) => Effect.Effect<void>
-  readonly tail: Stream.Stream<LogRow>
+  readonly tail: Stream.Stream<LogEvent>
   readonly cleanup: Effect.Effect<CleanupResult>
   readonly dropped: () => number
 }
@@ -263,7 +271,7 @@ function rowScan(db: ConcivDb, input: LogsQuery, compiled: CompiledWhere): RowSc
 }
 
 function rowPage(events: readonly LogRow[], limit: number) {
-  const kept = events.slice(0, limit)
+  const kept = events.slice(0, limit).map(toLogEvent)
   const last = kept.at(-1)
   return {events: kept, groups: [], next: events.length > limit && last !== undefined ? last.id : null}
 }
@@ -481,7 +489,7 @@ export function layer(retention: Retention, environment: string) {
               events.map((event) => clientEventRow(event, now, environment)),
             )
           }),
-        tail: Stream.fromPubSub(inserted),
+        tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),
         cleanup,
         dropped: () => counts.dropped,
       })

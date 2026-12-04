@@ -1,5 +1,4 @@
 import {describe, expect} from 'vitest'
-import {z} from 'zod'
 import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
@@ -17,7 +16,7 @@ describe('the page plugin in the widget', () => {
       message,
       status,
       durationMs,
-      ...z.record(z.string(), z.unknown()).parse(JSON.parse(data ?? '{}')),
+      ...data,
     }))
   }
 

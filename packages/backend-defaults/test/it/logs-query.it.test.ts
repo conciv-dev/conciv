@@ -47,10 +47,10 @@ describe('reading the stored logs', () => {
       data: null,
     })
     expect(spoofed?.environment).not.toBe('prod')
-    expect(numericStatus).toMatchObject({status: null, message: null, data: '{"status":"404"}'})
-    expect(objectError).toMatchObject({error: null, data: '{"error":{"code":"E1"}}'})
+    expect(numericStatus).toMatchObject({status: null, message: null, data: {status: '404'}})
+    expect(objectError).toMatchObject({error: null, data: {error: {code: 'E1'}}})
     expect(stringError).toMatchObject({error: 'plain string error', sessionId: 's1', data: null})
-    expect(alpha).toMatchObject({status: 200, durationMs: 10, data: '{"kind":"request","http":{"method":"GET"}}'})
+    expect(alpha).toMatchObject({status: 200, durationMs: 10, data: {kind: 'request', http: {method: 'GET'}}})
 
     await Promise.all(
       [
@@ -233,8 +233,8 @@ describe('reading the stored logs', () => {
       await rpc.logs.attributes({where: 'level == "error" && source == "client"', key: 'message'}),
     )
     await expect
-      .poll(() => engine.rpc.call('insights-reader', 'seen', {message: 'checkout failed'}))
-      .toEqual([expect.objectContaining({message: 'checkout failed', service, level: 'error'})])
+      .poll(() => engine.rpc.call('insights-reader', 'seen', {message: 'Event alpha'}))
+      .toEqual([expect.objectContaining({service, level: 'info', data: {kind: 'request', http: {method: 'GET'}}})])
     await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
     expect(await engine.rpc.call('insights-reader', 'level', {})).toEqual({engine: 'info', widget: 'debug'})
 

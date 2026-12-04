@@ -1,5 +1,7 @@
-import type {LogEvent, LogGroup, LogsQuery} from '@conciv/protocol'
+import {LogData, type LogEvent, type LogGroup, type LogsQuery} from '@conciv/protocol'
 import {LOG_FIELDS} from './where.js'
+
+export type StoredLogEvent = Omit<LogEvent, 'data'> & {readonly data: string | null}
 
 export type KeyValue = string | number | boolean | null
 
@@ -33,6 +35,10 @@ export function parseData(text: unknown): Readonly<Record<string, unknown>> {
   }
 }
 
+export function toLogEvent(row: StoredLogEvent): LogEvent {
+  return {...row, data: row.data === null ? null : LogData.catch({}).parse(parseData(row.data))}
+}
+
 function celValue(field: string, value: unknown): unknown {
   if (field === 'status' && typeof value === 'number' && Number.isInteger(value)) return BigInt(value)
   return value
@@ -58,7 +64,7 @@ function textValues(value: unknown): string[] {
   return []
 }
 
-export function matchesText(row: Pick<LogEvent, 'message' | 'data'>, text: string | undefined): boolean {
+export function matchesText(row: Pick<StoredLogEvent, 'message' | 'data'>, text: string | undefined): boolean {
   if (text === undefined) return true
   const wanted = lowerAscii(text)
   const values = [...(row.message === null ? [] : [row.message]), ...textValues(parseData(row.data))]

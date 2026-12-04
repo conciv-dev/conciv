@@ -1,5 +1,6 @@
 import {partition} from 'es-toolkit'
-import type {ClientLogEvent, LogEvent} from '@conciv/protocol'
+import type {ClientLogEvent} from '@conciv/protocol'
+import type {StoredLogEvent} from './rows.js'
 
 const FUTURE_LEEWAY_MS = 60_000
 
@@ -26,7 +27,7 @@ function number(value: unknown): number | null {
   return typeof value === 'number' ? value : null
 }
 
-export function clientEventRow(event: ClientLogEvent, now: number, environment: string): LogEvent {
+export function clientEventRow(event: ClientLogEvent, now: number, environment: string): StoredLogEvent {
   const {timestamp: _timestamp, level: _level, service: _service, environment: _environment, ...fields} = event.fields
   const [typed, rest] = partition(
     Object.entries(fields).filter(([, value]) => value !== undefined),

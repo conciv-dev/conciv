@@ -29,6 +29,8 @@ export const LogSource = z.enum(['engine', 'client'])
 
 export const EventLevel = z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal'])
 
+export const LogData = z.record(z.string(), z.json())
+
 export const LogEvent = z.object({
   id: z.string(),
   timestamp: z.string(),
@@ -44,7 +46,7 @@ export const LogEvent = z.object({
   source: z.string().nullable(),
   sessionId: z.string().nullable(),
   error: z.string().nullable(),
-  data: z.string().nullable(),
+  data: LogData.nullable(),
   createdAt: z.string(),
 })
 export type LogEvent = z.infer<typeof LogEvent>

@@ -4,7 +4,6 @@ import {
   contractError,
   engineContractErrors,
   type ClientLogEvent,
-  type LogEvent,
   type LogsAttributes,
   type LogsQuery,
 } from '@conciv/protocol'
@@ -25,7 +24,9 @@ import {
   rankCounts,
   readKey,
   refuseKeys,
+  toLogEvent,
   toRecord,
+  type StoredLogEvent,
 } from '@internal/logs-query/rows'
 import {clientEventRow} from '@internal/logs-query/client-event'
 import {channel} from './fake-channel.js'
@@ -61,7 +62,7 @@ function checkKeys(keys: readonly string[]): void {
     throw contractError(engineErrors.BAD_REQUEST({message: refused}), engineContractErrors('BAD_REQUEST'))
 }
 
-function inWindow(row: LogEvent, window: Window): boolean {
+function inWindow(row: StoredLogEvent, window: Window): boolean {
   return (
     (window.since === undefined || row.timestamp >= window.since) &&
     (window.until === undefined || row.timestamp <= window.until) &&
@@ -69,11 +70,11 @@ function inWindow(row: LogEvent, window: Window): boolean {
   )
 }
 
-function matching(rows: readonly LogEvent[], window: Window, compiled: CompiledWhere): LogEvent[] {
+function matching(rows: readonly StoredLogEvent[], window: Window, compiled: CompiledWhere): StoredLogEvent[] {
   return rows.filter((row) => inWindow(row, window) && acceptsRow(compiled, toRecord(row, true)))
 }
 
-function pageRows(rows: readonly LogEvent[], input: LogsQuery, compiled: CompiledWhere) {
+function pageRows(rows: readonly StoredLogEvent[], input: LogsQuery, compiled: CompiledWhere) {
   const order = compareRows(input.order)
   const cursor = input.cursor === undefined ? undefined : rows.find((row) => row.id === input.cursor)
   if (input.cursor !== undefined && cursor === undefined)
@@ -84,12 +85,12 @@ function pageRows(rows: readonly LogEvent[], input: LogsQuery, compiled: Compile
   const found = matching(rows, input, compiled)
     .filter((row) => cursor === undefined || order(row, cursor) > 0)
     .toSorted(order)
-  const events = found.slice(0, input.limit)
+  const events = found.slice(0, input.limit).map(toLogEvent)
   const last = events.at(-1)
   return {events, groups: [], next: found.length > input.limit && last !== undefined ? last.id : null}
 }
 
-function groupRows(rows: readonly LogEvent[], input: LogsQuery, compiled: CompiledWhere) {
+function groupRows(rows: readonly StoredLogEvent[], input: LogsQuery, compiled: CompiledWhere) {
   const counts = matching(rows, input, compiled).map((row) => {
     const record = toRecord(row, true)
     return {
@@ -101,7 +102,7 @@ function groupRows(rows: readonly LogEvent[], input: LogsQuery, compiled: Compil
   return {events: [], groups: finishGroups(counts, input), next: null}
 }
 
-function attributes(rows: readonly LogEvent[], input: LogsAttributes, compiled: CompiledWhere) {
+function attributes(rows: readonly StoredLogEvent[], input: LogsAttributes, compiled: CompiledWhere) {
   const records = matching(rows, input, compiled).map((row) => toRecord(row, true))
   const key = input.key
   if (key !== undefined) {
@@ -118,7 +119,7 @@ function attributes(rows: readonly LogEvent[], input: LogsAttributes, compiled: 
   return {keys: keys.map(({value, count}) => ({key: String(value), count})), values: []}
 }
 
-function tailMatches(row: LogEvent, query: TailQuery): boolean {
+function tailMatches(row: StoredLogEvent, query: TailQuery): boolean {
   return (
     (query.level === undefined || query.level.length === 0 || query.level.some((level) => level === row.level)) &&
     (query.source === undefined || row.source === query.source)
@@ -128,8 +129,8 @@ function tailMatches(row: LogEvent, query: TailQuery): boolean {
 export function createLogs() {
   const levels: Levels = {engine: 'error', widget: 'error', dropped: 0}
   const changes = channel<Levels>()
-  const inserted = channel<LogEvent>()
-  const rows: LogEvent[] = []
+  const inserted = channel<StoredLogEvent>()
+  const rows: StoredLogEvent[] = []
   const environment = makeWhereEnvironment()
   return {
     level: async function* (_input: unknown, call: Call) {
@@ -164,7 +165,7 @@ export function createLogs() {
       return attributes(rows, input, compiled)
     },
     tail: async function* (input: TailQuery, call: Call) {
-      for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield row
+      for await (const row of inserted.read(call.signal)) if (tailMatches(row, input)) yield toLogEvent(row)
     },
     cleanup: () => ({result: 'success' as const, deleted: 0}),
   }

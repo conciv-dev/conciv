@@ -128,7 +128,9 @@ describe.concurrent('outside agents', () => {
       expect.objectContaining({
         source: 'engine',
         message: 'rpc logs.cleanup',
-        data: expect.stringContaining('[logs] cleanup deleted the logs older than the retention'),
+        data: expect.objectContaining({
+          requestLogs: [expect.objectContaining({message: '[logs] cleanup deleted the logs older than the retention'})],
+        }),
       }),
     )
     expect(await outside.logs.setLevel({level: 'off', scope: 'all'})).toEqual({

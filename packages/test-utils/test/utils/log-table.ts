@@ -215,7 +215,9 @@ async function settle(call: () => Promise<unknown>): Promise<unknown> {
 function sorted(rows: readonly LogEvent[], by: string): unknown {
   return {
     order: rows.map((row) => Object.entries(row).find(([key]) => key === by)?.[1] ?? null),
-    rows: comparable(rows.toSorted((left, right) => (left.data ?? '').localeCompare(right.data ?? ''))),
+    rows: comparable(
+      rows.toSorted((left, right) => JSON.stringify(left.data).localeCompare(JSON.stringify(right.data))),
+    ),
   }
 }
 

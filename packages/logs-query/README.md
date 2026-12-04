@@ -10,7 +10,7 @@ both give the same answers:
   conjuncts SQL may run: `level == "x"`, `level in [...]`, `service`, `source` and `sessionId == "x"`, `status == <int>`),
   `acceptsRow` (cel-js on one row; an evaluation error is a row that does not match) and `logsWhereError`.
 - `./rows` (`src/rows.ts`): `toRecord` (a stored row as a CEL record, an absent field left out, `status` an int, `data`
-  parsed), the ASCII case-insensitive `text` match over the message and `data`'s text values, group keys and buckets,
+  parsed), `toLogEvent` (a stored row as the wire `LogEvent`, its `data` text parsed once into an object), the ASCII case-insensitive `text` match over the message and `data`'s text values, group keys and buckets,
   the group, row and attribute orders (code-point order for text) and `SCAN_CAP`.
 - `./client-event` (`src/client-event.ts`): `clientEventRow`, one widget event as one stored row.
 
