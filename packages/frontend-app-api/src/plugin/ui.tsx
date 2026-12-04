@@ -631,6 +631,7 @@ function MenuCheckbox(props: UiMenuCheckbox): JSX.Element {
       valueText={props.label}
       checked={props.checked}
       disabled={props.disabled}
+      closeOnSelect={props.closeOnSelect}
       onCheckedChange={(checked) => props.onCheckedChange(checked)}
       class={MENU_ITEM}
     >

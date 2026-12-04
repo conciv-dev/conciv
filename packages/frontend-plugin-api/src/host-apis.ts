@@ -885,7 +885,8 @@ export interface UiMenuRadioGroup {
 
 /**
  * A menu row that is on or off, as a checkbox is: it shows a check while `checked`, and picking it calls
- * `onCheckedChange` with the other state. The menu closes on a pick.
+ * `onCheckedChange` with the other state. The menu closes on a pick, unless `closeOnSelect` is `false`: then it stays
+ * open, so several rows can be turned on or off in one visit.
  *
  * @example
  * ```tsx
@@ -900,6 +901,7 @@ export interface UiMenuCheckbox {
   readonly label: string
   readonly checked: boolean
   readonly disabled?: boolean
+  readonly closeOnSelect?: boolean
   onCheckedChange(checked: boolean): void
 }
 
