@@ -33,8 +33,8 @@ const TRIGGER_FLUSH = `group ${ROW_FLUSH} cursor-pointer select-none [transition
 const CHEVRON =
   'inline-flex shrink-0 text-chat-text-3 [transition:rotate_150ms_var(--chat-ease)] data-[state=closed]:-rotate-90 data-[state=open]:rotate-0'
 const BODY = 'px-3 pt-0.5 pb-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
-const BODY_PADDED = 'px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
-const BODY_BY_VARIANT: Record<CardVariant, string> = {card: BODY, terminal: BODY_PADDED}
+const BODY_TERMINAL = 'px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
+const BODY_FLUSH = 'flex flex-col gap-2 px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
 const HEADER_SLOT = 'flex flex-1 gap-2 min-w-0 items-center'
 
 function TriggerBody(props: {header: JSX.Element}): JSX.Element {
@@ -59,6 +59,11 @@ function CardFrame(props: {
       {props.children}
     </div>
   )
+}
+
+function pickBodyClass(variant: CardVariant, flush: boolean): string {
+  if (variant === 'terminal') return BODY_TERMINAL
+  return flush ? BODY_FLUSH : BODY
 }
 
 function pickTriggerClass(variant: CardVariant, flush: boolean): string {
@@ -131,7 +136,7 @@ export function CollapsibleCard(
       <CardFrame variant={variant()} class={local.class} ref={(el) => (cardEl = el)}>
         <CardTrigger tooltip={local.tooltip} flush={flush()} variant={variant()} header={local.header} />
         <Collapsible.Content>
-          <div class={flush() ? BODY_PADDED : BODY_BY_VARIANT[variant()]}>{local.children}</div>
+          <div class={pickBodyClass(variant(), flush())}>{local.children}</div>
         </Collapsible.Content>
       </CardFrame>
     </Collapsible.Root>
