@@ -1,12 +1,11 @@
-import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {Effect, Schema} from 'effect'
-import {BundlerSource, EditorSource} from '@conciv/backend-app-api/core/plugin/host'
+import {BundlerSource, EditorSource, readBundler} from '@conciv/backend-app-api/core/plugin/host'
 import * as Permission from '@conciv/backend-app-api/core/permission'
 import * as Rpc from '@conciv/backend-app-api/core/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {EvlogError} from 'evlog'
-import {causeFrom, toolErrors} from '@conciv/errors'
+import {toolErrors} from '@conciv/errors'
 
 const isUnavailable = (failure: EvlogError) => failure.code === toolErrors.BUNDLER_UNAVAILABLE.code
 
@@ -76,22 +75,6 @@ const Definition = Rpc.define({
 
 const options: Tool.Options = {namespace: 'server', codemode: true}
 
-const withBundler = <A>(
-  bundler: Bundler.BundlerBridge | undefined,
-  failure: string,
-  read: (bundler: Bundler.BundlerBridge) => A | Promise<A>,
-): Effect.Effect<A, EvlogError> => {
-  if (bundler === undefined) return Effect.fail(toolErrors.BUNDLER_UNAVAILABLE())
-  return Effect.tryPromise({
-    try: async () => read(bundler),
-    catch: (error) =>
-      toolErrors.BUNDLER_FAILED({
-        action: failure,
-        ...causeFrom(error),
-      }),
-  })
-}
-
 const toolAnswer = <A>(answer: Effect.Effect<A, EvlogError>) =>
   answer.pipe(
     Effect.map((output) => ({output})),
@@ -137,18 +120,18 @@ export const Plugin = {
         openInEditor(input.file, input.line, input.line === undefined ? undefined : input.column)
         return input.line === undefined ? {ok: true, file: input.file} : {ok: true, file: input.file, line: input.line}
       })
-    const config = () => withBundler(bundler, 'Unable to read the dev server config', (current) => current.config())
-    const urls = () => withBundler(bundler, 'Unable to read where the dev server listens', (current) => current.urls())
+    const config = () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config())
+    const urls = () => readBundler(bundler, 'Unable to read where the dev server listens', (current) => current.urls())
     const resolve = (input: typeof ResolveInput.Type) =>
-      withBundler(bundler, `Unable to resolve ${input.spec}`, (current) => current.resolve(input.spec, input.importer))
+      readBundler(bundler, `Unable to resolve ${input.spec}`, (current) => current.resolve(input.spec, input.importer))
     const graph = (input: typeof GraphInput.Type) =>
-      withBundler(bundler, `Unable to read the module graph of ${input.file}`, (current) =>
+      readBundler(bundler, `Unable to read the module graph of ${input.file}`, (current) =>
         current.moduleGraph(input.file),
       )
     const transform = (input: typeof TransformInput.Type) =>
-      withBundler(bundler, `Unable to transform ${input.url}`, (current) => current.transform(input.url))
+      readBundler(bundler, `Unable to transform ${input.url}`, (current) => current.transform(input.url))
     const restart = (input: typeof RestartInput.Type) =>
-      withBundler(bundler, 'Unable to restart the dev server', async (current): Promise<typeof Restarted.Type> => {
+      readBundler(bundler, 'Unable to restart the dev server', async (current): Promise<typeof Restarted.Type> => {
         await current.restart(input.force ?? false)
         return {ok: true}
       })

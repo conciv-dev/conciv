@@ -13,8 +13,11 @@ import {
   traverseRenderedFibers,
   getFiberId,
   getTimings,
+  HostRootTag,
 } from 'bippy'
+import {Effect, Queue, Stream} from 'effect'
 import {parseStack, hasDebugStack, getParentStack, formatOwnerStack} from 'bippy/source'
+import {from} from 'solid-js'
 import type {RefAdder} from './snapshot.js'
 import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
@@ -346,6 +349,120 @@ function reactRootFibers(): Fiber[] {
 
 export function rootFibers(): Fiber[] {
   return reactRootFibers()
+}
+
+function isRenderedRoot(root: Fiber): boolean {
+  const state = root?.current?.memoizedState
+  return state?.element != null && state.isDehydrated !== true
+}
+
+function nextRenderedRoots(roots: ReadonlySet<Fiber>, root: Fiber): ReadonlySet<Fiber> {
+  const rendered = isRenderedRoot(root)
+  if (roots.has(root) === rendered) return roots
+  const next = new Set(roots)
+  if (rendered) next.add(root)
+  else next.delete(root)
+  return next
+}
+
+function renderedKnownRoots(): ReadonlySet<Fiber> {
+  try {
+    return new Set(Array.from(_fiberRoots as Iterable<Fiber>).filter(isRenderedRoot))
+  } catch {
+    return new Set()
+  }
+}
+
+export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
+  const hook = {ok: false}
+  const roots = from<ReadonlySet<Fiber>>((set) => {
+    const subscribed = subscribeCommits(log, (root) => {
+      const current = roots()
+      const next = nextRenderedRoots(current, root)
+      if (next !== current) set(next)
+    })
+    hook.ok = subscribed.ok
+    return subscribed.unsubscribe
+  }, renderedKnownRoots())
+  if (!hook.ok) return rootFibers
+  return () => {
+    const rendered = roots()
+    if (rendered.size === 0 && knownRootFibers().length === 0) return scannedRootFibers()
+    return Array.from(rendered, (root) => root.current)
+  }
+}
+
+type Found<T> = {readonly fiber: Fiber; readonly value: T}
+
+function firstMatch<T>(roots: ReadonlySet<Fiber>, match: (fiber: Fiber) => T | null): Found<T> | null {
+  for (const root of roots) {
+    const found: {current: Found<T> | null} = {current: null}
+    traverseFiber(root.current, (fiber: Fiber) => {
+      const value = match(fiber)
+      if (value !== null) found.current = {fiber, value}
+      return value !== null
+    })
+    if (found.current) return found.current
+  }
+  return null
+}
+
+function renderedMatch<T>(root: Fiber, match: (fiber: Fiber) => T | null): Found<T> | null {
+  const found: {current: Found<T> | null} = {current: null}
+  traverseRenderedFibers(root, (fiber: Fiber, phase) => {
+    if (found.current !== null || phase === 'unmount') return
+    const value = match(fiber)
+    if (value !== null) found.current = {fiber, value}
+  })
+  return found.current
+}
+
+function mountedRoot(fiber: Fiber): Fiber | null {
+  if (!fiber) return null
+  if (fiber.tag === HostRootTag) return fiber.stateNode ?? null
+  return mountedRoot(fiber.return)
+}
+
+function stillMatches<T>(roots: ReadonlySet<Fiber>, found: Found<T>, match: (fiber: Fiber) => T | null): boolean {
+  const root = mountedRoot(found.fiber) ?? mountedRoot(found.fiber.alternate)
+  return root !== null && roots.has(root) && match(getLatestFiber(found.fiber)) === found.value
+}
+
+function startingRoots(): ReadonlySet<Fiber> {
+  const known = renderedKnownRoots()
+  if (known.size > 0) return known
+  return new Set(
+    scannedRootFibers()
+      .map((fiber) => fiber.stateNode)
+      .filter(isRenderedRoot),
+  )
+}
+
+export function watchFibers<T>(log: BaseContext['log'], match: (fiber: Fiber) => T | null): Stream.Stream<T | null> {
+  return Stream.callback<T | null>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const state: {roots: ReadonlySet<Fiber>; found: Found<T> | null} = {roots: startingRoots(), found: null}
+        const rewalk = () => {
+          state.found = firstMatch(state.roots, match)
+          Queue.offerUnsafe(queue, state.found?.value ?? null)
+        }
+        const subscribed = subscribeCommits(log, (root) => {
+          const roots = nextRenderedRoots(state.roots, root)
+          const moved = roots !== state.roots
+          state.roots = roots
+          if (moved || (state.found !== null && !stillMatches(roots, state.found, match))) return rewalk()
+          if (state.found !== null || !roots.has(root)) return
+          state.found = renderedMatch(root, match)
+          if (state.found) Queue.offerUnsafe(queue, state.found.value)
+        })
+        rewalk()
+        if (!subscribed.ok) Queue.endUnsafe(queue)
+        return subscribed
+      }),
+      (subscribed) => Effect.sync(subscribed.unsubscribe),
+    ),
+  ).pipe(Stream.changes)
 }
 
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name

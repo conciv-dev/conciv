@@ -346,6 +346,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
                   }),
                 ),
               ),
+            config: () => run(host.bundler.config()),
+            resolve: (spec, importer) => run(host.bundler.resolve(spec, importer)),
           },
           event: {
             subscribe: <Type extends Exclude<ConcivEvent['type'], 'server.connected'>>(
