@@ -59,7 +59,8 @@ function endedCall(call: CodeModeCall, status: ProgramEnd, at: number): CodeMode
 function ended(program: CodeModeProgram, status: ProgramEnd, at: number): CodeModeProgram {
   return {
     ...program,
-    status: program.status === 'running' ? status : program.status,
+    status:
+      program.status === 'running' || (status === 'cancelled' && program.status === 'failed') ? status : program.status,
     calls: program.calls.map((call) => endedCall(call, status, at)),
   }
 }
