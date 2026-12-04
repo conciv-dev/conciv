@@ -18,7 +18,7 @@ a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `st
 `agent`, `event`, `plugin`, `location`, `options` and `servers` domains. `logs` reads the engine's log store and changes
 nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (a CEL `where`,
 groups and pages; a `where` naming an unknown field or not giving true or false is refused with `engine.LOGS_WHERE`, and a
-grouped one SQL cannot narrow below 200 000 rows with `engine.LOGS_TOO_BROAD`, as the rpc refuses them; a row missing a
+one SQL cannot narrow below 200,000 rows, for rows as for counts, with `engine.LOGS_TOO_BROAD`, as the rpc refuses them; a row missing a
 field the `where` reads does not match, so require an optional data key with `has(data.x)`), refusing input its schema refuses with `engine.BAD_REQUEST`; `attributes` does the same for the
 `logs.attributes` rpc (the keys to filter on, or one key's top values); `tail` gives every newly
 stored event, as `logs.tail` with no filter does; `level` gives the engine and widget levels, the current ones first.

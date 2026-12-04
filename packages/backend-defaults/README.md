@@ -43,14 +43,14 @@ window. Agents read them with `logs.query` and `logs.tail`, run the cleanup with
 `message`, `method`, `path`, `status`, `durationMs`, `requestId`, `sessionId`, `error` and `data` (the event's other
 fields as a map). The whole read flow lives in `@internal/logs-query` (`logs.ts`, Effect over its `LogRows` service),
 which the fake engine runs too over in-memory rows; the engine gives it the SQLite rows (`util/observability/log-query.ts`)
-and keeps the drain, the flush before a read, the cleanup cron and the busy retry (`log-store.ts`). CEL decides every
+and keeps the drain, the flush before a read, the cleanup cron on the engine `Clock`, the busy retry and the dropped count in a `Ref` (`log-store.ts`); its reads are typed drizzle selects, raw `sql` only for `json_each`/`json_tree`. CEL decides every
 answer and SQL only narrows: the top-level `&&` conjuncts `level == "x"`,
 `level in [...]`, `service == "x"`, `source == "x"`, `sessionId == "x"` and `status == <int>` run as bound SQL, with
 `since`, `until` and the `text` search, and cel-js runs the whole `where` on every row SQL returns. An absent field is
 missing from the row, so a row whose predicate errors (an absent field compared, a type mismatch) does not match; use
 `has(data.x)` to require an optional data key. An unknown field is refused with `LOGS_WHERE` listing the fields there
 are. `groupBy` (up to 3 fields or `data.` paths) and `bucket` count rows per group, in SQLite when the whole `where` is
-pushed down and in memory otherwise, where more than 200 000 narrowed rows are refused with `LOGS_TOO_BROAD`. The stored
+pushed down and in memory otherwise. Whenever the whole `where` is not pushed down (rows, groups or attributes), more than 200,000 narrowed rows (`SCAN_CAP`) are refused with `LOGS_TOO_BROAD`. The stored
 history stays readable with both levels `off`. `logs.attributes` suggests what to filter on: with no `key` the fields
 and `data.` keys present in the rows the same `where` keeps, with a `key` its top values, each with its count. A widget
 event is stored as one row by `clientEventRow` (`@internal/logs-query`): its own `timestamp` (one more than a minute
