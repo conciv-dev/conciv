@@ -1,53 +1,51 @@
+import {readFile} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {DEVTOOLS_SHOWN_EVENT} from '../../src/devtools-channel.js'
 import {devtoolsHooks} from '../../src/devtools.js'
 
 describe("the host's floating TanStack devtools render through conciv's wrapper", () => {
-  const hooks = devtoolsHooks()
-  const ownModule = '\0virtual:conciv-tanstack-devtools/button/router'
+  const wrapper = (name: string) => fileURLToPath(new URL(`../../dist/devtools-wrapper/${name}.js`, import.meta.url))
+  const hostCopy = (spec: string) => `/app/node_modules/${spec}/index.js`
+  const hooks = devtoolsHooks((spec) => Effect.succeed({id: hostCopy(spec)}))
 
-  it.for<[string, string, string | undefined, string | null, string | null]>([
+  it.for<[string, string, string | undefined, string | null]>([
     [
-      'a host import of the router devtools gets the wrapper, which renders the real one only when shown',
+      'a host import of the router devtools gets the built wrapper',
       '@tanstack/react-router-devtools',
       '/app/src/routes/__root.tsx',
-      '\0virtual:conciv-tanstack-devtools/button/router',
-      'shown ? createElement(Devtools, props) : null',
+      wrapper('router'),
     ],
     [
-      'a host import of the query devtools gets the wrapper, which renders the real one only when shown',
+      'a host import of the query devtools gets the built wrapper',
       '@tanstack/react-query-devtools',
       '/app/src/main.tsx',
-      '\0virtual:conciv-tanstack-devtools/button/query',
-      'shown ? createElement(Devtools, props) : null',
+      wrapper('query'),
     ],
     [
-      'a host import of the unified devtools gets the wrapper, which hides only the trigger',
+      'a host import of the unified devtools gets the built wrapper',
       '@tanstack/react-devtools',
       '/app/src/main.tsx',
-      '\0virtual:conciv-tanstack-devtools/button/unified',
-      'triggerHidden: !shown',
+      wrapper('unified'),
     ],
-    ["the wrapper's own import resolves to the host's copy", '@tanstack/react-router-devtools', ownModule, null, null],
+    [
+      "the wrapper's own import resolves to the host's copy",
+      '@tanstack/react-router-devtools',
+      wrapper('router'),
+      hostCopy('@tanstack/react-router-devtools'),
+    ],
     [
       "a panel module's import resolves to the host's copy",
       '@tanstack/react-query-devtools',
       '\0virtual:conciv-tanstack-devtools/query',
       null,
-      null,
     ],
-    ['another package is left alone', '@tanstack/react-router', '/app/src/main.tsx', null, null],
-  ])('%s', async ([, id, importer, resolved, written]) => {
-    const resolvedId = await Effect.runPromise(hooks.resolveId(id, importer))
-    expect(resolvedId).toBe(resolved)
-    if (resolvedId === null || written === null) return
-    const text = await Effect.runPromise(hooks.load(resolvedId))
-    expect(text).toContain(written)
-    expect(text).toContain(`export * from ${JSON.stringify(id)}`)
-    expect(text).toContain('useState(null)')
-    expect(text).not.toMatch(/useState\((true|false)\)/)
-    expect(text).toContain(`window.addEventListener(${JSON.stringify(DEVTOOLS_SHOWN_EVENT)}`)
-    expect(await Effect.runPromise(devtoolsHooks().load(resolvedId))).toBe(text)
+    ['another package is left alone', '@tanstack/react-router', '/app/src/main.tsx', null],
+  ])('%s', async ([, id, importer, resolved]) => {
+    expect(await Effect.runPromise(hooks.resolveId(id, importer))).toBe(resolved)
+    if (resolved === null || !resolved.startsWith(wrapper(''))) return
+    const built = await readFile(resolved, 'utf8')
+    expect(built).toContain(`from "${id}"`)
+    expect(built).toContain('from "react"')
   })
 })

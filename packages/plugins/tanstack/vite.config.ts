@@ -5,12 +5,18 @@ import {concivTest} from '@internal/vitest-config/conciv-test'
 import {devtoolsHooks} from './src/devtools.js'
 
 function servedDevtools(): Plugin {
-  const hooks = devtoolsHooks()
   return {
     name: 'conciv-tanstack-devtools-test',
     apply: 'serve',
-    resolveId: (id, importer) => Effect.runPromise(hooks.resolveId(id, importer)),
-    load: (id) => Effect.runPromise(hooks.load(id)),
+    resolveId(id, importer) {
+      const hooks = devtoolsHooks((spec) =>
+        Effect.promise(() => this.resolve(spec, undefined, {skipSelf: true})).pipe(
+          Effect.map((resolved) => ({id: resolved?.id ?? null})),
+        ),
+      )
+      return Effect.runPromise(hooks.resolveId(id, importer))
+    },
+    load: (id) => Effect.runPromise(devtoolsHooks(() => Effect.succeed({id: null})).load(id)),
   }
 }
 
