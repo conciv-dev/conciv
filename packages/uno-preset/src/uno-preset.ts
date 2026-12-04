@@ -16,6 +16,7 @@ import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
+import {insetRules} from './inset.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -38,7 +39,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix: 'unx-', dark: 'class'}),
       typography,
     ],
-    rules: [jsonTree, ...densityRules, ...loaderRules],
+    rules: [jsonTree, ...densityRules, ...insetRules, ...loaderRules],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
     theme: {colors, radius, font, ease, animation, text, duration, spacing},

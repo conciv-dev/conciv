@@ -10,9 +10,7 @@ const COMMANDS: ShortcutEntry[] = [
   {command: 'quickNewPane', label: 'New quick terminal pane'},
 ]
 
-export const Route = createLazyFileRoute('/panel/_authed/$sessionId_/settings/shortcuts')({
-  component: ShortcutsSettings,
-})
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/shortcuts')({component: ShortcutsSettings})
 
 function ShortcutsSettings(): JSX.Element {
   const search = Route.useSearch()

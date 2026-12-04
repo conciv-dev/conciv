@@ -1,8 +1,9 @@
 import {createContext, useContext, type Accessor} from 'solid-js'
 import type {ChatSession} from '@conciv/client'
+import type {SessionStatus} from '@conciv/ui-kit-chat'
 import {widgetErrors} from '@conciv/errors'
 
-export type PendingAttachmentQueue = {
+type PendingAttachmentQueue = {
   enqueue: (file: File) => void
   drain: () => File[]
 }
@@ -16,6 +17,7 @@ export type PaneContextValue = {
   chat: Accessor<ChatSession>
   refresh: () => void
   isRefreshing: Accessor<boolean>
+  status: Accessor<SessionStatus>
 }
 
 export function makePendingAttachmentQueue(): PendingAttachmentQueue {

@@ -5,7 +5,7 @@ import {ConfirmDialog} from '@conciv/ui-kit-system'
 import {useAnnounce, usePreferences} from '../app/context.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
 
-export const Route = createLazyFileRoute('/panel/_authed/$sessionId_/settings/advanced/reset')({
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/advanced/reset')({
   component: ResetAllDialog,
 })
 
@@ -21,7 +21,7 @@ function ResetAllDialog(): JSX.Element {
   }))
   const leave = (open: boolean) => {
     if (open) return
-    void navigate({to: '..', replace: true})
+    void navigate({to: '..', replace: true, state: true})
   }
   return (
     <ConfirmDialog
