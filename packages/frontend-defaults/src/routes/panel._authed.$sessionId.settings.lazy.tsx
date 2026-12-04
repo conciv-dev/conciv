@@ -1,6 +1,8 @@
 import {
   Outlet,
   createLazyFileRoute,
+  type RegisteredRouter,
+  type RouteById,
   linkOptions,
   useMatchRoute,
   useRouter,
@@ -11,7 +13,6 @@ import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
-import {SETTINGS_TAB_ROUTES, type SettingsTabId} from '../settings/last-tab.js'
 import type {SettingsScope} from '@conciv/protocol'
 import {useAppData, useAppQueryClient} from '../app/context.js'
 import {usePluginListChange} from '../runtime/plugin/root.js'
@@ -40,25 +41,19 @@ const FOOTER =
 const SAVED_DOT = 'inline-block size-1.5 me-1.5 rounded-chat-pill bg-chat-success'
 const ROUTE = `${MICRO} min-w-0 ps-3 truncate`
 
-type TabFace = {
+type SettingsTab = {
+  id: string
   label: string
   icon: IconName
-}
-
-type BuiltinTab = TabFace & {id: SettingsTabId}
-
-type SettingsTab = TabFace & {
-  id: string
+  pinned?: true
   selected: () => unknown
-  link: (typeof SETTINGS_TAB_ROUTES)[SettingsTabId] | ReturnType<typeof pageLink>
+  link: ReturnType<typeof sectionLink> | ReturnType<typeof pageLink>
 }
 
-const MAIN_TABS: BuiltinTab[] = [
-  {id: 'general', label: 'General', icon: 'sliders-horizontal'},
-  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard'},
-  {id: 'plugins', label: 'Plugins', icon: 'box'},
-]
-const ADVANCED_TAB: BuiltinTab = {id: 'advanced', label: 'Advanced', icon: 'shield'}
+type SettingsSection = NonNullable<RouteById<RegisteredRouter['routeTree'], typeof SettingsRoute.id>['children']>
+
+const sectionLink = (sessionId: string, section: SettingsSection[keyof SettingsSection]) =>
+  linkOptions({to: section.to, params: {sessionId}})
 const pageLink = (sessionId: string, page: string) =>
   linkOptions({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page}})
 
@@ -66,11 +61,7 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings')({
 
 function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
   return (
-    <Tabs.Trigger
-      class={TAB}
-      value={props.tab.id}
-      asChild={(trigger) => <Link {...trigger()} {...props.tab.link} replace state />}
-    >
+    <Tabs.Trigger class={TAB} value={props.tab.id} asChild={(trigger) => <Link {...trigger()} {...props.tab.link} />}>
       <Icon name={props.tab.icon} class={TAB_ICON} />
       {props.tab.label}
     </Tabs.Trigger>
@@ -88,15 +79,21 @@ function SettingsLayout(): JSX.Element {
     return () => (navigating() ? next() : settled())
   }
   const search = Route.useSearch()
-  const builtin = (tab: BuiltinTab): SettingsTab => {
-    const link = SETTINGS_TAB_ROUTES[tab.id]
-    return {...tab, link, selected: opened(link, true)}
-  }
-  const mainTabs = MAIN_TABS.map(builtin)
+  const sectionTabs = createMemo(() =>
+    Object.values({...router.routesById[SettingsRoute.id].children})
+      .flatMap((section) => {
+        const face = section.options.staticData?.settingsTab
+        return face ? [{section, face}] : []
+      })
+      .sort((a, b) => a.face.order - b.face.order)
+      .map(({section, face}): SettingsTab => {
+        const link = sectionLink(params().sessionId, section)
+        return {id: section.path, ...face, link, selected: opened(link, true)}
+      }),
+  )
   const appData = useAppData()
   const queryClient = useAppQueryClient()
   usePluginListChange(() => void queryClient.invalidateQueries({queryKey: appData.utils.plugin.list.key()}))
-  const advancedTab = builtin(ADVANCED_TAB)
   const settingsPages = createSettingsPages()
   const pageTabs = createMemo(() =>
     settingsPages.pages().map((item): SettingsTab => {
@@ -111,14 +108,14 @@ function SettingsLayout(): JSX.Element {
       }
     }),
   )
-  const tabs = () => [...pageTabs(), ...mainTabs, advancedTab]
+  const tabs = () => [...pageTabs(), ...sectionTabs()]
   const current = () => tabs().find((tab) => tab.selected())?.id ?? 'general'
   const select = (id: string) => {
     const tab = tabs().find((candidate) => candidate.id === id)
-    if (tab) void router.navigate({...tab.link, replace: true, state: true})
+    if (tab) void router.navigate(tab.link)
   }
   const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope}), replace: true, state: true})
+    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
   return (
     <div class={PAGE}>
       <SettingsHeader
@@ -146,9 +143,11 @@ function SettingsLayout(): JSX.Element {
       >
         <Tabs.List class={RAIL} aria-label="Settings sections">
           <Tabs.Indicator class={INDICATOR} />
-          <For each={[...mainTabs, ...pageTabs()]}>{(tab) => <TabTrigger tab={tab} />}</For>
+          <For each={[...sectionTabs().filter((tab) => !tab.pinned), ...pageTabs()]}>
+            {(tab) => <TabTrigger tab={tab} />}
+          </For>
           <span class={SPACER} aria-hidden="true" />
-          <TabTrigger tab={advancedTab} />
+          <For each={sectionTabs().filter((tab) => tab.pinned)}>{(tab) => <TabTrigger tab={tab} />}</For>
         </Tabs.List>
         <Tabs.Content class={BODY} value={current()}>
           <Show when={current()} keyed>

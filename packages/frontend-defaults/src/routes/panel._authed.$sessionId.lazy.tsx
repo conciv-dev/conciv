@@ -126,6 +126,7 @@ function PanelSession(): JSX.Element {
           <Link
             {...trigger()}
             {...viewLink(view)}
+            preload="viewport"
             onKeyDown={(event) => {
               if (event.key !== ' ') return
               event.preventDefault()

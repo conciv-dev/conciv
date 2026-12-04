@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createWebStorageHistory} from '@internal/storage-history'
+import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
+import {createWebStorageHistory, type WebStorage} from '@internal/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -47,11 +47,11 @@ function runDisposers(disposers: ReadonlyArray<() => void>): void {
   }
 }
 
+const UNSAVED: WebStorage = {getItem: () => null, setItem: () => undefined}
+
 function widgetHistory(widget: string | undefined): RouterHistory {
-  const storage = widget === undefined ? undefined : readSessionStorage()
-  if (widget === undefined || storage === undefined) return createMemoryHistory({initialEntries: ['/']})
   return createWebStorageHistory({
-    storage,
+    storage: (widget === undefined ? undefined : readSessionStorage()) ?? UNSAVED,
     key: `conciv-history:${widget}`,
     onError: (error) =>
       log.warn({

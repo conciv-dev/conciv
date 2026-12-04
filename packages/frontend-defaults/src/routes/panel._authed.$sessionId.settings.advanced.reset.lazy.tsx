@@ -21,7 +21,7 @@ function ResetAllDialog(): JSX.Element {
   }))
   const leave = (open: boolean) => {
     if (open) return
-    void navigate({to: '..', replace: true, state: true})
+    void navigate({to: '..'})
   }
   return (
     <ConfirmDialog

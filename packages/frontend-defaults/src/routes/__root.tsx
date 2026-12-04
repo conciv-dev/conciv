@@ -50,7 +50,7 @@ import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
 import {quickPaneIds} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
-import {leaveSettings} from '../settings/leave-settings.js'
+import {useLeaveSettings} from '../settings/leave-settings.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -261,6 +261,7 @@ function RootChrome(props: {
     matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
     matchRoute({to: '/panel/$sessionId', fuzzy: true}),
   )
+  const leaveSettings = useLeaveSettings()
   const settingsMatch = latest(
     matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
     matchRoute({to: '/panel/$sessionId/settings', fuzzy: true}),
@@ -418,10 +419,9 @@ function RootChrome(props: {
     const dismissableLayerWasOpen = dismissableLayerOpenAtEscapeCapture
     dismissableLayerOpenAtEscapeCapture = false
     if (dismissableLayerWasOpen) return
-    const settingsRoute = settingsMatch()
-    if (settingsRoute) {
+    if (settingsMatch()) {
       event.preventDefault()
-      leaveSettings(router, settingsRoute.sessionId)
+      leaveSettings()
       return
     }
     if (panelMatch()) {

@@ -83,7 +83,7 @@ function AdvancedSettings(): JSX.Element {
           label="Reset all settings"
           hint={`Every setting ${SCOPE_NAMES[search().scope]}. Chats and history are kept.`}
         >
-          <Link from={AdvancedRoute.fullPath} to="./reset" replace state class={BUTTON_DANGER_FILL}>
+          <Link from={AdvancedRoute.fullPath} to="./reset" class={BUTTON_DANGER_FILL}>
             Reset all
           </Link>
         </ActionRow>

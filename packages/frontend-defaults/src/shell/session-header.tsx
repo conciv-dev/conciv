@@ -16,7 +16,7 @@ import {PaneAlert} from '../pane/pane-alert.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
 import {openPipTarget} from './pip.js'
-import {leaveSettings} from '../settings/leave-settings.js'
+import {useLeaveSettings} from '../settings/leave-settings.js'
 import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
@@ -142,8 +142,9 @@ function SessionTitle(props: {
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const router = useRouter()
   const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
+  const leaveSettings = useLeaveSettings()
   const toggle = () => {
-    if (open()) return leaveSettings(router, props.sessionId)
+    if (open()) return leaveSettings()
     void router.navigate({to: '/panel/$sessionId/settings', params: {sessionId: props.sessionId}})
   }
   return (

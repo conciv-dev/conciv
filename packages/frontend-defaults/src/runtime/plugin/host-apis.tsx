@@ -19,7 +19,6 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {z} from 'zod'
 import {useLocation, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
@@ -95,7 +94,6 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
-import {SETTINGS_TAB_ROUTES} from '../../settings/last-tab.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -106,7 +104,7 @@ type Attached = {
   layout: Pick<Layout, 'open' | 'close' | 'toggle' | 'hide' | 'state'> & {
     stored(plugin: string, session: SessionRef): readonly string[]
   }
-  settings: (plugin: string, page?: string) => void
+  settings: (plugin: string, page: string) => void
   draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
@@ -137,8 +135,6 @@ const TOAST_TONE: Record<NonNullable<ToastOptions['variant']>, NoticeTone> = {
   error: 'danger',
   loading: 'info',
 }
-
-const HostSettingsTab = z.enum(['general', 'shortcuts', 'plugins', 'advanced'])
 
 function openInput(file: string, position: {line: number; column?: number} | undefined) {
   if (position === undefined) return {file}
@@ -702,23 +698,11 @@ export function createPluginAttachment(apis: HostApis) {
       const sessionId = untrack(route).routed
 
       if (sessionId === undefined) return
-      const requested = page ?? 'general'
-      const tab = HostSettingsTab.safeParse(requested)
-      const replace =
-        router.matchRoute({to: '/panel/$sessionId/settings', params: {sessionId}}, {fuzzy: true}) !== false
-      const state = replace ? true : undefined
-      const navigated = tab.success
-        ? router.navigate({...SETTINGS_TAB_ROUTES[tab.data], params: {sessionId}, replace, state})
-        : router.navigate({
-            to: '/panel/$sessionId/settings/plugins/$page',
-            params: {sessionId, page: panelKey(plugin, requested)},
-            replace,
-            state,
-          })
-
-      void navigated.catch((cause: unknown) =>
-        log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
-      )
+      void router
+        .navigate({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page: panelKey(plugin, page)}})
+        .catch((cause: unknown) =>
+          log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
+        )
     },
     layout: {
       open,

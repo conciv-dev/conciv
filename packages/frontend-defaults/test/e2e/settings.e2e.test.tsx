@@ -15,7 +15,7 @@ import {page, userEvent as browserInput, userEvent as browserUserEvent} from 'vi
 import {createMemoryHistory} from '@tanstack/solid-router'
 
 describe('moving around settings', () => {
-  test('settings open on General, then on the last section the user left, also when an agent opens them, and only what the agent changed is logged as info', async () => {
+  test('settings open on General, also after the user left another section and when an agent opens them, and only what the agent changed is logged as info', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     const client = createORPCClient<EngineClient>(engine.connect().link)
@@ -43,7 +43,7 @@ describe('moving around settings', () => {
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Settings'}))
-    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
 
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
@@ -54,18 +54,18 @@ describe('moving around settings', () => {
       tabId: tab?.id,
       request: {type: 'act', steps: [{ref: 'Settings', action: 'press', args: []}], callId: 'agent-call'},
     })
-    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
 
     engine.emit('rpc.conciv.ui-agent.call', {
-      requestId: 'agent-goes-back-to-general',
+      requestId: 'agent-goes-to-shortcuts',
       tabId: tab?.id,
       request: {
         type: 'act',
-        steps: [{ref: 'Settings sections', action: 'setValue', args: ['General']}],
+        steps: [{ref: 'Settings sections', action: 'setValue', args: ['Shortcuts']}],
         callId: 'agent-call',
       },
     })
-    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     await expect.poll(componentChanges).toContainEqual({level: 'info', label: 'Settings sections', source: 'agent'})
     expect(await componentChanges()).toContainEqual({level: 'debug', label: 'Settings sections', source: 'mouse'})
   })
@@ -398,6 +398,7 @@ describe('recording keyboard shortcuts', () => {
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     await user.click(await screen.findByRole('button', {name: 'Clear Quick terminal'}))
     expect(await screen.findByText('Add shortcut')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Clear Quick terminal'})).not.toBeInTheDocument()
