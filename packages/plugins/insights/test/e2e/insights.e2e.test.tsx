@@ -49,6 +49,7 @@ describe('the Insights tab', () => {
     })
     await rpc.logs.setLevel({level: 'error', scope: 'all'})
     await rpc.sessions.rename({sessionId: engine.session.id, title: 'Fix the checkout'})
+    await engine.newSession()
     await renderTestApp({engine})
 
     await user.click(await screen.findByRole('tab', {name: 'Insights'}))
@@ -221,5 +222,10 @@ describe('the Insights tab', () => {
     await user.click(within(panel).getByRole('tab', {name: 'Sessions'}))
     const sessions = await within(panel).findByRole('table', {name: 'Sessions'})
     expect(await within(sessions).findByRole('cell', {name: 'Fix the checkout'})).toBeVisible()
+    expect(
+      within(sessions)
+        .getAllByRole('row')
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringMatching(/^Title/), expect.stringMatching(/^Fix the checkout/)])
   })
 })

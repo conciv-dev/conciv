@@ -1,7 +1,16 @@
 import {Effect, Queue, Stream} from 'effect'
 import {Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import {currentScope, readOverview, readRows, readRuns, readSeries, readSessionRow, readSessions} from './procedures.js'
+import {
+  currentScope,
+  hasActivity,
+  readOverview,
+  readRows,
+  readRuns,
+  readSeries,
+  readSessionRow,
+  readSessions,
+} from './procedures.js'
 import {Insights} from './rpc.js'
 import {makeViews} from './views.js'
 
@@ -17,7 +26,9 @@ function readSessionChange(ctx: Context, sessionId: SessionId): Effect.Effect<re
   return ctx.session.get({sessionId}).pipe(
     Effect.orDie,
     Effect.flatMap((session) => readSessionRow(ctx, session)),
-    Effect.map((row): readonly Change[] => [['rowChanged', {table: 'sessions', upsert: row}]]),
+    Effect.map((row): readonly Change[] => [
+      ['rowChanged', hasActivity(row) ? {table: 'sessions', upsert: row} : {table: 'sessions', delete: row.id}],
+    ]),
   )
 }
 
