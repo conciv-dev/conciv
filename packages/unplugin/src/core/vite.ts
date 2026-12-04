@@ -284,11 +284,18 @@ function readServerResolveOptions(server: ViteDevServer) {
     .map((environment) => environment.config.resolve)
 }
 
-async function inlineClaimedPackages(server: ViteDevServer, engine: Engine): Promise<void> {
+function readPrebundledPackages(server: ViteDevServer, claimed: readonly string[]): string[] {
+  const {exclude = []} = server.environments.client.config.optimizeDeps
+  return claimed.filter((name) => !exclude.includes(name))
+}
+
+async function applyClaimedPackages(server: ViteDevServer, engine: Engine): Promise<void> {
   const claimed = await readClaimedPackages(server.config.root, engine)
   if (claimed.length === 0) return
   for (const options of readServerResolveOptions(server))
     if (options.noExternal !== true) options.noExternal = [...[options.noExternal].flat(), ...claimed]
+  const optimizeDeps = server.environments.client.config.optimizeDeps
+  optimizeDeps.include = [...new Set([...(optimizeDeps.include ?? []), ...readPrebundledPackages(server, claimed)])]
 }
 
 async function followBundlerChange(server: ViteDevServer, engine: Engine): Promise<void> {
@@ -296,7 +303,9 @@ async function followBundlerChange(server: ViteDevServer, engine: Engine): Promi
   const inlined = readServerResolveOptions(server).every(
     ({noExternal}) => noExternal === true || claimed.every((name) => [noExternal].flat().includes(name)),
   )
-  if (!inlined) return server.restart()
+  const {include = []} = server.environments.client.config.optimizeDeps
+  const prebundled = readPrebundledPackages(server, claimed).every((name) => include.includes(name))
+  if (!inlined || !prebundled) return server.restart()
   for (const environment of Object.values(server.environments)) environment.moduleGraph.invalidateAll()
   server.environments.client.hot.send({type: 'full-reload', path: '*'})
 }
@@ -424,7 +433,7 @@ export function makeViteHook(
       await installConcivBinShim(concivStateDir(cfg.stateRoot)),
       builtins.widgetPageDir,
     )
-    await inlineClaimedPackages(server, booted)
+    await applyClaimedPackages(server, booted)
     booted.bundler.changes(() => {
       followBundlerChange(server, booted).catch((error: unknown) =>
         log.error({action: 'unplugin', message: 'following a plugin bundler change failed', error}),

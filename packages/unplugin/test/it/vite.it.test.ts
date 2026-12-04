@@ -164,7 +164,7 @@ describe.concurrent('the vite dev server', () => {
       'export const stamperReloaded = true',
     ])
   })
-  test("a package the project depends on that a plugin's bundler part resolves is served from the plugin in the server environment, even to a server render that starts while the engine is still booting", async ({
+  test("a package the project depends on that a plugin's bundler part resolves is served from the plugin in the server environment, even to a server render that starts while the engine is still booting, and the client's first optimizer run pre-bundles it", async ({
     project,
     serve,
     expect,
@@ -189,12 +189,14 @@ describe.concurrent('the vite dev server', () => {
         server.ssrLoadModule(entry).then(rendered.resolve, rendered.reject)
       },
     }
-    await serve({
+    const server = await serve({
       root,
       plugins: [renderOnStart, conciv({homeDir: join(root, 'home'), widget: false, plugins: [stamper]})],
     })
 
     expect(await rendered.promise).toMatchObject({virtualGreeting: 'from the stamper'})
+    const metadata = server.environments.client.depsOptimizer?.metadata
+    expect(Object.keys({...metadata?.optimized, ...metadata?.discovered})).toContain('stamped-package')
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},
