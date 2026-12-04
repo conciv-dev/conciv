@@ -11,7 +11,7 @@ import {localBundle} from '../utils/sample-plugins.js'
 import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
 import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
 import terminal from '../fixtures/plugins/terminal/plugin-experimental.js?raw'
-import {userEvent as browserInput, userEvent as browserUserEvent} from 'vitest/browser'
+import {page, userEvent as browserInput, userEvent as browserUserEvent} from 'vitest/browser'
 import {createMemoryHistory} from '@tanstack/solid-router'
 
 describe('moving around settings', () => {
@@ -127,6 +127,33 @@ describe('resetting settings', () => {
     expect(screen.queryByRole('alertdialog', {name: 'Reset all settings?'})).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+  })
+})
+
+describe('letting the agent inspect conciv', () => {
+  test('the user turns the switch on and the panel says so, off again, then on, and Reset all turns it off', async () => {
+    const user = userEvent.setup()
+    const engine = shellEngine(createFakeEngine())
+    const sessionId = await addSession(engine, 'Inspect')
+    await mountShell({engine, initialEntries: [`/panel/${sessionId}/settings/advanced?open=true`]})
+    const toggle = await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})
+    expect(screen.queryByText('The agent can inspect conciv')).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: true})).toBeVisible()
+    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
+
+    await user.click(screen.getByRole('switch', {name: 'Let the agent inspect conciv'}))
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
+    await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('switch', {name: 'Let the agent inspect conciv'}))
+    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Reset all'}))
+    const confirm = await screen.findByRole('alertdialog', {name: 'Reset all settings?'})
+    await user.click(within(confirm).getByRole('button', {name: 'Reset everything'}))
+    expect(await screen.findByRole('switch', {name: 'Let the agent inspect conciv', checked: false})).toBeVisible()
+    await expect.element(page.getByText('The agent can inspect conciv')).not.toBeInTheDocument()
   })
 })
 

@@ -120,8 +120,8 @@ export function provideEditorSource(openInEditor: (file: string, line?: number, 
   return Layer.succeed(PluginHost.EditorSource, openInEditor)
 }
 
-export function provideApp() {
-  return Layer.succeed(App.Service, App.make({version: corePackage.version}))
+export function provideApp(inspectable: () => boolean) {
+  return Layer.succeed(App.Service, App.make({version: corePackage.version, inspectable}))
 }
 
 export function provideConfiguredPolicies(policies: ConcivConfig['policies']) {
@@ -224,6 +224,7 @@ export type PluginRuntimeInput = {
   configProvider: ConfigProvider.ConfigProvider
   clock: Layer.Layer<never> | undefined
   observability: EngineObservability['context']
+  inspectable: () => boolean
 }
 
 const VCS_MARKERS = [
@@ -306,7 +307,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
       Layer.mergeAll(
         locationLayer(input.cwd),
         Layer.succeed(Identifier.Service, input.ids),
-        provideApp(),
+        provideApp(input.inspectable),
         provideServersSource({home: input.home, engineId: input.engineId}),
         provideBundlerSource(input.bundler),
         provideEditorSource(input.openInEditor),

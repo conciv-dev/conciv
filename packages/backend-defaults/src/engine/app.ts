@@ -760,6 +760,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
   })
 
+  const inspectable = await settings.inspectable().catch(failedStart([settings.close]))
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -780,6 +781,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       bundler: opts.bridge,
       openInEditor: opts.openInEditor,
       sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),
+      inspectable,
     })
   }
   const plugins = await Promise.resolve()

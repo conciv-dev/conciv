@@ -78,6 +78,7 @@ export default Plugin.define({
       ctx.log,
       root,
       () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
+      () => ctx.app.inspectable(),
     )
 
     createKeyed(
@@ -151,7 +152,12 @@ export default Plugin.define({
     ctx.provide(Page, {
       toast: (message, tone) =>
         void ctx.toast.show({title: message, variant: tone === 'error' || tone === 'success' ? tone : 'default'}),
-      capture: {exclude: CONCIV_UI_SELECTOR, plugins: capturePlugins},
+      capture: {
+        get exclude() {
+          return ctx.app.inspectable() ? '' : CONCIV_UI_SELECTOR
+        },
+        plugins: capturePlugins,
+      },
       pick: () => grab.api.comment(),
       symbolicate: (input) => symbolicate(input.frames),
     })
