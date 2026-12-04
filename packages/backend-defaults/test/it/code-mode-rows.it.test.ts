@@ -121,6 +121,34 @@ describe('a program handed off after 10 s', () => {
     expect(await hydratedRows(connect(engine), engine.session.id)).toEqual(settled)
   })
 
+  test('the engine restarts while the job still runs: the stored row is no longer live, so a reload reads it cancelled with its call stopped', async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/guarded'], permission: 'allow'},
+      {clock: 'test'},
+    )
+    const asked = await engine.event('permission.asked')
+    const handedOff = HandedOffSchema.parse(
+      await engine.clock.advance(engine.session.tool('guarded_read').call({file: 'later.txt'})),
+    )
+    await asked.arrived
+
+    await engine.restart()
+
+    expect(await hydratedRows(connect(engine), engine.session.id)).toEqual([
+      {
+        id: `codemode-${handedOff.job}`,
+        program: expect.objectContaining({
+          status: 'cancelled',
+          calls: [expect.objectContaining({status: 'failed', outcome: 'cancelled'})],
+        }),
+      },
+    ])
+  })
+
   test('wait_jobs in the same run follows the running job: the original call and the wait stream the same row id, from running to settled, and a reload reads one row', async ({
     createEngine,
     connect,

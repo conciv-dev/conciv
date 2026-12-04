@@ -125,6 +125,7 @@ import {
   runCodeModeJob,
   waitSessionJobs,
   makeCodeModePrograms,
+  liveProgramJobs,
   WAIT_JOBS_MS,
   type CodeModeJob,
   type CodeModeWait,
@@ -910,6 +911,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
+      livePrograms: () => pluginHost.runPromise(liveProgramJobs(programs)),
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(

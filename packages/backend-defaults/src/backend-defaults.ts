@@ -39,6 +39,7 @@ import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolName
 import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
 import {aiErrors} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
+import {withLostPrograms} from './codemode/program.js'
 
 export {assistCapabilities, toolDomainCapabilities, type CodeCapability, type ToolDomain} from './code-mode.js'
 export type {SessionPort} from './turn.js'
@@ -61,6 +62,7 @@ type ChatPlaneDeps = TurnDeps & {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
+  livePrograms: () => Promise<ReadonlySet<string>>
 }
 
 export type CodeTool = {
@@ -167,7 +169,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         await transcripts.sync(sessionId)
     }
     const thread = await server.hydrate(sessionId, window)
-    const messages = normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId)))
+    const messages = withLostPrograms(
+      normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
+      await deps.livePrograms(),
+      Date.now(),
+    )
     const runs = await Effect.runPromise(
       deps.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
