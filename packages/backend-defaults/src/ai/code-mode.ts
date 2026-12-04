@@ -54,7 +54,7 @@ import {
   type ProgramEmit,
   type ProgramSink,
 } from '../code-mode-job.js'
-import {HarnessCallSchema} from './image-tool-results.js'
+import {HarnessCallSchema} from './tool-bridge-server.js'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 

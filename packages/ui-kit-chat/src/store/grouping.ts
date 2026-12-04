@@ -42,7 +42,7 @@ export function coalesceTurns(messages: ReadonlyArray<ChatMessage>): Turn[] {
 }
 
 function turnMessages(messages: ReadonlyArray<ChatMessage>): ChatMessage[] {
-  return foldCodeModeRows(messages)
+  return foldCodeModeRows(messages).filter((message) => message.role !== 'activity')
 }
 
 type TurnBounds = {first: ChatMessage; start: number; end: number}

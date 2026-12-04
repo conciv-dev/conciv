@@ -238,10 +238,6 @@ function isLater(result: unknown): result is () => unknown {
   return typeof result === 'function'
 }
 
-function isChild(metadata: unknown): boolean {
-  return typeof metadata === 'object' && metadata !== null && 'parentToolCallId' in metadata
-}
-
 function openCalls(parts: readonly ChatPart[]): Extract<ChatPart, {type: 'tool-call'}>[] {
   const answered = parts.flatMap((part) => (part.type === 'tool-result' ? [part.toolCallId] : []))
   return parts.flatMap((part) => (part.type === 'tool-call' && !answered.includes(part.id) ? [part] : []))
@@ -398,14 +394,14 @@ export function createChat(
   const stopTurn = async (turn: Turn): Promise<true> => {
     await savedToDisk()
     openCalls(turn.parts).forEach((call) => {
-      const child = isChild(call.metadata)
-      const content = JSON.stringify({error: child ? STOPPED : INTERRUPTED})
-      result(turn, call.id, content, {tanstack: {state: 'output-error'}})
-      turn.parts.push(
-        child
-          ? {type: 'tool-result', toolCallId: call.id, content, state: 'error'}
-          : {type: 'tool-result', toolCallId: call.id, content: INTERRUPTED, state: 'error', error: INTERRUPTED},
-      )
+      result(turn, call.id, JSON.stringify({error: INTERRUPTED}), {tanstack: {state: 'output-error'}})
+      turn.parts.push({
+        type: 'tool-result',
+        toolCallId: call.id,
+        content: INTERRUPTED,
+        state: 'error',
+        error: INTERRUPTED,
+      })
     })
     return finish(turn, 'aborted', undefined, null)
   }
@@ -497,6 +493,8 @@ export function createChat(
     const sink: ExecuteSink = {
       emit: (event) => record(run, event),
       part: (part) => turn.parts.push(part),
+      row: (message) => saveMessage(run.sessionId, message),
+      origin: 'chat',
       marker: {},
       messageId: turn.messageId,
       runId: run.id,
@@ -581,6 +579,8 @@ export function createChat(
         parts.push(part)
         saveMessage(sessionId, {id: messageId, role: 'assistant', parts: [...parts]})
       },
+      row: (message) => saveMessage(sessionId, message),
+      origin: 'hub',
       marker: {conciv: {origin: 'hub', client: agent.client ?? null, run: callId}},
       messageId,
       runId: null,

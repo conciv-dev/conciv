@@ -124,7 +124,7 @@ import {
   cancelCodeModeJobs,
   runCodeModeJob,
   waitSessionJobs,
-  storedPrograms,
+  makeCodeModePrograms,
   WAIT_JOBS_MS,
   type CodeModeJob,
   type CodeModeWait,
@@ -869,11 +869,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
+  const programs = await pluginHost.runPromise(
+    makeCodeModePrograms(async (sessionID, program) => {
+      await planeRef.current?.saveProgram(sessionID, program)
+    }),
+  )
   const codeModeJob: CodeModeJob = (input) =>
-    pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
+    pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
   const codeModeWait: CodeModeWait = (sessionID, ids, emit) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, emit))
-  const storedCodePrograms = (sessionID: SessionId) => pluginHost.runPromise(storedPrograms(sessionID))
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -909,7 +913,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
-      storedPrograms: storedCodePrograms,
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(

@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "261e2761-46ef-4e36-8099-fe71a65c42e7",
+  "id": "ba2593dd-0884-48dc-bf06-341f8e42ab7f",
   "prevIds": ["cdacf223-10b9-4502-a6e7-053b1af29daa"],
   "ddl": [
     {
@@ -1277,26 +1277,6 @@
       "name": "recovery",
       "type": "text",
       "notNull": true,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "job",
-      "name": "detail",
-      "type": "text",
-      "notNull": false,
-      "autoincrement": false,
-      "default": null,
-      "generated": null,
-      "entityType": "columns"
-    },
-    {
-      "table": "job",
-      "name": "read_at",
-      "type": "integer",
-      "notNull": false,
       "autoincrement": false,
       "default": null,
       "generated": null,

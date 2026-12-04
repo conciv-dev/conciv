@@ -52,7 +52,7 @@ import {
 } from '@conciv/types/chat-event-types'
 import {type ChatMessage, type ModelMessage, CompactionMetadataSchema} from '@conciv/types/chat-message-types'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
-import {askingToolProvisioner, type AskPermission} from './image-tool-results.js'
+import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
 import {aiErrors} from '@conciv/errors'
@@ -300,6 +300,7 @@ export type ChatServer = ChatDelivery & {
   driving: (threadId: string) => boolean
   hydrate: (threadId: string, window?: ChatThreadWindow) => Promise<ChatThread>
   record: (threadId: string, chunks: readonly ChatEvent[]) => Promise<void>
+  saveActivity: (threadId: string, chunk: ChatEvent) => Promise<void>
   codeRunner: (
     codeMode: readonly ChatTool[],
     search: ((input: unknown) => Promise<unknown>) | null,
@@ -1011,6 +1012,8 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       inSpan(tracer, 'ChatServer.record', {'conciv.session.id': threadId, 'conciv.chunk.count': chunks.length}, () =>
         recordChunks(threadId, chunks),
       ),
+    saveActivity: (threadId, chunk) =>
+      inSpan(tracer, 'ChatServer.saveActivity', {'conciv.session.id': threadId}, () => saveActivity(threadId, chunk)),
     codeRunner: (codeMode, search) => {
       if (driver === null) return null
       const coded = codeModeTools({
@@ -1088,6 +1091,11 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       )
       await recordActivities(threadId, chunks)
     })
+  }
+
+  async function saveActivity(threadId: string, chunk: ChatEvent): Promise<void> {
+    await Promise.all(filterLiveRuns(threadId).map(([, entry]) => entry.settled.promise))
+    await savingShown(threadId, () => recordActivities(threadId, [chunk]))
   }
 
   async function recordActivities(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {
