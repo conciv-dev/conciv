@@ -33,7 +33,8 @@ const TRIGGER_FLUSH = `group ${ROW_FLUSH} cursor-pointer select-none [transition
 const CHEVRON =
   'inline-flex shrink-0 text-chat-text-3 [transition:rotate_150ms_var(--chat-ease)] data-[state=closed]:-rotate-90 data-[state=open]:rotate-0'
 const BODY = 'px-3 pt-0.5 pb-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
-const BODY_EVEN = 'px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
+const BODY_TERMINAL = 'px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
+const BODY_FLUSH = 'flex flex-col gap-2 px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
 const HEADER_SLOT = 'flex flex-1 gap-2 min-w-0 items-center'
 
 function TriggerBody(props: {header: JSX.Element}): JSX.Element {
@@ -61,7 +62,8 @@ function CardFrame(props: {
 }
 
 function pickBodyClass(variant: CardVariant, flush: boolean): string {
-  return variant === 'terminal' || flush ? BODY_EVEN : BODY
+  if (variant === 'terminal') return BODY_TERMINAL
+  return flush ? BODY_FLUSH : BODY
 }
 
 function pickTriggerClass(variant: CardVariant, flush: boolean): string {

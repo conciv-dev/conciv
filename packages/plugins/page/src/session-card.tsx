@@ -295,31 +295,29 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <div class="flex flex-col gap-2.5">
-            <ul class={RAIL}>
-              <Index each={steps()}>
-                {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
-              </Index>
-            </ul>
-            <Show when={thinking().length > 0 || scripts().length > 0}>
-              <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
-                <div class="flex flex-col gap-2 min-w-0">
-                  <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
-                  <Index each={scripts()}>
-                    {(script) => (
-                      <CodeBlock label="session.ts" text={script()}>
-                        <CodeBlockActions>
-                          <CodeBlockCopyButton />
-                        </CodeBlockActions>
-                        <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
-                      </CodeBlock>
-                    )}
-                  </Index>
-                </div>
-              </CollapsibleSection>
-            </Show>
-            <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
-          </div>
+          <ul class={RAIL}>
+            <Index each={steps()}>
+              {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
+            </Index>
+          </ul>
+          <Show when={thinking().length > 0 || scripts().length > 0}>
+            <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
+              <div class="flex flex-col gap-2 min-w-0">
+                <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
+                <Index each={scripts()}>
+                  {(script) => (
+                    <CodeBlock label="session.ts" text={script()}>
+                      <CodeBlockActions>
+                        <CodeBlockCopyButton />
+                      </CodeBlockActions>
+                      <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
+                    </CodeBlock>
+                  )}
+                </Index>
+              </div>
+            </CollapsibleSection>
+          </Show>
+          <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
         </ToolCard>
       )}
     </Show>
