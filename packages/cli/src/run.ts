@@ -1,4 +1,5 @@
 import {parse, printHelp, printVersion} from '@bomb.sh/router'
+import {isTTY} from '@clack/prompts'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
 import {SessionId} from '@conciv/types/chat-types'
@@ -77,7 +78,7 @@ function readFlag(argv: string[], name: string): string | undefined {
 }
 
 function readableFailures(argv: string[]): boolean {
-  return process.stdout.isTTY === true && !readFlags(argv).includes(JSON_FLAG)
+  return isTTY(process.stdout) && !readFlags(argv).includes(JSON_FLAG)
 }
 
 function flaggedLogLevel(argv: string[]): LogLevel {
