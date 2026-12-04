@@ -1,7 +1,13 @@
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 
-export type WorkspacePackage = {name: string; dir: string; scripts: string[]; dependencies: string[]}
+export type WorkspacePackage = {
+  name: string
+  dir: string
+  scripts: string[]
+  dependencies: string[]
+  harnessClis: boolean
+}
 
 type PlannedEntry = Pick<WorkspacePackage, 'name'>
 
@@ -25,8 +31,6 @@ const E2E_GROUPS = ['e2e', 'apps']
 const DEDICATED_JOB_SCRIPT = 'storybook'
 
 const E2E_SCRIPT = 'test:e2e'
-
-const E2E_HARNESS_PACKAGE = 'conciv-e2e-harnesses'
 
 const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
@@ -61,6 +65,10 @@ function readDependencies(manifest: Record<string, unknown>): string[] {
   )
 }
 
+function needsHarnessClis(manifest: Record<string, unknown>): boolean {
+  return isRecord(manifest.conciv) && manifest.conciv.harnessClis === true
+}
+
 function readScripts(manifest: Record<string, unknown>): string[] {
   const scripts = manifest.scripts
   return isRecord(scripts) ? Object.keys(scripts).filter((script) => typeof scripts[script] === 'string') : []
@@ -74,7 +82,13 @@ function readPackage(dir: string): WorkspacePackage | null {
     throw new Error(`no usable package name in ${manifestPath}`)
   if (!VALID_PACKAGE_NAME.test(manifest.name))
     throw new Error(`invalid package name in ${manifestPath}: ${manifest.name}`)
-  return {name: manifest.name, dir, scripts: readScripts(manifest), dependencies: readDependencies(manifest)}
+  return {
+    name: manifest.name,
+    dir,
+    scripts: readScripts(manifest),
+    dependencies: readDependencies(manifest),
+    harnessClis: needsHarnessClis(manifest),
+  }
 }
 
 function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackage[] {
@@ -104,10 +118,14 @@ export function e2ePackages(rootDir: string): WorkspacePackage[] {
   return discoverPackages(rootDir, E2E_GROUPS).filter((entry) => entry.scripts.includes(E2E_SCRIPT))
 }
 
-export function planE2eShards(packages: PlannedEntry[], timings: Record<string, number>): E2eShardPlan[] {
+export function planE2eShards(
+  packages: Pick<WorkspacePackage, 'name' | 'harnessClis'>[],
+  timings: Record<string, number>,
+): E2eShardPlan[] {
+  const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
   return planShards(packages, timings, E2E_SHARD_SIZING).map((plan) => ({
     shard: plan.shard,
-    harnesses: plan.packages.includes(E2E_HARNESS_PACKAGE),
+    harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
   }))
 }
