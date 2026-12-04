@@ -27,6 +27,10 @@ function number(value: unknown): number | null {
   return typeof value === 'number' ? value : null
 }
 
+function jsonSafe(_key: string, value: unknown): unknown {
+  return typeof value === 'bigint' ? value.toString() : value
+}
+
 export function clientEventRow(event: ClientLogEvent, now: number, environment: string): StoredLogEvent {
   const {timestamp: _timestamp, level: _level, service: _service, environment: _environment, ...fields} = event.fields
   const [typed, rest] = partition(
@@ -49,7 +53,7 @@ export function clientEventRow(event: ClientLogEvent, now: number, environment: 
     source: 'client',
     sessionId: text(columns['sessionId']),
     error: text(columns['error']),
-    data: rest.length > 0 ? JSON.stringify(Object.fromEntries(rest)) : null,
+    data: rest.length > 0 ? JSON.stringify(Object.fromEntries(rest), jsonSafe) : null,
     createdAt: new Date(now).toISOString(),
   }
 }

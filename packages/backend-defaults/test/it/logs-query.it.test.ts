@@ -59,6 +59,20 @@ describe('reading the stored logs', () => {
     expect(stringError).toMatchObject({error: 'plain string error', sessionId: 's1', data: null})
     expect(alpha).toMatchObject({status: 200, durationMs: 10, data: {kind: 'request', http: {method: 'GET'}}})
 
+    const values = `${service}-values`
+    await rpc.logs.write({
+      events: [
+        {level: 'info', timestamp: stamp(1), service: values, fields: {message: 'big', count: 9007199254740993n}},
+        {level: 'info', timestamp: stamp(0), service: values, fields: {message: 'plain'}},
+      ],
+    })
+    expect(
+      (await rpc.logs.query({where: `service == "${values}"`})).events.map((event) => [event.message, event.data]),
+    ).toEqual([
+      ['big', {count: '9007199254740993'}],
+      ['plain', null],
+    ])
+
     await Promise.all(
       [
         'level == "error"',
