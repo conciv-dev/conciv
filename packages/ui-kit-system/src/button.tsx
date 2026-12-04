@@ -1,7 +1,8 @@
-import {createMemo, splitProps, type JSX} from 'solid-js'
+import {createMemo, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {cva} from 'class-variance-authority'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
 
 export type ButtonVariant =
@@ -55,7 +56,7 @@ export const buttonClass = cva(
 export function Button(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {variant?: ButtonVariant; size?: ButtonSize},
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick'])
+  const [local, rest] = splitProps(props, ['variant', 'size', 'class', 'id', 'type', 'disabled', 'onClick', 'children'])
   const service = useMachine({
     machine: zagButton,
     props: {
@@ -80,6 +81,13 @@ export function Button(
       {...api().getRootProps()}
       class={buttonClass({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
-    />
+    >
+      <CapText>{local.children}</CapText>
+    </button>
   )
+}
+
+export function ButtonLabel(props: ComponentProps<'span'>): JSX.Element {
+  const [local, rest] = splitProps(props, ['class'])
+  return <span {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
 }
