@@ -17,10 +17,12 @@ export type PinInputControls = {clear: () => void}
 export type PinInputProps = {
   label: string
   length: number
-  onValueChange?: (value: string[]) => void
+  value: string[]
+  onValueChange: (value: string[]) => void
   onValueComplete: (code: string, controls: PinInputControls) => void
   digitLabel: (position: number, length: number) => string
   invalid?: boolean
+  autoFocus?: boolean
 }
 
 export function PinInput(props: PinInputProps): JSX.Element {
@@ -30,12 +32,19 @@ export function PinInput(props: PinInputProps): JSX.Element {
     get count() {
       return props.length
     },
+    get value() {
+      return props.value
+    },
     get invalid() {
       return props.invalid
     },
+    get autoFocus() {
+      return props.autoFocus
+    },
     placeholder: '',
+    sanitizeValue: (value) => value.replace(/\D/g, ''),
     translations: {inputLabel: (index, length) => props.digitLabel(index + 1, length)},
-    onValueChange: (details: pinInput.ValueChangeDetails) => props.onValueChange?.(details.value),
+    onValueChange: (details: pinInput.ValueChangeDetails) => props.onValueChange(details.value),
     onValueComplete: (details: pinInput.ValueChangeDetails) =>
       props.onValueComplete(details.valueAsString, {clear: () => api().clearValue()}),
   }

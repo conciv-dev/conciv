@@ -12,7 +12,7 @@ import {
 } from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
-import {createClientSettings, type TrustStatus} from '@conciv/client'
+import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
@@ -42,7 +42,7 @@ import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
 import {LayersContext, makeLayerStack} from '@internal/frontend-app-api/lib/layers'
 import {ShellFab} from '../shell/fab.js'
-import {EngineLoginDialog, engineConnected, engineLocked} from '../app/engine-login.js'
+import {engineConnected, engineLocked, trustQuery} from '../app/engine-login.js'
 import {NoticeContextProvider, useNotices} from '../shell/notice-context.js'
 import {createDraggablePosition, type PanelFrame} from '../lib/draggable-position.js'
 import {createElementSize} from '@solid-primitives/resize-observer'
@@ -79,7 +79,7 @@ function openPanelOn(
   const sessionId = input.waitingOn ?? input.warm
   if (sessionId)
     return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
+  return router.navigate({to: '/panel', search: {open: true}, replace: input.replace})
 }
 
 const OPEN_DISMISSABLE_LAYER_SELECTOR = '[data-scope]:not([data-scope="tabs"])[data-part="content"][data-state="open"]'
@@ -106,7 +106,7 @@ function RootComponent() {
 
 function AppRoot() {
   const app = Route.useRouteContext()()
-  const panelParams = getRouteApi('/panel/$sessionId').useParams({shouldThrow: false})
+  const panelParams = getRouteApi('/panel/_authed/$sessionId').useParams({shouldThrow: false})
   const pipParams = getRouteApi('/pip/$sessionId').useParams({shouldThrow: false})
   const quickSearch = getRouteApi('/quick').useSearch({shouldThrow: false})
   const notices = useNotices()
@@ -270,9 +270,7 @@ function RootChrome(props: {
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const locked = () => login !== undefined && engineLocked(login.status())
-  const awaitingLogin = () => login !== undefined && !engineConnected(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
-  const loginOpen = () => locked() && shutterOpen() && Boolean(closedMatch())
   const launcherVisible = () =>
     preferences.launcher() === 'mascot' && settings.modal.enabled && !(phone() && panelOpen())
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
@@ -319,7 +317,6 @@ function RootChrome(props: {
   }
   const showPanel = (): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
-    if (awaitingLogin()) return router.navigate({to: '/', search: {open: true}, replace: Boolean(quickMatch())})
     return openPanelOn(router, {
       waitingOn: waiting().at(-1)?.sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
@@ -451,30 +448,20 @@ function RootChrome(props: {
       replace: settings.surface !== 'dock' && Boolean(panelMatch()),
     })
   }
-  let pendingPress: (() => void) | undefined
-  onCleanup(() => pendingPress?.())
-  const onTrustSettled = (status: TrustStatus) => {
-    if (status === 'checking') return
-    pendingPress?.()
-    pendingPress = undefined
+  const toggleQuick = async (): Promise<void> => {
+    const status =
+      login === undefined ? 'trusted' : await context.queryClient.ensureQueryData(trustQuery(login.trust()))
     if (engineConnected(status)) switchQuick()
     else void showPanel()
-  }
-  const toggleQuick = () => {
-    if (login?.status() === 'checking') {
-      if (pendingPress) return
-      pendingPress = login.trust().subscribe(onTrustSettled)
-      return
-    }
-    if (awaitingLogin()) void showPanel()
-    else switchQuick()
   }
   createHotkeys(() => [
     ...preferences
       .shortcut('togglePanel')
       .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void panel.toggle()})),
     ...(settings.quickTerminal.enabled
-      ? preferences.shortcut('quickTerminal').map((binding) => ({hotkey: toRawHotkey(binding), callback: toggleQuick}))
+      ? preferences
+          .shortcut('quickTerminal')
+          .map((binding) => ({hotkey: toRawHotkey(binding), callback: () => void toggleQuick()}))
       : []),
   ])
 
@@ -502,9 +489,6 @@ function RootChrome(props: {
           waiting={waiting}
           onToggle={() => void panel.toggle()}
         />
-      </Show>
-      <Show when={loginOpen() ? login : undefined}>
-        {(current) => <EngineLoginDialog trust={current().trust()} onClose={() => void setShutter(router, false)} />}
       </Show>
       <div class="sr-only" role="status" aria-live="polite" aria-label="conciv announcements">
         {props.politeMessage()}

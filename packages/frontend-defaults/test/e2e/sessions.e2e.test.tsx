@@ -231,7 +231,7 @@ describe('past sessions the CLI started', () => {
       vi.useRealTimers()
     })
     const engine = shellEngine(createFakeEngine(pastSessions()))
-    await mountShell({engine, initialEntries: ['/panel/latest?open=true&sessionSearch=checkout&allProjects=true']})
+    await mountShell({engine, initialEntries: ['/panel?open=true&sessionSearch=checkout&allProjects=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))

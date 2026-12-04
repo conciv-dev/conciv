@@ -11,7 +11,7 @@ import {
 import {createConcivRouter, disposeConcivRouter, type ConcivRouterConfig} from './router.js'
 import {parseConcivSettings, type ConcivSettings} from './data/settings.js'
 import {styleRoot} from './lib/shadow.js'
-import {createEngineLogin, engineConnected, startEngineLogin} from './app/engine-login.js'
+import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import type {ConcivTimings, EngineBinding, Platform} from './app/platform.js'
@@ -126,7 +126,6 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const client = makeEngineRpcClient(connection, () => session.read())
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
-  startEngineLogin(login)
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,

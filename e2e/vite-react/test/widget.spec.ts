@@ -27,7 +27,7 @@ test.describe('signing in to the widget on a vite react page', () => {
 
     await page.getByRole('textbox', {name: 'Digit 1 of 6'}).pressSequentially(code)
 
-    await expect(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeVisible()
+    await expect(page.getByRole('heading', {name: 'Authorize conciv'})).not.toBeVisible()
     await expect(openTab.getByRole('button', {name: /conciv chat$/})).toBeVisible()
   })
 })

@@ -11,7 +11,7 @@ Solid contexts and hooks for app-wide and per-pane state: app context accessors,
 - `pane-context.ts`, `pane-provider.tsx`: the per-session pane context (chat, refresh, attachments, `newSession`, `replaceSession`).
 - `start-session.ts`: the one new-session action every caller uses; on a failure it logs, shows the danger notice `Could not start a new session. Check that the engine is running, then try again.` and rejects, so each caller only handles success.
 - `browser-engine.ts`: `createBrowserEngine`, the engine connection a host hands the shell as `Platform.engine`.
-- `engine-login.tsx`, `reachability.ts`: login, trust and engine reachability.
+- `engine-login.ts`, `reachability.ts`: the trust query, trust status helpers and engine reachability.
 - `panel-chrome.ts`, `panel-focus.ts`: the panel close handle and frame ref, and the active composer input.
 - `warm-session.ts`: resolves the most recently updated session.
 

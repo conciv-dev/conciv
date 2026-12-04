@@ -133,8 +133,7 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
     connect: binding.connect,
     navigation: {
       history:
-        options.history ??
-        createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel/latest?open=true'])]}),
+        options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
     },
     root: document,
     settings: options.settings,

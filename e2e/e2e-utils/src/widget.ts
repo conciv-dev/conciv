@@ -154,6 +154,6 @@ export async function openLoginFromLockedLauncher(page: Page, path = '/'): Promi
   const logPath = e2eServerLog(e2eConfigDir(test.info().config.configFile), Number(new URL(page.url()).port))
   const printed = nextPrintedCode(logPath)
   await page.getByRole('button', {name: 'Unauthorized. Authorize conciv'}).click()
-  await expect(page.getByRole('dialog', {name: 'Authorize conciv'})).toBeVisible()
+  await expect(page.getByRole('heading', {name: 'Authorize conciv'})).toBeVisible()
   return printed
 }

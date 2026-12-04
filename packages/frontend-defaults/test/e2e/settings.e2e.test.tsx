@@ -201,7 +201,7 @@ describe('plugins in settings', () => {
 describe('the general settings change the panel', () => {
   test('the user picks a colour mode, a skin, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens', async () => {
     const user = userEvent.setup()
-    const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
+    const history = createMemoryHistory({initialEntries: ['/panel?open=true']})
     const widget = await mountShell({engine: shellEngine(), history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))

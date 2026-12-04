@@ -13,7 +13,7 @@ import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pa
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
-import {Route as SettingsRoute} from './panel.$sessionId_.settings'
+import {Route as SettingsRoute} from './panel._authed.$sessionId_.settings'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const BACK = 'size-8 shrink-0'
@@ -44,27 +44,27 @@ type BuiltinTab = TabFace & {id: SettingsTabId; route: (typeof SECTION_ROUTE_IDS
 type SettingsTab = TabFace & {id: string; selected: () => unknown; open: () => void}
 
 const SECTION_ROUTE_IDS = [
-  '/panel/$sessionId_/settings/general',
-  '/panel/$sessionId_/settings/shortcuts',
-  '/panel/$sessionId_/settings/plugins/',
-  '/panel/$sessionId_/settings/plugins/$page',
-  '/panel/$sessionId_/settings/advanced',
-  '/panel/$sessionId_/settings/advanced/reset',
+  '/panel/_authed/$sessionId_/settings/general',
+  '/panel/_authed/$sessionId_/settings/shortcuts',
+  '/panel/_authed/$sessionId_/settings/plugins/',
+  '/panel/_authed/$sessionId_/settings/plugins/$page',
+  '/panel/_authed/$sessionId_/settings/advanced',
+  '/panel/_authed/$sessionId_/settings/advanced/reset',
 ] as const
 
 const MAIN_TABS: BuiltinTab[] = [
-  {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/$sessionId_/settings/general'},
-  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', route: '/panel/$sessionId_/settings/shortcuts'},
-  {id: 'plugins', label: 'Plugins', icon: 'box', route: '/panel/$sessionId_/settings/plugins/'},
+  {id: 'general', label: 'General', icon: 'sliders-horizontal', route: '/panel/_authed/$sessionId_/settings/general'},
+  {id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', route: '/panel/_authed/$sessionId_/settings/shortcuts'},
+  {id: 'plugins', label: 'Plugins', icon: 'box', route: '/panel/_authed/$sessionId_/settings/plugins/'},
 ]
 const ADVANCED_TAB: BuiltinTab = {
   id: 'advanced',
   label: 'Advanced',
   icon: 'shield',
-  route: '/panel/$sessionId_/settings/advanced',
+  route: '/panel/_authed/$sessionId_/settings/advanced',
 }
 
-export const Route = createLazyFileRoute('/panel/$sessionId_/settings')({component: SettingsLayout})
+export const Route = createLazyFileRoute('/panel/_authed/$sessionId_/settings')({component: SettingsLayout})
 
 function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
   return (
@@ -93,7 +93,7 @@ function SettingsLayout(): JSX.Element {
   const advancedTab = builtin(ADVANCED_TAB)
   const settingsPages = createSettingsPages()
   const openPage = useMatch({
-    from: '/panel/$sessionId_/settings/plugins/$page',
+    from: '/panel/_authed/$sessionId_/settings/plugins/$page',
     shouldThrow: false,
     select: (match) => match.params.page,
   })
