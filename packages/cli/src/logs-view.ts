@@ -1,4 +1,6 @@
+import cliTruncate from 'cli-truncate'
 import pc from 'picocolors'
+import stringWidth from 'string-width'
 import {unzip} from 'es-toolkit'
 import type {LogEvent, LogsAttributesOutput, LogsQueryOutput} from '@conciv/protocol'
 import {readableOutput, type CliOutcome, type JsonOutcome} from './envelope.js'
@@ -24,9 +26,8 @@ function unpainted(text: string): string {
 
 const GAP = '  '
 
-function cut(text: string, width: number): string {
-  if (text.length <= width) return text
-  return `${text.slice(0, Math.max(0, width - 1))}…`
+function pad(text: string, width: number): string {
+  return text + ' '.repeat(Math.max(0, width - stringWidth(text)))
 }
 
 function valueText(value: unknown): string {
@@ -43,27 +44,28 @@ function detailText(event: LogEvent): string {
 
 function rowLine(event: LogEvent, serviceWidth: number, width: number): string {
   const time = event.timestamp.slice(5, 19).replace('T', ' ')
-  const level = event.level.padEnd(5)
-  const service = event.service.padEnd(serviceWidth)
+  const paint = LEVEL_PAINT[event.level] ?? unpainted
+  const prefix = [time, paint(pad(event.level, 5)), pad(event.service, serviceWidth), ''].join(GAP)
   const message = event.message ?? ''
   const detail = detailText(event)
-  const room = width - [time, level, service, ''].join(GAP).length
-  const tail = cut(detail.length === 0 ? message : `${message}${GAP}${detail}`, room)
-  const paint = LEVEL_PAINT[event.level] ?? unpainted
-  return [time, paint(level), service, tail.slice(0, message.length) + pc.dim(tail.slice(message.length))].join(GAP)
+  const tail = detail.length === 0 ? message : `${message}${GAP}${pc.dim(detail)}`
+  return prefix + cliTruncate(tail, width - stringWidth(prefix))
 }
 
 function table(header: string[], rows: string[][], width: number): string[] {
-  const widths = unzip([header, ...rows]).map((column) => Math.max(...column.map((cell) => cell.length)))
+  const widths = unzip([header, ...rows]).map((column) => Math.max(...column.map((cell) => stringWidth(cell))))
   const line = (row: string[]) =>
-    cut(row.map((cell, index) => (index === row.length - 1 ? cell : cell.padEnd(widths[index] ?? 0))).join(GAP), width)
+    cliTruncate(
+      row.map((cell, index) => (index === row.length - 1 ? cell : pad(cell, widths[index] ?? 0))).join(GAP),
+      width,
+    )
   return [pc.dim(line(header)), ...rows.map(line)]
 }
 
 function rowsView(events: LogEvent[], width: number): string[] {
-  const serviceWidth = Math.max(7, ...events.map((event) => event.service.length))
-  const header = ['time (UTC)'.padEnd(14), 'level', 'service'.padEnd(serviceWidth), 'message'].join(GAP)
-  return [pc.dim(cut(header, width)), ...events.map((event) => rowLine(event, serviceWidth, width))]
+  const serviceWidth = Math.max(7, ...events.map((event) => stringWidth(event.service)))
+  const header = [pad('time (UTC)', 14), 'level', pad('service', serviceWidth), 'message'].join(GAP)
+  return [pc.dim(cliTruncate(header, width)), ...events.map((event) => rowLine(event, serviceWidth, width))]
 }
 
 function groupsView(groups: LogsQueryOutput['groups'], width: number): string[] {

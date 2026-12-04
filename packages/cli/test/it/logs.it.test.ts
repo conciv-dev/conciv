@@ -1,4 +1,5 @@
 import {stripVTControlCharacters} from 'node:util'
+import stringWidth from 'string-width'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
@@ -73,7 +74,25 @@ describe('reading the stored logs from the terminal', () => {
       expect.stringMatching(new RegExp(`warn   ${service}  slow server call  durationMs=9…$`)),
       `more: add --cursor ${firstPage.data.next}`,
     ])
-    expect(table.slice(1, 3).map((line) => line.length)).toEqual([72, 72])
+    const marked = {
+      ...firstPage.data,
+      events: [
+        ...firstPage.data.events,
+        {
+          ...firstPage.data.events[0],
+          level: 'error',
+          service: 'mark ✅',
+          message: 'flagged ✅ a slow call from the page',
+        },
+      ],
+    }
+    const aligned = renderQuery(marked, 72).split('\n')
+    const starts = ['message', 'slow page call', 'slow server call', 'flagged'].map((message, index) => {
+      const line = aligned[index] ?? ''
+      return stringWidth(line.slice(0, line.indexOf(message)))
+    })
+    expect(starts).toEqual([starts[0], starts[0], starts[0], starts[0]])
+    expect(aligned.slice(1, 4).map((line) => stringWidth(line))).toEqual([72, 72, 72])
     const second = await cli(
       ['logs', 'query', ours, '--sort', 'durationMs:desc', '--limit', '2', '--cursor', firstPage.data.next],
       {
