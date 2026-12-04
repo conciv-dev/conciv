@@ -6,8 +6,8 @@ import type {createElement, ReactNode} from 'react'
 import type {createRoot} from 'react-dom/client'
 import type {QueryClient} from '@tanstack/react-query'
 import type {AnyRouter} from '@tanstack/react-router'
-import type {TanStackRouterDevtoolsPanelInProd} from '@tanstack/react-router-devtools'
-import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools/production'
+import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
+import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactTree} from '@conciv/frontend-plugin-api/page'
@@ -21,7 +21,7 @@ const NONE: DevtoolsAvailable = {router: false, query: false, base: '/'}
 
 type ReactModule = {readonly createElement: typeof createElement; readonly createRoot: typeof createRoot}
 
-type RouterModule = ReactModule & {readonly TanStackRouterDevtoolsPanelInProd: typeof TanStackRouterDevtoolsPanelInProd}
+type RouterModule = ReactModule & {readonly TanStackRouterDevtoolsPanel: typeof TanStackRouterDevtoolsPanel}
 
 type QueryModule = ReactModule & {readonly ReactQueryDevtoolsPanel: typeof ReactQueryDevtoolsPanel}
 
@@ -45,7 +45,7 @@ async function loadRouterPane(url: string, router: Accessor<AnyRouter | null>): 
       const current = router()
       return (
         current &&
-        module.createElement(module.TanStackRouterDevtoolsPanelInProd, {
+        module.createElement(module.TanStackRouterDevtoolsPanel, {
           router: current,
           shadowDOMTarget: readShadowRoot(element),
         })

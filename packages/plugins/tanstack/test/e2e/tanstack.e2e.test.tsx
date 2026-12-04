@@ -1,4 +1,6 @@
 import {describe, expect} from 'vitest'
+import '@tanstack/react-router-devtools'
+import '@tanstack/react-query-devtools'
 import {test} from '@conciv/backend-test-utils'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'

@@ -14,7 +14,19 @@ function servedDevtools(): Plugin {
   }
 }
 
+const DEVELOPMENT = {'process.env.NODE_ENV': JSON.stringify('development')}
+
+function developmentBrowserTests(): Plugin {
+  return {
+    name: 'conciv-tanstack-development-browser-tests',
+    config: (config, env) =>
+      env.mode === 'test' && config.test?.browser?.enabled === true
+        ? {define: DEVELOPMENT, optimizeDeps: {rolldownOptions: {transform: {define: DEVELOPMENT}}}}
+        : undefined,
+  }
+}
+
 export default defineConfig({
-  plugins: [experimental(), servedDevtools(), concivTest({browser: true})],
+  plugins: [experimental(), servedDevtools(), developmentBrowserTests(), concivTest({browser: true})],
   publicDir: false,
 })
