@@ -2,9 +2,6 @@ import {describe, expect} from 'vitest'
 import {page} from 'vitest/browser'
 import {createElement} from 'react'
 import type {AnyRouter} from '@tanstack/react-router'
-import {TanStackDevtools} from '@tanstack/react-devtools'
-import {TanStackRouterDevtools, TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
-import {ReactQueryDevtools, ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import {test} from '@conciv/backend-test-utils'
 import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
@@ -125,6 +122,8 @@ describe("the app's own floating TanStack devtools", () => {
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
 
+    const {TanStackRouterDevtools} = await import('@tanstack/react-router-devtools')
+    const {ReactQueryDevtools} = await import('@tanstack/react-query-devtools')
     const devtools = (router: AnyRouter) => [
       createElement(TanStackRouterDevtools, {router, key: 'router'}),
       createElement(ReactQueryDevtools, {key: 'query'}),
@@ -175,6 +174,9 @@ describe("the app's own floating TanStack devtools", () => {
     const engine = devtoolsEngine()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/']})
     const shop = await startPlantShop()
+    const {TanStackDevtools} = await import('@tanstack/react-devtools')
+    const {TanStackRouterDevtoolsPanel} = await import('@tanstack/react-router-devtools')
+    const {ReactQueryDevtoolsPanel} = await import('@tanstack/react-query-devtools')
     shop.render((router) =>
       createElement(TanStackDevtools, {
         plugins: [
