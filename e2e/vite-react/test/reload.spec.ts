@@ -28,7 +28,7 @@ test('after one reload the panel reopens on the settings section the user left, 
 
   await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-  await page.getByRole('button', {name: 'Back to chat'}).click()
+  await page.getByRole('button', {name: 'Back'}).click()
   await expect(composer).toHaveText('a draft that outlives the reload')
   await composer.click()
   await expect(composer).toBeFocused()
