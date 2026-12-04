@@ -8,7 +8,7 @@ Composer toolbar: element grab, new session, compact and the Connect agents menu
 
 - `actions.tsx`: the toolbar (grab element, new session, compact) and the "Connect agents" menu, one item per `meta.hubAgents` install.
 - `connected-agents.tsx`, `hub-connections.ts`: the connected agents row; `meta.hubAgents` is a live query, so a connect or disconnect made outside the widget arrives as a server push, never a poll.
-- `session-model-prompt.tsx`: feeds the kit's `HarnessModelSelector` (the session's models, the other harnesses, the session's model and effort).
+- `session-model-prompt.tsx`: feeds the kit's `HarnessModelSelector` (the session's models, the other harnesses, the session's model and effort). The other harnesses come from the live `meta.harnesses` query (`liveOptions`), so each harness, with its login notice, shows as soon as the engine has it.
 - `session-selector.tsx`, `session-preview.tsx`, `resume-copy.ts`: the session picker, its read-only preview and the resume-command copy for another project's hit.
 - `note-card.tsx`, `comment-note.ts`, `note-schema.ts`: the composer notes plugins attach.
 - `clawd/`: the Claude mascot SVG, see [clawd/README.md](./clawd/README.md).
