@@ -322,7 +322,6 @@ function SessionRail(): JSX.Element {
 }
 
 function useSessionMenu(sessionId: () => string): {
-  view: () => string | undefined
   open: () => boolean
   setOpen: (open: boolean) => void
   activate: (id: string) => Promise<void>
@@ -380,5 +379,5 @@ function useSessionMenu(sessionId: () => string): {
     if (id === sessionId() && open()) return hide()
     await router.navigate({to: '/panel/$sessionId', params: {sessionId: id}, replace: open()})
   }
-  return {view, open, setOpen, activate}
+  return {open, setOpen, activate}
 }
