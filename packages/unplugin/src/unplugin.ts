@@ -5,7 +5,7 @@ import type {ConcivConfig, LogLevel} from '@conciv/types/config-types'
 import {makeEngineBooter, type Builtins} from './core/boot.js'
 import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
-import {makePluginBundlerHooks} from './core/plugin-bundlers.js'
+import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {concivStateDir} from '@conciv/types/state-types'
@@ -162,7 +162,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
     }
 
     const vite = makeViteHook(options, builtins, logLevel)
-    const running = () => state.slot.stage === 'running'
+    const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
     return [
       {
         name: 'conciv',
@@ -175,8 +175,8 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       },
       {
         name: 'conciv:plugins',
-        transformInclude: running,
-        loadInclude: running,
+        transformInclude: claims,
+        loadInclude: claims,
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
         vite: {apply: 'serve', enforce: 'pre', ...makePluginBundlerHooks(vite.api.engine)},
       },
