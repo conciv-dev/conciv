@@ -31,10 +31,6 @@ const levels = {
 
 const levelNames: Partial<Record<Severity, LogLevel>> = invert(levels)
 
-export function toSeverity(level: LogLevel): Severity {
-  return levels[level]
-}
-
 export function logAtLevel(level: LogLevel, message: string): Effect.Effect<void> {
   return Effect.logWithLevel(levels[level])(message)
 }

@@ -1,5 +1,5 @@
 import {partition} from 'es-toolkit'
-import type {ClientLogEvent} from '@conciv/protocol'
+import {EventLevel, type ClientLogEvent, type LogLevels} from '@conciv/protocol'
 import type {StoredLogEvent} from './rows.js'
 
 const FUTURE_LEEWAY_MS = 60_000
@@ -56,4 +56,8 @@ export function clientEventRow(event: ClientLogEvent, now: number, environment: 
     data: rest.length > 0 ? JSON.stringify(Object.fromEntries(rest), jsonSafe) : null,
     createdAt: new Date(now).toISOString(),
   }
+}
+
+export function keptAtLevel(level: LogLevels['widget'], event: Pick<ClientLogEvent, 'level'>): boolean {
+  return level !== 'off' && EventLevel.options.indexOf(event.level) >= EventLevel.options.indexOf(level)
 }

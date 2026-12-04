@@ -1,10 +1,7 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
-import type {LogLevel} from '@conciv/types/config-types'
 import {
   contractError,
   engineContractErrors,
-  EventLevel,
-  type ClientLogEvent,
   type LogLevels,
   type LogsAttributes,
   type LogsQuery,
@@ -12,6 +9,7 @@ import {
   type LogsWriteInput,
   type SetLogLevelInput,
 } from '@conciv/protocol'
+import {keptAtLevel} from '@internal/logs-query/client-event'
 import {toLogEvent, type StoredLogEvent} from '@internal/logs-query/rows'
 import * as LogRows from '@internal/logs-query/log-rows'
 import * as Logs from '@internal/logs-query/logs'
@@ -20,10 +18,6 @@ import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
 const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
-
-function kept(level: LogLevel, event: ClientLogEvent): boolean {
-  return level !== 'off' && EventLevel.options.indexOf(event.level) >= EventLevel.options.indexOf(level)
-}
 
 export function createLogs() {
   const levels: LogLevels = {engine: 'error', widget: 'error', dropped: 0}
@@ -57,7 +51,7 @@ export function createLogs() {
     write: async (input: LogsWriteInput) => {
       await run(
         Logs.write(
-          input.events.filter((event) => kept(levels.widget, event)),
+          input.events.filter((event) => keptAtLevel(levels.widget, event)),
           Date.now(),
           'local',
         ),

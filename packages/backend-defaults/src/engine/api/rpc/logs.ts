@@ -3,10 +3,11 @@ import type {ContractedRouter} from '@orpc/server'
 import {Context, Effect, Stream} from 'effect'
 import {EvlogLogger} from 'evlog/effect'
 import type {ClientLogEvent, contract} from '@conciv/protocol'
+import {keptAtLevel} from '@internal/logs-query/client-event'
 import {tailMatches} from '@internal/logs-query/logs'
 import * as LogLevel from '../../../util/observability/log-level.js'
 import * as LogStore from '../../../util/observability/log-store.js'
-import {logAtLevel, toSeverity} from '../../../util/observability/host-sink.js'
+import {logAtLevel} from '../../../util/observability/host-sink.js'
 import {os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
 
@@ -39,7 +40,8 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
     write: os.logs.write.handler(
       handlerGen(function* ({input}) {
         const levels = yield* LogLevel.Service
-        const kept = input.events.filter((event) => levels.enabled(toSeverity(event.level), 'widget'))
+        const {widget} = yield* levels.get
+        const kept = input.events.filter((event) => keptAtLevel(widget, event))
         yield* LogStore.Service.use((store) => store.write(kept))
         yield* Effect.forEach(input.events, emitClientEvent, {discard: true})
         return {ok: true as const}
