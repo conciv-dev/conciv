@@ -15,16 +15,27 @@ import {page, userEvent as browserInput, userEvent as browserUserEvent} from 'vi
 import {createMemoryHistory} from '@tanstack/solid-router'
 
 describe('moving around settings', () => {
-  test('settings open on General, then on the last section the user left, also when an agent opens them', async () => {
+  test('settings open on General, then on the last section the user left, also when an agent opens them, and only what the agent changed is logged as info', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
+    const client = createORPCClient<EngineClient>(engine.connect().link)
+    const componentChanges = async () =>
+      (await client.logs.query({text: 'a component changed', limit: 50})).events.map(({level, data}) => ({
+        level,
+        label: data?.label,
+        source: data?.source,
+      }))
     await mountShell({engine})
+    await client.logs.setLevel({level: 'debug', scope: 'widget'})
+    await expect
+      .poll(async () => (await client.logs.query({text: 'the widget log level is in force', limit: 10})).events)
+      .toHaveLength(1)
 
     await user.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     expect(await screen.findByRole('radio', {name: 'Auto'})).toBeChecked()
 
-    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
+    await browserInput.click(screen.getByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('button', {name: 'Open or close conciv'})).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
@@ -36,7 +47,6 @@ describe('moving around settings', () => {
 
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    const client = createORPCClient<EngineClient>(engine.connect().link)
     const [sessionId] = await client.tabs.sessions()
     const [tab] = sessionId === undefined ? [] : (await client.tabs.list({sessionId})).tabs
     engine.emit('rpc.conciv.ui-agent.call', {
@@ -45,6 +55,19 @@ describe('moving around settings', () => {
       request: {type: 'act', steps: [{ref: 'Settings', action: 'press', args: []}], callId: 'agent-call'},
     })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+
+    engine.emit('rpc.conciv.ui-agent.call', {
+      requestId: 'agent-goes-back-to-general',
+      tabId: tab?.id,
+      request: {
+        type: 'act',
+        steps: [{ref: 'Settings sections', action: 'setValue', args: ['General']}],
+        callId: 'agent-call',
+      },
+    })
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    await expect.poll(componentChanges).toContainEqual({level: 'info', label: 'Settings sections', source: 'agent'})
+    expect(await componentChanges()).toContainEqual({level: 'debug', label: 'Settings sections', source: 'mouse'})
   })
 })
 
