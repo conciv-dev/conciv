@@ -6,9 +6,12 @@ import {
   readMagicLinkCode,
   type EngineConnection,
   type EngineTrust,
+  type QueryClient,
   type TrustStatus,
 } from '@conciv/client'
 import {Button, Dialog, PinInput} from '@conciv/ui-kit-system'
+import {widgetErrors} from '@conciv/errors'
+import {redirect} from '@tanstack/solid-router'
 import {useLayers} from './context.js'
 
 export type EngineLogin = {
@@ -22,11 +25,11 @@ type LoginNotice = 'none' | 'mismatch' | 'expired' | 'newCode' | 'failed' | 'req
 const CODE_LENGTH = 6
 
 const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
-  mismatch: "That code didn't match. Check your terminal and try again.",
-  expired: 'That code expired. Send a new code and use the one your terminal prints.',
+  mismatch: widgetErrors.LOGIN_CODE_MISMATCH().message,
+  expired: widgetErrors.LOGIN_CODE_EXPIRED().message,
   newCode: 'A new code was printed in your terminal.',
-  failed: 'Something went wrong while authorizing. Please try again.',
-  requestFailed: 'Could not ask the dev server for a code. Please try again.',
+  failed: widgetErrors.LOGIN_FAILED().message,
+  requestFailed: widgetErrors.LOGIN_CODE_NOT_SENT().message,
 }
 
 export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
@@ -73,10 +76,43 @@ async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<bool
   return 'token' in exchanged
 }
 
-export async function startEngineLogin(login: EngineLogin): Promise<boolean> {
+async function startEngineLogin(login: EngineLogin): Promise<boolean> {
   const trusted = await resolveEngineLogin(login)
   if (trusted) forgetMagicLinkCode()
   return trusted
+}
+
+export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
+  return {
+    queryKey: ['conciv', 'engine-login', apiBase] as const,
+    queryFn: () => startEngineLogin(login),
+    networkMode: 'always' as const,
+    gcTime: Infinity,
+  }
+}
+
+type LoginRouteContext = {queryClient: QueryClient; apiBase: () => string; login?: EngineLogin}
+
+async function bootLogin(context: LoginRouteContext): Promise<TrustStatus | undefined> {
+  const login = context.login
+  if (login === undefined) return undefined
+  await context.queryClient.ensureQueryData(engineLoginQueryOptions(context.apiBase(), login))
+  return login.status()
+}
+
+export async function ensureLoggedIn(input: {
+  context: LoginRouteContext
+  location: {href: string}
+  cause: 'preload' | 'enter' | 'stay'
+}): Promise<void> {
+  const status = await bootLogin(input.context)
+  if (status === undefined || input.cause !== 'enter' || !engineLocked(status)) return
+  throw redirect({to: '/login', search: {redirect: input.location.href}})
+}
+
+export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
+  const status = await bootLogin(context)
+  return status === undefined || status === 'trusted'
 }
 
 async function resolveEngineLogin(login: EngineLogin): Promise<boolean> {

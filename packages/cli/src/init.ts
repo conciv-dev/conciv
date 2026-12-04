@@ -1,4 +1,3 @@
-import {z} from 'zod'
 import {command, description, name, toggle} from '@bomb.sh/router'
 import type {CliOutcome} from './envelope.js'
 import {handler} from './router/handler.js'
@@ -43,14 +42,14 @@ function initOutcome(result: InitResult, json: boolean): CliOutcome {
   throw cliErrors.INIT_REFUSED({reason: result.reason})
 }
 
-const InitModelSchema = z.object({yes: z.boolean(), dryRun: z.boolean(), force: z.boolean(), json: z.boolean()})
-
-export const initCommand = command(
-  name('init'),
-  description('Set this project up for conciv: install, wire the bundler, connect your agents.'),
-  toggle(name('yes'), description('accept every detected default (no prompts)')),
-  toggle(name('dryRun'), description('print the plan without touching anything')),
-  toggle(name('force'), description('run even with uncommitted git changes')),
-  toggle(name('json'), description('print one JSON envelope instead of prompting')),
-  handler((model) => runInitCommand({...InitModelSchema.parse(model), cwd: process.cwd()})),
+export const initCommand = handler(
+  command(
+    name('init'),
+    description('Set this project up for conciv: install, wire the bundler, connect your agents.'),
+    toggle(name('yes'), description('accept every detected default (no prompts)')),
+    toggle(name('dryRun'), description('print the plan without touching anything')),
+    toggle(name('force'), description('run even with uncommitted git changes')),
+    toggle(name('json'), description('print one JSON envelope instead of prompting')),
+  ),
+  (model) => runInitCommand({...model, cwd: process.cwd()}),
 )

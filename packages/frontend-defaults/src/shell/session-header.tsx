@@ -19,7 +19,7 @@ import {openPipTarget} from './pip.js'
 import {leaveSettings} from '../settings/leave-settings.js'
 import {useStartSession} from '../app/start-session.js'
 
-const sessionRoute = getRouteApi('/panel/$sessionId')
+const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
 const RAIL =
   'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-chat-inset pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
@@ -141,7 +141,7 @@ function SessionTitle(props: {
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const router = useRouter()
-  const open = useMatch({from: '/panel/$sessionId/settings', shouldThrow: false, select: () => true})
+  const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const toggle = () => {
     if (open()) return leaveSettings(router, props.sessionId)
     void router.navigate({to: '/panel/$sessionId/settings', params: {sessionId: props.sessionId}})
@@ -202,7 +202,7 @@ export function SessionHeader(): JSX.Element {
       .then(() => announce('Started a new session'))
       .catch(() => undefined)
   const search = sessionRoute.useSearch()
-  const chatShown = useMatch({from: '/panel/$sessionId/_chat', shouldThrow: false, select: () => true})
+  const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = () => {
     const sessionId = params().sessionId
     if (openPipTarget()) {
@@ -319,7 +319,7 @@ function useSessionMenu(sessionId: () => string): {
   const matchRoute = useMatchRoute()
   const canGoBack = useCanGoBack()
   const view = useMatch({
-    from: '/panel/$sessionId/$view',
+    from: '/panel/_authed/$sessionId/$view',
     shouldThrow: false,
     select: (match) => match.params.view,
   })

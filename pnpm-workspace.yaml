@@ -168,6 +168,7 @@ catalog:
   color-blend: ^4.0.0
   citty: '^0.2.2'
   class-variance-authority: '^0.7.1'
+  cli-truncate: '^6.2.0'
   culori: ^4.0.2
   defu: 6.1.7
   detect-libc: 1.0.3
@@ -234,6 +235,7 @@ catalog:
   solid-js: '^1.9.20'
   storybook: '^10.6.5'
   storybook-solidjs-vite: '^10.7.4'
+  string-width: '^8.3.0'
   tailwindcss: '^4.3.3'
   tsdown: 0.23.7
   tsx: '^4.23.15'

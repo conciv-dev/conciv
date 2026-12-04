@@ -1,5 +1,5 @@
 import {For, Show, type JSX} from 'solid-js'
-import {Progress, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Progress, Tooltip, TooltipIconButton} from '@conciv/ui-kit-system'
 import Plug from 'lucide-solid/icons/plug'
 import X from 'lucide-solid/icons/x'
 import {Clawd} from './clawd/clawd.js'
@@ -10,10 +10,12 @@ const CHIP_BASE =
   'inline-flex items-center gap-1 min-h-6 ps-1.5 select-none rounded-chat-pill bg-chat-fill text-chat-text-2'
 const CHIP = `${CHIP_BASE} pe-0.5`
 const PLAIN_CHIP = `${CHIP_BASE} pe-2`
+const AGENT = 'inline-flex items-center gap-1 rounded-chat-pill focus-visible:[outline:var(--chat-focus)]'
+const ACTING_ICON = 'inline-flex anim-pulse'
 const DISCONNECT =
   'size-5 rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
 
-export function ConnectedAgents(props: {onDisconnected: () => void}): JSX.Element {
+export function ConnectedAgents(props: {acting: string | undefined; onDisconnected: () => void}): JSX.Element {
   const hub = useHubConnections()
   const settled = () => hub.connections().filter((connection) => !hub.busy(connection.harnessId))
   const visible = () => settled().length + hub.connecting().length + hub.disconnecting().length > 0
@@ -23,8 +25,11 @@ export function ConnectedAgents(props: {onDisconnected: () => void}): JSX.Elemen
         <For each={settled()}>
           {(connection) => (
             <span class={CHIP}>
-              <AgentIcon harnessId={connection.harnessId} />
-              <span>{connection.name}</span>
+              <AgentLabel
+                harnessId={connection.harnessId}
+                name={connection.name}
+                acting={props.acting === connection.harnessId}
+              />
               <TooltipIconButton
                 tooltip={`Disconnect ${connection.name}`}
                 class={DISCONNECT}
@@ -39,6 +44,32 @@ export function ConnectedAgents(props: {onDisconnected: () => void}): JSX.Elemen
         <For each={hub.connecting()}>{(agent) => <PendingChip label={`Connecting ${agent.name}…`} />}</For>
       </div>
     </Show>
+  )
+}
+
+function agentTooltip(name: string, acting: boolean): string {
+  return acting
+    ? `${name} is working in this tab from outside conciv`
+    : `${name} can work in this tab from outside conciv`
+}
+
+function AgentLabel(props: {harnessId: string; name: string; acting: boolean}): JSX.Element {
+  return (
+    <Tooltip.Root openDelay={400}>
+      <Tooltip.Trigger
+        asChild={(triggerProps) => (
+          <span {...triggerProps()} tabIndex={0} class={AGENT}>
+            <span class={props.acting ? ACTING_ICON : 'inline-flex'}>
+              <AgentIcon harnessId={props.harnessId} />
+            </span>
+            <span>{props.name}</span>
+          </span>
+        )}
+      />
+      <Tooltip.Positioner>
+        <Tooltip.Content>{agentTooltip(props.name, props.acting)}</Tooltip.Content>
+      </Tooltip.Positioner>
+    </Tooltip.Root>
   )
 }
 

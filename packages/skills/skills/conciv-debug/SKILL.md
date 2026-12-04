@@ -65,7 +65,7 @@ stream and every `Replied` event into a settled card (`followPermissionCards`,
 user, not hung.
 
 - **Plugin tools** ask through their own `ctx.permission.assert`. In a chat turn the call runs
-  inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:728`); from outside a turn (external MCP, the
+  inside `settlingAsks` (`packages/backend-defaults/src/engine/app.ts:832`); from outside a turn (external MCP, the
   `conciv` CLI, raw RPC) `registry.invoke` runs it the same way (`runPluginTool`,
   `packages/backend-defaults/src/engine/api/rpc/router.ts:222-235`). Either way the call waits on the card: allow runs
   the tool. A reject in a chat turn becomes the tool result `The user denied running tool "<name>".
@@ -110,7 +110,7 @@ user, not hung.
   surfaces as "no pending approval", not silence.
 - **A card lives exactly as long as its ask.** Pending cards are read from the permission service's
   pending list (`pendingPermissionCards`, `packages/backend-defaults/src/engine/runtime/permission-cards.ts:204-212`),
-  which a reload hydrates through `pendingPermissions` (`packages/backend-defaults/src/engine/app.ts:790`). An ask ends
+  which a reload hydrates through `pendingPermissions` (`packages/backend-defaults/src/engine/app.ts:900`). An ask ends
   with its run: the waiting `assert` removes its request when it is interrupted
   (`packages/backend-app-api/src/core/permission.ts:281-285`), and `settlingAsks` then settles every card of
   that run left unanswered (`packages/backend-defaults/src/engine/runtime/permission-cards.ts:214-237`). A card that
@@ -127,12 +127,12 @@ user, not hung.
 The chat runtime deliberately has no single "settled" moment, and it is split across three surfaces
 rather than one subscribe call:
 
-- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:471-474`), served by
+- **The one-shot snapshot is `chat.hydrate`** (`packages/protocol/src/contract.ts:506-509`), served by
   the chat plane's `hydrate` (`packages/backend-defaults/src/backend-defaults.ts:145-154`). It resolves once with messages, the
   active run, the last run lifecycle, and any pending approvals; it never streams.
 - **The turn itself streams over the rpc socket**: `chat.send` starts a run and streams it, and
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
-  `packages/protocol/src/contract.ts:74`, used at `packages/protocol/src/contract.ts:469-470`), which is
+  `packages/protocol/src/contract.ts:109`, used at `packages/protocol/src/contract.ts:505`), which is
   how a reload rejoins a run already in flight.
 - **Out-of-band session events** ride the `chat.events` iterator: the session scope yields a catch-up and
   then the session bus's `events` generator (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:32`), which lives

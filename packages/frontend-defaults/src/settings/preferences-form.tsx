@@ -19,7 +19,7 @@ const {useAppForm} = createFormHook({
 
 const FORM = 'flex flex-col gap-3.5'
 
-const settingsRoute = getRouteApi('/panel/$sessionId/settings')
+const settingsRoute = getRouteApi('/panel/_authed/$sessionId/settings')
 
 type PreferencesFormProps = {
   label: string
@@ -60,7 +60,10 @@ function createPreferencesForm(scope: SettingsScope) {
     const key = PreferenceKeySchema.safeParse(field.name)
     if (!key.success) return
     save.mutateAsync({key: key.data, value: field.state.value}).then(
-      () => field.setErrorMap({onChange: undefined}),
+      () => {
+        field.setErrorMap({onChange: undefined})
+        field.setMeta((meta) => ({...meta, isTouched: false}))
+      },
       () => {
         field.setErrorMap({onChange: 'Could not save this setting. Change it again to retry.'})
         announce('Could not save the setting', true)

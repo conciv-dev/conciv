@@ -202,7 +202,7 @@ function containsWidget(el: Element): boolean {
   return el.querySelector(CONCIV_UI_SELECTOR) !== null
 }
 
-type CaptureDeps = {document: Document; snapshot: SnapshotLibrary | null}
+type CaptureDeps = {document: Document; snapshot: SnapshotLibrary | null; inspectable: boolean}
 
 type TakenCapture = {capture: ElementCapture; pendingCss: PendingCssText | null}
 
@@ -210,7 +210,8 @@ export function takeElementCapture(el: Element, kind: ElementCaptureKind, deps: 
   if (!el.isConnected) return null
   const descriptor = elementDescriptor(el)
   const ts = Date.now()
-  if (deps.snapshot === null || containsWidget(el)) return {capture: {kind, ts, descriptor}, pendingCss: null}
+  if (deps.snapshot === null || (!deps.inspectable && containsWidget(el)))
+    return {capture: {kind, ts, descriptor}, pendingCss: null}
   const node = serializeWithAncestors(el, deps.document, deps.snapshot)
   const pendingCss = collectPendingCss(deps.document, deps.snapshot.stringifyStylesheet)
   return {

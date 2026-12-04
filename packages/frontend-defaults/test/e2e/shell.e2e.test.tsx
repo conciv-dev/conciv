@@ -3,6 +3,7 @@ import {lazy, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {cleanup, screen, within} from '@solidjs/testing-library'
+import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
@@ -444,11 +445,13 @@ describe('logging in', () => {
   test('a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
-    await mountShell({engine, initialEntries: ['/']})
+    const history = createMemoryHistory({initialEntries: ['/']})
+    await mountShell({engine, history})
 
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(dialog).toBeVisible()
+    expect(history.location.pathname).toBe('/login')
 
     await user.click(within(dialog).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard('000000')
@@ -481,6 +484,8 @@ describe('logging in', () => {
     expect(await screen.findByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
     await expect.element(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    const session = history.location.pathname
+    expect(session).toMatch(/^\/panel\/ses_[^/]+$/)
     engine.revokeBrowsers()
     expect(await screen.findByText('This browser is no longer authorized to use conciv.')).toBeVisible()
     expect(screen.getByRole('button', {name: 'This browser is no longer authorized to use conciv.'})).toBeDisabled()
@@ -494,9 +499,11 @@ describe('logging in', () => {
 
     await user.click(logIn)
     const again = await screen.findByRole('dialog', {name: 'Authorize conciv'})
+    expect(history.location.pathname).toBe(`${session}/login`)
     await user.click(within(again).getByRole('textbox', {name: 'Digit 1 of 6'}))
     await user.keyboard(engine.loginCode())
     await expect.element(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
+    expect(history.location.pathname).toBe(session)
     expect(screen.queryByRole('button', {name: 'Log in'})).not.toBeInTheDocument()
   })
 })

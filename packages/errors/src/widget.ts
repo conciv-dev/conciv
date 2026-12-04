@@ -28,6 +28,11 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: ({sessionId}: {sessionId: string}) => `no live chat for session ${sessionId}`,
     why: 'The chat for this session was closed before it was read.',
   },
+  CONCIV_INSPECTABLE: {
+    message: 'The agent can inspect conciv',
+    why: 'Settings › Advanced › "Let the agent inspect conciv" is on, so the page tools read conciv\'s own UI and requests.',
+    fix: 'Turn it off in Settings › Advanced when you are done.',
+  },
   INVALID_ID: {
     message: 'the widget id is not valid',
     why: 'An id is 1 to 64 letters, digits, - or _.',
@@ -76,6 +81,20 @@ export const widgetErrors = /* @__PURE__ */ defineErrorCatalog('widget', {
     message: 'this widget is bound to no engine, so it cannot rebind',
     why: 'The widget runs in servers mode: it picks an engine from the servers list, not from a rebind.',
     fix: 'Mount the widget with an apiBase, then rebind it.',
+  },
+  LOGIN_CODE_MISMATCH: {
+    status: 401,
+    message: "That code didn't match. Check your terminal and try again.",
+  },
+  LOGIN_CODE_EXPIRED: {
+    status: 401,
+    message: 'That code expired. Send a new code and use the one your terminal prints.',
+  },
+  LOGIN_FAILED: {
+    message: 'Something went wrong while authorizing. Please try again.',
+  },
+  LOGIN_CODE_NOT_SENT: {
+    message: 'Could not ask the dev server for a code. Please try again.',
   },
   PREVIEW_READ_ONLY: {
     status: 403,

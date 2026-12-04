@@ -17,7 +17,8 @@ import {
   type UseDrawerProps,
   type UseDrawerReturn,
 } from '@ark-ui/solid/drawer'
-import * as drawer from '@zag-js/drawer'
+import * as zagDrawer from '@zag-js/drawer'
+import {whenNode} from '@zag-js/dom-query'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
@@ -64,13 +65,43 @@ type RootProps = Omit<
 }
 
 type StackContextValue = {
-  readonly store: drawer.DrawerStack
-  readonly api: () => drawer.DrawerStackApi
+  readonly store: zagDrawer.DrawerStack
+  readonly api: () => zagDrawer.DrawerStackApi
 }
 
 const StackContext = createContext<StackContextValue>()
 
 const AGENT = {actions: ['setOpen', 'setSnapPoint', 'setTriggerValue']} as const
+
+type DrawerMachine = typeof zagDrawer.machine
+
+type DrawerEffect = NonNullable<NonNullable<DrawerMachine['implementations']>['effects']>[string]
+
+function afterContentMounts(effect: DrawerEffect | undefined): DrawerEffect {
+  return (params) =>
+    whenNode(
+      () => params.scope.getById(params.prop('ids')?.content ?? `drawer:${params.scope.id}:content`),
+      () => effect?.(params),
+      {defer: true, getRootNode: params.scope.getRootNode},
+    )
+}
+
+function measuredInOwnRootNode(machine: DrawerMachine): DrawerMachine {
+  const effects = machine.implementations?.effects
+  return {
+    ...machine,
+    implementations: {
+      ...machine.implementations,
+      effects: {
+        ...effects,
+        trackSizeMeasurements: afterContentMounts(effects?.trackSizeMeasurements),
+        trackNestedDrawerMetrics: afterContentMounts(effects?.trackNestedDrawerMetrics),
+      },
+    },
+  }
+}
+
+const drawer = {...zagDrawer, machine: measuredInOwnRootNode(zagDrawer.machine)}
 
 function useStacked<Props extends object>(props: Props) {
   const stack = useContext(StackContext)
@@ -205,7 +236,7 @@ function ReadyMadeDrawer(
     open: boolean
     onOpenChange?: (open: boolean) => void
     placement?: Placement
-    snapPoints?: drawer.SnapPoint[]
+    snapPoints?: zagDrawer.SnapPoint[]
     modal?: boolean
     contained?: boolean
     children: JSX.Element

@@ -2,6 +2,7 @@ import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSyn
 import {join} from 'node:path'
 import {DevTools} from '@vitejs/devtools'
 import {describe} from 'vitest'
+import {NormalModule} from 'webpack'
 import {concivStateDir} from '@conciv/types/state-types'
 import conciv from '../../src/vite.js'
 import concivWebpack from '../../src/webpack.js'
@@ -119,7 +120,7 @@ describe.concurrent('bundler builds', () => {
 })
 
 describe('a webpack development watch build', () => {
-  test('boots the engine on a free port when the asked one is held, and builds every entry with a widget client for that same port', async ({
+  test('boots the engine on a free port when the asked one is held, builds every entry with a widget client for that same port, and puts no conciv loader on a non-script module', async ({
     project,
     webpackWatch,
     holdPort,
@@ -130,9 +131,10 @@ describe('a webpack development watch build', () => {
     const stats = await webpackWatch({
       mode: 'development',
       context: root,
-      entry: {first: './src/greeting.js', second: './src/greeting.js'},
+      entry: {first: './src/greeting.js', second: ['./src/greeting.js', './index.html']},
       output: {path: join(root, 'dist')},
       externals: ['@conciv/app'],
+      module: {rules: [{test: /\.html$/, type: 'asset/source'}]},
       plugins: [concivWebpack({port: asked, stateRoot: root, homeDir: join(root, 'home')})],
     })
 
@@ -153,6 +155,12 @@ describe('a webpack development watch build', () => {
       {name: 'first', modules: expect.arrayContaining([greeting, client])},
       {name: 'second', modules: expect.arrayContaining([greeting, client])},
     ])
+    const loadersOn = (file: string) =>
+      [...stats.compilation.modules].flatMap((module) =>
+        module instanceof NormalModule && module.resource === file ? [module.loaders.map(({loader}) => loader)] : [],
+      )
+    expect(loadersOn(join(realpathSync(root), 'index.html'))).toEqual([[]])
+    expect(loadersOn(greeting)).toEqual([expect.arrayContaining([expect.stringContaining('unplugin')])])
   })
 
   test.for([
