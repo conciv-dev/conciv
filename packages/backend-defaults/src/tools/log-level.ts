@@ -45,14 +45,12 @@ const LogsQueryInput = z.object({
   limit: QueryInput.shape.limit,
 })
 
-export type LogsQueryInput = z.infer<typeof LogsQueryInput>
-
 export function logsQueryTool(ctx: ConcivToolContext): ConcivServerTool {
   return {
     name: LOGS_QUERY,
     description:
       'Read the conciv engine and widget logs the engine stored, newest first. Answers the engine log level and the events; the history already stored is readable with logging off, but nothing new is stored until set_log_level raises the level.',
     inputSchema: LogsQueryInput,
-    execute: async (input) => ctx.queryLogs(LogsQueryInput.parse(input)),
+    execute: async (input) => ctx.queryLogs(input),
   }
 }
