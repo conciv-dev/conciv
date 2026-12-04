@@ -74,6 +74,12 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
     const keys = props.rows.map((row) => props.readKey(row))
     return focus.key !== undefined && keys.includes(focus.key) ? focus.key : keys[0]
   })
+  const actionable = (): boolean => props.onRowClick !== undefined
+  const readTabIndex = (row: Row): number | undefined => {
+    if (!actionable()) return undefined
+    return props.readKey(row) === activeKey() ? 0 : -1
+  }
+  const describedBy = (): string | undefined => (actionable() && props.rowHint !== undefined ? hintId : undefined)
   const open = (row: Row): void => props.onRowClick?.(row)
   const moveWithKeys = (event: KeyboardEvent & {currentTarget: HTMLTableRowElement}, row: Row): void => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -113,9 +119,9 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
           <Key each={props.rows} by={props.readKey}>
             {(row) => (
               <tr
-                class={props.onRowClick === undefined ? ROW : ACTION_ROW}
-                tabIndex={props.onRowClick === undefined ? undefined : props.readKey(row()) === activeKey() ? 0 : -1}
-                aria-describedby={props.onRowClick === undefined || props.rowHint === undefined ? undefined : hintId}
+                class={actionable() ? ACTION_ROW : ROW}
+                tabIndex={readTabIndex(row())}
+                aria-describedby={describedBy()}
                 onFocus={() => setFocus('key', props.readKey(row()))}
                 onClick={() => open(row())}
                 onKeyDown={(event) => moveWithKeys(event, row())}
@@ -130,7 +136,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
           </Key>
         </tbody>
       </table>
-      <Show when={props.onRowClick !== undefined && props.rowHint}>
+      <Show when={actionable() && props.rowHint}>
         {(hint) => (
           <span id={hintId} class="sr-only">
             {hint()}
