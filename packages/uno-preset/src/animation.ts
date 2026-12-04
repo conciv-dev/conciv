@@ -23,5 +23,22 @@ export const animation = {
     'chat-fade-in-up': '{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}',
     'chat-mark-in': '{from{background-color:transparent;box-shadow:none}}',
     'chat-zoom-in': '{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}',
+
+    'chat-drawer-in-bottom':
+      '{from{transform:translate3d(0,100%,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-bottom':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(0,100%,0)}}',
+    'chat-drawer-in-top':
+      '{from{transform:translate3d(0,-100%,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-top':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(0,-100%,0)}}',
+    'chat-drawer-in-left':
+      '{from{transform:translate3d(-100%,0,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-left':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(-100%,0,0)}}',
+    'chat-drawer-in-right':
+      '{from{transform:translate3d(100%,0,0)}to{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}}',
+    'chat-drawer-out-right':
+      '{from{transform:translate3d(var(--drawer-translate-x,0),var(--drawer-translate-y,0),0)}to{transform:translate3d(100%,0,0)}}',
   },
 } satisfies Theme['animation']

@@ -1,0 +1,39 @@
+import {describe, expect, test} from 'vitest'
+import {page, userEvent} from 'vitest/browser'
+import {Drawer} from '../../src/ui-kit-system.js'
+import {mountWithAgent} from '../utils/agent.js'
+
+describe('an agent opens a drawer', () => {
+  test('the agent reads the drawer, opens it and moves it to its full snap point, and the person closes it with Escape', async () => {
+    const details = mountWithAgent(() => (
+      <Drawer.Root snapPoints={[0.5, 1]}>
+        <Drawer.Trigger>Open log details</Drawer.Trigger>
+        <Drawer.Positioner>
+          <Drawer.Content>
+            <Drawer.Title>Log details</Drawer.Title>
+            <Drawer.CloseTrigger />
+          </Drawer.Content>
+        </Drawer.Positioner>
+      </Drawer.Root>
+    ))
+    const drawer = details.agent.snapshot().find((entry) => entry.component === 'drawer')
+    expect(drawer).toEqual(expect.objectContaining({open: false, snapPoint: 0.5}))
+    const opened = await details.agent.act(
+      {steps: [{ref: drawer?.ref ?? '', action: 'setOpen', args: [true]}]},
+      {callId: 'call-drawer'},
+    )
+    expect(opened.ok).toBe(true)
+    await expect.element(page.getByRole('dialog', {name: 'Log details'})).toBeVisible()
+    const snapped = await details.agent.act({steps: [{ref: drawer?.ref ?? '', action: 'setSnapPoint', args: [1]}]})
+    expect(snapped.ok).toBe(true)
+    expect(details.agent.snapshot()).toEqual([expect.objectContaining({component: 'drawer', open: true, snapPoint: 1})])
+    await userEvent.keyboard('{Escape}')
+    await expect.element(page.getByRole('dialog', {name: 'Log details'})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('button', {name: 'Open log details'})).toHaveAttribute('aria-expanded', 'false')
+    expect(details.heard.slice(0, 3).map((change) => `${change.key} ${String(change.value)} ${change.source}`)).toEqual(
+      ['open true agent', 'snapPoint 1 agent', 'open false keyboard'],
+    )
+    expect(details.heard[0]).toEqual(expect.objectContaining({callId: 'call-drawer'}))
+    details.unmount()
+  })
+})

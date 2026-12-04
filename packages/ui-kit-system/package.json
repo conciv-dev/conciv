@@ -73,6 +73,7 @@
     "@zag-js/core": "catalog:",
     "@zag-js/dialog": "1.47.0",
     "@zag-js/dom-query": "1.47.0",
+    "@zag-js/drawer": "1.47.0",
     "@zag-js/editable": "1.47.0",
     "@zag-js/hover-card": "1.47.0",
     "@zag-js/json-tree-utils": "^1.47.0",
@@ -118,6 +119,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 15
+    "testBudget": 16
   }
 }
