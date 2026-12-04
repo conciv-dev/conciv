@@ -100,6 +100,10 @@ export function resolveWidgetModule(id: string): string | null {
   return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
 }
 
+export function isWidgetModule(id: string): boolean {
+  return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID
+}
+
 export function loadWidgetModule(id: string, options: WidgetModuleOptions): string | null {
   if (id === WIDGET_DOCK_RESOLVED_ID) return widgetModuleSource('dock', options)
   return id === WIDGET_RESOLVED_ID ? widgetModuleSource('page', options) : null

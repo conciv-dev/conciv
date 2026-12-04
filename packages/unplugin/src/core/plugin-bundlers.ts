@@ -1,6 +1,6 @@
 import type {Engine} from '@conciv/backend/start'
 
-export function makePluginBundlerHooks(engine: () => Engine | Promise<Engine> | undefined) {
+export function makePluginBundlerHooks(engine: () => Engine | undefined | Promise<Engine | undefined>) {
   return {
     async transform(code: string, id: string) {
       return (await (await engine())?.bundler.transform(code, id)) ?? null
