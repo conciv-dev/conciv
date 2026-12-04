@@ -1,6 +1,6 @@
 import {once} from 'node:events'
 import {z} from 'zod'
-import {argument, command, description, name, option, schema, toggle} from '@bomb.sh/router'
+import {argument, command, description, name, option, schema, toggle, type ModelOf} from '@bomb.sh/router'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import type {EngineClient} from '@conciv/client'
 import {
@@ -18,8 +18,6 @@ import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {runRpc, type CliTarget} from './request.js'
 import {handler} from './router/handler.js'
 
-const LevelModelSchema = z.object({level: LogLevelSchema.optional(), scope: LogLevelScope.optional()})
-
 async function currentLevels(rpc: EngineClient): Promise<unknown> {
   const levels = await rpc.logs.level()
   const first = await levels.next()
@@ -31,34 +29,37 @@ function setLevel(rpc: EngineClient, level: LogLevel, scope: LogLevelScope): Pro
   return rpc.logs.setLevel({level, scope})
 }
 
-const levelCommand = command(
-  name('level'),
-  description('Print the engine and widget log levels, or set them.'),
-  argument(
+const levelCommand = handler(
+  command(
     name('level'),
-    description('off, error, warn, info, debug or trace; omit it to print the levels'),
-    schema(LogLevelSchema.optional()),
+    description('Print the engine and widget log levels, or set them.'),
+    argument(
+      name('level'),
+      description('off, error, warn, info, debug or trace; omit it to print the levels'),
+      schema(LogLevelSchema.optional()),
+    ),
+    option(
+      name('scope'),
+      description(`${either(LogLevelScope.options)} (the default)`),
+      schema(LogLevelScope.optional()),
+    ),
+    envelopeFlag,
   ),
-  option(
-    name('scope'),
-    description(`${either(LogLevelScope.options)} (the default)`),
-    schema(LogLevelScope.optional()),
-  ),
-  envelopeFlag,
-  handler((model, target) => {
-    const {level, scope} = LevelModelSchema.parse(model)
-    return runRpc(target, (rpc) => (level === undefined ? currentLevels(rpc) : setLevel(rpc, level, scope ?? 'all')))
-  }),
+  ({level, scope}, target) =>
+    runRpc(target, (rpc) => (level === undefined ? currentLevels(rpc) : setLevel(rpc, level, scope ?? 'all'))),
 )
 
 function either(options: readonly string[]): string {
   return new Intl.ListFormat('en', {type: 'disjunction'}).format(options)
 }
 
-const SortSchema = z.preprocess((sort: string) => {
-  const [by, dir = 'desc'] = sort.split(':')
-  return {by, dir}
-}, LogOrder)
+const SortSchema = z
+  .string()
+  .transform((sort) => {
+    const [by, dir = 'desc'] = sort.split(':')
+    return {by, dir}
+  })
+  .pipe(LogOrder)
 
 function limitRange(limit: z.ZodDefault<z.ZodNumber>): string {
   const bounds = limit.unwrap()
@@ -70,33 +71,7 @@ const KeysSchema = z.string().transform((keys) => keys.split(',').map((key) => k
 const PREDICATE_HELP =
   'a CEL predicate over the log fields, e.g. \'level == "error" && data.plugin == "tanstack"\'; omit it for every event. A row missing a field the predicate reads does not match: require an optional data key with has(data.kind)'
 
-const QueryModelSchema = z.object({
-  predicate: z.string().optional(),
-  since: z.string().optional(),
-  until: z.string().optional(),
-  grep: z.string().optional(),
-  sort: SortSchema.optional(),
-  limit: z.int().optional(),
-  cursor: z.string().optional(),
-  groupBy: KeysSchema.optional(),
-  bucket: LogBucket.optional(),
-})
-
-const FollowModelSchema = z.object({
-  level: EventLevel.optional(),
-  source: LogSource.optional(),
-  follow: z.boolean(),
-})
-
-const FieldsModelSchema = z.object({
-  predicate: z.string().optional(),
-  since: z.string().optional(),
-  until: z.string().optional(),
-  key: z.string().optional(),
-  limit: z.int().optional(),
-})
-
-async function followLogs(target: CliTarget, model: z.infer<typeof FollowModelSchema>): Promise<CliOutcome> {
+async function followLogs(target: CliTarget, model: FollowModel): Promise<CliOutcome> {
   await runRpc(target, async (rpc) => {
     const level = model.level === undefined ? undefined : [model.level]
     for await (const event of await rpc.logs.tail({level, source: model.source}))
@@ -119,52 +94,53 @@ const untilOption = option(
   schema(z.string().optional()),
 )
 
-const queryCommand = command(
-  name('query'),
-  description(
-    'Read the stored events a CEL predicate matches, newest first, or count them per --group-by and --bucket.',
-  ),
-  predicateArgument,
-  sinceOption,
-  untilOption,
-  option(
-    name('grep'),
-    description('only events whose message or data text contains this, ignoring ASCII case'),
-    schema(z.string().optional()),
-  ),
-  option(
-    name('sort'),
+const queryCommand = handler(
+  command(
+    name('query'),
     description(
-      `${either(ROW_ORDER)}, then :asc or :desc (desc by default); count, bucket or a --group-by field for counts`,
+      'Read the stored events a CEL predicate matches, newest first, or count them per --group-by and --bucket.',
     ),
-    schema(z.string().optional()),
-  ),
-  option(
-    name('limit'),
-    description(`at most this many events or groups, ${limitRange(LogsQueryInput.shape.limit)}`),
-    schema(z.int().optional()),
-  ),
-  option(
-    name('cursor'),
-    description('the next of the previous page, to read the page after it'),
-    schema(z.string().optional()),
-  ),
-  option(
-    name('groupBy'),
-    description(
-      'count events per these comma separated fields or data paths, e.g. --group-by level,data.kind; an event missing one counts in no group',
+    predicateArgument,
+    sinceOption,
+    untilOption,
+    option(
+      name('grep'),
+      description('only events whose message or data text contains this, ignoring ASCII case'),
+      schema(z.string().optional()),
     ),
-    schema(z.string().optional()),
+    option(
+      name('sort'),
+      description(
+        `${either(ROW_ORDER)}, then :asc or :desc (desc by default); count, bucket or a --group-by field for counts`,
+      ),
+      schema(SortSchema.optional()),
+    ),
+    option(
+      name('limit'),
+      description(`at most this many events or groups, ${limitRange(LogsQueryInput.shape.limit)}`),
+      schema(z.int().optional()),
+    ),
+    option(
+      name('cursor'),
+      description('the next of the previous page, to read the page after it'),
+      schema(z.string().optional()),
+    ),
+    option(
+      name('groupBy'),
+      description(
+        'count events per these comma separated fields or data paths, e.g. --group-by level,data.kind; an event missing one counts in no group',
+      ),
+      schema(KeysSchema.optional()),
+    ),
+    option(
+      name('bucket'),
+      description(`count events per time bucket: ${either(LogBucket.options)}`),
+      schema(LogBucket.optional()),
+    ),
+    envelopeFlag,
   ),
-  option(
-    name('bucket'),
-    description(`count events per time bucket: ${either(LogBucket.options)}`),
-    schema(LogBucket.optional()),
-  ),
-  envelopeFlag,
-  handler((model, target) => {
-    const query = QueryModelSchema.parse(model)
-    return runRpc(target, (rpc) =>
+  (query, target) =>
+    runRpc(target, (rpc) =>
       rpc.logs.query({
         where: query.predicate,
         since: query.since,
@@ -176,37 +152,38 @@ const queryCommand = command(
         groupBy: query.groupBy,
         bucket: query.bucket,
       }),
-    )
-  }),
+    ),
 )
 
-const fieldsCommand = command(
-  name('fields'),
-  description("List the fields and data keys the matching events have, or one field's top values with --key."),
-  predicateArgument,
-  sinceOption,
-  untilOption,
-  option(name('key'), description('a field or data path, e.g. level or data.kind'), schema(z.string().optional())),
-  option(
-    name('limit'),
-    description(`at most this many, ${limitRange(LogsAttributesInput.shape.limit)}`),
-    schema(z.int().optional()),
+const fieldsCommand = handler(
+  command(
+    name('fields'),
+    description("List the fields and data keys the matching events have, or one field's top values with --key."),
+    predicateArgument,
+    sinceOption,
+    untilOption,
+    option(name('key'), description('a field or data path, e.g. level or data.kind'), schema(z.string().optional())),
+    option(
+      name('limit'),
+      description(`at most this many, ${limitRange(LogsAttributesInput.shape.limit)}`),
+      schema(z.int().optional()),
+    ),
+    envelopeFlag,
   ),
-  envelopeFlag,
-  handler((model, target) => {
-    const {predicate, since, until, key, limit} = FieldsModelSchema.parse(model)
-    return runRpc(target, (rpc) => rpc.logs.attributes({where: predicate, since, until, key, limit}))
-  }),
+  ({predicate, since, until, key, limit}, target) =>
+    runRpc(target, (rpc) => rpc.logs.attributes({where: predicate, since, until, key, limit})),
 )
 
-const cleanupCommand = command(
-  name('cleanup'),
-  description('Delete the stored logs older than the retention (logRetention, 7d by default) now.'),
-  envelopeFlag,
-  handler((_model, target) => runRpc(target, (rpc) => rpc.logs.cleanup())),
+const cleanupCommand = handler(
+  command(
+    name('cleanup'),
+    description('Delete the stored logs older than the retention (logRetention, 7d by default) now.'),
+    envelopeFlag,
+  ),
+  (_model, target) => runRpc(target, (rpc) => rpc.logs.cleanup()),
 )
 
-export const logsRoute = command(
+const logsCommand = command(
   name('logs'),
   description(
     'Print the newest stored events, or follow new ones with --follow; read them with a CEL predicate with query, list their fields with fields, and switch or clean them with level and cleanup.',
@@ -219,18 +196,19 @@ export const logsRoute = command(
   ),
   toggle(name('follow'), description('print new events as JSON lines as they are stored, until stopped')),
   envelopeFlag,
-  handler((model, target) => {
-    const parsed = FollowModelSchema.parse(model)
-    if (parsed.follow) return followLogs(target, parsed)
-    if (parsed.level !== undefined || parsed.source !== undefined)
-      throw cliErrors.ARGUMENTS_INVALID({
-        problems:
-          '--level and --source apply to --follow; read stored logs with conciv logs query \'level == "error"\'',
-      })
-    return runRpc(target, (rpc) => rpc.logs.query({}))
-  }),
   queryCommand,
   levelCommand,
   fieldsCommand,
   cleanupCommand,
 )
+
+type FollowModel = ModelOf<typeof logsCommand>
+
+export const logsRoute = handler(logsCommand, (model, target) => {
+  if (model.follow) return followLogs(target, model)
+  if (model.level !== undefined || model.source !== undefined)
+    throw cliErrors.ARGUMENTS_INVALID({
+      problems: '--level and --source apply to --follow; read stored logs with conciv logs query \'level == "error"\'',
+    })
+  return runRpc(target, (rpc) => rpc.logs.query({}))
+})
