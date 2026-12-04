@@ -1,10 +1,9 @@
-import {fileURLToPath} from 'node:url'
+import {readFile} from 'node:fs/promises'
 import {Effect} from 'effect'
 import {DEVTOOLS, type Devtool} from './devtools-flight-machine.js'
 
 const VIRTUAL_PREFIX = 'virtual:conciv-tanstack-devtools/'
-
-const BUILT_WRAPPERS = fileURLToPath(new URL('../dist/devtools-wrapper/', import.meta.url))
+const WRAPPER_PREFIX = `\0${VIRTUAL_PREFIX}wrapper/`
 
 const PANELS = {
   router: "export {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'",
@@ -19,8 +18,6 @@ const WRAPPED = {
 
 type Panel = keyof typeof PANELS
 
-export type HostResolve = (spec: string) => Effect.Effect<{readonly id: string | null}, unknown>
-
 function isPanel(name: string): name is Panel {
   return Object.hasOwn(PANELS, name)
 }
@@ -30,29 +27,34 @@ function readPanel(id: string): Panel | null {
   return isPanel(name) ? name : null
 }
 
+function readWrapper(id: string): Devtool | null {
+  const name = id.startsWith(WRAPPER_PREFIX) ? id.slice(WRAPPER_PREFIX.length) : ''
+  return DEVTOOLS.find((devtool) => devtool === name) ?? null
+}
+
 function writePanelModule(panel: Panel): string {
   return ["export {createElement} from 'react'", "export {createRoot} from 'react-dom/client'", PANELS[panel]].join(
     '\n',
   )
 }
 
-function isBare(id: string): boolean {
-  return !id.startsWith('.') && !id.startsWith('/') && !id.startsWith('\0')
+function readBuiltWrapper(devtool: Devtool) {
+  return Effect.tryPromise(() => readFile(new URL(`../dist/devtools-wrapper/${devtool}.js`, import.meta.url), 'utf8'))
 }
 
-function resolveImport(resolve: HostResolve, id: string, importer: string | undefined) {
-  if (importer === undefined || importer.startsWith(`\0${VIRTUAL_PREFIX}`)) return Effect.succeed(null)
-  if (importer.startsWith(BUILT_WRAPPERS))
-    return isBare(id) ? resolve(id).pipe(Effect.map((resolved) => resolved.id)) : Effect.succeed(null)
+function resolveImport(id: string, importer: string | undefined): string | null {
+  if (importer?.startsWith(`\0${VIRTUAL_PREFIX}`)) return null
   const devtool = DEVTOOLS.find((name) => WRAPPED[name] === id)
-  return Effect.succeed(devtool === undefined ? null : `${BUILT_WRAPPERS}${devtool}.js`)
+  return devtool === undefined ? null : `${WRAPPER_PREFIX}${devtool}`
 }
 
-export function devtoolsHooks(resolve: HostResolve) {
+export function devtoolsHooks() {
   return {
     resolveId: (id: string, importer: string | undefined) =>
-      readPanel(id) === null ? resolveImport(resolve, id, importer) : Effect.succeed(`\0${id}`),
+      Effect.succeed(readPanel(id) === null ? resolveImport(id, importer) : `\0${id}`),
     load: (id: string) => {
+      const wrapper = readWrapper(id)
+      if (wrapper !== null) return readBuiltWrapper(wrapper)
       const panel = id.startsWith('\0') ? readPanel(id.slice(1)) : null
       return Effect.succeed(panel === null ? null : writePanelModule(panel))
     },
