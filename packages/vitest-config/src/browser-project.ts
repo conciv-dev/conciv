@@ -1,7 +1,7 @@
 import {existsSync, realpathSync} from 'node:fs'
 import {readFile, glob} from 'node:fs/promises'
 import {createRequire} from 'node:module'
-import {join, matchesGlob, resolve} from 'node:path'
+import {dirname, join, matchesGlob, resolve} from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {Plugin, UserConfig} from 'vite'
 import {configDefaults, type TestProjectInlineConfiguration} from 'vitest/config'
@@ -16,9 +16,10 @@ const VIEWPORT = {width: 1280, height: 800}
 const BROWSER_TESTS = ['test/e2e/**/*.e2e.test.{ts,tsx}']
 const PERF_TESTS = ['test/e2e/**/*.perf.e2e.test.{ts,tsx}']
 const BROWSER_SETUP = fileURLToPath(new URL('./browser-setup.ts', import.meta.url))
-const SHELL = '@internal/frontend-defaults'
 const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
-const GENERATED_SHEET = '/__conciv-test-uno.css'
+const GENERATED_SHEET = '/__conciv-test-uno'
+const GENERATED_SHEET_SUFFIX = '.css'
+const UNO_CONFIG = 'uno.config.ts'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
 
 type BrowserName = 'chromium' | 'firefox'
@@ -28,8 +29,6 @@ const UnoConfigModuleSchema = z.object({
     (value) => z.object({content: z.object({filesystem: z.array(z.string())})}).safeParse(value).success,
   ),
 })
-
-const ManifestNameSchema = z.object({name: z.string().optional()})
 
 const ENGINE_COMMANDS = '@conciv/backend-test-utils/vitest'
 
@@ -81,27 +80,6 @@ function closeEngines(engines: EngineCommandSet | undefined): Plugin {
   }
 }
 
-function packageDirectory(name: string, from: string): string | undefined {
-  const linked = join(from, 'node_modules', name)
-  return existsSync(linked) ? realpathSync(linked) : undefined
-}
-
-const TEST_UTILS = '@internal/frontend-test-utils'
-async function scannedEntries(): Promise<string[]> {
-  const directories = await shellDirectories()
-  const shell = directories === undefined || directories.shell === process.cwd() ? [] : [directories.shell]
-  return [process.cwd(), ...shell].flatMap(sourcePatterns)
-}
-
-async function shellDirectories(): Promise<{shell: string; carriers: string[]} | undefined> {
-  const own = ManifestNameSchema.parse(JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8')))
-  const direct = own.name === SHELL ? process.cwd() : packageDirectory(SHELL, process.cwd())
-  const utils = packageDirectory(TEST_UTILS, process.cwd())
-  const shell = direct ?? (utils === undefined ? undefined : packageDirectory(SHELL, utils))
-  if (shell === undefined) return undefined
-  return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])]}
-}
-
 function isLinked(name: string, root: string): boolean {
   const link = join(root, 'node_modules', name)
   return existsSync(link) && !realpathSync(link).split('/').includes('node_modules')
@@ -135,23 +113,23 @@ function sourcePatterns(directory: string): string[] {
 }
 
 async function loadUnoConfig(directory: string): Promise<UnoConfig> {
-  const loaded = UnoConfigModuleSchema.parse(await import(pathToFileURL(join(directory, 'uno.config.ts')).href))
+  const loaded = UnoConfigModuleSchema.parse(await import(pathToFileURL(join(directory, UNO_CONFIG)).href))
   return loaded.default
 }
 
 async function ownFilesystem(): Promise<string[]> {
-  if (!existsSync(join(process.cwd(), 'uno.config.ts'))) return []
+  if (!existsSync(join(process.cwd(), UNO_CONFIG))) return []
   const own = await loadUnoConfig(process.cwd())
   return own.content?.filesystem ?? []
 }
 
-async function generateTestSheet(shell: string): Promise<string> {
-  const config = await loadUnoConfig(shell)
+async function generateTestSheet(owner: string): Promise<string> {
+  const config = await loadUnoConfig(owner)
   const generator = await createGenerator(config)
   const tokens = new Set<string>()
   const files = await scannedFiles([
     ...(config.content?.filesystem ?? []),
-    ...(shell === process.cwd() ? [] : await ownFilesystem()),
+    ...(owner === process.cwd() ? [] : await ownFilesystem()),
     ...sourcePatterns(process.cwd()),
   ])
   await Promise.all(files.map(async (file) => generator.applyExtractors(await readFile(file, 'utf8'), file, tokens)))
@@ -159,29 +137,41 @@ async function generateTestSheet(shell: string): Promise<string> {
   return css
 }
 
+function owningPackage(file: string): string | undefined {
+  if (file.split('/').includes('node_modules')) return undefined
+  const parent = dirname(file)
+  if (parent === file) return undefined
+  return existsSync(join(parent, 'package.json')) ? parent : owningPackage(parent)
+}
+
+function styledPackage(source: string, importer: string | undefined): string | undefined {
+  if (importer === undefined || !UTILITY_SHEETS.includes(source.split('?')[0] ?? '')) return undefined
+  const owner = owningPackage(importer)
+  return owner !== undefined && existsSync(join(owner, UNO_CONFIG)) ? owner : undefined
+}
+
 function generatedStyles(): Plugin {
-  const found = shellDirectories()
-  const state: {sheet?: Promise<string>} = {}
+  const sheets = new Map<string, Promise<string>>()
   return {
     name: 'conciv:test-generated-styles',
     enforce: 'pre',
     resolveId: {
       order: 'pre',
-      async handler(source, importer) {
-        const [path, query] = source.split('?')
-        if (path === GENERATED_SHEET) return source
-        if (path === undefined || !UTILITY_SHEETS.includes(path) || importer === undefined) return null
-        const directories = await found
-        if (!directories?.carriers.some((carrier) => importer.startsWith(join(carrier, 'src')))) return null
-        return query === undefined ? GENERATED_SHEET : `${GENERATED_SHEET}?${query}`
+      handler(source, importer) {
+        if (source.startsWith(GENERATED_SHEET)) return source
+        const owner = styledPackage(source, importer)
+        if (owner === undefined) return null
+        const query = source.includes('?') ? source.slice(source.indexOf('?')) : ''
+        return `${GENERATED_SHEET}${owner}${GENERATED_SHEET_SUFFIX}${query}`
       },
     },
-    async load(id) {
-      if (id.split('?')[0] !== GENERATED_SHEET) return null
-      const directories = await found
-      if (directories === undefined) return ''
-      state.sheet ??= generateTestSheet(directories.shell)
-      return state.sheet
+    load(id) {
+      const path = id.split('?')[0]
+      if (!path?.startsWith(GENERATED_SHEET)) return null
+      const owner = path.slice(GENERATED_SHEET.length, -GENERATED_SHEET_SUFFIX.length)
+      const sheet = sheets.get(owner) ?? generateTestSheet(owner)
+      sheets.set(owner, sheet)
+      return sheet
     },
   }
 }
@@ -198,7 +188,6 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
   const engines = await engineCommands()
   const styles = generatedStyles()
   const solid = hasServingPlugin(authorPlugins, 'solid') ? [] : [solidPlugin()]
-  const entries = await scannedEntries()
   const project = (
     name: string,
     include: string[],
@@ -208,7 +197,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     extends: true,
     plugins: [styles, scannedLinkedPackages(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}},
-    optimizeDeps: {entries},
+    optimizeDeps: {entries: sourcePatterns(process.cwd())},
     test: {
       name,
       include,
