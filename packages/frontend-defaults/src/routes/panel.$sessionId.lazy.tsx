@@ -24,6 +24,7 @@ function PanelSession(): JSX.Element {
   const announce = useAnnounce()
   const router = useRouter()
   const navigate = Route.useNavigate()
+  void router.loadRouteChunk(router.routesById['/panel/$sessionId/_chat'])
 
   const chat = usePaneChat(() => params().sessionId)
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
