@@ -11,7 +11,7 @@ import {recordingParts} from '../../src/format.js'
 import {RrwebEventSchema} from '../../src/rpc.js'
 
 describe('the user records the page and sends it to the agent', () => {
-  test('the Recorder tab replays the page live with the widget left out and typing masked, sends a screen recording note, and the note replays, says when there is nothing to replay and when the recording is gone', async ({
+  test('the Recorder tab replays the page live, and Send to agent attaches a screen recording note the agent is told about, saved with the widget left out and typing masked', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -67,12 +67,40 @@ describe('the user records the page and sends it to the agent', () => {
     const saved = z
       .object({kind: z.literal('found'), events: z.array(RrwebEventSchema)})
       .parse(await engine.rpc.call('recorder', 'recordings.get', {recordingId})).events
-    const recordingFile = `.conciv/recorder/recordings/${recordingId}.json`
     expect(JSON.stringify(saved)).not.toContain('4242')
     const log = recordingParts(distill(saved), [], false).output
     expect(log).toContain('[input] typed "****" into input')
     expect(log).toContain('[click] clicked button "Pay now"')
     expect(log).not.toContain('Send to agent')
+  })
+})
+
+describe('the user replays a screen recording note from the conversation', () => {
+  test('the note plays the recording, says when there is nothing to replay and when the recording is gone', async ({
+    createEngine,
+  }) => {
+    const user = userEvent.setup()
+    const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {plugins: ['@internal/plugin-page']})
+    render(() => <button type="button">Pay now</button>)
+    await engine.reply(TestLLM.text('I watched the recording'))
+    await renderTestApp({
+      engine,
+      plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}/recorder:recorder?open=true`],
+    })
+    const send = await screen.findByRole('button', {name: 'Send to agent'})
+    await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
+    await user.click(send)
+    expect(await screen.findByText('Screen recording')).toBeVisible()
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Watch the recording')
+    const finished = await engine.event('session.execution.succeeded')
+    await user.keyboard('{Enter}')
+    await finished.arrived
+    expect(await screen.findByText('I watched the recording')).toBeVisible()
+    const sent = JSON.stringify((await engine.requests()).at(-1)?.messages)
+    const recordingId = /The user referenced the screen recording ([A-Za-z0-9-]+)/.exec(sent)?.[1] ?? ''
+    expect(sent).toContain(`The user referenced the screen recording ${recordingId}`)
+    const recordingFile = `.conciv/recorder/recordings/${recordingId}.json`
 
     await user.click(screen.getByRole('button', {name: 'Play'}))
     const replay = await screen.findByRole('dialog', {name: 'Screen recording replay'})
