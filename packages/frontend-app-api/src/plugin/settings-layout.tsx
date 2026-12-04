@@ -23,12 +23,13 @@ type SettingsHeaderProps = {
   description?: JSX.Element
   leading?: JSX.Element
   actions?: JSX.Element
+  class?: string
 }
 
 export function SettingsHeader(props: SettingsHeaderProps): JSX.Element {
   const description = children(() => props.description)
   return (
-    <header class={HEADER}>
+    <header class={props.class === undefined ? HEADER : `${HEADER} ${props.class}`}>
       {props.leading}
       <div class={HEADER_TEXT}>
         <h2 class={HEADER_TITLE}>{props.title}</h2>
