@@ -76,7 +76,7 @@ async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<bool
   return 'token' in exchanged
 }
 
-export async function startEngineLogin(login: EngineLogin): Promise<boolean> {
+async function startEngineLogin(login: EngineLogin): Promise<boolean> {
   const trusted = await resolveEngineLogin(login)
   if (trusted) forgetMagicLinkCode()
   return trusted
