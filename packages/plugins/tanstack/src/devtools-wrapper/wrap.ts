@@ -9,7 +9,7 @@ import type {Devtool} from '../devtools-flight-machine.js'
 
 function readShown(event: Event, devtool: Devtool): boolean | null {
   const detail: {devtool?: unknown; shown?: unknown} = (event instanceof CustomEvent ? event.detail : null) ?? {}
-  return detail.devtool === devtool ? detail.shown === true : null
+  return detail.devtool === devtool && typeof detail.shown === 'boolean' ? detail.shown : null
 }
 
 export function wrapDevtools<Props>(devtool: Devtool, render: (shown: boolean, props: Props) => ReactNode) {

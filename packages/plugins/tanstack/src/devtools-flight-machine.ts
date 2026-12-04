@@ -62,7 +62,7 @@ function moveButton(state: State, event: ButtonEvent): Step {
     case 'ready':
       return event.reduced ? land(state, event.id) : startFlight(state, event.id)
     case 'closed':
-      return {state, effects: [{type: 'cancel', id: event.id}]}
+      return joinStep({state, effects: [{type: 'cancel', id: event.id}]}, land(state, event.id))
     case 'lost':
       return loseFlight(state, event.id)
     case 'landed':
@@ -77,10 +77,7 @@ function moveButton(state: State, event: ButtonEvent): Step {
 function startFlight(state: State, id: Devtool): Step {
   return {
     state: withButton(state, id, 'animating'),
-    effects: [
-      {type: 'fly', id},
-      {type: 'hide', id},
-    ],
+    effects: [{type: 'fly', id}],
   }
 }
 
@@ -118,7 +115,7 @@ export function isHiding(button: ButtonState): boolean {
 }
 
 function saveButton(button: ButtonState): Saved {
-  return button === 'animating' ? 'hidden' : button
+  return button === 'animating' ? 'untouched' : button
 }
 
 function persist(state: State): Action {

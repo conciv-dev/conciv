@@ -1,6 +1,7 @@
 import {describe, expect} from 'vitest'
 import {page} from 'vitest/browser'
 import {createElement} from 'react'
+import type {AnyRouter} from '@tanstack/react-router'
 import {TanStackDevtools} from '@tanstack/react-devtools'
 import {TanStackRouterDevtools, TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
 import {ReactQueryDevtools, ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
@@ -124,10 +125,11 @@ describe("the app's own floating TanStack devtools", () => {
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
 
-    shop.render((router) => [
+    const devtools = (router: AnyRouter) => [
       createElement(TanStackRouterDevtools, {router, key: 'router'}),
       createElement(ReactQueryDevtools, {key: 'query'}),
-    ])
+    ]
+    shop.render(devtools)
     await expect.element(ROUTER_BUTTON).toBeVisible()
     await expect.element(QUERY_BUTTON).toBeVisible()
     expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
@@ -156,10 +158,13 @@ describe("the app's own floating TanStack devtools", () => {
     expect(routerSwitch).not.toBeChecked()
     expect(querySwitch).toBeChecked()
 
+    shop.render(() => null)
+    await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
     cleanup()
     localStorage.clear()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
     expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+    shop.render(devtools)
     await expect.element(QUERY_BUTTON).toBeVisible()
     await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
     expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()

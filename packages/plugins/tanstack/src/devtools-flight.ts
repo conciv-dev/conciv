@@ -68,8 +68,26 @@ function tellShown(devtool: Devtool, shown: boolean) {
   )
 }
 
-function readTriggerRect(element: HTMLElement | undefined): DOMRect | undefined {
-  return element?.querySelector('button')?.getBoundingClientRect()
+const TRIGGER_WAIT = 1000
+
+function waitForTriggerRect(element: HTMLElement): Effect.Effect<DOMRect | undefined> {
+  return Stream.callback<void>((queue) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const observer = new MutationObserver(() => Queue.offerUnsafe(queue, undefined))
+        observer.observe(element, {childList: true, subtree: true})
+        Queue.offerUnsafe(queue, undefined)
+        return observer
+      }),
+      (observer) => Effect.sync(() => observer.disconnect()),
+    ),
+  ).pipe(
+    Stream.map(() => element.querySelector('button')),
+    Stream.filter((trigger): trigger is HTMLButtonElement => trigger !== null),
+    Stream.runHead,
+    Effect.timeoutOption(TRIGGER_WAIT),
+    Effect.map((trigger) => Option.getOrUndefined(Option.flatten(trigger))?.getBoundingClientRect()),
+  )
 }
 
 function isShown(state: PanelState): boolean {
@@ -119,7 +137,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
         const current = yield* SubscriptionRef.get(state)
         const present = yield* SubscriptionRef.get(announced)
         yield* Effect.forEach(
-          FlightMachine.DEVTOOLS.filter((id) => present[id] !== undefined),
+          FlightMachine.DEVTOOLS.filter((id) => present[id] !== undefined && current.buttons[id] !== 'animating'),
           (id) => tellShown(id, !FlightMachine.isHiding(current.buttons[id])),
           {discard: true},
         )
@@ -128,22 +146,19 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
       const perform = (action: FlightMachine.Action) => {
         switch (action.type) {
           case 'fly':
-            return SubscriptionRef.get(announced).pipe(
-              Effect.flatMap((present) =>
-                FiberMap.run(
-                  flights,
-                  action.id,
-                  fly(action.id, listedTabs(action.id), readTriggerRect(present[action.id])).pipe(
-                    Effect.andThen(Queue.offer(inbox, {type: 'landed', id: action.id})),
-                  ),
-                ),
-              ),
-              Effect.asVoid,
-            )
+            return FiberMap.run(
+              flights,
+              action.id,
+              Effect.gen(function* () {
+                const element = (yield* SubscriptionRef.get(announced))[action.id]
+                const from = element === undefined ? undefined : yield* waitForTriggerRect(element)
+                yield* tellShown(action.id, false)
+                yield* fly(action.id, listedTabs(action.id), from)
+                yield* Queue.offer(inbox, {type: 'landed', id: action.id})
+              }),
+            ).pipe(Effect.asVoid)
           case 'cancel':
-            return FiberMap.remove(flights, action.id).pipe(
-              Effect.andThen(Queue.offer(inbox, {type: 'landed', id: action.id})),
-            )
+            return FiberMap.remove(flights, action.id)
           case 'hide':
           case 'show':
             return tellShown(action.id, action.type === 'show')
