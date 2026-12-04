@@ -1,6 +1,5 @@
 ---
 '@conciv/app': patch
-'@conciv/storage-history': patch
 '@conciv/errors': patch
 '@conciv/unplugin': patch
 '@conciv/react': patch

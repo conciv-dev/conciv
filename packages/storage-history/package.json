@@ -1,43 +1,26 @@
 {
-  "name": "@conciv/storage-history",
+  "name": "@internal/storage-history",
   "version": "0.0.25",
-  "description": "Internal to @conciv/it (installed automatically, do not install directly). Web-Storage-persisted @tanstack/history for the conciv widget: entries/index round-trip with corrupted-storage fallback.",
-  "keywords": [
-    "conciv",
-    "history",
-    "router"
-  ],
+  "private": true,
+  "description": "Private to conciv: the widget's navigation history kept in Web Storage, as a reducer, a codec and a TanStack RouterHistory adapter. Inlined into its users' builds, never published.",
   "homepage": "https://conciv.dev",
-  "bugs": "https://github.com/conciv-dev/conciv/issues",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/conciv-dev/conciv.git",
     "directory": "packages/storage-history"
   },
-  "files": [
-    "dist"
-  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/storage-history.d.ts",
-      "import": "./dist/storage-history.js"
-    }
-  },
-  "publishConfig": {
-    "access": "public"
+    ".": "./src/storage-history.ts"
   },
   "scripts": {
-    "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "publint": "publint",
-    "attw": "attw --pack . --profile esm-only"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@conciv/errors": "workspace:^",
+    "@conciv/errors": "workspace:*",
     "@tanstack/history": "^1.162.5",
     "evlog": "catalog:",
     "zod": "catalog:"
@@ -45,7 +28,6 @@
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
-    "tsdown": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

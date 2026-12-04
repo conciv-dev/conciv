@@ -36,6 +36,6 @@ The conciv widget's navigation history kept in Web Storage, in three parts: a pu
 
 ## Verification
 
-- Tests: `turbo run test --filter=@conciv/storage-history` (`test/unit/stack.unit.test.ts`,
+- Tests: `turbo run test --filter=@internal/storage-history` (`test/unit/stack.unit.test.ts`,
   `test/unit/codec.unit.test.ts`, `test/unit/storage-history.unit.test.ts`)
-- Typecheck and lint: `turbo run typecheck --filter=@conciv/storage-history`, then `pnpm lint` at the repo root
+- Typecheck and lint: `turbo run typecheck --filter=@internal/storage-history`, then `pnpm lint` at the repo root

@@ -2,7 +2,7 @@ import {log} from 'evlog'
 import {Effect, Scope} from 'effect'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
-import type {WebStorage} from '@conciv/storage-history'
+import type {WebStorage} from '@internal/storage-history'
 
 type ClaimBrowserTabInput = {
   readonly widget: string

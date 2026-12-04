@@ -13,7 +13,7 @@ const PersistedSchema = z.object({
   index: z.number().int(),
 })
 
-export type Decoded = {readonly ok: true; readonly stack: Stack} | {readonly ok: false; readonly cause: unknown}
+type Decoded = {readonly ok: true; readonly stack: Stack} | {readonly ok: false; readonly cause: unknown}
 
 function parseJson(
   raw: string,

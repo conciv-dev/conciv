@@ -1,4 +1,4 @@
-import type {WebStorage} from '@conciv/storage-history'
+import type {WebStorage} from '@internal/storage-history'
 
 export function mapStorage(seed: Record<string, string> = {}): WebStorage & {values: Map<string, string>} {
   const values = new Map(Object.entries(seed))

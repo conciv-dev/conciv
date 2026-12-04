@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
 import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createWebStorageHistory} from '@conciv/storage-history'
+import {createWebStorageHistory} from '@internal/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,

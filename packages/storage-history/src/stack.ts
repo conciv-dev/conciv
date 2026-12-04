@@ -2,7 +2,7 @@ import type {ParsedHistoryState} from '@tanstack/history'
 
 export const MAX_ENTRIES = 100
 
-export type StackEntry = {readonly href: string; readonly state: ParsedHistoryState}
+type StackEntry = {readonly href: string; readonly state: ParsedHistoryState}
 
 export type Stack = {readonly entries: readonly StackEntry[]; readonly index: number}
 

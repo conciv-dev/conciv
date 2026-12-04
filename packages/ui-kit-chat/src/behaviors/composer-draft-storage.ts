@@ -1,7 +1,6 @@
 import {log} from 'evlog'
 import {z} from 'zod'
 import {uniqBy} from 'es-toolkit'
-import type {WebStorage} from '@conciv/storage-history'
 import {DraftItemSchema} from '@conciv/types/chat-types'
 import {
   fileToDataSource,
@@ -9,6 +8,8 @@ import {
   type PendingAttachment,
 } from '../primitives/attachment/attachment-adapter.js'
 import type {ComposerDraft} from '../primitives/composer/composer-context.js'
+
+export type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 const MAX_PERSISTED_ATTACHMENT_CHARACTERS = 1_000_000
 
@@ -68,7 +69,7 @@ function toPendingAttachment(persisted: PersistedAttachment): PendingAttachment[
   ]
 }
 
-export function readComposerDraft(storage: WebStorage, key: string): ComposerDraft | null {
+export function readComposerDraft(storage: DraftStorage, key: string): ComposerDraft | null {
   const raw = storage.getItem(key)
   if (!raw) return null
   const parsed = PersistedDraftSchema.safeParse(parseJson(raw))
@@ -120,7 +121,7 @@ export async function encodeAttachments(
 }
 
 export async function writeComposerDraft(
-  storage: WebStorage,
+  storage: DraftStorage,
   key: string,
   draft: ComposerDraft,
   isLatest: () => boolean = () => true,

@@ -13,7 +13,7 @@ import {
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
 import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
-import type {WebStorage} from '@conciv/storage-history'
+import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/reachability.js'
 import {
   ComposerInputAdapter,

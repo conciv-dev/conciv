@@ -2120,9 +2120,6 @@ importers:
       '@conciv/solid-streamdown':
         specifier: workspace:^
         version: link:../solid-streamdown
-      '@conciv/storage-history':
-        specifier: workspace:^
-        version: link:../storage-history
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
@@ -2169,6 +2166,9 @@ importers:
       '@internal/plugin-terminal':
         specifier: workspace:*
         version: link:../plugins/terminal
+      '@internal/storage-history':
+        specifier: workspace:*
+        version: link:../storage-history
       '@internal/test-utils':
         specifier: workspace:*
         version: link:../test-utils
@@ -3145,9 +3145,6 @@ importers:
       '@conciv/solid-streamdown':
         specifier: workspace:^
         version: link:../solid-streamdown
-      '@conciv/storage-history':
-        specifier: workspace:^
-        version: link:../storage-history
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
@@ -3166,6 +3163,9 @@ importers:
       '@internal/frontend-app-api':
         specifier: workspace:*
         version: link:../frontend-app-api
+      '@internal/storage-history':
+        specifier: workspace:*
+        version: link:../storage-history
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
@@ -5079,9 +5079,6 @@ importers:
       '@conciv/solid-streamdown':
         specifier: workspace:*
         version: link:../solid-streamdown
-      '@conciv/storage-history':
-        specifier: workspace:*
-        version: link:../storage-history
       '@conciv/try':
         specifier: workspace:*
         version: link:../try
@@ -5106,6 +5103,9 @@ importers:
       '@conciv/unplugin':
         specifier: workspace:*
         version: link:../unplugin
+      '@internal/storage-history':
+        specifier: workspace:*
+        version: link:../storage-history
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
@@ -5448,7 +5448,7 @@ importers:
   packages/storage-history:
     dependencies:
       '@conciv/errors':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../errors
       '@tanstack/history':
         specifier: ^1.162.5
@@ -5466,9 +5466,6 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -5621,9 +5618,6 @@ importers:
       '@conciv/solid-streamdown':
         specifier: workspace:^
         version: link:../solid-streamdown
-      '@conciv/storage-history':
-        specifier: workspace:^
-        version: link:../storage-history
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
