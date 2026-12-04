@@ -78,11 +78,8 @@ export function matchesText(row: Pick<StoredLogEvent, 'message' | 'data'>, text:
 }
 
 export function keyValue(value: unknown): KeyValue {
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (typeof value === 'number') return value
-  if (typeof value === 'bigint') return Number(value)
-  if (value === null || value === undefined) return null
-  return JSON.stringify(value)
+  if (typeof value === 'string' || typeof value === 'boolean' || typeof value === 'number') return value
+  return typeof value === 'bigint' ? Number(value) : null
 }
 
 export function dataPath(key: string): string | undefined {

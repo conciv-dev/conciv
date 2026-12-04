@@ -1,8 +1,9 @@
 import {Effect, Option, Stream} from 'effect'
-import {ROW_ORDER, type ClientLogEvent} from '@conciv/protocol'
+import {LogsAttributesInput, LogsQueryInput, ROW_ORDER, type ClientLogEvent} from '@conciv/protocol'
 import {clientEventRow} from '@internal/logs-query/client-event'
 import {sortValue, type GroupRequest} from '@internal/logs-query/rows'
 import * as LogRows from '@internal/logs-query/log-rows'
+import * as Logs from '@internal/logs-query/logs'
 
 type Seed = readonly [ClientLogEvent['level'], string, string, Record<string, unknown>]
 
@@ -19,6 +20,12 @@ const seeds: readonly Seed[] = [
   ['error', '2026-12-03T10:00:00.000Z', 'cart', {error: 'plain', status: 503}],
   ['info', '1969-12-31T23:59:59.999Z', 'cart', {message: 'before 1970', kind: 'request'}],
   ['warn', '1969-12-31T23:00:00.000Z', 'cart', {}],
+  ...[[1], [1], '[1]', '[1]', 'other', 'other', 'other'].map((value): Seed => [
+    'info',
+    '2026-12-04T00:00:00.000Z',
+    'value',
+    {value},
+  ]),
 ]
 
 const base = Date.parse('2027-01-01T00:00:00.000Z')
@@ -56,6 +63,7 @@ const groups: readonly GroupRequest[] = [
     ['data.code'],
     ['data.ok'],
     ['data.http'],
+    ['data.value'],
     ['level', 'data.kind'],
   ].flatMap((groupBy): GroupRequest[] => [
     {groupBy, limit: 50},
@@ -79,6 +87,7 @@ const valueKeys = [
   'data.code',
   'data.ok',
   'data.http',
+  'data.value',
 ]
 
 function readAllPages(source: LogRows.Interface, narrow: LogRows.Narrow, order: LogRows.RowOrder) {
@@ -137,9 +146,21 @@ export const answers = Effect.gen(function* () {
       ),
     }),
   )
+  const topValue = [
+    {key: 'data.value', limit: 1},
+    {key: 'data.value', limit: 1, where: 'true'},
+  ] as const
+  const topGroup = [
+    {groupBy: ['data.value'], limit: 1},
+    {groupBy: ['data.value'], limit: 1, where: 'true'},
+  ]
+  const top = yield* Effect.all([
+    Effect.forEach(topValue, (input) => Logs.attributes(LogsAttributesInput.parse(input))),
+    Effect.forEach(topGroup, (input) => Logs.query(LogsQueryInput.parse(input))),
+  ])
   const found = yield* source.find(rows[3]?.id ?? '')
   const missing = yield* source.find('no-such-row')
   const deleted = yield* source.deleteBefore(new Date(base + 5000).toISOString())
   const left = yield* source.count({pushed: []})
-  return {read, found, missing, deleted, left}
+  return {read, top, found, missing, deleted, left}
 })

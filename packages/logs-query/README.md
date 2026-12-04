@@ -35,7 +35,8 @@ give the same answers; only the rows under it differ:
   on a scan.
 
 A row missing a field the `where` reads does not match; require an optional data key with `has(data.x)`. A row missing
-a `groupBy` key (an absent data path, a null column) counts in no group, as a top value of `attributes` leaves it out.
+a `groupBy` key (an absent data path, a null column) or holding an object or array there counts in no group, and a top
+value of `attributes` leaves it out the same way, whether SQL or the scan counts it.
 
 ## Invariants
 

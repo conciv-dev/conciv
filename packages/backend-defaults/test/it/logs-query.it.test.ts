@@ -9,7 +9,7 @@ describe('reading the stored logs', () => {
   const collector = startCollector()
   afterAll(() => collector.close())
 
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and each read is a named span carrying its pushdown and scan counts", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; and each read is a named span carrying its pushdown and scan counts", async ({
     createEngine,
   }) => {
     const engine = await createEngine(
@@ -85,6 +85,19 @@ describe('reading the stored logs', () => {
       'source',
       'data.count',
     ])
+
+    const shapes = `service == "${service}-shapes"`
+    await rpc.logs.write({
+      events: [[1], [1], '[1]', '[1]', 'other', 'other', 'other'].map((value, index) => ({
+        level: 'info',
+        timestamp: stamp(index),
+        service: `${service}-shapes`,
+        fields: {value},
+      })),
+    })
+    const topShape = await rpc.logs.attributes({where: shapes, key: 'data.value', limit: 1})
+    expect(topShape).toEqual({keys: [], values: [{value: 'other', count: 3}]})
+    expect(await rpc.logs.attributes({where: `${shapes} || false`, key: 'data.value', limit: 1})).toEqual(topShape)
 
     await Promise.all(
       [

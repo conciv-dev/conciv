@@ -91,7 +91,7 @@ function bucketSql(bucket: LogsQuery['bucket']): SQL<number | null> {
 function presentSql(key: string): SQL {
   const path = dataPath(key)
   if (path === undefined) return sql`${columnFor(key)} is not null`
-  return sql`coalesce(json_type(${logEvents.data}, ${path}), 'null') != 'null'`
+  return sql`coalesce(json_type(${logEvents.data}, ${path}), 'null') not in ('null', 'object', 'array')`
 }
 
 function keyOrderSql(key: string, direction: SortDirection): SQL[] {
