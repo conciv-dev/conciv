@@ -197,7 +197,7 @@ describe.concurrent('outside agents', () => {
 })
 
 describe.concurrent('harness listing', () => {
-  test('the harness menu sends each harness of the engine as it is ready, with its models, the default first', async ({
+  test('the harness menu sends each harness of the engine as it is ready, with its models, the default first, and keeps a harness whose listing fails', async ({
     createEngine,
     connect,
     expect,
@@ -207,6 +207,7 @@ describe.concurrent('harness listing', () => {
       {
         harnesses: [
           {id: 'claude', models: [{id: 'opus', name: 'Opus 5.5'}]},
+          {id: 'broken', listingFails: true},
           {id: 'codex', models: [{id: 'gpt-5.6-sol', name: 'GPT 5.6 Sol'}]},
         ],
       },
@@ -215,11 +216,12 @@ describe.concurrent('harness listing', () => {
     const snapshots: {harnesses: unknown[]}[] = []
     for await (const snapshot of await connect(engine).meta.harnesses()) snapshots.push(snapshot)
 
-    expect(snapshots.map((snapshot) => snapshot.harnesses.length)).toEqual([1, 2])
+    expect(snapshots.map((snapshot) => snapshot.harnesses.length)).toEqual([1, 2, 3])
     expect(snapshots.at(-1)).toMatchObject({
       defaultHarness: 'claude',
       harnesses: [
         {id: 'claude', models: [expect.objectContaining({id: 'opus'})], modelsFailed: false},
+        {id: 'broken', models: [], modelsFailed: true, defaultModel: null, login: {loggedIn: true}},
         {id: 'codex', models: [expect.objectContaining({id: 'gpt-5.6-sol'})], modelsFailed: false},
       ],
     })

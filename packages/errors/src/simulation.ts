@@ -94,6 +94,11 @@ export const simulationErrorEntries = {
     why: 'the test scripted fewer replies than the agent made requests',
     fix: 'script one reply for every request the test makes',
   },
+  LISTING_FAILED: {
+    status: 500,
+    message: ({id}: {id: string}) => `the scripted harness ${id} was set to fail its listing`,
+    why: 'the test gave the scripted harness listingFails',
+  },
   OUTSIDE_SIMULATION: {
     status: 500,
     message: ({id}: {id: string}) => `the scripted harness ${id} answers only inside the simulation`,

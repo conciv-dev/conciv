@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {defineHarness, type HarnessAdapter} from '@conciv/harness'
 import {pageAfter} from '@conciv/harness/page'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {HarnessSessionId, type ReasoningEffort} from '@conciv/types/chat-types'
+import {HarnessSessionId, type HarnessLoginStatus, type ReasoningEffort} from '@conciv/types/chat-types'
 import type {
   HarnessCapabilities,
   HarnessCommand,
@@ -52,6 +52,7 @@ export type ScriptedHarness = {
   terminal?: boolean
   contextTokens?: number
   contextWindow?: number
+  listingFails?: boolean
 }
 
 export const ENGINE_HARNESS: ScriptedHarness = {
@@ -69,7 +70,7 @@ const CAPABILITIES = {
   systemPrompt: 'flag',
   mcp: 'none',
   init: 'none',
-  login: 'none',
+  login: 'probe',
   imageInput: false,
   slashCommands: 'live',
 } satisfies Omit<HarnessCapabilities, 'resume' | 'transcriptHistory'>
@@ -160,16 +161,21 @@ function countedHistory(sessions: StoredSession[]): HarnessHistory {
 }
 
 export function scriptedHarness(
-  {id, models = [], commands = [], sessions, terminal = false, contextTokens}: ScriptedHarness,
+  {id, models = [], commands = [], sessions, terminal = false, contextTokens, listingFails = false}: ScriptedHarness,
   project: string,
 ): HarnessAdapter {
+  const failListing = async (): Promise<never> => {
+    throw simulationErrors.LISTING_FAILED({id})
+  }
   const base = {
     id,
     binName: 'true',
     chatConfig: async () => {
       throw simulationErrors.OUTSIDE_SIMULATION({id})
     },
-    models,
+    models: listingFails ? failListing : models,
+    ...(listingFails ? {defaultModel: failListing} : {}),
+    login: listingFails ? failListing : async (): Promise<HarnessLoginStatus> => ({loggedIn: true}),
     commands: async () => commands,
     ...(terminal ? {tty: {command: shellCommand}} : {}),
   }

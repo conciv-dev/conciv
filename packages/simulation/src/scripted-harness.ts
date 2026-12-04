@@ -111,10 +111,11 @@ export function replyScript(tokensPerSecond: number | undefined): ReplyScript {
         sessions,
         contextTokens,
         contextWindow,
+        listingFails,
       },
       project,
     ) => ({
-      ...scriptedHarness({id, models, commands, sessions, terminal: true, contextTokens}, project),
+      ...scriptedHarness({id, models, commands, sessions, terminal: true, contextTokens, listingFails}, project),
       chatConfig: chatConfig(id, {contextTokens, contextWindow, project}),
     }),
     gate: () => {
