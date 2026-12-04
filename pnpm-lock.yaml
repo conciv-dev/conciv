@@ -5110,6 +5110,9 @@ importers:
       '@conciv/plugin-design':
         specifier: workspace:*
         version: link:../plugins/design
+      '@conciv/plugin-insights':
+        specifier: workspace:*
+        version: link:../plugins/insights
       '@conciv/plugin-ios':
         specifier: workspace:*
         version: link:../plugins/ios
