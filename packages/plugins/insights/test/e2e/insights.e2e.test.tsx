@@ -197,6 +197,7 @@ describe('the Insights tab', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(timeRange).toHaveFocus())
     const search = within(filters).getByRole('searchbox', {name: 'Search logs'})
+    expect(within(filters).queryByRole('group')).not.toBeInTheDocument()
     await user.type(search, 'no such message{Enter}')
     expect(await within(panel).findByText('No logs match these filters.')).toBeVisible()
     await user.click(within(panel).getByRole('button', {name: 'Clear filters'}))
