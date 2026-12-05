@@ -11,11 +11,11 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
-  'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-chat data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[readonly]:cursor-default'
+  'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-chat data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const CONTROL =
-  'grid place-items-center shrink-0 size-4 rounded-[0.25rem] [border:1px_solid_var(--chat-line-2)] text-chat-on-accent trans-cbb data-[state=checked]:bg-chat-accent data-[state=checked]:border-chat-accent data-[invalid]:border-chat-danger data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem]'
-const INDICATOR = 'size-3 data-[state=checked]:anim-presence-in'
-const LABEL = 'block text-cap-box text-[0.8125rem] text-chat-text'
+  'grid place-items-center shrink-0 size-4 rounded-sm border border-chat-line-2 text-chat-on-accent trans-cbb data-checked:bg-chat-accent data-checked:border-chat-accent data-invalid:border-chat-danger data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+const INDICATOR = 'size-3 data-checked:anim-presence-in'
+const LABEL = 'block text-cap-box text-chat-md text-chat-text'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 

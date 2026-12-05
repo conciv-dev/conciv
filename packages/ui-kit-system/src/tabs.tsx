@@ -7,11 +7,10 @@ import {CapText} from './cap-text.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
 const TRIGGER =
-  'relative inline-flex items-center pad-optical-1.75 [&_svg]:icon-line text-[0.8125rem] leading-5 font-chat text-chat-text-3 cursor-pointer select-none trans-btn hover:text-chat-text-2 data-[selected]:text-chat-text focus-ring disabled:opacity-50 disabled:cursor-not-allowed'
-const ROOT = 'flex flex-col gap-3 data-[orientation=vertical]:flex-row'
+  'relative inline-flex items-center pad-optical-1.75 svg:icon-line text-chat-md leading-5 font-chat text-chat-text-3 cursor-pointer select-none trans-btn hover:text-chat-text-2 data-selected:text-chat-text focus-ring disabled:opacity-50 disabled:cursor-not-allowed'
+const ROOT = 'flex flex-col gap-3 data-vertical:flex-row'
 const CONTENT = 'focus-visible:outline-none'
-const INDICATOR =
-  'absolute bottom-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:240ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
+const INDICATOR = 'absolute bottom-0 h-0.5 bg-chat-accent w-$width left-$left indicator-slide'
 
 type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
   onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void
