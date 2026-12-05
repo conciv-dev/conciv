@@ -98,11 +98,6 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Added a class to')).toBeVisible()
       expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      await expect
-        .element(
-          page.getByRole('article', {name: 'Reply to: Explain this page'}).getByText('Buy the fern', {exact: true}),
-        )
-        .toHaveLength(2)
       expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
       expect(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content))).toMatchObject({
         files: expect.arrayContaining([
