@@ -1,6 +1,6 @@
 import {log} from 'evlog'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter} from '@tanstack/solid-router'
+import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
 import {useLayers} from '../app/context'
@@ -275,6 +275,7 @@ export function PluginTabContent() {
   const providers = createMemo(() => paneProviders(host))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const mobile = createMobileViews()
+  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
 
   return (
     <Show when={host.ready() && known() === 'known' ? attachment.shownRegion() : undefined}>
@@ -316,7 +317,7 @@ export function PluginTabContent() {
                           placement: () => 'pane',
                           present: () => true,
                           animate: () => false,
-                          shown: () => true,
+                          shown: widgetOpen,
                         }}
                       />
                     </div>

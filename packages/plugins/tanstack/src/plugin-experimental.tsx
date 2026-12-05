@@ -15,7 +15,10 @@ import {
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
 import {tanstackToolLabel, tanstackToolName, type TanstackToolName} from './tool-labels.js'
+import {createFlightTargets} from './devtools-flight-animation.js'
+import {addDevtoolsFlight} from './devtools-flight.js'
 import {addDevtoolsPanels} from './devtools-panel.js'
+import {addDevtoolsSettings} from './devtools-settings.js'
 import {errorRingLayer} from './error-ring.js'
 import {tanstackErrors} from './errors/errors.js'
 import {execute} from './operations.js'
@@ -562,10 +565,16 @@ const tanstack: Plugin.Definition = Plugin.define({
       }),
     )
 
-    addDevtoolsPanels(ctx, () => {
-      const live = tree()
-      return live.status === 'active' ? live.value : null
-    })
+    const targets = createFlightTargets()
+    const listed = addDevtoolsPanels(
+      ctx,
+      () => {
+        const live = tree()
+        return live.status === 'active' ? live.value : null
+      },
+      targets,
+    )
+    addDevtoolsSettings(ctx, ctx.icons.logo, addDevtoolsFlight(ctx, targets, ctx.icons.logo), listed)
 
     ctx.add(Slot, {at: 'session.status', render: () => <InspectorChip ui={ctx.ui} logo={ctx.icons.logo} />})
 
