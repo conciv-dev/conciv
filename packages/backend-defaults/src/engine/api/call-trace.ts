@@ -95,6 +95,10 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
       order.published = order.published.then(() => savedThenSent(chunks))
       return order.published
     },
+    show: (chunks: readonly ChatEvent[]): Promise<void> => {
+      order.published = order.published.then(() => send(chunks))
+      return order.published
+    },
     settle: async (): Promise<void> => {
       await order.published
       if (order.deferred) void save()

@@ -316,7 +316,9 @@ export async function openCodeSession(
   const publish = (chunk: ChatEvent): void => {
     void mirror.publish([caller.trace.mark(chunk)])
   }
-  const emit: ProgramEmit = (program) => publish(codeModeActivity.snapshot(codeModeRowId(program.job), program))
+  const emit: ProgramEmit = (program) => {
+    void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
+  }
   const runner = await deps.codeRunner(
     scope.id,
     publish,
