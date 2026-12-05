@@ -39,7 +39,7 @@ function statusSentence(status: RunViewStatus, summary: Summary): string {
   if (status === 'running') return `Running tests: ${counts(summary)}`
   if (status === 'done') return `Test run finished: ${counts(summary)}`
   if (status === 'unavailable') return 'The test runner is unavailable'
-  return ''
+  return 'No test run yet'
 }
 
 function TestLine(props: {ui: Ui; test: TestRow}): JSX.Element {
@@ -142,20 +142,22 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
             <props.ui.Loader size="small" />
           </span>
         </Show>
-        <p role="status" aria-live="polite" class="text-chat-sm text-chat-text-2 flex-1 min-w-0">
-          {statusSentence(props.run.status, selectSummary(props.run))}
-        </p>
+        <div role="status" aria-live="polite" class="text-chat-sm text-chat-text-2 flex-1 min-w-0">
+          <Show
+            when={props.run.status === 'idle'}
+            fallback={statusSentence(props.run.status, selectSummary(props.run))}
+          >
+            <props.ui.Empty
+              icon={<props.ui.Icon name="flask-conical" />}
+              title="No test run yet"
+              description="Ask the agent to run the tests; the results show here as they come in."
+            />
+          </Show>
+        </div>
         <span class="text-chat-xs text-chat-text-3 font-chat-mono shrink-0 tabular-nums">
           {props.run.status === 'done' ? duration(selectSummary(props.run).durationMs) : ''}
         </span>
       </div>
-      <Show when={props.run.status === 'idle'}>
-        <props.ui.Empty
-          icon={<props.ui.Icon name="flask-conical" />}
-          title="No test run yet"
-          description="Ask the agent to run the tests; the results show here as they come in."
-        />
-      </Show>
       <Show when={props.run.status === 'unavailable' ? props.run : undefined}>
         {(view) => (
           <div class="p-3 border border-chat-danger-line rounded-chat-surface-md bg-chat-danger-10 flex flex-col gap-2">
