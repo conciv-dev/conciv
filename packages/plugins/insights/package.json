@@ -50,7 +50,9 @@
   },
   "dependencies": {
     "@conciv/protocol": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@solid-primitives/keyed": "catalog:",
+    "@solid-primitives/resize-observer": "catalog:",
     "@tanstack/charts": "catalog:",
     "@tanstack/db": "catalog:",
     "@tanstack/query-db-collection": "catalog:",

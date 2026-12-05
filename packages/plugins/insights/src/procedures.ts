@@ -2,7 +2,16 @@ import {Clock, Effect} from 'effect'
 import {groupBy, mapValues, sumBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {LogGroup, LogsQueryOutput} from '@conciv/protocol'
-import type {Chart, Overview, Range, Run, SeriesRow, SessionRow, TotalRow} from './rpc.js'
+import {
+  hasActivity,
+  type Chart,
+  type Overview,
+  type Range,
+  type Run,
+  type SeriesRow,
+  type SessionRow,
+  type TotalRow,
+} from './rpc.js'
 import {bucketStart, readScope, type Scope} from './scope.js'
 
 const ERRORS = 'level in ["error", "fatal"]'
@@ -14,6 +23,8 @@ const TOP_SERVICES = 8
 const RUN_GROUPS = ['completed', 'failed', 'other']
 
 type SessionInfo = Effect.Success<ReturnType<Context['session']['get']>>
+
+export type SessionId = Parameters<Context['session']['get']>[0]['sessionId']
 
 type Entry = {readonly time: number; readonly group: string; readonly value: number}
 
@@ -209,7 +220,7 @@ export function readServiceTotals(ctx: Context, scope: Scope): Effect.Effect<Tot
 }
 
 export function readSessionRow(ctx: Context, session: SessionInfo): Effect.Effect<SessionRow> {
-  return ctx.session.runs.list({sessionId: session.id, limit: 1}).pipe(
+  return ctx.session.runs.list({sessionId: session.id, limit: RUN_PAGE}).pipe(
     Effect.orDie,
     Effect.map((page) => {
       const last = page.runs[0]
@@ -221,25 +232,37 @@ export function readSessionRow(ctx: Context, session: SessionInfo): Effect.Effec
         created: session.time.created,
         updated: session.time.updated,
         harnessKind: session.model?.providerId ?? null,
+        model: last?.model ?? null,
         lastRunAt: last?.startedAt ?? null,
         running: last?.status === 'running',
+        runs: page.runs.length,
+        failedRuns: page.runs.filter((run) => run.status === 'failed').length,
       }
     }),
   )
 }
 
-export function hasActivity(row: SessionRow): boolean {
-  return row.title !== null || row.lastRunAt !== null
-}
-
-export function readSessions(ctx: Context, input: {readonly limit: number; readonly cursor?: string}) {
-  return ctx.session.list(input).pipe(
+export function readSessions(
+  ctx: Context,
+  input: {readonly limit: number; readonly cursor?: string; readonly current?: string},
+) {
+  return ctx.session.list({limit: input.limit, cursor: input.cursor}).pipe(
     Effect.orDie,
     Effect.flatMap((page) =>
       Effect.map(
         Effect.forEach(page.data, (session) => readSessionRow(ctx, session), {concurrency: 4}),
-        (sessions) => ({sessions: sessions.filter(hasActivity), next: page.cursor.next ?? null}),
+        (sessions) => ({
+          sessions: sessions.filter((row) => hasActivity(row, input.current)),
+          next: page.cursor.next ?? null,
+        }),
       ),
     ),
+  )
+}
+
+export function readSession(ctx: Context, sessionId: SessionId): Effect.Effect<SessionRow | null> {
+  return ctx.session.get({sessionId}).pipe(
+    Effect.flatMap((session) => readSessionRow(ctx, session)),
+    Effect.catch(() => Effect.succeed(null)),
   )
 }

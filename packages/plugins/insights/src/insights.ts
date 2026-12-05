@@ -1,22 +1,22 @@
 import {Effect, Queue, Stream} from 'effect'
 import {Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
+import {isSessionId} from '@conciv/types/chat-types'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {
   currentScope,
-  hasActivity,
   readOverview,
   readRows,
   readRuns,
   readSeries,
+  readSession,
   readSessionRow,
   readSessions,
+  type SessionId,
 } from './procedures.js'
 import {Insights} from './rpc.js'
 import {makeViews} from './views.js'
 
 type Change = Rpc.EventInput<typeof Insights>
-
-type SessionId = Parameters<Context['session']['get']>[0]['sessionId']
 
 function reportUndelivered(error: unknown) {
   return Effect.logError('[insights] an insights event was not delivered', error)
@@ -26,9 +26,7 @@ function readSessionChange(ctx: Context, sessionId: SessionId): Effect.Effect<re
   return ctx.session.get({sessionId}).pipe(
     Effect.orDie,
     Effect.flatMap((session) => readSessionRow(ctx, session)),
-    Effect.map((row): readonly Change[] => [
-      ['rowChanged', hasActivity(row) ? {table: 'sessions', upsert: row} : {table: 'sessions', delete: row.id}],
-    ]),
+    Effect.map((row): readonly Change[] => [['rowChanged', {table: 'sessions', upsert: row}]]),
   )
 }
 
@@ -62,6 +60,7 @@ export default Plugin.define({
             ),
           runs: (input) => Effect.flatMap(currentScope(input.scope.range), (scope) => readRuns(ctx, scope, input)),
           sessions: (input) => readSessions(ctx, input),
+          session: (input) => (isSessionId(input.id) ? readSession(ctx, input.id) : Effect.succeed(null)),
           watch: (input) => views.watch(input.view),
           unwatch: (input) => Effect.map(views.unwatch(input.key), (watched) => ({watched})),
         })

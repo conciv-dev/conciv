@@ -51,8 +51,15 @@ export type SessionRow = {
   created: number
   updated: number
   harnessKind: string | null
+  model: string | null
   lastRunAt: number | null
   running: boolean
+  runs: number
+  failedRuns: number
+}
+
+export function hasActivity(row: SessionRow, current: string | undefined): boolean {
+  return row.lastRunAt !== null || row.cost > 0 || row.id === current
 }
 
 type RowChanged =
@@ -98,9 +105,10 @@ export const Insights = Rpc.define({
       output: z.custom<RunsListOutput>(),
     },
     sessions: {
-      input: z.object({limit: Limit, cursor: z.string().max(512).optional()}),
+      input: z.object({limit: Limit, cursor: z.string().max(512).optional(), current: z.string().max(256).optional()}),
       output: z.custom<{sessions: SessionRow[]; next: string | null}>(),
     },
+    session: {input: z.object({id: z.string().max(256)}), output: z.custom<SessionRow | null>()},
     watch: {input: z.object({view: View}), output: z.custom<{key: string; rows: ResultRow[]}>()},
     unwatch: {input: z.object({key: z.string().max(4096)}), output: z.custom<{watched: boolean}>()},
   },
