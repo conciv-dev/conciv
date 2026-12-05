@@ -21,6 +21,7 @@ export type ToolCardEntry = ToolCardView & {
   names: string[]
   display?: 'standalone'
   bareBody?: boolean
+  showsFailure?: boolean
   icon?: string
 }
 

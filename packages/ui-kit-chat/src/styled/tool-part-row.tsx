@@ -53,9 +53,11 @@ export function ToolPartRow(props: {
 }): JSX.Element {
   const status = () => STATUS[toolStatus(props.part, props.result)]
   const registered = createMemo(() => props.render?.(props.part.name)?.render !== undefined)
-  const entry = createMemo(() =>
-    status() === 'error' || registered() ? undefined : findToolEntry(props.entries, props.part),
-  )
+  const entry = createMemo(() => {
+    if (registered()) return undefined
+    const found = findToolEntry(props.entries, props.part)
+    return status() === 'error' && found?.showsFailure !== true ? undefined : found
+  })
   const startsOpen = () => status() !== 'error' && status() !== 'cancelled' && registered()
   const settled = () => status() !== 'running' && status() !== 'pending'
   const output = () => (settled() && status() !== 'cancelled' ? toolOutput(props.part, props.result) : undefined)

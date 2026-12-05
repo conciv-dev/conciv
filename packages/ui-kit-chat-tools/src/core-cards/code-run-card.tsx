@@ -1,4 +1,5 @@
 import {Match, Show, Switch, type JSX} from 'solid-js'
+import {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {EmbeddedBody, ToolCardEntry} from '@conciv/ui-kit-chat/tools'
@@ -22,6 +23,7 @@ import {
   type ToolStatus,
 } from '@conciv/ui-kit-chat/tools'
 import {
+  ExecuteErrorSchema,
   ExecuteInputSchema,
   ExecuteResultSchema,
   EXECUTE_TOOL_NAME,
@@ -29,9 +31,14 @@ import {
   type ExecuteResult,
 } from '@conciv/protocol/execute-schemas'
 
+const FailedReplySchema = z.object({error: ExecuteErrorSchema, logs: z.array(z.string()).optional()})
+
 function parseOutput(result: ToolCardProps['result']): ExecuteResult | null {
-  const parsed = ExecuteResultSchema.safeParse(parseResultPayload(result))
-  return parsed.success ? parsed.data : null
+  const payload = parseResultPayload(result)
+  const parsed = ExecuteResultSchema.safeParse(payload)
+  if (parsed.success) return parsed.data
+  const failed = FailedReplySchema.safeParse(payload)
+  return failed.success ? {success: false, ...failed.data} : null
 }
 
 function firstLine(code: string): string {
@@ -111,7 +118,7 @@ function isSettledStatus(status: ToolStatus): boolean {
 
 function codeStatusText(settled: boolean, failed: boolean): string | undefined {
   if (!settled) return undefined
-  return failed ? 'error' : 'ok'
+  return failed ? 'failed' : 'ok'
 }
 
 function runLogText(output: ExecuteResult | null): string {
@@ -237,5 +244,6 @@ export const codeRunTool: ToolCardEntry = {
   render: CodeRunCard,
   hasEmbeddedBody: codeRunHasEmbeddedBody,
   bareBody: true,
+  showsFailure: true,
   icon: 'code',
 }
