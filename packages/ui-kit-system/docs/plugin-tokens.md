@@ -80,6 +80,7 @@ These resolve under every skin. Colour tokens follow the active colour scheme on
 | `--chat-agent` | fixed agent hue (teal), darkened toward the ink anchor on light |
 | `--chat-danger-line` | error border |
 | `--chat-duration-fast` | quick feedback duration for hover and press, three fifths of the normal duration |
+| `--chat-pending-delay` | how long a loader waits before it shows, so work that settles sooner shows none |
 | `--chat-shadow` | elevation |
 | `--chat-shadow-hover` | elevation hover |
 

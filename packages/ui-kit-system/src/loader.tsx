@@ -3,7 +3,7 @@ import {Progress as Ark} from '@ark-ui/solid/progress'
 
 export type LoaderSize = 'sm' | 'md' | 'lg'
 
-const ROOT = 'loader-size flex flex-col items-center justify-center gap-8'
+const ROOT = 'loader-size anim-pending flex flex-col items-center justify-center gap-8'
 const ROOT_PADDING = 'p-8'
 const ORB = 'loader-orb'
 const TEXT = 'loader-text'
