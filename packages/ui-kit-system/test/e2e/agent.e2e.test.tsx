@@ -40,6 +40,7 @@ import {
   region,
   regions,
   volume,
+  EmptyLogs,
   type ChangeDetails,
   type SelectApi,
   type SliderCommit,
@@ -848,7 +849,7 @@ describe('a field with an error', () => {
 })
 
 describe('buttons report how they were pressed', () => {
-  test('the agent presses a tooltip submit button and its form submits, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step', async () => {
+  test('the agent presses a tooltip submit button and its form submits, and the actions of an empty state by their names, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step', async () => {
     const copies: string[] = []
     const marked = mountWithAgent(() => (
       <form
@@ -888,10 +889,11 @@ describe('buttons report how they were pressed', () => {
       'keyboard',
     ])
     pressing.unmount()
-    const agentPressing = mountWithAgent(() => <Probe onPress={(source) => pressSources.push(source)} />)
-    const agentPressed = await agentPressing.agent.act({steps: [{ref: 'Probe', action: 'press'}]})
-    expect(agentPressed.ok).toBe(true)
-    expect(pressSources.at(-1)).toBe('agent')
+    const agentPressing = mountWithAgent(() => <EmptyLogs onPress={(heard) => pressSources.push(heard)} />)
+    const cleared = await agentPressing.agent.act({steps: [{ref: 'Clear filters', action: 'press'}]})
+    const agentPressed = await agentPressing.agent.act({steps: [{ref: 'Show last 7 days', action: 'press'}]})
+    expect([cleared.ok, agentPressed.ok]).toEqual([true, true])
+    expect(pressSources).toEqual(['mouse', 'keyboard', 'programmatic', 'Clear filters', 'agent'])
     agentPressing.unmount()
     const failing = mountWithAgent(() => (
       <Probe

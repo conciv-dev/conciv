@@ -9,7 +9,7 @@ import {
   useMachine,
   type ObservedChange,
 } from '../../src/agent.js'
-import {createListCollection, EnvironmentProvider, Select, Slider} from '../../src/ui-kit-system.js'
+import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider} from '../../src/ui-kit-system.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 
@@ -152,11 +152,27 @@ export function volume(props: {
   )
 }
 
-export function Probe(props: {onPress: (source: string) => void}) {
+export function Probe(props: {name?: string; onPress: (source: string) => void}) {
   const service = useMachine({
     machine: button,
     props: {type: 'button', action: (_event, details) => props.onPress(details.source)},
   })
   const api = createMemo(() => button.connect(service, service.normalize))
-  return <button {...api().getRootProps()}>Probe</button>
+  return <button {...api().getRootProps()}>{props.name ?? 'Probe'}</button>
+}
+
+export function EmptyLogs(props: {onPress: (heard: string) => void}) {
+  return (
+    <Empty.Root>
+      <Empty.Header>
+        <Empty.Title>No logs match these filters</Empty.Title>
+      </Empty.Header>
+      <Empty.Content>
+        <Button size="sm" onClick={() => props.onPress('Clear filters')}>
+          Clear filters
+        </Button>
+        <Probe name="Show last 7 days" onPress={props.onPress} />
+      </Empty.Content>
+    </Empty.Root>
+  )
 }
