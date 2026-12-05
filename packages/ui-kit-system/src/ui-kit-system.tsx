@@ -63,8 +63,6 @@ export {Toast, ToastGroup, createToaster, type ToasterInstance} from './toast.js
 export {Avatar} from './avatar.js'
 export {Callout, type CalloutTone} from './callout.js'
 export {Empty} from './empty.js'
-export {DataList} from './data-list.js'
-export {Stat} from './stat.js'
 export {RelativeTime} from './relative-time.js'
 export {ByteSize} from './byte-size.js'
 export {Tabs, TabsPrimitive} from './tabs.js'
