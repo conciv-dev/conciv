@@ -5,6 +5,7 @@ import {
   BLOCK,
   FOLD_ROW,
   FoldIndicator,
+  FoldSlot,
   PLAIN_ROW,
   TRACE_HOVER_INDENT,
   TRACE_LINE,
@@ -153,6 +154,7 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
         fallback={
           <div class={PLAIN_ROW} data-rail-line="">
             {line()}
+            <FoldSlot />
           </div>
         }
       >
