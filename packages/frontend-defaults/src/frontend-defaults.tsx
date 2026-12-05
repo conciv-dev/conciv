@@ -195,6 +195,11 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
     const search = router.latestLocation.search
     navigation.stored?.reset()
+    await router
+      .navigate({to: '/', search: {open: undefined}, replace: true, state: SYSTEM_MOVE})
+      .catch((error: unknown) => {
+        log.error({action: 'rebind', message: 'the widget did not leave this engine’s session before a rebind', error})
+      })
     platform.connect(nextApiBase, undefined)
     router.options.context.queryClient.resetQueries().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the queries did not reset after a rebind', error})
