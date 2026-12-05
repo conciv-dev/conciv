@@ -3,4 +3,4 @@
 '@conciv/app': patch
 ---
 
-The composer's bands (the status and pills band, the queue, the input rail) run the full width of the pane again on a wide panel; their content keeps to the centred chat column, so it lines up with the messages above.
+The composer runs the full width of the pane again on a wide panel, its bands and their content, as before the chat column; the status bar's view tabs sit at its right end at their old size again; the connected agent's icon keeps its gap from its name.

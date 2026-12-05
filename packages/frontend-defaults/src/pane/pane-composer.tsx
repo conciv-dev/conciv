@@ -141,7 +141,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
       draftKey={props.draftKey}
       class="flex flex-col relative shrink-0 bg-chat-rail-bg border-bs border-chat-line"
     >
-      <div class="chat-column mx-auto flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
+      <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
         {props.notes}
         <ComposerPrimitive.Attachments
           component={() => (
@@ -152,7 +152,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="chat-column mx-auto flex items-center gap-2.5 min-h-9 pe-2 ps-3.5">
+      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-3.5">
         <Show
           when={props.prompt}
           fallback={

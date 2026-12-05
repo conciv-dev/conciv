@@ -6,8 +6,7 @@ type QueueStripProps = {queue: readonly QueuedMessage[]}
 
 const VISIBLE_LIMIT = 3
 
-const STRIP = 'bg-chat-queue-bg border-bs border-chat-line-soft'
-const STRIP_COLUMN = 'chat-column mx-auto flex flex-col gap-0.75 py-2 pe-chat-inset ps-chat-inset'
+const STRIP = 'flex flex-col gap-0.75 py-2 pe-chat-inset ps-chat-inset bg-chat-queue-bg border-bs border-chat-line-soft'
 const HEADER = 'flex items-center gap-2.25'
 const CAP = 'block text-cap-box'
 const HEADER_LABEL = `${CAP} font-chat-mono text-chat-micro leading-inherit uppercase tracking-chat-caps text-chat-microlabel`
@@ -35,44 +34,42 @@ export function QueueStrip(props: QueueStripProps): JSX.Element {
   return (
     <Show when={props.queue.length > 0}>
       <div class={STRIP}>
-        <div class={STRIP_COLUMN}>
-          <div class={HEADER}>
-            <span class={HEADER_LABEL}>Queue</span>
-            <span class={HEADER_META}>{props.queue.length} waiting · runs in order</span>
-          </div>
-          <ul class="flex flex-col p-0 list-none">
-            <For each={visible()}>
-              {(item, index) => (
-                <QueueItemProvider value={item}>
-                  <li class={ROW}>
-                    <span class={BRANCH} aria-hidden="true">
-                      {branchGlyph(index() === lastVisibleIndex() && overflow() === 0)}
-                    </span>
-                    <span class={MARK} aria-hidden="true">
-                      ◦
-                    </span>
-                    <QueueItem.Text class={TEXT} />
-                    <QueueItem.Steer class={STEER}>
-                      <span class={CAP}>Steer</span>
-                    </QueueItem.Steer>
-                    <QueueItem.Remove class={REMOVE}>
-                      <span class={CAP}>Remove</span>
-                    </QueueItem.Remove>
-                    <span class={STATE}>queued</span>
-                  </li>
-                </QueueItemProvider>
-              )}
-            </For>
-            <Show when={overflow() > 0}>
-              <li class={MORE_ROW}>
-                <span class={BRANCH} aria-hidden="true">
-                  └─
-                </span>
-                <span class={CAP}>+{overflow()} more</span>
-              </li>
-            </Show>
-          </ul>
+        <div class={HEADER}>
+          <span class={HEADER_LABEL}>Queue</span>
+          <span class={HEADER_META}>{props.queue.length} waiting · runs in order</span>
         </div>
+        <ul class="flex flex-col p-0 list-none">
+          <For each={visible()}>
+            {(item, index) => (
+              <QueueItemProvider value={item}>
+                <li class={ROW}>
+                  <span class={BRANCH} aria-hidden="true">
+                    {branchGlyph(index() === lastVisibleIndex() && overflow() === 0)}
+                  </span>
+                  <span class={MARK} aria-hidden="true">
+                    ◦
+                  </span>
+                  <QueueItem.Text class={TEXT} />
+                  <QueueItem.Steer class={STEER}>
+                    <span class={CAP}>Steer</span>
+                  </QueueItem.Steer>
+                  <QueueItem.Remove class={REMOVE}>
+                    <span class={CAP}>Remove</span>
+                  </QueueItem.Remove>
+                  <span class={STATE}>queued</span>
+                </li>
+              </QueueItemProvider>
+            )}
+          </For>
+          <Show when={overflow() > 0}>
+            <li class={MORE_ROW}>
+              <span class={BRANCH} aria-hidden="true">
+                └─
+              </span>
+              <span class={CAP}>+{overflow()} more</span>
+            </li>
+          </Show>
+        </ul>
       </div>
     </Show>
   )

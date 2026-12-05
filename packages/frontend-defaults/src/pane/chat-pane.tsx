@@ -255,9 +255,7 @@ function DraftUnsavedNotice(props: {
   })
   return (
     <Show when={unsavedDraft() !== null && reachability.locked() === null}>
-      <div class="chat-column mx-auto">
-        <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.retry()}} />
-      </div>
+      <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.retry()}} />
     </Show>
   )
 }
@@ -353,9 +351,7 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'min-h-0 shrink max-h-40 overflow-y-auto bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
-const ABOVE_COMPOSER_ROW =
-  'chat-column mx-auto flex flex-row flex-wrap items-center pe-chat-inset ps-chat-inset gap-x-2'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
 const STATUS_TEXTS =
   'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:text-chat-separator'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
@@ -722,16 +718,14 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
               </Thread.Viewport>
               <Thread.Composer>
                 <div class={ABOVE_COMPOSER}>
-                  <div class={ABOVE_COMPOSER_ROW}>
-                    <div class={STATUS_TEXTS}>
-                      <SessionStatusSlot pane={pluginSession} />
-                    </div>
-                    <div class={PILL_GROUP}>
-                      <Suspense>
-                        <ConnectedAgents acting={actingAgent()} onDisconnected={() => inputHandle()?.focus()} />
-                      </Suspense>
-                      <SessionComposerPills pane={pluginSession} />
-                    </div>
+                  <div class={STATUS_TEXTS}>
+                    <SessionStatusSlot pane={pluginSession} />
+                  </div>
+                  <div class={PILL_GROUP}>
+                    <Suspense>
+                      <ConnectedAgents acting={actingAgent()} onDisconnected={() => inputHandle()?.focus()} />
+                    </Suspense>
+                    <SessionComposerPills pane={pluginSession} />
                   </div>
                 </div>
                 <QueueStrip queue={chat.queue()} />
