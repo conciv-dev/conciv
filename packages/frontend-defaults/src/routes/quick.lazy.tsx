@@ -20,10 +20,9 @@ import {SessionSelector} from '../composer/session-selector.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
-import {quickPaneIds, quickSearchFor} from '../lib/quick-search.js'
+import {quickExitOptions, quickPaneIds, quickSearchFor} from '../lib/quick-search.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
-import {leaveScreen} from '../lib/leave-screen.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
 const CLOSE =
@@ -96,7 +95,7 @@ function QuickTerminalHeader(props: {
   splitShortcut: string | undefined
   focusedPane: string | undefined
   onSplit: () => void
-  onClose: () => void
+  exit: ReturnType<typeof quickExitOptions>
 }): JSX.Element {
   return (
     <header class="px-4.5 py-3 border-b border-b-chat-line-soft flex shrink-0 gap-3 items-center">
@@ -114,9 +113,18 @@ function QuickTerminalHeader(props: {
       <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
-      <TooltipIconButton tooltip="Close quick terminal" class={CLOSE} onClick={props.onClose}>
-        <ChevronUp class="size-[1em] block" aria-hidden="true" />
-      </TooltipIconButton>
+      <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
+        {(buttonProps) => (
+          <Link
+            {...props.exit}
+            class={buttonProps().class}
+            aria-label={buttonProps()['aria-label']}
+            aria-describedby={buttonProps()['aria-describedby']}
+          >
+            <ChevronUp class="size-[1em] block" aria-hidden="true" />
+          </Link>
+        )}
+      </TooltipIconButtonSlot>
     </header>
   )
 }
@@ -143,8 +151,10 @@ function QuickLayer(): JSX.Element {
 
   const reachability = useEngineReachability()
 
+  const exit = () => quickExitOptions(search().from)
+  const leave = () => void router.navigate(exit())
   const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus), replace: true})
+    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
   const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
 
   const openPane = (sessionId: string): void => {
@@ -205,7 +215,7 @@ function QuickLayer(): JSX.Element {
     if (closed) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
-      leaveScreen(router, closed)
+      leave()
       return
     }
     setSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
@@ -228,7 +238,7 @@ function QuickLayer(): JSX.Element {
     collapseAt: 120,
     storageKey: 'conciv-qt-height',
     grow: () => 'down',
-    onCollapse: () => leaveScreen(router, paneIds()[focusedIndex()]),
+    onCollapse: leave,
   })
 
   createHotkeys(() =>
@@ -266,7 +276,7 @@ function QuickLayer(): JSX.Element {
         splitShortcut={splitBinding()}
         focusedPane={paneIds()[focusedIndex()]}
         onSplit={() => addFreshPane()}
-        onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
+        exit={exit()}
       />
       <NoticeSurface />
       <div

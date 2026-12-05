@@ -682,7 +682,7 @@ export function createPluginAttachment(apis: HostApis) {
       if (index === -1) return
 
       if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index), replace: true})
+      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
     },
     close: () => undefined,
   }

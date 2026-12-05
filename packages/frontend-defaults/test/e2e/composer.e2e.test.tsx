@@ -603,7 +603,10 @@ describe('a deleted session with a draft', () => {
   test('closing the quick pane of a session deletes it, and New session on its panel carries the typed draft over, announced once the new session shows', async () => {
     const user = userEvent.setup()
     const engine = composerEngine({sessions: [{id: 'ses_doomed', title: 'Doomed work'}]})
-    await mountShell({engine, initialEntries: ['/panel/ses_doomed?open=true', '/quick?panes=ses_doomed&focus=0']})
+    await mountShell({
+      engine,
+      initialEntries: ['/quick?panes=ses_doomed&focus=0&from=%2Fpanel%2Fses_doomed%3Fopen%3Dtrue'],
+    })
 
     const pane = await screen.findByRole('region', {name: 'Session: Doomed work'})
     await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')

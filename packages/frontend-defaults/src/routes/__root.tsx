@@ -47,7 +47,7 @@ import {createDraggablePosition, type PanelFrame} from '../lib/draggable-positio
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {quickPaneIds} from '../lib/quick-search.js'
+import {quickExitOptions, quickPaneIds} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
@@ -269,6 +269,9 @@ function RootChrome(props: {
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
+  const href = useLocation({select: (location) => location.href})
+  const quickFrom = getRouteApi('/quick').useSearch({shouldThrow: false, select: (search) => search.from})
+  const leaveQuick = () => void router.navigate(quickExitOptions(quickFrom()))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherVisible = () =>
@@ -422,16 +425,17 @@ function RootChrome(props: {
     }
     if (closedMatch()) return
     event.preventDefault()
+    if (quickMatch()) return leaveQuick()
     leaveScreen(router, props.activeSession())
   }
 
   const switchQuick = () => {
     const revealed = revealDock()
     if (quickMatch()) {
-      if (!revealed) leaveScreen(router, props.activeSession())
+      if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: '', focus: 0}})
+    void router.navigate({to: '/quick', search: {panes: '', focus: 0, from: href()}})
   }
   createHotkeys(() => [
     ...preferences

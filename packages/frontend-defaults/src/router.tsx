@@ -10,7 +10,8 @@ import {MIN_DELAY} from '@conciv/types/min-delay'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
-import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
+import {quickPaneIds} from './lib/quick-search.js'
+import {quickSearchSchema} from './lib/quick-search-schemas.js'
 import {makeAppData, type AppData} from './data/app-data.js'
 import type {ConcivSettings} from './data/settings.js'
 import {PendingPane} from './shell/pending.js'
@@ -242,7 +243,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
   const shownSessions = (): string[] =>
     uniq(
       router.matchRoutes(router.latestLocation).flatMap((match) => {
-        const shown = match.routeId === '/quick' ? quickPaneIds(QuickSearchSchema.parse(match.search)) : []
+        const shown = match.routeId === '/quick' ? quickPaneIds(quickSearchSchema.parse(match.search)) : []
         const opened = PaneParamsSchema.safeParse(match.params).data?.sessionId
         return opened === undefined ? shown : [opened, ...shown]
       }),

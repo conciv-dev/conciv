@@ -4,6 +4,7 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
+import {createMemoryHistory} from '@tanstack/solid-router'
 import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
 import {addSession, browserTabsOnceCounted, renameFromElsewhere, titleSentSession} from '../utils/engine-client.js'
@@ -459,7 +460,8 @@ describe('quick terminal', () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Latest work')
-    await mountShell({engine, initialEntries: ['/']})
+    const history = createMemoryHistory({initialEntries: ['/']})
+    await mountShell({engine, history})
 
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(document.body).toHaveFocus()
@@ -493,7 +495,12 @@ describe('quick terminal', () => {
     expect(await within(reopened).findByRole('button', {name: 'Session: New session'})).toBeVisible()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(2)
 
-    await user.click(within(reopened).getByRole('button', {name: 'Close quick terminal'}))
+    history.back()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
+    expect(screen.getByRole('region', {name: 'Session: Latest work'})).toBeVisible()
+    expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
+
+    await user.click(within(reopened).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
