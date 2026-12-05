@@ -36,7 +36,7 @@ export type AnchoredListboxHandle = {
 
 const CONTENT = 'flex flex-col max-h-64 max-w-80 overflow-y-auto overscroll-contain outline-none'
 const LISTBOX = 'flex flex-col min-h-0'
-const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-[active]:bg-chat-fill-strong data-[active]:text-chat-text`
+const ITEM = `${LIST_PANEL_ITEM} flex-col items-stretch justify-center gap-0.5 min-h-11 data-active:bg-chat-fill-strong data-active:text-chat-text`
 const HIDDEN_INPUT = 'sr-only'
 
 function Root(props: {

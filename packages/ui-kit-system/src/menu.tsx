@@ -7,10 +7,10 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `hidden data-[state=open]:flex flex-col min-h-0 data-[state=open]:anim-combo ${LIST_PANEL}`
-const ITEM = `${LIST_PANEL_ITEM} data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed`
+const CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-combo ${LIST_PANEL}`
+const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL
-const SEPARATOR = 'h-px my-1 border-0 bg-chat-line'
+const SEPARATOR = 'box-content h-px py-1 margin-reset border-0 bg-clip-content bg-chat-line'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 

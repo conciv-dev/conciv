@@ -4,13 +4,13 @@ import * as slider from '@zag-js/slider'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
-const ROOT = 'flex flex-col gap-1.5 w-full data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
-const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-[disabled]:cursor-not-allowed'
+const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'
 const TRACK = 'relative flex-1 h-1 rounded-chat-pill bg-chat-fill-strong overflow-hidden'
 const RANGE = 'absolute h-full bg-chat-accent'
 const THUMB =
-  'size-3.5 rounded-chat-pill bg-chat-text [border:1px_solid_var(--chat-line)] trans-btn data-[dragging]:bg-chat-accent data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem]'
-const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
+  'size-3.5 rounded-chat-pill bg-chat-text border border-chat-line trans-btn data-dragging:bg-chat-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+const LABEL = 'text-chat-md font-chat text-chat-text-2'
 
 const NativeThumb = nativeFocusPart(Ark.Thumb, 'div')
 
