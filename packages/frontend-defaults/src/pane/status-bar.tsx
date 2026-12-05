@@ -140,9 +140,6 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
               </Tabs.List>
             </ScrollArea.Content>
           </ScrollArea.Viewport>
-          <ScrollArea.Scrollbar orientation="horizontal">
-            <ScrollArea.Thumb />
-          </ScrollArea.Scrollbar>
         </ScrollArea.Root>
       </Tabs.Root>
     </div>
