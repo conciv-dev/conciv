@@ -15,7 +15,7 @@ function Ring(props: {percent: number}): JSX.Element {
   const circ = 2 * Math.PI * ICON_R
   return (
     <svg
-      class="block"
+      class="block icon-line"
       width="16"
       height="16"
       viewBox={`0 0 ${ICON_VB} ${ICON_VB}`}
@@ -63,9 +63,13 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
   return (
     <Show
       when={props.percent !== undefined}
-      fallback={<span class="text-xs [font-variant-numeric:tabular-nums]">{compact.format(props.fallbackTokens)}</span>}
+      fallback={
+        <span class="block text-cap-box [font-variant-numeric:tabular-nums]">
+          {compact.format(props.fallbackTokens)}
+        </span>
+      }
     >
-      <span class="text-xs [font-variant-numeric:tabular-nums]">{pct.format(props.percent ?? 0)}</span>
+      <span class="block text-cap-box [font-variant-numeric:tabular-nums]">{pct.format(props.percent ?? 0)}</span>
       <Ring percent={props.percent ?? 0} />
     </Show>
   )
@@ -144,7 +148,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
       <HoverCard
         class="w-60"
         label="Model context usage"
-        triggerClass="text-chat-text-2 px-1.5 py-0.5 rounded-chat-surface-sm inline-flex gap-1.5 cursor-pointer items-center hover:text-chat-text-hi hover:bg-chat-fill-soft"
+        triggerClass="text-xs text-chat-text-2 pad-optical-1 rounded-chat-surface-sm inline-flex cursor-pointer items-center hover:text-chat-text-hi hover:bg-chat-fill-soft"
         trigger={
           <TrackerBadge percent={derived().percent} fallbackTokens={props.usage ? billingTokens(props.usage) : 0} />
         }
