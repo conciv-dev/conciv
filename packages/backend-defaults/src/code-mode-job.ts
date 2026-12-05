@@ -124,6 +124,7 @@ function readWaited(info: Job.Info): WaitedJob {
 type LiveProgram = {
   readonly sessionID: SessionId
   readonly program: SubscriptionRef.SubscriptionRef<CodeModeProgram>
+  readonly saver: Fiber.Fiber<void>
 }
 
 type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Promise<void>
@@ -134,8 +135,12 @@ export type CodeModePrograms = {
 }
 
 const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
-  SubscriptionRef.get(live.program).pipe(
-    Effect.map((row) => transitionCalls(row, {type: 'ended', status: 'cancelled', at})),
+  Fiber.interrupt(live.saver).pipe(
+    Effect.andThen(
+      SubscriptionRef.updateAndGet(live.program, (row) =>
+        transitionCalls(row, {type: 'ended', status: 'cancelled', at}),
+      ),
+    ),
     Effect.flatMap((row) => Effect.promise(() => store(live.sessionID, row))),
     Effect.catchCause((cause) =>
       Effect.logWarning('A Code Mode program could not store its row at engine stop', cause),
@@ -266,14 +271,13 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const sessionID = input.sessionID
     const result = yield* Deferred.make<Value>()
     const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.origin))
-    yield* Ref.update(programs.live, (live) => ({...live, [id]: {sessionID, program}}))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
       Effect.promise(() => programs.save(sessionID, row)).pipe(
         Effect.uninterruptible,
         Effect.catchCause((cause) => Effect.logWarning(`Code Mode script ${id} could not save its row`, cause)),
       )
-    yield* SubscriptionRef.changes(program).pipe(
+    const saver = yield* SubscriptionRef.changes(program).pipe(
       Stream.buffer({capacity: 1, strategy: 'sliding'}),
       Stream.interruptWhen(Deferred.await(ended)),
       Stream.runForEach(saveRow),
@@ -282,6 +286,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
       Effect.ensuring(Ref.update(programs.live, (live) => omit(live, [id]))),
       Effect.forkDetach,
     )
+    yield* Ref.update(programs.live, (live) => ({...live, [id]: {sessionID, program, saver}}))
     const events = yield* Queue.unbounded<ProgramEvent, Cause.Done>()
     const settled = Deferred.await(result).pipe(
       Effect.catchCause((cause) =>

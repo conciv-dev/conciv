@@ -20,7 +20,7 @@ import type * as Plugin from './plugin.js'
 import type {RpcDomain, RpcHandlers} from './rpc.js'
 import type {Info} from './tool.js'
 import type {BundlerHooks} from './bundler.js'
-import {Effect, FiberHandle, Option, Schema, Stream} from 'effect'
+import {Cause, Effect, Exit, FiberHandle, Option, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
 import {pluginHostErrors} from '@conciv/errors'
 import type {Scope} from 'effect'
@@ -284,12 +284,12 @@ export function fromPromise(plugin: Plugin.Plugin) {
             dispose: () => Effect.runPromiseWith(runtime)(registration.dispose),
           }))
 
-        const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromiseWith(runtime)(effect)
+        const run = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromiseExitWith(runtime)(effect).then(settledExit)
 
         const promiseExecutor =
           (execute: Tool.Info['execute']): Info['execute'] =>
           (input, context) =>
-            Effect.runPromiseWith(runtime)(
+            Effect.runPromiseExitWith(runtime)(
               Schema.decodeUnknownEffect(ToolContextIds)(context).pipe(
                 Effect.flatMap((ids) =>
                   execute(input, {
@@ -300,7 +300,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                 ),
               ),
               {signal: context.signal},
-            )
+            ).then(settledExit)
 
         const adaptMethod = <PromiseMethod>(
           schemas: MethodSchemas,
@@ -543,6 +543,15 @@ const promiseSchemas = (tool: Tool.Info) => ({
   output: tool.output === undefined ? undefined : standardSchema(tool.output),
 })
 
+function settledExit<A, E>(exit: Exit.Exit<A, E>): A {
+  if (Exit.isSuccess(exit)) return exit.value
+  if (Cause.hasInterruptsOnly(exit.cause)) throw new globalThis.Error('The call was stopped', {cause: exit.cause})
+  throw Cause.squash(exit.cause)
+}
+
+const isInterruption = (error: unknown) =>
+  error instanceof globalThis.Error && Cause.isCause(error.cause) && Cause.hasInterruptsOnly(error.cause)
+
 const toolError = (error: unknown) =>
   error instanceof globalThis.Error && Schema.is(Tool.Error)(error)
     ? error
@@ -581,6 +590,6 @@ const executePromiseTool = (tool: Info, input: unknown, context: Tool.Context) =
           }),
         )
       },
-      catch: toolError,
-    })
+      catch: (error) => error,
+    }).pipe(Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))))
   }).pipe(Effect.scoped)
