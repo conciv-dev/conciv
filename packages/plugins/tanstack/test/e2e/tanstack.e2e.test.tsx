@@ -158,7 +158,7 @@ describe("the app's own floating TanStack devtools", () => {
     await user.click(within(routerToast).getByRole('button', {name: "Show TanStack's button"}))
     await expect.element(ROUTER_BUTTON).toBeVisible()
 
-    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
     const routerSwitch = await screen.findByRole('switch', {name: "Show TanStack Router's button"})
     const querySwitch = await screen.findByRole('switch', {name: "Show TanStack Query's button"})
@@ -209,7 +209,7 @@ describe("the app's own floating TanStack devtools", () => {
     expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
     await expect.element(UNIFIED_BUTTON).not.toBeInTheDocument()
 
-    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
     const unifiedSwitch = await screen.findByRole('switch', {name: "Show TanStack Devtools' button"})
     expect(unifiedSwitch).not.toBeChecked()

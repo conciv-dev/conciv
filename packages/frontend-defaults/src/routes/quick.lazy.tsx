@@ -144,7 +144,7 @@ function QuickLayer(): JSX.Element {
   const reachability = useEngineReachability()
 
   const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
+    router.navigate({to: '/quick', search: quickSearchFor(ids, focus), replace: true})
   const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
 
   const openPane = (sessionId: string): void => {
