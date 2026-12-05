@@ -4,7 +4,7 @@ import {
   type RegisteredRouter,
   type RouteById,
   linkOptions,
-  useMatchRoute,
+  useMatch,
   useRouter,
 } from '@tanstack/solid-router'
 import {Link} from '../lib/link.js'
@@ -70,8 +70,11 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const opened = (link: SettingsTab['link'], fuzzy: boolean) => matchRoute({...link, fuzzy, includeSearch: false})
+  const openedPage = useMatch({
+    from: '/panel/_authed/$sessionId/settings/plugins/$page',
+    shouldThrow: false,
+    select: (match) => match.params.page,
+  })
   const search = Route.useSearch()
   const sectionTabs = createMemo(() =>
     Object.values({...router.routesById[SettingsRoute.id].children})
@@ -82,7 +85,8 @@ function SettingsLayout(): JSX.Element {
       .sort((a, b) => a.face.order - b.face.order)
       .map(({section, face}): SettingsTab => {
         const link = sectionLink(params().sessionId, section)
-        return {id: section.path, ...face, link, selected: opened(link, true)}
+        const selected = useMatch({from: section.id, shouldThrow: false, select: () => true})
+        return {id: section.path, ...face, link, selected}
       }),
   )
   const appData = useAppData()
@@ -98,7 +102,7 @@ function SettingsLayout(): JSX.Element {
         label: item.value.title,
         icon: item.value.icon ?? 'puzzle',
         link,
-        selected: opened(link, false),
+        selected: () => openedPage() === page,
       }
     }),
   )

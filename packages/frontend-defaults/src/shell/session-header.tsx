@@ -143,14 +143,17 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const router = useRouter()
   const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const leaveSettings = useLeaveSettings()
-  const shownView = useMatchRoute()({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false})
+  const shownView = () =>
+    router
+      .matchRoutes(router.latestLocation)
+      .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
+      .at(0)
   const toggle = () => {
     if (open()) return leaveSettings()
-    const shown = shownView()
     void router.navigate({
       to: '/panel/$sessionId/settings',
       params: {sessionId: props.sessionId},
-      search: {from: shown ? shown.view : 'chat'},
+      search: {from: shownView() ?? 'chat'},
     })
   }
   return (
