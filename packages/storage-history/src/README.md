@@ -2,24 +2,47 @@
 
 ## Overview
 
-The conciv widget's navigation history kept in Web Storage, in three parts: a pure reducer over the history stack
-(`stack.ts`), a codec at the storage edge (`codec.ts`), and a thin adapter that gives TanStack's `RouterHistory`
-(`storage-history.ts`). No Effect: TanStack's history callbacks and Web Storage are synchronous.
+The conciv widget's navigation history and its persistence: a pure reducer over the history stack (`stack.ts`), a
+codec at the persistence edge (`codec.ts`), a TanStack `RouterHistory` over the in-memory stack
+(`storage-history.ts`), and the machine that keeps the stack in the engine (`history-persist-machine.ts`, run by
+`history-persist.ts` through an adapter from `adapter.ts`). TanStack's history callbacks are synchronous; only the
+adapter's read and writes are async (Effect).
 
 ## Interface
 
-- `createWebStorageHistory({storage, key, onError})` (`storage-history.ts`): a `RouterHistory` holding one `Stack` in
-  its closure, read once from `storage.getItem(key)`; each TanStack callback applies `step` and then saves. `onError`
-  receives a catalog error: `persistence.NOT_READ({key})` when the storage throws on read or the saved value does not
-  decode (the empty stack is used), `persistence.NOT_STORED({key})` when the storage throws on write (the history goes
-  on in memory). The cause is attached with `causeFrom`.
+- `createStoredHistory()` (`storage-history.ts`): `{history, changes, restore}`. `history` is a `RouterHistory` that
+  starts at `/`; each TanStack callback applies `step` and reports `{stack, user}` to every `changes` listener. A push or
+  replace whose router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`) is reported with `user: false` and the marker
+  is dropped from the kept state; every other move (back, forward and go included) is the user's. `restore(stack)`
+  swaps the whole stack and notifies the router, with no report. `history.destroy()` drops every listener.
+- `HistoryAdapter` (`adapter.ts`): `read(): Effect<{value, created}, EvlogError>`, `write(value): Effect<{applied},
+  EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` /
+  `history.write`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
+  answers the last written value (`created: false`), or the empty stack (`created: true`) before any write, and
+  always applies.
+- `persistHistory({adapter, changes, restore, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
+  `Scope`): feeds the machine the history's changes, the trust changes and `left` (`pagehide`, `visibilitychange`
+  hidden), and runs its effects; closing the scope unsubscribes and sends `disposed`.
+- `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
+  `writing`, `stale`, `closed`; events `trusted`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
+  user}`, `write-done {applied}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`.
 - `step(stack, event)` (`stack.ts`): `{type: 'push', href, state}`, `{type: 'replace', href, state}`,
-  `{type: 'go', delta}` (back and forward are `go` -1 and +1). `emptyStack()` is `/` at index 0.
+  `{type: 'go', delta}`. `emptyStack()` is `/` at index 0.
 - `decodeStack(raw)` / `encodeStack(stack)` (`codec.ts`): `null` decodes to the empty stack; bad JSON or a value that
   fails `PersistedSchema` (zod) is a failure carrying its cause.
+- `WebStorage` (`storage-history.ts`): the `getItem`/`setItem` view of a Web Storage, used by the tab claim and the
+  drafts.
 
 ## Invariants
 
+- The machine reads only once trusted, and restores only when no `user` change came before `read-done` and the row
+  decoded and was not fresh (`read-done` carries no stack otherwise); else it writes the latest stack.
+- One write in flight; a newer change replaces the pending one. `applied: false` (a newer mount read the row) moves to
+  `stale`, which writes nothing more. A failed write keeps the latest stack pending and sends it on the next change, on
+  `trusted` again and on `left`; a failed read reads again on the same three. Changes while untrusted wait for trust.
+  `disposed` sends the pending write without waiting and closes.
+- The runtime runs reads and writes with `Effect.runFork`, outside the caller's scope, so the write sent at `disposed`
+  is not interrupted when the scope closes.
 - `Stack` (`stack.ts`): one array of `{href, state}` entries and an index; never parallel arrays.
 - `step` push: drops the entries after `index`, appends, keeps the last `MAX_ENTRIES` (100) and renumbers every kept
   state's `__TSR_index` to its position, so the oldest kept entry cannot go back; replace changes the current entry and
@@ -30,12 +53,13 @@ The conciv widget's navigation history kept in Web Storage, in three parts: a pu
 
 ## Side Effects
 
-- `createWebStorageHistory`: `storage.getItem(key)` once at creation; `storage.setItem(key, JSON)` after every push,
-  replace, back, forward and go.
-- `freshState` (`stack.ts`): calls `crypto.randomUUID()`.
+- `persistHistory`: the adapter's reads and writes; `log.warn` (`persistence`) for a failed read or write and for a
+  saved value that does not decode; `pagehide` and `visibilitychange` listeners while it runs.
+- `engineHistoryAdapter`, `freshState` (`stack.ts`): call `crypto.randomUUID()`.
 
 ## Verification
 
 - Tests: `turbo run test --filter=@internal/storage-history` (`test/unit/stack.unit.test.ts`,
-  `test/unit/codec.unit.test.ts`, `test/unit/storage-history.unit.test.ts`)
+  `test/unit/codec.unit.test.ts`, `test/unit/storage-history.unit.test.ts`,
+  `test/unit/history-persist-machine.unit.test.ts`, `test/unit/history-persist.unit.test.ts`)
 - Typecheck and lint: `turbo run typecheck --filter=@internal/storage-history`, then `pnpm lint` at the repo root

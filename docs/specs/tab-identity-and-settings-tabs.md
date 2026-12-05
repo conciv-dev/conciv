@@ -54,52 +54,55 @@ Playwright 1.64.1). Built in #1363; revised the same day for the shared session 
 
 ### 2. History, per named widget
 
-- One kind of history for every widget conciv builds: `createWebStorageHistory` (`@conciv/storage-history`, already a
-  dependency of frontend-defaults). `Platform.navigation`'s `'tab'` becomes `{widget: string | undefined}`:
-  - an id: the storage is sessionStorage, key `conciv-history:<id>` (one per tab, survives a reload, a duplicated tab
-    gets its own copy); no sessionStorage (`readSessionStorage()` undefined) falls back to the in-memory storage;
-  - no id: the storage is an in-memory `WebStorage` made by the app root, so nothing is saved and the history behaves
-    the same.
-- It is synchronous, so the router is still built during `render` (`mount-impl.tsx:169` puts back the host's
-  `window.__TSR_ROUTER__` right after it).
-- `mountImpl`: servers mode keeps its memory history at the connect path (`{history}`); a bound widget gets
-  `{widget: init.id}`. `{history}` stays for hosts and tests that bring their own; `'browser'` (standalone) is unchanged.
-- A rebind keeps the widget history (maintainer, 2026-12-04). The rebind's own `navigate({to: '/', replace: true})`
-  overwrites the old engine's current entry, and every in-app way back (settings' Back, the session menu's close) goes
-  one step, so no UI path reaches an older entry. A reset was built and removed: it had no effect a user could see.
-- `last-screen.ts` and `conciv-last-screen` are deleted.
-- `@conciv/storage-history` fixes, found in review and confirmed (`storage-history.ts:78-91`):
-  - `trim` drops the oldest entries but keeps their `__TSR_index` values, so the oldest kept entry answers
-    `canGoBack() === true` and `back()` does nothing. Trimming renumbers every kept state's `__TSR_index` to its
-    position.
-  - `read` validates with zod (a new dependency of the package, from the catalog) (`{entries: {href: string, state?: {__TSR_index: number, key?: string}}[], index: int}`)
-    and keeps only the last 100 entries before copying them.
-- Not in the engine (nothing there needs it) and not IndexedDB (shared by all tabs, async, and Chromium aborts an
-  IndexedDB write when the page goes away, `pane/README.md`).
+Replaced by `docs/superpowers/plans/2026-12-05-widget-history-in-sqlite.md` (2026-12-05): the history lives in the
+engine's SQLite, keyed by (widget id, browser tab id); `sessionStorage` holds only the tab id.
+
+- Every widget conciv builds runs on `createStoredHistory()` (`@internal/storage-history`): a TanStack history over an
+  in-memory stack, all callbacks synchronous. It reports each change with `user: boolean`, swaps the whole stack on
+  `restore(stack)` without a report, and stops reporting on `history.destroy()`. `Platform.navigation` is
+  `{widget: WidgetId | undefined; persist: boolean}`; `{history}` (servers mode, hosts, tests) and `'browser'`
+  (standalone) are unchanged.
+- A move is the user's unless its router state carries `SYSTEM_MOVE` (`{conciv: 'system'}`), which every `beforeLoad`
+  redirect of the shell passes (login, the `/login` guard, `/panel/latest`, the session and view canonical redirects,
+  the settings index, `/quick`). The marker is stripped before the stack is kept. An unmarked move counts as the
+  user's, so a missed site only means no restore.
+- The router boots as before (closed screen or `/`). Per engine binding, a persistence machine
+  (`history-persist-machine.ts`, run by `persistHistory` in the binding's scope) waits for the connection's trust,
+  reads the tab's row (`history.read`, which makes this mount the row's only writer), restores it if no user move came
+  first and the row is not fresh (`created: false`), and then writes every change, one write at a time with the latest
+  pending. A write the engine refuses (`applied: false`, a newer mount read the row) stops the writing; a failed write
+  is sent again on the next change, on trust again and when the page is left; disposing sends the pending write
+  without waiting.
+- The engine adapter is used for a named widget whose tab id is held exclusively (`persist`); the memory adapter
+  otherwise (no id, a tab id that could not be saved or locked). A rebind closes the old binding's runtime and starts
+  one for the new engine: no write crosses engines, and each engine's own row is used.
+- Engine: table `widget_history` (`widget`, `tab`, `value`, `writer`, `seen_at`), primary key `(widget, tab)`. The
+  first read of an id with no row copies the nearest ancestor's row (the id minus its last segment, walking up) or the
+  empty stack (`created: true`) in one transaction. Rows unseen for `historyRetention` (default `30d`) are deleted by a
+  cleanup at start and then on a cron at half the retention; a widget keeps its 200 most recently seen rows. A write
+  never inserts, so an evicted row is not resurrected.
+- No import of the old `conciv-history:<widget>` values (pre-release).
 
 ### 3. The browser tab id, per named widget
 
-- Kept in sessionStorage under `conciv-tab-id:<widget id>` as a `BrowserTabId` (`tab_<uuid>`). It is the id the engine
-  already uses; there is no second id.
-- Claimed with a Web Lock named `conciv-tab:<tab id>`, always `{ifAvailable: true}` and never with `signal` (the
-  browser rejects `signal` with `ifAvailable`, `NotSupportedError`):
+- Kept in sessionStorage under `conciv-tab-id:<widget id>` as a `BrowserTabId`: `tab_<uuid>`, or a derived
+  `<parent>.<uuid>` (at most 8 segments). It is the id the engine already uses (the TanStack plugin's `TabId` is the
+  same schema, re-exported from `@conciv/protocol/schema/rpc`); there is no second id.
+- The claim is a machine (`runtime/browser-tab/tab-claim-machine.ts`, run by `tab-claim.ts`), with a Web Lock named
+  `conciv-tab:<tab id>`, always `{ifAvailable: true}` and never with `signal` (the browser rejects `signal` with
+  `ifAvailable`, `NotSupportedError`):
   - granted: the id is this widget's, held until the widget unmounts;
   - refused: another live document holds it (a `window.open` popup, a duplicated tab, a second widget with the same
-    id). The widget makes a new id, saves it, and claims it once. A second refusal keeps the new id unclaimed.
-- The claim is `claimBrowserTab(input): Effect<BrowserTabId, never, Scope>` in frontend-defaults
-  (`runtime/browser-tab/tab-claim.ts`), run by `@conciv/app`'s mount in the mount's own scope (`mount.ts:83-99`,
-  `renderWidget`), before `mountImpl` renders: `mount()` is already async, so the id is known synchronously at render
-  and every reader keeps reading `browserTab.id` as today. The mount passes it as `Platform.browserTab?: BrowserTabId`;
-  the router context already carries the platform, and `host-apis.tsx` uses it instead of a random id. `connectionId`
-  stays per mount.
-- Holding the lock: the lock callback returns a promise that the scope's finalizer resolves. The acquisition result is
-  a `Deferred` completed inside the callback (`request()`'s own promise settles only on release). A grant that arrives
-  after the scope closed is released at once. A rejected `request()` (or a throwing one) means no claim: the id is used
-  unclaimed. `unmount()` closes the scope synchronously (`mount.ts:141`), so the finalizer only resolves the promise.
-- Storage errors: `getItem`/`setItem` are guarded separately (a browser can refuse storage,
-  `e2e/vite-react/test/storage-refused.spec.ts`); no storage means a fresh id, unclaimed and unsaved.
+    id). The widget derives `<held id>.<uuid>` (a fresh root when the held id already has 8 segments), saves it and
+    claims it once. A second refusal keeps the new id unclaimed.
+- `claimBrowserTab(input): Effect<{tab, persist}, never, Scope>` in frontend-defaults, run by `@conciv/app`'s mount in
+  the mount's own scope before `mountImpl` renders. `persist` is false for an id that may be shared or lost: storage
+  that cannot be read (a fresh id, not saved), an id whose save failed, no lock manager, a failed lock request, a second
+  refusal. The mount passes `Platform.browserTab` and `navigation.persist`. `connectionId` stays per mount.
+- Holding the lock: the lock callback returns a promise that the scope's finalizer resolves. A grant that arrives after
+  the scope closed is released at once. A rejected `request()` (or a throwing one) means no claim.
 - No `navigator.locks` (it is `[SecureContext]`: absent on plain http other than localhost): the stored id is used
-  unclaimed.
+  unclaimed and its history is not persisted.
 - A page restored from the back/forward cache keeps its app and its lock; nothing runs again.
 
 Why it cannot get stuck: `ifAvailable` never queues (measured: answer within 1 ms, nothing pending, all three
@@ -109,9 +112,9 @@ browser.
 What it does not guarantee:
 
 - A remount in the same page that claims before the previous mount's lock is free (not free in the same tick or after
-  `await null`, measured) is refused and gets a new id, saved. Without module state the new mount cannot wait for the
+  `await null`, measured) is refused and gets a derived id, saved; it starts from the previous id's history. Without module state the new mount cannot wait for the
   old one. Same handle remounting goes through a dynamic import first, so in practice the lock is free.
-- Two widgets with the same id in one page: the second takes a new id and saves it over the first's. A host mistake;
+- Two widgets with the same id in one page: the second takes a derived id and saves it over the first's. A host mistake;
   documented on `ConcivInit.id`.
 - Without locks (plain http), a duplicated tab keeps the same id as its original; the engine keeps the newer
   connection (`replaced`, `backend-defaults/src/core/tab/tab.ts`).
