@@ -4,6 +4,7 @@ import {createLocalPersistence, type LocalPersistence} from '@internal/frontend-
 import {once, uniq} from 'es-toolkit'
 import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
@@ -192,6 +193,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     routeTree,
     history: config.history,
     scrollRestoration: () => false,
+    defaultPreload: 'intent',
     defaultPendingComponent: PendingPane,
     defaultPendingMs: 300,
     defaultPendingMinMs: 500,
@@ -270,5 +272,8 @@ declare module '@tanstack/solid-router' {
   }
   interface HistoryState {
     sessionMenuOpened?: true
+  }
+  interface StaticDataRouteOption {
+    settingsTab?: {label: string; icon: IconName; order: number; pinned?: true}
   }
 }

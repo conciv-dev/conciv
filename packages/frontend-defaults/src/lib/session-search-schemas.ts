@@ -7,3 +7,8 @@ export const sessionPickerSearchSchema = z.object({
   core: z.string().optional().catch(undefined),
   settings: z.record(z.string(), z.unknown()).optional().catch(undefined),
 })
+
+export const panelSessionSearchSchema = z.object({
+  popOut: z.literal('lost').optional().catch(undefined),
+  settingsAt: z.string().optional().catch(undefined),
+})

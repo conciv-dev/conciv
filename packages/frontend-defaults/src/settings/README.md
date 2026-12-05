@@ -9,16 +9,17 @@ The conciv preferences a user changes on the settings page: their schema, the tw
 - `preferences-schema.ts`: the preferences schema (`colorScheme`, `skin`, `launcher`, `openOnLoad`, `closeOnOutsideClick`, `commandShortcuts`, Devframe's hub user settings shapes; a command missing from `commandShortcuts` keeps its default, an empty list turns it off).
 - `create-preferences.ts`: both scopes of the `conciv` namespace as live `settings.changes` queries, applied with `mergeSettings(project, global)` of `@conciv/client`, and the writes to the selected scope.
 - `preferences-form.tsx`, `form-context.ts`, `setting-fields.tsx`, `settings-ui.tsx`, `setting-note.ts`, `shortcuts-list.tsx`: the TanStack Form form, one per scope, and its fields over the kit controls; every change saves to the form's scope, and a failed save shows on the field.
-- `leave-settings.ts:leaveSettings(router, sessionId)`: the pressed Settings toggle in the session header and Escape; goes back one history entry when there is one (`router.history.canGoBack()`), otherwise navigates to the session's Chat with `replace`.
-- `settings-search-schemas.ts`, `scope-names.ts`, `last-tab.ts`: the layout's `scope` search param (`project` by default, stripped from the URL, or `global`), each scope as a phrase, and the last tab entered (`localStorage` key `conciv:settings-tab`).
+- `leave-settings.ts:useLeaveSettings()`: the pressed Settings toggle in the session header and Escape; navigates with `replace` to the screen in the settings route's `from` search param: the plugin view with that id, or the session's Chat when `from` is `chat` or absent; sets the session route's `settingsAt` search param to the pathname of the deepest match of the router's latest location, the place inside settings the user leaves.
+- `open-settings.ts:useOpenSettings()`: the Settings toggle; resolves `settingsAt` with `router.matchRoutes` and, when its matches include the settings route, pushes the deepest match's route (`router.routesById[routeId].to`) with its params and the current session; otherwise pushes `/panel/$sessionId/settings`, whose index goes to General. A plugin page that is gone still matches `plugins/$page`, and that page sends the user to General itself.
+- `settings-search-schemas.ts`, `scope-names.ts`: the layout's search params, `scope` (`project` by default, stripped from the URL, or `global`) and `from` (the screen to return to: `chat` or a plugin view id; optional), and each scope as a phrase.
 
 ## Invariants
 
 - `create-preferences.ts` (the write to a scope): a value equal to what applies without the key in the edited file (project: global over defaults; global: the default) deletes the key instead of storing it; `commandShortcuts` is written per entry: only entries that differ from the lower layer (or the default) are kept, so editing one command never freezes the others
 - `preferences-schema.ts:PreferencesSchema`: every field has a default and a catch, so a malformed stored value reads as the default
 - `preferences-form.tsx:createPreferencesForm`: the form follows the stored snapshot until a field is touched
-- every navigation inside settings (section tabs, plugin pages, the `All projects` switch, Reset open and close) passes `replace: true, state: true`, so settings is one history entry and Back leaves it for the view the user came from
-- `last-tab.ts:readLastTab`: an unreadable value (also a tab that no longer exists) reads as `general`
+- a tab is selected by its committed route match (`useMatch`, as the status bar's views), never by the location: a click's `TAB_CLICK` reaches the tabs machine in a microtask after the tab's Link has started the navigation, so the machine still holds the old section, reports the change with the click's source, and the Link makes the one navigation; the section switches when the new matches commit, even while the router's status is still pending
+- the section and plugin page tabs and the `All projects` switch push, so each move inside settings is a history entry; the settings route retains `from` across every navigation inside settings, so leaving settings returns to the view the user came from, also after a reload
 
 ## Side Effects
 

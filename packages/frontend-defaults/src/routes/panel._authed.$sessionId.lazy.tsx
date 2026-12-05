@@ -1,7 +1,8 @@
-import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, linkOptions, useMatch, useRouter} from '@tanstack/solid-router'
+import {Link} from '../lib/link.js'
 import {useQuery} from '@conciv/client'
 import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
-import {Show, createMemo, createSignal, type JSX} from 'solid-js'
+import {Show, createMemo, createSignal, type ComponentProps, type JSX} from 'solid-js'
 import {useAnnounce, useAppData, useAppQueryClient, useLiveSessions, usePaneChat} from '../app/context.js'
 import {PaneContext, makePendingAttachmentQueue, type PaneContextValue} from '../app/pane-context.js'
 import {createPaneStatus} from '../app/pane-status.js'
@@ -40,19 +41,20 @@ function PanelSession(): JSX.Element {
   const [slideDir, setSlideDir] = createSignal<'left' | 'right' | null>(null)
   const slideClass = () => SLIDE_CLASS[slideDir() ?? 'none']
 
-  const showChat = () =>
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: params().sessionId}, replace: true})
-  const showView = (view: string) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: params().sessionId, view}, replace: true})
+  const viewLink = (view: string) =>
+    view === 'chat'
+      ? linkOptions({to: '/panel/$sessionId', params: {sessionId: params().sessionId}, replace: true})
+      : linkOptions({to: '/panel/$sessionId/$view', params: {sessionId: params().sessionId, view}, replace: true})
+  const showView = (view: string) => void router.navigate(viewLink(view))
+  const showChat = () => showView('chat')
 
-  const switchView = (next: string) => {
+  const switchView: ComponentProps<typeof StatusBar>['onSelectView'] = ({value: next}, change) => {
     const current = activeView()
     if (next === current) return
     setSlideDir(current === null ? null : tabIndex(next) > tabIndex(current) ? 'right' : 'left')
     const view = statusBarViews().find((candidate) => candidate.id === next)
     announce(view ? view.label : 'Chat')
-    if (next === 'chat') return showChat()
-    showView(next)
+    if (change.event?.type !== 'click') showView(next)
   }
 
   const mounted = createMountedSession({id: () => params().sessionId})
@@ -120,6 +122,18 @@ function PanelSession(): JSX.Element {
         views={statusBarViews()}
         activeView={activeView()}
         onSelectView={switchView}
+        viewTrigger={(view, trigger) => (
+          <Link
+            {...trigger()}
+            {...viewLink(view)}
+            preload="viewport"
+            onKeyDown={(event) => {
+              if (event.key !== ' ') return
+              event.preventDefault()
+              event.currentTarget.click()
+            }}
+          />
+        )}
       />
       <PluginWindowBottom />
     </PaneContext.Provider>

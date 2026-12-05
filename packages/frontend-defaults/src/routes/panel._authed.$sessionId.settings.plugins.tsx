@@ -1,7 +1,6 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
-import {writeLastTab} from '../settings/last-tab.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/settings/plugins')({
-  onEnter: () => writeLastTab('plugins'),
+  staticData: {settingsTab: {label: 'Plugins', icon: 'box', order: 2}},
   component: Outlet,
 })

@@ -12,7 +12,9 @@ The conciv widget's navigation history kept in Web Storage, in three parts: a pu
   its closure, read once from `storage.getItem(key)`; each TanStack callback applies `step` and then saves. `onError`
   receives a catalog error: `persistence.NOT_READ({key})` when the storage throws on read or the saved value does not
   decode (the empty stack is used), `persistence.NOT_STORED({key})` when the storage throws on write (the history goes
-  on in memory). The cause is attached with `causeFrom`.
+  on in memory). The cause is attached with `causeFrom`. `createHref` returns `#` plus the widget path, so a Link's
+  `href` is in-page to the host page: a host router that prefetches anchors (SvelteKit's `data-sveltekit-preload-data`)
+  or an open in a new tab never asks the host for a widget route; navigation goes through the router as before.
 - `step(stack, event)` (`stack.ts`): `{type: 'push', href, state}`, `{type: 'replace', href, state}`,
   `{type: 'go', delta}` (back and forward are `go` -1 and +1). `emptyStack()` is `/` at index 0.
 - `decodeStack(raw)` / `encodeStack(stack)` (`codec.ts`): `null` decodes to the empty stack; bad JSON or a value that

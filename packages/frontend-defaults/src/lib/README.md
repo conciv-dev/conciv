@@ -10,7 +10,7 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `color-scheme.ts`: the host page's theme (scheme and skin).
 - `draggable-position.ts`, `draggable-physics.ts`: the launcher's drag, a port of the TanStack Devtools floating trigger, and the pure geometry, throw physics and stored placement schema behind it.
 - `host-focus.ts`, `hotkey.ts`, `leave-screen.ts`, `widget-layer.ts`: focus lookup on the host page, hotkey parsing (`@tanstack/hotkeys`), leaving a session's screen, the widget's z-index.
-- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`) and the quick terminal's (`panes`, `focus`).
+- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`), the session route's (`popOut`, `settingsAt`, the place inside settings the user last left) and the quick terminal's (`panes`, `focus`).
 - The media query helper lives in `@internal/frontend-app-api/lib/media-query`.
 
 ## Invariants
