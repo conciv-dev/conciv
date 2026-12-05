@@ -1,14 +1,15 @@
 import {createMemo, onCleanup, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {useComposer, useComposerContext} from '@conciv/ui-kit-chat'
 import type {MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import type {ComposerInputHandle} from './composer-input-adapter'
 import {PluginComposerPills} from './plugin-composer-pills'
 
-export type PaneSession = ReturnType<typeof createPaneSession>
+type PaneSession = ReturnType<typeof createPaneSession>
 
 export function createPaneSession(sessionId: string) {
   const attachment = usePluginAttachment()

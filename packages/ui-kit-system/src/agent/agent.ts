@@ -1,6 +1,7 @@
 import {toolErrors} from '@conciv/errors'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
+import {observable} from 'solid-js'
 import {
   createAgentState,
   transitionAgent,
@@ -1584,9 +1585,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         }
       })
     const pending = () => work().some((each) => each.pending)
-    for (let waited = 0; pending() && waited < 15000; waited += 50) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    const settled = Promise.withResolvers<void>()
+    const subscription = observable(pending).subscribe((busy) => {
+      if (!busy) settled.resolve()
+    })
+    AbortSignal.timeout(15000).addEventListener('abort', () => settled.resolve(), {once: true})
+    await settled.promise
+    subscription.unsubscribe()
     return {pending: pending(), error: work().find((each) => each.error != null)?.error}
   }
 
@@ -1595,48 +1600,39 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     if (!checks.length) {
       return true
     }
-    const controller = new AbortController()
     const wait = timeout ?? 300_000
     const signal = callerSignal()
     const callId = owner.state.caller?.callId
-    const timer: {id?: ReturnType<typeof setTimeout>} = {}
-    const late = new Promise<'late'>((resolve) => {
-      timer.id = setTimeout(() => resolve('late'), wait)
-    })
-    const cancelled = new Promise<'cancelled'>((resolve) => {
-      if (signal?.aborted) {
-        resolve('cancelled')
+    const stop = AbortSignal.any([AbortSignal.timeout(wait), ...(signal ? [signal] : [])])
+    const stopped = new Promise<'stopped'>((resolve) => {
+      if (stop.aborted) {
+        resolve('stopped')
       }
-      signal?.addEventListener('abort', () => resolve('cancelled'), {once: true})
+      stop.addEventListener('abort', () => resolve('stopped'), {once: true})
     })
     const answer = async () => {
       for (const check of checks) {
-        if (controller.signal.aborted) {
+        if (stop.aborted) {
           return false
         }
-        if (!(await check(stepAction, {signal: controller.signal, callId}))) {
+        if (!(await check(stepAction, {signal: stop, callId}))) {
           return false
         }
       }
       return true
     }
-    try {
-      const ok = await Promise.race([answer(), late, cancelled])
-      if (typeof ok === 'boolean') {
-        return ok
-      }
-      controller.abort()
-      if (ok === 'cancelled') {
-        throw new Error(`${stepAction.action} on ${stepAction.ref} was cancelled.`)
-      }
-      const silent = new Error(
-        `No answer to ${stepAction.action} on ${stepAction.ref} in ${wait < 1000 ? `${wait} ms` : `${Math.round(wait / 1000)} seconds`}, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.`,
-      )
-      unanswered.add(silent)
-      throw silent
-    } finally {
-      clearTimeout(timer.id)
+    const ok = await Promise.race([answer(), stopped])
+    if (typeof ok === 'boolean') {
+      return ok
     }
+    if (signal?.aborted) {
+      throw new Error(`${stepAction.action} on ${stepAction.ref} was cancelled.`)
+    }
+    const silent = new Error(
+      `No answer to ${stepAction.action} on ${stepAction.ref} in ${wait < 1000 ? `${wait} ms` : `${Math.round(wait / 1000)} seconds`}, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.`,
+    )
+    unanswered.add(silent)
+    throw silent
   }
 
   async function perform(

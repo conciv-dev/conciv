@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import {UiAnswerValueSchema, type UiAnswer} from '@conciv/types/ui-types'
 
 const UI_TOOL_NAME = 'conciv_ui'
@@ -33,17 +34,6 @@ const UNANSWERED: UiAnswer = {
   note: 'The user has not answered yet. Continue without the answer; it may arrive as a later message.',
 }
 
-function withTimeout<T>(start: (settle: (value: T) => void) => void, ms: number, fallback: T): Promise<T> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(fallback), ms)
-    timer.unref()
-    start((value) => {
-      clearTimeout(timer)
-      resolve(value)
-    })
-  })
-}
-
 export type UiWaits = {callWaitMs?: number; answerWaitMs?: number}
 
 export function createUiChannel({
@@ -61,7 +51,11 @@ export function createUiChannel({
   const nextCall = (thread: UiThread): Promise<string | null> => {
     const queued = thread.calls.shift()
     if (queued !== undefined) return Promise.resolve(queued)
-    return withTimeout<string | null>((settle) => thread.waiters.push(settle), callWaitMs, null)
+    return Effect.runPromise(
+      Effect.callback<string | null>(
+        (resume) => void thread.waiters.push((callId) => resume(Effect.succeed(callId))),
+      ).pipe(Effect.timeoutOrElse({duration: callWaitMs, orElse: () => Effect.succeed(null)})),
+    )
   }
   return {
     noteToolCall: (threadId, toolCallId, toolName) => {
@@ -84,7 +78,11 @@ export function createUiChannel({
       if (callId === null) return UNANSWERED
       const slot = thread.answers.get(callId)
       if (slot === undefined) return UNANSWERED
-      const value = await withTimeout<unknown>((settle) => void slot.value.then(settle), answerWaitMs, null)
+      const value = await Effect.runPromise(
+        Effect.promise(() => slot.value).pipe(
+          Effect.timeoutOrElse({duration: answerWaitMs, orElse: () => Effect.succeed(null)}),
+        ),
+      )
       thread.answers.delete(callId)
       const parsed = UiAnswerValueSchema.safeParse(value)
       return parsed.success ? {answered: true, value: parsed.data} : UNANSWERED

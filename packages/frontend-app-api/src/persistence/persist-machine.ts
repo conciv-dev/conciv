@@ -1,4 +1,4 @@
-export type PersistStoreState =
+type PersistStoreState =
   | {
       readonly status: 'hydrating'
       readonly edit: {readonly baseline: string; readonly remote: string | undefined} | undefined
@@ -24,14 +24,14 @@ export type PersistStoreEvent =
   | {readonly type: 'left'}
   | {readonly type: 'disposed'; readonly serialized: string | undefined}
 
-export type PersistSave = {readonly type: 'save'; readonly serialized: string; readonly fallback: string | undefined}
+type PersistSave = {readonly type: 'save'; readonly serialized: string; readonly fallback: string | undefined}
 
 export type PersistStoreEffect =
   | {readonly type: 'hydrate'; readonly raw: string}
   | {readonly type: 'schedule-save'}
   | PersistSave
 
-export type PersistStoreTransition = {
+type PersistStoreTransition = {
   readonly state: PersistStoreState
   readonly effects: readonly PersistStoreEffect[]
 }
@@ -155,12 +155,6 @@ export function isPersistReady(state: PersistStoreState) {
 
 export function needsPersistFlush(state: PersistStoreState) {
   return state.status === 'dirty' || (state.status === 'hydrating' && state.edit !== undefined)
-}
-
-export function holdsUnsavedWork(state: PersistStoreState) {
-  return (
-    needsPersistFlush(state) || ((state.status === 'clean' || state.status === 'dirty') && state.writing !== undefined)
-  )
 }
 
 export function canWriteBackHydration(state: PersistStoreState) {
