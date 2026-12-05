@@ -1,7 +1,7 @@
 import {EventType, StreamProcessor, type StreamChunk} from '@tanstack/ai'
 import {z} from 'zod'
 import {codeModeActivity, CodeModeProgramSchema, type CodeModeCall, type CodeModeProgram} from './chat-event-types.js'
-import type {ChatMessage, ChatPart, ToolCallPart} from './chat-message-types.js'
+import {OutsideCallMetadataSchema, type ChatMessage, type ChatPart, type ToolCallPart} from './chat-message-types.js'
 
 const EXECUTE_TOOL_SUFFIX = 'execute_typescript'
 
@@ -34,31 +34,42 @@ function resultJob(output: unknown): string | null {
   return NamedJobSchema.safeParse(value).data?.job ?? null
 }
 
-type Call = {id: string; job: string | null}
+type Marker = Readonly<Record<string, unknown>>
+
+type Call = {id: string; job: string | null; marker: Marker}
+
+function outsideMarker(part: ToolCallPart): Marker {
+  return OutsideCallMetadataSchema.safeParse(part.metadata).data ?? {}
+}
 
 function executeCalls(messages: readonly ChatMessage[]): Call[] {
   return messages.flatMap((message) =>
-    message.parts.filter(isExecuteCall).map((part) => ({id: part.id, job: resultJob(part.output)})),
+    message.parts
+      .filter(isExecuteCall)
+      .map((part) => ({id: part.id, job: resultJob(part.output), marker: outsideMarker(part)})),
   )
 }
 
-function linkedCall(row: Row, calls: readonly Call[]): string | null {
+function linkedCall(row: Row, calls: readonly Call[]): Call | null {
   const named = row.program.toolCallId
-  if (named !== null && calls.some((call) => call.id === named)) return named
-  return calls.find((call) => call.job === row.program.job)?.id ?? null
+  return (
+    calls.find((call) => named !== null && call.id === named) ??
+    calls.find((call) => call.job === row.program.job) ??
+    null
+  )
 }
 
 function serialized(value: unknown): string {
   return JSON.stringify(value) ?? 'null'
 }
 
-function callChunks(call: CodeModeCall, parent: string): StreamChunk[] {
+function callChunks(call: CodeModeCall, parent: Call): StreamChunk[] {
   const opened: StreamChunk[] = [
     {
       type: EventType.TOOL_CALL_START,
       toolCallId: call.id,
       toolCallName: call.name,
-      metadata: {parentToolCallId: parent, time: {start: call.time.start}},
+      metadata: {...parent.marker, parentToolCallId: parent.id, time: {start: call.time.start}},
     },
     {type: EventType.TOOL_CALL_ARGS, toolCallId: call.id, delta: serialized(call.args ?? {})},
     {type: EventType.TOOL_CALL_END, toolCallId: call.id},
@@ -85,7 +96,7 @@ function callChunks(call: CodeModeCall, parent: string): StreamChunk[] {
   return [...opened, result]
 }
 
-function childParts(program: CodeModeProgram, parent: string): ChatPart[] {
+function childParts(program: CodeModeProgram, parent: Call): ChatPart[] {
   const processor = new StreamProcessor()
   for (const call of program.calls) for (const chunk of callChunks(call, parent)) processor.processChunk(chunk)
   return processor.getMessages().flatMap((message) => message.parts)
@@ -107,6 +118,6 @@ export function foldCodeModeRows(messages: readonly ChatMessage[]): ChatMessage[
   })
   if (links.length === 0) return [...messages]
   const linked = links.map(({row}) => row.id)
-  const children = Object.fromEntries(links.map(({row, parent}) => [parent, childParts(row.program, parent)]))
+  const children = Object.fromEntries(links.map(({row, parent}) => [parent.id, childParts(row.program, parent)]))
   return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withChildren(message, children)]))
 }
