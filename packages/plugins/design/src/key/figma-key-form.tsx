@@ -59,6 +59,9 @@ export function FigmaKeys(): JSX.Element {
           </ui.SettingsRow>
         )}
       </For>
+      <Show when={key.loaded() && key.saved().length === 0 && !key.fromEnv()}>
+        <ui.SettingsRow title="No key saved" description="Save a key above so design_get can read Figma frames." />
+      </Show>
       <Show when={key.fromEnv()}>
         <ui.SettingsRow
           title="FIGMA_API_KEY"

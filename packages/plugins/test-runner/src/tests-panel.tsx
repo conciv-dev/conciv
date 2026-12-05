@@ -1,4 +1,4 @@
-import {createUniqueId, For, Show, type JSX} from 'solid-js'
+import {createUniqueId, For, Match, Show, Switch, type JSX} from 'solid-js'
 import type {IconName, Ui} from '@conciv/frontend-plugin-api'
 import type {Summary, TestError, TestRow} from './events.js'
 import {
@@ -131,44 +131,54 @@ function FailureCard(props: {
 export function TestsPanel(props: TestsPanelProps): JSX.Element {
   const running = () => props.run.status === 'running'
   const idle = () => props.run.status === 'idle'
+  const blocked = () => idle() || props.run.status === 'unavailable'
   const failures = () => selectTests(props.run).flatMap((test) => (test.error ? [test.error] : []))
   const files = () => testFiles(selectTests(props.run))
   const failingHeading = createUniqueId()
   const filesHeading = createUniqueId()
   return (
     <div class="p-3 flex flex-1 flex-col gap-4 min-h-0 overflow-y-auto">
-      <div class={idle() ? 'flex flex-1 min-w-0' : 'flex gap-2 min-w-0 items-center'}>
+      <div class={blocked() ? 'flex flex-1 min-w-0' : 'flex gap-2 min-w-0 items-center'}>
         <Show when={running()}>
           <span class="text-chat-accent flex shrink-0">
             <props.ui.Loader size="small" />
           </span>
         </Show>
         <div role="status" aria-live="polite" class="text-chat-sm text-chat-text-2 flex flex-1 flex-col min-w-0">
-          <Show when={idle()} fallback={statusSentence(props.run.status, selectSummary(props.run))}>
-            <props.ui.Empty
-              icon={<props.ui.Icon name="flask-conical" />}
-              title="No test run yet"
-              description="Ask the agent to run the tests; the results show here as they come in."
-            />
-          </Show>
+          <Switch fallback={statusSentence(props.run.status, selectSummary(props.run))}>
+            <Match when={idle()}>
+              <props.ui.Empty
+                icon={<props.ui.Icon name="flask-conical" />}
+                title="No test run yet"
+                description="Ask the agent to run the tests; the results show here as they come in."
+              />
+            </Match>
+            <Match when={props.run.status === 'unavailable' ? props.run : undefined}>
+              {(view) => (
+                <props.ui.Empty
+                  icon={<props.ui.Icon name="circle-alert" />}
+                  title="The test runner could not start"
+                  description={
+                    <>
+                      <span class="font-chat-mono block whitespace-pre-wrap break-words">{view().reason}</span>
+                      <span class="block">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</span>
+                    </>
+                  }
+                />
+              )}
+            </Match>
+          </Switch>
         </div>
         <span class="text-chat-xs text-chat-text-3 font-chat-mono shrink-0 tabular-nums">
           {props.run.status === 'done' ? duration(selectSummary(props.run).durationMs) : ''}
         </span>
       </div>
-      <Show when={props.run.status === 'unavailable' ? props.run : undefined}>
-        {(view) => (
-          <div class="p-3 border border-chat-danger-line rounded-chat-surface-md bg-chat-danger-10 flex flex-col gap-2">
-            <div class="text-chat-sm text-chat-text font-semibold flex gap-2 items-center">
-              <span class="text-chat-danger flex shrink-0">
-                <props.ui.Icon name="triangle-alert" size="small" />
-              </span>
-              The project's test runner could not start
-            </div>
-            <p class="text-chat-xs text-chat-text-2 font-chat-mono whitespace-pre-wrap break-words">{view().reason}</p>
-            <p class="text-chat-xs text-chat-text-2">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
-          </div>
-        )}
+      <Show when={props.run.status === 'done' && selectTests(props.run).length === 0}>
+        <props.ui.Empty
+          icon={<props.ui.Icon name="flask-conical" />}
+          title="No tests found"
+          description="The test runner found no test files in this project."
+        />
       </Show>
       <Show when={failures().length > 0}>
         <section aria-labelledby={failingHeading} class="flex flex-col gap-2">

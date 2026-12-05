@@ -154,12 +154,28 @@ export function Inbox(): JSX.Element {
           <Show
             when={model.inboxThreads().length > 0}
             fallback={
-              <ui.Empty
-                class="h-full"
-                icon={<ui.Icon name="message-square-plus" />}
-                title="No comments yet"
-                description="Comment on a page element from the composer to leave one."
-              />
+              <Show
+                when={model.hidesResolved()}
+                fallback={
+                  <ui.Empty
+                    class="h-full"
+                    icon={<ui.Icon name="message-square-plus" />}
+                    title="No comments yet"
+                    description="Comment on a page element from the composer to leave one."
+                  />
+                }
+              >
+                <ui.Empty
+                  class="h-full"
+                  icon={<ui.Icon name="circle-check-big" />}
+                  title="No open comments"
+                  description="Every comment here is resolved."
+                >
+                  <ui.Button variant="neutral" size="small" onClick={() => model.setShowResolved(true)}>
+                    Show resolved
+                  </ui.Button>
+                </ui.Empty>
+              </Show>
             }
           >
             <Show
