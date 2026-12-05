@@ -22,11 +22,11 @@ adapter's read and writes are async (Effect).
   answers the last written value (`created: false`), or the empty stack (`created: true`) before any write, and
   always applies.
 - `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a
-  `Scope`): feeds the machine the history's changes, the trust changes and `left` (`pagehide`, `visibilitychange`
+  `Scope`): feeds the machine the history's changes, the trust changes (`'trusted' | 'checking' | 'untrusted'`) and `left` (`pagehide`, `visibilitychange`
   hidden), and runs its effects (`settled` for the machine's `settled`); closing the scope unsubscribes, sends `disposed` and
   interrupts a pending read.
 - `transitionHistoryPersist(state, event)` (`history-persist-machine.ts`): states `waiting-trust`, `reading`, `idle`,
-  `writing`, `stale`, `closing`, `closed`; events `trusted`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
+  `writing`, `stale`, `closing`, `closed`; events `trusted`, `checking`, `untrusted`, `read-done {stack}`, `read-failed`, `changed {stack,
   user}`, `write-done {applied}`, `write-failed`, `left`, `disposed`; effects `read`, `restore`, `write`, `log`, `settled`.
 - `step(stack, event)` (`stack.ts`): `{type: 'push', href, state}`, `{type: 'replace', href, state}`,
   `{type: 'go', delta}`. `emptyStack()` is `/` at index 0.
@@ -37,13 +37,14 @@ adapter's read and writes are async (Effect).
 
 ## Invariants
 
-- The machine reads only once trusted, and restores only when no `user` change came before `read-done` and the row
-  decoded and was not fresh (`read-done` carries no stack otherwise); else it writes the latest stack.
+- The machine reads only once trusted, and restores only when no `user` change came before `read-done`, the history had
+  not settled before it, and the row decoded and was not fresh (`read-done` carries no stack otherwise); else it writes
+  the latest stack.
 - One write in flight; a newer change replaces the pending one. `applied: false` (a newer mount read the row) moves to
   `stale`, which writes nothing more. A failed write keeps the latest stack pending and sends it on the next change, on
   `trusted` again and on `left`; a failed read reads again on the same three. Changes while untrusted wait for trust.
-  `read-done` emits `settled` (after `restore` when it restores, after the write when it writes); `read-failed` does
-  not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
+  The first of `read-done`, `read-failed` and `untrusted` (while waiting for trust) emits `settled`, once per machine
+  (after `restore` when it restores, after the write when it writes); `checking` does not. `disposed` closes: from `idle` it sends the pending write without waiting; from `writing` with a stack pending it
   goes to `closing`, which sends that stack once the write in flight lands applied or fails (one last try) and sends
   nothing when it lands stale; from `writing` with nothing pending it closes at once.
 - The runtime forks reads into the caller's scope (`Effect.forkIn`), so closing it interrupts a pending read and that

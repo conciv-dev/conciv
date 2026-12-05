@@ -3,6 +3,7 @@ import {
   Show,
   createMemo,
   createRenderEffect,
+  createResource,
   createRoot,
   getOwner,
   on,
@@ -113,10 +114,28 @@ function routerConfig(
   } satisfies Partial<ConcivRouterConfig>
 }
 
-function renderRouter(router: ConcivRouter, closeFirst: ReadonlyArray<() => void>): JSX.Element {
-  const tree = createRoot((disposeTree) => ({disposeTree, view: <RouterProvider router={router} />}), getOwner())
+function loadKnownLocation(router: ConcivRouter, navigation: Pick<Navigation, 'settled'>): Promise<void> {
+  return navigation.settled.then(() => {
+    router.load().catch((error: unknown) => {
+      log.error({action: 'widget', message: 'the router did not load the widget’s first location', error})
+    })
+  })
+}
+
+function renderRouter(router: ConcivRouter, navigation: Navigation): JSX.Element {
+  const tree = createRoot((disposeTree) => {
+    const [known] = createResource(() => loadKnownLocation(router, navigation))
+    return {
+      disposeTree,
+      view: (
+        <Show when={known.state === 'ready'}>
+          <RouterProvider router={router} />
+        </Show>
+      ),
+    }
+  }, getOwner())
   const teardown = [
-    ...closeFirst,
+    ...ownedHistoryTeardown(navigation),
     tree.disposeTree,
     () => disposeConcivRouter(router),
     () => router.options.context.queryClient.clear(),
@@ -221,7 +240,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       })
     await Promise.all([trusted, followed])
   }
-  return renderRouter(router, ownedHistoryTeardown(navigation))
+  return renderRouter(router, navigation)
 }
 
 function ServersApp(props: AppParts): JSX.Element {
@@ -231,7 +250,7 @@ function ServersApp(props: AppParts): JSX.Element {
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(connection, () => session.read())
   followWidgetLog(client, connection(), platform.timings)
-  const navigation = navigationHistory(platform.navigation)
+  const navigation = {...navigationHistory(platform.navigation), settled: Promise.resolve()}
   const router = createConcivRouter({
     ...routerConfig(
       {
@@ -241,7 +260,7 @@ function ServersApp(props: AppParts): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      {history: navigation.history, settled: Promise.resolve()},
+      navigation,
       session,
     ),
     servers: true,
@@ -255,7 +274,7 @@ function ServersApp(props: AppParts): JSX.Element {
       platform.connect(nextApiBase, token)
     },
   })
-  return renderRouter(router, ownedHistoryTeardown(navigation))
+  return renderRouter(router, navigation)
 }
 
 export function ConcivApp(props: {platform: Platform}): JSX.Element {

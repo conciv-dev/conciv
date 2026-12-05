@@ -19,7 +19,7 @@ type PersistHistoryInput = {
   readonly changes: Watch<HistoryChange>
   readonly restore: (stack: Stack) => void
   readonly settled: () => void
-  readonly trust: Watch<boolean>
+  readonly trust: Watch<'trusted' | 'checking' | 'untrusted'>
 }
 
 function readEvent(adapter: HistoryAdapter): Effect.Effect<HistoryPersistEvent> {
@@ -80,7 +80,7 @@ export const persistHistory = Effect.fn('History.persist')(function* (input: Per
   }
   const stops = [
     input.changes((change) => dispatch({type: 'changed', ...change})),
-    input.trust((trusted) => dispatch({type: trusted ? 'trusted' : 'untrusted'})),
+    input.trust((trust) => dispatch({type: trust})),
     watchLeaving(() => dispatch({type: 'left'})),
   ]
   yield* Scope.addFinalizer(

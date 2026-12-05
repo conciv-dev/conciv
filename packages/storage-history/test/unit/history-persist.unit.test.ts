@@ -16,7 +16,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
 
   const mount = (gated: ReturnType<typeof gatedHistoryAdapter>) => {
     const changes = listeners<HistoryChange>()
-    const trust = listeners<boolean>()
+    const trust = listeners<'trusted' | 'checking' | 'untrusted'>()
     const restored = Promise.withResolvers<Stack>()
     const settled = Promise.withResolvers<'settled'>()
     const scope = Effect.runSync(Scope.make())
@@ -36,7 +36,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     const gated = gatedHistoryAdapter(encodeStack(at('/saved')))
     const {changes, trust, restored, settled, scope} = mount(gated)
 
-    trust.emit(true)
+    trust.emit('trusted')
     const read = await gated.nextRead()
     read.answer()
     expect((await restored).entries.map((entry) => entry.href)).toEqual(['/', '/saved'])
@@ -55,8 +55,8 @@ describe('a mounted widget keeps its history in the adapter', () => {
     expect(current(gated.saved())).toBe('/first')
 
     await third.answer('failed')
-    trust.emit(false)
-    trust.emit(true)
+    trust.emit('checking')
+    trust.emit('trusted')
     const retried = await gated.nextWrite()
     expect(current(retried.value)).toBe('/third')
     await retried.answer('applied')
@@ -72,7 +72,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
 
     const closing = mount(gated)
     const outcome = Promise.race([closing.restored.then(() => 'restored'), closing.settled])
-    closing.trust.emit(true)
+    closing.trust.emit('trusted')
     const pending = await gated.nextRead()
     expect(gated.readsOpen()).toBe(1)
     await Effect.runPromise(Scope.close(closing.scope, Exit.void))

@@ -398,7 +398,7 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a move made before the engine answers is kept, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, nothing shows until the engine answers and then it opens where it was and one click closes it, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -467,31 +467,33 @@ describe('a named widget across a remount', () => {
 
     const asked = Promise.withResolvers<void>()
     const answer = Promise.withResolvers<void>()
-    const written = Promise.withResolvers<string>()
     const slow = shellEngine(
       createFakeEngine({
+        sessions: [{id: 'ses_release', title: 'Plan the release'}],
         handlers: {
           history: {
             read: async () => {
               asked.resolve()
               await answer.promise
-              return {value: JSON.stringify({entries: [{href: '/'}], index: 0}), created: false}
-            },
-            write: ({value}) => {
-              written.resolve(value)
-              return {applied: true}
+              return {
+                value: JSON.stringify({entries: [{href: '/panel/ses_release?open=true'}], index: 0}),
+                created: false,
+              }
             },
           },
         },
       }),
     )
-    await mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
+    const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
     await asked.promise
-    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
     answer.resolve()
-    expect(await written.promise).toContain('/panel/')
+    await mounted
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     cleanup()
 
     await mountShell({engine, navigation: {widget: undefined}})

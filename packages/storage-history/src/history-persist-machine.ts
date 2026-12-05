@@ -1,7 +1,12 @@
 import type {EvlogError} from 'evlog'
 import type {Stack} from './stack.js'
 
-type Unread = {readonly trusted: boolean; readonly latest: Stack | undefined; readonly user: boolean}
+type Unread = {
+  readonly trusted: boolean
+  readonly latest: Stack | undefined
+  readonly user: boolean
+  readonly settled: boolean
+}
 
 type HistoryPersistState =
   | ({readonly type: 'waiting-trust'} & Unread)
@@ -14,6 +19,7 @@ type HistoryPersistState =
 
 export type HistoryPersistEvent =
   | {readonly type: 'trusted'}
+  | {readonly type: 'checking'}
   | {readonly type: 'untrusted'}
   | {readonly type: 'read-done'; readonly stack: Stack | undefined}
   | {readonly type: 'read-failed'; readonly error: EvlogError}
@@ -41,7 +47,7 @@ type WritingState = Extract<HistoryPersistState, {type: 'writing'}>
 type ClosingState = Extract<HistoryPersistState, {type: 'closing'}>
 
 export function startHistoryPersist(): HistoryPersistTransition {
-  return {state: {type: 'waiting-trust', trusted: false, latest: undefined, user: false}, effects: []}
+  return {state: {type: 'waiting-trust', trusted: false, latest: undefined, user: false, settled: false}, effects: []}
 }
 
 function read(from: Unread): HistoryPersistTransition {
@@ -54,11 +60,19 @@ function send(trusted: boolean, stack: Stack | undefined): HistoryPersistTransit
 }
 
 function unread(state: UnreadState): Unread {
-  return {trusted: state.trusted, latest: state.latest, user: state.user}
+  return {trusted: state.trusted, latest: state.latest, user: state.user, settled: state.settled}
 }
 
 function seen(state: UnreadState, event: Extract<HistoryPersistEvent, {type: 'changed'}>): Unread {
-  return {trusted: state.trusted, latest: event.stack, user: state.user || event.user}
+  return {...unread(state), latest: event.stack, user: state.user || event.user}
+}
+
+function settling(state: UnreadState): readonly HistoryPersistEffect[] {
+  return state.settled ? [] : [{type: 'settled'}]
+}
+
+function distrusted(event: HistoryPersistEvent): boolean {
+  return event.type === 'checking' || event.type === 'untrusted'
 }
 
 function afterWaiting(
@@ -66,7 +80,8 @@ function afterWaiting(
   event: HistoryPersistEvent,
 ): HistoryPersistTransition {
   if (event.type === 'trusted') return read({...unread(state), trusted: true})
-  if (event.type === 'untrusted') return {state: {...state, trusted: false}, effects: []}
+  if (event.type === 'checking') return {state: {...state, trusted: false}, effects: []}
+  if (event.type === 'untrusted') return {state: {...state, trusted: false, settled: true}, effects: settling(state)}
   if (event.type === 'changed') {
     const next = seen(state, event)
     return next.trusted ? read(next) : {state: {type: 'waiting-trust', ...next}, effects: []}
@@ -79,33 +94,36 @@ function afterReading(
   state: Extract<HistoryPersistState, {type: 'reading'}>,
   event: HistoryPersistEvent,
 ): HistoryPersistTransition {
-  if (event.type === 'trusted' || event.type === 'untrusted')
+  if (event.type === 'trusted' || distrusted(event))
     return {state: {...state, trusted: event.type === 'trusted'}, effects: []}
   if (event.type === 'changed') return {state: {type: 'reading', ...seen(state, event)}, effects: []}
   if (event.type === 'read-failed')
-    return {state: {type: 'waiting-trust', ...unread(state)}, effects: [{type: 'log', error: event.error}]}
+    return {
+      state: {type: 'waiting-trust', ...unread(state), settled: true},
+      effects: [{type: 'log', error: event.error}, ...settling(state)],
+    }
   if (event.type !== 'read-done') return {state, effects: []}
-  if (state.user || event.stack === undefined) {
+  if (state.user || state.settled || event.stack === undefined) {
     const sent = send(state.trusted, state.latest)
-    return {state: sent.state, effects: [...sent.effects, {type: 'settled'}]}
+    return {state: sent.state, effects: [...sent.effects, ...settling(state)]}
   }
   return {
     state: {type: 'idle', trusted: state.trusted, pending: undefined},
-    effects: [{type: 'restore', stack: event.stack}, {type: 'settled'}],
+    effects: [{type: 'restore', stack: event.stack}, ...settling(state)],
   }
 }
 
 function afterIdle(state: IdleState, event: HistoryPersistEvent): HistoryPersistTransition {
   if (event.type === 'changed') return send(state.trusted, event.stack)
   if (event.type === 'trusted') return send(true, state.pending)
-  if (event.type === 'untrusted') return {state: {...state, trusted: false}, effects: []}
+  if (distrusted(event)) return {state: {...state, trusted: false}, effects: []}
   if (event.type === 'left') return send(state.trusted, state.pending)
   return {state, effects: []}
 }
 
 function afterWriting(state: WritingState, event: HistoryPersistEvent): HistoryPersistTransition {
   if (event.type === 'changed') return {state: {...state, pending: event.stack}, effects: []}
-  if (event.type === 'trusted' || event.type === 'untrusted')
+  if (event.type === 'trusted' || distrusted(event))
     return {state: {...state, trusted: event.type === 'trusted'}, effects: []}
   if (event.type === 'write-done')
     return event.applied ? send(state.trusted, state.pending) : {state: {type: 'stale'}, effects: []}

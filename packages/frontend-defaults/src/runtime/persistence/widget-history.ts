@@ -1,14 +1,19 @@
 import {Effect, Exit, Scope} from 'effect'
-import {makeEngineRpcClient, type EngineConnection} from '@conciv/client'
+import {makeEngineRpcClient, type EngineConnection, type TrustStatus} from '@conciv/client'
 import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {engineHistoryAdapter, memoryHistoryAdapter, persistHistory, type StoredHistory} from '@internal/storage-history'
 
 export type WidgetHistoryKey = {readonly widget: WidgetId; readonly tab: BrowserTabId}
 
+function historyTrust(status: TrustStatus): 'trusted' | 'checking' | 'untrusted' {
+  if (status === 'trusted' || status === 'checking') return status
+  return 'untrusted'
+}
+
 function watchTrust(trust: EngineConnection['trust']) {
-  return (listener: (trusted: boolean) => void): (() => void) => {
-    listener(trust.status() === 'trusted')
-    return trust.subscribe((status) => listener(status === 'trusted'))
+  return (listener: (trust: 'trusted' | 'checking' | 'untrusted') => void): (() => void) => {
+    listener(historyTrust(trust.status()))
+    return trust.subscribe((status) => listener(historyTrust(status)))
   }
 }
 
@@ -17,6 +22,7 @@ export function persistWidgetHistory(
   connection: EngineConnection,
   key: WidgetHistoryKey | undefined,
 ): () => void {
+  if (key === undefined) stored.settle()
   const adapter =
     key === undefined
       ? memoryHistoryAdapter()

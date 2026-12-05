@@ -20,6 +20,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
   const notStored = persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'})
   const trusted: HistoryPersistEvent = {type: 'trusted'}
   const untrusted: HistoryPersistEvent = {type: 'untrusted'}
+  const checking: HistoryPersistEvent = {type: 'checking'}
   const left: HistoryPersistEvent = {type: 'left'}
   const read = (stack = row): HistoryPersistEvent => ({type: 'read-done', stack})
   const user = (stack = first): HistoryPersistEvent => ({type: 'changed', stack, user: true})
@@ -121,22 +122,30 @@ describe('the widget history reaches the engine once it is trusted, one write at
       state: 'writing',
     },
     {
-      name: 'a failed read is logged and read again on the next change, and the history settles only once a read lands',
-      events: [trusted, readFailed, system(), read()],
+      name: 'a failed read is logged and settles the history once, it is read again on the page left and the next change, and a read after the history settled writes over the row instead of restoring it',
+      events: [trusted, readFailed, left, readFailed, system(), read()],
       effects: [
         {type: 'read'},
         {type: 'log', error: notRead},
-        {type: 'read'},
-        {type: 'restore', stack: row},
         {type: 'settled'},
+        {type: 'read'},
+        {type: 'log', error: notRead},
+        {type: 'read'},
+        {type: 'write', stack: first},
       ],
-      state: 'idle',
+      state: 'writing',
     },
     {
-      name: 'a failed read does not settle the history',
+      name: 'a failed read settles the history',
       events: [trusted, readFailed],
-      effects: [{type: 'read'}, {type: 'log', error: notRead}],
+      effects: [{type: 'read'}, {type: 'log', error: notRead}, {type: 'settled'}],
       state: 'waiting-trust',
+    },
+    {
+      name: 'a trust check does not settle the history, an engine that does not trust the browser settles it at once, and the read after a login keeps the user’s stack',
+      events: [checking, system(), untrusted, untrusted, user(second), trusted, read()],
+      effects: [{type: 'settled'}, {type: 'read'}, {type: 'write', stack: second}],
+      state: 'writing',
     },
     {
       name: 'nothing is read before the engine trusts the browser',
