@@ -124,6 +124,8 @@ import {
   cancelCodeModeJobs,
   runCodeModeJob,
   waitSessionJobs,
+  makeCodeModePrograms,
+  liveProgramJobs,
   WAIT_JOBS_MS,
   type CodeModeJob,
   type CodeModeWait,
@@ -865,10 +867,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       )
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
+  const programsScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential'))
+  const programs = await pluginHost.runPromise(
+    makeCodeModePrograms(
+      async (sessionID, program) => {
+        await planeRef.current?.saveProgram(sessionID, program)
+      },
+      async (sessionID, program) => {
+        await planeRef.current?.storeProgram(sessionID, program)
+      },
+    ).pipe(Scope.provide(programsScope)),
+  )
   const codeModeJob: CodeModeJob = (input) =>
-    pluginHost.runPromise(runCodeModeJob(opts.ids, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS))
+    pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
+  const codeModeWait: CodeModeWait = (sessionID, ids, emit) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -904,6 +917,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
+      livePrograms: () => pluginHost.runPromise(liveProgramJobs(programs)),
       inbox: {
         promote: (sessionId) =>
           pluginHost.runPromise(
@@ -1057,6 +1071,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeRpc', plugins.closeRpc),
           disposeStep('closePlugins', plugins.closePlugins),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
+          disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
           disposeStep('closePermissions', plugins.closePermissions),
           disposeStep('endAllRuns', () => plane.endAllRuns()),
           disposeStep('shutdownPtys', ptys.shutdown),

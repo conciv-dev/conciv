@@ -1,10 +1,17 @@
 import type {Origin as ToolOrigin} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
-import {approvalRequestedEvent, ChatEventType, sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
+import {
+  approvalRequestedEvent,
+  ChatEventType,
+  codeModeActivity,
+  codeModeRowId,
+  sessionRunEvent,
+  type ChatEvent,
+  type CodeModeProgram,
+} from '@conciv/types/chat-event-types'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
 import {
-  childCardChunks,
   createChatServer,
   drizzleChatStores,
   inSpan,
@@ -31,7 +38,8 @@ import {clearThread, runningThreadIds} from './stores.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
 import {aiErrors} from '@conciv/errors'
-import type {CodeModeJob, CodeModeWait} from './code-mode-job.js'
+import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
+import {withLostPrograms} from './codemode/program.js'
 
 export {assistCapabilities, toolDomainCapabilities, type CodeCapability, type ToolDomain} from './code-mode.js'
 export type {SessionPort} from './turn.js'
@@ -54,6 +62,7 @@ type ChatPlaneDeps = TurnDeps & {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
+  livePrograms: () => Promise<ReadonlySet<string>>
 }
 
 export type CodeTool = {
@@ -66,7 +75,7 @@ export type CodeTool = {
 export type CodeSandbox = {
   capabilities: {name: string; description: string}[]
   inventory: CodeModeCatalog.Inventory
-  run: (code: string, parentToolCallId: string | null, signal?: AbortSignal) => Promise<unknown>
+  run: (code: string, report: ProgramSink, signal?: AbortSignal) => Promise<unknown>
   discover: {description: string; run: (toolNames: string[]) => Promise<unknown>} | null
   declaredCodes: ReadonlySet<string>
 }
@@ -88,6 +97,8 @@ export type ChatPlane = {
   endAllRuns: () => Promise<void>
   live: (sessionId: SessionId) => Promise<boolean>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
+  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
+  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Promise<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
@@ -159,7 +170,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         await transcripts.sync(sessionId)
     }
     const thread = await server.hydrate(sessionId, window)
-    const messages = normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId)))
+    const messages = withLostPrograms(
+      normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
+      await deps.livePrograms(),
+      Date.now(),
+    )
     const runs = await Effect.runPromise(
       deps.db
         .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
@@ -245,23 +260,23 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, origin}, deps.driver !== null)
     const runner = server.codeRunner(toolSet.codeMode, toolSet.search)
     if (runner === null && toolSet.direct.length === 0) return null
-    const emitter = (parentToolCallId: string | null) => (name: string, value: Record<string, unknown>) => {
-      const chunk: ChatEvent = {type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()}
-      for (const card of childCardChunks(chunk, parentToolCallId, cappedValue, deps.ids) ?? [chunk]) {
-        if (card.type === ChatEventType.TOOL_CALL_START) {
-          ui.noteToolCall(sessionId, card.toolCallId, card.toolCallName)
-        }
-        publish(card)
-      }
-    }
-    const direct = codeTools(toolSet.direct, toolSet.directed, emitter)
+    const emit = (name: string, value: Record<string, unknown>) =>
+      publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})
+    const direct = codeTools(toolSet.direct, toolSet.directed, emit)
     const inventory = toolSet.inventory
     if (runner === null || inventory === undefined) return {code: null, direct}
     return {
       code: {
         capabilities: toolSet.codeMode.map((tool) => ({name: tool.name, description: tool.description})),
         inventory,
-        run: (code, parentToolCallId, signal) => runner.run(code, emitter(parentToolCallId), signal),
+        run: (code, report, signal) =>
+          runner.run(
+            code,
+            (name, value) => {
+              if (!report(name, value)) emit(name, value)
+            },
+            signal,
+          ),
         discover: runner.discover,
         declaredCodes: new Set(capabilities.flatMap((capability) => capability.errors.map(({code}) => code))),
       },
@@ -288,6 +303,10 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     endAllRuns: () => server.endAllRuns(),
     live: async (sessionId) => (await stores.runs.findActiveRun(sessionId)) !== null,
     record: (sessionId, chunks) => server.record(sessionId, chunks),
+    saveProgram: (sessionId, program) =>
+      server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
+    storeProgram: (sessionId, program) =>
+      server.storeActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
     recordRunError: async (sessionId, runId, message) => {
@@ -324,7 +343,7 @@ function deliveredIds(messages: readonly ModelMessage[]): string[] {
   return messages.flatMap((message) => (message.id === undefined ? [] : [message.id]))
 }
 
-type Emitter = (parentToolCallId: string | null) => (name: string, value: Record<string, unknown>) => void
+type Emitter = (name: string, value: Record<string, unknown>) => void
 
 function codeTools(tools: readonly ChatTool[], capabilities: readonly CodeCapability[], emitter: Emitter): CodeTool[] {
   return tools.flatMap((tool): CodeTool[] => {
@@ -339,7 +358,7 @@ function codeTools(tools: readonly ChatTool[], capabilities: readonly CodeCapabi
         run: async (input, parentToolCallId, signal) =>
           execute(input, {
             toolCallId: parentToolCallId,
-            emitCustomEvent: emitter(parentToolCallId),
+            emitCustomEvent: emitter,
             abortSignal: signal,
           }),
       },
