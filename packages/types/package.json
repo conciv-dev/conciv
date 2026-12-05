@@ -106,9 +106,9 @@
       "types": "./dist/secret-key.d.ts",
       "import": "./dist/secret-key.js"
     },
-    "./pending": {
-      "types": "./dist/pending.d.ts",
-      "import": "./dist/pending.js"
+    "./min-delay": {
+      "types": "./dist/min-delay.d.ts",
+      "import": "./dist/min-delay.js"
     }
   },
   "publishConfig": {
@@ -118,8 +118,7 @@
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "publint": "publint",
-    "attw": "attw --pack . --profile esm-only",
-    "test": "vitest run"
+    "attw": "attw --pack . --profile esm-only"
   },
   "dependencies": {
     "@conciv/errors": "workspace:*",
@@ -129,17 +128,12 @@
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",
-    "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
-    "vite": "catalog:",
-    "vitest": "catalog:"
+    "vite": "catalog:"
   },
   "engines": {
     "node": ">=22.19.0"
-  },
-  "conciv": {
-    "testBudget": 1
   }
 }

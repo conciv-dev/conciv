@@ -12,7 +12,7 @@ export function PluginLoader(): JSX.Element {
 
 export function LoadingState(props: {title: string}): JSX.Element {
   return (
-    <div role="status" class="anim-pending flex flex-1 flex-col min-h-0">
+    <div role="status" class="anim-show-delayed flex flex-1 flex-col min-h-0">
       <Empty.Root>
         <Empty.Header>
           <Empty.Media>

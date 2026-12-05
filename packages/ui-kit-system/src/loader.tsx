@@ -36,7 +36,7 @@ function Root(
       translations={DEFAULT_TRANSLATIONS}
       {...rest}
       value={null}
-      class={`${ROOT}  ${local.immediate ? '' : 'anim-pending'}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
+      class={`${ROOT}  ${local.immediate ? '' : 'anim-show-delayed'}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
       data-size={local.size ?? 'md'}
     />
   )

@@ -1,7 +1,7 @@
 import {Match, Suspense, Switch, type JSX} from 'solid-js'
 import {useQuery, type UseQueryResult} from '@conciv/client'
 import {RecorderErrorNotice} from './notices.js'
-import {Style, pending, usePlugin} from '@conciv/frontend-plugin-api'
+import {Style, minDelay, usePlugin} from '@conciv/frontend-plugin-api'
 import {loadPlayerKit, type PlayerKit} from './player.js'
 
 export function usePlayerKit(): UseQueryResult<PlayerKit> {
@@ -9,7 +9,7 @@ export function usePlayerKit(): UseQueryResult<PlayerKit> {
   return useQuery(() => ({
     queryKey: ['plugin', 'recorder', 'player-kit'],
     queryFn: () =>
-      pending(loadPlayerKit()).then((kit) => {
+      minDelay(loadPlayerKit()).then((kit) => {
         ctx.add(Style, kit.css)
         return kit
       }),

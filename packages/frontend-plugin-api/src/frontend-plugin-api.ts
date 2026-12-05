@@ -10,7 +10,8 @@ export * from './reactive.js'
 
 export * from './mount.js'
 
-export {PENDING, pending, type PendingTiming} from '@conciv/types/pending'
+export {minDelay} from '@conciv/client'
+export {MIN_DELAY, type MinDelayTiming} from '@conciv/types/min-delay'
 
 export type {Context, SetupContext} from './context.js'
 

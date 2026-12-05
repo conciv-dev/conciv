@@ -24,6 +24,7 @@ import {
 } from 'effect'
 import type {EngineConnection} from '@conciv/client'
 import type {ConcivClient} from '@conciv/client'
+import {minDelay} from '@conciv/client'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginEnabled, pluginIdAvailable, shipsPluginExperimental, type EnableState, type Installed} from './installed'
@@ -39,7 +40,6 @@ import {createManager} from './manager'
 import type {PluginExperimentalSource} from './plugins'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
-import {pending} from '@conciv/types/pending'
 
 const text = (maximum: number) => z.string().min(1).max(maximum)
 
@@ -187,7 +187,7 @@ function livePluginEngine(
     }),
     bundle: (pluginId) =>
       Effect.tryPromise({
-        try: (signal) => pending(client.plugin.experimental({id: pluginId}, {signal})).then((result) => result.data),
+        try: (signal) => minDelay(client.plugin.experimental({id: pluginId}, {signal})).then((result) => result.data),
         catch: (cause) => cause,
       }),
     enableState: callbackStream<readonly EnableState[]>((emit, fail) => enableStore.on(emit, fail)),
