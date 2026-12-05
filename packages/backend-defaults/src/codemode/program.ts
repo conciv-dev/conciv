@@ -69,7 +69,10 @@ export function transitionCalls(program: CodeModeProgram, event: ProgramEvent): 
   return Match.value(event).pipe(
     Match.discriminatorsExhaustive('type')({
       started: () => program,
-      finished: (done) => ({...program, status: done.success ? ('succeeded' as const) : ('failed' as const)}),
+      finished: (done) =>
+        program.status === 'running'
+          ? {...program, status: done.success ? ('succeeded' as const) : ('failed' as const)}
+          : program,
       call: (called) =>
         program.calls.some((call) => call.id === called.id)
           ? program

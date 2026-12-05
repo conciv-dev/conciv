@@ -132,6 +132,7 @@ type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Promise<v
 export type CodeModePrograms = {
   readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
   readonly save: ProgramSave
+  readonly stop: Effect.Effect<void>
 }
 
 const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
@@ -152,14 +153,13 @@ export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function*
   store: ProgramSave,
 ) {
   const live = yield* Ref.make<Readonly<Record<string, LiveProgram>>>({})
-  yield* Effect.addFinalizer(() =>
-    Effect.all([Ref.get(live), Clock.currentTimeMillis]).pipe(
-      Effect.flatMap(([programs, at]) =>
-        Effect.forEach(Object.values(programs), storeStopped(store, at), {concurrency: 'unbounded'}),
-      ),
+  const stop = Effect.all([Ref.get(live), Clock.currentTimeMillis]).pipe(
+    Effect.flatMap(([programs, at]) =>
+      Effect.forEach(Object.values(programs), storeStopped(store, at), {concurrency: 'unbounded', discard: true}),
     ),
   )
-  return {live, save} satisfies CodeModePrograms
+  yield* Effect.addFinalizer(() => stop)
+  return {live, save, stop} satisfies CodeModePrograms
 })
 
 export const liveProgramJobs = (programs: CodeModePrograms) =>
