@@ -104,7 +104,14 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
                         <Menu.ItemGroupLabel class="block line-clamp-3 max-w-80 [overflow-wrap:anywhere]">
                           <span dir="auto">{current().title ?? current().label}</span>
                         </Menu.ItemGroupLabel>
-                        <For each={rows()}>
+                        <For
+                          each={rows()}
+                          fallback={
+                            <Menu.Item value="nothing-here" disabled>
+                              Nothing here
+                            </Menu.Item>
+                          }
+                        >
                           {(row, index) => (
                             <Menu.Item
                               value={String(index())}

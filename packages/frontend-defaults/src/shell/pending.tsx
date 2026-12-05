@@ -1,6 +1,6 @@
 import {Show, type JSX} from 'solid-js'
 import {useRouteContext} from '@tanstack/solid-router'
-import {Loader} from '@conciv/ui-kit-system'
+import {Empty, Loader} from '@conciv/ui-kit-system'
 
 const SKEL = 'skel-bg [background-size:200%_100%] anim-skel'
 
@@ -46,6 +46,23 @@ export function ComposerActionsPending(): JSX.Element {
       <div class={`${SKEL} size-8.5 rounded-chat-pill`} aria-hidden="true" />
       <div class={`${SKEL} size-8.5 rounded-chat-pill`} aria-hidden="true" />
       <span class="sr-only">Loading composer actions…</span>
+    </div>
+  )
+}
+
+export function LoadingEmpty(props: {title: string}): JSX.Element {
+  return (
+    <div role="status" class="flex flex-1 flex-col min-h-0">
+      <Empty.Root>
+        <Empty.Header>
+          <Empty.Media variant="icon">
+            <Loader.Root size="sm" bare>
+              <Loader.Indicator class="size-3.5" />
+            </Loader.Root>
+          </Empty.Media>
+          <Empty.Title>{props.title}</Empty.Title>
+        </Empty.Header>
+      </Empty.Root>
     </div>
   )
 }

@@ -3,13 +3,14 @@ import {useInfiniteQuery, useQuery} from '@conciv/client'
 import {
   Button,
   ClipboardCopyButton,
+  Empty,
   Kbd,
   Popover,
   TruncatedText,
   useFormatHotkey,
   useHotkeys,
 } from '@conciv/ui-kit-system'
-import {ChatProvider, MarkdownHighlightProvider, Thread, useThreadViewport, type Chat} from '@conciv/ui-kit-chat'
+import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, useThreadViewport, type Chat} from '@conciv/ui-kit-chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData} from '../app/context.js'
@@ -195,6 +196,16 @@ function PreviewThread(props: {
               failed={props.failed}
               load={props.load}
             />
+            <Thread.Welcome>
+              <Empty.Root>
+                <Empty.Header>
+                  <Empty.Media variant="icon">
+                    <Icon name="message-square" />
+                  </Empty.Media>
+                  <Empty.Title>No messages yet</Empty.Title>
+                </Empty.Header>
+              </Empty.Root>
+            </Thread.Welcome>
             <Thread.Messages readOnly />
           </Thread.Viewport>
         </Thread>

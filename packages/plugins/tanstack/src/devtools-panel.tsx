@@ -17,8 +17,6 @@ import {failureMessage, routerFromFiber} from './router-adapter.js'
 import {follow, runInOwnerScope} from './solid-runtime.js'
 import {Definition, type DevtoolsAvailable} from './rpc.js'
 
-const NARROW = "The devtools need more room. Drag the pane's edge to widen it."
-
 const NONE: DevtoolsAvailable = {router: false, query: false, base: '/'}
 
 type ReactModule = {readonly createElement: typeof createElement; readonly createRoot: typeof createRoot}
@@ -89,9 +87,20 @@ type DevtoolsSpec = {
 function renderDevtools(ui: InternalUi, Pane: () => JSX.Element): JSX.Element {
   return (
     <div class="@container h-full min-h-0">
-      <p class="text-chat-sm text-chat-text-3 p-3 @lg:hidden">{NARROW}</p>
+      <ui.Empty
+        class="h-full @lg:hidden"
+        icon={<ui.Icon name="columns-2" />}
+        title="The devtools need more room"
+        description="Drag the pane's edge to widen it."
+      />
       <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={failureMessage(error)} />}>
-        <Suspense>
+        <Suspense
+          fallback={
+            <div role="status" class="flex-col h-full min-h-0 hidden @lg:flex">
+              <ui.Empty icon={<ui.Loader size="small" />} title="Loading the devtools" />
+            </div>
+          }
+        >
           <Pane />
         </Suspense>
       </ErrorBoundary>

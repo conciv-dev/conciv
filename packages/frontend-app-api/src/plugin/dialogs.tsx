@@ -201,7 +201,7 @@ export function PluginSelectDialog<T>(props: {options: SelectOptions<T>; done: (
                 </Listbox.Content>
                 <Show when={collection().size === 0}>
                   <p role="status" class={LIST_PANEL_MESSAGE}>
-                    No results found
+                    {store.query.trim() === '' ? 'Nothing to pick from' : `No results for “${store.query.trim()}”`}
                   </p>
                 </Show>
               </>

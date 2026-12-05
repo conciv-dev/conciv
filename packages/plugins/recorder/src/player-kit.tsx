@@ -1,6 +1,6 @@
 import {Match, Switch, type JSX} from 'solid-js'
 import {useQuery, type UseQueryResult} from '@conciv/client'
-import {RecorderErrorNotice, RecorderNotice} from './notices.js'
+import {RecorderErrorNotice, RecorderLoading} from './notices.js'
 import {Style, usePlugin} from '@conciv/frontend-plugin-api'
 import {loadPlayerKit, type PlayerKit} from './player.js'
 
@@ -26,7 +26,7 @@ export function PlayerKitSwitch(props: {
 }): JSX.Element {
   const loaded = (): PlayerKit | undefined => (props.kit.isSuccess ? props.kit.data : undefined)
   return (
-    <Switch fallback={<RecorderNotice text="Loading player…" />}>
+    <Switch fallback={<RecorderLoading text="Loading player…" />}>
       <Match when={props.kit.isError}>
         <RecorderErrorNotice retry={() => location.reload()} text="Could not load the player." />
       </Match>

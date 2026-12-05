@@ -260,9 +260,13 @@ function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () =>
         )}
       </Match>
       <Match when={run().status === 'idle'}>
-        <p role="status" aria-live="polite" class="text-chat-sm text-chat-text-2">
-          No test run yet
-        </p>
+        <div role="status" aria-live="polite">
+          <props.ui.Empty
+            icon={<props.ui.Icon name="flask-conical" />}
+            title="No test run yet"
+            description="Ask the agent to run the tests; the results show here as they come in."
+          />
+        </div>
       </Match>
     </Switch>
   )

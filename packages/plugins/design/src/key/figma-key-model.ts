@@ -43,5 +43,6 @@ export function createFigmaKey(client: ConcivClient) {
     remove: (credentialId: string) => remove.mutate(credentialId),
     saved: () => saved.data ?? [],
     fromEnv: () => integration.data?.fromEnv === true,
+    loaded: () => saved.isSuccess && integration.isSuccess,
   }
 }

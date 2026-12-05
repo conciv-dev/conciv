@@ -1016,6 +1016,14 @@ export interface UiCalloutProps {
   readonly class?: string
 }
 
+export interface UiEmptyProps {
+  readonly title: string
+  readonly icon?: JSX.Element
+  readonly description?: JSX.Element
+  readonly children?: JSX.Element
+  readonly class?: string
+}
+
 export interface UiKeybindProps {
   readonly keys: readonly string[]
   readonly class?: string
@@ -1315,6 +1323,27 @@ export interface Ui {
    * ```
    */
   Callout(props: UiCalloutProps): JSX.Element
+  /**
+   * What a place shows when it has nothing in it: an icon tile, a title, an optional description and the actions
+   * that fill it, centred in the space it is given. The title carries the meaning; the icon is decoration.
+   *
+   * @param props - The title, an icon (shown in a tile), the description, the actions as children, and a class for the
+   * frame it sits in, such as a fixed height or a dashed border.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.Empty
+   *   icon={<ctx.ui.Icon name="search" />}
+   *   title="No logs match these filters"
+   *   description="Try a wider time range or fewer levels."
+   * >
+   *   <ctx.ui.Button size="small" variant="neutral" onClick={clear}>
+   *     Clear filters
+   *   </ctx.ui.Button>
+   * </ctx.ui.Empty>
+   * ```
+   */
+  Empty(props: UiEmptyProps): JSX.Element
   /**
    * Keys shown as chips, as menus and tooltips show shortcuts.
    *

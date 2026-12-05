@@ -4,7 +4,7 @@ import {z} from 'zod'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {Markdown} from '@conciv/ui-kit-chat'
-import {Chip, parseResultPayload, ToolCard} from '@conciv/ui-kit-chat/tools'
+import {Chip, parseResultPayload, QUIET_TEXT_CLASS, ToolCard} from '@conciv/ui-kit-chat/tools'
 
 const CatalogEntry = z.object({call: z.string(), name: z.string(), summary: z.string()})
 const CatalogList = z.object({tools: z.array(CatalogEntry)})
@@ -80,7 +80,9 @@ function DetailCard(props: {
 function ShellCard(props: {part: ToolCardProps['part']; result: ToolCardProps['result']}): JSX.Element {
   return (
     <ToolCard Icon={Icon} title="Capability catalog" part={props.part} result={props.result}>
-      <span class="text-[length:var(--chat-text-xs)] [color:var(--chat-text-3)]">no APIs returned</span>
+      <Show when={props.result} fallback={<p class={QUIET_TEXT_CLASS}>waiting for the catalog</p>}>
+        <span class="text-[length:var(--chat-text-xs)] [color:var(--chat-text-3)]">no APIs returned</span>
+      </Show>
     </ToolCard>
   )
 }

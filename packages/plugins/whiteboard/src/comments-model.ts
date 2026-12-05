@@ -74,6 +74,9 @@ export function createCommentsModel(room: Accessor<string>) {
       .filter((comment) => !comment.parentId && comment.status !== 'resolved')
       .toSorted((left, right) => right.createdAt - left.createdAt),
   )
+  const hidesResolved = createMemo(
+    () => !view.inbox.showResolved && comments().some((comment) => !comment.parentId && comment.status === 'resolved'),
+  )
   const inboxThreads = createMemo(() => {
     const byDate = comments()
       .filter((comment) => !comment.parentId && (view.inbox.showResolved || comment.status !== 'resolved'))
@@ -200,6 +203,7 @@ export function createCommentsModel(room: Accessor<string>) {
     detachAnchor,
     isUnread,
     inboxThreads,
+    hidesResolved,
     markAllRead,
     replyCount,
     lastActivityAt,

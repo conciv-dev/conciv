@@ -82,10 +82,10 @@ describe('the user records the page and sends it to the agent', () => {
 
     await engine.write(recordingFile, JSON.stringify({events: []}))
     await user.click(screen.getByRole('button', {name: 'Play'}))
-    expect(await screen.findByText('Nothing to replay in this recording.')).toBeVisible()
+    expect(await screen.findByText('Nothing to replay in this recording')).toBeVisible()
     const empty = await screen.findByRole('dialog', {name: 'Screen recording replay'})
     expect(replay).not.toBeInTheDocument()
-    expect(within(empty).getByText('Nothing to replay in this recording.')).toBeVisible()
+    expect(within(empty).getByText('Nothing to replay in this recording')).toBeVisible()
     await user.click(within(empty).getByRole('button', {name: 'Close'}))
 
     await engine.write(recordingFile, '')
