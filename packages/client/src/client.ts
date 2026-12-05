@@ -45,9 +45,16 @@ export type {ChatSession} from './chat.js'
 import {createTanstackQueryUtils, type RouterUtils} from '@orpc/tanstack-query'
 import {contractCode} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
+import {pending} from '@conciv/types/pending'
 
 export function makeQueryUtils(client: EngineClient): RouterUtils<EngineClient> {
-  return createTanstackQueryUtils(client)
+  return createTanstackQueryUtils(client, {
+    queryInterceptors: [
+      ({fnContext, next}) =>
+        fnContext.client.getQueryData(fnContext.queryKey) === undefined ? pending(next()) : next(),
+    ],
+    mutationInterceptors: [({next}) => pending(next())],
+  })
 }
 
 export type QueryUtils = ReturnType<typeof makeQueryUtils>

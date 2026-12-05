@@ -1,0 +1,47 @@
+import {describe, expect, test, vi} from 'vitest'
+import {createORPCClient} from '@orpc/client'
+import {MutationObserver, QueryClient} from '@tanstack/query-core'
+import {makeQueryUtils} from '../../src/client.js'
+import type {EngineClient} from '../../src/connection/rpc-client.js'
+
+describe('the engine query utils', () => {
+  const it = test.extend<{clock: typeof vi}>({
+    clock: async ({task: _task}, use) => {
+      await use(vi.useFakeTimers())
+      vi.useRealTimers()
+    },
+  })
+
+  it('a first load that takes 350ms waits for the loader minimum, a refetch of data already shown does not, and a mutation does', async ({
+    clock,
+  }) => {
+    const answers: PromiseWithResolvers<unknown>[] = []
+    const engine = createORPCClient<EngineClient>({
+      call: () => {
+        const answer = Promise.withResolvers<unknown>()
+        answers.push(answer)
+        return answer.promise
+      },
+    })
+    const answerAfter350ms = async (work: Promise<unknown>): Promise<number> => {
+      const started = Date.now()
+      const settled = work.then(() => Date.now() - started)
+      await clock.advanceTimersByTimeAsync(350)
+      answers.shift()?.resolve({sessions: [], next: null})
+      await clock.advanceTimersByTimeAsync(1000)
+      return settled
+    }
+    const queries = new QueryClient()
+    const utils = makeQueryUtils(engine)
+    const list = utils.sessions.list.queryOptions({input: {}})
+
+    expect(await answerAfter350ms(queries.fetchQuery(list))).toBe(800)
+    expect(await answerAfter350ms(queries.fetchQuery(list))).toBe(350)
+    expect(
+      await answerAfter350ms(
+        new MutationObserver(queries, utils.sessions.delete.mutationOptions()).mutate({sessionId: 'ses_query_utils'}),
+      ),
+    ).toBe(800)
+    queries.clear()
+  })
+})
