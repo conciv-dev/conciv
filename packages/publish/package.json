@@ -26,6 +26,7 @@
   "dependencies": {
     "@changesets/parse": "^1.0.0",
     "@clack/prompts": "catalog:",
+    "@internal/brand": "workspace:*",
     "citty": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
@@ -50,6 +51,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 15
+    "testBudget": 17
   }
 }

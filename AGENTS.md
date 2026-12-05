@@ -437,6 +437,13 @@ maintainer's yes.
 
 ## Plugin landmines
 
+- Before a plugin builds plumbing, look for the primitive in the plugin APIs (`frontend-plugin-api/src/host-apis.ts`,
+  `backend-plugin-api/src/effect/plugin.ts`); what is there is used, not rebuilt.
+- A plugin's saved state (a user's choice, anything that outlives the page) goes through the browser part's
+  `ctx.storage.store(key, {schema, initial, scope})`, or `stores` in the definition for keys known up front. A
+  `{server}` scope is kept by the engine in its settings, per project, for every browser. Never build it yourself: no
+  engine `ctx.storage` plus rpc procedures, change events, revisions or write locks to carry a browser choice.
+
 - Nothing is added to the ui-kit packages (`ui-kit-*`) or to the internal plugin ui (`OpaqueUi.toInternal`,
   `@internal/frontend-app-api`) without the maintainer's specific request. A plugin that misses a part builds it in
   its own package.

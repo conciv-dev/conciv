@@ -6,6 +6,7 @@ import {z} from 'zod'
 import type {RouterHistory} from '@tanstack/solid-router'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
+import {MIN_DELAY} from '@conciv/types/min-delay'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
 import {routeTree} from './routeTree.gen'
@@ -194,8 +195,8 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     history: config.history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
-    defaultPendingMs: 300,
-    defaultPendingMinMs: 500,
+    defaultPendingMs: MIN_DELAY.ms,
+    defaultPendingMinMs: MIN_DELAY.minMs,
     defaultErrorComponent,
     Wrap: ConcivRouterWrap,
     context: {

@@ -12,8 +12,9 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `host-focus.ts`, `hotkey.ts`, `leave-screen.ts`, `widget-layer.ts`: focus lookup on the host page, hotkey parsing (`@tanstack/hotkeys`), leaving a session's screen, the widget's z-index.
 - `link.tsx`: `Link`, TanStack Router's `createLink` over the kit `Anchor`, the one element for every control a user clicks to go somewhere; a `Link` takes a kit button's look from the kit's `buttonClass`.
 - `view-link.ts`: `viewLinkOptions(sessionId, view)`, the link to a session view (`/panel/$sessionId` for `chat`, else `/panel/$sessionId/$view`, both with `replace`), and `useSettingsExitLink()`, the link out of settings while the settings route matches (`viewLinkOptions` of its `sessionId` and its `from`, or `chat`).
-- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`), the session route's (`popOut`) and the quick terminal's (`panes`, `focus`).
-- The media query helper lives in `@internal/frontend-app-api/lib/media-query`.
+- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`) and the quick terminal's (`panes`, `focus`).
+- Media queries use `createMediaQuery` and `createPrefersDark` from `@solid-primitives/media`; the phone query is
+  `PHONE_MEDIA_QUERY` in `@internal/frontend-app-api/lib/media-query`.
 
 ## Invariants
 

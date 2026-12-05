@@ -43,6 +43,7 @@
     "@solid-primitives/date": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",
+    "@solid-primitives/media": "catalog:",
     "@solid-primitives/mutation-observer": "^1.2.4",
     "@solid-primitives/resize-observer": "catalog:",
     "@solid-primitives/storage": "catalog:",
@@ -90,6 +91,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 134
+    "testBudget": 136
   }
 }

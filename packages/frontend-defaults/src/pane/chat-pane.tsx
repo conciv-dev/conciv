@@ -92,7 +92,7 @@ import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
-import {Button} from '@conciv/ui-kit-system'
+import {Button, Empty} from '@conciv/ui-kit-system'
 import type {ApprovalAsk} from '@conciv/types/chat-event-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 
@@ -105,25 +105,27 @@ function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
   const arrivedFromConnect = useArrivedFromConnect()
   const ownComposer = useOwnComposer()
   return (
-    <div class="m-auto text-center">
-      <p class="text-[1.125rem] tracking-[-0.015em] font-semibold mb-3.5 anim-rise-d">
-        {arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}
-      </p>
-      <div class="flex flex-col gap-2" ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
-        <For each={STARTERS}>
-          {(starter, index) => (
-            <Button
-              variant="outline"
-              class={STARTER}
-              style={{'animation-delay': `${100 + index() * 60}ms`}}
-              onClick={() => props.onStarter(starter)}
-            >
-              {starter}
-            </Button>
-          )}
-        </For>
-      </div>
-    </div>
+    <Empty.Root>
+      <Empty.Header>
+        <Empty.Title>{arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
+      </Empty.Header>
+      <Empty.Content ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
+        <div class="flex flex-col gap-2">
+          <For each={STARTERS}>
+            {(starter, index) => (
+              <Button
+                variant="outline"
+                class={STARTER}
+                style={{'animation-delay': `${100 + index() * 60}ms`}}
+                onClick={() => props.onStarter(starter)}
+              >
+                {starter}
+              </Button>
+            )}
+          </For>
+        </div>
+      </Empty.Content>
+    </Empty.Root>
   )
 }
 

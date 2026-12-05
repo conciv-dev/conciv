@@ -36,7 +36,10 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
       <Show
         when={failure()}
         fallback={
-          <Show when={props.terminal.ready(props.session.id)}>
+          <Show
+            when={props.terminal.ready(props.session.id)}
+            fallback={<ctx.ui.Loading title="Starting the terminal" />}
+          >
             <Show keyed when={key()}>
               {(current) => (
                 <ErrorBoundary

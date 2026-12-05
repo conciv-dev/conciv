@@ -98,8 +98,8 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     fix: 'Give the Plugin.define call a window setup function.',
   },
   SETUP_NOT_SYNCHRONOUS: {
-    message: 'Window setup must be synchronous. Start async work with createKeyed or createLatest.',
-    fix: 'Return nothing from setup and start async work with createKeyed or createLatest.',
+    message: 'Window setup must be synchronous. Start async work with createKeyed or useQuery.',
+    fix: 'Return nothing from setup and start async work with createKeyed or useQuery.',
   },
   FOREIGN_CONTRACT: {
     message: ({plugin, contract}: {plugin: string; contract: string}) =>

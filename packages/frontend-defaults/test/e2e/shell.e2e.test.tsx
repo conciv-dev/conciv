@@ -553,7 +553,7 @@ describe('logging in', () => {
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a lazy plugin tab shows the shell loader until its chunk loads and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<{default: Component}>()
@@ -580,6 +580,7 @@ describe('a plugin tab, its dialogs and its overlay', () => {
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
     const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
+    expect(await within(shelfPanel).findByRole('progressbar', {hidden: true})).not.toBeVisible()
     expect(await within(shelfPanel).findByRole('progressbar')).toBeVisible()
     shelfChunk.resolve({default: () => <p>Three books</p>})
     expect(await within(shelfPanel).findByText('Three books')).toBeVisible()

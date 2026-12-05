@@ -1,14 +1,16 @@
 import {describe, expect} from 'vitest'
-import '@tanstack/react-router-devtools'
-import '@tanstack/react-query-devtools'
+import {page} from 'vitest/browser'
+import {createElement} from 'react'
+import type {AnyRouter} from '@tanstack/react-router'
 import {test} from '@conciv/backend-test-utils'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {createFakeEngine} from '@internal/test-utils'
+import {createFakeEngine, type FakeBundle} from '@internal/test-utils'
 import {createExtensionTester, renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
-import {renderTestApp} from '@internal/frontend-test-utils/app'
+import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import tanstack from '../../src/plugin-experimental.js'
+import {importDevtools, startPlantShop} from '../utils/plant-shop.js'
 
 describe('the TanStack cards', () => {
   test('the route manifest card opens by default, counts and lists the routes, and the server-function card opens by default and says there are no calls yet', async () => {
@@ -19,7 +21,10 @@ describe('the TanStack cards', () => {
       status: 'completed',
       output: JSON.stringify(output),
     })
-    await createExtensionTester({plugins: [{id: '@conciv/plugin-tanstack', plugin: tanstack}]}).renderToolCards(
+    await createExtensionTester({
+      engine: useFakeEngine(createFakeEngine()),
+      plugins: [{id: '@conciv/plugin-tanstack', plugin: tanstack}],
+    }).renderToolCards(
       card('tanstack_route_manifest', [
         {path: '/', kind: 'layout', dynamic: false, file: '/workspace/src/routes/__root'},
         {path: '/plants/$plantId', kind: 'page', dynamic: true, file: '/workspace/src/routes/plants.$plantId.tsx'},
@@ -64,42 +69,20 @@ describe('the agent finds the tab through the TanStack plugin', () => {
 describe("the app's own TanStack devtools in the pane", () => {
   test('no tab lists on a page with neither a router nor a query client, then the app mounts a loading screen and still none lists, then the same root renders its providers, both tabs list, and they open on its routes and cached queries', async () => {
     const user = userEvent.setup()
-    const engine = useFakeEngine(
-      createFakeEngine({
-        plugins: {'experimental.tanstack': {devtools: () => ({router: true, query: true, base: '/'})}},
-      }),
-    )
+    const engine = useFakeEngine(createFakeEngine())
     await renderInTestApp({engine, plugins: [pageTestPlugin, {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
+    await importDevtools()
 
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
 
-    const {createElement} = await import('react')
-    const {createRoot} = await import('react-dom/client')
-    const {QueryClient, QueryClientProvider} = await import('@tanstack/react-query')
-    const {Outlet, RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter} =
-      await import('@tanstack/react-router')
-    const rootRoute = createRootRoute({component: () => createElement(Outlet)})
-    const plantsRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: '/plants',
-      component: () => createElement('p', null, 'The plant shop'),
-    })
-    const router = createRouter({
-      routeTree: rootRoute.addChildren([plantsRoute]),
-      history: createMemoryHistory({initialEntries: ['/plants']}),
-    })
-    const queryClient = new QueryClient()
-    queryClient.setQueryData(['plants'], ['Boston fern'])
-    const container = document.createElement('div')
-    document.body.append(container)
-    const app = createRoot(container)
-    app.render(createElement('p', null, 'Loading the shop'))
+    const shop = await startPlantShop()
+    shop.renderLoading()
     expect(await screen.findByText('Loading the shop')).toBeVisible()
     expect(screen.queryByRole('tab', {name: 'Router'})).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', {name: 'Query'})).not.toBeInTheDocument()
 
-    app.render(createElement(QueryClientProvider, {client: queryClient}, createElement(RouterProvider, {router})))
+    shop.render(() => null)
     expect(await screen.findByText('The plant shop')).toBeVisible()
 
     const routerTab = await screen.findByRole('tab', {name: 'Router'})
@@ -113,7 +96,179 @@ describe("the app's own TanStack devtools in the pane", () => {
     await user.click(screen.getByRole('tab', {name: 'Query'}))
     const queryPanel = await screen.findByRole('tabpanel', {name: 'Query'})
     expect(await within(queryPanel).findByText('["plants"]')).toBeVisible()
-    app.unmount()
-    container.remove()
+  })
+})
+
+describe("the app's own floating TanStack devtools", () => {
+  const TANSTACK_BUILD = {
+    id: 'tanstack',
+    dist: import.meta.glob<string>(['../../dist/*.cjs', '../../dist/*.cjs.manifest.json'], {
+      query: '?raw',
+      import: 'default',
+    }),
+  }
+
+  const PAGE_BUILTIN: FakeBundle = {
+    info: {
+      id: pageTestPlugin.id,
+      source: {type: 'builtin'},
+      features: {server: true},
+      state: {status: 'active'},
+    },
+  }
+
+  function devtoolsEngine() {
+    return useFakeEngine(createFakeEngine(servePluginBundle(TANSTACK_BUILD, {bundles: [PAGE_BUILTIN]})))
+  }
+
+  const ROUTER_BUTTON = page.getByRole('button', {name: 'Open TanStack Router Devtools'})
+  const QUERY_BUTTON = page.getByRole('button', {name: 'Open Tanstack query devtools'})
+  const UNIFIED_BUTTON = page.getByRole('button', {name: 'Open TanStack Devtools', exact: true})
+
+  test("with the widget minimized the Router and Query buttons stay with no toast, opening the widget hides both with one toast each, the Router toast brings its button back, TanStack's settings page hides it again and shows the Query one, and a new shell with an empty localStorage keeps those choices from the engine and flies nothing", async () => {
+    const user = userEvent.setup()
+    const engine = devtoolsEngine()
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
+    const {
+      router: {TanStackRouterDevtools},
+      query: {ReactQueryDevtools},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render(() => null)
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+
+    const devtools = (router: AnyRouter) => [
+      createElement(TanStackRouterDevtools, {router, key: 'router'}),
+      createElement(ReactQueryDevtools, {key: 'query'}),
+    ]
+    shop.render(devtools)
+    await expect.element(ROUTER_BUTTON).toBeVisible()
+    await expect.element(QUERY_BUTTON).toBeVisible()
+    expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    const routerToast = await screen.findByRole('status', {name: 'TanStack Router devtools moved into conciv'})
+    await expect.element(routerToast).toBeVisible()
+    await expect.element(page.getByRole('status', {name: 'TanStack Query devtools moved into conciv'})).toBeVisible()
+    expect(screen.getAllByText(/moved into conciv/)).toHaveLength(2)
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
+
+    await user.click(within(routerToast).getByRole('button', {name: "Show TanStack's button"}))
+    await expect.element(ROUTER_BUTTON).toBeVisible()
+
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
+    const routerSwitch = await screen.findByRole('switch', {name: "Show TanStack Router's button"})
+    const querySwitch = await screen.findByRole('switch', {name: "Show TanStack Query's button"})
+    expect(routerSwitch).toBeChecked()
+    expect(querySwitch).not.toBeChecked()
+    await user.click(routerSwitch)
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    await user.click(querySwitch)
+    await expect.element(QUERY_BUTTON).toBeVisible()
+    expect(routerSwitch).not.toBeChecked()
+    expect(querySwitch).toBeChecked()
+
+    shop.render(() => null)
+    await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
+    cleanup()
+    localStorage.clear()
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel/latest?open=true']})
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+    shop.render(devtools)
+    await expect.element(QUERY_BUTTON).toBeVisible()
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    expect(screen.queryByText(/moved into conciv/)).not.toBeInTheDocument()
+  })
+
+  test("on a TanStack Router app the unified TanStack Devtools button flies into the Router and Query tabs with one toast naming them, and TanStack's settings switch shows and hides it", async () => {
+    const user = userEvent.setup()
+    const engine = devtoolsEngine()
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/']})
+    const {
+      devtools: {TanStackDevtools},
+      router: {TanStackRouterDevtoolsPanel},
+      query: {ReactQueryDevtoolsPanel},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render((router) =>
+      createElement(TanStackDevtools, {
+        plugins: [
+          {name: 'TanStack Query', render: createElement(ReactQueryDevtoolsPanel)},
+          {name: 'TanStack Router', render: createElement(TanStackRouterDevtoolsPanel, {router})},
+        ],
+      }),
+    )
+    await expect.element(UNIFIED_BUTTON).toBeVisible()
+
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    const toast = await screen.findByRole('status', {name: 'TanStack Devtools moved into conciv'})
+    await expect.element(within(toast).getByText(/conciv's Router and Query tabs\./)).toBeVisible()
+    expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
+    await expect.element(UNIFIED_BUTTON).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'TanStack'}))
+    const unifiedSwitch = await screen.findByRole('switch', {name: "Show TanStack Devtools' button"})
+    expect(unifiedSwitch).not.toBeChecked()
+    await user.click(unifiedSwitch)
+    await expect.element(UNIFIED_BUTTON).toBeVisible()
+    await user.click(unifiedSwitch)
+    await expect.element(UNIFIED_BUTTON).not.toBeInTheDocument()
+    expect(unifiedSwitch).not.toBeChecked()
+  })
+
+  test("TanStack's buttons hidden in conciv's tabs come back when the widget goes away", async () => {
+    await renderTestApp({
+      engine: devtoolsEngine(),
+      plugins: [pageTestPlugin],
+      initialEntries: ['/panel/latest?open=true'],
+    })
+    const {
+      router: {TanStackRouterDevtools},
+      query: {ReactQueryDevtools},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render(() => null)
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+
+    shop.render((router) => [
+      createElement(TanStackRouterDevtools, {router, key: 'router'}),
+      createElement(ReactQueryDevtools, {key: 'query'}),
+    ])
+    await expect.element(page.getByRole('status', {name: 'TanStack Router devtools moved into conciv'})).toBeVisible()
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
+
+    cleanup()
+    await expect.element(ROUTER_BUTTON).toBeVisible()
+    await expect.element(QUERY_BUTTON).toBeVisible()
+  })
+
+  test('two Query devtools on the page and one leaves while the widget is minimized: opening the widget still hides the one left, with its toast', async () => {
+    const user = userEvent.setup()
+    await renderTestApp({
+      engine: devtoolsEngine(),
+      plugins: [pageTestPlugin],
+      initialEntries: ['/panel/latest?open=true'],
+    })
+    const {
+      query: {ReactQueryDevtools},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render(() => null)
+    expect(await screen.findByRole('tab', {name: 'Query'})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+
+    shop.render(() => [createElement(ReactQueryDevtools, {key: 'a'}), createElement(ReactQueryDevtools, {key: 'b'})])
+    await expect.poll(() => screen.queryAllByRole('button', {name: 'Open Tanstack query devtools'})).toHaveLength(2)
+    shop.render(() => [createElement(ReactQueryDevtools, {key: 'b'})])
+    await expect.poll(() => screen.queryAllByRole('button', {name: 'Open Tanstack query devtools'})).toHaveLength(1)
+
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(page.getByRole('status', {name: 'TanStack Query devtools moved into conciv'})).toBeVisible()
+    await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
   })
 })

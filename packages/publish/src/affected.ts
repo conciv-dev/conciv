@@ -4,11 +4,13 @@ const FULL_RUN_FILES = [
   'pnpm-workspace.yaml',
   'turbo.json',
   'packages/publish/src/ci-shards.ts',
+  'packages/publish/src/shards.ts',
+  'packages/publish/src/affected.ts',
 ]
 
 const FULL_RUN_DIRECTORIES = ['.github/workflows/']
 
-export type AffectedEvent = {name: string | undefined; baseSha: string | undefined; headSha: string | undefined}
+type AffectedEvent = {name: string | undefined; baseSha: string | undefined; headSha: string | undefined}
 
 export type AffectedProbe = {
   mergeBase: (baseSha: string, headSha: string) => string

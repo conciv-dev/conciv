@@ -31,11 +31,11 @@ and session storage are here; `storage.ts`, `persist.ts`, `persist-machine.ts` a
   zod, and an entry that fails is logged and dropped; it is removed once IndexedDB holds a write made after it
   (`pane/README.md`).
 - The persist machine knows the write it started and has not seen settle (`persist-machine.ts`, `writing` on the
-  `clean` and `dirty` states, cleared by `write.settled` or `write.failed` for that same save), and a store stays in
-  `pending` while one is in flight (`holdsUnsavedWork`). The flush when the page is left first sends the machine a
-  `left` event, which starts that unsettled write again through `writeLeaving`. A store dropped from `pending` as soon
-  as its batch timer fires would hide a write still in flight from `pagehide`; the draft write can wait on the draft
-  write chain, or be committing when the page goes, and would be lost on a reload right after typing.
+  `clean` and `dirty` states, cleared by `write.settled` or `write.failed` for that same save). Every store listens for
+  `visibilitychange` and `pagehide` for as long as it lives (`makeEventListener`). The flush when the page is left
+  first sends the machine a `left` event, which starts that unsettled write again through `writeLeaving`, so a write
+  still in flight when the page goes is not lost; the draft write can wait on the draft write chain, or be committing
+  when the page goes, and would be lost on a reload right after typing.
 - The draft database closes itself when another tab opens it at a newer version (`drafts.ts`, the `versionchange`
   listener), so one old tab never blocks a newer one. After the close,
   the old tab stays closed: each later write or blob put fails, is logged, and the composer keeps what is on screen.

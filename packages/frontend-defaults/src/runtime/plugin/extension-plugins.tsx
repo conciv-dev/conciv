@@ -2,7 +2,8 @@ import type {PluginInfo} from '@conciv/client'
 import {EvlogError} from 'evlog'
 import {createMemo, createSignal, createUniqueId, Show, type Accessor} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {Button, Switch} from '@conciv/ui-kit-system'
+import {Icon} from '@conciv/ui-kit-chat'
+import {Button, Empty, Switch} from '@conciv/ui-kit-system'
 import Box from 'lucide-solid/icons/box'
 import {pluginLabel} from './plugin-label'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
@@ -201,11 +202,29 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
 
   return (
     <>
-      <Group>
-        <Key each={props.rows.entries()} by="key">
-          {row}
-        </Key>
-      </Group>
+      <Show
+        when={props.rows.entries().length > 0}
+        fallback={
+          <Empty.Root>
+            <Empty.Header>
+              <Empty.Media variant="icon">
+                <Icon name="puzzle" />
+              </Empty.Media>
+              <Empty.Title>No plugins installed</Empty.Title>
+              <Empty.Description>
+                Add one to the plugins option of conciv() in your build config, as in{' '}
+                <code class="font-chat-mono">conciv({"{plugins: ['@conciv/plugin-test-runner']}"})</code>.
+              </Empty.Description>
+            </Empty.Header>
+          </Empty.Root>
+        }
+      >
+        <Group>
+          <Key each={props.rows.entries()} by="key">
+            {row}
+          </Key>
+        </Group>
+      </Show>
       <Show when={host.installed().some((item) => !item.builtin)}>
         <p class={NOTE}>
           Switches turn off only a plugin's page UI. Add "-&lt;id&gt;" to the plugins option of conciv() in your build

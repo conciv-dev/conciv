@@ -1,5 +1,8 @@
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import type {Plugin, UserConfig} from 'vite'
+import {load} from 'js-yaml'
+import {searchForWorkspaceRoot, type Plugin, type UserConfig} from 'vite'
 import solidPlugin from 'vite-plugin-solid'
 import type {TestProjectInlineConfiguration} from 'vitest/config'
 import {z} from 'zod'
@@ -16,10 +19,9 @@ const WORKSPACE_DIST = /^(?!.*\/node_modules\/).*\/dist\/.*\.m?js$/
 const ISOLATED_HOME = fileURLToPath(new URL('./isolated-home.ts', import.meta.url))
 const UNIT_SETUP = fileURLToPath(new URL('./unit-setup.ts', import.meta.url))
 
-const WORKSPACE_COVERAGE = ['packages', 'packages/plugins', 'apps'].flatMap((group) => [
-  `**/${group}/*/src/**/*.{ts,tsx}`,
-  `**/${group}/*/dist/**/*.js`,
-])
+const WORKSPACE_MANIFEST = 'pnpm-workspace.yaml'
+
+const WorkspaceManifestSchema = z.object({packages: z.array(z.string())})
 
 type AuthorTest = NonNullable<UserConfig['test']>
 
@@ -32,6 +34,13 @@ function pollDefaults(expect: AuthorTest['expect'] = {}): {timeout: number; inte
   return {timeout: expect.poll?.timeout ?? POLL_TIMEOUT_MS, interval: expect.poll?.interval ?? POLL_INTERVAL_MS}
 }
 
+function workspaceCoverage(): string[] {
+  const manifest = readFileSync(join(searchForWorkspaceRoot(process.cwd()), WORKSPACE_MANIFEST), 'utf8')
+  return WorkspaceManifestSchema.parse(load(manifest))
+    .packages.filter((glob) => !glob.startsWith('!'))
+    .flatMap((glob) => [`**/${glob}/src/**/*.{ts,tsx}`, `**/${glob}/dist/**/*.js`])
+}
+
 function testDefaults(test: AuthorTest = {}): AuthorTest {
   return {
     reporters: test.reporters ?? ciReporters(),
@@ -41,7 +50,7 @@ function testDefaults(test: AuthorTest = {}): AuthorTest {
       reporter: ['json-summary', 'lcovonly'],
       reportsDirectory: 'coverage',
       reportOnFailure: true,
-      include: ['src/**/*.{ts,tsx}', 'dist/**/*.js', ...WORKSPACE_COVERAGE],
+      include: ['src/**/*.{ts,tsx}', 'dist/**/*.js', ...workspaceCoverage()],
       exclude: ['test/**', '**/test/**', '**/*.stories.*', '**/node_modules/**'],
       allowExternal: true,
       excludeAfterRemap: true,

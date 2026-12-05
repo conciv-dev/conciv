@@ -32,6 +32,7 @@ import {
   createListCollection,
   Dialog,
   Drawer,
+  Empty,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -51,6 +52,7 @@ import {
   type LoaderSize,
 } from '@conciv/ui-kit-system'
 import {ActionRow, Group, SettingsHeader} from './settings-layout'
+import {LoadingState} from './plugin-loader'
 import {useLayers} from '../lib/layers'
 
 const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
@@ -195,7 +197,7 @@ const publicUi: Ui = {
       </Show>
       <Menu.Positioner>
         <Menu.Content class={MENU_CONTENT}>
-          <For each={props.items}>
+          <For each={props.items} fallback={<MenuItem label="Nothing here" disabled onSelect={() => undefined} />}>
             {(entry) => {
               if (entry.type === 'separator') return <Menu.Separator />
 
@@ -352,7 +354,7 @@ const publicUi: Ui = {
     <Select.Root
       collection={createListCollection({items: [...props.options]})}
       value={props.value === undefined ? [] : [props.value]}
-      disabled={props.disabled}
+      disabled={props.disabled || props.options.length === 0}
       invalid={props.invalid}
       positioning={{placement: props.placement ?? 'bottom-end', gutter: 6}}
       class={props.class}
@@ -363,7 +365,7 @@ const publicUi: Ui = {
     >
       <Select.Control>
         <Select.Trigger aria-label={props.label}>
-          <Select.ValueText placeholder={props.placeholder} />
+          <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
             <Icon name="chevron-down" size="small" class={MUTED_ICON} />
           </Select.Indicator>
@@ -405,6 +407,23 @@ const publicUi: Ui = {
       </Show>
     </Callout.Root>
   ),
+  Empty: (props) => (
+    <Empty.Root class={props.class}>
+      <Empty.Header>
+        <Show when={props.icon}>
+          <Empty.Media variant="icon">{props.icon}</Empty.Media>
+        </Show>
+        <Empty.Title>{props.title}</Empty.Title>
+        <Show when={props.description}>
+          <Empty.Description>{props.description}</Empty.Description>
+        </Show>
+      </Empty.Header>
+      <Show when={props.children}>
+        <Empty.Content>{props.children}</Empty.Content>
+      </Show>
+    </Empty.Root>
+  ),
+  Loading: (props) => <LoadingState title={props.title} />,
   Keybind: (props) => (
     <Show when={props.keys.length > 0}>
       <Keys keys={props.keys} class={props.class} />

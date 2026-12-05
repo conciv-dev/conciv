@@ -2,7 +2,6 @@ import {log} from 'evlog'
 import {
   type Accessor,
   createContext,
-  createEffect,
   createMemo,
   createRoot,
   createSignal,
@@ -19,8 +18,7 @@ import {
   Show,
 } from 'solid-js'
 import {Portal} from 'solid-js/web'
-import {Dialog, activeElementIn, isShadowRoot, prefersReducedMotion} from '@conciv/ui-kit-system'
-import {makeEventListener} from '@solid-primitives/event-listener'
+import {Dialog, activeElementIn, isShadowRoot} from '@conciv/ui-kit-system'
 import {uuid} from './uuid'
 import {
   createDialogStackState,
@@ -62,7 +60,6 @@ const LayerContext = createContext<{
   readonly attempt: number
   readonly closing: Accessor<boolean>
   setBackdropDismiss: (value: boolean) => void
-  setExitDuration: (ms: number) => void
   container?: HTMLElement
 }>()
 
@@ -73,7 +70,6 @@ export function useDialogLayer() {
 function init(container: () => HTMLElement | undefined, stack: () => HTMLElement | undefined) {
   const [machine, setMachine] = createSignal(createDialogStackState<FocusReturn>())
   const [layers, setLayers] = createSignal<Layer[]>([])
-  const timers = new Map<number, ReturnType<typeof setTimeout>>()
   const queue: DialogStackEvent<FocusReturn, DialogRequest>[] = []
 
   const root = (): Document | ShadowRoot => {
@@ -110,26 +106,6 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
 
     if (effect.type === 'discard') return void (effect.notify && effect.request.onClose?.())
 
-    if (effect.type === 'timer.start') {
-      clearTimeout(timers.get(effect.attempt))
-      timers.set(
-        effect.attempt,
-        setTimeout(
-          () => dispatch({type: 'exit.completed', attempt: effect.attempt}),
-          prefersReducedMotion() ? 0 : effect.delayMs,
-        ),
-      )
-
-      return
-    }
-
-    if (effect.type === 'timer.stop') {
-      clearTimeout(timers.get(effect.attempt))
-      timers.delete(effect.attempt)
-
-      return
-    }
-
     const layer = layers().find((item) => item.attempt === effect.attempt)
 
     if (effect.type === 'notify.close') return layer?.onClose?.()
@@ -142,7 +118,6 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
       return returnFocus(effect.focus, ref, root())
     }
 
-    timers.delete(effect.attempt)
     setLayers((items) => items.filter((item) => item.attempt !== effect.attempt))
 
     if (effect.notify) isolate(() => layer?.onClose?.())
@@ -150,27 +125,6 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
   }
 
   onCleanup(() => dispatch({type: 'disposed'}))
-
-  const open = createMemo(() => !!selectTopDialog(machine()))
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-
-    const within = container()
-
-    if (within && event.target instanceof Node && !within.contains(event.target)) return
-
-    if (event.target instanceof Element && event.target.closest('[data-owns-escape]')) return
-    dispatch({type: 'dismiss'})
-    event.preventDefault()
-    event.stopPropagation()
-  }
-
-  createEffect(() => {
-    if (!open()) return
-
-    makeEventListener<{keydown: KeyboardEvent}>(root(), 'keydown', onKeyDown, {capture: true})
-  })
 
   const mount = (effect: Extract<DialogStackEffect<FocusReturn, DialogRequest>, {type: 'mount'}>) => {
     const attempt = effect.attempt
@@ -220,7 +174,6 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
                   attempt,
                   closing,
                   setBackdropDismiss: (enabled) => dispatch({type: 'layer.backdrop-dismiss', attempt, enabled}),
-                  setExitDuration: (exitMs) => dispatch({type: 'layer.exit-duration', attempt, exitMs}),
                   container: container(),
                 }}
               >
@@ -235,7 +188,6 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
             modal={false}
             trapFocus={modal()}
             open={!closing()}
-            closeOnEscape={false}
             onInteractOutside={(event) => {
               const within = container()
               const target = event.target
@@ -253,6 +205,7 @@ function init(container: () => HTMLElement | undefined, stack: () => HTMLElement
             onOpenChange={(details) => {
               if (!details.open) dispatch({type: 'layer.dismiss', attempt})
             }}
+            onExitComplete={() => dispatch({type: 'exit.completed', attempt})}
           >
             <Show when={container()} fallback={<Dialog.Portal>{layer()}</Dialog.Portal>}>
               {(within) => <Portal mount={within()}>{layer()}</Portal>}

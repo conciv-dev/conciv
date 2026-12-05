@@ -131,7 +131,7 @@ describe("the user works the agent's comments on the canvas", () => {
     await user.clear(search)
     expect(await within(inbox).findByRole('button', {name: /The price wraps on small screens/})).toBeVisible()
     await user.type(search, 'checkout')
-    expect(await within(inbox).findByText('No comments match “checkout”.')).toBeVisible()
+    expect(await within(inbox).findByText('No comments match “checkout”')).toBeVisible()
     await user.clear(search)
 
     await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))
@@ -208,6 +208,11 @@ describe("the user works the agent's comments on the canvas", () => {
       .element(inboxRows.getByRole('button', {name: /The price wraps on small screens/}))
       .not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: /^AI comment, open/})).not.toBeInTheDocument()
+    await user.click(within(inbox).getByRole('button', {name: 'Filter comments'}))
+    await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Show resolved comments'}))
+    expect(await within(inbox).findByText('No open comments')).toBeVisible()
+    await user.click(within(inbox).getByRole('button', {name: 'Show resolved'}))
+    expect(await within(inbox).findByRole('button', {name: /The hero image is blurry/})).toBeVisible()
     await user.click(within(inbox).getByRole('button', {name: 'Close inbox'}))
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -421,7 +426,7 @@ describe('the user comments on an element of the page', () => {
     await user.type(comment, 'Make this button green')
     await user.click(within(compose).getByRole('button', {name: 'Add comment'}))
 
-    expect(await screen.findByText('Comment added to the whiteboard')).toBeVisible()
+    await expect.element(page.getByText('Comment added to the whiteboard')).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'New comment'})).not.toBeInTheDocument()
     await expect
       .poll(() => engine.rpc.call('whiteboard', 'comments.list', {room}))

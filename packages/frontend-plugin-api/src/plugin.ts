@@ -8,8 +8,9 @@ export type {Cleanup, Declarations}
  * A window setup: the `setup` of `Plugin.define`. `Plugin.Setup<typeof definition>` types one written apart from
  * its declarations, with `ctx.stores` and `ctx.icons` from the declared stores and icons. Runs synchronously under the
  * plugin's Solid owner; return nothing, or a cleanup that runs when the plugin goes away. Put async work in
- * `createKeyed` or `createLatest`, and pass `ctx.signal` or a signal derived from it. The return type rejects async
- * functions and replacement values; the host also rejects thenables from JavaScript bundles.
+ * `createKeyed`, or read it in a view with `useQuery` from `@conciv/client` (the host's query client), and pass
+ * `ctx.signal` or a signal derived from it. The return type rejects async functions and replacement values; the host
+ * also rejects thenables from JavaScript bundles.
  *
  * @param ctx - The plugin's context, under its Solid owner.
  *

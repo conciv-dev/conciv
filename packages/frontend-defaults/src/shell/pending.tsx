@@ -9,7 +9,7 @@ const PENDING_PANE_LABEL = 'Loading conciv'
 export function PendingPane(): JSX.Element {
   const connected = useRouteContext({strict: false, select: (context) => context.connected})
   return (
-    <Loader.Root class="h-full w-full text-chat-text" translations={{value: () => PENDING_PANE_LABEL}}>
+    <Loader.Root immediate class="h-full w-full text-chat-text" translations={{value: () => PENDING_PANE_LABEL}}>
       <Loader.Indicator />
       <Loader.Text>
         <Loader.Label>{`${PENDING_PANE_LABEL}…`}</Loader.Label>

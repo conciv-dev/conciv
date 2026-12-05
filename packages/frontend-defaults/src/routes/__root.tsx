@@ -15,7 +15,7 @@ import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
+import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
 import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
@@ -23,7 +23,6 @@ import type {ConcivRouterContext} from '../router.js'
 import {
   AppContext,
   useConnected,
-  useEnvironment,
   useLayers,
   useLiveSessions,
   useHostTheme,
@@ -53,7 +52,8 @@ import {leaveScreen} from '../lib/leave-screen.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
-import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {createMediaQuery} from '@solid-primitives/media'
+import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {applySchemeClass, applySkinClass, createHostTheme, themeClasses} from '../lib/color-scheme.js'
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -82,8 +82,6 @@ function openPanelOn(
     return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
   return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
 }
-
-const OPEN_DISMISSABLE_LAYER_SELECTOR = '[data-scope]:not([data-scope="tabs"])[data-part="content"][data-state="open"]'
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
   validateSearch: sessionPickerSearchSchema,
@@ -245,7 +243,6 @@ function RootChrome(props: {
   const settings = useSettings()
   const theme = useHostTheme()
   const layers = useLayers()
-  const environment = useEnvironment()
   const suppressed = useSuppressed()
   const connected = useConnected()
   const liveSessions = useLiveSessions()
@@ -402,23 +399,15 @@ function RootChrome(props: {
     Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
   })
 
-  let dismissableLayerOpenAtEscapeCapture = false
-  makeEventListener(
-    window,
+  let layerTookEscape = false
+  createEventListener(
+    () => rootEl,
     'keydown',
-    (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      dismissableLayerOpenAtEscapeCapture =
-        layers.anyOpen() || Boolean(environment.rootNode.querySelector(OPEN_DISMISSABLE_LAYER_SELECTOR))
-    },
+    (event) => (layerTookEscape = event.defaultPrevented),
     {capture: true},
   )
-
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return
-    const dismissableLayerWasOpen = dismissableLayerOpenAtEscapeCapture
-    dismissableLayerOpenAtEscapeCapture = false
-    if (dismissableLayerWasOpen) return
+    if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
     if (settingsMatch()) {
       event.preventDefault()
       const exit = settingsExit()
@@ -456,7 +445,7 @@ function RootChrome(props: {
   return (
     <div class={themeClasses(theme())} ref={(el) => (rootEl = el)} onKeyDown={onKeyDown}>
       <PanelChromeContext.Provider
-        value={{close: () => void panel.close(), frame: setPanelElement, widget: () => rootEl}}
+        value={{close: () => void panel.close(), frame: setPanelElement, panel: panelElement, widget: () => rootEl}}
       >
         <Outlet />
       </PanelChromeContext.Provider>
