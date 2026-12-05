@@ -1,9 +1,11 @@
-import {splitProps, type JSX} from 'solid-js'
-import {Button} from './button.js'
+import {Show, splitProps, type JSX} from 'solid-js'
+import {Button, buttonClass} from './button.js'
 import {Dialog} from './dialog.js'
 
 const DESCRIPTION = 'm-0 text-[0.8125rem] leading-[1.45] text-chat-text-2'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
+
+type ConfirmDialogCancelProps = {class: string; ref: (element: HTMLElement) => void; children: string}
 
 type ConfirmDialogProps = {
   open: boolean
@@ -13,6 +15,7 @@ type ConfirmDialogProps = {
   confirmLabel: string
   cancelLabel?: string
   onConfirm: () => void
+  cancel?: (cancelProps: () => ConfirmDialogCancelProps) => JSX.Element
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
@@ -24,8 +27,16 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
     'confirmLabel',
     'cancelLabel',
     'onConfirm',
+    'cancel',
   ])
-  let cancel: HTMLButtonElement | undefined
+  let cancel: HTMLElement | undefined
+  const cancelProps = (): ConfirmDialogCancelProps => ({
+    class: buttonClass({variant: 'outline'}),
+    ref: (element) => {
+      cancel = element
+    },
+    children: local.cancelLabel ?? 'Cancel',
+  })
   return (
     <Dialog
       open={local.open}
@@ -36,15 +47,16 @@ export function ConfirmDialog(props: ConfirmDialogProps): JSX.Element {
       initialFocus={() => cancel ?? null}
       footer={
         <div class={ACTIONS}>
-          <Button
-            ref={(element) => {
-              cancel = element
-            }}
-            variant="outline"
-            onClick={() => local.onOpenChange(false)}
+          <Show
+            when={local.cancel}
+            fallback={
+              <Button ref={cancelProps().ref} variant="outline" onClick={() => local.onOpenChange(false)}>
+                {cancelProps().children}
+              </Button>
+            }
           >
-            {local.cancelLabel ?? 'Cancel'}
-          </Button>
+            {(render) => render()(cancelProps)}
+          </Show>
           <Button
             variant="danger"
             onClick={() => {

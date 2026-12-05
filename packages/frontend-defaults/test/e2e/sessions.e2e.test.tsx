@@ -666,6 +666,6 @@ describe('pop out', () => {
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    expect(screen.getByRole('button', {name: 'Pop out again'})).toBeVisible()
+    expect(screen.getByRole('link', {name: 'Pop out again'})).toBeVisible()
   })
 })

@@ -2,7 +2,7 @@ import {createLazyFileRoute, linkOptions} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
-import {EnvironmentProvider} from '@conciv/ui-kit-system'
+import {EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
@@ -12,7 +12,7 @@ import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
-import {Link, OUTLINE_LINK} from '../lib/link.js'
+import {Link} from '../lib/link.js'
 
 const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text hover:bg-chat-fill-strong'
 const POPPED_OUT =
@@ -59,7 +59,7 @@ function PipSession(): JSX.Element {
       <Show when={settings.surface === 'dock' && pip()}>
         <section class={POPPED_OUT} aria-label="conciv chat agent">
           <p class="font-semibold">Chat is popped out</p>
-          <Link {...inline({})} class={`${OUTLINE_LINK} min-h-11`}>
+          <Link {...inline({})} class={buttonClass({variant: 'outline', class: 'min-h-11'})}>
             Bring it back
           </Link>
         </section>

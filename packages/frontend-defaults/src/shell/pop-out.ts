@@ -16,6 +16,5 @@ export function usePopOut(sessionId: () => string) {
     event.preventDefault()
     void router.navigate(lost())
   }
-  const run = () => void router.navigate(openPipTarget() ? link() : lost())
-  return {link, click, run}
+  return {link, click}
 }

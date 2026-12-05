@@ -1,5 +1,5 @@
 export {Anchor} from './anchor.js'
-export {Button, type ButtonVariant, type ButtonSize} from './button.js'
+export {Button, buttonClass, type ButtonVariant, type ButtonSize} from './button.js'
 export {Collapsible} from './collapsible.js'
 export {Editable} from './editable.js'
 export {HoverCard} from './hover-card.js'

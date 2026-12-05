@@ -16,7 +16,7 @@ export type ButtonVariant =
   | 'plain'
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'bare' | 'none'
 
-const button = cva(
+export const buttonClass = cva(
   'inline-flex items-center justify-center gap-1.5 [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
   {
     variants: {
@@ -75,7 +75,7 @@ export function Button(
   return (
     <button
       {...api().getRootProps()}
-      class={button({variant: local.variant, size: local.size, class: local.class})}
+      class={buttonClass({variant: local.variant, size: local.size, class: local.class})}
       {...rest}
     />
   )

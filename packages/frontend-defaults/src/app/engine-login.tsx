@@ -9,11 +9,11 @@ import {
   type QueryClient,
   type TrustStatus,
 } from '@conciv/client'
-import {Button, Dialog, PinInput} from '@conciv/ui-kit-system'
+import {Button, Dialog, PinInput, buttonClass} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useLayers} from './context.js'
-import {Link, OUTLINE_LINK} from '../lib/link.js'
+import {Link} from '../lib/link.js'
 
 export type EngineLogin = {
   trust: Accessor<EngineTrust>
@@ -181,7 +181,7 @@ export function EngineLoginDialog(props: {
             <Button variant="link" size="bare" class="min-h-11" onClick={() => requestCode(true)}>
               Send a new code
             </Button>
-            <Link {...props.close} class={OUTLINE_LINK}>
+            <Link {...props.close} class={buttonClass({variant: 'outline'})}>
               Close
             </Link>
           </div>

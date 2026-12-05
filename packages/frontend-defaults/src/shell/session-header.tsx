@@ -196,7 +196,7 @@ function CloseChatButton(): JSX.Element {
   )
 }
 
-function showPopOutLost(lost: () => boolean, popOut: () => void): void {
+function showPopOutLost(lost: () => boolean, popOut: ReturnType<typeof usePopOut>): void {
   const notices = useNotices()
   onCleanup(() => notices.remove(POP_OUT_LOST_KEY))
   createEffect(
@@ -207,7 +207,7 @@ function showPopOutLost(lost: () => boolean, popOut: () => void): void {
       }
       notices.notify('The pop-out window could not be reopened.', {
         key: POP_OUT_LOST_KEY,
-        action: {label: 'Pop out again', run: popOut},
+        linkAction: {label: 'Pop out again', link: popOut.link(), onClick: popOut.click},
       })
     }),
   )
@@ -228,7 +228,7 @@ export function SessionHeader(): JSX.Element {
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
-  showPopOutLost(() => search().popOut === 'lost', popOut.run)
+  showPopOutLost(() => search().popOut === 'lost', popOut)
 
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)

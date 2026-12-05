@@ -4,6 +4,8 @@ import {useMutation} from '@conciv/client'
 import {ConfirmDialog} from '@conciv/ui-kit-system'
 import {useAnnounce, usePreferences} from '../app/context.js'
 import {SCOPE_NAMES} from '../settings/scope-names.js'
+import {Link} from '../lib/link.js'
+import {Route as ResetRoute} from './panel._authed.$sessionId.settings.advanced.reset'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/settings/advanced/reset')({
   component: ResetAllDialog,
@@ -31,6 +33,7 @@ function ResetAllDialog(): JSX.Element {
       description={`Every conciv setting ${SCOPE_NAMES[search().scope]} goes back to its default. Chats and history are kept.`}
       confirmLabel="Reset everything"
       onConfirm={() => reset.mutate()}
+      cancel={(cancelProps) => <Link from={ResetRoute.fullPath} to=".." {...cancelProps()} />}
     />
   )
 }
