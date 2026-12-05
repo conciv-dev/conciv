@@ -15,7 +15,7 @@ export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAI
 export const TRACE_INDENT = 'ps-[var(--chat-trace-gutter)]'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-[var(--chat-trace-gutter)] ${TRACE_END}`
-const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
+export const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
 export const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`

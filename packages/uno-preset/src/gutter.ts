@@ -22,6 +22,7 @@ export const gutterRules: Rule[] = [
   ['size-chat-mark', {width: MARK, height: MARK}],
   ['size-chat-mark-dot', {width: MARK_DOT, height: MARK_DOT}],
   ['start-chat-mark', {'inset-inline-start': MARK}],
+  ['start-chat-gutter', {'inset-inline-start': CHAT_GUTTER}],
   ['gap-chat-turn', {gap: TURN_GAP}],
   ['pt-chat-turn', {'padding-top': TURN_GAP}],
   ['h-chat-turn', {height: TURN_GAP}],
