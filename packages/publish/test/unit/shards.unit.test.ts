@@ -4,7 +4,11 @@ import {E2E_SHARD_SIZING, parseTimings, planShards, readPackagePart} from '../..
 describe('the CI shard plan', () => {
   test('splits a package heavier than one shard into parts, one part per shard, and keeps light packages whole', () => {
     const plan = planShards(
-      [{name: '@internal/frontend-defaults'}, {name: '@conciv/backend-defaults'}, {name: '@conciv/types'}],
+      [
+        {name: '@internal/frontend-defaults', browser: false},
+        {name: '@conciv/backend-defaults', browser: false},
+        {name: '@conciv/types', browser: false},
+      ],
       {'@internal/frontend-defaults': 600_000, '@conciv/backend-defaults': 20_000, '@conciv/types': 10_000},
     )
     const appParts = plan.map((shard) =>
@@ -28,7 +32,7 @@ describe('the CI shard plan', () => {
 
   test('never gives one shard two parts of a package, even when the package alone wants more parts than there are shards', () => {
     const plan = planShards(
-      [{name: '@internal/frontend-defaults'}],
+      [{name: '@internal/frontend-defaults', browser: false}],
       {'@internal/frontend-defaults': 600_000},
       {
         targetMs: 100_000,
@@ -37,6 +41,7 @@ describe('the CI shard plan', () => {
         maxShards: 3,
         bootstrapShards: 1,
         splitHeavy: true,
+        browserPerShard: 2,
       },
     )
 
@@ -48,7 +53,11 @@ describe('the CI shard plan', () => {
   })
 
   test('keeps an e2e app whole however heavy it is, weighing a multi-project app by the sum of its playwright projects', () => {
-    const plan = planShards([{name: 'conciv-e2e-next'}], {'conciv-e2e-next': 3_000_000}, E2E_SHARD_SIZING)
+    const plan = planShards(
+      [{name: 'conciv-e2e-next', browser: false}],
+      {'conciv-e2e-next': 3_000_000},
+      E2E_SHARD_SIZING,
+    )
 
     expect(plan.flatMap((shard) => shard.packages)).toEqual(['conciv-e2e-next'])
 
@@ -61,6 +70,43 @@ describe('the CI shard plan', () => {
       }),
     )
     expect(timings).toEqual({'conciv-e2e-vite-react': 113_000, 'conciv-e2e-astro': 7_000})
+  })
+
+  test('gives no shard more than two browser suites, adds shards for them past the time-based count, and still packs node suites by time', () => {
+    const browserSuites = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => `@conciv/browser-${letter}`)
+    const nodeSuites = ['a', 'b', 'c', 'd'].map((letter) => `@conciv/node-${letter}`)
+    const plan = planShards(
+      [...browserSuites.map((name) => ({name, browser: true})), ...nodeSuites.map((name) => ({name, browser: false}))],
+      Object.fromEntries([
+        ...browserSuites.map((name): [string, number] => [name, 30_000]),
+        ['@conciv/node-a', 100_000],
+        ['@conciv/node-b', 80_000],
+        ['@conciv/node-c', 20_000],
+        ['@conciv/node-d', 10_000],
+      ]),
+    )
+
+    expect(plan).toHaveLength(4)
+    const browserCounts = plan.map((shard) => shard.packages.filter((name) => browserSuites.includes(name)).length)
+    expect(browserCounts.every((count) => count <= 2)).toBe(true)
+    expect(browserCounts.reduce((sum, count) => sum + count, 0)).toBe(browserSuites.length)
+    expect(plan.map((shard) => shard.packages.filter((name) => nodeSuites.includes(name)))).toEqual([
+      ['@conciv/node-a'],
+      ['@conciv/node-b'],
+      ['@conciv/node-c'],
+      ['@conciv/node-d'],
+    ])
+  })
+
+  test('refuses a plan whose browser suites cannot fit two to a shard within the shard limit', () => {
+    const browserSuites = Array.from({length: 17}, (_, index) => ({
+      name: `@conciv/browser-${index}`,
+      browser: true,
+    }))
+
+    expect(() => planShards(browserSuites, {})).toThrow(
+      '17 browser suites need 9 shards at 2 per shard, over the limit of 8',
+    )
   })
 
   test('reads a planned entry as a part only when it ends in index/count, and anything else as the whole package', () => {

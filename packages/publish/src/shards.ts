@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {readFileSync, realpathSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, realpathSync} from 'node:fs'
 import {join, relative} from 'node:path'
 
 export type PlannedPackage = {
@@ -8,9 +8,10 @@ export type PlannedPackage = {
   scripts: string[]
   dependencies: string[]
   harnessClis: boolean
+  browser: boolean
 }
 
-type PlannedEntry = Pick<PlannedPackage, 'name'>
+type PlannedEntry = Pick<PlannedPackage, 'name' | 'browser'>
 
 export type ShardPlan = {shard: string; packages: string[]}
 
@@ -23,6 +24,7 @@ type ShardSizing = {
   maxShards: number
   bootstrapShards: number
   splitHeavy: boolean
+  browserPerShard: number
 }
 
 const DEDICATED_JOB_SCRIPT = 'storybook'
@@ -31,6 +33,7 @@ const E2E_SCRIPT = 'test:e2e'
 
 const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
+const BROWSER_SUITES_PER_SHARD = 2
 
 const PACKAGE_SHARD_SIZING: ShardSizing = {
   targetMs: TARGET_SHARD_MS,
@@ -39,6 +42,7 @@ const PACKAGE_SHARD_SIZING: ShardSizing = {
   maxShards: 8,
   bootstrapShards: 4,
   splitHeavy: true,
+  browserPerShard: BROWSER_SUITES_PER_SHARD,
 }
 
 export const E2E_SHARD_SIZING: ShardSizing = {
@@ -48,6 +52,7 @@ export const E2E_SHARD_SIZING: ShardSizing = {
   maxShards: 5,
   bootstrapShards: 3,
   splitHeavy: false,
+  browserPerShard: Number.POSITIVE_INFINITY,
 }
 
 const VALID_PACKAGE_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
@@ -58,6 +63,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readKeys(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value) : []
+}
+
+const BROWSER_TEST_FILE = /\.e2e\.test\.[^/]+$/
+
+function hasBrowserTests(dir: string): boolean {
+  const e2eDir = join(dir, 'test', 'e2e')
+  if (!existsSync(e2eDir)) return false
+  return readdirSync(e2eDir, {recursive: true, encoding: 'utf8'}).some((file) => BROWSER_TEST_FILE.test(file))
 }
 
 function readPlannedPackage(dir: string): PlannedPackage {
@@ -71,6 +84,7 @@ function readPlannedPackage(dir: string): PlannedPackage {
     scripts: readKeys(manifest.scripts),
     dependencies: [...readKeys(manifest.dependencies), ...readKeys(manifest.devDependencies)],
     harnessClis: isRecord(manifest.conciv) && manifest.conciv.harnessClis === true,
+    browser: hasBrowserTests(dir),
   }
 }
 
@@ -115,7 +129,7 @@ export function e2ePackages(rootDir: string): PlannedPackage[] {
 }
 
 export function planE2eShards(
-  packages: Pick<PlannedPackage, 'name' | 'harnessClis'>[],
+  packages: Pick<PlannedPackage, 'name' | 'harnessClis' | 'browser'>[],
   timings: Record<string, number>,
 ): E2eShardPlan[] {
   const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
@@ -166,8 +180,19 @@ export function planShards(
   const totalMs = measured.reduce((sum, entry) => sum + entry.weightMs, 0)
   const measuredCount = Math.max(Math.ceil(totalMs / sizing.targetMs), sizing.minShards, 1)
   const entryCount = measured.reduce((sum, entry) => sum + partCount(entry, sizing, sizing.maxShards), 0)
+  const browserCount = measured
+    .filter((entry) => entry.browser)
+    .reduce((sum, entry) => sum + partCount(entry, sizing, sizing.maxShards), 0)
+  const browserShards = Math.ceil(browserCount / sizing.browserPerShard)
+  if (browserShards > sizing.maxShards)
+    throw new Error(
+      `${browserCount} browser suites need ${browserShards} shards at ${sizing.browserPerShard} per shard, over the limit of ${sizing.maxShards}`,
+    )
   const shardCount = Math.min(
-    Object.keys(timings).length === 0 ? Math.max(measuredCount, sizing.bootstrapShards) : measuredCount,
+    Math.max(
+      Object.keys(timings).length === 0 ? Math.max(measuredCount, sizing.bootstrapShards) : measuredCount,
+      browserShards,
+    ),
     sizing.maxShards,
     entryCount,
   )
@@ -177,13 +202,24 @@ export function planShards(
   const bins = Array.from({length: shardCount}, (_, index) => ({
     shard: `shard-${index + 1}`,
     loadMs: 0,
+    browsers: 0,
     members: [] as PlannedEntry[],
   }))
   for (const entry of weighted) {
     const owner = readPackagePart(entry.name).name
-    const free = bins.filter((bin) => !bin.members.some((member) => readPackagePart(member.name).name === owner))
-    const lightest = free.reduce((best, bin) => (bin.loadMs < best.loadMs ? bin : best))
+    const free = bins.filter(
+      (bin) =>
+        !bin.members.some((member) => readPackagePart(member.name).name === owner) &&
+        (!entry.browser || bin.browsers < sizing.browserPerShard),
+    )
+    const [first, ...rest] = free
+    if (first === undefined)
+      throw new Error(
+        `no shard can take ${entry.name}: every shard holds ${sizing.browserPerShard} browser suites or a part of it`,
+      )
+    const lightest = rest.reduce((best, bin) => (bin.loadMs < best.loadMs ? bin : best), first)
     lightest.loadMs += entry.weightMs
+    if (entry.browser) lightest.browsers += 1
     lightest.members.push(entry)
   }
   return bins.map((bin) => ({
