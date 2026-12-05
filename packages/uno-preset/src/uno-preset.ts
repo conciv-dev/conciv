@@ -3,6 +3,7 @@ import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
 import {colors} from './colors.js'
 import {radius} from './radius.js'
+import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {font} from './fonts.js'
 import {ease} from './easing.js'
@@ -72,7 +73,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       data: dataStates,
       aria: ariaStates,
     },
-    shortcuts: {...shortcuts, ...controls, ...motion, ...effects, ...shadows, ...trace, ...loaderShortcuts},
+    shortcuts: {...shortcuts, ...controls, ...motion, ...effects, ...shadows, ...trace, ...fab, ...loaderShortcuts},
   }
 }
 
