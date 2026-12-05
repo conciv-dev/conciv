@@ -201,7 +201,32 @@ export const EmbeddedFailure: Story = {
   render: () => traceGallery('1 failed', part(), failResult),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    await expect(c.getByText('error')).toBeVisible()
+    await expect(c.getByText('failed')).toBeVisible()
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('Unexpected token'))
+  },
+}
+
+const WAIT_CODE = `await external_page_wait({ms: 500})`
+
+const outsideFailResult: ToolResultPart = {
+  type: 'tool-result',
+  toolCallId: 'c1',
+  content: JSON.stringify({error: {message: '[page.invalid-args] wait requires a selector, text or a url'}}),
+  state: 'error',
+  error: 'Tool execution failed',
+}
+
+export const EmbeddedOutsideFailure: Story = {
+  render: () =>
+    traceGallery('1 failed', {...part(), arguments: JSON.stringify({typescriptCode: WAIT_CODE})}, outsideFailResult),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const row = c.getByRole('button', {name: /external_page_wait/})
+    await expect(within(row).getByText('exec')).toBeVisible()
+    await expect(within(row).getByRole('img', {name: 'failed'})).toBeVisible()
+    await expect(within(row).getByText('failed')).toBeVisible()
+    await expect(c.queryByText(/Tool execution failed/)).toBeNull()
+    await expect(c.getByRole('group', {name: 'Error output'})).toBeVisible()
+    await waitFor(async () => expect(await codeText(canvasElement)).toContain('[page.invalid-args] wait requires'))
   },
 }
