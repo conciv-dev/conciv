@@ -1,4 +1,4 @@
-import {Show, createEffect, untrack, type ComponentProps, type JSX} from 'solid-js'
+import {Show, createEffect, createMemo, untrack, type ComponentProps, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
 import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-system'
 import type {IconName} from '@conciv/frontend-plugin-api'
@@ -115,6 +115,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
                 <Key each={props.views} by="id">
                   {(view, index) => {
                     const content = untrack(view).content
+                    const shown = createMemo(() => props.activeView === view().id)
                     return (
                       <Tabs.Trigger
                         class={VIEW_BTN}
@@ -125,7 +126,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
                           props.viewTrigger(view().id, (user) =>
                             trigger({
                               ...user,
-                              ref: (element: HTMLElement) => revealWhenShown(element, () => props.activeView === view().id),
+                              ref: (element: HTMLElement) => revealWhenShown(element, shown),
                             }),
                           )
                         }

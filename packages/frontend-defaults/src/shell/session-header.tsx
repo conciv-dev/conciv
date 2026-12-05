@@ -17,6 +17,7 @@ import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
 import {openPipTarget} from './pip.js'
 import {useLeaveSettings} from '../settings/leave-settings.js'
+import {useLatestMatchRoute} from '../lib/latest-match-route.js'
 import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
@@ -143,12 +144,10 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const router = useRouter()
   const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const leaveSettings = useLeaveSettings()
-  const matchRoute = useMatchRoute()
-  const pendingView = matchRoute({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false, pending: true})
-  const settledView = matchRoute({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false})
+  const shownView = useLatestMatchRoute()({to: '/panel/$sessionId/$view', fuzzy: true, includeSearch: false})
   const toggle = () => {
     if (open()) return leaveSettings()
-    const shown = router.state.status === 'pending' ? pendingView() : settledView()
+    const shown = shownView()
     void router.navigate({
       to: '/panel/$sessionId/settings',
       params: {sessionId: props.sessionId},

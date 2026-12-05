@@ -4,11 +4,10 @@ import {
   type RegisteredRouter,
   type RouteById,
   linkOptions,
-  useMatchRoute,
   useRouter,
-  useRouterState,
 } from '@tanstack/solid-router'
 import {Link} from '../lib/link.js'
+import {useLatestMatchRoute} from '../lib/latest-match-route.js'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
@@ -71,13 +70,8 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const router = useRouter()
-  const matchRoute = useMatchRoute()
-  const navigating = useRouterState({select: (state) => state.status === 'pending'})
-  const opened = (link: SettingsTab['link'], fuzzy: boolean) => {
-    const next = matchRoute({...link, fuzzy, includeSearch: false, pending: true})
-    const settled = matchRoute({...link, fuzzy, includeSearch: false})
-    return () => (navigating() ? next() : settled())
-  }
+  const latestMatch = useLatestMatchRoute()
+  const opened = (link: SettingsTab['link'], fuzzy: boolean) => latestMatch({...link, fuzzy, includeSearch: false})
   const search = Route.useSearch()
   const sectionTabs = createMemo(() =>
     Object.values({...router.routesById[SettingsRoute.id].children})
