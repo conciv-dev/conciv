@@ -8,7 +8,9 @@ describe('the engine query utils outside a test runner', () => {
   test('a first load that takes 350ms waits for the loader minimum, a refetch of data already shown does not, and a mutation does', async () => {
     const script = fileURLToPath(new URL('../fixtures/query-utils-timing.ts', import.meta.url))
     const {VITEST: _runner, ...host} = process.env
-    const {stdout} = await promisify(execFile)(process.execPath, [script], {env: host})
+    const {stdout} = await promisify(execFile)(process.execPath, ['--import', import.meta.resolve('tsx'), script], {
+      env: host,
+    })
     const timings = z
       .object({firstLoad: z.number(), refetch: z.number(), mutation: z.number()})
       .parse(JSON.parse(stdout))

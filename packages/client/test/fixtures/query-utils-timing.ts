@@ -1,6 +1,7 @@
 import {createORPCClient} from '@orpc/client'
 import {MutationObserver, QueryClient} from '@tanstack/query-core'
-import {makeQueryUtils, type EngineClient} from '@conciv/client'
+import {makeQueryUtils} from '../../src/client.js'
+import type {EngineClient} from '../../src/connection/rpc-client.js'
 
 const ANSWER_MS = 350
 

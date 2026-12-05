@@ -645,6 +645,9 @@ catalogs:
     tsdown:
       specifier: 0.23.7
       version: 0.23.7
+    tsx:
+      specifier: ^4.23.15
+      version: 4.23.15
     typedoc:
       specifier: ^0.28.20
       version: 0.28.20
@@ -2975,6 +2978,9 @@ importers:
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      tsx:
+        specifier: 'catalog:'
+        version: 4.23.15
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -37198,7 +37204,6 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
-    optional: true
 
   tuf-js@4.1.0:
     dependencies:
