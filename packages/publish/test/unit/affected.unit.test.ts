@@ -37,6 +37,13 @@ describe('the CI affected plan', () => {
     ['a workflow change', pullRequest, probe(['.github/workflows/ci.yml']), /\.github\/workflows\/ci\.yml changed/],
     ['a lockfile change', pullRequest, probe(['docs/a.md', 'pnpm-lock.yaml']), /pnpm-lock\.yaml changed/],
     ['a planner change', pullRequest, probe(['packages/publish/src/ci-shards.ts']), /ci-shards\.ts changed/],
+    ['a shard packing change', pullRequest, probe(['packages/publish/src/shards.ts']), /src\/shards\.ts changed/],
+    [
+      'an affected selection change',
+      pullRequest,
+      probe(['packages/publish/src/affected.ts']),
+      /src\/affected\.ts changed/,
+    ],
     [
       'a failed turbo query',
       pullRequest,
