@@ -1,13 +1,14 @@
 # Insights details: what a click shows, the same way for every row
 
-Status: design for review. Nothing is built until it is agreed.
+Status: agreed and built in #1399.
 
 ## The rule
 
 Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details open in **a drawer over the list**, the kit Drawer that `ctx.ui.Drawer` already renders, contained in the section.
 
 - **It opens small.** About half the section's height, so the list stays readable above it and the row you opened stays in view. Drag the handle up to read long details at full height (the kit Drawer's snap points: half and full).
-- **It closes on a click outside.** A click on the list or the dimmed area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list closes the drawer and opens that row's details instead.
+- **It closes on a click outside.** A click on the filters, the table header or the dimmed area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list does not close it: the drawer stays open and shows that row's details, in one click (Insights keeps it open through the kit Drawer's `onInteractOutside`).
+- **Half is half the section, not the window.** zag measures a fractional snap point against the window, so Insights measures its list section and passes the half and full heights in px.
 - **The scrim dims the list evenly.** The sticky table header is dimmed like the rows, not turned into a grey band. The sheet uses the panel's surface.
 
 Today logs and sessions open a drawer that covers the whole list and shows a dump of fields, and runs open nothing. All three become the one drawer below.
