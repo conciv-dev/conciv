@@ -1,4 +1,4 @@
-import {getRouteApi, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import X from 'lucide-solid/icons/x'
@@ -15,9 +15,9 @@ import {ContextSummary} from '../pane/context-tracker.js'
 import {PaneAlert} from '../pane/pane-alert.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
-import {openPipTarget} from './pip.js'
-import {useLeaveSettings} from '../settings/leave-settings.js'
-import {useOpenSettings} from '../settings/open-settings.js'
+import {usePopOut} from './pop-out.js'
+import {Link} from '../lib/link.js'
+import {useSettingsExitLink} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
@@ -141,29 +141,34 @@ function SessionTitle(props: {
 }
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
-  const router = useRouter()
-  const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const leaveSettings = useLeaveSettings()
-  const openSettings = useOpenSettings()
-  const shownView = () =>
-    router
-      .matchRoutes(router.latestLocation)
-      .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))
-      .at(0)
-  const toggle = () => {
-    if (open()) return leaveSettings()
-    openSettings({sessionId: props.sessionId, from: shownView() ?? 'chat'})
-  }
+  const exit = useSettingsExitLink()
+  const shownView = useMatch({
+    from: '/panel/_authed/$sessionId/$view',
+    shouldThrow: false,
+    select: (match) => match.params.view,
+  })
+  const link = () =>
+    exit() ??
+    linkOptions({
+      to: '/panel/$sessionId/settings',
+      params: {sessionId: props.sessionId},
+      search: {from: shownView() ?? 'chat'},
+    })
   return (
-    <TooltipIconButton
-      tooltip="Settings"
-      side="bottom"
-      class={`${GHOST} ${PRESSED}`}
-      aria-pressed={open() === true}
-      onClick={toggle}
-    >
-      <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
-    </TooltipIconButton>
+    <TooltipIconButtonSlot tooltip="Settings" side="bottom" class={`${GHOST} ${PRESSED}`}>
+      {(buttonProps) => (
+        <Link
+          {...link()}
+          role="button"
+          class={buttonProps().class}
+          aria-label={buttonProps()['aria-label']}
+          aria-describedby={buttonProps()['aria-describedby']}
+          aria-pressed={exit() !== undefined}
+        >
+          <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+      )}
+    </TooltipIconButtonSlot>
   )
 }
 
@@ -199,7 +204,6 @@ function showPopOutLost(lost: () => boolean, popOut: () => void): void {
 export function SessionHeader(): JSX.Element {
   const params = sessionRoute.useParams()
   const appData = useAppData()
-  const router = useRouter()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
@@ -211,20 +215,8 @@ export function SessionHeader(): JSX.Element {
       .catch(() => undefined)
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
-  const popOut = () => {
-    const sessionId = params().sessionId
-    if (openPipTarget()) {
-      void router.navigate({to: '/pip/$sessionId', params: {sessionId}})
-      return
-    }
-    void router.navigate({
-      to: '/panel/$sessionId',
-      params: {sessionId},
-      search: {popOut: 'lost', open: true},
-      replace: true,
-    })
-  }
-  showPopOutLost(() => search().popOut === 'lost', popOut)
+  const popOut = usePopOut(() => params().sessionId)
+  showPopOutLost(() => search().popOut === 'lost', popOut.run)
 
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)
@@ -304,10 +296,10 @@ export function SessionHeader(): JSX.Element {
                   )}
                 />
               </Show>
-              <Button variant="plain" size="none" class={RAIL_MENU_ROW} onClick={popOut}>
+              <Link {...popOut.link()} class={`${RAIL_MENU_ROW} flex items-center`} onClick={popOut.click}>
                 <PictureInPicture2 class="size-4 block shrink-0" aria-hidden="true" />
                 Pop out to a window
-              </Button>
+              </Link>
             </div>
           </Popover.Content>
         </Popover.Positioner>

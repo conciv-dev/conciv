@@ -1,13 +1,20 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
 import {isReachabilityError, useQuery, type EngineConnection} from '@conciv/client'
-import {useChildMatches, useParams, useRouteContext, useRouter} from '@tanstack/solid-router'
+import {
+  linkOptions,
+  useChildMatches,
+  useParams,
+  useRouteContext,
+  useRouter,
+  type LinkOptions,
+} from '@tanstack/solid-router'
 import lt from 'semver/functions/lt'
 import valid from 'semver/functions/valid'
 import {version as appVersion} from '../../package.json' with {type: 'json'}
 import {useApiBase, useAppData, useConnected} from '../app/context.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {useNotices} from './notice-context.js'
-import {StandingNotice} from './notices.js'
+import {StandingNotice, type NoticeLinkAction} from './notices.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
 import {lockedMessage} from './engine-lock-messages.js'
 
@@ -122,22 +129,28 @@ export function EngineLockedNotice(): JSX.Element {
 
 function LockedNotice(props: {message: string}): JSX.Element {
   const composerFocus = usePanelComposerFocus()
-  const router = useRouter()
   const params = useParams({strict: false})
   let loggingIn = false
-  const logInOver = (sessionId: string | undefined, view: string | undefined): void => {
-    if (sessionId === undefined) return
-    loggingIn = true
-    if (view !== undefined) {
-      void router.navigate({to: '/panel/$sessionId/$view/login', params: {sessionId, view}, replace: true})
-      return
+  const loginLink = (sessionId: string, view: string | undefined): LinkOptions => {
+    if (view !== undefined)
+      return linkOptions({to: '/panel/$sessionId/$view/login', params: {sessionId, view}, replace: true})
+    return linkOptions({to: '/panel/$sessionId/login', params: {sessionId}, replace: true})
+  }
+  const logIn = (): NoticeLinkAction | undefined => {
+    const {sessionId, view} = params()
+    if (sessionId === undefined) return undefined
+    return {
+      label: 'Log in',
+      link: loginLink(sessionId, view),
+      onClick: () => {
+        loggingIn = true
+      },
     }
-    void router.navigate({to: '/panel/$sessionId/login', params: {sessionId}, replace: true})
   }
   const composerHeldFocus = composerFocus?.handle()?.focused() === true
-  let logIn: HTMLButtonElement | undefined
+  let logInElement: HTMLElement | undefined
   onMount(() => {
-    if (composerHeldFocus) logIn?.focus({focusVisible: true})
+    if (composerHeldFocus) logInElement?.focus({focusVisible: true})
   })
   onCleanup(() => {
     if (loggingIn) composerFocus?.handle()?.focus()
@@ -145,9 +158,9 @@ function LockedNotice(props: {message: string}): JSX.Element {
   return (
     <StandingNotice
       message={props.message}
-      action={{label: 'Log in', run: () => logInOver(params().sessionId, params().view)}}
-      actionRef={(button) => {
-        logIn = button
+      linkAction={logIn()}
+      actionRef={(element) => {
+        logInElement = element
       }}
     />
   )

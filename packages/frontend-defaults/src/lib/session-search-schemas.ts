@@ -10,5 +10,4 @@ export const sessionPickerSearchSchema = z.object({
 
 export const panelSessionSearchSchema = z.object({
   popOut: z.literal('lost').optional().catch(undefined),
-  settingsAt: z.string().optional().catch(undefined),
 })

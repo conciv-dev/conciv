@@ -11,8 +11,9 @@ import {
 } from '@conciv/client'
 import {Button, Dialog, PinInput} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
-import {redirect} from '@tanstack/solid-router'
+import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useLayers} from './context.js'
+import {Link, OUTLINE_LINK} from '../lib/link.js'
 
 export type EngineLogin = {
   trust: Accessor<EngineTrust>
@@ -131,9 +132,10 @@ async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
 
 export function EngineLoginDialog(props: {
   trust: EngineTrust
-  onClose: () => void
+  close: LinkOptions
   notice?: 'linkRefused' | undefined
 }): JSX.Element {
+  const router = useRouter()
   const [view, setView] = createStore<{notice: LoginNotice}>({notice: untrack(() => props.notice) ?? 'none'})
   onCleanup(useLayers().register(() => true, false))
   const requestCode = (reissue: boolean): void => {
@@ -171,7 +173,7 @@ export function EngineLoginDialog(props: {
         title="Authorize conciv"
         open
         onOpenChange={(open) => {
-          if (!open) props.onClose()
+          if (!open) void router.navigate(props.close)
         }}
         dismissable
         footer={
@@ -179,9 +181,9 @@ export function EngineLoginDialog(props: {
             <Button variant="link" size="bare" class="min-h-11" onClick={() => requestCode(true)}>
               Send a new code
             </Button>
-            <Button variant="outline" onClick={() => props.onClose()}>
+            <Link {...props.close} class={OUTLINE_LINK}>
               Close
-            </Button>
+            </Link>
           </div>
         }
       >

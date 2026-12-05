@@ -2,11 +2,15 @@ import {For, Show, type JSX} from 'solid-js'
 import X from 'lucide-solid/icons/x'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
+import type {LinkOptions} from '@tanstack/solid-router'
 import {Button, Loader, Toast, ToastGroup, TooltipIconButton, createToaster} from '@conciv/ui-kit-system'
+import {Link} from '../lib/link.js'
 
 export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 
 type NoticeAction = {label: string; run: () => void}
+
+export type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: () => void}
 
 type NoticeIcon = IconName
 
@@ -47,6 +51,8 @@ const ICON = 'size-3.5 block'
 const DESCRIPTION = 'font-normal text-chat-text-3'
 const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1 pt-1'
 const ACTION = 'shrink-0 font-semibold'
+const ACTION_LINK =
+  'shrink-0 font-semibold font-chat text-[0.75rem] text-chat-accent-link underline underline-offset-2 hover:text-chat-accent-hi trans-btn focus-ring cursor-pointer'
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
 const TONE_INFO = 'border-chat-line bg-chat-fill text-chat-text-2'
@@ -99,8 +105,9 @@ function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | und
 export function StandingNotice(props: {
   message: string
   action?: NoticeAction
+  linkAction?: NoticeLinkAction
   tone?: 'warn' | 'danger'
-  actionRef?: (button: HTMLButtonElement) => void
+  actionRef?: (element: HTMLElement) => void
 }): JSX.Element {
   const warn = (): boolean => props.tone === 'warn'
   return (
@@ -118,6 +125,18 @@ export function StandingNotice(props: {
             >
               {action().label}
             </Button>
+          )}
+        </Show>
+        <Show when={props.linkAction}>
+          {(action) => (
+            <Link
+              {...action().link}
+              class={ACTION_LINK}
+              ref={(element: HTMLAnchorElement) => props.actionRef?.(element)}
+              onClick={() => action().onClick?.()}
+            >
+              {action().label}
+            </Link>
           )}
         </Show>
       </div>

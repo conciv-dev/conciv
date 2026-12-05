@@ -1,8 +1,8 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
+import {createLazyFileRoute, linkOptions} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
-import {Button, EnvironmentProvider} from '@conciv/ui-kit-system'
+import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
@@ -12,6 +12,7 @@ import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
+import {Link, OUTLINE_LINK} from '../lib/link.js'
 
 const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text hover:bg-chat-fill-strong'
 const POPPED_OUT =
@@ -30,13 +31,14 @@ function PipSession(): JSX.Element {
     const sessionId = params().sessionId
     return sessionId ? {sessionId, generation: generation()} : undefined
   }
-  const returnInline = (search: {popOut?: 'lost'}) =>
-    void navigate({
+  const inline = (search: {popOut?: 'lost'}) =>
+    linkOptions({
       to: '/panel/$sessionId',
       params: {sessionId: params().sessionId},
       search: {...search, open: true},
       replace: true,
     })
+  const returnInline = (search: {popOut?: 'lost'}) => void navigate(inline(search))
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})
@@ -57,9 +59,9 @@ function PipSession(): JSX.Element {
       <Show when={settings.surface === 'dock' && pip()}>
         <section class={POPPED_OUT} aria-label="conciv chat agent">
           <p class="font-semibold">Chat is popped out</p>
-          <Button variant="outline" class="min-h-11" onClick={() => returnInline({})}>
+          <Link {...inline({})} class={`${OUTLINE_LINK} min-h-11`}>
             Bring it back
-          </Button>
+          </Link>
         </section>
       </Show>
       <Show when={pip()} keyed>

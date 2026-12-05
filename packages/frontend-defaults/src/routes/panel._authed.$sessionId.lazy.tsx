@@ -1,9 +1,10 @@
-import {Outlet, createLazyFileRoute, linkOptions, useMatch, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
 import {StatusBar, type StatusBarView} from '../pane/status-bar.js'
+import {viewLinkOptions} from '../lib/view-link.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
 import {SessionHeader} from '../shell/session-header.js'
@@ -30,10 +31,7 @@ function PanelSession(): JSX.Element {
   const activeView = (): string | null => (chatShown() ? 'chat' : (routedView() ?? null))
   const selectedView = (): string => activeView() ?? settingsFrom() ?? 'chat'
 
-  const viewLink = (view: string) =>
-    view === 'chat'
-      ? linkOptions({to: '/panel/$sessionId', params: {sessionId: params().sessionId}, replace: true})
-      : linkOptions({to: '/panel/$sessionId/$view', params: {sessionId: params().sessionId, view}, replace: true})
+  const viewLink = (view: string) => viewLinkOptions(params().sessionId, view)
   const openView = (view: string) => {
     announce(statusBarViews().find((entry) => entry.id === view)?.label ?? 'Chat')
     void router.navigate(viewLink(view))

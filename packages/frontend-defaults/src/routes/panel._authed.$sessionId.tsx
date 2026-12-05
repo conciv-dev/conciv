@@ -1,11 +1,10 @@
 import {log} from 'evlog'
-import {createFileRoute, redirect, retainSearchParams} from '@tanstack/solid-router'
+import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {ORPCError} from '@orpc/client'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
-  search: {middlewares: [retainSearchParams(['settingsAt'])]},
   beforeLoad: async ({context, params}) => {
     const resolved = await context.queryClient
       .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))

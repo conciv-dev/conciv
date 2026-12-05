@@ -10,7 +10,9 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `color-scheme.ts`: the host page's theme (scheme and skin).
 - `draggable-position.ts`, `draggable-physics.ts`: the launcher's drag, a port of the TanStack Devtools floating trigger, and the pure geometry, throw physics and stored placement schema behind it.
 - `host-focus.ts`, `hotkey.ts`, `leave-screen.ts`, `widget-layer.ts`: focus lookup on the host page, hotkey parsing (`@tanstack/hotkeys`), leaving a session's screen, the widget's z-index.
-- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`), the session route's (`popOut`, `settingsAt`, the place inside settings the user last left) and the quick terminal's (`panes`, `focus`).
+- `link.tsx`: `Link`, TanStack Router's `createLink` over the kit `Anchor`, the one element for every control a user clicks to go somewhere, and `OUTLINE_LINK`, the kit outline button's look for a `Link`.
+- `view-link.ts`: `viewLinkOptions(sessionId, view)`, the link to a session view (`/panel/$sessionId` for `chat`, else `/panel/$sessionId/$view`, both with `replace`), and `useSettingsExitLink()`, the link out of settings while the settings route matches (`viewLinkOptions` of its `sessionId` and its `from`, or `chat`).
+- `session-search-schemas.ts`, `quick-search.ts`: the root route's search params (`open`, `sessionSearch`, `allProjects`), the session route's (`popOut`) and the quick terminal's (`panes`, `focus`).
 - The media query helper lives in `@internal/frontend-app-api/lib/media-query`.
 
 ## Invariants

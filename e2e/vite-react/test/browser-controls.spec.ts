@@ -35,7 +35,7 @@ test.describe('the browser around the widget on a vite react page', () => {
   }) => {
     await page.getByRole('button', {name: 'Session options', exact: true}).click()
     const popupOpened = page.waitForEvent('popup')
-    await page.getByRole('button', {name: 'Pop out to a window'}).click()
+    await page.getByRole('link', {name: 'Pop out to a window'}).click()
     const popup = await popupOpened
     await expect(popup.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).not.toBeVisible()

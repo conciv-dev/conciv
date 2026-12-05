@@ -489,7 +489,7 @@ describe('logging in', () => {
     ).toBeVisible()
     expect(within(spent).getByRole('textbox', {name: 'Digit 1 of 6'})).toBeVisible()
     expect(window.location.hash).toBe('')
-    await user.click(within(spent).getByRole('button', {name: 'Close'}))
+    await user.click(within(spent).getByRole('link', {name: 'Close'}))
     await expect.element(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
@@ -533,7 +533,7 @@ describe('logging in', () => {
     engine.revokeBrowsers()
     expect(await screen.findByText('This browser is no longer authorized to use conciv.')).toBeVisible()
     expect(screen.getByRole('button', {name: 'This browser is no longer authorized to use conciv.'})).toBeDisabled()
-    const logIn = screen.getByRole('button', {name: 'Log in'})
+    const logIn = screen.getByRole('link', {name: 'Log in'})
     expect(logIn).toBeVisible()
     await expect.element(logIn).toHaveFocus()
     const lockedComposer = screen.getByRole('textbox', {name: 'Message the conciv agent'})
@@ -548,7 +548,7 @@ describe('logging in', () => {
     await user.keyboard(engine.loginCode())
     await expect.element(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(history.location.pathname).toBe(session)
-    expect(screen.queryByRole('button', {name: 'Log in'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', {name: 'Log in'})).not.toBeInTheDocument()
   })
 })
 

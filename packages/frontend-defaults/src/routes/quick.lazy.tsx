@@ -3,7 +3,7 @@ import {useQuery, useMutation} from '@conciv/client'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {For, Show, Suspense, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {Button, TooltipIconButton, createResizable} from '@conciv/ui-kit-system'
+import {Button, TooltipIconButton, TooltipIconButtonSlot, createResizable} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
@@ -21,7 +21,8 @@ import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
 import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {quickPaneIds, quickSearchFor} from '../lib/quick-search.js'
-import {openPipTarget} from '../shell/pip.js'
+import {usePopOut} from '../shell/pop-out.js'
+import {Link} from '../lib/link.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
 
@@ -72,9 +73,28 @@ function createGutterDrag(): (e: PointerEvent) => void {
   }
 }
 
+function PopOutLink(props: {sessionId: string}): JSX.Element {
+  const popOut = usePopOut(() => props.sessionId)
+  return (
+    <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
+      {(buttonProps) => (
+        <Link
+          {...popOut.link()}
+          class={buttonProps().class}
+          aria-label={buttonProps()['aria-label']}
+          aria-describedby={buttonProps()['aria-describedby']}
+          onClick={popOut.click}
+        >
+          <PictureInPicture2 class="size-5 block" aria-hidden="true" />
+        </Link>
+      )}
+    </TooltipIconButtonSlot>
+  )
+}
+
 function QuickTerminalHeader(props: {
   splitShortcut: string | undefined
-  onPip: () => void
+  focusedPane: string | undefined
   onSplit: () => void
   onClose: () => void
 }): JSX.Element {
@@ -90,9 +110,7 @@ function QuickTerminalHeader(props: {
         quick terminal
       </span>
       <span class="flex-1" />
-      <TooltipIconButton tooltip="Pop out to a window" class={CLOSE} onClick={props.onPip}>
-        <PictureInPicture2 class="size-5 block" aria-hidden="true" />
-      </TooltipIconButton>
+      <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
       <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
@@ -246,20 +264,7 @@ function QuickLayer(): JSX.Element {
       <EngineUnreachableNotice />
       <QuickTerminalHeader
         splitShortcut={splitBinding()}
-        onPip={() => {
-          const id = paneIds()[focusedIndex()]
-          if (!id) return
-          if (openPipTarget()) {
-            void router.navigate({to: '/pip/$sessionId', params: {sessionId: id}})
-            return
-          }
-          void router.navigate({
-            to: '/panel/$sessionId',
-            params: {sessionId: id},
-            search: {popOut: 'lost', open: true},
-            replace: true,
-          })
-        }}
+        focusedPane={paneIds()[focusedIndex()]}
         onSplit={() => addFreshPane()}
         onClose={() => leaveScreen(router, paneIds()[focusedIndex()])}
       />

@@ -1,7 +1,6 @@
-import {createFileRoute, redirect} from '@tanstack/solid-router'
+import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
 import {Show, type JSX} from 'solid-js'
 import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
 import {loginSearchSchema} from '../lib/login-search-schemas.js'
 
 export const Route = createFileRoute('/login')({
@@ -15,11 +14,14 @@ export const Route = createFileRoute('/login')({
 function LoginRoute(): JSX.Element {
   const login = Route.useRouteContext({select: (context) => context.login})
   const notice = Route.useSearch({select: (search) => search.notice})
-  const panelChrome = usePanelChrome()
   return (
     <Show when={login()}>
       {(current) => (
-        <EngineLoginDialog trust={current().trust()} notice={notice()} onClose={() => panelChrome.close()} />
+        <EngineLoginDialog
+          trust={current().trust()}
+          notice={notice()}
+          close={linkOptions({to: '/', search: {open: undefined}, replace: true})}
+        />
       )}
     </Show>
   )
