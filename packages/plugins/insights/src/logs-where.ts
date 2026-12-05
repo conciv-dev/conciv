@@ -76,7 +76,7 @@ function toCel(expression: IR.BasicExpression): string {
   return `(${celCall(expression.name, expression.args)})`
 }
 
-export const DEV_SERVER_LOADS: readonly string[] = ['script', 'link', 'css']
+const DEV_SERVER_LOADS: readonly string[] = ['script', 'link', 'css']
 
 const PLUMBING = `!has(data.rpc) && !(has(data.kind) && data.kind == "request" && has(data.initiatorType) && data.initiatorType in ${celLiteral(DEV_SERVER_LOADS)})`
 
