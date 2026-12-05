@@ -287,7 +287,7 @@ export const OneActionWithScript: Story = {
     await expect(canvas.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
     await expect(canvas.getByText('1 action')).toBeVisible()
     await expect(canvas.getByText('Save')).toBeVisible()
-    await expect(canvas.getByRole('button', {name: 'session.ts'})).toHaveAttribute('aria-expanded', 'false')
+    await expect(await canvas.findByRole('button', {name: 'session.ts'})).toHaveAttribute('aria-expanded', 'false')
   },
 }
 
