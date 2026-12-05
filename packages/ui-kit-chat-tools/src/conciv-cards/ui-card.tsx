@@ -39,10 +39,12 @@ const LABEL: Record<UiInput['kind'], string> = {
 
 const CONTAINER =
   'w-full min-w-0 overflow-hidden rounded-chat-sm [border:1px_solid_var(--chat-frame-line)] [background:var(--chat-frame-bg)]'
-const HEADER = 'flex items-center gap-2 px-3 py-2 [border-bottom:1px_solid_var(--chat-frame-line)]'
+const HEADER =
+  'flex items-center pad-optical-2.5 text-[length:var(--chat-text-md)] [border-bottom:1px_solid_var(--chat-frame-line)]'
 const MICROLABEL =
-  'uppercase text-[length:var(--chat-text-micro)] leading-none tracking-[0.13em] [font-family:var(--chat-mono)] flex-none text-chat-microlabel'
-const HEADER_TITLE = 'min-w-0 flex-1 truncate text-[length:var(--chat-text-md)] text-chat-frame-text font-medium'
+  'text-cap-box uppercase text-[length:var(--chat-text-micro)] leading-none tracking-[0.13em] [font-family:var(--chat-mono)] flex-none text-chat-microlabel'
+const HEADER_TITLE =
+  'text-cap-box min-w-0 flex-1 truncate text-[length:var(--chat-text-md)] text-chat-frame-text font-medium'
 const BODY = 'flex flex-col gap-2.5 px-3 py-2.5'
 const QUESTION = 'text-[length:var(--chat-text-md)] [color:var(--chat-text)] font-semibold m-0'
 const SENT = 'text-[length:var(--chat-text-xs)] [color:var(--chat-text-3)] m-0'
