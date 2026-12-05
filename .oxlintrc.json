@@ -243,12 +243,7 @@
     {
       "files": [
         "packages/frontend-defaults/src/shell/fab.tsx",
-        "packages/plugins/test-runner/src/plugin-experimental.tsx",
-        "packages/ui-kit-chat/src/primitives/composer/composer-actions.stories.tsx",
-        "packages/ui-kit-chat/src/styled/activity.tsx",
-        "packages/ui-kit-chat/src/styled/composer.tsx",
-        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
-        "packages/ui-kit-chat/src/styled/thread.tsx"
+        "packages/plugins/test-runner/src/plugin-experimental.tsx"
       ],
       "rules": {
         "conciv/optical-text-box": "off"

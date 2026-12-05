@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-chat-sm font-chat [color:var(--chat-text-2)] pl-2.5 pr-[0.4375rem] py-1 max-w-42 min-w-0 shrink gap-1 inline-flex items-center cursor-pointer rounded-[var(--chat-radius-pill)] [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] [transition:color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),background-color_120ms_var(--chat-ease)] motion-reduce:transition-none hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)]'
+  'text-chat-sm font-chat [color:var(--chat-text-2)] leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-[var(--chat-radius-pill)] [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] [transition:color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),background-color_120ms_var(--chat-ease)] motion-reduce:transition-none hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)]'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -83,7 +83,7 @@ const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden -
 const PROMPT_MODEL =
   'min-w-0 max-w-[32ch] truncate text-chat-text-3 anim-word-in tracking-[-0.04em] [word-spacing:-0.3em]'
 const PROMPT_GLYPH = 'text-chat-accent'
-const PILL_NAME = 'min-w-0 truncate'
+const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
 const PILL_LAYER = 'col-start-1 row-start-1 inline-flex items-center gap-1 min-w-0'
 const PILL_GHOST = `${PILL_LAYER} invisible`
@@ -99,22 +99,22 @@ const BAR_OFF = `${BAR} bg-chat-line-2`
 const CONTENT = 'w-80 max-w-[var(--available-width)] p-1 font-chat'
 const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 mb-1 border-b border-b-chat-line-soft text-chat-text-3'
 const SEARCH_INPUT =
-  'flex-1 min-w-0 h-8 bg-transparent [border:none] text-[0.8125rem] text-chat-text placeholder:text-chat-text-3 focus:outline-none'
+  'flex-1 min-w-0 pad-optical-2 bg-transparent [border:none] text-[0.8125rem] text-chat-text placeholder:text-chat-text-3 focus:outline-none'
 const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
-  'group flex w-full items-center gap-3 py-2 px-2.5 rounded-chat-surface-sm [border:none] bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-chat-fill'
+  'group flex w-full items-center pad-optical-2 text-[0.875rem] rounded-chat-surface-sm [border:none] bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-chat-fill'
 const GROUP_CHEVRON =
-  'size-4 block text-chat-text-3 [transition:rotate_200ms_var(--chat-ease-expo)] group-data-[state=open]:rotate-90 motion-reduce:[transition:none]'
+  'icon-line block text-chat-text-3 [transition:rotate_200ms_var(--chat-ease-expo)] group-data-[state=open]:rotate-90 motion-reduce:[transition:none]'
 const RETRY =
-  'flex w-full items-center gap-3 py-2 px-2.5 rounded-chat-surface-sm text-chat-body text-chat-text-hi focus-ring trans-bg hover:bg-chat-fill'
-const RETRY_TEXT = 'flex-1 min-w-0 truncate text-start'
+  'flex w-full items-center pad-optical-2 rounded-chat-surface-sm text-chat-body text-chat-text-hi focus-ring trans-bg hover:bg-chat-fill'
+const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
 const MESSAGE = 'm-0 py-2 px-2.5 text-[0.75rem] text-chat-text-2'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'
 const ROW_NAME = 'block truncate text-[0.875rem] text-chat-text-hi'
 const ROW_DESCRIPTION = 'block truncate text-[0.75rem] text-chat-text-2'
 const ROW_END = 'size-4 shrink-0 grid place-items-center text-chat-text-hi'
 const SEPARATOR = 'mx-1.5 my-1 h-px bg-chat-line'
-const EFFORT = 'flex flex-col px-1.5 pt-1.5 pb-2'
+const EFFORT = 'flex flex-col px-1.5 py-1.75'
 const EFFORT_HEAD = 'flex items-baseline justify-between mb-2'
 const EFFORT_TITLE = 'text-[0.75rem] font-medium text-chat-text-hi'
 const EFFORT_HINT_TEXT = 'text-[0.6875rem] text-chat-text-3 [@media(hover:none)]:hidden'
@@ -180,7 +180,7 @@ function RetryRow(props: {reason: string; onRetry: () => void}): JSX.Element {
         aria-label={`${props.reason}: ${RETRY_LABEL}`}
         onClick={props.onRetry}
       >
-        <RotateCw class="text-chat-text-3 shrink-0 size-4 block" aria-hidden="true" />
+        <RotateCw class="icon-line text-chat-text-3 shrink-0 block" aria-hidden="true" />
         <span class={RETRY_TEXT}>{RETRY_LABEL}</span>
       </Button>
     </>
@@ -241,7 +241,7 @@ function OlderModels(props: {
     <Collapsible.Root open={local.open} onOpenChange={(details) => local.onOpenChange(details.open)}>
       <Collapsible.Trigger class={GROUP_TRIGGER} onKeyDown={(event) => event.stopPropagation()}>
         <span class={ROW_BODY}>
-          <span class={ROW_NAME}>{local.group.name}</span>
+          <span class={`${ROW_NAME} text-cap-box`}>{local.group.name}</span>
         </span>
         <ChevronRight class={GROUP_CHEVRON} aria-hidden="true" />
       </Collapsible.Trigger>
@@ -506,7 +506,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
                     </span>
                     <For each={PILL_STATES}>{(label) => <PillGhost label={label} />}</For>
                   </span>
-                  <ChevronsUpDown size={13} class="opacity-70 shrink-0" aria-hidden="true" />
+                  <ChevronsUpDown class="icon-line opacity-70 shrink-0" aria-hidden="true" />
                 </Match>
                 <Match when={failed()}>
                   <FailedMark announce={props.announce} />

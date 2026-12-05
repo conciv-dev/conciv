@@ -3,7 +3,7 @@ import {Thread as ThreadPrimitive} from '../primitives/thread/thread.js'
 import type {SuggestionData} from '../primitives/suggestion/suggestion.js'
 import {FOCUS} from './classes.js'
 
-const PILL = `rounded-[var(--chat-radius-pill)] [border:1px_solid_var(--chat-line)] px-3 py-1 text-[length:var(--chat-text-md)] [color:var(--chat-text-2)] [background:var(--chat-bg)] cursor-pointer [transition:background_140ms_var(--chat-ease),color_140ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
+const PILL = `rounded-[var(--chat-radius-pill)] [border:1px_solid_var(--chat-line)] pad-optical-1.25 text-[length:var(--chat-text-md)] [color:var(--chat-text-2)] [background:var(--chat-bg)] cursor-pointer [transition:background_140ms_var(--chat-ease),color_140ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
 
 export function FollowUpSuggestions(props: {suggestions: SuggestionData[]}): JSX.Element {
   return (
@@ -12,7 +12,7 @@ export function FollowUpSuggestions(props: {suggestions: SuggestionData[]}): JSX
         <ThreadPrimitive.Suggestions each={props.suggestions}>
           {(suggestion) => (
             <ThreadPrimitive.Suggestion prompt={suggestion().prompt} send class={PILL}>
-              {suggestion().prompt}
+              <span class="text-cap-box block">{suggestion().prompt}</span>
             </ThreadPrimitive.Suggestion>
           )}
         </ThreadPrimitive.Suggestions>

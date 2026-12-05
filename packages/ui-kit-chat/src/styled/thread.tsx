@@ -674,7 +674,7 @@ const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} flex grow shrink-0 flex-co
 const LATEST_STRIP =
   'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:[transition:none] data-[shown]:opacity-100 data-[shown]:translate-y-0'
 
-const LATEST_CHIP = `pointer-events-auto [font-family:var(--chat-mono)] text-chat-xs leading-none uppercase tracking-widest px-2 rounded-[var(--chat-radius-chip)] inline-flex gap-1 min-h-5.5 cursor-pointer [background:var(--chat-rail-bg)] [border:1px_solid_var(--chat-line-soft)] [color:var(--chat-text-2)] trans-cbb motion-reduce:[transition:none] items-center hover:[border-color:var(--chat-line)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
+const LATEST_CHIP = `pointer-events-auto [font-family:var(--chat-mono)] text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-[var(--chat-radius-chip)] inline-flex cursor-pointer [background:var(--chat-rail-bg)] [border:1px_solid_var(--chat-line-soft)] [color:var(--chat-text-2)] trans-cbb motion-reduce:[transition:none] items-center hover:[border-color:var(--chat-line)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()
@@ -685,8 +685,8 @@ function LatestStrip(): JSX.Element {
       inert={viewport.isAtBottom() ? true : undefined}
     >
       <ThreadPrimitive.ScrollToBottom class={LATEST_CHIP}>
-        <ArrowDown class="size-3" aria-hidden="true" />
-        Latest
+        <ArrowDown class="icon-line" aria-hidden="true" />
+        <span class="text-cap-box">Latest</span>
       </ThreadPrimitive.ScrollToBottom>
     </div>
   )
@@ -697,7 +697,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="pb-4 pt-3 flex flex-1 flex-col min-h-0 items-center relative overflow-y-auto"
+        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
