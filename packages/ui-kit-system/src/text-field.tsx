@@ -19,16 +19,16 @@ import {applyAutosize, observeAutosize} from './autosize.js'
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
-const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
+const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent [border:none] text-inherit [font:inherit] focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
-const MONO = 'font-chat-mono text-[0.75rem]'
+const MONO = 'font-chat-mono text-chat-sm'
 const ADDON =
-  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-[0.75rem] whitespace-nowrap [border-inline-end:1px_solid_var(--chat-line-soft)]'
+  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-chat-sm whitespace-nowrap border-e border-chat-line-soft'
 const SUFFIX =
-  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-[0.75rem] whitespace-nowrap'
-const END = 'flex items-center shrink-0 [border-inline-start:1px_solid_var(--chat-line-soft)]'
+  'flex items-center gap-1.5 shrink-0 px-2.5 text-chat-text-3 font-chat-mono text-chat-sm whitespace-nowrap'
+const END = 'flex items-center shrink-0 border-s border-chat-line-soft'
 
 type TextFieldProps = Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'size'> & {
   size?: 'md' | 'lg'
@@ -116,10 +116,9 @@ function valueText(value: string | number | string[] | undefined): string | unde
 }
 
 const TEXTAREA =
-  'w-full resize-none font-chat text-[0.8125rem] leading-[1.45] rounded-chat-surface-md bg-chat-sunken text-chat-text-hi [border:1px_solid_var(--chat-line-2)] pad-optical-1.5 trans-composer focus-ring focus-visible:border-chat-accent aria-[invalid=true]:border-chat-danger read-only:bg-chat-fill-soft read-only:text-chat-text-2 disabled:opacity-50 placeholder:text-chat-text-3'
+  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-chat-sunken text-chat-text-hi border border-chat-line-2 pad-optical-1.5 trans-composer focus-ring focus-visible:border-chat-accent aria-invalid:border-chat-danger read-only:bg-chat-fill-soft read-only:text-chat-text-2 disabled:opacity-50 placeholder:text-chat-text-3'
 
-const TEXTAREA_BARE =
-  'w-full resize-none [background:transparent] [border:none] [font:inherit] focus-visible:outline-none'
+const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 
 export type TextAreaProps = Omit<JSX.TextareaHTMLAttributes<HTMLTextAreaElement>, 'style'> & {
   minRows?: number

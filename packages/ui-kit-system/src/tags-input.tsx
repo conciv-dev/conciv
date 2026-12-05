@@ -11,11 +11,11 @@ import {TooltipIconButton} from './tooltip-icon-button.js'
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
 
-const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-[readonly]:!opacity-100 data-[readonly]:bg-chat-fill-soft data-[readonly]:text-chat-text-2`
+const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-readonly:!opacity-100 data-readonly:bg-chat-fill-soft data-readonly:text-chat-text-2`
 const ITEM_PREVIEW =
-  'inline-flex items-center leading-5 pad-optical-0.25 [&_button]:icon-line rounded-chat-chip bg-chat-fill-strong [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-hi data-[highlighted]:border-chat-accent data-[highlighted]:bg-chat-accent-20'
+  'inline-flex items-center leading-5 pad-optical-0.25 rounded-chat-chip bg-chat-fill-strong border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-hi data-highlighted:border-chat-accent data-highlighted:bg-chat-accent-20'
 const INPUT =
-  'flex-1 min-w-24 py-0.5 bg-transparent [border:none] px-1 text-inherit text-[0.8125rem] focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-chat-md focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
 
 type TagsInputProps = {
   value: string[]
@@ -83,7 +83,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                 <Show when={!readOnly() && !disabled()}>
                   <Ark.ItemDeleteTrigger
                     asChild={(triggerProps) => (
-                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="rounded-[0.1875rem]">
+                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="icon-line rounded-0.75">
                         <X class="size-3" aria-hidden="true" />
                       </TooltipIconButton>
                     )}

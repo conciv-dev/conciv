@@ -15,8 +15,8 @@ const refuse = (): Promise<void> => Promise.reject(storyErrors.SAMPLE_FAILURE({d
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="p-4 rounded-[var(--chat-radius-md)] flex gap-3 [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] items-center">
-      <span class="text-[length:var(--chat-text-xs)] text-chat-text-2 [font-family:var(--chat-mono)]">{COMMAND}</span>
+    <div class="rounded-[var(--chat-radius-md)] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] p-4 flex gap-3 items-center">
+      <span class="text-cap-box text-chat-xs text-chat-text-2 font-chat-mono">{COMMAND}</span>
       {child}
     </div>
   )
