@@ -3,7 +3,7 @@ import {Progress as Ark} from '@ark-ui/solid/progress'
 
 export type LoaderSize = 'sm' | 'md' | 'lg'
 
-const ROOT = 'loader-size anim-pending flex flex-col items-center justify-center gap-8'
+const ROOT = 'loader-size flex flex-col items-center justify-center gap-8'
 const ROOT_PADDING = 'p-8'
 const ORB = 'loader-orb'
 const TEXT = 'loader-text'
@@ -24,15 +24,19 @@ function LoaderArcs(): JSX.Element {
 }
 
 function Root(
-  props: Omit<ComponentProps<typeof Ark.Root>, 'value' | 'defaultValue'> & {size?: LoaderSize; bare?: boolean},
+  props: Omit<ComponentProps<typeof Ark.Root>, 'value' | 'defaultValue'> & {
+    size?: LoaderSize
+    bare?: boolean
+    immediate?: boolean
+  },
 ): JSX.Element {
-  const [local, rest] = splitProps(props, ['class', 'size', 'bare'])
+  const [local, rest] = splitProps(props, ['class', 'size', 'bare', 'immediate'])
   return (
     <Ark.Root
       translations={DEFAULT_TRANSLATIONS}
       {...rest}
       value={null}
-      class={`${ROOT}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
+      class={`${ROOT}  ${local.immediate ? '' : 'anim-pending'}  ${local.bare ? '' : ROOT_PADDING}  ${local.class ?? ''}`}
       data-size={local.size ?? 'md'}
     />
   )

@@ -15,6 +15,7 @@ The rule applies at the promise, where every async operation already passes, plu
   - A fast operation is never slower, and a loader that became visible at 300ms stays until at least 800ms.
   - The timing uses TanStack Pacer, which we already ship, or one awaited delay. No timers are kept in components.
 - **The UI half is CSS.** The kit `Loader`, and a kit `Button` while `busy`, start hidden (`visibility: hidden`, so neither eyes nor screen readers get them) and turn visible after `PENDING.ms` through an `animation-delay` keyframe. A loader still in the DOM at 300ms shows, and `pending()` keeps it there until 800ms. One that leaves earlier was never seen. The delay comes from the constant through a CSS variable the kit sets, not a second number in a stylesheet.
+- **A loader the router mounts is `immediate`.** The router already waits `PENDING.ms` before it mounts its `pendingComponent`, so that Loader passes `immediate` (`Loader.Root`'s opt-out, default false) and leaves out the CSS delay: it shows at 300ms and the router holds it until 800ms, 500ms visible, instead of stacking a second 300ms on top.
 
 ## Where it applies (each once, generically)
 
