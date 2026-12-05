@@ -164,8 +164,7 @@ function sessionStopped(
 }
 
 function activeSentence(step: PageSessionStep): string {
-  const target = step.namedTarget ? `“${step.target}”` : step.target
-  return `${pageVerbGerund(step.verb)} ${target}…`
+  return `${pageVerbGerund(step.verb)} ${step.target}…`
 }
 
 function rowGlyphClass(state: PageSessionStep['state'], streaming: boolean): string {
@@ -219,8 +218,9 @@ function capitalize(word: string): string {
 function stepLabel(step: PageSessionStep, view: ReturnType<typeof pageStepView>): string {
   const ended = endedStep(step.state)
   if (ended !== undefined) return capitalize(ended.word)
-  if (view === undefined) return step.verb
-  return step.state === 'complete' ? view.label.done : view.label.running
+  const label = (step.onElement ? ELEMENT_STEP_LABEL[step.verb] : undefined) ?? view?.label
+  if (label === undefined) return step.verb
+  return step.state === 'complete' ? label.done : label.running
 }
 
 function StepRow(props: {step: PageSessionStep; index: number; streaming: boolean}): JSX.Element {
@@ -353,9 +353,26 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
 export type PageSessionStep = {
   verb: string
   target: string
-  namedTarget: boolean
+  onElement: boolean
   value?: string
   state: 'streaming' | 'complete' | 'error' | 'aborted' | 'denied'
+}
+
+const ELEMENT_STEP_LABEL: Record<string, {running: string; done: string}> = {
+  fill: {running: 'Typing into', done: 'Typed into'},
+  check: {running: 'Checking', done: 'Checked'},
+  uncheck: {running: 'Unchecking', done: 'Unchecked'},
+  press: {running: 'Pressing a key in', done: 'Pressed a key in'},
+  submit: {running: 'Submitting', done: 'Submitted'},
+  setattr: {running: 'Setting an attribute on', done: 'Set an attribute on'},
+  removeattr: {running: 'Removing an attribute from', done: 'Removed an attribute from'},
+  addclass: {running: 'Adding a class to', done: 'Added a class to'},
+  removeclass: {running: 'Removing a class from', done: 'Removed a class from'},
+  setstyle: {running: 'Styling', done: 'Styled'},
+  settext: {running: 'Setting the text of', done: 'Set the text of'},
+  sethtml: {running: 'Setting the HTML of', done: 'Set the HTML of'},
+  remove: {running: 'Removing', done: 'Removed'},
+  insert: {running: 'Inserting content at', done: 'Inserted content at'},
 }
 
 const FIXED_TARGETS: Record<string, string> = {css: 'stylesheet', eval: 'script', effect: 'effect'}
@@ -382,8 +399,16 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function descriptorField(capture: ToolCaptureView | undefined, field: 'accessibleName' | 'value'): string | undefined {
-  return nonEmpty(capture?.after?.descriptor[field]) ?? nonEmpty(capture?.before?.descriptor[field])
+function actedElement(capture: ToolCaptureView | undefined): string | undefined {
+  const descriptor = capture?.before?.descriptor ?? capture?.after?.descriptor
+  const name = nonEmpty(descriptor?.accessibleName)
+  if (name === undefined) return undefined
+  const role = nonEmpty(descriptor?.role)
+  return role === undefined ? `“${name}”` : `${role} “${name}”`
+}
+
+function settledValue(capture: ToolCaptureView | undefined): string | undefined {
+  return nonEmpty(capture?.after?.descriptor.value) ?? nonEmpty(capture?.before?.descriptor.value)
 }
 
 function codeTargetLine(verb: string, input: Record<string, unknown>): string | undefined {
@@ -399,18 +424,18 @@ function stepTarget(
   verb: string,
   input: Record<string, unknown>,
   capture: ToolCaptureView | undefined,
-): {target: string; namedTarget: boolean} {
+): {target: string; onElement: boolean} {
   const codeLine = codeTargetLine(verb, input)
-  if (codeLine !== undefined) return {target: codeLine, namedTarget: false}
+  if (codeLine !== undefined) return {target: codeLine, onElement: false}
   const fixed = FIXED_TARGETS[verb]
-  if (fixed !== undefined) return {target: fixed, namedTarget: false}
-  const named = descriptorField(capture, 'accessibleName')
-  if (named !== undefined) return {target: named, namedTarget: true}
+  if (fixed !== undefined) return {target: fixed, onElement: false}
+  const acted = actedElement(capture)
+  if (acted !== undefined) return {target: acted, onElement: true}
   const located = nonEmpty(input.selector) ?? nonEmpty(input.ref)
-  if (located !== undefined) return {target: located, namedTarget: false}
+  if (located !== undefined) return {target: located, onElement: true}
   const componentName = nonEmpty(input.name)
-  if (componentName !== undefined) return {target: componentName, namedTarget: true}
-  return {target: 'page', namedTarget: false}
+  if (componentName !== undefined) return {target: `“${componentName}”`, onElement: false}
+  return {target: 'page', onElement: false}
 }
 
 function stepValue(
@@ -424,7 +449,7 @@ function stepValue(
     if (source === undefined) return undefined
     return clip(firstMeaningfulLine(source) ?? source)
   }
-  return nonEmpty(input.value) ?? descriptorField(capture, 'value')
+  return nonEmpty(input.value) ?? settledValue(capture)
 }
 
 function stepState(result: ToolResultPart | undefined, streaming: boolean): PageSessionStep['state'] {
