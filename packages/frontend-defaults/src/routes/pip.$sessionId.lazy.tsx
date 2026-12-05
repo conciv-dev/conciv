@@ -14,7 +14,8 @@ import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice
 import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 
-const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text hover:bg-chat-fill-strong'
+const PIP_ACTION =
+  'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 [&_svg]:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
 const POPPED_OUT = 'fixed inset-0 pointer-events-auto [background:var(--chat-bg)] text-chat-text'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
@@ -85,7 +86,7 @@ function PipSession(): JSX.Element {
                     <div class="flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-[0.875rem] leading-[1.45]">
                       <EngineStaleNotice />
                       <EngineUnreachableNotice />
-                      <div class="flex justify-end px-2 pt-1">
+                      <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />
                       </div>
                       <NoticeSurface />
