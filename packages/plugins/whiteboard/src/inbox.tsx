@@ -59,7 +59,9 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
         </span>
         <span class="text-cap-box text-chat-sm text-chat-text-2 truncate">{readText(props.root)}</span>
         <Show when={replies() > 0}>
-          <span class="text-cap-box text-chat-xs text-chat-text-3">{replyLabel(replies())}</span>
+          <span class="text-cap-box">
+            <span class="text-chat-xs text-chat-text-3">{replyLabel(replies())}</span>
+          </span>
         </Show>
         <span class="sr-only">{model.threadParticipants(props.root.cid).join(', ')}</span>
       </span>
@@ -103,16 +105,18 @@ export function Inbox(): JSX.Element {
   return (
     <Show when={model.inboxOpen()}>
       <aside class={PANEL} aria-label="Comments inbox">
-        <header class="pad-optical-2 text-chat-sm border-b border-chat-line-soft flex items-center justify-between">
+        <header class="pad-optical-4.25 text-chat-sm border-b border-chat-line-soft flex items-center justify-between">
           <span class="text-cap-box text-chat-text font-medium">Comments</span>
-          <ui.Tooltip value="Close inbox" placement="bottom">
-            <ui.IconButton
-              icon="x"
-              label="Close inbox"
-              variant="ghost-muted"
-              onClick={() => model.setInboxOpen(false)}
-            />
-          </ui.Tooltip>
+          <span class="icon-line flex items-center justify-center">
+            <ui.Tooltip value="Close inbox" placement="bottom">
+              <ui.IconButton
+                icon="x"
+                label="Close inbox"
+                variant="ghost-muted"
+                onClick={() => model.setInboxOpen(false)}
+              />
+            </ui.Tooltip>
+          </span>
         </header>
         <div class="px-3 py-2">
           <ui.TextInput
