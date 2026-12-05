@@ -22,7 +22,7 @@ test('after one reload the panel reopens on the settings section the user left, 
 
   await expectWidgetBoots(page, failures)
   await composer.fill('a draft that outlives the reload')
-  await page.getByRole('button', {name: 'Settings', exact: true}).click()
+  await page.getByRole('link', {name: 'Settings', exact: true}).click()
   await page.getByRole('tab', {name: 'Shortcuts'}).click()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
 
@@ -30,7 +30,8 @@ test('after one reload the panel reopens on the settings section the user left, 
 
   await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-  await page.getByRole('button', {name: 'Settings', exact: true, pressed: true}).click()
+  await expect(page.getByRole('link', {name: 'Settings', exact: true})).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', {name: 'Settings', exact: true}).click()
   await expect(composer).toHaveText('a draft that outlives the reload')
   await composer.click()
   await expect(composer).toBeFocused()

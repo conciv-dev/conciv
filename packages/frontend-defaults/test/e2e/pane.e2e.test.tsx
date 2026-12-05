@@ -643,7 +643,7 @@ describe('a plugin draws its own tool cards', () => {
     expect(document.querySelector(`symbol${href}`)).toHaveAttribute('viewBox', '0 0 16 16')
     const sprite = document.querySelector(`symbol${href}`)?.parentElement
 
-    await user.click(screen.getByRole('button', {name: 'Settings'}))
+    await user.click(screen.getByRole('link', {name: 'Settings'}))
     const schedule = await screen.findByRole('tab', {name: 'Release schedule'})
     expect(schedule.querySelector('use')).toHaveAttribute('href', href)
     await user.click(screen.getByRole('tab', {name: 'Plugins'}))

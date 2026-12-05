@@ -31,11 +31,11 @@ describe('the agent inspects conciv itself', () => {
       await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
     ).toMatchObject(READ_ONLY)
 
-    await user.click(await screen.findByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('switch', {name: 'Let the agent inspect conciv'}))
     expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
 
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')
     await user.click(await screen.findByRole('button', {name: 'Send message'}))

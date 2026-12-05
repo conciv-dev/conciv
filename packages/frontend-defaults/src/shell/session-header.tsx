@@ -1,4 +1,12 @@
-import {getRouteApi, linkOptions, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {
+  getRouteApi,
+  linkOptions,
+  useCanGoBack,
+  useLocation,
+  useMatch,
+  useMatchRoute,
+  useRouter,
+} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
 import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
 import X from 'lucide-solid/icons/x'
@@ -6,7 +14,7 @@ import Settings from 'lucide-solid/icons/settings'
 import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
+import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {useAnnounce, useAppData, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
@@ -40,7 +48,8 @@ const RAIL_TITLE_RENAME =
   'size-7 shrink-0 [&[hidden]]:hidden opacity-0 [transition:opacity_120ms_var(--chat-ease)] motion-reduce:[transition:none] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
 const GHOST =
   'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm [transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line-soft)] hover:text-chat-text'
-const PRESSED = 'aria-pressed:bg-chat-fill aria-pressed:border-chat-line-soft aria-pressed:text-chat-text-hi'
+const CURRENT =
+  'aria-[current=page]:bg-chat-fill aria-[current=page]:border-chat-line-soft aria-[current=page]:text-chat-text-hi'
 const RAIL_MENU_CONTENT = 'p-2 w-72'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
@@ -142,28 +151,31 @@ function SessionTitle(props: {
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
   const exit = useSettingsExitLink()
-  const shownView = useMatch({
-    from: '/panel/_authed/$sessionId/$view',
-    shouldThrow: false,
-    select: (match) => match.params.view,
-  })
+  const router = useRouter()
+  const pathname = useLocation({select: (location) => location.pathname})
+  const fromView = createMemo(
+    () =>
+      router
+        .matchRoutes(pathname())
+        .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))[0] ??
+      'chat',
+  )
   const link = () =>
     exit() ??
     linkOptions({
       to: '/panel/$sessionId/settings',
       params: {sessionId: props.sessionId},
-      search: {from: shownView() ?? 'chat'},
+      search: {from: fromView()},
     })
   return (
-    <TooltipIconButtonSlot tooltip="Settings" side="bottom" class={`${GHOST} ${PRESSED}`}>
+    <TooltipIconButtonSlot tooltip="Settings" side="bottom" class={`${GHOST} ${CURRENT}`}>
       {(buttonProps) => (
         <Link
           {...link()}
-          role="button"
           class={buttonProps().class}
           aria-label={buttonProps()['aria-label']}
           aria-describedby={buttonProps()['aria-describedby']}
-          aria-pressed={exit() !== undefined}
+          aria-current={exit() === undefined ? undefined : 'page'}
         >
           <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
         </Link>
