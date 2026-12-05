@@ -102,27 +102,7 @@ The details drawer is redesigned in `insights-details.md`: a smaller drawer over
 
 ## Loading without a flash
 
-Status: proposed, waiting for the maintainer's yes.
-
-An empty state is often preceded by a loading state, and a loader that appears for 80ms and then vanishes is a flash of its own. The router sets the rule for route changes (`defaultPendingMs: 300`, `defaultPendingMinMs: 500` in `packages/frontend-defaults/src/router.tsx`): show nothing for the first 300ms, and once a loader is shown, keep it for at least 500ms.
-
-The router cannot cover a load inside a component. It waits only on what a route match waits on (a loader, `beforeLoad`, the lazy chunk). A plugin's own query starts after its view's route has resolved, and a plugin cannot add a loader to its route without plugin routing, which is out of scope. So the rule moves to the one place every in-component load already passes through: the Suspense boundary.
-
-- **A kit `Suspense`**, a drop-in for Solid's with the same `fallback` and `children`.
-  - **Delay:** the fallback does not show unless loading lasts longer than 300ms.
-  - **Minimum:** once shown, the fallback stays at least 500ms. Content that resolves sooner mounts underneath, the fallback stays on top until 500ms, then goes.
-  - **Timing:** TanStack Pacer (already shipped), with no timers or signals in components.
-- **One constant:** `PENDING = {ms: 300, minMs: 500}` is exported from the kit. The router config and the kit `Suspense` both read it, so they never drift apart.
-- **Default fallback:** an `Empty` whose media holds the kit `Loader`, titled "Loading". Loading, empty and error then sit in the same centred spot. A boundary passes its own fallback when it has better words ("Loading recording…").
-- **Everywhere, enforced:**
-  - Every `<Suspense>` in the repo moves to the kit's. Today there are 19, including the plugin host's boundary around every plugin render (`host.tsx`, `render.tsx`), so every plugin gets the behaviour with no code.
-  - A lint rule (`conciv/no-solid-suspense`) refuses `Suspense` from `solid-js` outside the kit.
-  - Plugins that want their own boundary use `ctx.ui.Suspense`.
-- **One way to wait:** a component waits on data by reading it inside a boundary, which solid-query and resources already do. A hand-rolled `isPending ? <Loading/> : …` branch is replaced by that read. The recorder's panel and card are the first: their `isPending` switches go. Insights' `Loaded` already works this way.
-- **Proof:**
-  - The kit's tests extend with fake timers: a load under 300ms never shows the fallback, and a fallback shown at 300ms stays until 800ms.
-  - The plugin host's existing journey proves a plugin panel loads through the boundary.
-  - Steps fold into existing describes; anything new is accounted for under the budget rules.
+See `pending-timing.md`: one promise-level rule with the router's 300/500 numbers, applied to queries, mutations, plugin loading and the router, plus a CSS appearance delay on the kit Loader.
 
 ## Tests
 
