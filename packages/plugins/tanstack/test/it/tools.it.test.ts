@@ -9,7 +9,7 @@ import {listerPlugin} from '@internal/engine-kit'
 import pluginUnoConfig from '../../uno.config.js'
 
 describe('the agent reads the TanStack dev server', () => {
-  test('the route manifest is unreadable until routeTree.gen exists, build errors need the dev server, and the server function trace starts empty, through the tools and the rpc', async ({
+  test('the route manifest is unreadable until routeTree.gen exists, build errors and the devtools need the dev server, and the server function trace starts empty, through the tools and the rpc', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: [['@conciv/plugin-tanstack', {bundlerWaitMs: 1}]]})
@@ -60,6 +60,7 @@ describe('the agent reads the TanStack dev server', () => {
       type: 'BUNDLER_UNAVAILABLE',
       message: 'bundler bridge unavailable',
     })
+    expect(await engine.rpc.call('experimental.tanstack', 'devtools')).toEqual({router: false, query: false, base: '/'})
 
     expect(await engine.session.tool('tanstack_server_fn_trace').call({})).toEqual({traces: [], functions: []})
     expect(await engine.rpc.call('experimental.tanstack', 'serverFnTrace', {count: 5})).toEqual({

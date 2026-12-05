@@ -1,5 +1,5 @@
 import {log} from 'evlog'
-import {createMemo, from, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
+import {createMemo, from, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   forgetMagicLinkCode,
@@ -20,7 +20,9 @@ export type EngineLogin = {
   requestTrust: () => Promise<boolean>
 }
 
-type LoginNotice = 'none' | 'mismatch' | 'expired' | 'newCode' | 'failed' | 'requestFailed'
+type LoginOutcome = 'trusted' | 'locked' | 'linkRefused'
+
+type LoginNotice = 'none' | 'mismatch' | 'expired' | 'newCode' | 'failed' | 'requestFailed' | 'linkRefused'
 
 const CODE_LENGTH = 6
 
@@ -30,6 +32,7 @@ const NOTICE_TEXT: Record<Exclude<LoginNotice, 'none'>, string> = {
   newCode: 'A new code was printed in your terminal.',
   failed: widgetErrors.LOGIN_FAILED().message,
   requestFailed: widgetErrors.LOGIN_CODE_NOT_SENT().message,
+  linkRefused: 'That sign-in link was already used or has expired. Enter the code your terminal prints.',
 }
 
 export function trustStatus(trust: EngineTrust): Accessor<TrustStatus> {
@@ -66,20 +69,20 @@ export function engineLocked(status: TrustStatus): boolean {
   return engineLock(status) !== null
 }
 
-async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<boolean> {
+async function exchangeMagicLink(trust: EngineTrust, code: string): Promise<'trusted' | 'refused' | 'failed'> {
   const exchanged = await trust.requestTrustWithCode(code).catch((error: unknown) => {
     log.error({action: 'login', message: 'the magic link code exchange failed', error})
     return null
   })
-  if (exchanged === null) return false
+  if (exchanged === null) return 'failed'
   forgetMagicLinkCode()
-  return 'token' in exchanged
+  return 'token' in exchanged ? 'trusted' : 'refused'
 }
 
-async function startEngineLogin(login: EngineLogin): Promise<boolean> {
-  const trusted = await resolveEngineLogin(login)
-  if (trusted) forgetMagicLinkCode()
-  return trusted
+async function startEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
+  const outcome = await resolveEngineLogin(login)
+  if (outcome === 'trusted') forgetMagicLinkCode()
+  return outcome
 }
 
 export function engineLoginQueryOptions(apiBase: string, login: EngineLogin) {
@@ -115,17 +118,23 @@ export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
   return status === undefined || status === 'trusted'
 }
 
-async function resolveEngineLogin(login: EngineLogin): Promise<boolean> {
+async function resolveEngineLogin(login: EngineLogin): Promise<LoginOutcome> {
   const code = readMagicLinkCode()
   const trust = login.trust()
-  if (await trust.requestTrust({storedOnly: true})) return true
-  if (trust.status() === 'unreachable') return false
-  if (code !== undefined && (await exchangeMagicLink(trust, code))) return true
-  return login.requestTrust()
+  if (await trust.requestTrust({storedOnly: true})) return 'trusted'
+  if (trust.status() === 'unreachable') return 'locked'
+  const exchanged = code === undefined ? 'failed' : await exchangeMagicLink(trust, code)
+  if (exchanged === 'trusted') return 'trusted'
+  if (await login.requestTrust()) return 'trusted'
+  return exchanged === 'refused' ? 'linkRefused' : 'locked'
 }
 
-export function EngineLoginDialog(props: {trust: EngineTrust; onClose: () => void}): JSX.Element {
-  const [view, setView] = createStore<{notice: LoginNotice}>({notice: 'none'})
+export function EngineLoginDialog(props: {
+  trust: EngineTrust
+  onClose: () => void
+  notice?: 'linkRefused' | undefined
+}): JSX.Element {
+  const [view, setView] = createStore<{notice: LoginNotice}>({notice: untrack(() => props.notice) ?? 'none'})
   onCleanup(useLayers().register(() => true, false))
   const requestCode = (reissue: boolean): void => {
     props.trust

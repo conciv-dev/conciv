@@ -56,7 +56,7 @@ function ownedSpan({
 }
 
 function logChange({change}: {change: ObservedChange}) {
-  log.info({
+  log[change.source === 'agent' ? 'info' : 'debug']({
     action: 'agent',
     message: 'a component changed',
     ref: change.ref,

@@ -27,7 +27,7 @@ import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
-import {describe, installReactBridge, locate, makeTracker, reactBridge, rootFibers} from './react.js'
+import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
@@ -174,7 +174,8 @@ export default Plugin.define({
 function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
   return {
-    rootFibers,
+    rootFibers: followRootFibers(log),
+    watch: (match) => watchFibers(log, match),
     dehydrate,
     describe,
     locate: (element) => locate(element, (found) => addRef(found, refs)),

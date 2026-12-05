@@ -19,7 +19,7 @@ describe('reading the stored logs', () => {
   const collector = startCollector()
   afterAll(() => collector.close())
 
-  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals; the SQLite and memory rows give the same counts, pages, scans, groups, keys and top values for one table of windows, texts and pushed conditions, and delete the same rows; a where SQL cannot narrow over more rows than the scan cap is refused for rows, groups and attributes while a pushed one is answered; and rows ordered by anything but a row field, groups ordered by anything but count, bucket or a groupBy key, more than three groupBy keys and a time without an offset are refused, while a field may name any identifier, constructor included", async ({
+  test("a client event is stored with its own time, level and service and its typed fields in columns; a CEL where filters with CEL's meaning, pushed down to SQL or run on each row with the same answers; an unknown field is refused with the fields there are, by a query and a tail alike; a tail with a where gets only the events the where matches; since and until take an offset; text matches values, never JSON keys; groups count in SQL or in memory alike, leaving out a row that lacks a group key or holds an object or array there; every row pages once in every order; the keys and top values suggest filters; a plugin reads, tails and follows the level; each read is a named span carrying its pushdown, scan counts and the shape of its where, never its literals; the SQLite and memory rows give the same counts, pages, scans, groups, keys and top values for one table of windows, texts and pushed conditions, and delete the same rows; a where SQL cannot narrow over more rows than the scan cap is refused for rows, groups and attributes while a pushed one is answered; and rows ordered by anything but a row field, groups ordered by anything but count, bucket or a groupBy key, more than three groupBy keys and a time without an offset are refused, while a field may name any identifier, constructor included", async ({
     createEngine,
   }) => {
     const engine = await createEngine(
@@ -149,11 +149,34 @@ describe('reading the stored logs', () => {
     expect(readEvents.events.filter((event) => JSON.stringify(event).includes(secret))).toEqual([])
 
     const misspelt = `${ours} && statsu >= 500`
-    await expect(rpc.logs.query({where: misspelt})).rejects.toMatchObject({
+    const refused = {
       code: 'LOGS_WHERE',
       message: 'Unknown field "statsu" in the logs where.',
       data: {position: misspelt.indexOf('statsu'), fix: AVAILABLE},
+    }
+    await expect(rpc.logs.query({where: misspelt})).rejects.toMatchObject(refused)
+    await expect(rpc.logs.tail({where: misspelt})).rejects.toMatchObject(refused)
+    const tailWhere = `service == "${service}-tail" && data.kind == "wanted" && status == 200`
+    const tailed = await rpc.logs.tail({where: tailWhere})
+    const arriving = tailed.next()
+    await rpc.logs.write({
+      events: [
+        {
+          level: 'info',
+          timestamp: stamp(0),
+          service: `${service}-tail`,
+          fields: {message: 'other kind', kind: 'other'},
+        },
+        {
+          level: 'info',
+          timestamp: stamp(0),
+          service: `${service}-tail`,
+          fields: {message: 'tailed', kind: 'wanted', status: 200},
+        },
+      ],
     })
+    expect((await arriving).value).toMatchObject({message: 'tailed', data: {kind: 'wanted'}})
+    await tailed.return()
     await expect(rpc.logs.query({groupBy: ['plugin']})).rejects.toMatchObject({code: 'BAD_REQUEST'})
     const refusedInputs: LogsQueryInput[] = [
       {order: {by: 'count', dir: 'desc'}},
@@ -339,6 +362,9 @@ describe('reading the stored logs', () => {
     expect(
       findSpan(spans, {name: 'core.logs.query', failed: true, attributes: {whereLength: misspelt.length}}),
     ).toMatchObject({attributes: {whereLength: misspelt.length}})
+    expect(findSpan(spans, {name: 'core.logs.tail', attributes: {whereLength: tailWhere.length}})).toMatchObject({
+      attributes: {whereFields: 'data,service,status'},
+    })
     const topIds = findSpan(spans, {
       name: 'core.logs.attributes',
       attributes: {whereLength: clientRows.length, key: 'id'},

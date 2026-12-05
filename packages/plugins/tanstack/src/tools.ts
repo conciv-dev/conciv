@@ -10,6 +10,7 @@ import {BrowserTabId, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
+import {toolErrors} from '@conciv/errors'
 import {tanstackErrors} from './errors/errors.js'
 import {
   UNTRUSTED_NOTE,
@@ -44,7 +45,7 @@ export type Options = {readonly bundlerWaitMs: number}
 type Capabilities = Effect.Success<ReturnType<typeof capabilities>>
 
 export const capabilities = Effect.fn('tanstack.capabilities')(function* (
-  ctx: Pick<Context, 'event'>,
+  ctx: Pick<Context, 'event' | 'bundler'>,
   directory: string,
   config: Options,
 ) {
@@ -59,20 +60,36 @@ export const capabilities = Effect.fn('tanstack.capabilities')(function* (
     }),
     Effect.forkScoped({startImmediately: true}),
   )
+  const connected = SubscriptionRef.changes(status).pipe(
+    Stream.filter((value) => value !== undefined),
+    Stream.runHead,
+    Effect.timeoutOption(config.bundlerWaitMs),
+    Effect.map((latest) => Option.getOrUndefined(Option.flatten(latest)) === 'connected'),
+  )
   const buildErrors = Effect.fn('tanstack.buildErrors')(function* () {
-    const latest = yield* SubscriptionRef.changes(status).pipe(
-      Stream.filter((value) => value !== undefined),
-      Stream.runHead,
-      Effect.timeoutOption(config.bundlerWaitMs),
-    )
-    if (Option.getOrUndefined(Option.flatten(latest)) !== 'connected')
-      return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
+    if (!(yield* connected)) return yield* Effect.fail(tanstackErrors.BUNDLER_UNAVAILABLE())
     return [...(yield* diagnostics.list)]
   })
+  const devtools = Effect.fn('tanstack.devtools')(
+    function* () {
+      const [router, query, served] = yield* Effect.all([
+        ctx.bundler.resolve('@tanstack/react-router-devtools'),
+        ctx.bundler.resolve('@tanstack/react-query-devtools'),
+        ctx.bundler.config(),
+      ])
+      return {router: router.id !== null, query: query.id !== null, base: served.base}
+    },
+    Effect.tapError((failure) =>
+      failure.code === toolErrors.BUNDLER_FAILED.code
+        ? Effect.logWarning('The dev server failed to answer the devtools lookup', failure.cause ?? failure)
+        : Effect.void,
+    ),
+    Effect.orElseSucceed(() => ({router: false, query: false, base: '/'})),
+  )
   const routeManifest = Effect.fn('tanstack.routeManifest')(function* () {
     return yield* readRouteManifest(directory).pipe(Effect.provideContext(platform))
   })
-  return {buildErrors, routeManifest, serverFnTrace: serverFnTrace.read}
+  return {buildErrors, routeManifest, devtools, serverFnTrace: serverFnTrace.read}
 })
 
 function bundlerFailure(failure: EvlogError) {

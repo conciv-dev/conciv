@@ -90,6 +90,7 @@
     "evlog": "catalog:",
     "get-port": "catalog:",
     "launch-editor": "^2.14.2",
+    "pkg-types": "^2.3.1",
     "unplugin": "^3.6.0",
     "vitefu": "catalog:",
     "zod": "catalog:"
@@ -129,6 +130,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 21
+    "testBudget": 22
   }
 }

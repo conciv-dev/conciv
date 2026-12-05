@@ -1,6 +1,7 @@
 import {Effect, Layer} from 'effect'
 import {z} from 'zod'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {devtoolsHooks} from './devtools.js'
 import {diagnosticsLayer} from './diagnostics.js'
 import {causeFrom, tanstackErrors} from './errors/errors.js'
 import {Definition} from './rpc.js'
@@ -38,6 +39,7 @@ export default Plugin.define({
               .routeManifest()
               .pipe(Effect.mapError((failure) => call.error('MANIFEST_UNREADABLE', failure.message, {}))),
           serverFnTrace: ({count}) => tanstack.serverFnTrace(count),
+          devtools: () => tanstack.devtools(),
         })
         .pipe(
           Effect.mapError((cause) =>
@@ -48,5 +50,6 @@ export default Plugin.define({
           ),
         )
       yield* register(ctx, tanstack)
+      yield* ctx.bundler.transform((editor) => editor.add(devtoolsHooks()))
     }),
 })

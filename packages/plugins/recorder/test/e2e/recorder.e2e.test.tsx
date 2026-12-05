@@ -15,6 +15,7 @@ describe('the user records the page and sends it to the agent', () => {
     createEngine,
   }) => {
     const user = userEvent.setup()
+    const secret = 'zq-secret-card'
     const engine = await createEngine(
       {plugins: [['@conciv/plugin-recorder', {masking: 'inputs', windowMinutes: 10, console: true}]]},
       {plugins: ['@internal/plugin-page']},
@@ -42,7 +43,7 @@ describe('the user records the page and sends it to the agent', () => {
     expect(await screen.findByText('LIVE')).toBeVisible()
     expect(within(screen.getByRole('tab', {name: /^Chat/})).getByText('Chat')).toBeVisible()
     expect(cardNumber).toHaveFocus()
-    await realInput.type(cardNumber, '4242')
+    await realInput.type(cardNumber, secret)
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await user.click(screen.getByRole('button', {name: 'Send to agent'}))
 
@@ -68,9 +69,9 @@ describe('the user records the page and sends it to the agent', () => {
       .object({kind: z.literal('found'), events: z.array(RrwebEventSchema)})
       .parse(await engine.rpc.call('recorder', 'recordings.get', {recordingId})).events
     const recordingFile = `.conciv/recorder/recordings/${recordingId}.json`
-    expect(JSON.stringify(saved)).not.toContain('4242')
+    expect(JSON.stringify(saved)).not.toContain(secret)
     const log = recordingParts(distill(saved), [], false).output
-    expect(log).toContain('[input] typed "****" into input')
+    expect(log).toContain(`[input] typed "${'*'.repeat(secret.length)}" into input`)
     expect(log).toContain('[click] clicked button "Pay now"')
     expect(log).not.toContain('Send to agent')
 

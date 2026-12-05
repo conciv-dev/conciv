@@ -194,10 +194,31 @@ describe('phone width', () => {
     await expect.element(panel).not.toBeVisible()
   })
 
-  test('a plugin view is a status bar tab that keeps what the user typed, and its drawer goes back to where it opened', async () => {
+  test('a plugin view is a status bar tab that keeps what the user typed, its drawer goes back to where it opened, and the last tab of a full bar comes into view when it is shown and when it takes the focus', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
-    await mountShell({engine: boardEngine()})
+    const shelf = Plugin.define({
+      setup(ctx) {
+        for (const title of ['Ledger', 'Roadmap', 'Insights'])
+          ctx.add(Panel, {
+            id: title.toLowerCase(),
+            region: 'pane',
+            list: () => [{id: title.toLowerCase(), title, pinned: true}],
+            render: () => <p>{`${title} for this week`}</p>,
+          })
+      },
+    })
+    await mountShell({
+      engine: boardEngine(),
+      plugins: [{id: 'shelf', plugin: shelf}],
+      initialEntries: ['/panel/ses_phone/shell-board:desk?open=true'],
+    })
+
+    const desk = page.getByRole('tab', {name: 'Desk', exact: true})
+    const publish = page.getByRole('tabpanel', {name: 'Desk', exact: true}).getByRole('button', {name: 'Publish'})
+    await expect.element(publish).toBeVisible()
+    await expect.element(desk).toHaveAttribute('aria-selected', 'true')
+    await expect.element(desk).toBeInViewport({ratio: 0.95})
 
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
@@ -213,6 +234,13 @@ describe('phone width', () => {
     await user.click(screen.getByRole('button', {name: 'Go back'}))
     await expect.element(page.getByText('The board details', {exact: true})).not.toBeInTheDocument()
     await expect.element(details).toHaveFocus()
+
+    await user.click(screen.getByRole('tab', {name: 'Chat'}))
+    await user.keyboard('{End}')
+    await expect.element(desk).toHaveFocus()
+    await expect.element(desk).toBeInViewport({ratio: 0.95})
+    await user.keyboard('{Enter}')
+    await expect.element(publish).toBeVisible()
   })
 })
 
@@ -442,11 +470,23 @@ describe('the engine asks for a restart or an update', () => {
 })
 
 describe('logging in', () => {
-  test('a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
+  test('a sign-in link already spent opens the code entry and says so, a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
+    window.history.replaceState(window.history.state, '', '#conciv_otp=123456')
     await mountShell({engine, history})
+
+    const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
+    expect(
+      await within(spent).findByText(
+        'That sign-in link was already used or has expired. Enter the code your terminal prints.',
+      ),
+    ).toBeVisible()
+    expect(within(spent).getByRole('textbox', {name: 'Digit 1 of 6'})).toBeVisible()
+    expect(window.location.hash).toBe('')
+    await user.click(within(spent).getByRole('button', {name: 'Close'}))
+    await expect.element(page.getByRole('dialog', {name: 'Authorize conciv'})).not.toBeInTheDocument()
 
     await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const dialog = await screen.findByRole('dialog', {name: 'Authorize conciv'})

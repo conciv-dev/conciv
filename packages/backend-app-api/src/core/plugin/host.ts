@@ -22,7 +22,7 @@ import * as Integration from '../integration.js'
 import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
 import * as InstructionEntry from '../session/instruction-entry.js'
 import * as Rpc from '../rpc.js'
-import {engineErrors, permissionErrors, pluginHostErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, permissionErrors, pluginHostErrors, toolErrors} from '@conciv/errors'
 import type {DeepMutable} from '../schema.js'
 import * as Skill from '../skill.js'
 import * as Tool from '../tool.js'
@@ -63,6 +63,18 @@ export const BundlerSource = Context.Service<Bundler.BundlerBridge | undefined>(
 export const EditorSource =
   Context.Service<(file: string, line?: number, column?: number) => void>('@conciv/EditorSource')
 export const LogsSource = Context.Service<LogsDomain>('@conciv/LogsSource')
+
+export const readBundler = <A>(
+  bundler: Bundler.BundlerBridge | undefined,
+  action: string,
+  read: (current: Bundler.BundlerBridge) => A | Promise<A>,
+) =>
+  bundler === undefined
+    ? Effect.fail(toolErrors.BUNDLER_UNAVAILABLE())
+    : Effect.tryPromise({
+        try: async () => read(bundler),
+        catch: (error) => toolErrors.BUNDLER_FAILED({action, ...causeFrom(error)}),
+      })
 
 export const make = Effect.fn('PluginHost.make')(function* (
   plugin: Pick<Interface, 'list'> & {readonly bundler: State.Transform<BundlerRegistry>},
@@ -135,6 +147,9 @@ export const make = Effect.fn('PluginHost.make')(function* (
         plugin.bundler((editor) => {
           callback({add: (part) => editor.add(decodeBundlerPart(part, pluginId), pluginId)})
         }),
+      config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
+      resolve: (spec, importer) =>
+        readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),
     },
     credential: {
       activate: (input) => integration.connection.activate(Credential.Id.make(input.credentialId)),
