@@ -113,6 +113,7 @@ function Root(props: {
         strategy: 'fixed',
         placement: 'top-start',
         gutter: 4,
+        fitViewport: false,
         getAnchorRect: () => props.anchor,
         boundary: () => props.boundary?.() ?? 'clippingAncestors',
       }}
