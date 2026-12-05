@@ -264,6 +264,8 @@ describe('the Insights tab', () => {
     await realInput.click(within(logList).getByRole('cell', {name: 'Shop checkout failed'}))
     const switched = await within(panel).findByRole('dialog', {name: 'Error log'})
     expect(await within(switched).findByRole('heading', {level: 3, name: 'Shop checkout failed'})).toBeVisible()
+    await realInput.click(within(switched).getByRole('button', {name: 'Next'}))
+    expect(await within(switched).findByRole('heading', {level: 3, name: 'Shop upload failed'})).toBeVisible()
     await realInput.click(timeRange)
     await waitFor(() => expect(within(panel).queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('option', {name: 'Last hour'})).toBeVisible()

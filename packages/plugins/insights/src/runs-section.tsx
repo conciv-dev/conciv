@@ -7,7 +7,7 @@ import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import {sessionOptions} from './details-deps.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
 import {countLabel, formatCost, formatDuration, RANGES, rangeLabel} from './format.js'
-import {FILTERS, ListArea, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
+import {FILTERS, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, type Range, type Run, type RunStatus} from './rpc.js'
 import {runColumns, STATUS_LABEL} from './run-rows.js'
 import {runTargets} from './session-details.js'
@@ -136,7 +136,7 @@ export function RunsSection(props: SectionProps): JSX.Element {
           onChange={(range) => rerun({range})}
         />
       </div>
-      <ListArea>
+      <DetailsDrawer deps={props} section="runs">
         <Loaded ui={props.ui} what="runs" busy={pending()}>
           <RunsList
             {...props}
@@ -146,8 +146,7 @@ export function RunsSection(props: SectionProps): JSX.Element {
             onClear={() => rerun(DEFAULT_FILTERS.runs)}
           />
         </Loaded>
-        <DetailsDrawer deps={props} section="runs" />
-      </ListArea>
+      </DetailsDrawer>
     </div>
   )
 }

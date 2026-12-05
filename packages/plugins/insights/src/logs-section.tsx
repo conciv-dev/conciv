@@ -10,7 +10,7 @@ import {DetailsDrawer, openDetails} from './details-drawer.js'
 import {countLabel, RANGES, rangeLabel} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData} from './insights-data.js'
-import {FILTERS, ListArea, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
+import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {logTargets} from './log-details.js'
 import {collapseRepeats, levelLabel, logColumns, sourceLabel} from './log-rows.js'
 import {logsWhere} from './logs-where.js'
@@ -252,12 +252,11 @@ export function LogsSection(props: SectionProps): JSX.Element {
       <Show when={tailFilters()} keyed>
         {(filters) => <LiveTail utils={props.utils} data={props.data} filters={filters} />}
       </Show>
-      <ListArea>
+      <DetailsDrawer deps={props} section="logs">
         <Loaded ui={props.ui} what="logs">
           <LogList {...props} busy={pending()} onClear={clear} />
         </Loaded>
-        <DetailsDrawer deps={props} section="logs" />
-      </ListArea>
+      </DetailsDrawer>
     </div>
   )
 }

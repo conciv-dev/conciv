@@ -6,7 +6,7 @@ import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions} from './details-deps.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
 import {formatCost, formatCount} from './format.js'
-import {ListArea, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
+import {Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import type {SessionRow} from './rpc.js'
 import {Table, type Column} from './table.js'
 import type {Target} from './view-state.js'
@@ -129,12 +129,11 @@ export function SessionsSection(props: SectionProps): JSX.Element {
   }
   return (
     <div class={SECTION}>
-      <ListArea>
+      <DetailsDrawer deps={props} section="sessions">
         <Loaded ui={props.ui} what="sessions">
           <SessionsList {...props} shown={paging.shown} onMore={showMore} loadingMore={pending()} />
         </Loaded>
-        <DetailsDrawer deps={props} section="sessions" />
-      </ListArea>
+      </DetailsDrawer>
     </div>
   )
 }

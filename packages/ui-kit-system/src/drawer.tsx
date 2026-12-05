@@ -241,6 +241,7 @@ function ReadyMadeDrawer(
     trapFocus?: boolean
     contained?: boolean
     actions?: JSX.Element
+    onInteractOutside?: (event: zagDrawer.InteractOutsideEvent) => void
     children: JSX.Element
   },
 ): JSX.Element {
@@ -250,6 +251,7 @@ function ReadyMadeDrawer(
     <Root
       open={props.open}
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
+      onInteractOutside={(event) => props.onInteractOutside?.(event)}
       swipeDirection={SWIPE_DIRECTION[placement()]}
       snapPoints={props.snapPoints}
       modal={props.modal ?? true}

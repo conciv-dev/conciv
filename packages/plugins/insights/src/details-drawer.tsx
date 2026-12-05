@@ -1,4 +1,5 @@
 import {createMemo, Match, Show, Switch, type JSX} from 'solid-js'
+import {createElementSize} from '@solid-primitives/resize-observer'
 import {useQuery} from '@conciv/client'
 import type {UiMenuEntry} from '@conciv/frontend-plugin-api'
 import {sessionOptions, type DetailsDeps, type Navigation} from './details-deps.js'
@@ -157,8 +158,18 @@ function Header(props: {
   )
 }
 
-export function DetailsDrawer(props: {deps: DetailsDeps; section: DetailsSection}): JSX.Element {
+function isListRow(area: HTMLElement | undefined, target: EventTarget): boolean {
+  return target instanceof Element && area?.contains(target) === true && target.closest('tbody > tr') !== null
+}
+
+export function DetailsDrawer(props: {deps: DetailsDeps; section: DetailsSection; children: JSX.Element}): JSX.Element {
+  let area: HTMLDivElement | undefined
+  const size = createElementSize(() => area)
   const steps = () => props.deps.view.state.details[props.section]
+  const height = createMemo(
+    (previous: number) => (previous > 0 && steps().length > 0 ? previous : Math.round(size.height ?? 0)),
+    0,
+  )
   const set = (next: Step[]) => props.deps.view.set('details', props.section, next)
   const shown = createMemo((previous: Step | undefined) => steps().at(-1) ?? previous)
   const shortName = useShortName(
@@ -183,67 +194,82 @@ export function DetailsDrawer(props: {deps: DetailsDeps; section: DetailsSection
     set([...steps().slice(0, -1), {target, list: top.list, focus: 'stay'}])
   }
   return (
-    <props.deps.ui.Drawer
-      open={steps().length > 0}
-      onOpenChange={(open) => {
-        if (!open) set([])
+    <div
+      ref={(node) => {
+        area = node
       }}
-      label={shortName()}
-      actions={
-        <Header
-          deps={props.deps}
-          name={shortName()}
-          steps={steps()}
-          onBack={back}
-          onStep={step}
-          navigation={navigation}
-        />
-      }
-      snapPoints={[0.5, 1]}
-      contained
+      class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate"
     >
-      <Show when={shown()}>
-        {(current) => (
-          <div class="flex flex-col gap-3 min-w-0">
-            <Show when={current()} keyed>
-              {(view) => (
-                <Switch>
-                  <Match when={view.target.kind === 'log' && view.target} keyed>
-                    {(target) => (
-                      <LogDetails
-                        deps={props.deps}
-                        target={target}
-                        focusTitle={view.focus === 'title'}
-                        navigation={navigation}
-                      />
+      {props.children}
+      <Show when={height()} keyed>
+        {(full) => (
+          <props.deps.ui.Drawer
+            open={steps().length > 0}
+            onOpenChange={(open) => {
+              if (!open) set([])
+            }}
+            onInteractOutside={(event) => {
+              if (isListRow(area, event.detail.target)) event.preventDefault()
+            }}
+            label={shortName()}
+            actions={
+              <Header
+                deps={props.deps}
+                name={shortName()}
+                steps={steps()}
+                onBack={back}
+                onStep={step}
+                navigation={navigation}
+              />
+            }
+            snapPoints={[`${Math.round(full / 2)}px`, `${full}px`]}
+            contained
+          >
+            <Show when={shown()}>
+              {(current) => (
+                <div class="flex flex-col gap-3 min-w-0">
+                  <Show when={current()} keyed>
+                    {(view) => (
+                      <Switch>
+                        <Match when={view.target.kind === 'log' && view.target} keyed>
+                          {(target) => (
+                            <LogDetails
+                              deps={props.deps}
+                              target={target}
+                              focusTitle={view.focus === 'title'}
+                              navigation={navigation}
+                            />
+                          )}
+                        </Match>
+                        <Match when={view.target.kind === 'run' && view.target} keyed>
+                          {(target) => (
+                            <RunDetails
+                              deps={props.deps}
+                              target={target}
+                              focusTitle={view.focus === 'title'}
+                              navigation={navigation}
+                            />
+                          )}
+                        </Match>
+                        <Match when={view.target.kind === 'session' && view.target} keyed>
+                          {(target) => (
+                            <SessionDetails
+                              deps={props.deps}
+                              target={target}
+                              focusTitle={view.focus === 'title'}
+                              navigation={navigation}
+                            />
+                          )}
+                        </Match>
+                      </Switch>
                     )}
-                  </Match>
-                  <Match when={view.target.kind === 'run' && view.target} keyed>
-                    {(target) => (
-                      <RunDetails
-                        deps={props.deps}
-                        target={target}
-                        focusTitle={view.focus === 'title'}
-                        navigation={navigation}
-                      />
-                    )}
-                  </Match>
-                  <Match when={view.target.kind === 'session' && view.target} keyed>
-                    {(target) => (
-                      <SessionDetails
-                        deps={props.deps}
-                        target={target}
-                        focusTitle={view.focus === 'title'}
-                        navigation={navigation}
-                      />
-                    )}
-                  </Match>
-                </Switch>
+                  </Show>
+                </div>
               )}
             </Show>
-          </div>
+          </props.deps.ui.Drawer>
         )}
       </Show>
-    </props.deps.ui.Drawer>
+    </div>
   )
 }

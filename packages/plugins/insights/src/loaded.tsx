@@ -99,7 +99,3 @@ export function Parts(props: {values: readonly string[]}): JSX.Element {
 
 export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0'
 export const FILTERS = 'flex flex-wrap gap-2 items-center shrink-0'
-
-export function ListArea(props: {children: JSX.Element}): JSX.Element {
-  return <div class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate">{props.children}</div>
-}
