@@ -13,15 +13,15 @@ import {
 
 export type TraceOutputTone = 'normal' | 'error'
 
-const FRAME = 'relative min-w-0 rounded-chat-sm px-2.5 py-2 [background:var(--chat-frame-bg)]'
+const FRAME = 'relative min-w-0 rounded-chat-sm px-2.5 py-2 bg-chat-frame-bg'
 const FRAME_TONE: Record<TraceOutputTone, string> = {
-  normal: '[border:1px_solid_var(--chat-frame-line)] text-chat-frame-text',
-  error: '[border:1px_solid_var(--chat-frame-line-error)] text-chat-frame-text-error',
+  normal: 'border border-chat-frame-line text-chat-frame-text',
+  error: 'border border-chat-frame-line-error text-chat-frame-text-error',
 }
 const YIELD_TO_CODE =
-  '[&:has([data-code-surface])]:[border-color:transparent] [&:has([data-code-surface])]:[background:transparent] [&:has([data-code-surface])]:p-0'
+  'has-data-code-surface:border-transparent has-data-code-surface:bg-transparent has-data-code-surface:p-0'
 const CONTENT =
-  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-chat-xs leading-[var(--chat-trace-gutter)] [font-family:var(--chat-mono)] text-chat-frame-text'
+  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-chat-xs leading-chat-gutter font-chat-mono text-chat-frame-text'
 const ACTION_BUTTON = 'shrink-0'
 
 const TONE_NAME: Record<TraceOutputTone, string> = {normal: 'Output', error: 'Error output'}

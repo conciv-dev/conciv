@@ -11,25 +11,25 @@ import {TRACE_INDENT, TRACE_MICROLABEL} from './trace-row.js'
 import {RAIL_MARK} from './rail.js'
 
 const FRAME =
-  'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 [background:var(--chat-perm-bg)] [border:1px_solid_var(--chat-perm-line)]'
+  'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 bg-chat-perm-bg border border-chat-perm-line'
 const HEADER = 'flex items-center gap-1.5 min-w-0'
 const HEADER_LABEL = `${TRACE_MICROLABEL} text-chat-perm-label`
 const WARN_GLYPH = 'text-cap-box select-none flex-none text-chat-xs leading-none text-chat-perm-label'
-const TARGET = 'min-w-0 break-all text-chat-sm leading-normal [font-family:var(--chat-mono)] text-chat-target'
-const EXPLANATION = 'min-w-0 text-chat-md leading-snug [font-family:var(--chat-font)] text-chat-text-2'
+const TARGET = 'min-w-0 break-all text-chat-sm leading-normal font-chat-mono text-chat-target'
+const EXPLANATION = 'min-w-0 text-chat-md leading-snug font-chat text-chat-text-2'
 const ACTIONS = 'flex flex-wrap items-center gap-2'
-const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-chat-sm text-chat-sm font-medium leading-none [font-family:var(--chat-font)] trans-chip motion-reduce:[transition:none] ${FOCUS}`
+const BUTTON_SHAPE = `inline-flex items-center pad-optical-2.75 rounded-chat-sm text-chat-sm font-medium leading-none font-chat trans-chip motion-reduce:transition-none ${FOCUS}`
 const BUTTON_BASE = `${BUTTON_SHAPE} cursor-pointer`
-const APPROVE = `${BUTTON_BASE} [background:var(--chat-perm-chip-bg)] [border:1px_solid_var(--chat-perm-line)] text-chat-perm-label hover:[background:var(--chat-perm-bg)] hover:[border-color:var(--chat-warn)]`
-const DENY = `${BUTTON_BASE} [border:1px_solid_transparent] text-chat-text-2 hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line)]`
-const ALWAYS = `${BUTTON_BASE} [border:1px_solid_var(--chat-line)] text-chat-text-2 hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-perm-line)]`
-const HINT = 'text-cap-box select-none text-chat-micro leading-none [font-family:var(--chat-mono)] opacity-70'
+const APPROVE = `${BUTTON_BASE} !bg-chat-perm-chip-bg border !border-chat-perm-line text-chat-perm-label hover:!bg-chat-perm-bg hover:!border-chat-warn`
+const DENY = `${BUTTON_BASE} border border-transparent text-chat-text-2 hover:bg-chat-fill hover:border-chat-line`
+const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:bg-chat-fill hover:!border-chat-perm-line`
+const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono opacity-70'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
-const REQUEST_LINE = 'relative flex min-w-0 items-start [--rail-at:calc(var(--chat-trace-gutter)/2)]'
+const REQUEST_LINE = 'relative flex min-w-0 items-start rail-at-half-gutter'
 
 const DECISION_MESSAGE = {approved: 'Allowed the request', denied: 'Denied the request'} as const
 
-const DECIDED = `${BUTTON_SHAPE} [background:transparent] [border:1px_solid_transparent]`
+const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
   approved: {label: 'Allowed', class: `${DECIDED} text-chat-text-2`},

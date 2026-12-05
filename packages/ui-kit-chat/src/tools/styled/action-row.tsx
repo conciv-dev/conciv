@@ -8,8 +8,8 @@ const actionButton = cva(
   {
     variants: {
       intent: {
-        neutral: 'bg-chat-fill border-chat-line text-chat-text-2 hover:bg-chat-fill-strong',
-        deny: 'bg-chat-fill border-chat-line text-chat-text-2 hover:bg-chat-fill-strong hover:text-chat-danger',
+        neutral: 'text-chat-text-2',
+        deny: 'text-chat-text-2 hover:text-chat-danger',
         allow: '',
       },
     },
@@ -28,7 +28,7 @@ export function ActionButton(
   const [local, rest] = splitProps(props, ['intent', 'class'])
   return (
     <Button
-      variant={local.intent === 'allow' ? 'solid' : 'plain'}
+      variant={local.intent === 'allow' ? 'solid' : 'outline'}
       size="none"
       class={`${actionButton({intent: local.intent ?? 'neutral'})}  ${local.class ?? ''}`}
       {...rest}
