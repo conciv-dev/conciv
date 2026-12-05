@@ -173,22 +173,20 @@ function TriggerHarness(props: {mode?: Mode}) {
   const directPending = () => pending().slice(-PENDING_DIRECT_LIMIT)
   return (
     <div class="p-4 flex flex-col gap-3 max-w-100">
-      <div class="min-h-80">
-        <RichTextField
-          class="text-[0.8125rem] [border:1px_solid_var(--chat-line)] [&[data-disabled]]:opacity-60 focus-within:[border-color:var(--chat-accent-line)] text-chat-text rounded-chat-surface-md bg-chat-sunken"
-          value={value()}
-          onValueChange={setValue}
-          onSubmit={() => {
-            setSubmitted(value())
-            setValue('')
-          }}
-          label="Message"
-          onSelectionChange={setSelection}
-          slashTrigger={triggerSource(mode, 'Slash commands', COMMANDS, enqueue)}
-          mentionTrigger={triggerSource(mode, 'Mention a participant', PEOPLE, enqueue)}
-          onReady={setHandle}
-        />
-      </div>
+      <RichTextField
+        class="text-[0.8125rem] [border:1px_solid_var(--chat-line)] [&[data-disabled]]:opacity-60 focus-within:[border-color:var(--chat-accent-line)] text-chat-text rounded-chat-surface-md bg-chat-sunken"
+        value={value()}
+        onValueChange={setValue}
+        onSubmit={() => {
+          setSubmitted(value())
+          setValue('')
+        }}
+        label="Message"
+        onSelectionChange={setSelection}
+        slashTrigger={triggerSource(mode, 'Slash commands', COMMANDS, enqueue)}
+        mentionTrigger={triggerSource(mode, 'Mention a participant', PEOPLE, enqueue)}
+        onReady={setHandle}
+      />
       <output aria-label="Current value">{JSON.stringify(value())}</output>
       <output aria-label="Submitted">{JSON.stringify(submitted())}</output>
       <output aria-label="Selection">{`${selection().start}:${selection().end}`}</output>
