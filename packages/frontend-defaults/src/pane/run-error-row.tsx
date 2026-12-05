@@ -3,9 +3,9 @@ import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-ev
 import {Button} from '@conciv/ui-kit-system'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
 
-const ERROR = 'flex gap-2 items-center text-chat-danger text-[0.75rem] anim-msg'
+const ERROR = 'flex gap-2 items-center text-chat-danger text-chat-sm leading-inherit anim-msg'
 const ACTION =
-  'pad-optical-1.75 rounded-chat-surface-sm [border-color:var(--chat-danger-line)] text-chat-danger font-semibold text-[0.75rem] leading-5 shrink-0 hover:bg-chat-danger-14'
+  'pad-optical-1.75 rounded-chat-surface-sm border-chat-danger-line text-chat-danger font-semibold text-chat-sm leading-5 shrink-0 hover:bg-chat-danger-14'
 const CONTEXT_OVERFLOW_MESSAGE = 'This conversation is too long for the model. Compact it to keep going.'
 export const SESSION_DELETED_MESSAGE = 'This session was deleted, so your message was not sent.'
 

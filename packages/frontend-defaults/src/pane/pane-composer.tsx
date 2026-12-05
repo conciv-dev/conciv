@@ -45,18 +45,16 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-chat-sm [border:none] cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] [&:hover:not(:disabled)]:[background:var(--chat-fill-strong)] [&:hover:not(:disabled)]:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
-const INPUT =
-  '[font-family:var(--chat-font)] [color:var(--chat-text-hi)] text-[length:0.8125rem] leading-[1.45] placeholder:[color:var(--chat-text-3)]'
-const GUTTER =
-  'flex-none select-none text-cap-box [font-family:var(--chat-mono)] text-[13px] leading-[1.45] [color:var(--chat-accent)]'
+  'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent trans-color-bg enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'font-chat text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
+const GUTTER = 'flex-none select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-[var(--chat-radius-chip)] [border:none] cursor-pointer [font-family:var(--chat-mono)] text-[9.5px] font-bold tracking-[0.12em] uppercase [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:[background:var(--chat-accent-hi)]'
-const TRAILING_SEND_IDLE = '[background:var(--chat-fill-strong)] text-chat-text-2 disabled:opacity-40'
-const TRAILING_STOP = '[background:var(--chat-fill-strong)] text-chat-text-hi hover:[background:var(--chat-fill)]'
+  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
+const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi'
+const TRAILING_SEND_IDLE = 'bg-chat-fill-strong text-chat-text-2 disabled:opacity-40'
+const TRAILING_STOP = 'bg-chat-fill-strong text-chat-text-hi hover:bg-chat-fill'
 const CAP = 'block text-cap-box'
-const TRAILING_HINT = `${CAP} [font-family:var(--chat-mono)] text-[9px] tracking-normal opacity-65`
+const TRAILING_HINT = `${CAP} font-chat-mono text-chat-micro leading-inherit tracking-normal opacity-65`
 
 const ENGINE_UNREACHABLE_LABEL = 'conciv lost connection to the engine'
 const LOCKED_PLACEHOLDER = 'Log in to continue'
@@ -141,9 +139,9 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
       draftStorage={props.draftStorage}
       draftWriter={props.draftWriter}
       draftKey={props.draftKey}
-      class="flex flex-col relative shrink-0 [background:var(--chat-rail-bg)] [border-block-start:1px_solid_var(--chat-line)]"
+      class="flex flex-col relative shrink-0 bg-chat-rail-bg border-bs border-chat-line"
     >
-      <div class="flex flex-nowrap gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden px-2 py-1.5 shrink-0 empty:hidden">
+      <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
         {props.notes}
         <ComposerPrimitive.Attachments
           component={() => (
@@ -154,7 +152,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex items-center gap-[10px] min-h-9 pe-2 ps-chat-inset">
+      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-chat-inset">
         <Show
           when={props.prompt}
           fallback={
