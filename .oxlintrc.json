@@ -90,6 +90,7 @@
       }
     ],
     "unocss/order": "warn",
+    "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
@@ -649,6 +650,63 @@
         "packages/ui-kit-system/src/scripts/**"
       ],
       "rules": {"no-console": "off"}
+    },
+    {
+      "files": [
+        "**/*.stories.ts",
+        "**/*.stories.tsx",
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "apps/site/**",
+        "apps/examples/**",
+        "apps/storybook/**"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/frontend-app-api/src/plugin/dialogs.tsx",
+        "packages/frontend-app-api/src/plugin/ui.tsx",
+        "packages/frontend-defaults/src/app/engine-login.tsx",
+        "packages/frontend-defaults/src/composer/connected-agents.tsx",
+        "packages/frontend-defaults/src/composer/session-preview.tsx",
+        "packages/frontend-defaults/src/composer/session-selector.tsx",
+        "packages/frontend-defaults/src/pane/chat-pane.tsx",
+        "packages/frontend-defaults/src/pane/context-tracker.tsx",
+        "packages/frontend-defaults/src/pane/indicators.tsx",
+        "packages/frontend-defaults/src/pane/pane-composer.tsx",
+        "packages/frontend-defaults/src/pane/plugin-composer-pills.tsx",
+        "packages/frontend-defaults/src/pane/queue-strip.tsx",
+        "packages/frontend-defaults/src/routes/pip.$sessionId.lazy.tsx",
+        "packages/frontend-defaults/src/routes/quick.lazy.tsx",
+        "packages/frontend-defaults/src/settings/settings-ui.tsx",
+        "packages/frontend-defaults/src/shell/error-screen.tsx",
+        "packages/frontend-defaults/src/shell/notices.tsx",
+        "packages/frontend-defaults/src/shell/plugin-surfaces.tsx",
+        "packages/frontend-defaults/src/shell/session-header.tsx",
+        "packages/plugins/page/src/cards.tsx",
+        "packages/plugins/recorder/src/panel-view.tsx",
+        "packages/plugins/recorder/src/plugin-experimental.tsx",
+        "packages/plugins/try-it/src/connect-pane.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/bash-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/todo-card.tsx",
+        "packages/ui-kit-chat/src/styled/activity.tsx",
+        "packages/ui-kit-chat/src/styled/composer.tsx",
+        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
+        "packages/ui-kit-chat/src/styled/reasoning.tsx",
+        "packages/ui-kit-chat/src/styled/virtual-lines.tsx",
+        "packages/ui-kit-chat/src/tools/styled/inline-row.tsx",
+        "packages/ui-kit-chat/src/tools/styled/tool-error-card.tsx",
+        "packages/ui-kit-chat/src/tools/styled/tool-fallback.tsx",
+        "packages/ui-kit-system/src/tags-input.tsx"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
     }
   ],
   "ignorePatterns": [
