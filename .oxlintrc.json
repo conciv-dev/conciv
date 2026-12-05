@@ -683,7 +683,6 @@
         "packages/frontend-defaults/src/shell/pending.tsx",
         "packages/frontend-defaults/src/shell/pip.ts",
         "packages/frontend-defaults/src/shell/refresh-button.tsx",
-        "packages/plugins/page/src/cards.tsx",
         "packages/plugins/page/src/cursor.tsx",
         "packages/plugins/page/src/grab-card.tsx",
         "packages/plugins/page/src/highlight.tsx",
