@@ -6,7 +6,12 @@ import {createFakeEngine, FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {EngineDefinition, PanelDefinition, createConciv, mountConciv, type ConcivHandle} from '../../src/mount.js'
 
 describe('the host page drives the widget through its handle', () => {
-  const test = baseTest.extend<{element: HTMLElement; otherElement: HTMLElement; handles: ConcivHandle[]}>({
+  const test = baseTest.extend<{
+    element: HTMLElement
+    otherElement: HTMLElement
+    handles: ConcivHandle[]
+    engine: FakeEngine
+  }>({
     element: async ({task: _task}, use) => {
       const element = document.createElement('div')
       document.body.append(element)
@@ -24,11 +29,17 @@ describe('the host page drives the widget through its handle', () => {
       await use(handles)
       for (const handle of handles) handle.unmount()
     },
+    engine: async ({task: _task}, use) => {
+      const engine = createFakeEngine()
+      await use(engine)
+      engine.dispose()
+    },
   })
 
   test('a call before mount fails NOT_MOUNTED, an open sent while the widget mounts opens it once it is ready, the panel closes and toggles, a second widget on the page, bound to no engine, stays closed and rejects a rebind with NO_ENGINE_TO_REBIND, a rebind waits for the other engine token, a call waiting at unmount fails UNMOUNTED, and a remount in the same tab reopens its last screen', async ({
     element,
     otherElement,
+    engine,
     handles,
   }) => {
     await expect(createConciv({id: 'not valid!'}).mount(element)).rejects.toMatchObject({code: 'widget.INVALID_ID'})
@@ -99,7 +110,17 @@ describe('the host page drives the widget through its handle', () => {
     handle.unmount()
     await expect(waiting).rejects.toMatchObject({code: 'widget.UNMOUNTED'})
     await remounting
-    await handle.mount(element)
+    const trusted = createConciv({
+      id: 'host',
+      engine: OpaqueEngine.createInstance('v1', {connection: engine.connection, apiBase: engine.apiBase}),
+    })
+    handles.push(trusted)
+    await trusted.mount(element)
+    await trusted.rpc(PanelDefinition).open()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    trusted.unmount()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    await trusted.mount(element)
     await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
   })
 })
