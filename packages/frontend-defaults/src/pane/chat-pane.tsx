@@ -22,6 +22,7 @@ import {
   ComposerHandlersProvider,
   NowLine,
   readComposerDraft,
+  readOutsideRun,
   Thread,
   ToolProvider,
   useComposerContext,
@@ -34,6 +35,7 @@ import {
   type Grouper,
   type Grouping,
   type TurnItem,
+  type ThreadTurnProps,
   type TurnPrefixSource,
   useThreadViewport,
   TURN_MEASURE_CLASS,
@@ -47,7 +49,6 @@ import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
 import {
-  OutsideCallMetadataSchema,
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
@@ -66,7 +67,7 @@ import {ComposerActionsPending} from '../shell/pending.js'
 import {ComposerActions} from '../composer/actions.js'
 import {promptWithNotes} from '../composer/comment-note.js'
 import {ComposerNotes, SentNotes} from '../composer/note-card.js'
-import {ConnectedAgents} from '../composer/connected-agents.js'
+import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
 import {useEngineNotices} from '../shell/notice-context.js'
 import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent} from './draft-storage.js'
@@ -79,7 +80,6 @@ import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {QueueStrip} from './queue-strip.js'
-import {OutsideStrip} from './outside-strip.js'
 import {
   createPaneSession,
   SessionComposerBinding,
@@ -260,6 +260,12 @@ function DraftUnsavedNotice(props: {
       <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.retry()}} />
     </Show>
   )
+}
+
+function OutsideTurn(props: Omit<ThreadTurnProps, 'turnKey'> & {callId: string}): JSX.Element {
+  const thread = useThread()
+  const turnKey = () => thread.turns.find((item) => readOutsideRun(item.turn()) === props.callId)?.key
+  return <Show when={turnKey()}>{(key) => <Thread.Turn {...props} turnKey={key()} />}</Show>
 }
 
 function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Grouper; entries: GroupEntry[]} {
@@ -583,11 +589,33 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         </div>
       )
     }
-    const actingAgent = createMemo(() =>
-      thread.isRunning
-        ? (OutsideCallMetadataSchema.safeParse(activeToolCall(lastTurn())?.metadata).data?.conciv.client ?? undefined)
-        : undefined,
-    )
+    const outsideCall = createMemo(() => chat.outsideCalls().findLast((call) => call.phase === 'running'))
+    const actingAgent = createMemo((): AgentActivity | undefined => {
+      const client = outsideCall()?.client
+      if (client === null || client === undefined) return undefined
+      return {
+        harnessId: client,
+        stop: () => {
+          const call = outsideCall()
+          if (call !== undefined) void chat.stopOutsideCall(call.runId)
+        },
+        card: () => (
+          <Show when={outsideCall()}>
+            {(call) => (
+              <OutsideTurn
+                callId={call().callId}
+                sessionID={sessionId}
+                tools={tools()}
+                render={toolRender.render}
+                renderPending={toolRender.pending()}
+                grouping={grouping()}
+                groupEntries={toolGroups.entries}
+              />
+            )}
+          </Show>
+        ),
+      }
+    })
     const composerPlaceholder = () => (thread.isEmpty ? 'Ask a question…' : 'Add an instruction…')
     const lastMessage = () => lastTurn()?.messages.at(-1)
     const lastMessageId = createMemo(() => lastMessage()?.id)
@@ -692,13 +720,6 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                 </Suspense>
               </Thread.Viewport>
               <Thread.Composer>
-                <Suspense>
-                  <OutsideStrip
-                    calls={chat.outsideCalls()}
-                    messages={chat.messages()}
-                    onStop={(runId) => void chat.stopOutsideCall(runId)}
-                  />
-                </Suspense>
                 <div class={ABOVE_COMPOSER}>
                   <div class={STATUS_TEXTS}>
                     <SessionStatusSlot pane={pluginSession} />

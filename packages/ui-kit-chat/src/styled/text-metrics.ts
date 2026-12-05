@@ -15,7 +15,6 @@ import {
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
   PROMPT_TEXT_CLASS,
-  TURN_LEAD_CLASS,
 } from './turn-classes.js'
 
 const PROMPT_WIDTH_FRACTION = 0.94
@@ -47,7 +46,6 @@ type Metrics = {
   assistantActionY: number
   paragraphGapY: number
   viewportPadX: number
-  turnLeadY: number
 }
 
 export type TurnEstimatorOptions = {
@@ -97,6 +95,7 @@ function paragraphNode(): HTMLParagraphElement {
 
 function resolveMetrics(viewport: HTMLElement): Metrics {
   const probe = document.createElement('div')
+  probe.setAttribute('data-thread-list', '')
   probe.style.cssText = 'position:absolute;top:0;left:0;right:0;visibility:hidden;pointer-events:none;'
 
   const userBubble = document.createElement('span')
@@ -122,12 +121,8 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   actionRow.className = ANSWER_ACTION_ROW_CLASS
   assistantRoot.append(answerRow, actionRow)
 
-  const turnLead = document.createElement('div')
-  turnLead.className = TURN_LEAD_CLASS
-
   probe.appendChild(userBubble)
   probe.appendChild(assistantRoot)
-  probe.appendChild(turnLead)
   viewport.appendChild(probe)
 
   const viewportStyle = getComputedStyle(viewport)
@@ -147,7 +142,6 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
     assistantActionY: actionRow.getBoundingClientRect().height,
     paragraphGapY: Math.max(0, proseHeight - 2 * assistant.lineHeight),
     viewportPadX: num(viewportStyle.paddingLeft) + num(viewportStyle.paddingRight),
-    turnLeadY: num(getComputedStyle(turnLead).paddingTop),
   }
   probe.remove()
   return metrics
@@ -286,14 +280,11 @@ export function createTurnEstimator(
   }
 
   return {
-    estimateTurn: (turn, index) => {
+    estimateTurn: (turn) => {
       if (options?.disabled?.()) return undefined
       const containerWidth = resolveContainerWidth()
       if (containerWidth === undefined) return undefined
-      const content = contentEstimate(turn, containerWidth)
-      if (!content) return undefined
-      const lead = index === 0 ? 0 : (metrics?.turnLeadY ?? 0)
-      return {height: content.height + lead, exact: content.exact}
+      return contentEstimate(turn, containerWidth)
     },
     reset: () => {
       metrics = undefined

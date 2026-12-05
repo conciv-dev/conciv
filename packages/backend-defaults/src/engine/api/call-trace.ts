@@ -57,7 +57,7 @@ export function callTrace(header: (name: string) => string | null, ids: Maker) {
     result: (run: CallRun, text: string, ended: CallEnd): ChatEvent[] => {
       const time = {start: clock.startedAt, end: Date.now()}
       return [
-        resultChunk(callId, text, ended !== 'completed', marker, time),
+        resultChunk(callId, text, ended, marker, time),
         outsideCall(callId, hub, ended, time),
         ...(run.live ? [] : [runFinished(run.threadId, callId)]),
       ]
@@ -166,14 +166,20 @@ function startChunks(
   ]
 }
 
+const ENDED_TANSTACK: Record<CallEnd, {tanstack: Record<string, string>} | null> = {
+  completed: null,
+  failed: {tanstack: {state: 'output-error'}},
+  aborted: {tanstack: {toolResultOutcome: 'cancelled'}},
+}
+
 function resultChunk(
   callId: string,
   text: string,
-  failed: boolean,
+  ended: CallEnd,
   marker: CallMarker,
   time: {start: number; end: number},
 ): ChatEvent {
-  const failure = failed ? {tanstack: {state: 'output-error'}} : null
+  const failure = ENDED_TANSTACK[ended]
   return {
     type: ChatEventType.TOOL_CALL_RESULT,
     messageId: generateMessageId(),

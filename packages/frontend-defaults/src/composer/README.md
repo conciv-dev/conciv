@@ -7,7 +7,7 @@ Composer toolbar: element grab, new session, compact and the Connect agents menu
 ## Interface
 
 - `actions.tsx`: the toolbar (grab element, new session, compact) and the "Connect agents" menu, one item per `meta.hubAgents` install.
-- `connected-agents.tsx`, `hub-connections.ts`: the connected agents row; `meta.hubAgents` is a live query, so a connect or disconnect made outside the widget arrives as a server push, never a poll.
+- `connected-agents.tsx`, `hub-connections.ts`: the connected agents row; `meta.hubAgents` is a live query, so a connect or disconnect made outside the widget arrives as a server push, never a poll. While a connected agent's outside call runs (`chat.outsideCalls()`, the running call's client; not the session's own run), its chip pulses its logo, its hover card (kit `HoverCard`, opening upward, also on focus) shows the call's whole turn as the chat draws it (`Thread.Turn` from ui-kit-chat, for the turn whose `readOutsideRun` is the call; `OutsideTurn` in `pane/chat-pane.tsx`), and its × turns into a Stop that stops that call only (`chat.stopOutsideCall`); when the call ends the × comes back. Idle, the hover card says the agent can work in this tab.
 - `session-model-prompt.tsx`: feeds the kit's `HarnessModelSelector` (the session's models, the other harnesses, the session's model and effort). The other harnesses come from the live `meta.harnesses` query (`liveOptions`), so each harness, with its login notice, shows as soon as the engine has it.
 - `session-selector.tsx`, `session-preview.tsx`, `resume-copy.ts`: the session picker, its read-only preview and the resume-command copy for another project's hit.
 - `note-card.tsx`, `comment-note.ts`, `note-schema.ts`: the composer notes plugins attach.

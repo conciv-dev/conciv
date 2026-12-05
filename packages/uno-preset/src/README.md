@@ -10,6 +10,9 @@
 
 - Theme tokens (`colors.ts`, `radius.ts`, `fonts.ts`, `easing.ts`, `animation.ts`): typed with `satisfies Theme[...]`
 - Shortcut maps (`motion.ts`, `effects.ts`, `shadow.ts`, `shortcuts.ts`, `loader.ts`): `satisfies StaticShortcutMap`
+- `trans-morph` (`motion.ts`): transitions `width`, `height`, `border-radius` and `rotate` on `--chat-duration-normal` and `--chat-ease`, none under reduced motion; for an icon whose shape morphs, such as the connected-agent chip's ×, whose two bars grow and turn into one stop square.
+- `gutterRules` (`gutter.ts`): `p-chat-gutter` and `ps-chat-gutter`, the chat's timeline gutter (`--chat-trace-gutter`), and `ps-chat-trace-content`, the start of a trace row's content (`--chat-trace-content`, in ui-kit-chat's tokens, which the rail's card arm also reads), written into each rule for the same reason as `insetRules` below.
+- `inThread` (`variants.ts`): the `in-thread:` variant, `[data-thread-list] &`: a class that applies only inside the chat's message list, e.g. the turn rows' timeline indent `in-thread:ps-chat-gutter`, which a turn drawn elsewhere (a hover card) does not get.
 - `insetRules` (`inset.ts`): `px-chat-inset`, `ps-chat-inset`, `pe-chat-inset`, the panel's horizontal inset, one token for every row on the panel's edge; the value is `calc(var(--spacing) * 5)` written into each rule (what `px-5` gives), so it is computed where it is used and follows a skin's `--chat-space` inside `chat-density` exactly as `px-5` did. It is a rule, not a theme spacing key, because presetWind4 here declares no `--spacing-<key>` variable for theme spacing keys (the existing `chat-mark` keys resolve to an undeclared `--spacing-chat-mark`)
 - `blockRule` (`loader.ts`), `densityRules` (`density.ts`), `jsonTree` (`json-tree.ts`): match the exact class name and scope CSS with `toEscapedSelector`
 - `motion` (`motion.ts`): every anim-* shortcut has a motion-reduce fallback; loader rules include prefers-reduced-motion blocks

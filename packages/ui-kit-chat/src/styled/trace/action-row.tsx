@@ -2,8 +2,9 @@ import {Show, splitProps, type JSX} from 'solid-js'
 import {Button, TruncatedText} from '@conciv/ui-kit-system'
 import {FOCUS} from '../classes.js'
 import {TRACE_INDENT} from './trace-row.js'
+import {RAIL_MARK} from './rail.js'
 
-const ROW = `flex items-center gap-2 min-w-0 ${TRACE_INDENT}`
+const ROW = `relative flex items-center gap-2 min-w-0 ${TRACE_INDENT} ${RAIL_MARK}`
 const BUTTON = `inline-flex flex-none items-center justify-center min-h-7 px-2.5 rounded-chat-sm text-chat-sm font-medium leading-none cursor-pointer [font-family:var(--chat-font)] [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] text-chat-text hover:[background:var(--chat-fill-strong)] trans-chip motion-reduce:[transition:none] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`
 const HINT = 'flex-none text-chat-micro leading-none [font-family:var(--chat-mono)] text-chat-hint'
 const EXPLAINER = 'flex-1 min-w-0 truncate text-chat-sm leading-normal [font-family:var(--chat-font)] text-chat-text-2'

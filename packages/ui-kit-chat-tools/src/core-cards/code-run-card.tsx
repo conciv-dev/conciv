@@ -1,7 +1,8 @@
 import {Match, Show, Switch, type JSX} from 'solid-js'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import type {EmbeddedBody, ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import {CodeFence} from '@conciv/ui-kit-chat'
 import {
   clip,
   CodeBlock,
@@ -122,39 +123,43 @@ function runLogText(output: ExecuteResult | null): string {
 
 function EmbeddedOutput(props: {
   output: ExecuteResult | null
+  code: string
   failed: boolean
   result: ToolCardProps['result']
 }): JSX.Element {
   const text = () => runLogText(props.output)
   return (
-    <Show
-      when={props.output === null && props.failed}
-      fallback={
-        <>
-          <Show when={text()}>
-            {(value) => (
-              <CodeBlock
-                size="xs"
-                tone={props.failed ? 'error' : 'normal'}
-                label={props.failed ? 'Error output' : 'Output'}
-                text={value()}
-              >
-                <CodeBlockHeader>
-                  <CodeBlockTitle>{props.failed ? 'Error' : 'Output'}</CodeBlockTitle>
-                  <CodeBlockActions>
-                    <CodeBlockCopyButton />
-                  </CodeBlockActions>
-                </CodeBlockHeader>
-                <CodeBlockContent file={{name: 'output.log', lang: 'ansi', contents: value()}} />
-              </CodeBlock>
-            )}
-          </Show>
-          <RunResult output={props.output} />
-        </>
-      }
-    >
-      <ErrorBlock label="Error" message={transportErrorText(props.result)} />
-    </Show>
+    <>
+      <Show
+        when={props.output === null && props.failed}
+        fallback={
+          <>
+            <Show when={text()}>
+              {(value) => (
+                <CodeBlock
+                  size="xs"
+                  tone={props.failed ? 'error' : 'normal'}
+                  label={props.failed ? 'Error output' : 'Output'}
+                  text={value()}
+                >
+                  <CodeBlockHeader>
+                    <CodeBlockTitle>{props.failed ? 'Error' : 'Output'}</CodeBlockTitle>
+                    <CodeBlockActions>
+                      <CodeBlockCopyButton />
+                    </CodeBlockActions>
+                  </CodeBlockHeader>
+                  <CodeBlockContent file={{name: 'output.log', lang: 'ansi', contents: value()}} />
+                </CodeBlock>
+              )}
+            </Show>
+            <RunResult output={props.output} />
+          </>
+        }
+      >
+        <ErrorBlock label="Error" message={transportErrorText(props.result)} />
+      </Show>
+      <Show when={props.code}>{(code) => <CodeFence language="ts" title="script.ts" code={code()} collapsed />}</Show>
+    </>
   )
 }
 
@@ -209,21 +214,28 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
         when={embedded()}
         fallback={<FullOutput output={output()} code={code()} failed={failed()} result={props.result} />}
       >
-        <EmbeddedOutput output={output()} failed={failed()} result={props.result} />
+        <EmbeddedOutput output={output()} code={code()} failed={failed()} result={props.result} />
       </Show>
     </ToolCard>
   )
 }
 
-function codeRunHasEmbeddedBody(part: ToolCallPart, result: ToolResultPart | undefined): boolean {
+function codeRunHasOutput(part: ToolCallPart, result: ToolResultPart | undefined): boolean {
   const output = parseOutput(result)
   if (runLogText(output).length > 0) return true
   if (hasResult(output)) return true
   return output === null && toolStatus(part, result) === 'error'
 }
 
+function codeRunHasEmbeddedBody(part: ToolCallPart, result: ToolResultPart | undefined): EmbeddedBody {
+  if (codeRunHasOutput(part, result)) return true
+  return readCode(part).length > 0 ? 'folded' : false
+}
+
 export const codeRunTool: ToolCardEntry = {
   names: [EXECUTE_TOOL_NAME],
   render: CodeRunCard,
   hasEmbeddedBody: codeRunHasEmbeddedBody,
+  bareBody: true,
+  icon: 'code',
 }
