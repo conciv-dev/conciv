@@ -5,7 +5,7 @@ import type {CursorLook, Cursors} from './cursors.js'
 const STILL_MS = 600
 const STOP_HINT = 'Click again to stop me'
 const TOOLTIP_LOOK =
-  'rounded-chat-surface-sm bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg flex pad-optical-1.5 text-[length:var(--chat-text-xs)] font-chat max-w-60'
+  'rounded-chat-surface-sm bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg flex pad-optical-1.5 text-chat-xs leading-inherit font-chat max-w-60'
 
 type RegisterLook = (options: {element: HTMLElement; press?: () => void}) => void
 
