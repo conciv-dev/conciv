@@ -39,7 +39,7 @@ const CHIP_BASE =
   'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-chat-caps text-chat-on-status'
 const CAP = 'block text-cap-box'
 const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-chat-pill bg-chat-on-status anim-run-ring'
-const CELL_BOX = 'flex-none items-center gap-1.5 px-2.5 py-3 text-chat-xs leading-3.75 text-chat-text-2'
+const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-chat-xs text-chat-text-2'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-s-chat-line-soft`
 const DIFF_FILES = `${CAP} text-chat-text-3`
@@ -51,9 +51,9 @@ const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fad
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
-  'flex-none flex items-center px-2.5 py-3 text-chat-xs leading-3.75 font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-chat-fill data-selected:text-chat-text-hi data-selected:bg-chat-fill'
+  'flex-none flex items-center pad-optical-4.25 text-chat-xs font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-chat-fill data-selected:text-chat-text-hi data-selected:bg-chat-fill'
 const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
-const VIEW_ICON = 'flex-none size-3'
+const VIEW_ICON = 'flex-none icon-line'
 const VIEW_LABEL = 'hidden @sm:block text-cap-box font-chat truncate max-w-24'
 const PLUGIN_LABEL =
   'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-chat svg:flex-none svg:self-center svg:size-3'

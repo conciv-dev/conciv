@@ -8,7 +8,7 @@ const ROW = 'contents'
 const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-chat-pill bg-chat-fill text-chat-text-2'
 const AGENT = 'inline-flex items-center gap-$optical-py rounded-chat-pill focus-visible:outline-focus'
 const ICON = 'inline-flex items-center justify-center icon-line'
-const AGENT_ICON = 'inline-flex items-center'
+const AGENT_ICON = 'inline-flex items-center justify-center'
 const ACTING_ICON = `${AGENT_ICON} anim-pulse`
 const BAR =
   'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-acting:size-2'
