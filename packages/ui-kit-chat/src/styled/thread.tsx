@@ -65,6 +65,7 @@ import {
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
   GROUP_ROW_CLASS,
+  GROUP_ROW_JOINED_CLASS,
   PROMPT_GUTTER_CLASS,
   PROMPT_BODY_CLASS,
   PROMPT_NOTES_ROW_CLASS,
@@ -446,7 +447,7 @@ function AssistantTurn(props: {
                   <div
                     class={
                       joinsAbove()
-                        ? `${GROUP_ROW_CLASS} ${joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW}`
+                        ? `${GROUP_ROW_JOINED_CLASS} ${joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW}`
                         : GROUP_ROW_CLASS
                     }
                   >

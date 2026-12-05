@@ -27,7 +27,9 @@ export const ASSISTANT_ROOT_CLASS = `flex flex-col gap-1.5 min-w-0 [color:var(--
 
 export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 
-export const GROUP_ROW_CLASS = 'min-w-0 in-thread:ps-chat-trace-content'
+export const GROUP_ROW_CLASS = 'min-w-0'
+
+export const GROUP_ROW_JOINED_CLASS = `${GROUP_ROW_CLASS} in-thread:ps-chat-trace-content`
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 
