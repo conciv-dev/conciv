@@ -1,4 +1,4 @@
-import {Match, Show, Switch, onCleanup, untrack, type JSX} from 'solid-js'
+import {Match, Show, Suspense, Switch, onCleanup, untrack, type JSX} from 'solid-js'
 import {Effect, SubscriptionRef} from 'effect'
 import {useMutation, useQuery, useQueryClient} from '@conciv/client'
 import {usePlugin, type PanelProps} from '@conciv/frontend-plugin-api'
@@ -110,87 +110,86 @@ export function RecorderPanel(props: {
 
   return (
     <div class="p-3 flex flex-1 flex-col gap-3 min-h-0 overflow-hidden">
-      <Switch fallback={<RecorderEmptyNotice />}>
-        <Match when={page().status === 'pending'}>
-          <ctx.ui.Empty
-            icon={<ctx.ui.Icon name="unplug" />}
-            title="Waiting for the page"
-            description="Nothing is recorded until it connects."
-          />
-        </Match>
-        <Match when={page().status === 'inactive'}>
-          <ctx.ui.Empty
-            icon={<ctx.ui.Icon name="circle-dashed" />}
-            title="Recording is off"
-            description="The page plugin is not active, so nothing is recorded."
-          />
-        </Match>
-        <Match when={props.captureFailed()}>
-          <ctx.ui.Empty
-            icon={<ctx.ui.Icon name="circle-alert" />}
-            title="Recording is unavailable"
-            description="Capture failed to start on this page."
-          />
-        </Match>
-        <Match when={recording.isError}>
-          <RecorderErrorNotice retry={retry} />
-        </Match>
-        <Match when={recording.isPending}>
-          <RecorderLoading text="Loading recording…" />
-        </Match>
-        <Match keyed when={recordingWithEnoughEvents(recording.data)}>
-          {(source) => (
-            <>
-              <PlayerKitSwitch kit={playerKit}>
-                {(kit) => (
-                  <div ref={replayRef(kit, source)} class="flex flex-1 min-h-0 w-full items-start justify-center" />
-                )}
-              </PlayerKitSwitch>
-              <div class="flex gap-2 items-center">
-                <ctx.ui.Button
-                  variant="contrast"
-                  size="small"
-                  disabled={panelState().status !== 'idle'}
-                  busy={panelState().status === 'sending'}
-                  onClick={() => run(panel.requestSend)}
-                >
-                  Send to agent
-                </ctx.ui.Button>
-                <ctx.ui.Button
-                  variant="neutral"
-                  size="small"
-                  disabled={panelState().status !== 'idle'}
-                  busy={panelState().status === 'resetting'}
-                  onClick={() => run(panel.requestReset)}
-                >
-                  New recording
-                </ctx.ui.Button>
-                <ctx.ui.Button
-                  variant="neutral"
-                  size="small"
-                  disabled={panelState().status !== 'idle'}
-                  busy={panelState().status === 'exporting'}
-                  onClick={() => run(panel.requestExport)}
-                >
-                  {panelState().status === 'exporting' ? 'Exporting…' : 'Export video'}
-                </ctx.ui.Button>
-                <div class="ml-auto flex gap-2 items-center">
-                  <Show
-                    when={live()}
-                    fallback={
-                      <ctx.ui.Button variant="neutral" size="small" onClick={() => run(panel.requestGoLive)}>
-                        GO LIVE
-                      </ctx.ui.Button>
-                    }
+      <Suspense fallback={<RecorderLoading text="Loading recording…" />}>
+        <Switch fallback={<RecorderEmptyNotice />}>
+          <Match when={page().status === 'pending'}>
+            <ctx.ui.Empty
+              icon={<ctx.ui.Icon name="unplug" />}
+              title="Waiting for the page"
+              description="Nothing is recorded until it connects."
+            />
+          </Match>
+          <Match when={page().status === 'inactive'}>
+            <ctx.ui.Empty
+              icon={<ctx.ui.Icon name="circle-dashed" />}
+              title="Recording is off"
+              description="The page plugin is not active, so nothing is recorded."
+            />
+          </Match>
+          <Match when={props.captureFailed()}>
+            <ctx.ui.Empty
+              icon={<ctx.ui.Icon name="circle-alert" />}
+              title="Recording is unavailable"
+              description="Capture failed to start on this page."
+            />
+          </Match>
+          <Match when={recording.isError}>
+            <RecorderErrorNotice retry={retry} />
+          </Match>
+          <Match keyed when={recordingWithEnoughEvents(recording.data)}>
+            {(source) => (
+              <>
+                <PlayerKitSwitch kit={playerKit}>
+                  {(kit) => (
+                    <div ref={replayRef(kit, source)} class="flex flex-1 min-h-0 w-full items-start justify-center" />
+                  )}
+                </PlayerKitSwitch>
+                <div class="flex gap-2 items-center">
+                  <ctx.ui.Button
+                    variant="contrast"
+                    size="small"
+                    disabled={panelState().status !== 'idle'}
+                    busy={panelState().status === 'sending'}
+                    onClick={() => run(panel.requestSend)}
                   >
-                    <LiveBadge />
-                  </Show>
+                    Send to agent
+                  </ctx.ui.Button>
+                  <ctx.ui.Button
+                    variant="neutral"
+                    size="small"
+                    disabled={panelState().status !== 'idle'}
+                    busy={panelState().status === 'resetting'}
+                    onClick={() => run(panel.requestReset)}
+                  >
+                    New recording
+                  </ctx.ui.Button>
+                  <ctx.ui.Button
+                    variant="neutral"
+                    size="small"
+                    disabled={panelState().status !== 'idle'}
+                    busy={panelState().status === 'exporting'}
+                    onClick={() => run(panel.requestExport)}
+                  >
+                    {panelState().status === 'exporting' ? 'Exporting…' : 'Export video'}
+                  </ctx.ui.Button>
+                  <div class="ml-auto flex gap-2 items-center">
+                    <Show
+                      when={live()}
+                      fallback={
+                        <ctx.ui.Button variant="neutral" size="small" onClick={() => run(panel.requestGoLive)}>
+                          GO LIVE
+                        </ctx.ui.Button>
+                      }
+                    >
+                      <LiveBadge />
+                    </Show>
+                  </div>
                 </div>
-              </div>
-            </>
-          )}
-        </Match>
-      </Switch>
+              </>
+            )}
+          </Match>
+        </Switch>
+      </Suspense>
     </div>
   )
 }

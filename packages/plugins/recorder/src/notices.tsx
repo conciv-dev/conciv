@@ -4,7 +4,7 @@ import {usePlugin} from '@conciv/frontend-plugin-api'
 export function RecorderLoading(props: {text: string}): JSX.Element {
   const ctx = usePlugin()
   return (
-    <div role="status" class="flex flex-1 flex-col">
+    <div role="status" class="flex flex-1 flex-col anim-pending">
       <ctx.ui.Empty icon={<ctx.ui.Loader size="small" />} title={props.text} />
     </div>
   )
