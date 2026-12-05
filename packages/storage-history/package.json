@@ -21,7 +21,9 @@
   },
   "dependencies": {
     "@conciv/errors": "workspace:*",
+    "@conciv/protocol": "workspace:*",
     "@tanstack/history": "^1.162.5",
+    "effect": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
   },
@@ -33,6 +35,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 3
+    "testBudget": 5
   }
 }

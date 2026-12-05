@@ -4,6 +4,9 @@ import {causeFrom, persistenceErrors} from '@conciv/errors'
 import {decodeStack, encodeStack} from './codec.js'
 import {emptyStack, step, type Stack, type StackEvent} from './stack.js'
 
+export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter} from './adapter.js'
+export {persistHistory, type HistoryChange} from './history-persist.js'
+
 export type WebStorage = Pick<Storage, 'getItem' | 'setItem'>
 
 type WebStorageHistoryOptions = {
