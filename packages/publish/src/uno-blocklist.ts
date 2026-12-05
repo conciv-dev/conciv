@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {loadConfig} from '@unocss/config'
-import {createGenerator, type UnoGenerator} from '@unocss/core'
+import {createGenerator, resolvePresets, type UnoGenerator} from '@unocss/core'
 import {escapeRegExp} from 'es-toolkit'
 import {execa} from 'execa'
 import {minimatch} from 'minimatch'
@@ -60,8 +60,14 @@ function parseJson(path: string, text: string): unknown {
 
 async function readGenerators(cwd: string): Promise<Generators> {
   const {config} = await loadConfig(cwd)
+  const presets = (await Promise.all((config.presets ?? []).flat().map(resolvePresets))).flat()
   const [open, blocking] = await Promise.all([
-    createGenerator({...config, blocklist: [], warn: false}),
+    createGenerator({
+      ...config,
+      presets: presets.map((preset) => ({...preset, presets: [], blocklist: []})),
+      blocklist: [],
+      warn: false,
+    }),
     createGenerator({...config, warn: false}),
   ])
   return {open, blocking}

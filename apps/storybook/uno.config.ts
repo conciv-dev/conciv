@@ -11,5 +11,5 @@ export default defineConfig({
       '../../packages/ui-kit-tap/src/**/*.{ts,tsx}',
     ],
   },
-  presets: [presetConciv()],
+  presets: [presetConciv({blocklist: false})],
 })

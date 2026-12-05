@@ -10,17 +10,15 @@ The preset is the only source of spacing, type and colour. No class holds `[...]
 class sets a margin except the centring ones (`m-auto`, `mx-auto`, `my-auto`, `ms-auto`, `me-auto`, and the other
 `m*-auto`). Spacing is padding and the parent's `gap`; layout is flex and grid.
 
-- `blocklist` (`src/blocklist.ts`, exported from the preset) holds both rules. The repo-root `uno.config.ts` passes it
-  to the lint's generator, so `unocss/blocklist` (`.oxlintrc.json`, error) reports a bracket or margin class in a JSX
-  `class` literal. While the product is converted, an `overrides` entry in `.oxlintrc.json` turns the rule off for the
-  files not yet converted; a file leaves it when it is converted, and the entry goes when it is empty. Stories, tests,
-  `apps/site`, `apps/examples`, `apps/storybook` and this preset are outside the rule. The blocklist moves into `presetConciv`
-  itself (so UnoCSS generates nothing for a blocked class) once no product file holds one: before that it would strip
-  the styles of every file not yet converted.
+- `blocklist` (`src/blocklist.ts`) holds both rules, and `presetConciv` carries it, so every config that uses the
+  preset generates nothing for a blocked class: the app, the shell, the kits and every plugin sheet. The repo-root
+  `uno.config.ts` is the preset alone, and the lint's generator reads it, so `unocss/blocklist` (`.oxlintrc.json`,
+  error) reports a bracket or margin class in a JSX `class` literal. Stories, tests, `apps/site`, `apps/examples`,
+  `apps/storybook` and this preset are outside the rule (one `overrides` entry in `.oxlintrc.json`). Storybook's
+  config passes `presetConciv({blocklist: false})`, so the stories' own bracket classes still generate there.
 - The rule sees only a literal `class="..."`. A class in a template literal, a constant or `cn(...)` is caught by
   `pnpm conciv-publish check-uno-blocklist` (CI repo checks): it runs the root generator over every tracked `.ts`/`.tsx`
-  file, exempts the same files from `.oxlintrc.json` (one list), and fails on a blocked class with its `file:line`, or
-  on an exempted file that no longer holds one.
+  file, skips the files `.oxlintrc.json` exempts (one list), and fails on a blocked class with its `file:line`.
 - Shortcuts defined inside the preset may expand to bracket utilities (`trans-*`, `focus-ring`, `pad-safe`): UnoCSS
   checks the blocklist on the class written in the source, never on a shortcut's expansion.
 - A value with no token is a design decision: map it to the nearest step and say so in the commit, or add a step here

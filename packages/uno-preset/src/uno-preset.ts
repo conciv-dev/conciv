@@ -26,9 +26,9 @@ import {codeSurfaceRules} from './code-surface.js'
 import {trace} from './trace.js'
 import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
+import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
-export {blocklist} from './blocklist.js'
 export {colors as chatColors} from './colors.js'
 export {radius as chatRadius} from './radius.js'
 export {font as chatFont} from './fonts.js'
@@ -36,6 +36,7 @@ export {ease as chatEase} from './easing.js'
 
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
+  readonly blocklist?: boolean
 }
 
 export function presetConciv(options: PresetConcivOptions = {}): Preset {
@@ -62,6 +63,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     variants: [inThread, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
+    blocklist: options.blocklist === false ? [] : blocklist,
     theme: {
       colors,
       radius,
