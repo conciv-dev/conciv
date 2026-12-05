@@ -56,7 +56,7 @@ The packages are laid out as Backstage lays out its packages. Each side has the 
 | App        | `@conciv/backend`            | `@conciv/app`                 | the shipped product: the defaults plus the plugins conciv ships |
 
 `@conciv/*` packages are published; `@internal/*` packages are private. See the package map in
-[`AGENTS.md`](./AGENTS.md) for what goes where.
+[`docs/agents/packages.md`](./docs/agents/packages.md) for what goes where.
 
 ## Everyday commands
 
@@ -113,8 +113,9 @@ pnpm build:affected
   `pnpm format:fix` rather than hand-formatting.
 - File names are kebab-case.
 
-This list is the short version. See [`AGENTS.md`](./AGENTS.md) for the full set of conventions,
-including router idioms, Solid/Ark landmines, and testing rules.
+This list is the short version. See [`AGENTS.md`](./AGENTS.md) and the topic files in
+[`docs/agents/`](./docs/agents/) for the full set of conventions, including router idioms, Solid/Ark landmines, and
+testing rules.
 
 ## Before you open a PR
 
@@ -154,8 +155,7 @@ the same PR.
 ## Releasing
 
 Publishing to npm is CI-only, via OIDC trusted publishing; contributors never publish from a
-laptop. See the "Releasing (npm publish)" section of [`AGENTS.md`](./AGENTS.md) for the full
-flow.
+laptop. See [`docs/agents/releasing.md`](./docs/agents/releasing.md) for the full flow.
 
 ## Questions
 

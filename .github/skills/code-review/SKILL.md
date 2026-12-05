@@ -137,7 +137,7 @@ already enforced by a tool (formatting, lint autofix) is not review material.
 
 ## Testing
 
-- Test layout and budget (`conciv/test-file-budget`, AGENTS.md, Testing): every package has `test/unit`,
+- Test layout and budget (`conciv/test-file-budget`, docs/agents/testing.md): every package has `test/unit`,
   `test/it`, `test/e2e`, `test/fixtures` and `test/utils`; a test file's name carries its folder's kind
   (`x.unit.test.ts`, `x.it.test.ts`, `x.e2e.test.tsx`); never more test files than source files; a test
   file is at most 1,000 lines. Flag a new test file where an existing journey fits: one `describe` per
@@ -145,7 +145,7 @@ already enforced by a tool (formatting, lint autofix) is not review material.
 - A test file reads top-down like a spec: imports, one shared boot, `describe` per feature, `it`
   named by user-visible behaviour, short arrange/act/assert; helper functions hoisted at the bottom.
   Tests go through the package's public entries, never test-only exports.
-- Mounted behaviour (the shell or a plugin on screen) is tested in vitest browser mode with `@internal/frontend-test-utils` (`renderInTestApp`, `renderTestApp`, `createExtensionTester`) against the fake engine from `@internal/test-utils`; happy-dom only for code that mounts nothing. Flag jsdom, and flag a mounted test that does not use the test utilities. See AGENTS.md, Testing.
+- Mounted behaviour (the shell or a plugin on screen) is tested in vitest browser mode with `@internal/frontend-test-utils` (`renderInTestApp`, `renderTestApp`, `createExtensionTester`) against the fake engine from `@internal/test-utils`; happy-dom only for code that mounts nothing. Flag jsdom, and flag a mounted test that does not use the test utilities. See docs/agents/testing.md.
 - Test utilities (`@conciv/backend-test-utils` and `@internal/engine-kit`, `@internal/frontend-test-utils`, the
   fake engine in `@internal/test-utils`, e2e helpers) run the real product path and fake only expensive
   externals (the model, CLIs). The engine kit's browser client uses the same transport and client as the
@@ -164,7 +164,7 @@ already enforced by a tool (formatting, lint autofix) is not review material.
   user actions. A test that checks CSS should be deleted, not fixed.
 - No unit tests that restate config or a dependency's behaviour (a zod schema's `.catch()`, a pacer).
   A behaviour is tested once, in the cheapest place that proves it: unit (functions, models, reducers,
-  machines), then it, then e2e (AGENTS.md, Testing).
+  machines), then it, then e2e (docs/agents/testing.md).
 - Web-first assertions only (`await expect(locator)...`). Flag `expect.poll`, hand-written polling
   loops, and fixed sleeps.
 - Timeouts sized to the real operation; flag a raised suite or step timeout.
