@@ -2,8 +2,14 @@ import {createMemo, createSelector, createSignal, For, Show, splitProps, type JS
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
-import {FOCUS_INSET} from '../classes.js'
-import {TRACE_CONTENT_INDENT, TRACE_LABEL_COLUMN, TRACE_LINE, TRACE_MICROLABEL} from './trace-row.js'
+import {
+  FOLD_ROW,
+  FoldIndicator,
+  TRACE_CONTENT_INDENT,
+  TRACE_LABEL_COLUMN,
+  TRACE_LINE,
+  TRACE_MICROLABEL,
+} from './trace-row.js'
 import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
@@ -11,12 +17,10 @@ export type TraceBranch = {readonly ring: boolean}
 export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBranch) => JSX.Element}
 
 const HEADER_ITEM = 'min-w-0 w-full'
-const HEADER_ROW = `group w-full ${TRACE_LINE} ${TRACE_CONTENT_INDENT} text-start cursor-pointer select-none rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 ${FOCUS_INSET}`
+const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
 const COMPACT_LINE = 'flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
-const TOGGLE =
-  'flex-none text-chat-xs leading-none [font-family:var(--chat-font)] text-chat-dim group-hover:text-chat-affordance trans-color-bg motion-reduce:[transition:none]'
 const ROOT = 'min-w-0 w-full relative'
 const ROWS = `relative flex flex-col min-w-0 p-0 m-0 list-none ${RAIL_ROWS}`
 
@@ -85,14 +89,15 @@ export function Trace(props: {
                 fallback={
                   <>
                     <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
-                    <span class={TOGGLE}>Show trace</span>
+                    <span class="sr-only">Show trace</span>
                   </>
                 }
               >
                 <span class={HEADER_LABEL}>Trace</span>
                 <TruncatedText class={SUMMARY} text={local.summary} />
-                <span class={TOGGLE}>Hide trace</span>
+                <span class="sr-only">Hide trace</span>
               </Show>
+              <FoldIndicator />
             </Collapsible.Trigger>
           </div>
         </Show>

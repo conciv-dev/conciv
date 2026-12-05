@@ -103,6 +103,10 @@ export function TraceTail(props: {tag?: string; children?: JSX.Element}): JSX.El
   )
 }
 
+export function FoldSlot(): JSX.Element {
+  return <span aria-hidden="true" class={FOLD_SLOT} />
+}
+
 export function FoldIndicator(): JSX.Element {
   return (
     <Collapsible.Indicator class={FOLD}>
@@ -137,6 +141,7 @@ export function TraceFoldableRow(props: {
           fallback={
             <div class={PLAIN_ROW} data-rail-line="">
               {local.line()}
+              <FoldSlot />
             </div>
           }
         >
