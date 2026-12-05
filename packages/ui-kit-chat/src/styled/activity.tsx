@@ -213,7 +213,7 @@ function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center pad-optical-2 rounded-[var(--chat-radius-md)] text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
+const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-[var(--chat-radius-md)] text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none [background:var(--chat-fill)] inset-ring-1 inset-ring-chat-line hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
 const GROUP_CHEVRON =
   'size-3 shrink-0 ml-auto [transition:rotate_150ms_var(--chat-ease)] group-data-[state=closed]:-rotate-90 group-data-[state=open]:rotate-0'
 
