@@ -20,7 +20,7 @@ export function PluginSettingsPages() {
       <Show
         when={item()}
         keyed
-        fallback={<Navigate to="/panel/$sessionId/settings/general" params={{sessionId: params().sessionId}} replace />}
+        fallback={<Navigate to="/panel/$sessionId/settings/general" params={{sessionId: params().sessionId}} />}
       >
         {(page) => (
           <Contribution plugin={page.plugin}>

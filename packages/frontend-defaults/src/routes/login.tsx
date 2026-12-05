@@ -6,7 +6,7 @@ import {loginSearchSchema} from '../lib/login-search-schemas.js'
 export const Route = createFileRoute('/login')({
   validateSearch: loginSearchSchema,
   beforeLoad: async ({context, search}) => {
-    if (await loggedIn(context)) throw redirect({href: search.redirect ?? '/panel/latest?open=true', replace: true})
+    if (await loggedIn(context)) throw redirect({href: search.redirect ?? '/panel/latest?open=true'})
   },
   component: LoginRoute,
 })
@@ -20,7 +20,7 @@ function LoginRoute(): JSX.Element {
         <EngineLoginDialog
           trust={current().trust()}
           notice={notice()}
-          close={linkOptions({to: '/', search: {open: undefined}, replace: true})}
+          close={linkOptions({to: '/', search: {open: undefined}})}
         />
       )}
     </Show>

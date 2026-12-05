@@ -1,8 +1,8 @@
 import {linkOptions, useMatch} from '@tanstack/solid-router'
 
 export function viewLinkOptions(sessionId: string, view: string) {
-  if (view === 'chat') return linkOptions({to: '/panel/$sessionId', params: {sessionId}, replace: true})
-  return linkOptions({to: '/panel/$sessionId/$view', params: {sessionId, view}, replace: true})
+  if (view === 'chat') return linkOptions({to: '/panel/$sessionId', params: {sessionId}})
+  return linkOptions({to: '/panel/$sessionId/$view', params: {sessionId, view}})
 }
 
 export function useSettingsExitLink() {

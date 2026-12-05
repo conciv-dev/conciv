@@ -361,14 +361,13 @@ function useSessionMenu(sessionId: () => string): {
     if (openedInApp()) return router.history.back()
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true, replace: true})
+      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
       return
     }
     void router.navigate({
       to: '/panel/$sessionId/$view',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
-      replace: true,
     })
   }
   const setOpen = (next: boolean) => {
@@ -378,7 +377,7 @@ function useSessionMenu(sessionId: () => string): {
   }
   const activate = async (id: string) => {
     if (id === sessionId() && open()) return hide()
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId: id}, replace: open()})
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId: id}})
   }
   return {open, setOpen, activate}
 }

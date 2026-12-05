@@ -19,7 +19,6 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {z} from 'zod'
 import {useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
@@ -683,7 +682,7 @@ export function createPluginAttachment(apis: HostApis) {
       if (index === -1) return
 
       if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index), replace: true})
+      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
     },
     close: () => undefined,
   }

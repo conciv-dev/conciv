@@ -4,7 +4,7 @@ import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/$view/login')({
   beforeLoad: async ({context, params}) => {
-    if (await loggedIn(context)) throw redirect({to: '/panel/$sessionId/$view', params, replace: true})
+    if (await loggedIn(context)) throw redirect({to: '/panel/$sessionId/$view', params})
   },
   component: ViewLoginRoute,
 })
@@ -17,7 +17,7 @@ function ViewLoginRoute(): JSX.Element {
       {(current) => (
         <EngineLoginDialog
           trust={current().trust()}
-          close={linkOptions({to: '/panel/$sessionId/$view', params: params(), replace: true})}
+          close={linkOptions({to: '/panel/$sessionId/$view', params: params()})}
         />
       )}
     </Show>

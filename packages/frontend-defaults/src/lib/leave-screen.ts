@@ -6,8 +6,8 @@ export function leaveScreen(router: RegisteredRouter, sessionId: string | null |
     return
   }
   if (sessionId) {
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: true})
+    void router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}})
     return
   }
-  void router.navigate({to: '/panel/latest', search: {open: true}, replace: true})
+  void router.navigate({to: '/panel/latest', search: {open: true}})
 }

@@ -132,9 +132,8 @@ function LockedNotice(props: {message: string}): JSX.Element {
   const params = useParams({strict: false})
   let loggingIn = false
   const loginLink = (sessionId: string, view: string | undefined): LinkOptions => {
-    if (view !== undefined)
-      return linkOptions({to: '/panel/$sessionId/$view/login', params: {sessionId, view}, replace: true})
-    return linkOptions({to: '/panel/$sessionId/login', params: {sessionId}, replace: true})
+    if (view !== undefined) return linkOptions({to: '/panel/$sessionId/$view/login', params: {sessionId, view}})
+    return linkOptions({to: '/panel/$sessionId/login', params: {sessionId}})
   }
   const logIn = (): NoticeLinkAction | undefined => {
     const {sessionId, view} = params()

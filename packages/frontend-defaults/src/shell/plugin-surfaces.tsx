@@ -292,7 +292,7 @@ export function PluginTabContent() {
                       mobile,
                     }) === 'listed'
                   }
-                  fallback={<Navigate to="/panel/$sessionId" params={{sessionId: params().sessionId}} replace />}
+                  fallback={<Navigate to="/panel/$sessionId" params={{sessionId: params().sessionId}} />}
                 >
                   <Show when={!phone() || !mobile.find(params().view)}>
                     <div

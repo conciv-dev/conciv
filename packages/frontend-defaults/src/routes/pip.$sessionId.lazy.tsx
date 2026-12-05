@@ -36,9 +36,8 @@ function PipSession(): JSX.Element {
       to: '/panel/$sessionId',
       params: {sessionId: params().sessionId},
       search: {...search, open: true},
-      replace: true,
     })
-  const returnInline = (search: {popOut?: 'lost'}) => void navigate(inline(search))
+  const returnInline = (search: {popOut?: 'lost'}) => void navigate({...inline(search), replace: true})
 
   onMount(() => {
     const opened = openPipWindow({title: 'conciv', theme})

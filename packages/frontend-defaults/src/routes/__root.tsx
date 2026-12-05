@@ -359,7 +359,7 @@ function RootChrome(props: {
       return showPanel()
     },
     close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}, replace: true})
+      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
       return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
