@@ -241,10 +241,7 @@
       }
     },
     {
-      "files": [
-        "packages/frontend-defaults/src/shell/fab.tsx",
-        "packages/plugins/test-runner/src/plugin-experimental.tsx"
-      ],
+      "files": ["packages/frontend-defaults/src/shell/fab.tsx"],
       "rules": {
         "conciv/optical-text-box": "off"
       }
