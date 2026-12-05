@@ -270,14 +270,23 @@ function ReadyMadeExample() {
 }
 
 function ContainedExample() {
-  const [state, setState] = createStore({open: false})
+  const [state, setState] = createStore({open: false, picked: '', pinned: false})
   return (
     <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk h-100 w-90 relative overflow-hidden">
-      <Button onClick={() => setState('open', true)}>Open in this box</Button>
+      <div class="flex flex-col gap-2 items-start">
+        <Button onClick={() => setState('open', true)}>Open in this box</Button>
+        <For each={USERS}>{(user) => <Button onClick={() => setState('picked', user.name)}>{user.name}</Button>}</For>
+        <Show when={state.picked}>{(picked) => <p class="m-0">{`Picked ${picked()}`}</p>}</Show>
+      </div>
       <Drawer
         open={state.open}
         onOpenChange={(open) => setState('open', open)}
         title="Contained drawer"
+        actions={
+          <Button size="sm" variant="ghost" onClick={() => setState('pinned', !state.pinned)}>
+            {state.pinned ? 'Unpin' : 'Pin'}
+          </Button>
+        }
         snapPoints={['10rem', 1]}
         modal={false}
         contained
@@ -333,4 +342,17 @@ export const RootProvider: Story = {render: () => <RootProviderExample />}
 
 export const ReadyMade: Story = {render: () => <ReadyMadeExample />}
 
-export const Contained: Story = {render: () => <ContainedExample />}
+export const Contained: Story = {
+  render: () => <ContainedExample />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', {name: 'Open in this box'}))
+    const drawer = await canvas.findByRole('dialog', {name: 'Contained drawer'})
+    const pin = within(drawer).getByRole('button', {name: 'Pin'})
+    await userEvent.click(pin)
+    await expect(within(drawer).getByRole('button', {name: 'Unpin'})).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', {name: 'Bob Smith'}))
+    await expect(await canvas.findByText('Picked Bob Smith')).toBeVisible()
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+  },
+}

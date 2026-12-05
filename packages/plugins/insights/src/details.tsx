@@ -62,7 +62,7 @@ function Title(props: {ui: InternalUi; text: string; focus: boolean}): JSX.Eleme
       }}
       tabIndex={-1}
       data-autofocus
-      class="text-chat-lg text-chat-text-hi font-medium m-0 rounded-chat-surface-sm min-w-0 break-anywhere focus-ring line-clamp-3"
+      class="text-chat-lg text-chat-text-hi font-medium m-0 outline-none min-w-0 break-anywhere line-clamp-3"
     >
       {props.text}
     </h3>

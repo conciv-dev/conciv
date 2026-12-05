@@ -240,10 +240,12 @@ function ReadyMadeDrawer(
     modal?: boolean
     trapFocus?: boolean
     contained?: boolean
+    actions?: JSX.Element
     children: JSX.Element
   },
 ): JSX.Element {
   const placement = () => props.placement ?? 'bottom'
+  const passThrough = () => props.contained === true && props.modal === false
   return (
     <Root
       open={props.open}
@@ -256,7 +258,7 @@ function ReadyMadeDrawer(
       unmountOnExit
     >
       <Place contained={props.contained ?? false}>
-        <Backdrop contained={props.contained} />
+        <Backdrop contained={props.contained} class={passThrough() ? 'pointer-events-none' : undefined} />
         <Positioner contained={props.contained}>
           <Content aria-label={props.title === undefined ? props.label : undefined}>
             <Show when={placement() === 'bottom'}>
@@ -265,8 +267,20 @@ function ReadyMadeDrawer(
               </Grabber>
             </Show>
             <Header>
-              <Show when={props.title} fallback={<span class="flex-1" />}>
-                {(title) => <Title>{title()}</Title>}
+              <Show when={props.title}>{(title) => <Title>{title()}</Title>}</Show>
+              <Show
+                when={props.actions}
+                fallback={
+                  <Show when={props.title === undefined}>
+                    <span class="flex-1" />
+                  </Show>
+                }
+              >
+                {(actions) => (
+                  <div class={`flex gap-1 min-w-0 items-center ${props.title === undefined ? 'flex-1' : 'shrink-0'}`}>
+                    {actions()}
+                  </div>
+                )}
               </Show>
               <CloseTrigger />
             </Header>

@@ -64,6 +64,7 @@ function menuFor(deps: DetailsDeps, target: Target, navigation: Navigation): UiM
 
 function Header(props: {
   deps: DetailsDeps
+  name: string
   steps: readonly Step[]
   onBack: () => void
   onStep: (target: Target) => void
@@ -105,23 +106,25 @@ function Header(props: {
       }}
       role="toolbar"
       aria-label="Details"
-      class="bg-chat-panel flex gap-1 min-h-9 items-center top-0 sticky z-1"
+      class="flex flex-1 gap-1 min-w-0 items-center"
       onKeyDown={stepWithKeys}
     >
-      <div class="flex-1 min-w-0">
-        <Show when={previousStep()}>
-          <props.deps.ui.Button
-            size="small"
-            variant="ghost"
-            icon="chevron-left"
-            class="max-w-full -ms-2.5"
-            onClick={props.onBack}
-          >
-            <span class="sr-only">Back to </span>
-            <span class="min-w-0 truncate">{backName()}</span>
-          </props.deps.ui.Button>
-        </Show>
-      </div>
+      <Show when={previousStep()}>
+        <props.deps.ui.Button
+          size="small"
+          variant="ghost"
+          icon="chevron-left"
+          class="shrink-0 max-w-[45%] -ms-2.5"
+          onClick={props.onBack}
+        >
+          <span class="sr-only">Back to </span>
+          <span class="min-w-0 truncate">{backName()}</span>
+        </props.deps.ui.Button>
+        <span aria-hidden="true" class="text-chat-text-3">
+          ›
+        </span>
+      </Show>
+      <span class="text-sm text-chat-text-hi font-semibold flex-1 min-w-0 truncate">{props.name}</span>
       <props.deps.ui.Tooltip value="Previous">
         <props.deps.ui.IconButton
           icon="arrow-up"
@@ -185,14 +188,23 @@ export function DetailsDrawer(props: {deps: DetailsDeps; section: DetailsSection
       onOpenChange={(open) => {
         if (!open) set([])
       }}
-      title={shortName()}
+      label={shortName()}
+      actions={
+        <Header
+          deps={props.deps}
+          name={shortName()}
+          steps={steps()}
+          onBack={back}
+          onStep={step}
+          navigation={navigation}
+        />
+      }
       snapPoints={[0.5, 1]}
       contained
     >
       <Show when={shown()}>
         {(current) => (
           <div class="flex flex-col gap-3 min-w-0">
-            <Header deps={props.deps} steps={steps()} onBack={back} onStep={step} navigation={navigation} />
             <Show when={current()} keyed>
               {(view) => (
                 <Switch>

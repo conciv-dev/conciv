@@ -1,5 +1,5 @@
 import {describe, expect} from 'vitest'
-import {userEvent as realInput} from 'vitest/browser'
+import {page, userEvent as realInput} from 'vitest/browser'
 import {screen, waitFor, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
@@ -13,6 +13,7 @@ describe('the Insights tab', () => {
     createEngine,
   }) => {
     const user = userEvent.setup()
+    await page.viewport(480, 900)
     const second = Math.floor((Date.now() - 6 * 60_000) / 1_000) * 1_000
     const inSecond = (offset: number): string => new Date(second + offset).toISOString()
     const engine = await createEngine({logLevel: 'info', plugins: ['@conciv/plugin-insights']})
@@ -260,7 +261,9 @@ describe('the Insights tab', () => {
     const opened = await within(panel).findByRole('dialog', {name: 'Error log'})
     const openedTitle = within(opened).getByRole('heading', {level: 3, name: 'Shop upload failed'})
     await waitFor(() => expect(openedTitle).toHaveFocus())
-    expect(openedTitle.matches(':focus-visible')).toBe(true)
+    await realInput.click(within(logList).getByRole('cell', {name: 'Shop checkout failed'}))
+    const switched = await within(panel).findByRole('dialog', {name: 'Error log'})
+    expect(await within(switched).findByRole('heading', {level: 3, name: 'Shop checkout failed'})).toBeVisible()
     await realInput.click(timeRange)
     await waitFor(() => expect(within(panel).queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('option', {name: 'Last hour'})).toBeVisible()
@@ -293,13 +296,13 @@ describe('the Insights tab', () => {
     await user.keyboard('{Escape}')
 
     const runs = await within(panel).findByRole('table', {name: 'Runs'})
-    expect(await within(runs).findByRole('cell', {name: /The model refused the request/})).toBeVisible()
+    expect(await within(runs).findByRole('cell', {name: 'Completed'})).toBeVisible()
+    expect(within(runs).getByRole('cell', {name: /The model refused the request/})).toBeVisible()
     expect(within(runs).getByRole('row', {name: /The model refused the request/})).toHaveAccessibleDescription(
       'Opens the run details',
     )
     expect(within(runs).getByRole('columnheader', {name: 'Cost'})).toBeVisible()
     expect(within(runs).getByRole('cell', {name: 'Failed'})).toBeVisible()
-    expect(within(runs).getByRole('cell', {name: 'Completed'})).toBeVisible()
     expect(within(panel).getByText('2 runs shown')).toBeVisible()
     expect(within(panel).getByText('1 failed')).toBeVisible()
     expect(within(panel).getByText('$0.00 total')).toBeVisible()
