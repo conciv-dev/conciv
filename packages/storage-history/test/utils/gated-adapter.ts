@@ -7,8 +7,9 @@ type Outcome = 'applied' | 'stale' | 'failed'
 
 type GatedWrite = {readonly value: string; readonly answer: (outcome: Outcome) => Promise<void>}
 
-export function gatedHistoryAdapter() {
+export function gatedHistoryAdapter(saved: string) {
   const memory = memoryHistoryAdapter()
+  Effect.runSync(memory.write(saved))
   const arrived: GatedWrite[] = []
   const waiting: Array<(write: GatedWrite) => void> = []
   const deliver = (write: GatedWrite) => {
@@ -44,5 +45,5 @@ export function gatedHistoryAdapter() {
     if (ready !== undefined) return Promise.resolve(ready)
     return new Promise((resolve) => waiting.push(resolve))
   }
-  return {adapter, nextWrite, queued: () => arrived.length, saved: () => Effect.runSync(memory.read())}
+  return {adapter, nextWrite, queued: () => arrived.length, saved: () => Effect.runSync(memory.read()).value}
 }

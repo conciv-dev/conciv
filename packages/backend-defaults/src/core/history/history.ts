@@ -11,7 +11,7 @@ export const ROWS_PER_WIDGET = 200
 const EMPTY_HISTORY = JSON.stringify({entries: [{href: '/'}], index: 0})
 
 export interface Interface {
-  readonly read: (input: WidgetHistoryRead) => Effect.Effect<{value: string}>
+  readonly read: (input: WidgetHistoryRead) => Effect.Effect<{value: string; created: boolean}>
   readonly write: (input: WidgetHistoryWrite) => Effect.Effect<{applied: boolean}>
 }
 
@@ -22,10 +22,8 @@ export function ancestorTabs(tab: string): string[] {
   return segments.slice(1).map((_, depth) => segments.slice(0, segments.length - 1 - depth).join('.'))
 }
 
-function nearest(ancestors: readonly string[], rows: ReadonlyArray<{tab: string; value: string}>): string {
-  return (
-    ancestors.map((tab) => rows.find((row) => row.tab === tab)).find((row) => row !== undefined)?.value ?? EMPTY_HISTORY
-  )
+function nearest(ancestors: readonly string[], rows: ReadonlyArray<{tab: string; value: string}>): string | undefined {
+  return ancestors.map((tab) => rows.find((row) => row.tab === tab)).find((row) => row !== undefined)?.value
 }
 
 function rowKey(input: Pick<WidgetHistoryRead, 'widget' | 'tab'>) {
@@ -46,7 +44,7 @@ export function layer(retention: Retention) {
                 const [own] = yield* tx.select({value: widgetHistory.value}).from(widgetHistory).where(rowKey(input))
                 if (own !== undefined) {
                   yield* tx.update(widgetHistory).set({writer: input.writer, seenAt: now}).where(rowKey(input))
-                  return {value: own.value}
+                  return {value: own.value, created: false}
                 }
                 const ancestors = ancestorTabs(input.tab)
                 const found =
@@ -56,7 +54,8 @@ export function layer(retention: Retention) {
                         .select({tab: widgetHistory.tab, value: widgetHistory.value})
                         .from(widgetHistory)
                         .where(and(eq(widgetHistory.widget, input.widget), inArray(widgetHistory.tab, ancestors)))
-                const value = nearest(ancestors, found)
+                const inherited = nearest(ancestors, found)
+                const value = inherited ?? EMPTY_HISTORY
                 yield* tx
                   .insert(widgetHistory)
                   .values({widget: input.widget, tab: input.tab, value, writer: input.writer, seenAt: now})
@@ -65,7 +64,7 @@ export function layer(retention: Retention) {
                   .where(
                     sql`rowid IN (SELECT rowid FROM ${widgetHistory} WHERE ${widgetHistory.widget} = ${input.widget} ORDER BY ${widgetHistory.seenAt} DESC, rowid DESC LIMIT -1 OFFSET ${ROWS_PER_WIDGET})`,
                   )
-                return {value}
+                return {value, created: inherited === undefined}
               }),
             ),
           ),

@@ -23,7 +23,8 @@ type PersistHistoryInput = {
 
 function readEvent(adapter: HistoryAdapter): Effect.Effect<HistoryPersistEvent> {
   return adapter.read().pipe(
-    Effect.flatMap((value) => {
+    Effect.flatMap(({value, created}) => {
+      if (created) return Effect.succeed<HistoryPersistEvent>({type: 'read-done', stack: undefined})
       const decoded = decodeStack(value)
       if (decoded.ok) return Effect.succeed<HistoryPersistEvent>({type: 'read-done', stack: decoded.stack})
       return Effect.sync((): HistoryPersistEvent => {
