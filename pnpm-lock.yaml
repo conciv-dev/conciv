@@ -3082,6 +3082,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../types
       '@conciv/ui-kit-chat':
         specifier: workspace:^
         version: link:../ui-kit-chat

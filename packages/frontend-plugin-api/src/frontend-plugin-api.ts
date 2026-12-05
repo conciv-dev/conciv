@@ -10,6 +10,8 @@ export * from './reactive.js'
 
 export * from './mount.js'
 
+export {PENDING, pending, type PendingTiming} from '@conciv/types/pending'
+
 export type {Context, SetupContext} from './context.js'
 
 export * as Plugin from './plugin.js'

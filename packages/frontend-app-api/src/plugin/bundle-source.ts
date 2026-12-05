@@ -39,6 +39,7 @@ import {createManager} from './manager'
 import type {PluginExperimentalSource} from './plugins'
 import type {BridgePluginExperimental, BridgePluginExperimentals, InstalledSource} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
+import {pending} from '@conciv/types/pending'
 
 const text = (maximum: number) => z.string().min(1).max(maximum)
 
@@ -186,7 +187,7 @@ function livePluginEngine(
     }),
     bundle: (pluginId) =>
       Effect.tryPromise({
-        try: (signal) => client.plugin.experimental({id: pluginId}, {signal}).then((result) => result.data),
+        try: (signal) => pending(client.plugin.experimental({id: pluginId}, {signal})).then((result) => result.data),
         catch: (cause) => cause,
       }),
     enableState: callbackStream<readonly EnableState[]>((emit, fail) => enableStore.on(emit, fail)),

@@ -7,6 +7,7 @@ import type {RouterHistory} from '@tanstack/solid-router'
 import {QueryClient, QueryClientProvider, setupEngineReachability} from '@conciv/client'
 import {createRoot, getOwner, onCleanup, runWithOwner, untrack, type JSX, createMemo, onMount} from 'solid-js'
 import type {EngineConnection, EngineTrust, EngineClient, TrustListener} from '@conciv/client'
+import {PENDING} from '@conciv/types/pending'
 import {routeTree} from './routeTree.gen'
 import {QuickSearchSchema, quickPaneIds} from './lib/quick-search.js'
 import {makeAppData, type AppData} from './data/app-data.js'
@@ -193,8 +194,8 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     history: config.history,
     scrollRestoration: () => false,
     defaultPendingComponent: PendingPane,
-    defaultPendingMs: 300,
-    defaultPendingMinMs: 500,
+    defaultPendingMs: PENDING.ms,
+    defaultPendingMinMs: PENDING.minMs,
     defaultErrorComponent,
     Wrap: ConcivRouterWrap,
     context: {
