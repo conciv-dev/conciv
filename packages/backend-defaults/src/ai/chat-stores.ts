@@ -7,6 +7,7 @@ import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-sc
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
+import {programRowsAtReplyStart} from './reply.js'
 
 type RunRecord = NonNullable<Awaited<ReturnType<ChatStores['runs']['get']>>>
 
@@ -260,6 +261,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
         return rows.map((row) => row.recordJson)
       },
       saveActivities: async (threadId, records) => {
+        const placed = programRowsAtReplyStart(await wholeThread(threadId), records)
         await Effect.runPromise(
           db.transaction((tx) =>
             Effect.gen(function* () {
@@ -267,7 +269,7 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
               if (records.length === 0) return
               yield* tx
                 .insert(chatActivities)
-                .values(records.map((recordJson, position) => ({threadId, position, recordJson})))
+                .values(placed.map((recordJson, position) => ({threadId, position, recordJson})))
             }),
           ),
         )
