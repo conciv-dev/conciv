@@ -4,6 +4,8 @@ import {
   retainSearchParams,
   stripSearchParams,
   useLocation,
+  useMatchRoute,
+  useRouterState,
   getRouteApi,
   useRouter,
   type AnyRouter,
@@ -49,7 +51,6 @@ import {hostFocusTarget} from '../lib/host-focus.js'
 import {quickPaneIds} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
 import {useLeaveSettings} from '../settings/leave-settings.js'
-import {useLatestMatchRoute} from '../lib/latest-match-route.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery, PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
@@ -250,14 +251,25 @@ function RootChrome(props: {
   const liveSessions = useLiveSessions()
   const preferences = usePreferences()
   const router = useRouter()
-  const latestMatch = useLatestMatchRoute()
-  const panelMatch = latestMatch({to: '/panel/$sessionId', fuzzy: true})
+  const matchRoute = useMatchRoute()
+  const routerPending = useRouterState({select: (state) => state.status === 'pending'})
+  const latest =
+    <T,>(pending: () => T, settled: () => T) =>
+    (): T =>
+      routerPending() ? pending() : settled()
+  const panelMatch = latest(
+    matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
+    matchRoute({to: '/panel/$sessionId', fuzzy: true}),
+  )
   const leaveSettings = useLeaveSettings()
-  const settingsMatch = latestMatch({to: '/panel/$sessionId/settings', fuzzy: true})
-  const connectMatch = latestMatch({to: '/panel/connect'})
-  const quickMatch = latestMatch({to: '/quick'})
-  const closedMatch = latestMatch({to: '/'})
-  const loginMatch = latestMatch({to: '/login'})
+  const settingsMatch = latest(
+    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
+    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true}),
+  )
+  const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
+  const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
+  const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
+  const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const locked = () => login !== undefined && engineLocked(login.status())
