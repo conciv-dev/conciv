@@ -10,13 +10,13 @@ import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT = 'inline-flex min-w-0'
-const CONTROL = `${INPUT_FRAME} w-full data-[invalid]:border-chat-danger`
+const CONTROL = `${INPUT_FRAME} w-full data-invalid:border-chat-danger`
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent [border:none] pad-optical-1.75 text-inherit font-chat-mono text-[0.75rem] leading-5 tabular-nums focus-visible:outline-none read-only:cursor-default'
-const UNIT = 'flex items-center pe-1.5 text-chat-text-3 text-[0.6875rem] font-chat-mono whitespace-nowrap'
-const STEPS = 'flex flex-col shrink-0 w-6 [border-inline-start:1px_solid_var(--chat-line-soft)]'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-chat-mono text-chat-sm leading-5 tabular-nums focus-visible:outline-none read-only:cursor-default'
+const UNIT = 'flex items-center pe-1.5 text-chat-text-3 text-chat-xs font-chat-mono whitespace-nowrap'
+const STEPS = 'flex flex-col shrink-0 w-6 border-s border-chat-line-soft'
 const STEP =
-  'flex flex-1 items-center justify-center bg-transparent [border:none] p-0 text-chat-text-2 cursor-pointer trans-color-bg hover:not-disabled:bg-chat-fill-strong hover:not-disabled:text-chat-text-hi disabled:opacity-40 disabled:cursor-not-allowed'
+  'flex flex-1 items-center justify-center bg-transparent border-none p-0 text-chat-text-2 cursor-pointer trans-color-bg hover:not-disabled:bg-chat-fill-strong hover:not-disabled:text-chat-text-hi disabled:opacity-40 disabled:cursor-not-allowed'
 
 type NumberInputProps = {
   value: number | undefined
@@ -132,7 +132,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
         </Show>
         <Show when={steppable()}>
           <span class={STEPS}>
-            <Ark.IncrementTrigger class={`${STEP} [border-block-end:1px_solid_var(--chat-line-soft)]`}>
+            <Ark.IncrementTrigger class={`${STEP} border-b border-chat-line-soft`}>
               <ChevronUp class="size-3" aria-hidden="true" />
             </Ark.IncrementTrigger>
             <Ark.DecrementTrigger class={STEP}>
