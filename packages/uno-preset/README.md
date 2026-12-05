@@ -82,6 +82,15 @@ What to write instead of a bracket. presetWind4 already gives most of it; the pr
 | `[&:not(:first-child)]:`                                                                                | `not-first:`                                                                                      | wind4                                                                 |
 | `motion-reduce:[transition:none]`                                                                       | `motion-reduce:transition-none`                                                                   | wind4                                                                 |
 
+Code surfaces and sibling selectors (`code-surface.ts`, `variants.ts`):
+
+- `[--shiki-background:transparent]`, `[--diffs-gap-block:0.5rem]`, `[--clamp-fade-from:var(--chat-x)]`: `shiki-paintless`,
+  `diffs-gap-2` / `diffs-gap-block-2`, `clamp-fade-from-chat-x`.
+- `[&>[data-code-header]~[data-code-viewport]]:`: `peer` on the first sibling, `peer-data-code-header:` on the later
+  one (`code-header` and `code-corner` are in `dataStates`).
+- `[transition:rotate_150ms_var(--chat-ease)]` (one property, one duration): `transition-transform duration-150 ease-chat`
+  (`transition-colors`, `transition-opacity`).
+
 ## Invariants
 
 - `exports['.']` (`package.json`): `types` from `./src/uno-preset.ts`, `import` from `./dist/uno-preset.js`; private; peer `unocss`.

@@ -21,6 +21,7 @@ import {gutterRules} from './gutter.js'
 import {inThread, deviceVariants, dataStates, ariaStates} from './variants.js'
 import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
+import {codeSurfaceRules} from './code-surface.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -44,7 +45,16 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix: 'unx-', dark: 'class'}),
       typography,
     ],
-    rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules, ...columnRules, ...loaderRules],
+    rules: [
+      jsonTree,
+      ...densityRules,
+      ...insetRules,
+      ...gutterRules,
+      ...opticalRules,
+      ...columnRules,
+      ...codeSurfaceRules,
+      ...loaderRules,
+    ],
     variants: [inThread, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],

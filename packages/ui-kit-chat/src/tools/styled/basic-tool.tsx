@@ -55,14 +55,12 @@ export interface BasicToolProps {
 }
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
-const TITLE =
-  'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none [font-family:var(--chat-mono)]'
+const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-chat-mono'
 const TITLE_TONE = 'text-chat-target'
-const SUBTITLE =
-  'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-text-2'
+const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
 const ARG =
-  'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-dim'
-const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-dim'
+  'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
+const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const ACTION = 'flex-none inline-flex items-center'
 
 function isTriggerTitle(value: unknown): value is TriggerTitle {

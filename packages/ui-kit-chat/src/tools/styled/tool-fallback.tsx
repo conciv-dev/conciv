@@ -31,10 +31,9 @@ function FallbackRoot(props: {children: JSX.Element}): JSX.Element {
   )
 }
 
-const TOOL_NAME = '[color:var(--chat-text)] [font-family:var(--chat-mono)]'
+const TOOL_NAME = 'text-chat-text font-chat-mono'
 const TRIGGER_SUBTITLE = 'text-cap-box text-chat-text-3 min-w-0 truncate leading-none'
-const TRIGGER_ARGS =
-  'text-cap-box text-chat-text-3 text-[length:var(--chat-text-xs)] min-w-0 truncate leading-none [font-family:var(--chat-mono)]'
+const TRIGGER_ARGS = 'text-cap-box text-chat-text-3 text-chat-xs min-w-0 truncate leading-none font-chat-mono'
 
 function Trigger(): JSX.Element {
   const tool = useToolFallback()
@@ -44,7 +43,7 @@ function Trigger(): JSX.Element {
   return (
     <Show when={!embedded()}>
       <Collapsible.Trigger
-        class={`group text-[length:var(--chat-text-md)] text-chat-text-2 py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer [transition:color_120ms_var(--chat-ease)] items-center hover:text-chat-text ${FOCUS}`}
+        class={`group text-chat-md text-chat-text-2 py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer transition-colors duration-120 ease-chat items-center hover:text-chat-text ${FOCUS}`}
       >
         <StatusVisual status={tool.status()} form="icon" />
         <span class="text-cap-box leading-none text-start shrink-0 relative">
@@ -63,14 +62,14 @@ function Trigger(): JSX.Element {
         <Show when={headline().args.join(' ')}>{(args) => <TruncatedText class={TRIGGER_ARGS} text={args()} />}</Show>
         <Show when={tool.durationMs()}>
           {(ms) => (
-            <span class="text-cap-box text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums">
+            <span class="text-cap-box text-chat-xs text-chat-text-3 leading-normal tabular-nums">
               {formatDuration(ms())}
             </span>
           )}
         </Show>
         <ChevronDown
           size={16}
-          class="text-chat-text-3 shrink-0 [transition:rotate_150ms_var(--chat-ease)] group-data-[state=open]:rotate-0 group-data-[state=closed]:-rotate-90"
+          class="text-chat-text-3 shrink-0 transition-transform duration-150 ease-chat group-data-open:rotate-0 group-data-closed:-rotate-90"
           aria-hidden="true"
         />
       </Collapsible.Trigger>
@@ -78,11 +77,10 @@ function Trigger(): JSX.Element {
   )
 }
 
-const FALLBACK_BODY = 'text-[length:var(--chat-text-md)] flex flex-col gap-[7px] min-w-0'
-const SECTION = 'min-w-0 flex flex-col gap-[6px]'
-const SECTION_LABEL = `${TRACE_MICROLABEL} text-chat-microlabel m-0`
-const RESULT_BODY =
-  'min-w-0 rounded-e-chat-sm ps-2 py-1 [border-inline-start:2px_solid_color-mix(in_oklab,var(--chat-success)_45%,transparent)] [background:color-mix(in_oklab,var(--chat-success)_4%,transparent)]'
+const FALLBACK_BODY = 'text-chat-md flex flex-col gap-1.75 min-w-0'
+const SECTION = 'min-w-0 flex flex-col gap-1.5'
+const SECTION_LABEL = `${TRACE_MICROLABEL} text-chat-microlabel`
+const RESULT_BODY = 'min-w-0 rounded-e-chat-sm ps-2 py-1 border-s-2 border-chat-success/45 bg-chat-success/4'
 
 function Content(props: {children: JSX.Element}): JSX.Element {
   const embedded = useEmbeddedCard()
@@ -152,7 +150,7 @@ function ToolError(): JSX.Element {
           <p class={`${SECTION_LABEL}  ${OUTCOME_TONE[tool.result()?.outcome ?? 'error'].text}`}>
             {OUTCOME_LABEL[tool.result()?.outcome ?? 'error']}
           </p>
-          <p class="text-chat-text-2 m-0 [overflow-wrap:anywhere]">{message()}</p>
+          <p class="text-chat-text-2 wrap-anywhere">{message()}</p>
         </div>
       )}
     </Show>
