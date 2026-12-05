@@ -3,7 +3,7 @@ import ChevronRight from 'lucide-solid/icons/chevron-right'
 import {VirtualJsonTree} from '@conciv/ui-kit-system'
 import {SUNKEN_SURFACE} from './code-block.js'
 
-const JSON_TREE_ROOT = `json-tree [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] max-h-[13.75rem] w-full ${SUNKEN_SURFACE} overflow-auto p-1.5`
+const JSON_TREE_ROOT = `json-tree font-chat-mono text-chat-xs leading-normal max-h-55 w-full ${SUNKEN_SURFACE} overflow-auto p-1.5`
 
 export function JsonTree(props: {data: unknown}): JSX.Element {
   return (

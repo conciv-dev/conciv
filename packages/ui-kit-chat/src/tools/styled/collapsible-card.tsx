@@ -17,24 +17,20 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const CARD =
-  'w-full min-w-0 rounded-[var(--chat-radius-md)] [border:1px_solid_var(--chat-line)] [background:var(--chat-fill)] overflow-hidden'
-const CARD_TERMINAL =
-  'w-full min-w-0 rounded-chat-sm [border:1px_solid_var(--chat-frame-line)] [background:var(--chat-frame-bg)] overflow-hidden'
+const CARD = 'w-full min-w-0 rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
+const CARD_TERMINAL = 'w-full min-w-0 rounded-chat-sm border border-chat-frame-line bg-chat-frame-bg overflow-hidden'
 const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
-const ROW =
-  'w-full flex items-center pad-optical-2.5 text-start text-[length:var(--chat-text-md)] leading-[var(--chat-trace-gutter)] text-chat-text-2'
+const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter text-chat-text-2'
 const ROW_TERMINAL =
-  'w-full flex items-center pad-optical-2.5 text-start text-[length:var(--chat-text-md)] leading-[var(--chat-trace-gutter)] text-chat-frame-text [border-block-end:1px_solid_var(--chat-frame-line)]'
-const TRIGGER = `group ${ROW} cursor-pointer select-none [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
-const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
-const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none [transition:background_200ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
+  'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter text-chat-frame-text border-b border-chat-frame-line'
+const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-chat-fill-strong focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-chat-fill focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-chat hover:bg-chat-fill-strong focus-visible:outline-focus -outline-offset-2`
 const CHEVRON =
-  'inline-flex shrink-0 text-chat-text-3 [transition:rotate_150ms_var(--chat-ease)] data-[state=closed]:-rotate-90 data-[state=open]:rotate-0'
-const BODY = 'px-3 py-1.5 text-[length:var(--chat-text-md)] text-chat-text-2'
-const BODY_TERMINAL = 'px-3 py-2.5 text-[length:var(--chat-text-md)] text-chat-text-2'
-const BODY_FLUSH =
-  'flex flex-col gap-2.5 p-2.5 text-[length:var(--chat-text-md)] text-chat-text-2 [border-block-start:1px_solid_var(--chat-line)]'
+  'inline-flex shrink-0 text-chat-text-3 transition-transform duration-150 ease-chat data-closed:-rotate-90 data-open:rotate-0'
+const BODY = 'px-3 py-1.5 text-chat-md text-chat-text-2'
+const BODY_TERMINAL = 'px-3 py-2.5 text-chat-md text-chat-text-2'
+const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-chat-md text-chat-text-2 border-t border-chat-line'
 const HEADER_SLOT = 'flex flex-1 gap-2 min-w-0 items-center'
 
 function TriggerBody(props: {header: JSX.Element}): JSX.Element {

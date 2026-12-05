@@ -69,6 +69,8 @@ export const dataStates = {
   empty: 'empty',
   'overflow-x': 'overflow-x',
   'overflow-y': 'overflow-y',
+  'code-header': 'code-header',
+  'code-corner': 'code-corner',
 }
 
 export const ariaStates = {
