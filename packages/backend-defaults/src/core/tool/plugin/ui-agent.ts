@@ -14,7 +14,7 @@ import {
   type ObservedChange,
 } from '@conciv/protocol/ui-agent'
 import type {SessionId} from '@conciv/types/chat-types'
-import {permissionErrors, toolErrors} from '@conciv/errors'
+import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema, Stream} from 'effect'
 
@@ -403,8 +403,7 @@ export const Plugin = {
     const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.Context}) =>
       Effect.gen(function* () {
         const invalid = tool === 'act' ? malformed(input) : undefined
-        if (invalid !== undefined)
-          return yield* catalogFailure(toolErrors.ACT_MALFORMED({explanation: invalid.message}))
+        if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))
         const caller = callerKey(context)
         if (tool !== 'snapshot') yield* remember({caller, callId: context.id})
         const own = (yield* Ref.get(ownCalls)).get(caller) ?? []

@@ -1,4 +1,4 @@
-import {toolErrors} from '@conciv/errors'
+import {agentErrors} from '@conciv/errors'
 import {labelElements} from './accessible-name.js'
 import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import type {ChangeSource} from './modality.js'
@@ -396,7 +396,7 @@ function createRegistry(): Registry {
         failed ??= {
           error:
             step.secret || entry.secret
-              ? toolErrors.ACT_COMMIT_FAILED({name: `${entry.label ?? entry.component} (${entry.ref})`})
+              ? agentErrors.COMMIT_FAILED({name: `${entry.label ?? entry.component} (${entry.ref})`})
               : error,
         }
       }
