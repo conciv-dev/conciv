@@ -14,11 +14,13 @@ class sets a margin except the centring ones (`m-auto`, `mx-auto`, `my-auto`, `m
   to the lint's generator, so `unocss/blocklist` (`.oxlintrc.json`, error) reports a bracket or margin class in a JSX
   `class` literal. While the product is converted, an `overrides` entry in `.oxlintrc.json` turns the rule off for the
   files not yet converted; a file leaves it when it is converted, and the entry goes when it is empty. Stories, tests,
-  `apps/site`, `apps/examples` and `apps/storybook` are outside the rule. The blocklist moves into `presetConciv`
+  `apps/site`, `apps/examples`, `apps/storybook` and this preset are outside the rule. The blocklist moves into `presetConciv`
   itself (so UnoCSS generates nothing for a blocked class) once no product file holds one: before that it would strip
   the styles of every file not yet converted.
-- The rule sees only a literal `class="..."`. A class in a template literal, a constant or `cn(...)` is not linted;
-  it is still the law.
+- The rule sees only a literal `class="..."`. A class in a template literal, a constant or `cn(...)` is caught by
+  `pnpm conciv-publish check-uno-blocklist` (CI repo checks): it runs the root generator over every tracked `.ts`/`.tsx`
+  file, exempts the same files from `.oxlintrc.json` (one list), and fails on a blocked class with its `file:line`, or
+  on an exempted file that no longer holds one.
 - Shortcuts defined inside the preset may expand to bracket utilities (`trans-*`, `focus-ring`, `pad-safe`): UnoCSS
   checks the blocklist on the class written in the source, never on a shortcut's expansion.
 - A value with no token is a design decision: map it to the nearest step and say so in the commit, or add a step here

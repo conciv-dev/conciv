@@ -26,6 +26,8 @@
   "dependencies": {
     "@changesets/parse": "^1.0.0",
     "@clack/prompts": "catalog:",
+    "@unocss/config": "^66.13.0",
+    "@unocss/core": "^66.13.0",
     "citty": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",

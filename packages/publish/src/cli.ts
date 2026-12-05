@@ -23,6 +23,7 @@ import {
 } from './guards.ts'
 import {assertTestsWithinBudget} from './test-budget.ts'
 import {assertTypecheckCoversTrackedFiles} from './typecheck-coverage.ts'
+import {assertNoBlockedUnoClasses} from './uno-blocklist.ts'
 import {
   assertPluginsDrawThroughContextUi,
   assertTasksDependOnUpstreamBuilds,
@@ -178,6 +179,18 @@ const checkPluginUiKit = defineCommand({
   async run() {
     const {cwd} = await atRoot()
     await assertPluginsDrawThroughContextUi(cwd)
+  },
+})
+
+const checkUnoBlocklist = defineCommand({
+  meta: {
+    name: 'check-uno-blocklist',
+    description:
+      "Fail when a tracked source the unocss/blocklist override in .oxlintrc.json does not exempt holds a class the root UnoCSS config's blocklist refuses, or when a file that override names holds none any more",
+  },
+  async run() {
+    const {cwd} = await atRoot()
+    await assertNoBlockedUnoClasses(cwd)
   },
 })
 
@@ -754,6 +767,7 @@ const main = defineCommand({
     'check-turbo-depends-on': checkTurboDependsOn,
     'check-dependency-loops': checkDependencyLoops,
     'check-plugin-ui-kit': checkPluginUiKit,
+    'check-uno-blocklist': checkUnoBlocklist,
     'check-public-types': checkPublicTypes,
     'check-node-floor': checkNodeFloorCommand,
     check,
