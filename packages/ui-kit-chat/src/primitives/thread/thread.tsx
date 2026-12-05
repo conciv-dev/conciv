@@ -42,8 +42,8 @@ import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8
-const SPACER = 'relative w-full flex-none [row-gap:inherit] h-[var(--chat-thread-total-size)]'
-const ROW = 'absolute top-0 start-0 w-full flex flex-col [row-gap:inherit]'
+const SPACER = 'relative w-full flex-none h-[var(--chat-thread-total-size)]'
+const ROW = 'absolute top-0 start-0 w-full flex flex-col'
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
 
@@ -147,7 +147,7 @@ function PlainMessages(props: {messages: MessagesProps}): JSX.Element {
   const thread = useThread()
   const total = () => thread.turns.length
   return (
-    <div data-thread-list class="contents">
+    <div data-thread-list class="flex flex-col">
       <For each={thread.turns}>{(item) => <TurnSlot item={item} total={total} messages={props.messages} />}</For>
     </div>
   )
@@ -172,7 +172,7 @@ function VirtualMessages(props: {
   )
   const estimator = useTurnEstimator()
   const [spacer, setSpacer] = createSignal<HTMLDivElement>()
-  const [metrics, setMetrics] = createStore({gap: 0, scrollMargin: 0})
+  const [metrics, setMetrics] = createStore({scrollMargin: 0})
   const settledEstimate = (index: number): TurnEstimate | undefined => {
     if (index === items().length - 1) return undefined
     const item = items()[index]
@@ -184,7 +184,6 @@ function VirtualMessages(props: {
     const node = spacer()
     if (!viewport || !node) return
     setMetrics({
-      gap: Number.parseFloat(getComputedStyle(node).rowGap) || 0,
       scrollMargin: node.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop,
     })
   }
@@ -194,7 +193,6 @@ function VirtualMessages(props: {
     keyAt: (index) => items()[index]?.key,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,
     exactAt: (index) => settledEstimate(index)?.exact === true,
-    gap: () => metrics.gap,
     scrollMargin: () => metrics.scrollMargin,
     overscan: () => (turnCount() < VIRTUALIZE_THRESHOLD ? turnCount() : EVICTING_OVERSCAN),
   })

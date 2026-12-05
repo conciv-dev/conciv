@@ -72,6 +72,7 @@ import {
   PROMPT_TEXT_CLASS,
   PROMPT_TIME_CLASS,
   TURN_FRAME_CLASS,
+  TURN_SPACED_FRAME_CLASS,
   USER_ROOT_CLASS,
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
@@ -214,8 +215,13 @@ function firstToolCall(parts: readonly ChatPart[]): ToolCallPart | undefined {
   return parts.find((part): part is ToolCallPart => part.type === 'tool-call')
 }
 
-function TurnFrame(props: ParentProps): JSX.Element {
-  return <div class={TURN_FRAME_CLASS}>{props.children}</div>
+function TurnFrame(props: ParentProps<{railContinues?: boolean}>): JSX.Element {
+  const message = useMessage()
+  return (
+    <div class={message.index() > 0 && !props.railContinues ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS}>
+      {props.children}
+    </div>
+  )
 }
 
 function AssistantTurn(props: {
@@ -260,6 +266,10 @@ function AssistantTurn(props: {
     node.type === 'part' ? partLive(node.index) : node.indices.some(partLive) || (runActive() && groupStillOpen(node))
   const joinsAbove = createMemo(() => outside() && outsideAt(-1))
   const joinsBelow = createMemo(() => outside() && outsideAt(1))
+  const railContinues = createMemo(() => {
+    const first = nodes()[0]
+    return joinsAbove() && first !== undefined && asGroupNode(first)?.key === CHAIN_GROUP_KEY
+  })
   const taggedCallId = createMemo(() => {
     const first = firstToolCall(parts())
     const tag = first && outsideTag(first)
@@ -457,11 +467,14 @@ function AssistantTurn(props: {
     </Key>
   )
   return (
-    <Show when={nodes().length > 0}>
-      <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
-        <NodeListView nodes={nodes()} />
-      </Message.Root>
-    </Show>
+    <TurnFrame railContinues={railContinues()}>
+      <TurnPrefix />
+      <Show when={nodes().length > 0}>
+        <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
+          <NodeListView nodes={nodes()} />
+        </Message.Root>
+      </Show>
+    </TurnFrame>
   )
 }
 
@@ -601,28 +614,34 @@ function PromptSuffix(): JSX.Element {
 function AssistantMessageView(): JSX.Element {
   const config = useContext(ThreadConfigContext)
   return (
-    <TurnFrame>
-      <TurnPrefix />
-      <Show
-        when={config.assistant()}
-        fallback={
-          <AssistantTurn
-            entries={config.entries()}
-            render={config.render()}
-            grouping={config.grouping()}
-            groupEntries={config.groupEntries()}
-          />
-        }
-      >
-        {(component) => <Dynamic component={component()} />}
-      </Show>
-    </TurnFrame>
+    <Show
+      when={config.assistant()}
+      fallback={
+        <AssistantTurn
+          entries={config.entries()}
+          render={config.render()}
+          grouping={config.grouping()}
+          groupEntries={config.groupEntries()}
+        />
+      }
+    >
+      {(component) => (
+        <TurnFrame>
+          <TurnPrefix />
+          <Dynamic component={component()} />
+        </TurnFrame>
+      )}
+    </Show>
   )
 }
 
 function SystemMessageView(): JSX.Element {
   const config = useContext(ThreadConfigContext)
-  return <Show when={config.system()}>{(component) => <Dynamic component={component()} />}</Show>
+  return (
+    <TurnFrame>
+      <Show when={config.system()}>{(component) => <Dynamic component={component()} />}</Show>
+    </TurnFrame>
+  )
 }
 
 const MESSAGES_COMPONENTS = {
@@ -675,7 +694,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="px-chat-inset pb-4 pt-3 flex flex-1 flex-col gap-[var(--chat-turn-gap)] min-h-0 relative overflow-y-auto"
+        class="px-chat-inset gap-chat-turn pb-4 pt-3 flex flex-1 flex-col min-h-0 relative overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
