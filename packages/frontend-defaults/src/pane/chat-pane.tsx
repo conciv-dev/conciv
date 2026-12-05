@@ -105,8 +105,8 @@ function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
   const arrivedFromConnect = useArrivedFromConnect()
   const ownComposer = useOwnComposer()
   return (
-    <div class="m-auto text-center">
-      <p class="text-[1.125rem] tracking-[-0.015em] font-semibold mb-3.5 anim-rise-d">
+    <div class="m-auto flex flex-col gap-3.5 text-center">
+      <p class="text-lg leading-inherit tracking-chat-tight font-semibold anim-rise-d">
         {arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}
       </p>
       <div class="flex flex-col gap-2" ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
@@ -144,7 +144,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const LIST = 'relative flex flex-col gap-1.5 min-w-0 p-0 m-0 list-none self-stretch'
+const LIST = 'relative flex flex-col gap-1.5 min-w-0 p-0 list-none self-stretch'
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
   const part: ToolCallPart = {
@@ -179,9 +179,9 @@ function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.E
   )
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 [background:var(--chat-bg)]'
-const DEFERRED = 'anim-msg animate-delay-[200ms] animate-fill-mode-backwards'
-const FAILED = 'flex items-center gap-2 text-chat-danger text-[0.75rem]'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-chat-bg'
+const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const FAILED = 'flex items-center gap-2 text-chat-danger text-chat-sm leading-inherit'
 
 function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Element {
   const viewport = useThreadViewport()
@@ -349,17 +349,16 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 [background:var(--chat-queue-bg)] [box-shadow:inset_0_1px_0_var(--chat-line-soft)] [color:var(--chat-text-3)] [font-family:var(--chat-mono)] text-chat-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden [&>*+*]:before:content-["·"] [&>*+*]:before:px-1 [&>*+*]:before:[color:var(--chat-separator)]'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:text-chat-separator'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
 const HEADER_SLOT =
   'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL =
-  'self-start ps-[var(--chat-trace-gutter)] text-chat-micro leading-loose [font-family:var(--chat-mono)] text-chat-faint'
+const HARNESS_LABEL = 'self-start ps-chat-gutter text-chat-micro leading-loose font-chat-mono text-chat-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 function resetSlideOnSelf(reset: () => void) {
