@@ -34,10 +34,10 @@ export type RichTextFieldHandle = {
 }
 
 const VIEWPORT = 'w-full overflow-y-auto scrollbar-hidden'
-const EDITABLE = 'font-chat leading-chat whitespace-pre-wrap break-words outline-none'
+const EDITABLE = 'text-cap-box font-chat leading-chat whitespace-pre-wrap break-words outline-none'
 const CHIP = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5 whitespace-nowrap'
 const PLACEHOLDER =
-  'font-chat pointer-events-none absolute top-0 inset-x-0 leading-chat text-chat-md text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
+  'text-cap-box font-chat pointer-events-none absolute top-0 inset-x-0 leading-chat text-chat-md text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
 
 function plainTextSlice(schema: Schema, text: string): Slice {
   return new Slice(paragraphFragment(schema, text), 1, 1)

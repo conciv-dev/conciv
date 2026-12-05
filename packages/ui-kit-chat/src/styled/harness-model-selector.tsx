@@ -80,7 +80,8 @@ const EFFORT_DEFAULT_NAME = 'Default'
 const PROMPT_FONT = 'font-chat-mono text-chat-md leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
 const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden -ms-1.5 px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-open:bg-chat-fill-strong ${PROMPT_FONT}`
-const PROMPT_MODEL = 'min-w-0 max-w-32ch truncate text-chat-text-3 anim-word-in tracking-tighter word-spacing-tight'
+const PROMPT_MODEL =
+  'text-cap-box min-w-0 max-w-32ch truncate text-chat-text-3 anim-word-in tracking-tighter word-spacing-tight'
 const PROMPT_GLYPH = 'text-chat-accent'
 const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
@@ -604,7 +605,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
         )}
       </Show>
       <Show when={!pill()}>
-        <span class={`shrink-0 ${PROMPT_FONT}`}>
+        <span class={`text-cap-box shrink-0 ${PROMPT_FONT}`}>
           <span class={PROMPT_GLYPH} aria-hidden="true">
             ❯
           </span>
