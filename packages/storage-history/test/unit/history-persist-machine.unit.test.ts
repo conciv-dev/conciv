@@ -1,0 +1,153 @@
+import {describe, expect, it} from 'vitest'
+import {persistenceErrors} from '@conciv/errors'
+import {
+  startHistoryPersist,
+  transitionHistoryPersist,
+  type HistoryPersistEffect,
+  type HistoryPersistEvent,
+  type HistoryPersistTransition,
+} from '../../src/history-persist-machine.js'
+import {emptyStack, step} from '../../src/stack.js'
+import {push} from '../utils/stack-events.js'
+
+describe('the widget history reaches the engine once it is trusted, one write at a time', () => {
+  const at = (href: string) => step(emptyStack(), push(href))
+  const row = at('/saved')
+  const first = at('/first')
+  const second = at('/second')
+  const third = at('/third')
+  const notRead = persistenceErrors.HISTORY_NOT_READ({widget: 'docs'})
+  const notStored = persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'})
+  const trusted: HistoryPersistEvent = {type: 'trusted'}
+  const untrusted: HistoryPersistEvent = {type: 'untrusted'}
+  const left: HistoryPersistEvent = {type: 'left'}
+  const read = (stack = row): HistoryPersistEvent => ({type: 'read-done', stack})
+  const user = (stack = first): HistoryPersistEvent => ({type: 'changed', stack, user: true})
+  const system = (stack = first): HistoryPersistEvent => ({type: 'changed', stack, user: false})
+  const done = (applied: boolean): HistoryPersistEvent => ({type: 'write-done', applied})
+  const writeFailed: HistoryPersistEvent = {type: 'write-failed', error: notStored}
+  const readFailed: HistoryPersistEvent = {type: 'read-failed', error: notRead}
+  const undecodable: HistoryPersistEvent = {type: 'read-done', stack: undefined}
+  const disposed: HistoryPersistEvent = {type: 'disposed'}
+  const run = (events: readonly HistoryPersistEvent[]) =>
+    events.reduce<{step: HistoryPersistTransition; effects: HistoryPersistEffect[]}>(
+      (walked, event) => {
+        const next = transitionHistoryPersist(walked.step.state, event)
+        return {step: next, effects: [...walked.effects, ...next.effects]}
+      },
+      {step: startHistoryPersist(), effects: []},
+    )
+
+  it.each([
+    {
+      name: 'the row is read on trust and restored when nothing moved, then each change is written',
+      events: [trusted, read(), system()],
+      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'write', stack: first}],
+      state: 'writing',
+    },
+    {
+      name: 'system moves before the read do not stop the restore',
+      events: [system(), trusted, read()],
+      effects: [{type: 'read'}, {type: 'restore', stack: row}],
+      state: 'idle',
+    },
+    {
+      name: 'a user move before the read keeps the user’s stack and writes it',
+      events: [user(), system(second), trusted, read()],
+      effects: [{type: 'read'}, {type: 'write', stack: second}],
+      state: 'writing',
+    },
+    {
+      name: 'a row that does not decode is replaced by the current stack',
+      events: [system(), trusted, undecodable],
+      effects: [{type: 'read'}, {type: 'write', stack: first}],
+      state: 'writing',
+    },
+    {
+      name: 'one write is in flight and the newest change replaces the pending one',
+      events: [trusted, read(), system(), system(second), system(third), done(true), done(true)],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'write', stack: first},
+        {type: 'write', stack: third},
+      ],
+      state: 'idle',
+    },
+    {
+      name: 'a write another mount superseded stops the writing',
+      events: [trusted, read(), system(), done(false), system(second), left],
+      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'write', stack: first}],
+      state: 'stale',
+    },
+    {
+      name: 'a failed write is logged and the latest stack is sent with the next change',
+      events: [trusted, read(), system(), writeFailed, system(second)],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'write', stack: first},
+        {type: 'log', error: notStored},
+        {type: 'write', stack: second},
+      ],
+      state: 'writing',
+    },
+    {
+      name: 'a failed write is sent again when the engine trusts the browser again',
+      events: [trusted, read(), system(), untrusted, writeFailed, system(second), trusted],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'write', stack: first},
+        {type: 'log', error: notStored},
+        {type: 'write', stack: second},
+      ],
+      state: 'writing',
+    },
+    {
+      name: 'a failed write is sent again when the page is left',
+      events: [trusted, read(), system(), writeFailed, left],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'write', stack: first},
+        {type: 'log', error: notStored},
+        {type: 'write', stack: first},
+      ],
+      state: 'writing',
+    },
+    {
+      name: 'a failed read is logged and read again on the next change',
+      events: [trusted, readFailed, system(), read()],
+      effects: [{type: 'read'}, {type: 'log', error: notRead}, {type: 'read'}, {type: 'restore', stack: row}],
+      state: 'idle',
+    },
+    {
+      name: 'nothing is read before the engine trusts the browser',
+      events: [user(), system(second), left],
+      effects: [],
+      state: 'waiting-trust',
+    },
+    {
+      name: 'changes while the engine does not trust the browser wait for its trust',
+      events: [trusted, read(), untrusted, system(), system(second), trusted],
+      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'write', stack: second}],
+      state: 'writing',
+    },
+    {
+      name: 'disposing sends the pending write without waiting and closes',
+      events: [trusted, read(), system(), system(second), disposed, done(true), system(third)],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'write', stack: first},
+        {type: 'write', stack: second},
+      ],
+      state: 'closed',
+    },
+  ])('$name', ({events, effects, state}) => {
+    const walked = run(events)
+    expect(walked.effects).toEqual(effects)
+    expect(walked.step.state.type).toBe(state)
+  })
+})

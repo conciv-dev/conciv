@@ -21,6 +21,16 @@ export const persistenceErrors = /* @__PURE__ */ defineErrorCatalog('persistence
       `${refused}: it does not read back what it writes at ${field}; a converting schema needs an encode`,
     fix: 'Pass an encode that turns the stored value back into what the schema reads.',
   },
+  HISTORY_NOT_READ: {
+    message: ({widget}: {widget: string}) => `the history of widget ${widget} could not be read from the engine`,
+    why: 'The engine did not answer the history read: it is unreachable or does not trust this browser.',
+    fix: 'Reconnect the widget to its engine; the history is read again once the engine trusts this browser.',
+  },
+  HISTORY_NOT_STORED: {
+    message: ({widget}: {widget: string}) => `the history of widget ${widget} could not be written to the engine`,
+    why: 'The engine did not answer the history write: it is unreachable or does not trust this browser.',
+    fix: 'Reconnect the widget to its engine; the latest history is written again on the next navigation.',
+  },
   HISTORY_RETENTION_INVALID: {
     message: ({reason}: {reason: string}) => `conciv: historyRetention: ${reason}`,
     fix: 'Set historyRetention to a duration such as 30d or 12h.',
