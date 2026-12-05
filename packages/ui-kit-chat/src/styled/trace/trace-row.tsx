@@ -30,7 +30,7 @@ const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2'
 const META = 'min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)]'
 export const BLOCK = `flex flex-col gap-1 min-w-0 py-1 ps-chat-trace-content ${TRACE_END} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
-export const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
+const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70 data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
 
 const RING =
@@ -135,7 +135,6 @@ export function TraceFoldableRow(props: {
           fallback={
             <div class={PLAIN_ROW} data-rail-line="">
               {local.line()}
-              <span aria-hidden="true" class={FOLD_SLOT} />
             </div>
           }
         >

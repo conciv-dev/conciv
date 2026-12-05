@@ -4,7 +4,6 @@ import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
   FOLD_ROW,
-  FOLD_SLOT,
   FoldIndicator,
   PLAIN_ROW,
   TRACE_HOVER_INDENT,
@@ -154,7 +153,6 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
         fallback={
           <div class={PLAIN_ROW} data-rail-line="">
             {line()}
-            <span aria-hidden="true" class={FOLD_SLOT} />
           </div>
         }
       >
