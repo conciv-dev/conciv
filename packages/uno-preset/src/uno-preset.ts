@@ -9,7 +9,6 @@ import {ease} from './easing.js'
 import {animation} from './animation.js'
 import {text} from './type-scale.js'
 import {duration} from './duration.js'
-import {spacing} from './spacing.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
@@ -17,6 +16,8 @@ import {shortcuts} from './shortcuts.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
+import {gutterRules} from './gutter.js'
+import {inThread} from './variants.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -39,10 +40,11 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix: 'unx-', dark: 'class'}),
       typography,
     ],
-    rules: [jsonTree, ...densityRules, ...insetRules, ...loaderRules],
+    rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...loaderRules],
+    variants: [inThread],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
-    theme: {colors, radius, font, ease, animation, text, duration, spacing},
+    theme: {colors, radius, font, ease, animation, text, duration},
     shortcuts: {...shortcuts, ...motion, ...effects, ...shadows, ...loaderShortcuts},
   }
 }

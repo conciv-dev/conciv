@@ -261,6 +261,9 @@ export function createSessionStore<T extends object>(input: {
       get location() {
         return current().location
       },
+      get run() {
+        return current().run
+      },
     }
 
     return createRoot(

@@ -108,7 +108,7 @@ export function toolFallbackHasEmbeddedBody(
   if (part.state === 'approval-requested' && part.approval !== undefined && ctx.respondApproval !== undefined) {
     return true
   }
-  return resultText(result).length > 0
+  return result?.outcome !== 'cancelled' && resultText(result).length > 0
 }
 
 function Args(): JSX.Element {

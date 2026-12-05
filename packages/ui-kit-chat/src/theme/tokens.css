@@ -20,6 +20,10 @@
   --chat-trace-gutter: 18px;
   --chat-mark: calc(var(--chat-trace-gutter) / 2);
   --chat-mark-dot: calc(var(--chat-mark) / 3);
+  --chat-trace-content: calc(var(--chat-trace-gutter) + var(--chat-mark) + var(--spacing) * 2);
+  --chat-trace-label: calc(5 * (1ch + 0.1em));
+  --chat-turn-gap: calc(var(--spacing) * 1.5);
+  --chat-card-head: calc(var(--spacing) * 9);
   --chat-trace-clamp: 13rem;
   --chat-trace-clamp-tall: 20rem;
 

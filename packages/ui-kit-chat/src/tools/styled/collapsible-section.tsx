@@ -7,7 +7,7 @@ const TRIGGER = `group w-full flex items-center gap-1.5 text-start text-[length:
 const CHEVRON =
   'shrink-0 text-chat-text-3 [transition:rotate_150ms_var(--chat-ease)] group-data-[state=closed]:-rotate-90 group-data-[state=open]:rotate-0'
 const HEADER_SLOT = 'flex flex-1 gap-1.5 min-w-0 items-center'
-const BODY = 'pl-4 pt-2 text-[length:var(--chat-text-sm)] text-chat-text-2'
+const BODY = 'pt-2 text-[length:var(--chat-text-sm)] text-chat-text-2'
 
 export function CollapsibleSection(props: {
   header: JSX.Element

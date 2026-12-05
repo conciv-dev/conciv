@@ -51,6 +51,7 @@ export type EngineCommands = {
   concivOutsideDescribe: (engineId: string, agent: OutsideAgent) => ReturnType<Outside['describe']>
   concivOutsideDiscover: (engineId: string, agent: OutsideAgent, toolNames: string[]) => Promise<OutsideReply>
   concivOutsideCall: (engineId: string, agent: OutsideAgent, name: string, input: unknown) => Promise<OutsideReply>
+  concivOutsideExecute: (engineId: string, agent: OutsideAgent, typescriptCode: string) => Promise<OutsideReply>
   concivReply: (engineId: string, replies: (Reply | 'hang')[]) => Promise<void>
   concivStale: (engineId: string, staleness: Parameters<Engine['stale']>[0]) => Promise<void>
   concivVersion: (engineId: string, version: string) => Promise<void>
@@ -177,6 +178,8 @@ export function engineCommands(
       concivOutsideDiscover: (_context, engineId, agent, toolNames) =>
         engine(engineId).outside(agent).discover(toolNames),
       concivOutsideCall: (_context, engineId, agent, name, input) => engine(engineId).outside(agent).call(name, input),
+      concivOutsideExecute: (_context, engineId, agent, typescriptCode) =>
+        engine(engineId).outside(agent).execute(typescriptCode),
       concivReply: (_context, engineId, replies) =>
         engine(engineId).reply(...replies.map((reply) => (reply === 'hang' ? hang() : reply))),
       concivStale: (_context, engineId, staleness) => engine(engineId).stale(staleness),

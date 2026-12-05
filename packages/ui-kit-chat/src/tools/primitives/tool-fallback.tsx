@@ -14,13 +14,13 @@ function argsText(part: ToolCallPart): string {
 }
 
 function resultText(result: ToolResultPart | undefined): string {
-  if (!result) return ''
+  if (!result || result.outcome === 'cancelled') return ''
   if (typeof result.content === 'string') return result.content
   return JSON.stringify(result.content, null, 2)
 }
 
 export function fallbackErrorText(result: ToolResultPart | undefined): string | undefined {
-  if (result?.state !== 'error') return undefined
+  if (result?.state !== 'error' || result.outcome === 'cancelled') return undefined
   if (result.error) return typeof result.error === 'string' ? result.error : JSON.stringify(result.error)
   return resultText(result) || undefined
 }

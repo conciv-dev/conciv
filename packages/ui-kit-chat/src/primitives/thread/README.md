@@ -11,7 +11,8 @@ Headless `Thread` compound: viewport with virtualized turns, messages, scroll-to
 ## Invariants
 
 - Below `VIRTUALIZE_THRESHOLD` turns the overscan equals the turn count, so nothing is evicted; above it overscan is `EVICTING_OVERSCAN` (8) with a `ROW_ESTIMATE_PX` (72) estimate (`thread.tsx`).
-- The virtualized turns sit in one `data-thread-list` element; the gap between turns is that element's `row-gap` (inherited from the viewport unless a styled layer overrides it), and `TurnEstimator.estimateTurn(turn, index)` gets the turn's index.
+- The plain list (no viewport) wraps its turns in a `flex flex-col` `data-thread-list` element (`PlainMessages`), so a class scoped to the chat's list (the `in-thread:` variant) applies there too, and its parent's gap is not added to the spacing the turns carry.
+- The virtualized turns sit in one `data-thread-list` element with no gap between them: a turn's spacing is part of its own box (the styled layer's top padding), so the virtualizer measures it with the turn, and `TurnEstimator.estimateTurn(turn)` includes it.
 - `useThreadViewport` throws `Thread.ScrollToBottom must be used within a Thread.Root`.
 
 ## Side Effects

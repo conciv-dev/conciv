@@ -10,6 +10,8 @@ import {
   readApprovalAsk,
   readApprovalSettled,
   type ApprovalAsk,
+  outsideCallEvent,
+  type OutsideCall,
 } from '@conciv/types/chat-event-types'
 import {CHAT_HISTORY_PAGE_SIZE} from '@conciv/types/chat-types'
 import type {RpcClientContext} from '../connection/engine-connection.js'
@@ -70,6 +72,7 @@ export type ChatConnectionOptions = {
   onRunError?: () => void
   onRunEnded?: (runId: string | undefined) => void
   onLiveAgain?: () => void
+  onOutsideCall?: (call: OutsideCall) => void
   joinsRun?: (runId: string) => Promise<boolean>
 }
 
@@ -313,6 +316,8 @@ async function* sessionEvents(
 function notice(chunk: ChatEvent, options: ChatConnectionOptions): void {
   const lifecycle = runLifecycleEvent.parse(chunk)
   if (lifecycle) options.onLifecycle?.(lifecycle)
+  const outside = outsideCallEvent.parse(chunk)
+  if (outside) options.onOutsideCall?.(outside)
   const ask = readApprovalAsk(chunk)
   if (ask) options.onApprovalAsk?.(ask)
   const settled = readApprovalSettled(chunk)

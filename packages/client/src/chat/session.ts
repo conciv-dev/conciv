@@ -9,6 +9,7 @@ import {
   type ApprovalAsk,
   type RunClockSource,
   type RunLifecycle,
+  type OutsideCall,
 } from '@conciv/types/chat-event-types'
 import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
 import {chatBusy} from '@conciv/types/chat-busy'
@@ -40,6 +41,7 @@ export type ChatSessionCallbacks = {
   onRunError: () => void
   onRunEnded: (runId: string | undefined) => void
   onLiveAgain: () => void
+  onOutsideCall: (call: OutsideCall) => void
   onApprovalAsk: (ask: ApprovalAsk) => void
   onApprovalSettled: (approvalId: string) => void
   joinsRun: (runId: string) => Promise<boolean>
@@ -66,6 +68,8 @@ export type ChatSession = Omit<Chat, 'stop' | 'error'> & {
   runInProgress: Accessor<boolean>
   loadFailed: Accessor<boolean>
   pendingApprovals: Accessor<ApprovalAsk[]>
+  outsideCalls: Accessor<readonly OutsideCall[]>
+  stopOutsideCall: (runId: string) => Promise<void>
   readHarness: (messageId: string) => string | undefined
   decide: (approvalId: string, reply: PermissionReply) => Promise<void>
 }
@@ -177,6 +181,12 @@ function cardStillRunning(messages: readonly ChatMessage[]): boolean {
   return parts.some((part) => part.type === 'tool-call' && !settledCall(part) && !answeredIds.has(part.id))
 }
 
+function keptOutsideCalls(calls: readonly OutsideCall[], call: OutsideCall): OutsideCall[] {
+  const others = calls.filter((kept) => kept.callId !== call.callId)
+  const running = others.filter((kept) => kept.phase === 'running')
+  return call.phase === 'running' ? [...others, call] : [...running, call]
+}
+
 function asError(value: unknown): Error {
   return value instanceof Error ? value : clientErrors.FAILED({message: String(value)})
 }
@@ -204,10 +214,12 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     pending: ApprovalAsk[]
     harnesses: Record<string, string>
     historyError: Error | undefined
+    outside: OutsideCall[]
   }>({
     pending: [],
     harnesses: {},
     historyError: undefined,
+    outside: [],
   })
   const hydrating: CardArrival[][] = []
   const arrive = (arrival: CardArrival): void => {
@@ -265,8 +277,10 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
       void refresh().catch((error: unknown) => options.onError?.(asError(error)))
     },
     onLiveAgain: () => {
+      setServed('outside', (calls) => calls.filter((call) => call.phase !== 'running'))
       void refresh().catch((error: unknown) => options.onError?.(asError(error)))
     },
+    onOutsideCall: (call) => setServed('outside', (calls) => keptOutsideCalls(calls, call)),
     onApprovalAsk: (ask) => arrive({kind: 'ask', ask}),
     onApprovalSettled: (approvalId) => arrive({kind: 'settle', approvalId}),
     joinsRun: (runId) =>
@@ -361,7 +375,12 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     const source = runSource()
     return source !== null && !isRunPhaseTerminal(source.lifecycle.phase)
   })
-  const runInProgress = createMemo(() => chatBusy(chat) || sessionRunning())
+  const onlyOutside = createMemo(
+    () => served.outside.some((call) => call.phase === 'running') && !chat.isLoading() && !sessionRunning(),
+  )
+  const status: Chat['status'] = () => (onlyOutside() ? 'ready' : chat.status())
+  const sessionGenerating: Chat['sessionGenerating'] = () => !onlyOutside() && chat.sessionGenerating()
+  const runInProgress = createMemo(() => !onlyOutside() && (chatBusy(chat) || sessionRunning()))
   const error = createMemo(() => {
     const current = run()
     const latest = chat.error()
@@ -445,6 +464,8 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   }, chat.messages())
   return {
     ...chat,
+    status,
+    sessionGenerating,
     messages,
     sendMessage,
     error,
@@ -459,6 +480,8 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     runInProgress,
     loadFailed,
     pendingApprovals: () => served.pending,
+    outsideCalls: () => served.outside,
+    stopOutsideCall: (runId) => options.stop([runId]).then(() => undefined),
     readHarness: (messageId) => served.harnesses[messageId],
     decide,
   }
