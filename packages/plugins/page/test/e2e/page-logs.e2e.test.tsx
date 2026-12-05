@@ -89,6 +89,7 @@ describe('the page plugin in the widget', () => {
         .toContainEqual(
           expect.objectContaining({
             kind: 'vital',
+            message: expect.stringMatching(/^(LCP|FCP) [\d,]+ ms$/),
             name: expect.stringMatching(/^(LCP|FCP)$/),
             value: expect.any(Number),
             rating: expect.stringMatching(/^(good|needs-improvement|poor)$/),

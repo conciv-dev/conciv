@@ -1049,11 +1049,17 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   capture.log[status !== undefined && status >= 400 ? 'warn' : 'info'](fields)
 }
 
+const vitalFormats = {
+  unitless: new Intl.NumberFormat('en', {maximumFractionDigits: 3}),
+  milliseconds: new Intl.NumberFormat('en', {style: 'unit', unit: 'millisecond', maximumFractionDigits: 0}),
+}
+
 function logVital(capture: Capture, metric: MetricType): void {
+  const format = metric.name === 'CLS' ? vitalFormats.unitless : vitalFormats.milliseconds
   const fields = tagged(capture, performance.now(), {
     action: 'page',
     kind: 'vital',
-    message: `${metric.name} ${metric.value}`,
+    message: `${metric.name} ${format.format(metric.value)}`,
     name: metric.name,
     value: metric.value,
     rating: metric.rating,
