@@ -109,7 +109,10 @@ An empty state is often preceded by a loading state, and a loader that appears f
   - Past 300ms it shows the fallback.
   - Once the fallback is shown, it stays at least 500ms, even if loading ends sooner. Then the children show.
   - `pendingMs` and `pendingMinMs` override the 300 and 500.
-- **The timing is a zag machine:** `packages/ui-kit-system/src/machines/pending/`, laid out like the kit's `button` machine. Its states are idle, waiting, showing and settled. The 300ms and 500ms are zag `after` transitions, not timers in components. `Pending` runs it through the kit's `useMachine`.
+- **The timing is TanStack Pacer**, which we already ship (`@tanstack/pacer`, `@tanstack/solid-pacer`), not a new machine.
+  - The 300ms delay is a Pacer debouncer on `pending`.
+  - The 500ms minimum is a Pacer debouncer with a dynamic `wait`, the time left of 500ms since the fallback appeared.
+  - Components hold no timers and no `createSignal`.
 - **The kit `Loader` gets the delay on its own:** a `pendingMs` prop, default 300. A Loader used as a Suspense fallback (`PluginLoader`) shows nothing for the first 300ms. A Suspense fallback cannot hold resolved content, so the 500ms minimum applies only where `Pending` gates the branch.
 - **Loading states use the same centred spot as the empty state:** `Empty` with the kit `Loader` in its media and the loading words as the title. Loading, empty and error then occupy one place and only the content changes.
 - **Used by:** the recorder panel's and card's loading states (through `Pending`), `PluginLoader` (through the Loader's delay), and Insights' `Loaded` when Insights moves onto it.
