@@ -2,6 +2,7 @@ import {Clock, Effect} from 'effect'
 import {groupBy, mapValues, sumBy, uniq} from 'es-toolkit'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {LogGroup, LogsQueryOutput} from '@conciv/protocol'
+import {isSessionId} from '@conciv/types/chat-types'
 import {
   hasActivity,
   type Chart,
@@ -242,17 +243,26 @@ export function readSessionRow(ctx: Context, session: SessionInfo): Effect.Effec
   )
 }
 
-export function readSessions(
-  ctx: Context,
-  input: {readonly limit: number; readonly cursor?: string; readonly current?: string},
-) {
+type SessionsInput = {readonly limit: number; readonly cursor?: string; readonly current?: string}
+
+function readCurrentSession(ctx: Context, input: SessionsInput): Effect.Effect<SessionRow[]> {
+  if (input.cursor !== undefined || input.current === undefined || !isSessionId(input.current)) {
+    return Effect.succeed([])
+  }
+  return Effect.map(readSession(ctx, input.current), (row) => (row === null ? [] : [row]))
+}
+
+export function readSessions(ctx: Context, input: SessionsInput) {
   return ctx.session.list({limit: input.limit, cursor: input.cursor}).pipe(
     Effect.orDie,
     Effect.flatMap((page) =>
       Effect.map(
-        Effect.forEach(page.data, (session) => readSessionRow(ctx, session), {concurrency: 4}),
-        (sessions) => ({
-          sessions: sessions.filter((row) => hasActivity(row, input.current)),
+        Effect.all([
+          readCurrentSession(ctx, input),
+          Effect.forEach(page.data, (session) => readSessionRow(ctx, session), {concurrency: 4}),
+        ]),
+        ([current, listed]) => ({
+          sessions: [...current, ...listed.filter((row) => row.id !== input.current && hasActivity(row, undefined))],
           next: page.cursor.next ?? null,
         }),
       ),

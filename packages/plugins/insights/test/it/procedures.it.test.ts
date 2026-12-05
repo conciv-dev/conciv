@@ -7,7 +7,7 @@ import {z} from 'zod'
 import {logsWhere} from '../../src/logs-where.js'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
-  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where', async ({
+  test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, the session the user is in stays listed after its terminal opens though the engine list leaves it out, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where', async ({
     createEngine,
     expect,
   }) => {
@@ -201,7 +201,17 @@ describe('the insights engine part answers from the store and keeps watched view
       upsert: {id: engine.session.id, title: 'Checkout errors'},
     })
 
-    const held = await createEngine({logLevel: 'info'}, {plugins, clock: 'test'})
+    const held = await createEngine(
+      {logLevel: 'info'},
+      {plugins, clock: 'test', harnesses: [{id: 'claude', sessions: [], terminal: true}]},
+    )
+    const heldClient = makeRpcClient(held.address.apiBase, {token: held.address.token})
+    await heldClient.experimental.persistentPty.create({sessionId: held.session.id})
+    expect((await heldClient.sessions.list({limit: 10})).sessions).toEqual([])
+    const inSession = SessionsPage.parse(
+      await held.rpc.call('insights', 'sessions', {limit: 10, current: held.session.id}),
+    )
+    expect(inSession.sessions.map((session) => session.id)).toEqual([held.session.id])
     const Unwatched = z.object({watched: z.boolean()})
     const advanceSeconds = (seconds: number) =>
       Array.from({length: seconds / 2}).reduce<Promise<void>>(
