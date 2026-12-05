@@ -21,12 +21,10 @@ const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const ARM =
   'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph'
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const SUMMARY =
-  'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
-const COMPACT_LINE =
-  'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
+const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
+const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
 const ROOT = 'min-w-0 w-full relative'
-const ROWS = `relative flex flex-col min-w-0 p-0 m-0 list-none ${RAIL_ROWS}`
+const ROWS = `relative flex flex-col min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
   summary: string

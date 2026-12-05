@@ -71,6 +71,7 @@ export const dataStates = {
   'overflow-y': 'overflow-y',
   'code-header': 'code-header',
   'code-corner': 'code-corner',
+  'code-surface': 'code-surface',
 }
 
 export const ariaStates = {

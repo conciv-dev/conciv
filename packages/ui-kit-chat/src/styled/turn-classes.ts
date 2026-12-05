@@ -12,19 +12,17 @@ export const PROMPT_ROOT_CLASS = 'relative flex items-start gap-2.5 min-w-0 self
 
 export const PROMPT_NOTES_ROW_CLASS = `${PROMPT_ROOT_CLASS} ${TURN_INDENT_CLASS}`
 
-export const PROMPT_GUTTER_CLASS =
-  'flex-none select-none text-chat-md leading-normal [font-family:var(--chat-mono)] text-chat-accent'
+export const PROMPT_GUTTER_CLASS = 'flex-none select-none text-chat-md leading-normal font-chat-mono text-chat-accent'
 
 export const PROMPT_BODY_CLASS = 'flex flex-1 flex-col gap-2 min-w-0'
 
 export const PROMPT_TEXT_CLASS =
-  'min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] text-chat-md leading-normal [font-family:var(--chat-mono)] text-chat-prompt'
+  'min-w-0 whitespace-pre-wrap wrap-anywhere text-chat-md leading-normal font-chat-mono text-chat-prompt'
 
 export const PROMPT_TIME_CLASS =
-  'flex-none self-start text-end tabular-nums text-chat-micro leading-loose [font-family:var(--chat-mono)] text-chat-faint'
+  'flex-none self-start text-end tabular-nums text-chat-micro leading-loose font-chat-mono text-chat-faint'
 
-export const ASSISTANT_ROOT_CLASS =
-  'flex flex-col gap-1.5 min-w-0 [color:var(--chat-text)] self-stretch relative anim-msg'
+export const ASSISTANT_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 text-chat-text self-stretch relative anim-msg'
 
 export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 
@@ -37,4 +35,4 @@ export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDE
 export const ANSWER_CONTENT_CLASS = 'flex-1 min-w-0 text-chat-body leading-relaxed text-chat-text'
 
 export const ANSWER_CONTENT_SETTLED_CLASS =
-  'flex-1 min-w-0 text-chat-body leading-relaxed [text-wrap:pretty] text-chat-body-settled'
+  'flex-1 min-w-0 text-chat-body leading-relaxed text-pretty text-chat-body-settled'
