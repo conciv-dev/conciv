@@ -1,14 +1,11 @@
 import {log} from 'evlog'
-import {createFileRoute, redirect} from '@tanstack/solid-router'
-import {z} from 'zod'
+import {createFileRoute, redirect, retainSearchParams} from '@tanstack/solid-router'
 import {ORPCError} from '@orpc/client'
-
-const panelSessionSearchSchema = z.object({
-  popOut: z.literal('lost').optional().catch(undefined),
-})
+import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
+  search: {middlewares: [retainSearchParams(['settingsAt'])]},
   beforeLoad: async ({context, params, preload}) => {
     if (preload) return
     const resolved = await context.queryClient
