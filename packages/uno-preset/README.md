@@ -6,12 +6,11 @@ Private shared UnoCSS preset reused by other packages' `uno.config.ts` files, bu
 
 ## Invariants
 
-- `exports['.']` (`package.json`): `types` from `./src/uno-preset.ts`, `import` from `./dist/uno-preset.js`; private; peer `unocss`.
-- The `package.json` description still says presetMini; the code uses presetWind4 (`src/uno-preset.ts`).
+- `exports` (`package.json`): `.` and `./build-shadow-css`, each `types` from `./src/<name>.ts`, `import` from `./dist/<name>.js`; private; peer `unocss`.
 
 ## Side Effects
 
-- `build` script (`tsdown`, `tsdown.config.ts`): writes `dist/uno-preset.js`, which plain `node` scripts and tsdown configs import (the
+- `build` script (`tsdown`, `tsdown.config.ts`): writes `dist/uno-preset.js` and `dist/build-shadow-css.js`, which plain `node` scripts and tsdown configs import (the
   source's `./x.js` specifiers do not resolve to `.ts` without a bundler)
 
 ## Verification
