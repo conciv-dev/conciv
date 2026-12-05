@@ -14,7 +14,7 @@ export function InsightsPanel(props: DetailsDeps): JSX.Element {
     untrack(() => props.utils()),
   )
   return (
-    <div class="px-3 pb-3 flex flex-1 flex-col min-h-0">
+    <div class="pb-3 flex flex-1 flex-col min-h-0">
       <props.ui.Tabs
         label="Insights sections"
         value={props.view.state.section}

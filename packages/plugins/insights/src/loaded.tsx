@@ -97,5 +97,5 @@ export function Parts(props: {values: readonly string[]}): JSX.Element {
   )
 }
 
-export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0'
+export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0 px-3'
 export const FILTERS = 'flex flex-wrap gap-2 items-center shrink-0'
