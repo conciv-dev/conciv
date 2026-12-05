@@ -248,10 +248,7 @@
         "packages/ui-kit-chat/src/styled/activity.tsx",
         "packages/ui-kit-chat/src/styled/composer.tsx",
         "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
-        "packages/ui-kit-chat/src/styled/thread.tsx",
-        "packages/ui-kit-chat/src/tools/styled/chip.tsx",
-        "packages/ui-kit-chat/src/tools/styled/collapsible-card.tsx",
-        "packages/ui-kit-chat/src/tools/styled/tool-fallback.tsx"
+        "packages/ui-kit-chat/src/styled/thread.tsx"
       ],
       "rules": {
         "conciv/optical-text-box": "off"

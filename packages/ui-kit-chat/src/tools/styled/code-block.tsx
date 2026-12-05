@@ -61,13 +61,14 @@ const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS}`
 const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem]`
 const CORNER_ACTIONS = 'absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
-const ACTION_BUTTON = 'size-6 shrink-0'
-const EXPAND_BUTTON = 'h-6 [font-family:var(--chat-mono)] tabular-nums'
+const ACTION_BUTTON = 'shrink-0'
+const EXPAND_BUTTON = '[font-family:var(--chat-mono)] tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW = 'box-border flex items-center gap-2 min-w-0 h-8 ps-3 pe-1 bg-chat-fill border-b border-chat-line'
+const HEADER_ROW =
+  'box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4 bg-chat-fill border-b border-chat-line'
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-text-2',
-  error: 'flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-danger',
+  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-text-2',
+  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-danger',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 text-chat-text-3'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
@@ -151,6 +152,7 @@ function CornerExpand(props: {clamp: Clamp}): JSX.Element {
   return (
     <TooltipIconButton
       tooltip={expandLabel(props.clamp, undefined)}
+      size="icon-xs"
       class={ACTION_BUTTON}
       aria-expanded={props.clamp.expanded()}
       onClick={() => props.clamp.toggle()}
@@ -288,6 +290,7 @@ export function CodeBlockCopyButton(props: {
   return (
     <ClipboardCopyButton
       text={block.text()}
+      size="icon-xs"
       class={ACTION_BUTTON}
       labels={props.labels}
       resetMs={props.resetMs}

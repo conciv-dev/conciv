@@ -32,9 +32,9 @@ function FallbackRoot(props: {children: JSX.Element}): JSX.Element {
 }
 
 const TOOL_NAME = '[color:var(--chat-text)] [font-family:var(--chat-mono)]'
-const TRIGGER_SUBTITLE = 'text-chat-text-3 min-w-0 truncate leading-none'
+const TRIGGER_SUBTITLE = 'text-cap-box text-chat-text-3 min-w-0 truncate leading-none'
 const TRIGGER_ARGS =
-  'text-chat-text-3 text-[length:var(--chat-text-xs)] min-w-0 truncate leading-none [font-family:var(--chat-mono)]'
+  'text-cap-box text-chat-text-3 text-[length:var(--chat-text-xs)] min-w-0 truncate leading-none [font-family:var(--chat-mono)]'
 
 function Trigger(): JSX.Element {
   const tool = useToolFallback()
@@ -47,12 +47,12 @@ function Trigger(): JSX.Element {
         class={`group text-[length:var(--chat-text-md)] text-chat-text-2 py-1.5 flex gap-2 max-w-full min-w-0 w-fit cursor-pointer [transition:color_120ms_var(--chat-ease)] items-center hover:text-chat-text ${FOCUS}`}
       >
         <StatusVisual status={tool.status()} form="icon" />
-        <span class="leading-none text-start shrink-0 inline-block relative">
+        <span class="text-cap-box leading-none text-start shrink-0 relative">
           <span>
             Called <b class={TOOL_NAME}>{tool.name()}</b>
           </span>
           <Show when={running()}>
-            <span aria-hidden="true" class={`pointer-events-none inset-0 absolute ${SHIMMER}`}>
+            <span aria-hidden="true" class={`text-cap-box pointer-events-none inset-0 absolute ${SHIMMER}`}>
               Called <b class={TOOL_NAME}>{tool.name()}</b>
             </span>
           </Show>
@@ -63,7 +63,9 @@ function Trigger(): JSX.Element {
         <Show when={headline().args.join(' ')}>{(args) => <TruncatedText class={TRIGGER_ARGS} text={args()} />}</Show>
         <Show when={tool.durationMs()}>
           {(ms) => (
-            <span class="text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums">{formatDuration(ms())}</span>
+            <span class="text-cap-box text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums">
+              {formatDuration(ms())}
+            </span>
           )}
         </Show>
         <ChevronDown
@@ -87,7 +89,7 @@ function Content(props: {children: JSX.Element}): JSX.Element {
   return (
     <Show when={!embedded()} fallback={<div class={FALLBACK_BODY}>{props.children}</div>}>
       <Collapsible.Content>
-        <div class={`${FALLBACK_BODY} pb-2 pl-6 pt-1`}>{props.children}</div>
+        <div class={`${FALLBACK_BODY} py-1.5 pl-6`}>{props.children}</div>
       </Collapsible.Content>
     </Show>
   )

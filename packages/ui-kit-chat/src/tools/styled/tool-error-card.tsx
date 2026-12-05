@@ -18,10 +18,11 @@ export interface ToolErrorCardProps {
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const ICON = `flex-none inline-flex w-chat-mark justify-center ${OUTCOME_TONE.error.text}`
-const TITLE = 'flex-none min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
+const TITLE =
+  'text-cap-box flex-none min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
 const SUBTITLE =
-  'flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-text-2'
-const SUMMARY = `flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] ${OUTCOME_TONE.error.text}`
+  'text-cap-box flex-initial min-w-0 max-w-1/2 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-text-2'
+const SUMMARY = `text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] ${OUTCOME_TONE.error.text}`
 const CONTENT = 'relative pe-8'
 const COPY =
   'absolute top-0 end-0 [transition:opacity_150ms_var(--chat-ease)] motion-reduce:[transition:none] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:group-hover/error:opacity-100 [@media(hover:hover)]:group-hover/error:pointer-events-auto [@media(hover:hover)]:group-focus-within/error:opacity-100 [@media(hover:hover)]:group-focus-within/error:pointer-events-auto'
@@ -76,7 +77,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
                         resetMs={COPY_RESET_MS}
                         labels={COPY_LABELS}
                         tooltips={COPY_TOOLTIPS}
-                        class="shrink-0 size-6"
+                        size="icon-xs"
                       />
                     </div>
                   </Show>
