@@ -31,14 +31,14 @@ A story (`empty.stories.tsx`) shows the icon tile with a title, description and 
 
 ## Agent coverage (every new kit part)
 
-Every component added to the kit is covered by the agent layer (`useMachine` from `@conciv/ui-kit-system/agent`), as the existing ones are. That holds for `Empty` here and for `DataList` and `Stat` (`insights-details.md`).
+Every component added to the kit is covered by the agent layer (`useMachine` from `@conciv/ui-kit-system/agent`), as the existing ones are. That holds for `Empty` here.
 
 - **Every part a person can act on is a machine-backed kit part that registers itself:**
-  - `Button` or `Anchor` for Empty's actions, a Stat that drills down, and a DataList value that links to another row;
+  - `Button` or `Anchor` for Empty's actions;
   - `CopyButton` for an id;
   - `Collapsible` for a long value.
 - No new kit part renders a raw `<button>`, `<a href>` or `onClick` element, so nothing on screen is something a person can press and the agent cannot.
-- **The agent reaches every action.** Empty, DataList and Stat are static content the agent reads as text, like a Callout. Their actions, links and copy buttons are the registered parts above, so an agent finds "Clear filters" by its name and presses it.
+- **The agent reaches every action.** Empty is static content the agent reads as text, like a Callout. Their actions, links and copy buttons are the registered parts above, so an agent finds "Clear filters" by its name and presses it.
 - **Proof:** the kit's agent journey (`packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`) gains the steps where an agent finds an empty state's action by its name and presses it. The app hears the press once, as from a person, with the agent as the source. These steps fold into an existing describe if one fits; otherwise the PR accounts for the new case under the test budget rules.
 
 ## The plugin API: `ctx.ui.Empty`

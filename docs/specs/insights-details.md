@@ -120,18 +120,17 @@ From the kit and `ctx.ui`, as they are:
 - `Code` (stack and URL), `Json` (data), `CopyButton` (ids), `Progress` (context used)
 - `Loader`, `ScrollArea` (the body under the pinned header)
 
-New, and why. Checked against Ark UI's own list (its MCP, 64 Solid components): Ark has no empty state, label/value list or stat, so these are kit parts styled on our tokens, as Chakra builds its DataList and Stat on top of Ark. The Ark parts the kit does not wrap yet (Accordion, Toggle Group, Pagination, Steps, Tree View, Format) are not needed here: Load more covers paging and `Intl` formats the numbers.
+New:
 
-| Part       | Where                                   | Why                                                                                                                                                                                                                                              |
-| ---------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Empty`    | kit + `ctx.ui.Empty` (`empty-state.md`) | requested; every empty place                                                                                                                                                                                                                     |
-| `DataList` | kit, and the internal `ui` for Insights | the label/value facts. Today it is `Fields` in the plugin, the mono dump in the screenshot. Compound: `Root` (orientation horizontal or vertical), `Item`, `Label`, `Value`. Used here, and by every settings or details panel that lists facts. |
-| `Stat`     | kit, and the internal `ui` for Insights | a number with its label and an optional trend. The Overview tiles, a session's totals and a run's usage are the same thing drawn three ways today. Compound: `Root`, `Label`, `Value`, `Help`, optional trend slot.                              |
-
-`DataList` and `Stat` follow Chakra's anatomy, which is built on Ark (shadcn has neither), in Solid, on Ark's `ark` factory with `asChild`:
-
-- `DataList.Root` is a `<dl>`, with `orientation` set to `horizontal` (label beside value, the default) or `vertical`. `DataList.Item` is a `<div>` holding `DataList.ItemLabel` (`<dt>`) and `DataList.ItemValue` (`<dd>`).
-- `Stat.Root` is a `<dl>`. `Stat.Label` is a `<dt>`, and `Stat.ValueText` is a `<dd>` with tabular numbers. `Stat.ValueUnit` is a `<span>` inside the value, `Stat.HelpText` a `<span>`, and `Stat.UpIndicator`/`Stat.DownIndicator` are trend marks with their own text for screen readers. `Stat.Group` lays several out in a row.
+- **`Empty`**, in the kit and as `ctx.ui.Empty` (`empty-state.md`): every empty place.
+- **`DataList` and `Stat`, in the Insights plugin** (`src/data-list.tsx`, `src/stat.tsx`), not the kit. Ark has no label/value list or stat to build them on, and Insights is their only user. They move to the kit when a second plugin needs them. Both follow Chakra's anatomy in Solid:
+  - `DataList.Root` is a `<dl>`, `Item` holds `ItemLabel` (`<dt>`) and `ItemValue` (`<dd>`).
+  - `Stat.Root` is a `<dl>`, `Label` a `<dt>`, `ValueText` a `<dd>` with tabular numbers, plus `ValueUnit`, `HelpText`, and a trend mark with its own screen-reader text.
+- **Every row of a DataList is the same height, whatever it holds.** A row with a copy button or a link is no taller than a row of plain text, so the space between rows is identical down the list.
+  - The kit version failed this: with rows stacked in a flex column, the row with a copy button was 24px tall against 18px for text rows. The pitch between rows was then 32px, then 26px.
+  - The fix is a grid: `Root` is `grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2`, each `Item` spans both columns as a subgrid with `items-center` and a minimum height equal to an inline control (`min-h-7`), and the label column sizes to the widest label.
+  - It is proven by measurement before the PR: every row top and height in a list that mixes text, a link and a copy button, with one pitch for all rows.
+- **The same rule holds for Stat:** stats in a row share one top, and a stat with help text does not push its value off the others' line.
 
 The details view itself (header, status line, title, sections) stays in the Insights plugin: one component, `Details`, used by all three kinds. If a second plugin needs the same view, it moves to the kit then, not before.
 
