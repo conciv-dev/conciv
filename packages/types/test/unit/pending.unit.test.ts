@@ -1,5 +1,5 @@
 import {describe, expect, test, vi} from 'vitest'
-import {pending} from '../../src/pending.js'
+import {PENDING, pending, type PendingTiming} from '../../src/pending.js'
 
 describe('pending timing', () => {
   const it = test.extend<{clock: typeof vi}>({
@@ -9,21 +9,23 @@ describe('pending timing', () => {
     },
   })
 
-  const cases: {takes: number; outcome: 'resolves' | 'rejects'; at: number; value: string}[] = [
-    {takes: 100, outcome: 'resolves', at: 100, value: 'done'},
-    {takes: 350, outcome: 'resolves', at: 800, value: 'done'},
-    {takes: 2000, outcome: 'resolves', at: 2000, value: 'done'},
-    {takes: 100, outcome: 'rejects', at: 100, value: 'failed'},
-    {takes: 350, outcome: 'rejects', at: 800, value: 'failed'},
+  const timed = {ms: 300, minMs: 500}
+  const cases: {timing: PendingTiming; takes: number; outcome: 'resolves' | 'rejects'; at: number; value: string}[] = [
+    {timing: timed, takes: 100, outcome: 'resolves', at: 100, value: 'done'},
+    {timing: timed, takes: 350, outcome: 'resolves', at: 800, value: 'done'},
+    {timing: timed, takes: 2000, outcome: 'resolves', at: 2000, value: 'done'},
+    {timing: timed, takes: 100, outcome: 'rejects', at: 100, value: 'failed'},
+    {timing: timed, takes: 350, outcome: 'rejects', at: 800, value: 'failed'},
+    {timing: PENDING, takes: 350, outcome: 'resolves', at: 350, value: 'done'},
   ]
 
   it.for(cases)(
-    'work that $outcome after $takes ms settles at $at ms',
-    async ({takes, outcome, at, value}, {clock}) => {
+    'work that $outcome after $takes ms with timing $timing settles at $at ms',
+    async ({timing, takes, outcome, at, value}, {clock}) => {
       const work = Promise.withResolvers<string>()
       const finish = {resolves: () => work.resolve('done'), rejects: () => work.reject(new Error('failed'))}
       const started = Date.now()
-      const settled = pending(work.promise).then(
+      const settled = pending(work.promise, timing).then(
         (result) => ({at: Date.now() - started, value: result}),
         (error: unknown) => ({at: Date.now() - started, value: error instanceof Error ? error.message : 'unknown'}),
       )
