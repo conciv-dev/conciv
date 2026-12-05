@@ -33,11 +33,11 @@ export type RichTextFieldHandle = {
   select: (selection: RichTextFieldSelection) => void
 }
 
-const VIEWPORT = 'w-full overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
-const EDITABLE =
-  '[font-family:var(--chat-font)] leading-[1.45] whitespace-pre-wrap break-words [outline:none] [&_[data-chip]]:text-chat-accent-hi [&_[data-chip]]:bg-chat-accent-08 [&_[data-chip]]:rounded-chat-surface-sm [&_[data-chip]]:px-0.5 [&_[data-chip]]:!whitespace-nowrap'
+const VIEWPORT = 'w-full overflow-y-auto scrollbar-hidden'
+const EDITABLE = 'font-chat leading-chat whitespace-pre-wrap break-words outline-none'
+const CHIP = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5 whitespace-nowrap'
 const PLACEHOLDER =
-  '[font-family:var(--chat-font)] pointer-events-none absolute top-0 [inset-inline:0] leading-[1.45] text-[0.8125rem] text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
+  'font-chat pointer-events-none absolute top-0 inset-x-0 leading-chat text-chat-md text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
 
 function plainTextSlice(schema: Schema, text: string): Slice {
   return new Slice(paragraphFragment(schema, text), 1, 1)
@@ -277,7 +277,7 @@ export function RichTextField(props: {
         UndoRedo,
         ChipForwardDelete,
         chipExtension.configure({
-          HTMLAttributes: {'data-chip': ''},
+          HTMLAttributes: {'data-chip': '', class: CHIP},
           deleteTriggerWithBackspace: true,
           renderHTML: ({options, node}) => ['span', options.HTMLAttributes, String(node.attrs.label ?? node.attrs.id)],
           suggestions,
