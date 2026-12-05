@@ -2,7 +2,8 @@ import {createLazyFileRoute} from '@tanstack/solid-router'
 import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
-import {Button, EnvironmentProvider} from '@conciv/ui-kit-system'
+import {Icon} from '@conciv/ui-kit-chat'
+import {Button, Empty, EnvironmentProvider} from '@conciv/ui-kit-system'
 import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
@@ -14,8 +15,7 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 
 const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text hover:bg-chat-fill-strong'
-const POPPED_OUT =
-  'fixed inset-0 pointer-events-auto flex flex-col items-center justify-center gap-3 p-6 text-center [background:var(--chat-bg)] text-chat-text font-chat text-[0.875rem] leading-[1.45]'
+const POPPED_OUT = 'fixed inset-0 pointer-events-auto [background:var(--chat-bg)] text-chat-text'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
 
@@ -55,12 +55,23 @@ function PipSession(): JSX.Element {
   return (
     <>
       <Show when={settings.surface === 'dock' && pip()}>
-        <section class={POPPED_OUT} aria-label="conciv chat agent">
-          <p class="font-semibold">Chat is popped out</p>
-          <Button variant="outline" class="min-h-11" onClick={() => returnInline({})}>
-            Bring it back
-          </Button>
-        </section>
+        <Empty.Root
+          class={POPPED_OUT}
+          asChild={(rootProps) => <section {...rootProps({'aria-label': 'conciv chat agent'})} />}
+        >
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <Icon name="picture-in-picture-2" />
+            </Empty.Media>
+            <Empty.Title>Chat is popped out</Empty.Title>
+            <Empty.Description>Keep chatting in the popped-out window, or bring it back here.</Empty.Description>
+          </Empty.Header>
+          <Empty.Content>
+            <Button variant="outline" class="min-h-11" onClick={() => returnInline({})}>
+              Bring it back
+            </Button>
+          </Empty.Content>
+        </Empty.Root>
       </Show>
       <Show when={pip()} keyed>
         {(target) => (
