@@ -48,7 +48,7 @@ export function ToolErrorCard(props: ToolErrorCardProps): JSX.Element {
       onOpenChange={(details) => props.onOpenChange?.(details.open)}
       class="group/error min-w-0 w-full"
     >
-      <Collapsible.Trigger class={ROW}>
+      <Collapsible.Trigger class={ROW} data-rail-line="">
         <span class={ICON} role="img" aria-label="error">
           <OctagonAlert class="size-3" aria-hidden="true" />
         </span>

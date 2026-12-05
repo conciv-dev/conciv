@@ -18,6 +18,16 @@ function loadRenderer() {
 
 const MarkdownRenderer = lazy(() => loadRenderer().then((renderer) => ({default: renderer.MarkdownRenderer})))
 
+const FenceCard = lazy(() => loadRenderer().then((renderer) => ({default: renderer.FenceCard})))
+
+export function CodeFence(props: {language: string; code: string; title?: string; collapsed?: boolean}): JSX.Element {
+  return (
+    <Suspense>
+      <FenceCard {...props} />
+    </Suspense>
+  )
+}
+
 export function preloadMarkdownRenderer(): void {
   void MarkdownRenderer.preload()
 }

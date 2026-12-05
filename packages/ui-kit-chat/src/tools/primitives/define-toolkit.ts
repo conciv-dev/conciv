@@ -4,7 +4,13 @@ import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
 
 export type ToolUIComponent = Component<ToolCardProps>
 
-export type ToolBodyPredicate = (part: ToolCallPart, result: ToolResultPart | undefined, ctx: ToolViewCtx) => boolean
+export type EmbeddedBody = boolean | 'folded'
+
+export type ToolBodyPredicate = (
+  part: ToolCallPart,
+  result: ToolResultPart | undefined,
+  ctx: ToolViewCtx,
+) => EmbeddedBody
 
 export type ToolCardView = {
   render: ToolUIComponent
@@ -14,6 +20,8 @@ export type ToolCardView = {
 export type ToolCardEntry = ToolCardView & {
   names: string[]
   display?: 'standalone'
+  bareBody?: boolean
+  icon?: string
 }
 
 type ToolkitEntry = ToolCardView & {display?: 'standalone'}

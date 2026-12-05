@@ -393,12 +393,12 @@ function languageName(language: string): string {
   return known?.name ?? language
 }
 
-function FenceCard(props: {language: string; code: string}): JSX.Element {
+export function FenceCard(props: {language: string; code: string; title?: string; collapsed?: boolean}): JSX.Element {
   const streaming = useContext(MarkdownStreamingContext)
-  const title = () => languageName(props.language)
+  const title = () => props.title ?? languageName(props.language)
   const code = () => fenceCode(props.code)
   return (
-    <CodeBlock label={title()} text={code()} maxHeight="log">
+    <CodeBlock label={title()} text={code()} maxHeight="log" collapsed={props.collapsed}>
       <CodeBlockHeader>
         <CodeBlockTitle icon={<CodeXml class="shrink-0 size-3.5" aria-hidden="true" />}>{title()}</CodeBlockTitle>
         <CodeBlockActions>

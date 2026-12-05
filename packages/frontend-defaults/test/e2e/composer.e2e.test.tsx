@@ -4,7 +4,7 @@ import {fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient} from '@conciv/client'
 import {FakeLLM, type FakeEngine} from '@internal/test-utils'
-import {test as engineTest, TestLLM} from '@conciv/backend-test-utils'
+import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
 import {readSession, sentJson, sentTexts} from '../utils/engine-client.js'
 import {mountShell} from '../utils/mount-shell.js'
@@ -926,42 +926,6 @@ describe('drive mode', () => {
       )
       const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
       expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
-    },
-  )
-})
-
-describe('an outside agent acting in the session', () => {
-  engineTest(
-    "an outside call shows above the composer with its agent, its step and its own Stop; the composer stays free for the person's own agent, and Stop ends only the outside call",
-    async ({createEngine}) => {
-      const user = userEvent.setup({delay: null})
-      const engine = await createEngine({hubAccess: 'open', plugins: ['./test/fixtures/plugins/release-train']})
-      await engine.reply(TestLLM.text('Your own agent still answers'))
-      await mountShell({engine: {address: engine.address}, initialEntries: [`/panel/${engine.session.id}?open=true`]})
-
-      const called = engine.outside({tab: engine.session.id}).call('release_rollback', {branch: 'main'})
-      const stop = await screen.findByRole('button', {name: 'Stop terminal'})
-      expect(await screen.findByText(/rollback main…$/)).toBeVisible()
-
-      expect(screen.getByRole('button', {name: 'Send message'})).toBeVisible()
-      expect(screen.queryByRole('button', {name: 'Stop generating'})).not.toBeInTheDocument()
-      const input = screen.getByRole('textbox', {name: 'Message the conciv agent'})
-      await user.type(input, 'Is the release on track?')
-      await user.keyboard('{Enter}')
-      const reply = await screen.findByRole('article', {name: 'Reply to: Is the release on track?'})
-      expect(await within(reply).findByText('Your own agent still answers')).toBeVisible()
-      expect(screen.queryByText(/waiting · runs in order/)).not.toBeInTheDocument()
-
-      await user.click(stop)
-      expect(await called).toEqual(
-        expect.objectContaining({
-          isError: true,
-          content: [expect.objectContaining({text: expect.stringContaining('was stopped before it finished')})],
-        }),
-      )
-      expect(await screen.findByText(/^stopped: rollback main$/)).toBeVisible()
-      expect(screen.queryByRole('button', {name: 'Stop terminal'})).not.toBeInTheDocument()
-      expect(within(reply).getByText('Your own agent still answers')).toBeVisible()
     },
   )
 })

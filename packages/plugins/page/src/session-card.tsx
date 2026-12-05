@@ -2,17 +2,13 @@ import {z} from 'zod'
 import {createMemo, Index, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
+import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
 import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
 import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
 import {
   CARD_HEADLINE_TEXT,
   CardHeadline,
   Chip,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
   CollapsibleSection,
   ErrorBlock,
   parseInput,
@@ -36,9 +32,9 @@ const SESSION_LABEL = {
 
 const SESSION_SUMMARY = 'the AI drove the live page'
 
-const HEAD = 'flex flex-1 items-center gap-2 min-w-0 ps-4 h-9'
+const HEAD = 'flex flex-1 items-center gap-2 min-w-0 ps-4 h-[var(--chat-card-head)]'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = `flex-1 min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] ${CARD_HEADLINE_TEXT}`
+const HEAD_TITLE = `flex-initial min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] ${CARD_HEADLINE_TEXT}`
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-[9ch] text-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex self-stretch my-1.5'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
@@ -51,7 +47,7 @@ const ACTING_LABEL = 'acting'
 const RAIL =
   'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full bg-chat-sunken border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
-  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)]'
+  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
 const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-[0ms]',
@@ -121,12 +117,6 @@ function sessionScripts(parts: ReadonlyArray<ToolCallPart>): string[] {
   })
 }
 
-function contextLabel(thinkingCount: number, scriptCount: number): string {
-  if (thinkingCount > 0 && scriptCount > 0) return 'Reasoning · script'
-  if (thinkingCount > 0) return 'Reasoning'
-  return 'Script'
-}
-
 function sessionErrorMessage(
   parts: ReadonlyArray<ToolCallPart>,
   resultFor: (toolCallId: string) => ToolResultPart | undefined,
@@ -140,9 +130,21 @@ function sessionErrorMessage(
   return undefined
 }
 
-function sessionStatus(steps: ReadonlyArray<PageSessionStep>, streaming: boolean, errored: boolean): ToolStatus {
+function sessionStatus(
+  steps: ReadonlyArray<PageSessionStep>,
+  streaming: boolean,
+  ended: {errored: boolean; stopped: boolean},
+): ToolStatus {
   if (streaming) return 'running'
-  return errored || steps.some((step) => step.state === 'error') ? 'error' : 'complete'
+  if (ended.errored || steps.some((step) => step.state === 'error')) return 'error'
+  return ended.stopped || steps.some((step) => step.state === 'aborted') ? 'cancelled' : 'complete'
+}
+
+function sessionStopped(
+  parts: ReadonlyArray<ToolCallPart>,
+  resultFor: (toolCallId: string) => ToolResultPart | undefined,
+): boolean {
+  return parts.some((part) => resultFor(part.id)?.outcome === 'cancelled')
 }
 
 function activeSentence(step: PageSessionStep): string {
@@ -233,7 +235,7 @@ function SessionHeader(props: {
         <StatusDot tone="warn" />
         <StatusDot tone="success" />
       </span>
-      <CardHeadline class="flex-1">
+      <CardHeadline class="flex-initial">
         <MorphLabel text={props.title} boxClass={HEAD_TITLE} />
         <span class={HEAD_COUNT}>{props.count}</span>
       </CardHeadline>
@@ -266,7 +268,11 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     pageSessionSteps(parts(), props.resultFor, captureFor, PAGE_ACT_TOOL_NAMES, props.streaming),
   )
   const errorMessage = () => sessionErrorMessage(parts(), props.resultFor)
-  const status = () => sessionStatus(steps(), props.streaming, errorMessage() !== undefined)
+  const status = () =>
+    sessionStatus(steps(), props.streaming, {
+      errored: errorMessage() !== undefined,
+      stopped: sessionStopped(parts(), props.resultFor),
+    })
   const title = () => {
     const labels = pageSessionScripted(steps()) ? SESSION_LABEL.script : SESSION_LABEL.edit
     return props.streaming ? labels.running : labels.done
@@ -300,23 +306,16 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
               {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
             </Index>
           </ul>
-          <Show when={thinking().length > 0 || scripts().length > 0}>
-            <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
+          <Show when={thinking().length > 0}>
+            <CollapsibleSection header={<span>Reasoning</span>}>
               <div class="flex flex-col gap-2 min-w-0">
                 <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
-                <Index each={scripts()}>
-                  {(script) => (
-                    <CodeBlock label="session.ts" text={script()}>
-                      <CodeBlockActions>
-                        <CodeBlockCopyButton />
-                      </CodeBlockActions>
-                      <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
-                    </CodeBlock>
-                  )}
-                </Index>
               </div>
             </CollapsibleSection>
           </Show>
+          <Index each={scripts()}>
+            {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
+          </Index>
           <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
         </ToolCard>
       )}
@@ -402,6 +401,7 @@ function stepValue(
 }
 
 function stepState(result: ToolResultPart | undefined, streaming: boolean): PageSessionStep['state'] {
+  if (result?.outcome === 'cancelled') return 'aborted'
   if (result?.state === 'error') return 'error'
   if (result?.state === 'complete') return 'complete'
   return streaming ? 'streaming' : 'aborted'

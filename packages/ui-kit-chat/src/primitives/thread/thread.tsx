@@ -101,7 +101,7 @@ function ViewportFooter(props: DivProps): JSX.Element {
 
 export type MessagesComponents = {UserMessage?: Component; AssistantMessage?: Component; SystemMessage?: Component}
 
-type MessagesProps =
+export type MessagesProps =
   | {components: MessagesComponents; children?: never}
   | {children: (message: () => ChatMessage) => JSX.Element; components?: never}
 
@@ -113,13 +113,13 @@ function componentForTurn(turn: Turn, components: MessagesComponents): Component
   return components.SystemMessage
 }
 
-type TurnSlotProps = {
+export type TurnSlotProps = {
   item: TurnItem
   total: Accessor<number>
   messages: MessagesProps
 }
 
-function TurnSlot(props: TurnSlotProps): JSX.Element {
+export function TurnSlot(props: TurnSlotProps): JSX.Element {
   const item = untrack(() => props.item)
   const parts = createTurnParts(item.turn)
   const isLast = createMemo(() => item.index() === props.total() - 1)
@@ -146,7 +146,11 @@ function TurnSlot(props: TurnSlotProps): JSX.Element {
 function PlainMessages(props: {messages: MessagesProps}): JSX.Element {
   const thread = useThread()
   const total = () => thread.turns.length
-  return <For each={thread.turns}>{(item) => <TurnSlot item={item} total={total} messages={props.messages} />}</For>
+  return (
+    <div data-thread-list class="contents">
+      <For each={thread.turns}>{(item) => <TurnSlot item={item} total={total} messages={props.messages} />}</For>
+    </div>
+  )
 }
 
 function VirtualMessages(props: {
@@ -173,7 +177,7 @@ function VirtualMessages(props: {
     if (index === items().length - 1) return undefined
     const item = items()[index]
     if (!item) return undefined
-    return estimator?.estimateTurn(item.turn(), index)
+    return estimator?.estimateTurn(item.turn())
   }
   const measureViewportMetrics = (): void => {
     const viewport = props.internal.element()

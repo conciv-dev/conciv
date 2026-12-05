@@ -18,6 +18,7 @@ export {
   isReplyText,
   pairResults,
   readParentToolCallId,
+  readOutsideRun,
   standaloneToolNames,
   CHAIN_GROUP_KEY,
   stickyGrouper,
@@ -163,10 +164,12 @@ export {
   type ThreadComponents,
   type ThreadMessagesProps,
   type ThreadRootProps,
+  type ThreadTurnProps,
   type TurnPrefixSource,
 } from './styled/thread.js'
 export {Composer, ComposerAttachment, type ComposerProps} from './styled/composer.js'
 export {
+  CodeFence,
   Markdown,
   MarkdownHighlightProvider,
   MarkdownProvider,

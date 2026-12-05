@@ -2,22 +2,25 @@
 
 ## Overview
 
-Trace view components: the collapsible trace list with an SVG rail, tool and run rows, output blocks with copy, clamped bodies, permission prompts and action rows.
+Trace view components: the collapsible trace list with its rail, tool and run rows, output blocks with copy, clamped bodies, permission prompts and action rows.
 
 ## Interface
 
-- `trace.tsx`: the trace list; `trace-row.tsx`, `output-block.tsx`, `permission-block.tsx`, `action-row.tsx`, `clamp.tsx`, `rail.tsx`: its rows, output blocks, permission prompt, action row, clamped body and SVG rail.
+- `trace.tsx`: the trace list; `trace-row.tsx`, `output-block.tsx`, `permission-block.tsx`, `action-row.tsx`, `clamp.tsx`, `rail.tsx`: its rows, output blocks, permission prompt, action row, clamped body and the rail (its CSS classes and the live run segment).
 
 ## Invariants
 
 - `permission-block.tsx` handles keys only while the permission is pending: Escape rejects, Ctrl/Meta+Enter approves.
 - `output-block.tsx` resets the copy state after `COPY_RESET_MS` (3000).
-- `trace.tsx:Trace` with `headless` has no header or fold toggle and is always open; its rail starts at the top of the trace. With `joinsBelow` the rail runs straight to the bottom of the trace with an arm on every row, so stacked traces read as one continuous rail.
+- `trace.tsx:Trace` with `headless` has no header or fold toggle and is always open; its rail starts at the top of the trace. With `joinsBelow` the rail runs straight to the bottom of the trace with an arm on every row; with `joinsAbove` the root draws the rail up through the turn gap above it (`RAIL_JOIN_ABOVE`, `--chat-turn-gap`), so stacked outside calls read as one continuous rail across the gaps between turns.
+- A group row (the page card's wrapper) in an outside turn that follows an outside turn draws its own rail piece (`RAIL_CARD_ELBOW`, or `RAIL_CARD_TEE` when the next turn is outside too): from one turn gap above the wrapper, at the spine's x, down to the middle of the card's header (`--chat-card-head`, the page card's header height, plus its 1px border), then an arm to the card's left edge (`--chat-trace-content`); a tee keeps the spine running to the bottom of the wrapper. Only the first group of such a turn is placed right: a second group in the same outside turn would draw its piece one gap above itself.
+- The rail is drawn in CSS, per row, as fumadocs' table of contents draws its track: every `li` of the list draws its own spine segment through its full height (`RAIL_ROWS`), and every row line draws its tick at its own vertical centre (`RAIL_MARK`, part of `TRACE_LINE`), so rows grow with their padding and nothing is measured. The last row of a trace that does not join below draws an elbow in place of its spine and tick (`RAIL_END`). An opened body (`BLOCK`) resets the tick for the rows nested in it. Only the live run segment (the accent stretch from the row above to the running row, with its travel) is measured, from the `data-rail-line` row lines (`rail.tsx:TraceRail`).
+- Rows are padded (`py-1.5` on `TRACE_LINE`) and the list has no gap, so hover boxes sit edge to edge.
 - `trace.tsx:Trace` renders inside its own `AgentRegistryProvider` with a registry of its own (`createRegistry` from `@conciv/ui-kit-system/agent`) that no agent reads, so none of its kit components register with the widget's agent. The trace is `data-agent-hidden` and never reachable by the agent; its rows carry the agent's own calls as labels, and in the widget's registry those labels would collide with the refs of the very call they show.
 
 ## Side Effects
 
-- `clamp.tsx` and `rail.tsx` measure with `requestAnimationFrame` and resize observers.
+- `clamp.tsx` and `rail.tsx` (the live run segment only) measure with `requestAnimationFrame` and resize observers.
 - `permission-block.tsx` adds a `keydown` listener on its element; `output-block.tsx` writes to the clipboard.
 
 ## Verification

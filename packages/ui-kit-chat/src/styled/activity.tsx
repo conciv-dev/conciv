@@ -219,7 +219,7 @@ const GROUP_CHEVRON =
 
 const SUB_GROUP_ROOT =
   'w-full rounded-[var(--chat-radius-md)] [border:1px_solid_var(--chat-line)] [background:var(--chat-fill)] overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center gap-2 px-3 py-2 text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none [background:transparent] font-medium hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
+const SUB_GROUP_TRIGGER = `group w-full flex items-center gap-2 px-3 py-2 text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none font-medium hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
 const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 pt-3 pb-2 [border-top:1px_solid_var(--chat-line)]'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {

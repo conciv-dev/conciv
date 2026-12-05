@@ -1,7 +1,6 @@
 import {For, Show, type JSX} from 'solid-js'
-import {Progress, Tooltip, TooltipIconButton} from '@conciv/ui-kit-system'
+import {HoverCard, Progress, TooltipIconButton} from '@conciv/ui-kit-system'
 import Plug from 'lucide-solid/icons/plug'
-import X from 'lucide-solid/icons/x'
 import {Clawd} from './clawd/clawd.js'
 import {useHubConnections} from './hub-connections.js'
 
@@ -12,13 +11,26 @@ const CHIP = `${CHIP_BASE} pe-0.5`
 const PLAIN_CHIP = `${CHIP_BASE} pe-2`
 const AGENT = 'inline-flex items-center gap-1 rounded-chat-pill focus-visible:[outline:var(--chat-focus)]'
 const ACTING_ICON = 'inline-flex anim-pulse'
+const BAR =
+  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-[acting]:size-2'
+const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
+const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
+const CARD = 'flex flex-col w-full p-chat-gutter'
+const NOTE = 'max-w-60 p-2 text-chat-xs text-chat-text-2'
 const DISCONNECT =
   'size-5 rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
 
-export function ConnectedAgents(props: {acting: string | undefined; onDisconnected: () => void}): JSX.Element {
+export type AgentActivity = {
+  readonly harnessId: string
+  readonly stop: () => void
+  readonly card: () => JSX.Element
+}
+
+export function ConnectedAgents(props: {acting: AgentActivity | undefined; onDisconnected: () => void}): JSX.Element {
   const hub = useHubConnections()
   const settled = () => hub.connections().filter((connection) => !hub.busy(connection.harnessId))
   const visible = () => settled().length + hub.connecting().length + hub.disconnecting().length > 0
+  const activityFor = (harnessId: string) => (props.acting?.harnessId === harnessId ? props.acting : undefined)
   return (
     <Show when={visible()}>
       <div class={ROW} role="group" aria-label="Connected agents">
@@ -28,15 +40,13 @@ export function ConnectedAgents(props: {acting: string | undefined; onDisconnect
               <AgentLabel
                 harnessId={connection.harnessId}
                 name={connection.name}
-                acting={props.acting === connection.harnessId}
+                activity={activityFor(connection.harnessId)}
               />
-              <TooltipIconButton
-                tooltip={`Disconnect ${connection.name}`}
-                class={DISCONNECT}
-                onClick={() => hub.disconnect(connection, props.onDisconnected)}
-              >
-                <X class="size-3 block" aria-hidden="true" />
-              </TooltipIconButton>
+              <AgentButton
+                name={connection.name}
+                activity={activityFor(connection.harnessId)}
+                onDisconnect={() => hub.disconnect(connection, props.onDisconnected)}
+              />
             </span>
           )}
         </For>
@@ -47,33 +57,52 @@ export function ConnectedAgents(props: {acting: string | undefined; onDisconnect
   )
 }
 
-function agentTooltip(name: string, acting: boolean): string {
-  return acting
-    ? `${name} is working in this tab from outside conciv`
-    : `${name} can work in this tab from outside conciv`
-}
-
-function AgentLabel(props: {harnessId: string; name: string; acting: boolean}): JSX.Element {
+function AgentButton(props: {
+  name: string
+  activity: AgentActivity | undefined
+  onDisconnect: () => void
+}): JSX.Element {
   return (
-    <Tooltip.Root openDelay={400}>
-      <Tooltip.Trigger
-        asChild={(triggerProps) => (
-          <span {...triggerProps()} tabIndex={0} class={AGENT}>
-            <span class={props.acting ? ACTING_ICON : 'inline-flex'}>
-              <AgentIcon harnessId={props.harnessId} />
-            </span>
-            <span>{props.name}</span>
-          </span>
-        )}
-      />
-      <Tooltip.Positioner>
-        <Tooltip.Content>{agentTooltip(props.name, props.acting)}</Tooltip.Content>
-      </Tooltip.Positioner>
-    </Tooltip.Root>
+    <TooltipIconButton
+      tooltip={props.activity ? `Stop ${props.name}` : `Disconnect ${props.name}`}
+      class={`${DISCONNECT} group`}
+      data-acting={props.activity ? '' : undefined}
+      onClick={() => (props.activity ? props.activity.stop() : props.onDisconnect())}
+    >
+      <span class={BAR_A} aria-hidden="true" />
+      <span class={BAR_B} aria-hidden="true" />
+    </TooltipIconButton>
   )
 }
 
-export function AgentIcon(props: {harnessId: string}): JSX.Element {
+function agentTooltip(name: string): string {
+  return `${name} can work in this tab from outside conciv`
+}
+
+function AgentLabel(props: {harnessId: string; name: string; activity: AgentActivity | undefined}): JSX.Element {
+  return (
+    <HoverCard
+      label={props.name}
+      openDelay={400}
+      triggerClass={AGENT}
+      positioning={{placement: 'top-start'}}
+      trigger={
+        <>
+          <span class={props.activity ? ACTING_ICON : 'inline-flex'}>
+            <AgentIcon harnessId={props.harnessId} />
+          </span>
+          <span>{props.name}</span>
+        </>
+      }
+    >
+      <Show when={props.activity} fallback={<p class={NOTE}>{agentTooltip(props.name)}</p>}>
+        {(activity) => <div class={CARD}>{activity().card()}</div>}
+      </Show>
+    </HoverCard>
+  )
+}
+
+function AgentIcon(props: {harnessId: string}): JSX.Element {
   return (
     <Show when={props.harnessId === 'claude'} fallback={<Plug class="size-3 block shrink-0" aria-hidden="true" />}>
       <Clawd class="h-3.5 w-auto block shrink-0" />
