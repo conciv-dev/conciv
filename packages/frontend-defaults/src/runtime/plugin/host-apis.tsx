@@ -111,8 +111,6 @@ type Attached = {
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
   path: Accessor<string>
-  servers: Accessor<readonly string[]>
-  server: (id: string) => ServerRef | undefined
   directory: string
 }
 
@@ -249,7 +247,7 @@ export function createHostApis() {
       return {...Persist.session(scope.session.id, name), copyFrom: storeImports(from)}
     }
 
-    if (!connected.server(scope.server)) throw widgetPluginErrors.NAMED_SERVER_UNAVAILABLE({server: scope.server})
+    if (scope.server !== engine.id) throw widgetPluginErrors.NAMED_SERVER_UNAVAILABLE({server: scope.server})
 
     return {...Persist.server(name), copyFrom: storeImports(from)}
   }
@@ -376,8 +374,8 @@ export function createHostApis() {
       matches: () => false,
     }),
     servers: () => ({
-      list: () => current()?.servers() ?? [],
-      get: (id) => current()?.server(id),
+      list: () => [engine.id],
+      get: (id) => (id === engine.id ? engine : undefined),
     }),
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
@@ -696,8 +694,6 @@ export function createPluginAttachment(apis: HostApis) {
     draft,
     routing: useRouterState({select: (value) => value.status === 'pending'}),
     path: useLocation({select: (location) => `${location.pathname}${location.searchStr}`}),
-    servers: () => [engine.id],
-    server: (id) => (id === engine.id ? engine : undefined),
     settings(plugin, page) {
       const sessionId = untrack(route).routed
 

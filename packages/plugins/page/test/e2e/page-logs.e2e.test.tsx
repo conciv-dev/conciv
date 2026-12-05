@@ -24,10 +24,10 @@ describe('the page plugin in the widget', () => {
     test('the agent reads what the page logged and waits for a toast the user brings up, and the page requests and vitals reach the log store', async ({
       createEngine,
     }) => {
+      performance.clearResourceTimings()
       const user = userEvent.setup()
-      const engine = await openPage(createEngine, {config: {permission: {page_eval: 'allow'}}})
+      const engine = await openPage(createEngine, {config: {logLevel: 'debug', permission: {page_eval: 'allow'}}})
       const rpc = widgetClient(engine)
-      await rpc.logs.setLevel({level: 'debug', scope: 'widget'})
       await expect.poll(() => widgetEvents(rpc, {text: 'the widget log level is in force'})).not.toHaveLength(0)
       render(() => (
         <main>
@@ -82,6 +82,11 @@ describe('the page plugin in the widget', () => {
             toolCallId: expect.any(String),
           }),
         )
+      expect(
+        await widgetEvents(rpc, {
+          where: `data.kind == "request" && data.url.startsWith(${JSON.stringify(engine.address.apiBase)})`,
+        }),
+      ).toEqual([])
 
       await realInput.click(page.getByText('Added to your cart'))
       await expect
