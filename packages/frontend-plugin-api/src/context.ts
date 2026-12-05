@@ -216,11 +216,11 @@ export interface Context extends BaseContext {
    */
   overlay(options?: {readonly styles?: readonly string[]}): {readonly element: HTMLElement; dispose(): void}
   /**
-   * The app's route.
+   * The app's router: whether it is moving to another route.
    *
    * @example
    * ```ts
-   * const onSettings = () => ctx.router.path().includes("/settings")
+   * const busy = () => ctx.router.routing()
    * ```
    */
   readonly router: Router
