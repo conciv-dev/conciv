@@ -22,12 +22,11 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="pad-optical-2 text-[12px] border border-chat-line rounded-chat-surface-md bg-chat-fill flex items-center">
-      <props.ui.TruncatedText
-        class="text-cap-box text-chat-text-2 font-mono text-start flex-1 min-w-0"
-        text={props.text}
-      />
-      <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
+    <div class="pad-optical-3.75 text-[12px] font-mono border border-chat-line rounded-chat-surface-md bg-chat-fill flex items-center">
+      <props.ui.TruncatedText class="text-cap-box text-chat-text-2 text-start flex-1 min-w-0" text={props.text} />
+      <span class="icon-line flex items-center justify-center">
+        <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
+      </span>
     </div>
   )
 }
@@ -62,7 +61,7 @@ function Step(props: {
   children?: JSX.Element
 }): JSX.Element {
   return (
-    <li data-state={props.state} class="group flex gap-3">
+    <li data-state={props.state} class="group flex gap-3 items-start">
       <StepMarker ui={props.ui} index={props.index} state={props.state} />
       <div class="flex flex-1 flex-col gap-2 min-w-0">
         <p class="text-cap-box text-[13px] text-chat-text font-semibold trans-color-bg group-data-[state=pending]:text-chat-text-3">
