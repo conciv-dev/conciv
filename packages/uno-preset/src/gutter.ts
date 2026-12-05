@@ -8,6 +8,8 @@ const MARK = 'var(--chat-mark)'
 
 const MARK_DOT = 'var(--chat-mark-dot)'
 
+const TURN_GAP = 'var(--chat-turn-gap)'
+
 const SIDES = [
   ['p', 'padding'],
   ['ps', 'padding-inline-start'],
@@ -19,4 +21,8 @@ export const gutterRules: Rule[] = [
   ['w-chat-mark', {width: MARK}],
   ['size-chat-mark', {width: MARK, height: MARK}],
   ['size-chat-mark-dot', {width: MARK_DOT, height: MARK_DOT}],
+  ['start-chat-mark', {'inset-inline-start': MARK}],
+  ['gap-chat-turn', {gap: TURN_GAP}],
+  ['pt-chat-turn', {'padding-top': TURN_GAP}],
+  ['h-chat-turn', {height: TURN_GAP}],
 ]

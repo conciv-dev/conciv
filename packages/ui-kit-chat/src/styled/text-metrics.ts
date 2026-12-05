@@ -15,6 +15,7 @@ import {
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
   PROMPT_TEXT_CLASS,
+  TURN_SPACED_FRAME_CLASS,
 } from './turn-classes.js'
 
 const PROMPT_WIDTH_FRACTION = 0.94
@@ -41,6 +42,7 @@ type RowStyle = {
 type Metrics = {
   user: RowStyle
   assistant: RowStyle
+  turnPadY: number
   assistantRootY: number
   assistantGapY: number
   assistantActionY: number
@@ -121,18 +123,24 @@ function resolveMetrics(viewport: HTMLElement): Metrics {
   actionRow.className = ANSWER_ACTION_ROW_CLASS
   assistantRoot.append(answerRow, actionRow)
 
+  const frame = document.createElement('div')
+  frame.className = TURN_SPACED_FRAME_CLASS
+
   probe.appendChild(userBubble)
   probe.appendChild(assistantRoot)
+  probe.appendChild(frame)
   viewport.appendChild(probe)
 
   const viewportStyle = getComputedStyle(viewport)
   const rootStyle = getComputedStyle(assistantRoot)
+  const frameStyle = getComputedStyle(frame)
   const rowStyle = readRowStyle(answerRow, firstParagraph)
   const assistant: RowStyle = {...rowStyle, maxWidth: measureMaxWidth(assistantRoot)}
   const proseHeight = prose.getBoundingClientRect().height
   const metrics: Metrics = {
     user: readRowStyle(userBubble, userText),
     assistant,
+    turnPadY: num(frameStyle.paddingTop) + num(frameStyle.paddingBottom),
     assistantRootY:
       num(rootStyle.paddingTop) +
       num(rootStyle.paddingBottom) +
@@ -207,8 +215,9 @@ export function createTurnEstimator(
   }
 
   const estimateUser = (turn: Turn, containerWidth: number): TurnEstimate | undefined => {
-    const style = metrics?.user
-    if (!style) return undefined
+    const resolved = metrics
+    const style = resolved?.user
+    if (!resolved || !style) return undefined
     if (!turn.parts.every((part) => part.type === 'text')) return undefined
     if (turn.messages.some((message) => PromptPresentationSchema.safeParse(message.metadata).success)) return undefined
     const bubbles = turn.parts.map(
@@ -216,7 +225,8 @@ export function createTurnEstimator(
         textHeight(readText(part) ?? '', style, containerWidth, PROMPT_WIDTH_FRACTION) + style.padY + style.borderY,
     )
     if (bubbles.length === 0) return undefined
-    const height = bubbles.reduce((sum, bubble) => sum + bubble, 0) + PROMPT_GAP_PX * (bubbles.length - 1)
+    const height =
+      resolved.turnPadY + bubbles.reduce((sum, bubble) => sum + bubble, 0) + PROMPT_GAP_PX * (bubbles.length - 1)
     return {height, exact: bubbles.length === 1}
   }
 
@@ -244,7 +254,12 @@ export function createTurnEstimator(
     const estimates = nodes.map((node) => estimateNode(node, turn.parts, resolved, containerWidth))
     const content = estimates.reduce((sum, estimate) => sum + estimate.height, 0)
     return {
-      height: resolved.assistantRootY + resolved.assistantGapY * nodes.length + resolved.assistantActionY + content,
+      height:
+        resolved.turnPadY +
+        resolved.assistantRootY +
+        resolved.assistantGapY * nodes.length +
+        resolved.assistantActionY +
+        content,
       exact: nodes.length === 1 && estimates.every((estimate) => estimate.exact),
     }
   }

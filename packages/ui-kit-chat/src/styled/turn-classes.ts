@@ -4,6 +4,8 @@ export const TURN_INDENT_CLASS = 'in-thread:ps-chat-gutter'
 
 export const TURN_FRAME_CLASS = 'flex flex-col gap-1.5'
 
+export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-chat-turn`
+
 export const USER_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 self-stretch'
 
 export const PROMPT_ROOT_CLASS = `relative flex items-start gap-0 min-w-0 self-stretch anim-msg ${TURN_MEASURE_CLASS}`
