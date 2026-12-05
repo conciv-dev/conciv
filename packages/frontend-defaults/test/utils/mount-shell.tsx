@@ -82,7 +82,7 @@ type MountShellOptions = {
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined}
+  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
   readonly browserTab?: BrowserTabId
   readonly rebinds?: readonly FakeEngine[]
   readonly engineToken?: () => Promise<string>
@@ -129,10 +129,7 @@ function shellNavigation(options: MountShellOptions): Platform['navigation'] {
         options.history ??
         createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel/latest?open=true'])]}),
     }
-  if (navigation.widget === undefined) return navigation
-  const key = `conciv-history:${navigation.widget}`
-  onTestFinished(() => sessionStorage.removeItem(key))
-  return navigation
+  return {widget: navigation.widget, persist: navigation.persist ?? true}
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {

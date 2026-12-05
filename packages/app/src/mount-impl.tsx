@@ -185,7 +185,9 @@ export function mountImpl(
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : {widget: init.id},
+    navigation: servers
+      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
+      : {widget: init.id, persist: claimed?.persist === true},
     browserTab: claimed?.tab,
     root: shadow.root,
     settings,
