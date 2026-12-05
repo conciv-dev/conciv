@@ -21,6 +21,7 @@ export * from './connection/rpc-client.js'
 export * from './chat/chat-connection.js'
 export * from './connection/reachability.js'
 export {startWidgetLog} from './log/widget-log.js'
+export {minDelay} from './min-delay.js'
 export {
   QueryClient,
   QueryClientProvider,
@@ -45,9 +46,20 @@ export type {ChatSession} from './chat.js'
 import {createTanstackQueryUtils, type RouterUtils} from '@orpc/tanstack-query'
 import {contractCode} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
+import {MIN_DELAY, type MinDelayTiming} from '@conciv/types/min-delay'
+import {minDelay} from './min-delay.js'
 
-export function makeQueryUtils(client: EngineClient): RouterUtils<EngineClient> {
-  return createTanstackQueryUtils(client)
+export type QueryUtilsOptions = {readonly minDelay?: MinDelayTiming}
+
+export function makeQueryUtils(client: EngineClient, options: QueryUtilsOptions = {}): RouterUtils<EngineClient> {
+  const timing = options.minDelay ?? MIN_DELAY
+  return createTanstackQueryUtils(client, {
+    queryInterceptors: [
+      ({fnContext, next}) =>
+        fnContext.client.getQueryData(fnContext.queryKey) === undefined ? minDelay(next(), timing) : next(),
+    ],
+    mutationInterceptors: [({next}) => minDelay(next(), timing)],
+  })
 }
 
 export type QueryUtils = ReturnType<typeof makeQueryUtils>

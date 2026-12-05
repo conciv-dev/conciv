@@ -1,15 +1,6 @@
 import type {JSX} from 'solid-js'
 import {usePlugin} from '@conciv/frontend-plugin-api'
 
-export function RecorderLoading(props: {text: string}): JSX.Element {
-  const ctx = usePlugin()
-  return (
-    <div role="status" class="flex flex-1 flex-col">
-      <ctx.ui.Empty icon={<ctx.ui.Loader size="small" />} title={props.text} />
-    </div>
-  )
-}
-
 export function RecorderErrorNotice(props: {retry: () => void; text?: string}): JSX.Element {
   const ctx = usePlugin()
   return (

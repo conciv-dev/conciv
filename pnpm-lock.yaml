@@ -5913,6 +5913,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@conciv/types':
+        specifier: workspace:^
+        version: link:../types
       '@solid-primitives/clipboard':
         specifier: ^1.6.6
         version: 1.6.6(solid-js@1.9.20)

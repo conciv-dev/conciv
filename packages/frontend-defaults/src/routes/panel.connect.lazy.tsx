@@ -6,7 +6,7 @@ import {useConnectBinding} from '../app/context.js'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Empty} from '@conciv/ui-kit-system'
 import {ErrorScreen} from '../shell/error-screen.js'
-import {LoadingEmpty} from '../shell/pending.js'
+import {LoadingState} from '@internal/frontend-app-api/plugin/plugin-loader'
 import {classifyRpcError} from '../shell/rpc-error-message.js'
 import {usePluginServers, type ServerBinding} from '@internal/frontend-app-api/plugin/servers'
 
@@ -41,7 +41,7 @@ function ConnectRoute(): JSX.Element {
   const classification = () => classifyRpcError(bind.error, BIND_FAILED_MESSAGE, GENERIC_ERROR_MESSAGE)
 
   return (
-    <Switch fallback={<LoadingEmpty title="Connecting to conciv" />}>
+    <Switch fallback={<LoadingState title="Connecting to conciv" />}>
       <Match when={bind.isError ? bind.variables : undefined} keyed>
         {(server) => (
           <ErrorScreen message={classification().message} detail={classification().fix} onRetry={() => retry(server)} />

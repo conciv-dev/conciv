@@ -38,11 +38,7 @@ export function TerminalPanel(props: {session: MountedSession; terminal: Termina
         fallback={
           <Show
             when={props.terminal.ready(props.session.id)}
-            fallback={
-              <div role="status" class="flex flex-1 flex-col min-h-0">
-                <ctx.ui.Empty icon={<ctx.ui.Loader size="small" />} title="Starting the terminal" />
-              </div>
-            }
+            fallback={<ctx.ui.Loading title="Starting the terminal" />}
           >
             <Show keyed when={key()}>
               {(current) => (

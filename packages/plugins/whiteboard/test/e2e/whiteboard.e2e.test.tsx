@@ -426,7 +426,7 @@ describe('the user comments on an element of the page', () => {
     await user.type(comment, 'Make this button green')
     await user.click(within(compose).getByRole('button', {name: 'Add comment'}))
 
-    expect(await screen.findByText('Comment added to the whiteboard')).toBeVisible()
+    await expect.element(page.getByText('Comment added to the whiteboard')).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'New comment'})).not.toBeInTheDocument()
     await expect
       .poll(() => engine.rpc.call('whiteboard', 'comments.list', {room}))

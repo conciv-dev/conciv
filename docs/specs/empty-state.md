@@ -102,7 +102,7 @@ The details drawer is redesigned in `insights-details.md`: a smaller drawer over
 
 ## Loading without a flash
 
-See `pending-timing.md`: one promise-level rule with the router's 300/500 numbers, applied to queries, mutations, plugin loading and the router, plus a CSS appearance delay on the kit Loader.
+See `min-delay.md`: `minDelay()`, with the router's 300/500 numbers, applied to queries, mutations, plugin loading and the router, plus a CSS appearance delay on the kit Loader.
 
 ## Tests
 

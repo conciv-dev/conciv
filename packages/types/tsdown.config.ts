@@ -23,6 +23,7 @@ export default defineConfig({
     'src/event-bus.ts',
     'src/tool-call-types.ts',
     'src/secret-key.ts',
+    'src/min-delay.ts',
   ],
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
