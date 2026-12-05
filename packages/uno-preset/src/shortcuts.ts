@@ -7,4 +7,22 @@ export const shortcuts = {
     'pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
   'scrollbar-hidden': 'scrollbar-none [&::-webkit-scrollbar]:hidden',
   'outline-focus': 'outline-2 outline-solid outline-chat-accent',
+  'max-w-viewport-inset': 'max-w-[calc(100vw-2rem)]',
+  'content-middot': 'content-["·"]',
+  'progress-circle-sm': '[--size:0.75rem] [--thickness:0.125rem]',
+  'progress-circle-md': '[--size:1.375rem] [--thickness:0.15625rem]',
+  'respect-hidden': '[&[hidden]]:hidden',
+  'inherit-font': '[font:inherit]',
+  'container-size': '[container-type:size]',
+  'h-panel-float': 'h-[min(750px,90vh)]',
+  'hide-separators': '[&_[role=separator]]:hidden',
+  'bg-perforation-x':
+    '[background-image:repeating-linear-gradient(90deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]',
+  'bg-perforation-y':
+    '[background-image:repeating-linear-gradient(180deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]',
+  'mask-fade-bottom': '[mask-image:linear-gradient(to_bottom,#000_2.5rem,transparent_3rem)]',
+  'highlight-marks':
+    '[&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark',
+  'mask-scroll-fade-x':
+    '[--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start),#000_calc(100%_-_var(--fade-end)),transparent)]',
 } satisfies StaticShortcutMap
