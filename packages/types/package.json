@@ -105,6 +105,10 @@
     "./secret-key": {
       "types": "./dist/secret-key.d.ts",
       "import": "./dist/secret-key.js"
+    },
+    "./min-delay": {
+      "types": "./dist/min-delay.d.ts",
+      "import": "./dist/min-delay.js"
     }
   },
   "publishConfig": {

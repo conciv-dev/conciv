@@ -55,6 +55,7 @@
     "@ark-ui/solid": "catalog:",
     "@conciv/errors": "workspace:^",
     "@conciv/protocol": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@solid-primitives/clipboard": "^1.6.6",
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/keyed": "catalog:",

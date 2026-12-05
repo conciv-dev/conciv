@@ -96,8 +96,8 @@ function renderDevtools(ui: InternalUi, Pane: () => JSX.Element): JSX.Element {
       <ErrorBoundary fallback={(error) => <ui.ErrorMessage message={failureMessage(error)} />}>
         <Suspense
           fallback={
-            <div role="status" class="flex-col h-full min-h-0 hidden @lg:flex">
-              <ui.Empty icon={<ui.Loader size="small" />} title="Loading the devtools" />
+            <div class="flex-col h-full min-h-0 hidden @lg:flex">
+              <ui.Loading title="Loading the devtools" />
             </div>
           }
         >

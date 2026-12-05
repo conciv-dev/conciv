@@ -1,6 +1,7 @@
 import {assert, describe, expect} from 'vitest'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
+import {page} from 'vitest/browser'
 import {test, type EngineFixtures} from '@conciv/backend-test-utils'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
@@ -92,7 +93,7 @@ describe('the Tests tab', () => {
     expect(await engine.rpc.call('test-runner', 'stop')).toEqual({ok: true})
     await run
     await engine.restart()
-    expect(await screen.findByText('conciv lost connection to the engine.')).toBeVisible()
+    await expect.element(page.getByText('conciv lost connection to the engine.', {exact: true})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Retry'}))
     expect(await screen.findByText('No test run yet')).toBeVisible()
     expect(screen.queryByText(/^Running tests/)).not.toBeInTheDocument()
