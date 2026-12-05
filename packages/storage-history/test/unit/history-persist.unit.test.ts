@@ -14,11 +14,11 @@ describe('a mounted widget keeps its history in the adapter', () => {
     return decoded.ok ? decoded.stack.entries[decoded.stack.index]?.href : undefined
   }
 
-  test('a saved row is restored once trusted, one write is in flight with the latest change pending, a failed write is sent again, and a mount another one superseded stops writing', async () => {
-    const gated = gatedHistoryAdapter(encodeStack(at('/saved')))
+  const mount = (gated: ReturnType<typeof gatedHistoryAdapter>) => {
     const changes = listeners<HistoryChange>()
     const trust = listeners<boolean>()
     const restored = Promise.withResolvers<Stack>()
+    const settled = Promise.withResolvers<'settled'>()
     const scope = Effect.runSync(Scope.make())
     Effect.runSync(
       persistHistory({
@@ -26,11 +26,21 @@ describe('a mounted widget keeps its history in the adapter', () => {
         changes: changes.watch,
         trust: trust.watch,
         restore: restored.resolve,
+        settled: () => settled.resolve('settled'),
       }).pipe(Scope.provide(scope)),
     )
+    return {changes, trust, restored: restored.promise, settled: settled.promise, scope}
+  }
+
+  test('a saved row is restored once trusted and the history settles, one write is in flight with the latest change pending, a failed write is sent again, a mount another one superseded stops writing, and a mount closed while its read is pending reads nothing more', async () => {
+    const gated = gatedHistoryAdapter(encodeStack(at('/saved')))
+    const {changes, trust, restored, settled, scope} = mount(gated)
 
     trust.emit(true)
-    expect((await restored.promise).entries.map((entry) => entry.href)).toEqual(['/', '/saved'])
+    const read = await gated.nextRead()
+    read.answer()
+    expect((await restored).entries.map((entry) => entry.href)).toEqual(['/', '/saved'])
+    expect(await settled).toBe('settled')
 
     changes.emit({stack: at('/first'), user: true})
     const first = await gated.nextWrite()
@@ -59,5 +69,15 @@ describe('a mounted widget keeps its history in the adapter', () => {
     expect(gated.queued()).toBe(0)
     expect([changes.count(), trust.count()]).toEqual([0, 0])
     expect(current(gated.saved())).toBe('/third')
+
+    const closing = mount(gated)
+    const outcome = Promise.race([closing.restored.then(() => 'restored'), closing.settled])
+    closing.trust.emit(true)
+    const pending = await gated.nextRead()
+    expect(gated.readsOpen()).toBe(1)
+    await Effect.runPromise(Scope.close(closing.scope, Exit.void))
+    expect(gated.readsOpen()).toBe(0)
+    pending.answer()
+    expect(await Promise.race([outcome, Promise.resolve('nothing')])).toBe('nothing')
   })
 })

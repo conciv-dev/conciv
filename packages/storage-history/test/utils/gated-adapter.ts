@@ -7,27 +7,54 @@ type Outcome = 'applied' | 'stale' | 'failed'
 
 type GatedWrite = {readonly value: string; readonly answer: (outcome: Outcome) => Promise<void>}
 
+type GatedRead = {readonly answer: () => void}
+
+function gate<T>() {
+  const arrived: T[] = []
+  const waiting: Array<(item: T) => void> = []
+  return {
+    deliver: (item: T) => {
+      const waiter = waiting.shift()
+      if (waiter === undefined) arrived.push(item)
+      else waiter(item)
+    },
+    next: (): Promise<T> => {
+      const ready = arrived.shift()
+      if (ready !== undefined) return Promise.resolve(ready)
+      return new Promise((resolve) => waiting.push(resolve))
+    },
+    queued: () => arrived.length,
+  }
+}
+
 export function gatedHistoryAdapter(saved: string) {
   const memory = memoryHistoryAdapter()
   Effect.runSync(memory.write(saved))
-  const arrived: GatedWrite[] = []
-  const waiting: Array<(write: GatedWrite) => void> = []
-  const deliver = (write: GatedWrite) => {
-    const waiter = waiting.shift()
-    if (waiter === undefined) arrived.push(write)
-    else waiter(write)
-  }
+  const writes = gate<GatedWrite>()
+  const reads = gate<GatedRead>()
+  const open = {reads: 0}
   const answered = (value: string, outcome: Outcome): Effect.Effect<{readonly applied: boolean}, EvlogError> => {
     if (outcome === 'failed') return Effect.fail(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
     if (outcome === 'stale') return Effect.succeed({applied: false})
     return memory.write(value)
   }
   const adapter: HistoryAdapter = {
-    read: memory.read,
+    read: () =>
+      Effect.callback<void>((resume) => {
+        open.reads += 1
+        reads.deliver({answer: () => resume(Effect.void)})
+      }).pipe(
+        Effect.onExit(() =>
+          Effect.sync(() => {
+            open.reads -= 1
+          }),
+        ),
+        Effect.flatMap(() => memory.read()),
+      ),
     write: (value) => {
       const settled = Promise.withResolvers<void>()
       return Effect.callback<Outcome>((resume) => {
-        deliver({
+        writes.deliver({
           value,
           answer: (outcome) => {
             resume(Effect.succeed(outcome))
@@ -40,10 +67,12 @@ export function gatedHistoryAdapter(saved: string) {
       )
     },
   }
-  const nextWrite = (): Promise<GatedWrite> => {
-    const ready = arrived.shift()
-    if (ready !== undefined) return Promise.resolve(ready)
-    return new Promise((resolve) => waiting.push(resolve))
+  return {
+    adapter,
+    nextRead: reads.next,
+    nextWrite: writes.next,
+    queued: writes.queued,
+    readsOpen: () => open.reads,
+    saved: () => Effect.runSync(memory.read()).value,
   }
-  return {adapter, nextWrite, queued: () => arrived.length, saved: () => Effect.runSync(memory.read()).value}
 }

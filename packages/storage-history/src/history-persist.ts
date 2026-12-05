@@ -18,6 +18,7 @@ type PersistHistoryInput = {
   readonly adapter: HistoryAdapter
   readonly changes: Watch<HistoryChange>
   readonly restore: (stack: Stack) => void
+  readonly settled: () => void
   readonly trust: Watch<boolean>
 }
 
@@ -61,14 +62,16 @@ export const persistHistory = Effect.fn('History.persist')(function* (input: Per
   const machine = {state: startHistoryPersist().state}
   const run = (effect: HistoryPersistEffect, dispatch: (event: HistoryPersistEvent) => void): void => {
     if (effect.type === 'restore') return input.restore(effect.stack)
+    if (effect.type === 'settled') return input.settled()
     if (effect.type === 'log')
       return log.warn({
         action: 'persistence',
         message: 'the widget history did not reach the engine',
         error: effect.error,
       })
-    const task = effect.type === 'read' ? readEvent(input.adapter) : writeEvent(input.adapter, effect.stack)
-    Effect.runFork(task.pipe(Effect.map(dispatch)))
+    if (effect.type === 'read')
+      return void Effect.runFork(readEvent(input.adapter).pipe(Effect.map(dispatch), Effect.forkIn(scope)))
+    Effect.runFork(writeEvent(input.adapter, effect.stack).pipe(Effect.map(dispatch)))
   }
   const dispatch = (event: HistoryPersistEvent): void => {
     const next = transitionHistoryPersist(machine.state, event)

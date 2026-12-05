@@ -25,11 +25,15 @@ export type StoredHistory = {
   readonly history: RouterHistory
   readonly changes: (listener: (change: HistoryChange) => void) => () => void
   readonly restore: (stack: Stack) => void
+  readonly reset: () => void
+  readonly settled: Promise<void>
+  readonly settle: () => void
 }
 
 export function createStoredHistory(): StoredHistory {
   const current = {stack: emptyStack(), blockers: Array.of<NavigationBlocker>()}
   const listeners = new Set<(change: HistoryChange) => void>()
+  const settled = Promise.withResolvers<void>()
   const apply = (event: StackEvent, user: boolean): void => {
     current.stack = step(current.stack, event)
     for (const listener of listeners) listener({stack: current.stack, user})
@@ -56,15 +60,19 @@ export function createStoredHistory(): StoredHistory {
     },
     destroy: () => listeners.clear(),
   })
+  const restore = (stack: Stack): void => {
+    current.stack = stack
+    history.notify({type: 'REPLACE'})
+  }
   return {
     history,
     changes: (listener) => {
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    restore: (stack) => {
-      current.stack = stack
-      history.notify({type: 'REPLACE'})
-    },
+    restore,
+    reset: () => restore(emptyStack()),
+    settled: settled.promise,
+    settle: () => settled.resolve(),
   }
 }

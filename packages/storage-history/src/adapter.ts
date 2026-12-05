@@ -13,7 +13,7 @@ export type HistoryAdapter = {
 }
 
 type HistoryRpc = {
-  readonly read: (input: WidgetHistoryRead) => Promise<HistoryRead>
+  readonly read: (input: WidgetHistoryRead, options?: {readonly signal?: AbortSignal}) => Promise<HistoryRead>
   readonly write: (input: WidgetHistoryWrite) => Promise<{readonly applied: boolean}>
 }
 
@@ -25,7 +25,7 @@ export function engineHistoryAdapter(
   return {
     read: () =>
       Effect.tryPromise({
-        try: () => rpc.read({...key, writer}),
+        try: (signal) => rpc.read({...key, writer}, {signal}),
         catch: (cause) => persistenceErrors.HISTORY_NOT_READ({widget: key.widget, ...causeFrom(cause)}),
       }).pipe(Effect.map(({value, created}) => ({value, created}))),
     write: (value) =>
