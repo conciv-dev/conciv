@@ -2,13 +2,13 @@
 
 ## Overview
 
-`presetConciv()` (`uno-preset.ts`, preset name `@internal/uno-preset`) builds the conciv UnoCSS preset: presetWind4 (reset preflight off, variablePrefix `unx-`, class-based dark mode) plus a typography preset themed with --chat-* CSS variables, theme tokens (colors, radius, fonts, easing, keyframes), shortcuts for motion, transitions, effects and shadows, optical spacing rules (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`, `text-cap-box`), the chat column and turn measure (`chat-column`, `chat-measure`) and block rules for json-tree, density and the loader.
+`presetConciv()` (`uno-preset.ts`, preset name `@internal/uno-preset`) builds the conciv UnoCSS preset: presetWind4 (reset preflight off, variablePrefix `unx-`, class-based dark mode) plus a typography preset themed with --chat-* CSS variables, theme tokens (colors, radius, fonts, easing, keyframes, text sizes, line heights, tracking, durations), shortcuts for motion, transitions, effects and shadows, optical spacing rules (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`, `text-cap-box`), the chat column and turn measure (`chat-column`, `chat-measure`) and block rules for json-tree, density and the loader.
 
-`presetConciv({sheet: 'plugin'})` emits utilities only (no preflight, no theme variables), so a plugin's own sheet adds nothing the app's sheet already owns; `pluginSheetConfig` is a plugin package's whole UnoCSS config, scanning only its own `src`.
+`presetConciv({sheet: 'plugin'})` emits utilities and presetWind4's properties layer only (no theme variables, no loader or spacing preflight), so a plugin's own sheet adds nothing the app's sheet already owns; its `@property` rules reach the document through the shell's `AdoptedStyle`. `pluginSheetConfig` is a plugin package's whole UnoCSS config, scanning only its own `src`; `buildPluginSheet` (`build-shadow-css.ts`) runs it over a plugin's `src` (tests, specs, stories and `.generated` left out) and writes `src/.generated/css.ts`.
 
 ## Invariants
 
-- Theme tokens (`colors.ts`, `radius.ts`, `fonts.ts`, `easing.ts`, `animation.ts`): typed with `satisfies Theme[...]`
+- Theme tokens (`colors.ts`, `radius.ts`, `fonts.ts`, `easing.ts`, `animation.ts`, `type-scale.ts`, `duration.ts`): typed with `satisfies Theme[...]`
 - Shortcut maps (`motion.ts`, `effects.ts`, `shadow.ts`, `shortcuts.ts`, `fab.ts`, `loader.ts`): `satisfies StaticShortcutMap`; a shortcut's expansion may hold brackets (the blocklist checks the class written in the source), so a value with no utility gets a name here
 - `fab` (`fab.ts`): the launcher's reveal, the lock badge sliding out and the sign-in label opening on a fine pointer's hover, on focus-visible and always on touch; each shortcut carries its resting state and its three revealed states, so they sort together in the shortcuts layer
 - `trans-morph` (`motion.ts`): transitions `width`, `height`, `border-radius` and `rotate` on `--chat-duration-normal` and `--chat-ease`, none under reduced motion; for an icon whose shape morphs, such as the connected-agent chip's ×, whose two bars grow and turn into one stop square.
