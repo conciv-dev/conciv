@@ -4,7 +4,7 @@ import {cva} from 'class-variance-authority'
 import ArrowDown from 'lucide-solid/icons/arrow-down'
 import ArrowUp from 'lucide-solid/icons/arrow-up'
 
-const root = cva('relative flex flex-1 flex-col gap-1 m-0 min-w-24 font-chat')
+const root = cva('relative flex flex-auto flex-col gap-1 m-0 min-w-24 font-chat')
 const label = cva('inline-flex items-center gap-1.5 text-chat-sm text-chat-text-3')
 const valueText = cva(
   'inline-flex items-baseline gap-1 m-0 text-chat-lg text-chat-text-hi font-semibold tracking-tight tabular-nums',
