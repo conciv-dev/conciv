@@ -13,6 +13,7 @@ import {createSessions} from './fake-sessions.js'
 import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
 import {createTabs} from './fake-tabs.js'
+import {createHistory} from './fake-history.js'
 import {createUiAgent} from './fake-ui-agent.js'
 import type {
   FakeConnectOptions,
@@ -107,6 +108,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     auth: authHandlers(access),
     sessions: {...store.handlers, compact: ({sessionId}) => chat.compact(sessionId)},
     tabs: tabs.handlers,
+    history: createHistory(),
     settings,
     drafts: {
       get: ({sessionId}) => drafts.get(sessionId) ?? null,

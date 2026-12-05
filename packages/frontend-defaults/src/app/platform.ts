@@ -4,7 +4,7 @@ import type {Deferred} from 'effect'
 import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
 import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
@@ -24,7 +24,7 @@ export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {reado
 export type Platform = {
   engine: Accessor<PlatformEngine>
   connect?: (apiBase: string, token: string | undefined) => void
-  navigation: 'browser' | {widget: string | undefined} | {history: RouterHistory}
+  navigation: 'browser' | {widget: WidgetId | undefined; persist: boolean} | {history: RouterHistory}
   browserTab?: BrowserTabId
   root: ShadowRoot | Document
   settings?: ConcivSettingsInit

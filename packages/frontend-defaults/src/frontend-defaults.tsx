@@ -1,7 +1,18 @@
 import {log} from 'evlog'
-import {Show, createMemo, createRoot, getOwner, on, onCleanup, untrack, type Accessor, type JSX} from 'solid-js'
-import {RouterProvider, createBrowserHistory, createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createWebStorageHistory} from '@internal/storage-history'
+import {
+  Show,
+  createMemo,
+  createRenderEffect,
+  createRoot,
+  getOwner,
+  on,
+  onCleanup,
+  untrack,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
+import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
+import {createStoredHistory, type StoredHistory} from '@internal/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -16,7 +27,7 @@ import {createEngineLogin, engineConnected} from './app/engine-login.js'
 import {reserveComposedPlugins, type ComposedPlugin} from './runtime/plugin/root.js'
 import {withShellBuiltins, type BuiltinPlugins} from './runtime/plugin/builtins.js'
 import type {ConcivTimings, EngineBinding, Platform} from './app/platform.js'
-import {readSessionStorage} from './runtime/persistence/session-storage.js'
+import {persistWidgetHistory, type WidgetHistoryKey} from './runtime/persistence/widget-history.js'
 import {widgetErrors} from '@conciv/errors'
 
 export {createDraftStore, openBrowserDraftStore, type DraftStore} from './runtime/persistence/drafts.js'
@@ -47,28 +58,34 @@ function runDisposers(disposers: ReadonlyArray<() => void>): void {
   }
 }
 
-function widgetHistory(widget: string | undefined): RouterHistory {
-  const storage = widget === undefined ? undefined : readSessionStorage()
-  if (widget === undefined || storage === undefined) return createMemoryHistory({initialEntries: ['/']})
-  return createWebStorageHistory({
-    storage,
-    key: `conciv-history:${widget}`,
-    onError: (error) =>
-      log.warn({
-        action: 'persistence',
-        message:
-          error.code === 'persistence.NOT_STORED'
-            ? 'the widget history could not be saved'
-            : 'the widget history could not be read',
-        error,
-      }),
-  })
+type Navigation = {readonly history: RouterHistory; readonly stored: StoredHistory | undefined}
+
+function navigationHistory(navigation: Platform['navigation']): Navigation {
+  if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined}
+  if ('history' in navigation) return {history: navigation.history, stored: undefined}
+  const stored = createStoredHistory()
+  return {history: stored.history, stored}
 }
 
-function navigationHistory(navigation: Platform['navigation']): RouterHistory {
-  if (navigation === 'browser') return createBrowserHistory()
-  if ('widget' in navigation) return widgetHistory(navigation.widget)
-  return navigation.history
+function widgetHistoryKey(platform: Platform): WidgetHistoryKey | undefined {
+  const navigation = platform.navigation
+  if (navigation === 'browser' || 'history' in navigation) return undefined
+  if (navigation.widget === undefined || !navigation.persist || platform.browserTab === undefined) return undefined
+  return {widget: navigation.widget, tab: platform.browserTab}
+}
+
+function followWidgetHistory(
+  stored: StoredHistory | undefined,
+  connection: Accessor<EngineConnection>,
+  key: WidgetHistoryKey | undefined,
+): void {
+  if (stored === undefined) return
+  createRenderEffect(on(connection, (current) => onCleanup(persistWidgetHistory(stored, current, key))))
+}
+
+function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
+  const stored = navigation.stored
+  return stored === undefined ? [] : [() => stored.history.destroy()]
 }
 
 function routerConfig(
@@ -140,6 +157,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const client = makeEngineRpcClient(connection, () => session.read())
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
+  const navigation = navigationHistory(platform.navigation)
+  followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,
@@ -154,7 +173,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigationHistory(platform.navigation),
+      navigation.history,
       session,
     ),
     connected: () => engineConnected(login.status()),
@@ -191,7 +210,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
       })
     await Promise.all([trusted, followed])
   }
-  return renderRouter(router, [])
+  return renderRouter(router, ownedHistoryTeardown(navigation))
 }
 
 function ServersApp(props: AppParts): JSX.Element {
@@ -201,6 +220,7 @@ function ServersApp(props: AppParts): JSX.Element {
   const session = {read: (): string | null => null}
   const client = makeEngineRpcClient(connection, () => session.read())
   followWidgetLog(client, connection(), platform.timings)
+  const navigation = navigationHistory(platform.navigation)
   const router = createConcivRouter({
     ...routerConfig(
       {
@@ -210,7 +230,7 @@ function ServersApp(props: AppParts): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigationHistory(platform.navigation),
+      navigation.history,
       session,
     ),
     servers: true,
@@ -224,7 +244,7 @@ function ServersApp(props: AppParts): JSX.Element {
       platform.connect(nextApiBase, token)
     },
   })
-  return renderRouter(router, [])
+  return renderRouter(router, ownedHistoryTeardown(navigation))
 }
 
 export function ConcivApp(props: {platform: Platform}): JSX.Element {

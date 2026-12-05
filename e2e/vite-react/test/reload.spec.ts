@@ -1,11 +1,27 @@
 import {readFile, utimes} from 'node:fs/promises'
 import {join} from 'node:path'
+import type {WebSocket} from '@playwright/test'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 
-test('after one reload the panel reopens on the settings section the user left, the typed draft is still in the composer, and the quick terminal opens at the height the user left it, and after the dev server restarts in process for a config change the page stays logged in to the engine on the same port', async ({
+function historyCommitted(socket: WebSocket, href: string): Promise<void> {
+  const written = {sent: false}
+  return new Promise((resolve) => {
+    socket.on('framesent', (frame) => {
+      if (String(frame.payload).includes(href)) written.sent = true
+    })
+    socket.on('framereceived', (frame) => {
+      if (written.sent && /applied\\?":true/.test(String(frame.payload))) resolve()
+    })
+  })
+}
+
+test('after one reload the panel reopens on the settings section the user left once the engine has stored it, the typed draft is still in the composer, and the quick terminal opens at the height the user left it, and after the dev server restarts in process for a config change the page stays logged in to the engine on the same port', async ({
   page,
 }) => {
+  const rpcSocket = page.waitForEvent('websocket', (socket) => new URL(socket.url()).pathname === '/rpc-ws')
+  await page.reload()
+  const socket = await rpcSocket
   const failures = collectFailures(page)
   const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
   await composer.click()
@@ -23,8 +39,10 @@ test('after one reload the panel reopens on the settings section the user left, 
   await expectWidgetBoots(page, failures)
   await composer.fill('a draft that outlives the reload')
   await page.getByRole('button', {name: 'Settings', exact: true}).click()
+  const committed = historyCommitted(socket, 'settings/shortcuts')
   await page.getByRole('tab', {name: 'Shortcuts'}).click()
   await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
+  await committed
 
   await page.reload()
 
