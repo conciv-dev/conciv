@@ -21,7 +21,7 @@ function StopButton(props: {onStop: () => void}): JSX.Element {
   const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={STOP} aria-label={STOP_LABEL}>
-      Stop
+      <span class="text-cap-box">Stop</span>
     </button>
   )
 }
