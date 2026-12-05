@@ -93,7 +93,7 @@ export const ServerFnTraces = z.object({
 export type ServerFnTraces = z.infer<typeof ServerFnTraces>
 export type ServerFnTrace = ServerFnTraces['traces'][number]
 
-const TabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)
+const TabId = Rpc.BrowserTabId
 export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
 const tab = {
