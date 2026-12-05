@@ -883,7 +883,6 @@ describe('an outside agent calls a tool', () => {
     const windowCall = await screen.findByRole('button', {name: /external_release_window/})
     expect(await within(windowCall).findByText('ok')).toBeVisible()
     expect(screen.getAllByText('ok')).toHaveLength(2)
-
     const codexReply = await engine.outside({client: 'codex', session: PANE_SESSION}).call('release_window', {})
     expect(codexReply).toMatchObject({content: [{type: 'text', text: expect.stringContaining('noon to two')}]})
     expect(await screen.findByText('from codex')).toBeVisible()
@@ -906,7 +905,6 @@ describe('an outside agent calls a tool', () => {
     })
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     const agents = await screen.findByRole('group', {name: 'Connected agents'})
-
     await user.hover(within(agents).getByText('Claude'))
     const idle = await screen.findByRole('group', {name: 'Claude'})
     expect(within(idle).getByText('Claude can work in this tab from outside conciv')).toBeVisible()
