@@ -15,7 +15,7 @@ export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAI
 export const TRACE_INDENT = 'ps-[var(--chat-trace-gutter)]'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-[var(--chat-trace-gutter)] ${TRACE_END}`
-export const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
+const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
 export const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
@@ -33,7 +33,9 @@ const META = 'min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
-const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70 data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
+const FOLD_TURN = `${FOLD_SLOT} text-chat-affordance data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
+const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70`
+const FOLD_SHOWN = `${FOLD_TURN} opacity-70 group-focus-visible/row:opacity-100`
 
 const RING =
   'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full [border:1.5px_solid_var(--chat-accent)]'
@@ -107,9 +109,9 @@ export function FoldSlot(): JSX.Element {
   return <span aria-hidden="true" class={FOLD_SLOT} />
 }
 
-export function FoldIndicator(): JSX.Element {
+export function FoldIndicator(props: {shown?: boolean}): JSX.Element {
   return (
-    <Collapsible.Indicator class={FOLD}>
+    <Collapsible.Indicator class={props.shown ? FOLD_SHOWN : FOLD}>
       <ChevronDown class="size-3" aria-hidden="true" />
     </Collapsible.Indicator>
   )
