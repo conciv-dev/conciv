@@ -113,9 +113,10 @@ pnpm build:affected
   `pnpm format:fix` rather than hand-formatting.
 - File names are kebab-case.
 
-This list is the short version. See [`AGENTS.md`](./AGENTS.md) and the topic files in
-[`docs/agents/`](./docs/agents/) for the full set of conventions, including router idioms, Solid/Ark landmines, and
-testing rules.
+This list is the short version. See [`AGENTS.md`](./AGENTS.md), the topic files in [`docs/agents/`](./docs/agents/)
+and the package rules in [`packages/plugins/AGENTS.md`](./packages/plugins/AGENTS.md) and
+[`packages/harness/AGENTS.md`](./packages/harness/AGENTS.md) for the full set of conventions, including router idioms,
+Solid/Ark landmines, and testing rules.
 
 ## Before you open a PR
 

@@ -13,97 +13,91 @@ Before substantial work:
 
 # AGENTS.md
 
+<!-- Loaded into every agent session. Keep it to what an agent cannot learn from the code, a lint rule or a hook,
+and put the rest in docs/agents/ or a package's own AGENTS.md. -->
+
 Conventions for agents and contributors working in this repo. Product/architecture overview lives in
 README.md; this file is the non-obvious operational rules.
-Detail lives in `docs/agents/`; read a file when the task needs it.
+Detail lives in topic files; read one when the task matches its line.
 
-## Where to read more
+## Read first when the task needs it
 
+- `docs/agents/testing.md`: before writing or changing a test, or raising a test budget.
 - `docs/agents/packages.md`: before adding, moving or splitting a package, or deciding where code goes.
+- `docs/agents/code-style.md`: the full code style, including what lint already enforces.
 - `docs/agents/toolchain.md`: before changing a build (tsdown, Vite, UnoCSS sheets), turbo config, the dev loop or
   hooks, or when a gate, cache or `intent list` misbehaves.
-- `docs/agents/testing.md`: before writing or changing a test, or raising a test budget.
 - `docs/agents/releasing.md`: before a release, a changeset, or adding a published package.
-- `docs/agents/frameworks.md`: before router, Solid/Ark, plugin, whiteboard or harness work, or permission asks.
+- `docs/agents/frameworks.md`: before TanStack Router work, or a zag/Ark component in Solid.
 - `docs/agents/fallow.md`: when fallow flags something, before deleting "unused" code, or for the fallow task map.
+- `packages/plugins/AGENTS.md`: before plugin work (plugin APIs, saved state, styles, the whiteboard).
+- `packages/harness/AGENTS.md`: before harness or test-runner adapter work, or anything about CLI permission asks.
 
-## Layout
-
-- Each side has four kinds of package (backend / frontend):
-  - Plugin API (`@conciv/backend-plugin-api` / `@conciv/frontend-plugin-api`): what a plugin author imports.
-  - App API (`@conciv/backend-app-api` / `@internal/frontend-app-api`): the machinery; plugins never import these.
-  - Defaults (`@conciv/backend-defaults` / `@internal/frontend-defaults`): the product with no plugin in it.
-  - App (`@conciv/backend` / `@conciv/app`): the defaults plus the shipped plugins; `@conciv/app` builds the widget.
-- A plugin's code lives only in its own package (`packages/plugins/*`), engine and browser part together.
-- `@internal/*` is private (never published, inlined where it is used); `@conciv/*` is published.
-
-## Hard rules
-
-- No dependency loop between workspace packages through ANY field (`dependencies`, `devDependencies`,
-  `peerDependencies`, `optionalDependencies`).
-- Turbo order comes from real dependencies alone: no cross-package `pkg#task`; fix build order with a real
-  dependency, never a turbo edge.
-- No module-level state anywhere, product or test code (`conciv/no-module-state`): state is created by its owner and
-  passed in.
-- No code exists for tests: no test-only option, export or branch in product code.
-- zod validates every untrusted input where it enters (rpc `oc.input(...)`, each piece a Hono route reads).
-- Never kill a dev server with `kill $(lsof -ti tcp:PORT)`. That also matches the user's connected
-  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN` (or `pkill -f vite`).
-- EVERY PR that changes published packages needs a changeset or the `no-changeset` label; a changeset names only
-  `@conciv/*` packages (for a frontend-defaults change, name `@conciv/app`).
-- Publishing is CI-only. Never publish from a laptop.
+The two package files load on their own in tools that read nested `AGENTS.md`/`CLAUDE.md` files; read them yourself
+in a tool that does not.
 
 ## Commands
 
-- Build: `pnpm build`. Typecheck: `pnpm typecheck`. Test: `pnpm test`. Lint: `pnpm lint` / `pnpm lint:fix`
-  (oxlint). Format: `pnpm format` (check) / `pnpm format:fix` (oxfmt). Both: `turbo run quality` /
-  `turbo run quality:fix`.
-- Package gates filter bare: `turbo run test --filter=<pkg>`. Never a trailing `<pkg>...` (that adds its
-  dependencies), never unfiltered, never `--force`, never `TURBO_CACHE_DIR` or `--cache-dir` (a hook blocks each).
-- One file: `pnpm vitest run <file>` in that package.
-- Affected-only shortcuts for a branch: `pnpm test:affected` / `typecheck:affected` / `build:affected`.
-- Agent/background gate runs use `TURBO_CONCURRENCY=70%`.
-- `pnpm test` builds first (`turbo run test` dependsOn `build`). Don't hand-rebuild `dist/`; use turbo.
-- On large commits the prek hook can abort with a `next-index-*.lock.lock` error (file-lock race).
-  Recover by running `pnpm format:fix` manually, then `git commit --no-verify`.
+- Install: `pnpm install`, also in a fresh git worktree (`intent list` and the gates need it).
+- Gate one package: `turbo run test --filter=<pkg>` (it builds first, so a green test proves the build) and
+  `turbo run typecheck --filter=<pkg>`. One file: `pnpm vitest run <file>` in that package.
+- Gate a branch: `pnpm test:affected` / `typecheck:affected` / `build:affected`.
+- Lint and format: `pnpm lint` / `pnpm lint:fix` (oxlint), `pnpm format` / `pnpm format:fix` (oxfmt). The commit
+  hook runs `oxlint --fix` and oxfmt on staged files.
+- Run agent and background gates with `TURBO_CONCURRENCY=70%`.
+- `.claude/hooks/turbo-filter-gate.sh` blocks an unfiltered `pnpm test`, `pnpm typecheck` or `turbo run test`, a
+  trailing `--filter=<pkg>...` (it adds the package's dependencies; dependents are `--filter=...<pkg>`), `--force`,
+  and a second turbo cache (`TURBO_CACHE_DIR`, `--cache-dir`). If a dist looks stale, delete it and rerun.
+- Turbo rebuilds `dist/`; don't rebuild it by hand.
+- Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
+- If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
+  `git commit --no-verify`.
+- Stop a dev server with `kill $(lsof -ti tcp:PORT -sTCP:LISTEN)` or `pkill -f vite`. Without `-sTCP:LISTEN`, `lsof`
+  also matches the user's connected browser and kills their tab.
 
-## Code style
+## Rules
 
-- Functions, not classes. (Sole exception: `DelegatingTextAdapter` behind `makeTextAdapter`
-  in `packages/harness/src/adapters/adapters.ts`, which the library's typing forces.)
-- No IIFEs unless explicitly required.
-- No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
-  e.g. `readApprovalAsk`, not `approvalAskOf`. Files copied from opencode in `packages/backend-app-api/src`,
-  `packages/frontend-plugin-api/src` and `packages/frontend-defaults/src/runtime/{plugin,persistence}` keep the source's names, as do the files ported from ui-sdk in `packages/ui-kit-system/src/agent`.
-- Zero code comments in TS/JS (only tool directives like `@ts-`/`eslint-` survive). The
-  `conciv/no-comments` lint rule autofix-DELETES anything else, so don't write comments and let lint
-  strip them; write self-explanatory code.
-- TypeScript is strict (`noUncheckedIndexedAccess`, `verbatimModuleSyntax`, NodeNext). Avoid
-  `any`/`as`/`@ts-ignore`.
-- Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query,
-  or `@solid-primitives/*`; if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no `useEffect`/`useLayoutEffect`. Full review laws:
-  `.github/skills/code-review/SKILL.md`.
-- Styling is UnoCSS classes only, from the preset's existing tokens: no new `.css` files or rules, no arbitrary
-  values where a token exists (breakpoints use the named container variants `@xs`/`@sm`/`@md`/`@lg`, never
-  `@[360px]`; motion uses the preset `anim-*` shortcuts).
-- oxfmt: no semicolons, single quotes, no bracket spacing, trailing commas, printWidth 120.
+- Plugins import the plugin APIs (`@conciv/backend-plugin-api`, `@conciv/frontend-plugin-api`), never the app APIs
+  behind them; the defaults ship no plugin. Which package holds what: `docs/agents/packages.md`.
+- A plugin's code lives only in its own package under `packages/plugins/`, engine and browser part together.
+- Add nothing to the `ui-kit-*` packages or the internal plugin ui without the maintainer's specific request; a plugin
+  that misses a part builds it in its own package.
+- A harness runs turns through `chat()`; never spawn or decode a CLI yourself, and never special-case a CLI in core
+  or the widget.
+- State is created by its owner and passed in; no module-level state, in product or test code.
+- No dependency loop between workspace packages through any field, dev and peer dependencies included.
+- Build order comes from real dependencies: fix it with a dependency, never a cross-package turbo `pkg#task` edge.
+- No code exists for tests: a test reaches the product through the rpc, the plugin API or the config, never through
+  a test-only option, export or branch.
+- zod validates every untrusted input where it enters (rpc `oc.input(...)`, each piece a Hono route reads).
+- A PR that changes a published package (`@internal/frontend-defaults` included, it ships in the widget) adds a
+  changeset naming only `@conciv/*` packages (`@conciv/app` for frontend-defaults), or takes the `no-changeset`
+  label. Check with `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
+- CI publishes to npm. Add a changeset and leave `pnpm release` and `release:version` to CI.
 
-## Testing essentials
+## Code style lint does not catch
 
-- Folders `test/unit`, `test/it`, `test/e2e`, `test/fixtures`, `test/utils`; the name carries the kind
-  (`x.unit.test.ts`, `x.it.test.ts`, `x.e2e.test.tsx`). Playwright only in the root `e2e/`. Never jsdom.
-- A test lives in the package whose code it tests, in the cheapest place that proves it.
-- Tests do what a user does: queries by role, label and text, `user-event`; assert with the jest-dom matchers.
-- No mocks or stubs (`vi.fn`, `vi.mock`, `vi.spyOn`, `vi.stubGlobal`, `vi.stubEnv`, fake modules).
-- No sleeps and no per-call timeouts.
-- One `describe` per user flow, consecutive steps in one test; inputs as `it.each`/`it.for` tables.
+- Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters/adapters.ts`).
+  No IIFEs unless explicitly required.
+- Avoid `any`, `as` and `@ts-ignore`.
+- Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or
+  `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
+  `useEffect`/`useLayoutEffect`.
+- Style with UnoCSS classes from the preset's tokens; no new `.css` files or rules.
+- Write no code comments (lint deletes them); name things so the code explains itself.
+
+## Tests
+
+- A test lives in the package whose code it tests, in the cheapest place that proves it: unit, then it, then browser
+  e2e, then the root `e2e/` host app.
+- It does what a user does (roles, labels, text, `user-event`) against real implementations: the engine or the fake
+  engine from the test utilities, never mocks. No sleeps.
+- One `describe` per user flow, consecutive steps in one test.
 - The test budget is a review gate, not a counter to bump: follow the procedure in `docs/agents/testing.md`.
-- `e2e/` suites load the PREBUILT widget bundle: rebuild it (`pnpm turbo run build --filter=@conciv/app`) first.
 
 ## Security & safety
 
 - The core dev server binds `127.0.0.1` only. Never commit or log credentials/tokens.
-- CLI permission asks go to conciv's permission service; see `docs/agents/frameworks.md`.
 
 ## Project status
 
