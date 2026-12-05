@@ -20,7 +20,13 @@ function PanelSession(): JSX.Element {
     shouldThrow: false,
     select: (match) => match.params.view,
   })
+  const settingsFrom = useMatch({
+    from: '/panel/_authed/$sessionId/settings',
+    shouldThrow: false,
+    select: (match) => match.search.from,
+  })
   const activeView = (): string | null => (chatShown() ? 'chat' : (routedView() ?? null))
+  const selectedView = (): string => activeView() ?? settingsFrom() ?? 'chat'
 
   const viewLink = (view: string) =>
     view === 'chat'
@@ -50,7 +56,7 @@ function PanelSession(): JSX.Element {
         elapsedLabel={session.elapsedLabel()}
         diff={session.diff()}
         views={statusBarViews()}
-        activeView={activeView()}
+        activeView={selectedView()}
         onSelectView={openView}
       />
       <PluginWindowBottom />

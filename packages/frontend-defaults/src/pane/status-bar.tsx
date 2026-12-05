@@ -21,7 +21,7 @@ type StatusBarProps = {
   elapsedLabel: string
   diff: {files: number; adds: number; dels: number}
   views: readonly StatusBarView[]
-  activeView: string | null
+  activeView: string
   onSelectView: (view: string) => void
 }
 
@@ -142,7 +142,7 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
                     )
                   }}
                 </Key>
-                <Tabs.Indicator class={VIEW_INDICATOR} hidden={props.activeView === null} />
+                <Tabs.Indicator class={VIEW_INDICATOR} />
               </Tabs.List>
             </ScrollArea.Content>
           </ScrollArea.Viewport>

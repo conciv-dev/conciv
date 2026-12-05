@@ -102,7 +102,7 @@ describe('the launcher corner sets where the panel grows', () => {
 })
 
 describe('settings inside the session', () => {
-  test('settings keep the session header and the session tabs with none selected, Tab reaches them, and the pressed Settings button or Escape return to the board', async () => {
+  test('settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, and the pressed Settings button or Escape return to the board', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
     expect(await screen.findByRole('button', {name: 'Settings', pressed: false})).toBeVisible()
@@ -111,15 +111,19 @@ describe('settings inside the session', () => {
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
     const views = screen.getByRole('tablist', {name: 'Session views'})
     expect(views).toBeVisible()
-    expect(within(views).queryByRole('tab', {selected: true})).not.toBeInTheDocument()
+    expect(within(views).getByRole('tab', {name: 'Board'})).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', {name: 'Session options'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'Settings'})).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
     await user.keyboard('{Tab>6/}')
-    expect(within(views).getByRole('tab', {name: 'Chat'})).toHaveFocus()
-    await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
+    expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('button', {name: 'Settings', pressed: false})).toBeVisible()
+    expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Settings'}))
