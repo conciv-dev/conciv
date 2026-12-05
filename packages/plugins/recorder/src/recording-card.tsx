@@ -2,7 +2,7 @@ import {Match, Show, Switch, createMemo, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
 import {usePlugin, type NoteCardProps} from '@conciv/frontend-plugin-api'
 import {REPLAY_MIN_EVENTS, Recorder, type RrwebEvent} from './rpc.js'
-import {RecorderErrorNotice, RecorderNotice} from './notices.js'
+import {RecorderErrorNotice, RecorderLoading} from './notices.js'
 import {mountPlayer, type PlayerKit} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
 import {createStore} from 'solid-js/store'
@@ -128,13 +128,16 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
             <RecorderErrorNotice retry={() => void saved.refetch()} />
           </Match>
           <Match when={saved.isFetching}>
-            <RecorderNotice text="Loading recording…" />
+            <RecorderLoading text="Loading recording…" />
           </Match>
           <Match when={recording()?.kind === 'missing'}>
-            <RecorderNotice text="Recording not found: it is no longer saved in this project." />
+            <ctx.ui.Empty
+              icon={<ctx.ui.Icon name="clapperboard" />}
+              title="Recording not found: it is no longer saved in this project."
+            />
           </Match>
           <Match when={!events()}>
-            <RecorderNotice text="Recording expired." />
+            <ctx.ui.Empty icon={<ctx.ui.Icon name="clapperboard" />} title="Recording expired." />
           </Match>
           <Match when={(events()?.length ?? 0) < REPLAY_MIN_EVENTS}>
             <ctx.ui.Empty icon={<ctx.ui.Icon name="clapperboard" />} title="Nothing to replay in this recording" />

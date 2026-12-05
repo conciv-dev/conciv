@@ -5,7 +5,7 @@ import {usePlugin, type PanelProps} from '@conciv/frontend-plugin-api'
 import {Page} from '@conciv/frontend-plugin-api/page'
 import {REPLAY_MIN_EVENTS, Recorder} from './rpc.js'
 import {saveFileToDisk, videoPieceReader} from './download.js'
-import {RecorderErrorNotice, RecorderNotice} from './notices.js'
+import {RecorderErrorNotice, RecorderLoading} from './notices.js'
 import {followClient} from './page-capture.js'
 import {openPanel, recorderPanelCalls} from './panel.js'
 import type {ReplaySource} from './player-follow.js'
@@ -136,7 +136,7 @@ export function RecorderPanel(props: {
           <RecorderErrorNotice retry={retry} />
         </Match>
         <Match when={recording.isPending}>
-          <RecorderNotice text="Loading recording…" />
+          <RecorderLoading text="Loading recording…" />
         </Match>
         <Match keyed when={recordingWithEnoughEvents(recording.data)}>
           {(source) => (
