@@ -4,11 +4,15 @@ Status: design for review. Nothing is built until it is agreed.
 
 ## The rule
 
-Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details **replace the list inside the same tab**. A header across the top has a back control, the path you took, and the row's actions. Escape or Back returns to the list with that row focused and the scroll where it was.
+Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details open in **a drawer over the list**, the kit Drawer that `ctx.ui.Drawer` already renders, contained in the section.
 
-Today logs and sessions open a drawer that covers the list, and runs open nothing. All three become the one pattern below, and the drawers go.
+- **It opens small.** About half the section's height, so the list stays readable above it and the row you opened stays in view. Drag the handle up to read long details at full height (the kit Drawer's snap points: half and full).
+- **It closes on a click outside.** A click on the list or the dimmed area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list closes the drawer and opens that row's details instead.
+- **The scrim dims the list evenly.** The sticky table header is dimmed like the rows, not turned into a grey band. The sheet uses the panel's surface.
 
-Details link to each other: a log names its session, a run names its session, and a session lists its runs and its errors. Following a link goes one level deeper in the same tab, and the path grows ("Logs › Error › Session"). Back walks it one step at a time.
+Today logs and sessions open a drawer that covers the whole list and shows a dump of fields, and runs open nothing. All three become the one drawer below.
+
+Details link to each other: a log names its session, a run names its session, and a session lists its runs and its errors. Following a link changes the drawer's content and never opens a second drawer. The header then shows a back step ("‹ Error log › Fix the checkout"), and Back walks the steps one at a time. Closing the drawer drops them all.
 
 ## Anatomy (the same for log, run and session)
 
@@ -16,7 +20,7 @@ The panel is about 480px wide; every wireframe is drawn at that width.
 
 ```
 ┌────────────────────────────────────────────────────┐
-│ ‹  Logs › Error log                    ↑  ↓   ⋯    │  1 header
+│ Error log                             ↑  ↓  ⋯  ✕  │  1 header
 ├────────────────────────────────────────────────────┤
 │ ● Error · Widget · 2 min ago                       │  2 status line
 │ Upload of cart.png failed after 2 attempts         │  3 title
@@ -39,9 +43,10 @@ The panel is about 480px wide; every wireframe is drawn at that width.
 ```
 
 1. **Header**:
-   - On the left, a Back icon button, then the path as plain text links: the list's name, then each opened row's short name. Each crumb is a link back to that level.
+   - Above it, the drawer's drag handle.
+   - On the left, only after following a link inside the drawer: a back step naming the previous details ("‹ Error log"), then the current one's short name. With no steps, the left shows the current details' short name alone.
    - On the right, Previous and Next icon buttons that step to the neighbouring row of the list you came from without going back. They are disabled at the ends. ArrowUp and ArrowDown do the same while focus is in the header.
-   - Last, a ⋯ menu with the row's secondary actions: copy id, copy as JSON.
+   - Then a ⋯ menu with the row's secondary actions (copy id, copy as JSON), and Close.
    - The header stays pinned while the body scrolls.
 2. **Status line**: the state, where it came from and when, one line in `text-chat-sm text-chat-text-2`. It starts with the kit `StatusDot` in the level's or status's tone. Time is `RelativeTime`, with the exact time in its tooltip.
 3. **Title**: what the row is, in `text-chat-lg text-chat-text-hi`. It wraps up to three lines, then truncates with the rest in a tooltip. It never repeats in the facts.
@@ -126,9 +131,9 @@ The details view itself (header, status line, title, sections) stays in the Insi
 
 ## Keyboard and focus
 
-- Opening details moves focus to the title. Back, Escape or a crumb returns focus to the row that opened it.
+- Opening details moves focus into the drawer, on its title. Escape, Close or a click outside returns focus to the row that opened it. The back step moves focus to the previous details' title.
 - Previous and Next keep focus on themselves, so you can step through rows by pressing one repeatedly.
-- The body is one scroll area. The header never scrolls away.
+- The drawer's body is one scroll area. Its header never scrolls away. The drawer traps focus while open (`trapFocus`).
 - Every link fact and every related row is a real focusable element with a name.
 
 ## How it is proven
@@ -137,8 +142,8 @@ The details view itself (header, status line, title, sections) stays in the Insi
   1. open an error log;
   2. follow its session;
   3. open a run from the session;
-  4. follow Back twice to the log, then Escape to the list, with focus on the log row;
-  5. step with Next.
+  4. step back twice to the log, then click the list outside the drawer, which closes it with focus on the log row;
+  5. reopen it and step with Next.
 - **The it test** is unchanged.
 - No new test cases.
 - **Before the PR**, every state is screenshotted at 480px in light and dark, and I review each one myself: each list empty, filtered empty, loading and full; each kind of details, with and without every optional section.

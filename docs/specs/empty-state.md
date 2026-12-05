@@ -90,18 +90,9 @@ Insights (#1399) adopts it in its own branch once this lands:
 - **Overview quiet state** ("Nothing happened in …" with "Show last 7 days"): an `Empty` with icon `inbox` and the button as its action.
 - **Session details**: "No runs yet." becomes an `Empty` in the drawer, icon `list-checks`, title "No runs yet", description "This session has not run the agent.".
 
-### Insights details: views, not drawers (session and log)
+### Insights details
 
-The session details drawer reads as unfinished. It covers the list, the scrim turns the sticky table header into a grey band, the facts repeat the row in mono, and the empty runs float as one sentence. The fix is structural, done in the Insights branch in a separate design pass after this PR:
-
-- **A session or a log opens as a view inside its tab, not a drawer.** The view replaces the list in the section and has a back control ("← Sessions") at the top. Escape and back return to the list with the opened row focused and the scroll position kept. The view state already holds `opened`; the section renders the list or the details from it. Nothing is routed.
-- **The title is the thing, not the kind of thing.** The session view's heading is the session's title (or "Untitled session"), and the log view's is the log's message. The facts under it do not repeat the title.
-- **A details view leads somewhere.** The session view has "Open in chat", which switches the widget to that session. The log view of a log that carries a session id links to that session's view.
-- **The Sessions list shows sessions worth seeing.** A row with no run carries no cost, harness or last run, so it is left out unless it is the session the user is in.
-- **Facts read as facts.** The label and value grid uses the sans text face. Mono is only for ids and raw values (session id, request id, URLs). Numbers are `tabular-nums`. Empty facts are left out, as now. The session's state (running or last run, with relative time) sits right under the heading as a status line with the kit `StatusDot`.
-- **No zero noise.** A session that never ran shows no cost and no tokens row: `$0.00` and `0 in · 0 out` say nothing. A table cell with no value shows an en dash in `text-chat-text-3`, not blank space.
-- **One surface.** The sheet uses the panel's surface (`bg-chat-panel`), not a grey that clashes with it.
-- **Sections are named.** Under the facts, a "Runs" heading (`text-chat-sm`, `font-medium`) over the runs table, or the `Empty` above when there are none. The log drawer's parsed data sits under a "Data" heading.
+The details drawer is redesigned in `insights-details.md`: a smaller drawer over the list that closes on a click outside, the same for logs, runs and sessions, with the content each kind needs.
 
 ## Tests
 
