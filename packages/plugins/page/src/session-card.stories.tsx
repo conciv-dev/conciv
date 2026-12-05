@@ -291,6 +291,33 @@ export const OneActionWithScript: Story = {
   },
 }
 
+const STOPPED_STEPS = [
+  storyPart(
+    'execute_typescript',
+    {typescriptCode: "return await external_page_eval({code: 'return document.title'})"},
+    'complete',
+    'x1',
+  ),
+  storyPart('page_eval', {code: 'return document.title'}, 'complete', 'e1'),
+]
+
+const STOPPED_RESULTS: Record<string, ToolResultPart> = {
+  x1: {...storyResult({error: 'stopped'}, 'error', 'x1'), outcome: 'cancelled'},
+  e1: {...storyResult({error: 'stopped'}, 'error', 'e1'), outcome: 'cancelled'},
+}
+
+export const StoppedScript: Story = {
+  render: () => sessionFrame(STOPPED_STEPS, STOPPED_RESULTS, {}, false),
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('button', {name: /Page script cancelled/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.queryByText('Ran script on the page')).toBeNull()
+    await expect(canvas.getByRole('img', {name: 'cancelled'})).toBeVisible()
+    await expect(canvas.getByText('Cancelled')).toBeVisible()
+    await expect(canvas.queryByText('Running a script')).toBeNull()
+  },
+}
+
 export const ScriptedNarrow: Story = {
   parameters: {cardSplit: [68, 32]},
   render: () => sessionFrame(SCRIPT_STEPS, SCRIPT_RESULTS, {}, false),

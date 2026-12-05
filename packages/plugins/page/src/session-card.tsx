@@ -16,6 +16,7 @@ import {
   SHIMMER,
   StatusVisual,
   ToolCard,
+  TraceMark,
   type ToolStatus,
   clip,
   GENERIC_TOOL_ICON,
@@ -26,8 +27,22 @@ import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerun
 import {CaptureContext, SessionCaptures} from './captures.js'
 
 const SESSION_LABEL = {
-  edit: {running: 'Editing the page', done: 'Edited the page'},
-  script: {running: 'Running script on the page', done: 'Ran script on the page'},
+  edit: {running: 'Editing the page', done: 'Edited the page', ended: 'Page edit'},
+  script: {running: 'Running script on the page', done: 'Ran script on the page', ended: 'Page script'},
+}
+
+type EndedStepState = Exclude<PageSessionStep['state'], 'streaming' | 'complete'>
+
+const ENDED_STEP: Record<EndedStepState, {word: string; mark: 'cancelled' | 'denied' | 'fail'}> = {
+  aborted: {word: 'cancelled', mark: 'cancelled'},
+  denied: {word: 'denied', mark: 'denied'},
+  error: {word: 'failed', mark: 'fail'},
+}
+
+const ENDED_SESSION: Partial<Record<ToolStatus, string>> = {
+  cancelled: 'cancelled',
+  denied: 'denied',
+  error: 'failed',
 }
 
 const SESSION_SUMMARY = 'the AI drove the live page'
@@ -137,6 +152,7 @@ function sessionStatus(
 ): ToolStatus {
   if (streaming) return 'running'
   if (ended.errored || steps.some((step) => step.state === 'error')) return 'error'
+  if (steps.some((step) => step.state === 'denied')) return 'denied'
   return ended.stopped || steps.some((step) => step.state === 'aborted') ? 'cancelled' : 'complete'
 }
 
@@ -167,9 +183,7 @@ function StepGlyph(props: {step: PageSessionStep; ordinal: number; streaming: bo
   return (
     <span class={rowGlyphClass(props.step.state, props.streaming)}>
       <Switch fallback={<>{props.ordinal}</>}>
-        <Match when={props.step.state === 'error'}>
-          <StatusVisual status="error" form="icon" />
-        </Match>
+        <Match when={endedStep(props.step.state)}>{(ended) => <TraceMark mark={ended().mark} />}</Match>
         <Match when={props.step.state === 'streaming'}>
           <StatusVisual status="running" form="icon" />
         </Match>
@@ -190,11 +204,21 @@ function rowVerbClass(state: PageSessionStep['state'], streaming: boolean): stri
 function rowTargetClass(state: PageSessionStep['state']): string {
   if (state === 'error') return ROW_TARGET_ERROR
   if (state === 'streaming') return ROW_TARGET_ACTIVE
-  if (state === 'aborted') return ROW_TARGET_ABORTED
+  if (state === 'aborted' || state === 'denied') return ROW_TARGET_ABORTED
   return ROW_TARGET
 }
 
+function endedStep(state: PageSessionStep['state']): (typeof ENDED_STEP)[EndedStepState] | undefined {
+  return state === 'streaming' || state === 'complete' ? undefined : ENDED_STEP[state]
+}
+
+function capitalize(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
 function stepLabel(step: PageSessionStep, view: ReturnType<typeof pageStepView>): string {
+  const ended = endedStep(step.state)
+  if (ended !== undefined) return capitalize(ended.word)
   if (view === undefined) return step.verb
   return step.state === 'complete' ? view.label.done : view.label.running
 }
@@ -275,7 +299,9 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     })
   const title = () => {
     const labels = pageSessionScripted(steps()) ? SESSION_LABEL.script : SESSION_LABEL.edit
-    return props.streaming ? labels.running : labels.done
+    if (props.streaming) return labels.running
+    const ended = ENDED_SESSION[status()]
+    return ended === undefined ? labels.done : `${labels.ended} ${ended}`
   }
   const scripts = createMemo(() => sessionScripts(parts()))
   return (
@@ -328,7 +354,7 @@ export type PageSessionStep = {
   target: string
   namedTarget: boolean
   value?: string
-  state: 'streaming' | 'complete' | 'error' | 'aborted'
+  state: 'streaming' | 'complete' | 'error' | 'aborted' | 'denied'
 }
 
 const FIXED_TARGETS: Record<string, string> = {css: 'stylesheet', eval: 'script', effect: 'effect'}
@@ -402,6 +428,7 @@ function stepValue(
 
 function stepState(result: ToolResultPart | undefined, streaming: boolean): PageSessionStep['state'] {
   if (result?.outcome === 'cancelled') return 'aborted'
+  if (result?.outcome === 'denied') return 'denied'
   if (result?.state === 'error') return 'error'
   if (result?.state === 'complete') return 'complete'
   return streaming ? 'streaming' : 'aborted'
