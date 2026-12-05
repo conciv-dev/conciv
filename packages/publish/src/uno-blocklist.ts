@@ -12,7 +12,6 @@ import {causeFrom, publishErrors} from './errors/errors.ts'
 const LINT_CONFIG = '.oxlintrc.json'
 const RULE = 'unocss/blocklist'
 const SOURCE_PATHSPECS = ['*.ts', '*.tsx']
-const GLOB = /[*?{}[\]]/
 const BOUNDARY = '[\\s\'"`;{}]'
 
 const lintConfigSchema = z.looseObject({
@@ -30,18 +29,13 @@ export async function assertNoBlockedUnoClasses(cwd: string): Promise<void> {
     readGenerators(cwd),
     trackedSources(cwd),
   ])
-  const allowlist = new Set(exempt.filter((pattern) => !GLOB.test(pattern)))
-  const globs = exempt.filter((pattern) => GLOB.test(pattern))
-  const scanned = tracked.filter((path) => !globs.some((glob) => minimatch(path, glob, {dot: true})))
-  const results = await mapInChunks(scanned, COMPILER_LIMIT, async (path) => ({
-    path,
-    hits: await findBlockedClasses(generators, path, await readFile(join(cwd, path), 'utf8')),
-  }))
-  const blocked = results.filter(({path}) => !allowlist.has(path)).flatMap(({hits}) => hits)
-  const offending = new Set(results.filter(({hits}) => hits.length > 0).map(({path}) => path))
-  const stale = [...allowlist].filter((path) => !offending.has(path)).toSorted()
-  if (blocked.length === 0 && stale.length === 0) return
-  throw publishErrors.UNO_CLASS_BLOCKED({blocked, stale})
+  const scanned = tracked.filter((path) => !exempt.some((glob) => minimatch(path, glob, {dot: true})))
+  const results = await mapInChunks(scanned, COMPILER_LIMIT, async (path) =>
+    findBlockedClasses(generators, path, await readFile(join(cwd, path), 'utf8')),
+  )
+  const blocked = results.flat()
+  if (blocked.length === 0) return
+  throw publishErrors.UNO_CLASS_BLOCKED({blocked})
 }
 
 async function readExemptPatterns(cwd: string): Promise<string[]> {

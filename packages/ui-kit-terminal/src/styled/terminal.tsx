@@ -4,20 +4,21 @@ import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
 
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
-const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden [transition:opacity_200ms_var(--chat-ease)]'
+const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-chat'
 const SCREEN = 'flex-1 min-h-0 ps-3.5 py-3'
-const CONNECTING = 'absolute inset-0 flex items-center justify-center text-[0.75rem] [color:var(--chat-text-3)]'
+const CONNECTING = 'absolute inset-0 flex items-center justify-center text-chat-sm leading-inherit text-chat-text-3'
 const BANNER =
-  'flex items-center justify-between gap-2 m-2.5 py-2.5 px-3 rounded-[var(--chat-radius-lg)] text-[0.75rem] [background:var(--chat-frame-bg)] [border:1px_solid_var(--chat-line)] [color:var(--chat-frame-text)]'
+  'pad-optical-3.5 flex items-center justify-between rounded-chat-lg text-chat-sm leading-inherit bg-chat-frame-bg border border-chat-line text-chat-frame-text'
 const BANNER_BUTTON =
-  'py-1.5 px-2.5 rounded-chat-sm border-0 text-[0.6875rem] font-semibold cursor-pointer [background:var(--chat-accent)] [color:var(--chat-on-accent)]'
+  'pad-optical-2 rounded-chat-sm border-0 text-chat-xs leading-inherit font-semibold cursor-pointer bg-chat-accent text-chat-on-accent'
+const CAP = 'text-cap-box'
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onBackToChat()}})
   const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={BANNER_BUTTON}>
-      Back to chat
+      <span class={CAP}>Back to chat</span>
     </button>
   )
 }
@@ -38,11 +39,13 @@ export function Terminal(props: {model: TerminalModel; onBackToChat?: () => void
       </Show>
       <TerminalPrimitive.Banner>
         {(state) => (
-          <div class={BANNER} role="alert">
-            <span>{state.message ?? 'Terminal session ended'}</span>
-            <Show when={props.onBackToChat}>
-              <BackToChatButton onBackToChat={() => props.onBackToChat?.()} />
-            </Show>
+          <div class="p-2.5">
+            <div class={BANNER} role="alert">
+              <span class={CAP}>{state.message ?? 'Terminal session ended'}</span>
+              <Show when={props.onBackToChat}>
+                <BackToChatButton onBackToChat={() => props.onBackToChat?.()} />
+              </Show>
+            </div>
           </div>
         )}
       </TerminalPrimitive.Banner>

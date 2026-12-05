@@ -666,15 +666,6 @@
       "rules": {
         "unocss/blocklist": "off"
       }
-    },
-    {
-      "files": [
-        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
-        "packages/ui-kit-terminal/src/styled/terminal.tsx"
-      ],
-      "rules": {
-        "unocss/blocklist": "off"
-      }
     }
   ],
   "ignorePatterns": [

@@ -47,7 +47,7 @@ type PaneComposerProps = {
 const GHOST =
   'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent trans-color-bg enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'font-chat text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
-const GUTTER = 'flex-none select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
+const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
 const TRAILING_BTN =
   'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
 const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi'
@@ -152,7 +152,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-chat-inset">
+      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-3.5">
         <Show
           when={props.prompt}
           fallback={
