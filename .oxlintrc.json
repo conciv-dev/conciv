@@ -242,8 +242,6 @@
     },
     {
       "files": [
-        "packages/frontend-defaults/src/settings/settings-ui.tsx",
-        "packages/frontend-defaults/src/settings/shortcuts-list.tsx",
         "packages/frontend-defaults/src/shell/fab.tsx",
         "packages/plugins/test-runner/src/plugin-experimental.tsx",
         "packages/ui-kit-chat/src/primitives/composer/composer-actions.stories.tsx",

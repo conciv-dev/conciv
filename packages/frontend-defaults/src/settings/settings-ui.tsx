@@ -6,9 +6,9 @@ import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'm-0 font-chat-mono text-[0.59375rem] leading-[1.2] font-normal uppercase tracking-[0.14em] text-chat-dim whitespace-nowrap'
+  'm-0 block text-cap-box font-chat-mono text-[0.59375rem] font-normal uppercase tracking-[0.14em] text-chat-dim whitespace-nowrap'
 const BUTTON =
-  'inline-flex shrink-0 items-center gap-1.5 h-7 px-2.5 rounded-chat-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat text-[0.75rem] text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat text-[0.75rem] text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
 export const BUTTON_WARN = `${BUTTON} [border-color:color-mix(in_oklch,var(--chat-warn)_42%,transparent)] !text-chat-warn hover:!bg-[color-mix(in_oklch,var(--chat-warn)_10%,transparent)]`
 export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger [border-color:var(--chat-danger)] !text-chat-on-accent`
 const BADGE =
