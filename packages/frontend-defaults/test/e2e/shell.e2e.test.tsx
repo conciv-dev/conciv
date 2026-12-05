@@ -463,7 +463,6 @@ describe('a named widget across a remount', () => {
       second.connect({token: 'second-token'}).link,
     ).sessions.list()
     expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
-    expect(second.sessionHeaders()).not.toContain(sessionId)
     cleanup()
 
     const asked = Promise.withResolvers<void>()

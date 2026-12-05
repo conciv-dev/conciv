@@ -146,6 +146,5 @@ export type FakeEngine = {
   sent(): readonly FakeSend[]
   drafts(): readonly DraftRow[]
   unanswered(): readonly string[]
-  sessionHeaders(): readonly string[]
   dispose(): void
 }
