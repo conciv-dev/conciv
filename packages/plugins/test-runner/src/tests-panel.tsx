@@ -80,7 +80,7 @@ function FileRow(props: {ui: Ui; group: FileGroup; directory: string; running: b
           {relativePath(props.group.file, props.directory)}
         </span>
         <Show when={failed() > 0}>
-          <span class="pad-optical-0.75 text-chat-xs text-chat-danger rounded-chat-pill bg-chat-danger-14 shrink-0">
+          <span class="pad-optical-0.75 text-chat-xs text-chat-danger rounded-chat-pill bg-chat-danger-14 shrink-0 proportional-nums">
             <span class="text-cap-box block">{failingLabel(failed())}</span>
           </span>
         </Show>
@@ -113,7 +113,7 @@ function FailureCard(props: {
       </div>
       <span class="text-cap-box text-chat-xs text-chat-text-3 font-chat-mono truncate">{location()}</span>
       <p class="text-chat-xs text-chat-text-2 font-chat-mono whitespace-pre-wrap break-words">{props.error.message}</p>
-      <div class="flex flex-wrap gap-2">
+      <div class="text-cap-box flex flex-wrap gap-2">
         <Show when={props.canOpen}>
           <props.ui.Button
             size="small"
