@@ -15,7 +15,7 @@ export const IconWithActions: Story = {
     <div class="flex flex-col h-80 w-120">
       <Empty.Root>
         <Empty.Header>
-          <Empty.Media>
+          <Empty.Media variant="icon">
             <Search />
           </Empty.Media>
           <Empty.Title>No logs match these filters</Empty.Title>
@@ -67,7 +67,7 @@ export const InChartFrame: Story = {
     <div class="w-120">
       <Empty.Root class="border border-chat-line rounded-chat-surface-md border-dashed h-40">
         <Empty.Header>
-          <Empty.Media>
+          <Empty.Media variant="icon">
             <Sparkles />
           </Empty.Media>
           <Empty.Title>No cost yet</Empty.Title>

@@ -5,23 +5,23 @@ import {cva} from 'class-variance-authority'
 type EmptyMediaVariant = 'icon' | 'default'
 
 const root = cva(
-  'flex flex-1 flex-col items-center justify-center gap-4 min-w-0 min-h-0 p-6 font-chat text-center text-balance anim-rise',
+  'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 p-6 @md:p-12 border-dashed rounded-chat-surface-md font-chat text-center text-balance',
 )
-const header = cva('flex flex-col items-center gap-1 max-w-80 min-w-0')
+const header = cva('flex flex-col items-center gap-2 max-w-sm text-center')
 const media = cva('flex shrink-0 items-center justify-center mb-2 [&_svg]:pointer-events-none [&_svg]:shrink-0', {
   variants: {
     variant: {
-      icon: 'size-10 rounded-chat-surface-md border border-chat-line bg-chat-fill text-chat-text-2 [&_svg]:size-5',
       default: 'bg-transparent',
+      icon: 'flex shrink-0 items-center justify-center size-10 rounded-chat-surface-md bg-chat-fill text-chat-text [&_svg:not([class*=size-])]:size-6',
     },
   },
-  defaultVariants: {variant: 'icon'},
+  defaultVariants: {variant: 'default'},
 })
-const title = cva('m-0 text-chat-md text-chat-text-hi font-medium')
+const title = cva('text-chat-lg text-chat-text-hi font-medium tracking-tight')
 const description = cva(
-  'text-chat-sm text-chat-text-3 leading-relaxed [&>a]:text-chat-text-2 [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-chat-text',
+  'text-chat-sm text-chat-text-3 leading-relaxed [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-chat-accent',
 )
-const content = cva('flex flex-wrap items-center justify-center gap-2 w-full max-w-80 min-w-0')
+const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 text-chat-sm text-balance')
 
 function Root(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
@@ -38,17 +38,16 @@ function Media(props: HTMLArkProps<'div'> & {variant?: EmptyMediaVariant}): JSX.
   return (
     <ark.div
       data-slot="empty-icon"
-      data-variant={local.variant ?? 'icon'}
-      aria-hidden="true"
+      data-variant={local.variant ?? 'default'}
       {...rest}
       class={media({variant: local.variant, class: local.class})}
     />
   )
 }
 
-function Title(props: HTMLArkProps<'p'>): JSX.Element {
+function Title(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.p data-slot="empty-title" {...rest} class={title({class: local.class})} />
+  return <ark.div data-slot="empty-title" {...rest} class={title({class: local.class})} />
 }
 
 function Description(props: HTMLArkProps<'div'>): JSX.Element {

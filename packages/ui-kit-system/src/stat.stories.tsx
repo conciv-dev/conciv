@@ -9,7 +9,7 @@ type Story = StoryObj
 export const GroupOfFour: Story = {
   render: () => (
     <div class="w-120">
-      <Stat.Group aria-label="Last 24 hours">
+      <Stat.Group>
         <Stat.Root>
           <Stat.Label>Cost</Stat.Label>
           <Stat.ValueText>
@@ -38,16 +38,15 @@ export const GroupOfFour: Story = {
   ),
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
-    const group = within(canvas.getByRole('group', {name: 'Last 24 hours'}))
-    await expect(group.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    await expect(canvas.getAllByRole('term').map((term) => term.textContent)).toEqual([
       'Cost',
       'Runs',
       'Failed runs',
       'Errors',
     ])
-    await expect(group.getByText('USD')).toBeVisible()
-    await expect(group.getByText('128')).toBeVisible()
-    await expect(group.getByText('Up')).toBeInTheDocument()
-    await expect(group.getByText('12% from yesterday', {exact: false})).toBeVisible()
+    await expect(canvas.getByText('USD')).toBeVisible()
+    await expect(canvas.getByText('128')).toBeVisible()
+    await expect(canvas.getByText('Up')).toBeInTheDocument()
+    await expect(canvas.getByText('12% from yesterday', {exact: false})).toBeVisible()
   },
 }

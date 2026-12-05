@@ -73,7 +73,7 @@ function DownIndicator(props: IndicatorProps): JSX.Element {
 
 function Group(props: HTMLArkProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <ark.div role="group" {...rest} class={group({class: local.class})} />
+  return <ark.div data-scope="stat" data-part="group" {...rest} class={group({class: local.class})} />
 }
 
 export const Stat = {Root, Label, ValueText, ValueUnit, HelpText, UpIndicator, DownIndicator, Group}

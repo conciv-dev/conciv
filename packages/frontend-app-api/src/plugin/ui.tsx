@@ -412,7 +412,7 @@ const publicUi: Ui = {
     <Empty.Root class={props.class}>
       <Empty.Header>
         <Show when={props.icon}>
-          <Empty.Media>{props.icon}</Empty.Media>
+          <Empty.Media variant="icon">{props.icon}</Empty.Media>
         </Show>
         <Empty.Title>{props.title}</Empty.Title>
         <Show when={props.description}>
