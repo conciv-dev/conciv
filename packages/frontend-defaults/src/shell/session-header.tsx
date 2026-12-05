@@ -22,14 +22,14 @@ import {useStartSession} from '../app/start-session.js'
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
 const RAIL =
-  'flex h-15 shrink-0 box-border items-center gap-2.5 pe-3 ps-chat-inset pt-[13px] pb-[13px] [border-block-end:1px_solid_var(--chat-line-soft)]'
-const RAIL_LEFT = 'flex flex-1 flex-col justify-center min-w-0 gap-[3px]'
+  'flex shrink-0 items-center gap-2.5 pe-3 ps-chat-inset py-2 [border-block-end:1px_solid_var(--chat-line-soft)]'
+const RAIL_LEFT = 'flex flex-1 flex-col justify-center min-w-0 gap-0.5'
 const RAIL_MICROLABEL =
-  '[font-family:var(--chat-mono)] text-[length:var(--chat-text-micro)] leading-[1.2] uppercase tracking-[0.14em] [color:var(--chat-microlabel)] whitespace-nowrap'
+  'block text-cap-box [font-family:var(--chat-mono)] text-[length:var(--chat-text-micro)] uppercase tracking-[0.14em] [color:var(--chat-microlabel)] whitespace-nowrap'
 const RAIL_SEPARATOR = 'chat-rail-context-full [color:var(--chat-separator)] px-[5px]'
 const RAIL_TITLE_ROW =
-  'group flex items-center gap-1 min-w-0 min-h-7 [font-family:var(--chat-font-display)] text-[14.5px] leading-[1.25] font-semibold tracking-[-0.012em] [color:var(--chat-text-hi)]'
-const RAIL_TITLE = 'min-w-0 truncate'
+  'group flex items-center gap-1 min-w-0 [font-family:var(--chat-font-display)] text-[14.5px] font-semibold tracking-[-0.012em] [color:var(--chat-text-hi)]'
+const RAIL_TITLE = 'min-w-0 truncate text-cap-box'
 const RAIL_TITLE_LINE = 'flex items-center gap-2 min-w-0'
 const ROW_FAILED = 'Couldn’t load this session'
 const ROW_FAILED_LABEL = 'This session could not be loaded'
@@ -40,17 +40,17 @@ const RAIL_TITLE_RENAME =
 const GHOST =
   'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm [transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line-soft)] hover:text-chat-text'
 const PRESSED = 'aria-pressed:bg-chat-fill aria-pressed:border-chat-line-soft aria-pressed:text-chat-text-hi'
-const RAIL_MENU_CONTENT = 'p-2 w-72'
+const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
   'border-color': 'var(--chat-line)',
   'border-radius': 'var(--chat-radius-md)',
 }
 const RAIL_MENU_LABEL =
-  '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-microlabel)] px-1 pt-1'
+  '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-microlabel)] block px-optical-inset py-0.5'
 const RAIL_MENU_SEPARATOR = 'w-full border-0 [border-block-start:1px_solid_var(--chat-line-soft)] my-0.5'
 const RAIL_MENU_ROW =
-  '!justify-start gap-2 px-1 py-1.5 rounded-chat-sm text-[12.5px] [color:var(--chat-text-2)] w-full text-start focus-ring [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[color:var(--chat-text-hi)] disabled:opacity-40 disabled:cursor-default'
+  '!justify-start !pad-optical-2.25 rounded-chat-sm text-[12.5px] [color:var(--chat-text-2)] w-full text-start focus-ring [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[color:var(--chat-text-hi)] disabled:opacity-40 disabled:cursor-default'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 function SessionTitle(props: {
@@ -263,7 +263,9 @@ export function SessionHeader(): JSX.Element {
         <Popover.Positioner>
           <Popover.Content aria-label="Session options" class={RAIL_MENU_CONTENT} style={RAIL_MENU_CONTENT_STYLE}>
             <div>
-              <span class={RAIL_MENU_LABEL}>Session</span>
+              <span class={RAIL_MENU_LABEL}>
+                <span class="block text-cap-box">Session</span>
+              </span>
               <Suspense fallback={<SessionPillPending />}>
                 <SessionSelector
                   activeId={() => params().sessionId}
@@ -272,7 +274,9 @@ export function SessionHeader(): JSX.Element {
                 />
               </Suspense>
               <hr class={RAIL_MENU_SEPARATOR} />
-              <span class={RAIL_MENU_LABEL}>Context</span>
+              <span class={RAIL_MENU_LABEL}>
+                <span class="block text-cap-box">Context</span>
+              </span>
               <Suspense fallback={<UsagePending />}>
                 <ContextSummary usage={usage()} />
               </Suspense>
@@ -290,14 +294,14 @@ export function SessionHeader(): JSX.Element {
                       class={RAIL_MENU_ROW}
                       disabled={pane.chat().runInProgress() || pane.isRefreshing()}
                     >
-                      <RefreshCw class="size-4 block shrink-0" aria-hidden="true" />
+                      <RefreshCw class="icon-line block shrink-0" aria-hidden="true" />
                       Refresh the conversation
                     </Button>
                   )}
                 />
               </Show>
               <Button variant="plain" size="none" class={RAIL_MENU_ROW} onClick={popOut}>
-                <PictureInPicture2 class="size-4 block shrink-0" aria-hidden="true" />
+                <PictureInPicture2 class="icon-line block shrink-0" aria-hidden="true" />
                 Pop out to a window
               </Button>
             </div>

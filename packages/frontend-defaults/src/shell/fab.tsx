@@ -54,7 +54,7 @@ const FAB_UNAUTHORIZED_TRACK =
   'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--chat-ease-expo)_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] group-focus-visible:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] [@media(hover:none)]:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] [@media(hover:none)]:grid-cols-[1fr]'
 const FAB_UNAUTHORIZED =
   'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--chat-ease),visibility_0s_linear_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:visible group-focus-visible:visible [@media(hover:none)]:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] group-focus-visible:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] [@media(hover:none)]:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s]'
-const FAB_LABEL = 'block w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
+const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
 const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 text-chat-warn'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 text-chat-warn'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 text-chat-text-hi'
@@ -148,7 +148,7 @@ function EdgeTab(props: {tab: LauncherEdgeTab; suppressed: () => '' | undefined;
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 h-4.5 px-1 inline-flex items-center justify-center rounded-chat-pill bg-chat-accent text-chat-on-accent text-chat-micro font-semibold leading-none tabular-nums ring-2 ring-chat-panel pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-chat-accent text-chat-on-accent text-chat-micro font-semibold tabular-nums ring-2 ring-chat-panel pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)
@@ -236,7 +236,7 @@ export function ShellFab(props: {
             <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
             <Show when={!props.locked() && props.waiting().length > 0}>
               <span class={FAB_COUNT} aria-hidden="true">
-                {props.waiting().length}
+                <span class="block text-cap-box">{props.waiting().length}</span>
               </span>
             </Show>
           </span>
