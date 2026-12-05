@@ -8,7 +8,7 @@ import {useComments} from './comments.js'
 const PANEL =
   'flex-1 min-h-0 w-96 max-w-full pointer-events-auto flex flex-col bg-chat-panel text-chat-text border border-chat-line rounded-chat-surface-lg shadow-chat-lg overflow-hidden anim-presence-in'
 const TOGGLE = 'pointer-events-auto shadow-chat-lg'
-const FEED_ITEM = 'w-full h-auto justify-start text-start px-3 py-2.5 rounded-none'
+const FEED_ITEM = 'w-full h-auto justify-start text-start !text-chat-sm !leading-normal !pad-optical-2.5 rounded-none'
 
 const TextPart = z.object({text: z.string()})
 const MentionPart = z.object({label: z.string()})
@@ -42,7 +42,9 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
         <span class="flex gap-2 items-center">
           <span
             class={
-              unread() ? 'text-chat-sm text-chat-text font-semibold truncate' : 'text-chat-sm text-chat-text-2 truncate'
+              unread()
+                ? 'text-cap-box text-chat-sm text-chat-text font-semibold truncate'
+                : 'text-cap-box text-chat-sm text-chat-text-2 truncate'
             }
           >
             {model.displayName(props.root)}
@@ -51,13 +53,13 @@ function FeedItem(props: {root: CommentRow}): JSX.Element {
             <span class="sr-only">unread</span>
             <span class="rounded-full bg-chat-accent shrink-0 size-2" aria-hidden="true" />
           </Show>
-          <span class="text-chat-xs text-chat-text-3 ms-auto shrink-0">
+          <span class="text-cap-box text-chat-xs text-chat-text-3 ms-auto shrink-0">
             <ui.RelativeTime value={new Date(activity())} />
           </span>
         </span>
-        <span class="text-chat-sm text-chat-text-2 truncate">{readText(props.root)}</span>
+        <span class="text-cap-box text-chat-sm text-chat-text-2 truncate">{readText(props.root)}</span>
         <Show when={replies() > 0}>
-          <span class="text-chat-xs text-chat-text-3">{replyLabel(replies())}</span>
+          <span class="text-cap-box text-chat-xs text-chat-text-3">{replyLabel(replies())}</span>
         </Show>
         <span class="sr-only">{model.threadParticipants(props.root.cid).join(', ')}</span>
       </span>
@@ -101,8 +103,8 @@ export function Inbox(): JSX.Element {
   return (
     <Show when={model.inboxOpen()}>
       <aside class={PANEL} aria-label="Comments inbox">
-        <header class="py-1.5 pe-1.5 ps-3 border-b border-chat-line-soft flex items-center justify-between">
-          <span class="text-chat-sm text-chat-text font-medium">Comments</span>
+        <header class="pad-optical-2 text-chat-sm border-b border-chat-line-soft flex items-center justify-between">
+          <span class="text-cap-box text-chat-text font-medium">Comments</span>
           <ui.Tooltip value="Close inbox" placement="bottom">
             <ui.IconButton
               icon="x"
