@@ -27,7 +27,7 @@ const ROW =
 const ROW_TERMINAL =
   'w-full flex items-center pad-optical-2.5 text-start text-[length:var(--chat-text-md)] leading-[var(--chat-trace-gutter)] text-chat-frame-text [border-block-end:1px_solid_var(--chat-frame-line)]'
 const ROW_FLUSH =
-  'w-full flex items-center gap-1.5 pe-2.5 text-start text-[length:var(--chat-text-md)] text-chat-text-2 [background:var(--chat-fill)]'
+  'w-full flex items-center pad-optical-2.5 text-start text-[length:var(--chat-text-md)] leading-[var(--chat-trace-gutter)] text-chat-text-2 [background:var(--chat-fill)]'
 const TRIGGER = `group ${ROW} cursor-pointer select-none [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
 const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
 const TRIGGER_FLUSH = `group ${ROW_FLUSH} cursor-pointer select-none [transition:background_200ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] focus-visible:[outline:0.125rem_solid_var(--chat-accent)] [outline-offset:-2px]`
