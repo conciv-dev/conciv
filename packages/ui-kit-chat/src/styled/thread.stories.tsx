@@ -259,7 +259,7 @@ function StoryPageCard(props: GroupRenderProps): JSX.Element {
   return (
     <Show when={call()}>
       {(click) => (
-        <ToolCard title="Clicked the counter" part={click()} result={props.resultFor(click().id)} folded flushHeader>
+        <ToolCard title="Clicked the counter" part={click()} result={props.resultFor(click().id)} folded>
           {props.children}
         </ToolCard>
       )}
