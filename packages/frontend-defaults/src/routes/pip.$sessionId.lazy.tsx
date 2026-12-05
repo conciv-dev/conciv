@@ -14,9 +14,9 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 
 const PIP_ACTION =
-  'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 [&_svg]:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
+  'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 svg:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
 const POPPED_OUT =
-  'fixed inset-0 pointer-events-auto flex flex-col items-center justify-center gap-3 p-6 text-center [background:var(--chat-bg)] text-chat-text font-chat text-[0.875rem] leading-[1.45]'
+  'fixed inset-0 pointer-events-auto flex flex-col items-center justify-center gap-3 p-6 text-center bg-chat-bg text-chat-text font-chat text-chat-body leading-chat'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
 
@@ -72,7 +72,7 @@ function PipSession(): JSX.Element {
                 {(key) => (
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
-                    <div class="flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-[0.875rem] leading-[1.45]">
+                    <div class="flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-chat-body leading-chat">
                       <EngineStaleNotice />
                       <EngineUnreachableNotice />
                       <div class="flex justify-end px-2 py-1">

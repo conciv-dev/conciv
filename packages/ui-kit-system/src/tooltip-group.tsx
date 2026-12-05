@@ -93,20 +93,20 @@ const FUSE_INSET = 4
 const FUSE_OFFSET = 4
 const FUSE_THICKNESS = 2
 
-const LABEL = 'fixed top-0 left-0 z-[2147483647] pointer-events-none block'
+const LABEL = 'fixed top-0 left-0 z-2147483647 pointer-events-none block'
 const BOX =
-  'absolute inset-0 rounded-[8px] bg-chat-panel text-chat-text text-[12.5px] font-medium leading-[1.2] tracking-[-0.01em] [box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)]'
+  'absolute inset-0 rounded-lg bg-chat-panel text-chat-text text-chat-base font-medium leading-tight tracking-chat-tight shadow-tooltip'
 const LAYER = 'absolute inset-0 flex items-center justify-center'
 const TEXT = 'flex shrink-0 items-center justify-center w-max max-w-56 text-center'
-const ARROW_BASE = 'absolute size-2 -m-1 rotate-45 rounded-[2px] bg-chat-panel'
+const ARROW_BASE = 'absolute size-2 rotate-45 rounded-xs bg-chat-panel'
 const ARROW: Record<TooltipSide, string> = {
-  top: `${ARROW_BASE} bottom-px`,
-  bottom: `${ARROW_BASE} top-px`,
-  left: `${ARROW_BASE} right-px`,
-  right: `${ARROW_BASE} left-px`,
+  top: `${ARROW_BASE} bottom-px -translate-x-1 translate-y-1`,
+  bottom: `${ARROW_BASE} top-px -translate-x-1 -translate-y-1`,
+  left: `${ARROW_BASE} right-px translate-x-1 -translate-y-1`,
+  right: `${ARROW_BASE} left-px -translate-x-1 -translate-y-1`,
 }
 const PROBE = 'fixed top-0 left-0 size-0 pointer-events-none invisible'
-const FUSE = 'fixed top-0 left-0 z-[2147483647] pointer-events-none rounded-full bg-chat-accent'
+const FUSE = 'fixed top-0 left-0 z-2147483647 pointer-events-none rounded-full bg-chat-accent'
 
 const GroupContext = createContext<TooltipGroupApi>()
 

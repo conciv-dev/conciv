@@ -40,6 +40,12 @@ ${s} [data-part=item-text]{
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
+  text-box:trim-both cap alphabetic;
+  min-height:1lh;
+}
+@supports (text-box: cap alphabetic){
+  ${s} [data-part=branch-text],
+  ${s} [data-part=item-text]{padding-block:calc((1lh - 1cap) / 2)}
 }
 
 ${s} [data-part=branch-indicator]{

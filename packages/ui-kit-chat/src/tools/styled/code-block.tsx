@@ -43,47 +43,49 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
 
 export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line rounded-chat-sm'
 
-const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
+const PAINTLESS_HIGHLIGHT = 'shiki-paintless'
 
-const NO_GAPS = '[--diffs-gap-block:0px] [--diffs-gap-inline:0px]'
-const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
+const NO_GAPS = 'diffs-gap-0'
+const HEADED_GAP = 'diffs-gap-block-2'
 
 const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-chat-sm'
-const BOX = `${BOX_BASE} bg-chat-sunken [--clamp-fade-from:var(--chat-sunken)]`
-const BOX_FOLD = `${BOX_BASE} [--clamp-fade-from:var(--chat-fill)]`
-const ROOM_FOR_CORNER = '[&>[data-code-corner]~[data-code-viewport]]:pe-14'
-const GAPS_UNDER_HEADER =
-  '[&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-block:0.5rem] [&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-inline:0.5rem]'
+const BOX = `${BOX_BASE} bg-chat-sunken clamp-fade-from-chat-sunken`
+const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
 const BOX_TONE: Record<CodeBlockTone, string> = {
   normal: 'border-chat-line',
   error: 'border-chat-danger-line',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS}`
-const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem] border-t border-chat-line`
-const CORNER_ACTIONS = 'absolute top-1 end-1 z-2 flex items-center gap-0.5'
+const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-code-corner:pe-14 peer-data-code-header:diffs-gap-2`
+const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-chat-line'
+const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
-const EXPAND_BUTTON = '[font-family:var(--chat-mono)] tabular-nums'
+const EXPAND_BUTTON = 'font-chat-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW_FOLD = 'box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
+const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
 const HEADER_ROW = `${HEADER_ROW_FOLD} bg-chat-fill border-b border-chat-line`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-text-2',
-  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-danger',
+  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-text-2',
+  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 text-chat-text-3'
 const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
-const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} [font-family:var(--chat-mono)]`
+const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-chat-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
-  xs: 'text-[length:var(--chat-text-xs)] leading-[var(--chat-trace-gutter)]',
-  sm: 'text-[length:var(--chat-text-sm)]',
+  xs: 'text-chat-xs leading-chat-gutter',
+  sm: 'text-chat-sm',
+}
+
+const CODE_TEXT_SIZE = {
+  xs: TEXT_SIZE.xs,
+  sm: 'text-chat-sm leading-5',
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {
-  headed: {default: '[max-height:calc(2.5rem+11lh)]', tall: '[max-height:calc(2.5rem+17lh)]'},
-  plain: {default: '[max-height:11lh]', tall: '[max-height:17lh]'},
+  headed: {default: 'max-h-headed-11lh', tall: 'max-h-headed-17lh'},
+  plain: {default: 'max-h-11lh', tall: 'max-h-17lh'},
 }
 
 type CodeBlockTone = 'normal' | 'error'
@@ -98,8 +100,8 @@ type OverflowLabel = (hiddenLines: number) => string
 
 const CLAMP_SIZE: Record<Exclude<HeightCap, 'none'>, TraceClampSize> = {result: 'default', log: 'tall'}
 
-const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} [font-family:var(--chat-mono)]`, {
-  variants: {size: TEXT_SIZE},
+const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-chat-mono`, {
+  variants: {size: CODE_TEXT_SIZE},
   defaultVariants: {size: 'xs'},
 })
 
@@ -211,7 +213,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     collapsed: () => local.collapsed === true,
   }
   const boxClass = () =>
-    `${block.collapsed() ? BOX_FOLD : BOX}  ${ROOM_FOR_CORNER}  ${GAPS_UNDER_HEADER}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
+    `${block.collapsed() ? BOX_FOLD : BOX}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
   return (
     <CodeBlockContext.Provider value={block}>
       <Show
@@ -334,8 +336,10 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
     </Suspense>
   )
   return (
-    <Show when={block} fallback={view(`${CODE_CONTENT}  ${TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
-      {(current) => <CodeBlockViewport>{view(`${CODE_CONTENT}  ${TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>}
+    <Show when={block} fallback={view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
+      {(current) => (
+        <CodeBlockViewport>{view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
+      )}
     </Show>
   )
 }

@@ -7,4 +7,6 @@ export const radius = {
   'chat-pill': 'var(--chat-radius-pill)',
   'chat-chip': 'var(--chat-radius-chip)',
   'chat-sm': 'var(--chat-radius-sm)',
+  'chat-md': 'var(--chat-radius-md)',
+  'chat-lg': 'var(--chat-radius-lg)',
 } satisfies Theme['radius']

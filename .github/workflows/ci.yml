@@ -347,6 +347,7 @@ jobs:
       - run: pnpm conciv-publish check-turbo-depends-on
       - run: pnpm conciv-publish check-dependency-loops
       - run: pnpm conciv-publish check-plugin-ui-kit
+      - run: pnpm conciv-publish check-uno-blocklist
       # oxlint and oxfmt over the whole repo (apps/ too), as the turbo root tasks //#lint and //#format.
       # Runs before any build step: the unocss lint rule loads the root uno.config.ts, which reads the preset's source.
       - run: pnpm exec turbo run quality

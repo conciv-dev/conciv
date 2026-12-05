@@ -24,15 +24,15 @@ const TONE: Record<ComposerPillTone, string> = {
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 
 const PILL =
-  'relative min-w-0 max-w-full !pad-optical-1.25 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-chat-fill-strong focus-ring after:content-[""] after:absolute after:-inset-y-2.5 after:inset-x-0'
+  'relative min-w-0 max-w-full !pad-optical-1.25 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-chat-fill-strong focus-ring after:content-empty after:absolute after:-inset-y-2.5 after:inset-x-0'
 
-const PANEL = 'w-80 max-w-[calc(100vw-2rem)] p-1 font-chat text-chat-sm'
+const PANEL = 'w-80 max-w-viewport-inset p-1 font-chat text-chat-sm'
 
 const PANEL_BODY = 'flex flex-col items-start gap-2 px-2.5 pb-2 min-w-0 max-h-80 overflow-y-auto overscroll-contain'
 
-const MENU = 'w-max max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto overscroll-contain'
+const MENU = 'w-max max-w-viewport-inset max-h-80 overflow-y-auto overscroll-contain'
 
-const HEADING = `${LIST_PANEL_GROUP_LABEL} block shrink-0 line-clamp-3 [overflow-wrap:anywhere]`
+const HEADING = `${LIST_PANEL_GROUP_LABEL} block shrink-0 line-clamp-3 wrap-anywhere`
 
 const PLACEMENT = {placement: 'top-start'} as const
 
@@ -101,7 +101,7 @@ function PluginPill(props: {plugin: string; pill: ComposerPill; input: ComposerP
                   <Menu.Positioner>
                     <Menu.Content class={MENU} aria-label={current().title ?? current().label}>
                       <Menu.ItemGroup>
-                        <Menu.ItemGroupLabel class="block line-clamp-3 max-w-80 [overflow-wrap:anywhere]">
+                        <Menu.ItemGroupLabel class="block line-clamp-3 max-w-80 wrap-anywhere">
                           <span dir="auto">{current().title ?? current().label}</span>
                         </Menu.ItemGroupLabel>
                         <For each={rows()}>

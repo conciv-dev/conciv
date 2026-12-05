@@ -10,38 +10,34 @@ import {Icon, type IconProps} from '../../icons/icon.js'
 import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL =
-  'text-cap-box uppercase text-chat-micro leading-none tracking-widest [font-family:var(--chat-mono)] flex-none'
+  'text-cap-box uppercase text-chat-micro leading-none tracking-widest font-chat-mono flex-none'
 export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
-export const TRACE_INDENT = 'ps-[var(--chat-trace-gutter)]'
+export const TRACE_INDENT = 'ps-chat-gutter'
 const TRACE_END = 'pe-2'
-export const TRACE_HOVER_INDENT = `ps-[var(--chat-trace-gutter)] ${TRACE_END}`
+export const TRACE_HOVER_INDENT = `ps-chat-gutter ${TRACE_END}`
 export const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
-export const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
+export const TRACE_LABEL_COLUMN = 'min-w-trace-label'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
-export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
-const MARK =
-  'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none [font-family:var(--chat-mono)]'
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:transition-none hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
+const MARK = 'text-cap-box select-none flex-none w-chat-mark text-center text-chat-xs leading-none font-chat-mono'
 const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
 const LEAD_ICON = 'flex-none text-chat-dim'
-const TARGET =
-  'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
-const RUN_TEXT =
-  'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-text-2'
+const TARGET = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-target'
+const RUN_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-text-2'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2'
-const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)]'
+const META = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono'
 export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
-const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70 data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
+const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-closed:opacity-70 data-closed:-rotate-90 trans-op-rotate motion-reduce:transition-none`
 
 const RING =
-  'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full [border:1.5px_solid_var(--chat-accent)]'
-const RING_DOT =
-  'size-chat-mark-dot rounded-full [background:var(--chat-accent)] [box-shadow:0_0_4px_var(--chat-accent)] anim-run-ring'
+  'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full border-1.5 border-chat-accent'
+const RING_DOT = 'size-chat-mark-dot rounded-full bg-chat-accent shadow-chat-accent-glow anim-run-ring'
 const NOTE_GLYPH = `${MARK} text-chat-dim`
 
 type MarkFace = {glyph: string; label: string; tone: string}

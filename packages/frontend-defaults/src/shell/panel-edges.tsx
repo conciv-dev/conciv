@@ -7,12 +7,9 @@ const PANEL_MIN_HEIGHT = 400
 const PANEL_MIN_WIDTH = 448
 const PANEL_DEFAULT_WIDTH = 500
 
-const PANEL_TICK_TOP =
-  'absolute inset-inline-0 top-0 h-1.25 pointer-events-none [background-image:repeating-linear-gradient(90deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]'
-const PANEL_TICK_LEFT =
-  'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none [background-image:repeating-linear-gradient(180deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]'
-const RESIZE =
-  'absolute z-[3] focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
+const PANEL_TICK_TOP = 'absolute inset-inline-0 top-0 h-1.25 pointer-events-none bg-perforation-x'
+const PANEL_TICK_LEFT = 'absolute inset-block-0 left-0 w-1 -z-1 pointer-events-none bg-perforation-y'
+const RESIZE = 'absolute z-3 focus-visible:outline-none focus-visible:bg-chat-accent-20 focus-visible:ring-inset-accent'
 const RESIZE_Y = 'left-0 right-0 h-2 cursor-ns-resize'
 const RESIZE_X = 'top-0 bottom-0 w-2 cursor-ew-resize'
 

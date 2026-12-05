@@ -12,13 +12,13 @@ import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 
 const TRIGGER =
-  'flex items-center justify-between w-full pad-optical-1.5 [&_svg]:icon-line rounded-chat-surface-md bg-chat-sunken text-chat-text-hi text-[0.8125rem] leading-5 font-chat [border-width:1px] [border-style:solid] border-chat-line-2 cursor-pointer trans-border focus-ring data-[state=open]:border-chat-accent data-[invalid]:border-chat-danger data-[invalid]:[box-shadow:0_0_0_0.1875rem_color-mix(in_oklch,var(--chat-danger)_14%,transparent)] data-[readonly]:bg-chat-fill-soft data-[readonly]:text-chat-text-2 data-[readonly]:cursor-default data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+  'flex items-center justify-between w-full pad-optical-1.5 svg:icon-line rounded-chat-surface-md bg-chat-sunken text-chat-text-hi text-chat-md leading-5 font-chat border border-solid border-chat-line-2 cursor-pointer trans-border focus-ring data-open:border-chat-accent data-invalid:border-chat-danger data-invalid:ring-danger data-readonly:bg-chat-fill-soft data-readonly:text-chat-text-2 data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTENT =
-  'hidden data-[state=open]:flex data-[state=open]:anim-combo flex-col gap-0.5 z-[2147483647] min-w-[var(--reference-width)] max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-[0.8125rem] optical-inset-2 font-chat focus-visible:outline-none'
+  'hidden data-open:flex data-open:anim-combo flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
 const ITEM =
-  'flex items-center justify-between pad-optical-2 [&_svg]:icon-line rounded-chat-surface-sm text-[0.8125rem] text-chat-text-2 cursor-pointer select-none outline-none data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[state=checked]:text-chat-accent data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
-const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-[0.6875rem] font-chat text-chat-text-3 uppercase tracking-wide'
-const LABEL = 'text-[0.75rem] text-chat-text-2 font-chat'
+  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text-2 cursor-pointer select-none outline-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-checked:text-chat-accent data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-chat-xs font-chat text-chat-text-3 uppercase tracking-wide'
+const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,

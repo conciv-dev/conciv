@@ -21,12 +21,12 @@ import {nativeFocusPart} from './native-focus.js'
 import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
 
 const ROOT =
-  'inline-flex items-center gap-2 cursor-pointer select-none data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+  'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL =
-  'relative inline-flex items-center w-8 h-4.5 rounded-chat-pill bg-chat-fill-strong [border:1px_solid_var(--chat-line)] [transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:[transition-duration:1ms] touch-pan-y data-[state=checked]:bg-chat-accent data-[state=checked]:[border-color:var(--chat-accent)] data-[focus-visible]:[outline:0.125rem_solid_var(--chat-accent)] data-[focus-visible]:[outline-offset:0.125rem]'
+  'relative inline-flex items-center w-8 h-4.5 rounded-chat-pill bg-chat-fill-strong border border-chat-line trans-switch touch-pan-y data-checked:bg-chat-accent data-checked:border-chat-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const THUMB =
-  'size-3.5 rounded-chat-pill bg-chat-text translate-x-0.5 [transition:background-color_320ms_ease] motion-reduce:[transition-duration:1ms] data-[state=checked]:translate-x-3.5 data-[state=checked]:bg-chat-on-accent'
-const LABEL = 'text-[0.8125rem] font-chat text-chat-text-2'
+  'size-3.5 rounded-chat-pill bg-chat-text translate-x-0.5 trans-switch-thumb data-checked:translate-x-3.5 data-checked:bg-chat-on-accent'
+const LABEL = 'text-chat-md font-chat text-chat-text-2'
 
 const THUMB_INSET = 2
 const POSITION_SPRING = {stiffness: 170, damping: 21.5, mass: 0.9}

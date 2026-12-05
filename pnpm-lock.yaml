@@ -4938,6 +4938,12 @@ importers:
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.8.1
+      '@unocss/config':
+        specifier: ^66.13.0
+        version: 66.13.0
+      '@unocss/core':
+        specifier: ^66.13.0
+        version: 66.13.0
       citty:
         specifier: 'catalog:'
         version: 0.2.2

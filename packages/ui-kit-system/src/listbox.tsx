@@ -12,7 +12,7 @@ import {CAP_TEXT, CapText} from './cap-text.js'
 
 const CONTENT = 'flex flex-col outline-none rounded-chat-surface-sm focus-ring'
 const ITEM =
-  'flex items-center gap-3 pad-optical-2 rounded-chat-surface-sm cursor-pointer select-none outline-none trans-bg hover:bg-chat-fill data-[highlighted]:bg-chat-fill data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+  'flex items-center gap-3 pad-optical-2 rounded-chat-surface-sm cursor-pointer select-none outline-none trans-bg hover:bg-chat-fill data-highlighted:bg-chat-fill data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 
 type RootProps<Item extends CollectionItem> = ListboxRootComponentProps<
   Item,

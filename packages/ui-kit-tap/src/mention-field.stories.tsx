@@ -16,7 +16,9 @@ function Harness(props: {placeholder?: string}) {
   const [sent, setSent] = createSignal<MentionSegment[] | null>(null)
   return (
     <div class="flex flex-col gap-3">
-      <MentionField items={filter} onSubmit={setSent} placeholder={props.placeholder} ariaLabel="Comment" />
+      <div class="min-h-60">
+        <MentionField items={filter} onSubmit={setSent} placeholder={props.placeholder} ariaLabel="Comment" />
+      </div>
       <output aria-label="Sent" class="text-[0.6875rem] text-chat-text-3">
         {JSON.stringify(sent())}
       </output>

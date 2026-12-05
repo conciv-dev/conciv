@@ -90,6 +90,7 @@
       }
     ],
     "unocss/order": "warn",
+    "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
@@ -649,6 +650,54 @@
         "packages/ui-kit-system/src/scripts/**"
       ],
       "rules": {"no-console": "off"}
+    },
+    {
+      "files": [
+        "**/*.stories.ts",
+        "**/*.stories.tsx",
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "apps/site/**",
+        "apps/examples/**",
+        "apps/storybook/**",
+        "packages/uno-preset/**"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
+    },
+    {
+      "files": [
+        "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
+        "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/bash-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/discovered-apis-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/search-card.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/search-matches.tsx",
+        "packages/ui-kit-chat-tools/src/styled/tools/todo-card.tsx",
+        "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx",
+        "packages/ui-kit-chat/src/primitives/thread/thread.tsx",
+        "packages/ui-kit-chat/src/styled/action-bar.tsx",
+        "packages/ui-kit-chat/src/styled/activity.tsx",
+        "packages/ui-kit-chat/src/styled/attachment-ui.tsx",
+        "packages/ui-kit-chat/src/styled/branch-picker.tsx",
+        "packages/ui-kit-chat/src/styled/classes.ts",
+        "packages/ui-kit-chat/src/styled/composer.tsx",
+        "packages/ui-kit-chat/src/styled/follow-up-suggestions.tsx",
+        "packages/ui-kit-chat/src/styled/group.tsx",
+        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
+        "packages/ui-kit-chat/src/styled/markdown-renderer.tsx",
+        "packages/ui-kit-chat/src/styled/morph-label.tsx",
+        "packages/ui-kit-chat/src/styled/reasoning.tsx",
+        "packages/ui-kit-chat/src/styled/shimmer.ts",
+        "packages/ui-kit-chat/src/styled/thread.tsx",
+        "packages/ui-kit-chat/src/styled/virtual-lines.tsx",
+        "packages/ui-kit-terminal/src/styled/terminal.tsx"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
     }
   ],
   "ignorePatterns": [

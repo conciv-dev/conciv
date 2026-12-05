@@ -25,11 +25,11 @@ type Hovered = {rect: DOMRect; tag: string; file: string | null; host: Element}
 type AltPress = {id: symbol; whileEditing: boolean}
 
 const SRC_SELECTOR = '[data-tsd-source]'
-const GLIDE = 'transition-transform duration-[80ms] ease-chat'
+const GLIDE = 'transition-transform duration-80 ease-chat'
 const BOX =
-  'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-chat-accent-08 [outline:2px_solid_var(--chat-accent)] shadow-[0_0_0_1px_var(--chat-accent-line),0_0_16px_var(--chat-accent-20)]'
+  'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-chat-accent-08 outline-focus shadow-chat-pick'
 const LABEL =
-  'fixed left-0 top-0 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-[80vw] whitespace-nowrap -mt-1 text-chat-xs font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
+  'fixed left-0 -top-1 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-80vw whitespace-nowrap text-chat-xs font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
 const HINT =
   'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-chat-panel text-chat-text-2 border border-chat-line shadow-chat-lg text-xs'
 

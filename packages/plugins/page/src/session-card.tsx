@@ -49,47 +49,48 @@ const SESSION_SUMMARY = 'the AI drove the live page'
 
 const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE =
-  'flex-initial min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] leading-[var(--chat-trace-gutter)]'
-const HEAD_COUNT = `hidden @sm:inline flex-none min-w-[9ch] text-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
-const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-[1lh]'
+const HEAD_TITLE = 'flex-initial min-w-9ch text-chat-md text-chat-text leading-chat-gutter'
+const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-chat-mono text-chat-xs text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
+const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
 const HEAD_STATE =
-  'hidden @xs:grid flex-none min-w-[9ch] justify-items-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)]'
-const HEAD_STATE_LIVE = 'text-cap-box [color:var(--chat-accent)]'
+  'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-chat-mono text-chat-xs leading-inherit'
+const HEAD_STATE_LIVE = 'text-cap-box text-chat-accent'
 const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
+const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
 const RAIL =
-  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
+  'p-0 list-none grid gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
-  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
-const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
+  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 transition-background-color duration-140 ease-chat hover:bg-chat-accent-08'
+const ROW_ENTRANCE = 'in-data-open:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
-  'animate-delay-[0ms]',
-  'animate-delay-[25ms]',
-  'animate-delay-[50ms]',
-  'animate-delay-[75ms]',
-  'animate-delay-[100ms]',
-  'animate-delay-[125ms]',
-  'animate-delay-[150ms]',
-  'animate-delay-[175ms]',
+  'animate-delay-0',
+  'animate-delay-25',
+  'animate-delay-50',
+  'animate-delay-75',
+  'animate-delay-100',
+  'animate-delay-125',
+  'animate-delay-150',
+  'animate-delay-175',
 ] as const
-const ROW_GLYPH =
-  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md [border:1px_solid_var(--chat-line)] text-[length:var(--chat-text-xs)] [font-family:var(--chat-mono)] tabular-nums text-chat-text-3'
-const ROW_GLYPH_DONE = `${ROW_GLYPH} [border:1px_solid_var(--chat-success)]`
-const ROW_GLYPH_ERROR = `${ROW_GLYPH} [border:1px_solid_var(--chat-danger-line)]`
-const ROW_GLYPH_ACTIVE = `${ROW_GLYPH} [border:1px_solid_color-mix(in_srgb,var(--chat-accent)_50%,transparent)]`
+const GLYPH_BOX =
+  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-chat-mono tabular-nums text-chat-text-3'
+const ROW_GLYPH = `${GLYPH_BOX} border-chat-line`
+const ROW_GLYPH_DONE = `${GLYPH_BOX} border-chat-success`
+const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-chat-danger-line`
+const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-chat-accent/50`
 const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
 const ROW_VERB =
-  'inline-flex items-center gap-1 [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] [transition:color_140ms_var(--chat-ease)]'
+  'inline-flex items-center gap-1 font-chat-mono text-chat-xs leading-inherit transition-color duration-140 ease-chat'
 const ROW_VERB_NEUTRAL = `${ROW_VERB} text-chat-text-3 group-hover:text-chat-text-2`
-const ROW_VERB_DONE = `${ROW_VERB} [color:var(--chat-success)]`
-const ROW_VERB_ERROR = `${ROW_VERB} [color:var(--chat-danger)]`
+const ROW_VERB_DONE = `${ROW_VERB} text-chat-success`
+const ROW_VERB_ERROR = `${ROW_VERB} text-chat-danger`
 const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap text-cap-box'
-const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-[length:var(--chat-text-sm)]'
-const ROW_TARGET = `${TARGET} [color:var(--chat-text)]`
-const ROW_TARGET_ERROR = `${TARGET} [color:var(--chat-danger)]`
+const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-chat-sm leading-inherit'
+const ROW_TARGET = `${TARGET} text-chat-text`
+const ROW_TARGET_ERROR = `${TARGET} text-chat-danger`
 const ROW_TARGET_ABORTED = `${TARGET} text-chat-text-3`
 const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
 const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'
@@ -347,7 +348,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             />
           }
         >
-          <ul class={RAIL}>
+          <ul class={RAIL} style={RAIL_COLUMNS}>
             <Index each={steps()}>
               {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
             </Index>

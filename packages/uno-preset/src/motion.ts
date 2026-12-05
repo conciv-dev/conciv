@@ -66,6 +66,13 @@ export const motion = {
   'anim-think-shimmer':
     'animate-chat-think-shimmer animate-duration-[1.6s] animate-ease-linear animate-iteration-count-infinite motion-reduce:animate-none',
 
+  'toast-stacked':
+    '[translate:var(--x)_var(--y)] [scale:var(--scale)] [z-index:var(--z-index)] [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] [transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)] motion-reduce:[transition:opacity_240ms_var(--chat-ease)]',
+  'transform-pop-from': '[transform:translateY(8px)_scale(0.98)]',
+  'indicator-motion':
+    '[--transition-duration:var(--chat-duration-normal)] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]',
+  'indicator-motion-slow':
+    '[--transition-duration:var(--chat-duration-slow)] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]',
   'trans-morph':
     '[transition:width_var(--chat-duration-normal)_var(--chat-ease),height_var(--chat-duration-normal)_var(--chat-ease),border-radius_var(--chat-duration-normal)_var(--chat-ease),rotate_var(--chat-duration-normal)_var(--chat-ease)] motion-reduce:[transition:none]',
   'trans-bg': '[transition:background-color_var(--chat-duration-fast)_var(--chat-ease)]',

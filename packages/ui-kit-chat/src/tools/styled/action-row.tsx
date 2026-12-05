@@ -4,15 +4,13 @@ import {Button} from '@conciv/ui-kit-system'
 import {FOCUS} from '../../styled/classes.js'
 
 const actionButton = cva(
-  `flex-none inline-flex items-center rounded-chat-sm pad-optical-1.25 font-semibold text-[length:var(--chat-text-sm)] leading-none ${FOCUS}`,
+  `flex-none inline-flex items-center rounded-chat-sm pad-optical-1.25 font-semibold text-chat-sm leading-none ${FOCUS}`,
   {
     variants: {
       intent: {
-        neutral:
-          '[background:var(--chat-fill)] [border-color:var(--chat-line)] text-chat-text-2 hover:[background:var(--chat-fill-strong)]',
-        deny: '[background:var(--chat-fill)] [border-color:var(--chat-line)] text-chat-text-2 hover:[background:var(--chat-fill-strong)] hover:text-chat-danger',
-        allow:
-          '[background:var(--chat-accent)] [border-color:var(--chat-accent)] text-chat-on-accent hover:[background:var(--chat-accent-hi)]',
+        neutral: 'text-chat-text-2',
+        deny: 'text-chat-text-2 hover:text-chat-danger',
+        allow: '',
       },
     },
     defaultVariants: {intent: 'neutral'},
@@ -30,7 +28,7 @@ export function ActionButton(
   const [local, rest] = splitProps(props, ['intent', 'class'])
   return (
     <Button
-      variant="plain"
+      variant={local.intent === 'allow' ? 'solid' : 'outline'}
       size="none"
       class={`${actionButton({intent: local.intent ?? 'neutral'})}  ${local.class ?? ''}`}
       {...rest}

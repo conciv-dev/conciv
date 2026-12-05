@@ -167,12 +167,10 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
               </span>
               <span class="text-cap-box">The project's test runner could not start</span>
             </div>
-            <div class="text-cap-box">
-              <p class="text-chat-xs text-chat-text-2 font-chat-mono whitespace-pre-wrap break-words">
-                {view().reason}
-              </p>
-              <p class="text-chat-xs text-chat-text-2 mt-2">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
-            </div>
+            <p class="text-cap-box text-chat-xs text-chat-text-2 font-chat-mono whitespace-pre-wrap break-words">
+              {view().reason}
+            </p>
+            <p class="text-cap-box text-chat-xs text-chat-text-2">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
           </div>
         )}
       </Show>

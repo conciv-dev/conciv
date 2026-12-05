@@ -12,8 +12,8 @@ import {ShapedValue} from './shaped-content.js'
 import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from './code-block.js'
 import {ErrorBlock} from './error-block.js'
 
-const SUMMARY = 'text-chat-text-2 text-[length:var(--chat-text-sm)] m-0'
-const HINT = 'text-chat-text-3 text-[length:var(--chat-text-xs)] m-0'
+const SUMMARY = 'text-chat-text-2 text-chat-sm'
+const HINT = 'text-chat-text-3 text-chat-xs leading-normal'
 
 const CATEGORY_ACCENT: Record<string, string> = {
   act: 'inline-flex text-chat-accent',
