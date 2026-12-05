@@ -58,7 +58,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
       state: 'writing',
     },
     {
-      name: 'a row that does not decode is replaced by the current stack',
+      name: 'a fresh row, or one that does not decode, is not restored: the current stack is written',
       events: [system(), trusted, undecodable],
       effects: [{type: 'read'}, {type: 'write', stack: first}],
       state: 'writing',

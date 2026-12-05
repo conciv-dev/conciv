@@ -12,7 +12,7 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     return JSON.stringify({entries: [{href: '/'}, {href}], index: 1})
   }
 
-  test('a tab reads its own row, the last reader writes it, a tab opened from another starts from its nearest saved ancestor, and a widget keeps its 200 most recently seen rows, each until it goes unseen for the retention', async ({
+  test('a tab reads its own row, the last reader writes it, a tab opened from another starts from its nearest saved ancestor while a tab with none starts fresh, and a widget keeps its 200 most recently seen rows, each until it goes unseen for the retention', async ({
     createEngine,
     connect,
     expect,
@@ -27,28 +27,36 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     const first = crypto.randomUUID()
     const second = crypto.randomUUID()
 
-    expect(await history.read({widget: 'docs', tab: root, writer: first})).toEqual({value: EMPTY})
+    expect(await history.read({widget: 'docs', tab: root, writer: first})).toEqual({value: EMPTY, created: true})
     expect(await history.write({widget: 'docs', tab: root, writer: first, value: at('/settings')})).toEqual({
       applied: true,
     })
-    expect(await history.read({widget: 'docs', tab: root, writer: second})).toEqual({value: at('/settings')})
-    expect(await history.read({widget: 'docs', tab: newTab(), writer: first})).toEqual({value: EMPTY})
-    expect(await history.read({widget: 'shop', tab: root, writer: first})).toEqual({value: EMPTY})
+    expect(await history.read({widget: 'docs', tab: root, writer: second})).toEqual({
+      value: at('/settings'),
+      created: false,
+    })
+    expect(await history.read({widget: 'docs', tab: newTab(), writer: first})).toEqual({value: EMPTY, created: true})
+    expect(await history.read({widget: 'shop', tab: root, writer: first})).toEqual({value: EMPTY, created: true})
 
     expect(await history.write({widget: 'docs', tab: root, writer: first, value: at('/stale')})).toEqual({
       applied: false,
     })
-    expect(await history.read({widget: 'docs', tab: root, writer: second})).toEqual({value: at('/settings')})
+    expect(await history.read({widget: 'docs', tab: root, writer: second})).toEqual({
+      value: at('/settings'),
+      created: false,
+    })
 
     const grandchild = newTab(newTab(root))
     expect(await history.read({widget: 'docs', tab: grandchild, writer: crypto.randomUUID()})).toEqual({
       value: at('/settings'),
+      created: false,
     })
     expect(await history.write({widget: 'docs', tab: root, writer: second, value: at('/chat')})).toEqual({
       applied: true,
     })
     expect(await history.read({widget: 'docs', tab: grandchild, writer: crypto.randomUUID()})).toEqual({
       value: at('/settings'),
+      created: false,
     })
 
     const revisited = newTab()
@@ -75,10 +83,10 @@ describe('a widget keeps the navigation of each browser tab in the engine', () =
     await history.read({widget: 'docs', tab: seen, writer})
     expect(await history.write({widget: 'docs', tab: seen, writer, value: at('/settings')})).toEqual({applied: true})
     await elapse(96)
-    expect(await history.read({widget: 'docs', tab: seen, writer})).toEqual({value: at('/settings')})
+    expect(await history.read({widget: 'docs', tab: seen, writer})).toEqual({value: at('/settings'), created: false})
     await elapse(24)
     expect(await history.write({widget: 'docs', tab: aged, writer, value: at('/late')})).toEqual({applied: false})
-    expect(await history.read({widget: 'docs', tab: seen, writer})).toEqual({value: at('/settings')})
-    expect(await history.read({widget: 'docs', tab: aged, writer})).toEqual({value: EMPTY})
+    expect(await history.read({widget: 'docs', tab: seen, writer})).toEqual({value: at('/settings'), created: false})
+    expect(await history.read({widget: 'docs', tab: aged, writer})).toEqual({value: EMPTY, created: true})
   })
 })

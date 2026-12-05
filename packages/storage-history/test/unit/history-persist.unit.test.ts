@@ -1,6 +1,6 @@
 import {Effect, Exit, Scope} from 'effect'
 import {describe, expect, test} from 'vitest'
-import {decodeStack} from '../../src/codec.js'
+import {decodeStack, encodeStack} from '../../src/codec.js'
 import {persistHistory, type HistoryChange} from '../../src/history-persist.js'
 import {emptyStack, step, type Stack} from '../../src/stack.js'
 import {gatedHistoryAdapter} from '../utils/gated-adapter.js'
@@ -14,8 +14,8 @@ describe('a mounted widget keeps its history in the adapter', () => {
     return decoded.ok ? decoded.stack.entries[decoded.stack.index]?.href : undefined
   }
 
-  test('the row is restored once trusted, one write is in flight with the latest change pending, a failed write is sent again, and a mount another one superseded stops writing', async () => {
-    const gated = gatedHistoryAdapter()
+  test('a saved row is restored once trusted, one write is in flight with the latest change pending, a failed write is sent again, and a mount another one superseded stops writing', async () => {
+    const gated = gatedHistoryAdapter(encodeStack(at('/saved')))
     const changes = listeners<HistoryChange>()
     const trust = listeners<boolean>()
     const restored = Promise.withResolvers<Stack>()
@@ -30,7 +30,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     )
 
     trust.emit(true)
-    expect((await restored.promise).entries.map((entry) => entry.href)).toEqual(['/'])
+    expect((await restored.promise).entries.map((entry) => entry.href)).toEqual(['/', '/saved'])
 
     changes.emit({stack: at('/first'), user: true})
     const first = await gated.nextWrite()

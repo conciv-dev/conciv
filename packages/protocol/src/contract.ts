@@ -490,7 +490,7 @@ export const contract = {
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
   history: {
-    read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue})),
+    read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue, created: z.boolean()})),
     write: oc.input(WidgetHistoryWrite).output(z.object({applied: z.boolean()})),
   },
   jobs: {
