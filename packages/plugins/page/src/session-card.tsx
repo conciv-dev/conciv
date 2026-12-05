@@ -47,22 +47,23 @@ const ENDED_SESSION: Partial<Record<ToolStatus, string>> = {
 
 const SESSION_SUMMARY = 'the AI drove the live page'
 
-const HEAD = 'flex flex-1 items-center gap-2 min-w-0 ps-4 h-[var(--chat-card-head)]'
+const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = `flex-initial min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] ${CARD_HEADLINE_TEXT}`
+const HEAD_TITLE =
+  'flex-initial min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] leading-[var(--chat-trace-gutter)]'
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-[9ch] text-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
-const HEAD_SPACER = 'flex-1 min-w-0 flex self-stretch my-1.5'
+const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-[1lh]'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
 const HEAD_STATE =
   'hidden @xs:grid flex-none min-w-[9ch] justify-items-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)]'
-const HEAD_STATE_LIVE = '[color:var(--chat-accent)]'
-const HEAD_STATE_SETTLED = 'text-chat-text-3'
+const HEAD_STATE_LIVE = 'text-cap-box [color:var(--chat-accent)]'
+const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
 
 const RAIL =
-  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full bg-chat-sunken border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
+  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
-  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
+  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
 const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-[0ms]',
@@ -75,20 +76,22 @@ const ROW_DELAYS = [
   'animate-delay-[175ms]',
 ] as const
 const ROW_GLYPH =
-  'flex-none size-5.5 inline-flex items-center justify-center rounded-md [border:1px_solid_var(--chat-line)] text-[length:var(--chat-text-xs)] [font-family:var(--chat-mono)] tabular-nums text-chat-text-3'
+  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md [border:1px_solid_var(--chat-line)] text-[length:var(--chat-text-xs)] [font-family:var(--chat-mono)] tabular-nums text-chat-text-3'
 const ROW_GLYPH_DONE = `${ROW_GLYPH} [border:1px_solid_var(--chat-success)]`
 const ROW_GLYPH_ERROR = `${ROW_GLYPH} [border:1px_solid_var(--chat-danger-line)]`
 const ROW_GLYPH_ACTIVE = `${ROW_GLYPH} [border:1px_solid_color-mix(in_srgb,var(--chat-accent)_50%,transparent)]`
+const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
 const ROW_VERB =
   'inline-flex items-center gap-1 [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] [transition:color_140ms_var(--chat-ease)]'
 const ROW_VERB_NEUTRAL = `${ROW_VERB} text-chat-text-3 group-hover:text-chat-text-2`
 const ROW_VERB_DONE = `${ROW_VERB} [color:var(--chat-success)]`
 const ROW_VERB_ERROR = `${ROW_VERB} [color:var(--chat-danger)]`
-const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap'
-const ROW_TARGET = 'flex-1 min-w-0 truncate text-[length:var(--chat-text-sm)] [color:var(--chat-text)]'
-const ROW_TARGET_ERROR = 'flex-1 min-w-0 truncate text-[length:var(--chat-text-sm)] [color:var(--chat-danger)]'
-const ROW_TARGET_ABORTED = 'flex-1 min-w-0 truncate text-[length:var(--chat-text-sm)] text-chat-text-3'
-const ROW_TARGET_ACTIVE = `flex-1 min-w-0 truncate text-[length:var(--chat-text-sm)] ${SHIMMER}`
+const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap text-cap-box'
+const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-[length:var(--chat-text-sm)]'
+const ROW_TARGET = `${TARGET} [color:var(--chat-text)]`
+const ROW_TARGET_ERROR = `${TARGET} [color:var(--chat-danger)]`
+const ROW_TARGET_ABORTED = `${TARGET} text-chat-text-3`
+const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
 const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'
 
 const RoutePayload = pageOperation('route').output.pick({href: true})
@@ -181,13 +184,29 @@ function rowClass(index: number): string {
 function StepGlyph(props: {step: PageSessionStep; ordinal: number; streaming: boolean}): JSX.Element {
   return (
     <span class={rowGlyphClass(props.step.state, props.streaming)}>
-      <Switch fallback={<>{props.ordinal}</>}>
-        <Match when={endedStep(props.step.state)}>{(ended) => <TraceMark mark={ended().mark} />}</Match>
+      <Switch
+        fallback={
+          <span class={GLYPH_ICON}>
+            <span class="text-cap-box">{props.ordinal}</span>
+          </span>
+        }
+      >
+        <Match when={endedStep(props.step.state)}>
+          {(ended) => (
+            <span class={GLYPH_ICON}>
+              <TraceMark mark={ended().mark} />
+            </span>
+          )}
+        </Match>
         <Match when={props.step.state === 'streaming'}>
-          <StatusVisual status="running" form="icon" />
+          <span class={GLYPH_ICON}>
+            <StatusVisual status="running" form="icon" />
+          </span>
         </Match>
         <Match when={props.streaming}>
-          <StatusVisual status="complete" form="icon" />
+          <span class={GLYPH_ICON}>
+            <StatusVisual status="complete" form="icon" />
+          </span>
         </Match>
       </Switch>
     </span>
@@ -260,7 +279,7 @@ function SessionHeader(props: {
         <StatusDot tone="success" />
       </span>
       <CardHeadline class="flex-initial">
-        <MorphLabel text={props.title} boxClass={HEAD_TITLE} />
+        <MorphLabel text={props.title} boxClass={HEAD_TITLE} class="text-cap-box" />
         <span class={HEAD_COUNT}>{props.count}</span>
       </CardHeadline>
       <span class={HEAD_SPACER}>
@@ -334,7 +353,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
             </Index>
           </ul>
           <Show when={thinking().length > 0}>
-            <CollapsibleSection header={<span>Reasoning</span>}>
+            <CollapsibleSection header={<span class="text-cap-box">Reasoning</span>}>
               <div class="flex flex-col gap-2 min-w-0">
                 <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
               </div>

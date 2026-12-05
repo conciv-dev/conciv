@@ -117,7 +117,7 @@ describe('settings inside the session', () => {
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
-    await user.keyboard('{Tab>6/}')
+    await user.keyboard('{Tab>7/}')
     expect(within(views).getByRole('tab', {name: 'Chat'})).toHaveFocus()
     await user.click(screen.getByRole('tab', {name: 'Shortcuts'}))
     await user.keyboard('{Escape}')

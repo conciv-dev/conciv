@@ -29,9 +29,9 @@ const GLIDE = 'transition-transform duration-[80ms] ease-chat'
 const BOX =
   'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-chat-accent-08 [outline:2px_solid_var(--chat-accent)] shadow-[0_0_0_1px_var(--chat-accent-line),0_0_16px_var(--chat-accent-20)]'
 const LABEL =
-  'fixed left-0 top-0 pointer-events-none inline-flex items-baseline gap-1.5 max-w-[80vw] whitespace-nowrap -mt-1 px-2.5 py-1 rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
+  'fixed left-0 top-0 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-[80vw] whitespace-nowrap -mt-1 text-chat-xs font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
 const HINT =
-  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center gap-1.5 px-2.5 py-1 rounded-chat-pill bg-chat-panel text-chat-text-2 border border-chat-line shadow-chat-lg text-xs'
+  'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-chat-panel text-chat-text-2 border border-chat-line shadow-chat-lg text-xs'
 
 const OPEN_RESULT: Record<OpenedSource, {variant: 'success' | 'error'; label: (target: string) => string}> = {
   opened: {variant: 'success', label: (target) => `Opened ${target}`},
@@ -149,7 +149,9 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     <>
       <div aria-hidden="true" data-conciv-capture class="cursor-crosshair pointer-events-auto inset-0 fixed" />
       <div role="status" class={HINT}>
-        Inspecting · click to open source · <Kbd>Esc</Kbd> to exit
+        <span class="text-cap-box">
+          Inspecting · click to open source · <Kbd>Esc</Kbd> to exit
+        </span>
       </div>
       <div aria-hidden="true" class="contents">
         <Show when={state.hovered}>
@@ -167,11 +169,9 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
                 class={`${LABEL}  ${glide}`}
                 style={{transform: `translate(${hovered().rect.left}px, ${hovered().rect.top}px) translateY(-100%)`}}
               >
-                <span class="text-[0.6875rem] text-chat-accent font-chat-mono font-semibold">{`<${hovered().tag}>`}</span>
+                <span class="text-cap-box text-chat-accent font-semibold">{`<${hovered().tag}>`}</span>
                 <Show when={hovered().file}>
-                  <span class="text-[0.6875rem] text-chat-text-2 font-chat-mono text-ellipsis overflow-hidden">
-                    {hovered().file}
-                  </span>
+                  <span class="text-cap-box text-chat-text-2 text-ellipsis overflow-hidden">{hovered().file}</span>
                 </Show>
               </div>
             </>

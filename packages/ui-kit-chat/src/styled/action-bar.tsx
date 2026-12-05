@@ -14,10 +14,10 @@ import {FOCUS, HIGHLIGHT} from './classes.js'
 const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center size-6 rounded-chat-sm [color:var(--chat-text-2)] cursor-pointer [transition:background_140ms_var(--chat-ease),color_140ms_var(--chat-ease)] hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)] data-[state=open]:[background:var(--chat-fill-strong)] ${FOCUS}`
+const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 [&_svg]:icon-line rounded-chat-sm [color:var(--chat-text-2)] cursor-pointer [transition:background_140ms_var(--chat-ease),color_140ms_var(--chat-ease)] hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)] data-[state=open]:[background:var(--chat-fill-strong)] ${FOCUS}`
 const MENU =
   'min-w-32 p-1.5 rounded-[var(--chat-radius-md)] [border:1px_solid_var(--chat-line)] [background:var(--chat-panel)] shadow-[var(--chat-shadow-lg)] anim-presence-in'
-const ITEM = `flex items-center gap-2 px-2.5 py-1.5 text-[length:var(--chat-text-sm)] rounded-chat-sm cursor-pointer select-none [color:var(--chat-text-2)] hover:[background:var(--chat-fill-strong)] hover:[color:var(--chat-text-hi)] [outline:none] ${HIGHLIGHT}`
+const ITEM = `flex items-center pad-optical-2 text-[length:var(--chat-text-sm)] rounded-chat-sm cursor-pointer select-none [color:var(--chat-text-2)] hover:[background:var(--chat-fill-strong)] hover:[color:var(--chat-text-hi)] [outline:none] ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()
@@ -56,7 +56,7 @@ function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElem
   const status = useCopyStatus()
   return (
     <>
-      <TooltipIconButton {...props.buttonProps} tooltip={COPY_TOOLTIP[status()]} class="size-6">
+      <TooltipIconButton {...props.buttonProps} tooltip={COPY_TOOLTIP[status()]} size="icon-xs">
         <CopySwap />
       </TooltipIconButton>
       <span role="status" aria-live="polite" class="sr-only">
@@ -95,7 +95,7 @@ export function AssistantActionBar(props: {
           <ActionBar.Reload
             disabled={props.refreshDisabled}
             render={(buttonProps) => (
-              <TooltipIconButton {...buttonProps} tooltip="Refresh" class="size-6">
+              <TooltipIconButton {...buttonProps} tooltip="Refresh" size="icon-xs">
                 <RefreshCw size={ICON} />
               </TooltipIconButton>
             )}
@@ -134,7 +134,7 @@ export function UserActionBar(): JSX.Element {
     >
       <ActionBar.Edit
         render={(props) => (
-          <TooltipIconButton {...props} tooltip="Edit" class="size-6">
+          <TooltipIconButton {...props} tooltip="Edit" size="icon-xs">
             <Pencil size={ICON} />
           </TooltipIconButton>
         )}

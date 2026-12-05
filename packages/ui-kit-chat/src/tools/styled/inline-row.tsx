@@ -17,7 +17,7 @@ export function InlineShell(props: {name: string; status: ToolStatus; children?:
       </Show>
       <span class="flex gap-1.5 min-w-0 items-center">
         <Show when={!embedded()}>
-          <span class="text-chat-text font-medium [font-family:var(--chat-mono)]">{props.name}</span>
+          <span class="text-cap-box text-chat-text font-medium [font-family:var(--chat-mono)]">{props.name}</span>
         </Show>
         {props.children}
       </span>
@@ -29,7 +29,7 @@ export function InlineRow(props: {label: string; status: ToolStatus; value: stri
   return (
     <InlineShell name={props.label} status={props.status}>
       <Show when={props.value}>
-        <TruncatedText class="text-chat-text-3" text={props.value} />
+        <TruncatedText class="text-cap-box text-chat-text-3" text={props.value} />
       </Show>
     </InlineShell>
   )

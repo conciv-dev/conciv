@@ -8,7 +8,7 @@ const ROOT =
 const TITLE = 'text-[0.8125rem] font-chat text-chat-text-hi'
 const DESCRIPTION = 'text-[0.75rem] text-chat-text-2'
 const CLOSE =
-  'absolute top-1.5 right-1.5 inline-flex items-center justify-center size-7 rounded-chat-surface-sm text-chat-text-3 cursor-pointer hover:text-chat-text hover:bg-chat-fill-strong focus-ring'
+  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-[0.75rem] leading-5 pad-optical-1 [&_svg]:icon-line [border:1px_solid_transparent] rounded-chat-surface-sm text-chat-text-3 cursor-pointer hover:text-chat-text hover:bg-chat-fill-strong focus-ring'
 
 type ToasterInstance = CreateToasterReturn
 
@@ -24,7 +24,7 @@ function Toaster(props: {toaster: ToasterInstance}): JSX.Element {
             <Ark.Description class={DESCRIPTION}>{toast().description}</Ark.Description>
           </Show>
           <Ark.CloseTrigger class={CLOSE} aria-label="Dismiss notification">
-            <XIcon size={16} />
+            <XIcon />
           </Ark.CloseTrigger>
         </Ark.Root>
       )}

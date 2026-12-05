@@ -38,7 +38,6 @@ import {
   type ThreadTurnProps,
   type TurnPrefixSource,
   useThreadViewport,
-  TURN_MEASURE_CLASS,
 } from '@conciv/ui-kit-chat'
 import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
@@ -147,7 +146,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const LIST = `relative flex flex-col gap-1.5 min-w-0 p-0 m-0 list-none self-stretch ${TURN_MEASURE_CLASS}`
+const LIST = 'relative flex flex-col gap-1.5 min-w-0 p-0 m-0 list-none self-stretch'
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
   const part: ToolCallPart = {
@@ -182,8 +181,7 @@ function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.E
   )
 }
 
-const OVERLAY =
-  'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset pt-3 pb-2 [background:var(--chat-bg)]'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 [background:var(--chat-bg)]'
 const DEFERRED = 'anim-msg animate-delay-[200ms] animate-fill-mode-backwards'
 const FAILED = 'flex items-center gap-2 text-chat-danger text-[0.75rem]'
 
@@ -212,7 +210,7 @@ function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Eleme
       <Show when={older.isError}>
         <div class={OVERLAY}>
           <div class={FAILED} role="alert">
-            <span class="flex-1">Couldn’t load earlier messages.</span>
+            <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
             <Button variant="outline-danger" onClick={() => void older.refetch()}>
               Retry
             </Button>

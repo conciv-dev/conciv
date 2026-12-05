@@ -29,7 +29,7 @@ export function Reasoning(props: ReasoningProps): JSX.Element {
       open={collapse.open()}
       onOpenChange={collapse.setOpen}
       header={
-        <span class={props.streaming ? SHIMMER : 'text-chat-text-2'}>
+        <span class={props.streaming ? `text-cap-box ${SHIMMER}` : 'text-cap-box text-chat-text-2'}>
           {props.streaming ? 'Thinking…' : 'Reasoning'}
         </span>
       }

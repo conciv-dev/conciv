@@ -235,6 +235,18 @@
       }
     },
     {
+      "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**", "packages/plugins/*/src/**"],
+      "rules": {
+        "conciv/optical-text-box": "error"
+      }
+    },
+    {
+      "files": ["packages/frontend-defaults/src/shell/fab.tsx"],
+      "rules": {
+        "conciv/optical-text-box": "off"
+      }
+    },
+    {
       "files": ["packages/client/**"],
       "rules": {
         "no-restricted-imports": [
