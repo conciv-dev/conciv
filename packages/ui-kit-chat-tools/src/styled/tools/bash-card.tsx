@@ -61,11 +61,7 @@ function Body(): JSX.Element {
     <Show when={bash.outcome() === undefined} fallback={<StoppedBody />}>
       <Show
         when={bash.hasOutput() && text()}
-        fallback={
-          <span class="text-[length:var(--chat-text-xs)] text-chat-text-3 [font-family:var(--chat-mono)]">
-            no output
-          </span>
-        }
+        fallback={<span class="text-chat-xs text-chat-text-3 leading-normal font-chat-mono">no output</span>}
       >
         {(value) => (
           <CodeBlock

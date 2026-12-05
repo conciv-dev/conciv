@@ -21,7 +21,7 @@ const ROW_STATUS: Record<TodoItemStatus, string> = {
   in_progress: 'text-chat-text-hi',
   completed: 'text-chat-text-3 line-through',
 }
-const DOT = 'flex-none inline-flex items-center h-[1lh]'
+const DOT = 'flex-none inline-flex items-center h-1lh'
 const DOT_STATUS: Record<TodoItemStatus, string> = {
   pending: '',
   in_progress: 'text-chat-accent',
@@ -36,7 +36,7 @@ function Body(): JSX.Element {
   const view = useTodo()
   return (
     <Show when={view.total()} fallback={<p class={QUIET_TEXT_CLASS}>no to-dos yet</p>}>
-      <ul class="text-[length:var(--chat-text-md)] m-0 p-0 list-none">
+      <ul class="text-chat-md p-0 list-none">
         <For each={view.todos()}>
           {(todo) => (
             <li class={`${ROW}  ${ROW_STATUS[todo.status]}`}>

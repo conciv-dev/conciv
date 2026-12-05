@@ -9,13 +9,13 @@ export type SearchFileGroup = {file: string; matches: SearchMatch[]}
 
 const RECORD = /^(.+?):(\d+):(.*)$/
 
-const MATCH_LINE = 'leading-[18px]'
+const MATCH_LINE = 'leading-chat-gutter'
 const FILE_ROW = 'flex items-baseline gap-2 min-w-0'
-const FILE_PATH = `min-w-0 truncate text-[11px] ${MATCH_LINE} [font-family:var(--chat-mono)] text-chat-target`
-const FILE_COUNT = `flex-none text-[10px] ${MATCH_LINE} [font-family:var(--chat-mono)] text-chat-dim`
+const FILE_PATH = `min-w-0 truncate text-chat-xs ${MATCH_LINE} font-chat-mono text-chat-target`
+const FILE_COUNT = `flex-none text-chat-2xs leading-none font-chat-mono text-chat-dim`
 const MATCH_ROW = 'flex items-start gap-2 min-w-0'
-const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-[10.5px] ${MATCH_LINE} [font-family:var(--chat-mono)] text-chat-faint`
-const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} [--diffs-line-height:18px] [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25rem),transparent)]`
+const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-chat-2xs ${MATCH_LINE} font-chat-mono text-chat-faint`
+const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} diffs-line-4.5 mask-fade-right`
 const GROUPS = 'flex flex-col min-w-0'
 
 export function parseSearchMatches(text: string): SearchMatch[] {
