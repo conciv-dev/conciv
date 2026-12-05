@@ -679,7 +679,6 @@
         "packages/frontend-defaults/src/routes/quick.lazy.tsx",
         "packages/frontend-defaults/src/runtime/plugin/extension-plugins.tsx",
         "packages/frontend-defaults/src/settings/setting-fields.tsx",
-        "packages/frontend-defaults/src/settings/settings-ui.tsx",
         "packages/frontend-defaults/src/settings/shortcuts-list.tsx",
         "packages/frontend-defaults/src/shell/error-screen.tsx",
         "packages/frontend-defaults/src/shell/fab.tsx",
