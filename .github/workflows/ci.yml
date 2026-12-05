@@ -66,6 +66,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has-work: ${{ steps.plan.outputs.has-work }}
       storybook: ${{ steps.plan.outputs.storybook }}
+      packages: ${{ steps.plan.outputs.packages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,11 +120,64 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node packages/publish/src/ci-shards.ts plan --timings main-test-timings.json --timings branch-test-timings.json
 
+  # Builds every package the shards will test, once, and saves the turbo cache
+  # under this commit (the build key), so every shard restores the same complete
+  # set of build outputs instead of whichever single shard saved last under the
+  # shared prefix. Same runner, container image and setup as the shards, so the
+  # task hashes match and the shards' builds are cache hits.
+  prebuild:
+    name: build once
+    needs: plan
+    if: needs.plan.outputs.has-work == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      options: --user 1001 --init --ipc=host
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.7.0 # keep in sync with packageManager in package.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo
+          key: turbo-build-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: |
+            turbo-build-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall-free
+          firewall-version: 1.16.0 # pinned: 'latest' does a GitHub Releases lookup that flakes CI
+      - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
+      - run: pnpm conciv-ci-shards build
+        env:
+          SHARD_PACKAGES: ${{ needs.plan.outputs.packages }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: .turbo
+          key: turbo-build-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+
   build:
     name: build + test (${{ matrix.shard }})
-    needs: plan
+    needs: [plan, prebuild]
     # GitHub refuses an empty matrix: a PR that affects no package skips the shards.
-    if: needs.plan.outputs.has-work == 'true'
+    # always() keeps the shards running after a failed build once job: it builds
+    # with --continue, so every package that can build is cached, and a shard
+    # rebuilds what it still needs itself, so a broken package fails only the shard
+    # that tests it and the other shards still report. A cancelled build once job
+    # (the run was cancelled) skips them.
+    if: always() && needs.plan.outputs.has-work == 'true' && needs.plan.result == 'success' && needs.prebuild.result != 'cancelled'
     runs-on: ubuntu-latest
     # A hung suite must fail in minutes, not hold the runner for hours. Shard
     # jobs took at most 9 minutes over the last 60 completed runs (285 jobs).
@@ -164,15 +218,21 @@ jobs:
       # Restore/save are split so artifacts of tasks that passed persist even when
       # the job fails (turbo only caches successful tasks) — the common red→green
       # PR loop keeps its warm cache. github.job + matrix.shard in the key stop the
-      # three shards, and this job vs the fallow job, racing to save the same sha
+      # shards, and this job vs the fallow job, racing to save the same sha
       # (immutable keys: first save wins, second is rejected); run_attempt lets
-      # re-runs save too. The restore prefix is unchanged, so every job still
-      # shares every other job's saves.
+      # re-runs save too. A prefix restore returns ONE entry, the newest save, so
+      # every shard first restores the build once job's exact save for this commit
+      # and attempt (every package the shards test, built); then the newest build
+      # save of this lockfile; then the shared prefix as before. Each shard still
+      # saves its own key (test results on top of the builds).
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo
           key: turbo-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.job }}-${{ matrix.shard }}-${{ github.sha }}-${{ github.run_attempt }}
-          restore-keys: turbo-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          restore-keys: |
+            turbo-build-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}-${{ github.run_attempt }}
+            turbo-build-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-node26-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
         with:
           mode: firewall-free

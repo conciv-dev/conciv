@@ -155,7 +155,10 @@ function plan(args: string[]): void {
   )
   const outputPath = process.env.GITHUB_OUTPUT
   if (outputPath !== undefined)
-    appendFileSync(outputPath, `matrix=${matrix}\nhas-work=${shards.length > 0}\nstorybook=${storybook}\n`)
+    appendFileSync(
+      outputPath,
+      `matrix=${matrix}\nhas-work=${shards.length > 0}\nstorybook=${storybook}\npackages=${selected.map(({name}) => name).join(' ')}\n`,
+    )
   const summaryPath = process.env.GITHUB_STEP_SUMMARY
   if (summaryPath !== undefined) appendFileSync(summaryPath, summary)
   process.stdout.write(`${summary}${matrix}\n`)
@@ -208,6 +211,15 @@ function reportRoots(args: string[]): string[] {
   return taskConfig(args)
     .candidates(process.cwd())
     .map(({dir}) => dir)
+}
+
+function build(): void {
+  const names = (process.env.SHARD_PACKAGES ?? '').split(' ').filter((name) => name !== '')
+  if (names.length === 0) throw new Error('SHARD_PACKAGES is empty; nothing to build')
+  turbo(
+    ['build', '--continue'],
+    names.map((name) => `--filter=${name}`),
+  )
 }
 
 function report(args: string[]): void {
@@ -289,7 +301,7 @@ function summarize(args: string[]): void {
   writeFileSync(timingsPath, `${JSON.stringify(measured, null, 2)}\n`)
 }
 
-const COMMANDS: Record<string, (args: string[]) => void> = {plan, run, report, coverage, summarize}
+const COMMANDS: Record<string, (args: string[]) => void> = {plan, build, run, report, coverage, summarize}
 
 const [command = '', ...rest] = process.argv.slice(2)
 const chosen = COMMANDS[command]
