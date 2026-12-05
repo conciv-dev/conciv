@@ -196,7 +196,7 @@ const publicUi: Ui = {
       </Show>
       <Menu.Positioner>
         <Menu.Content class={MENU_CONTENT}>
-          <For each={props.items}>
+          <For each={props.items} fallback={<MenuItem label="Nothing here" disabled onSelect={() => undefined} />}>
             {(entry) => {
               if (entry.type === 'separator') return <Menu.Separator />
 
@@ -353,7 +353,7 @@ const publicUi: Ui = {
     <Select.Root
       collection={createListCollection({items: [...props.options]})}
       value={props.value === undefined ? [] : [props.value]}
-      disabled={props.disabled}
+      disabled={props.disabled || props.options.length === 0}
       invalid={props.invalid}
       positioning={{placement: props.placement ?? 'bottom-end', gutter: 6}}
       class={props.class}
@@ -364,7 +364,7 @@ const publicUi: Ui = {
     >
       <Select.Control>
         <Select.Trigger aria-label={props.label}>
-          <Select.ValueText placeholder={props.placeholder} />
+          <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
             <Icon name="chevron-down" size="small" class={MUTED_ICON} />
           </Select.Indicator>
