@@ -669,9 +669,7 @@
     },
     {
       "files": [
-        "packages/frontend-app-api/src/plugin/dialogs.tsx",
         "packages/frontend-app-api/src/plugin/settings-layout.tsx",
-        "packages/frontend-app-api/src/plugin/ui.tsx",
         "packages/frontend-defaults/src/app/engine-login.tsx",
         "packages/frontend-defaults/src/composer/actions.tsx",
         "packages/frontend-defaults/src/composer/connected-agents.tsx",
