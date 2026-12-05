@@ -609,11 +609,11 @@ describe('a deleted session with a draft', () => {
     await user.type(within(pane).getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep this thought')
     await user.click(within(pane).getByRole('button', {name: 'Close pane'}))
 
-    expect(await screen.findByText('This session was deleted.')).toBeVisible()
+    expect(await screen.findByText('This session was deleted')).toBeVisible()
     expect(await screen.findByText('Your draft moves to the new session.')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'New session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
-    expect(screen.queryByText('This session was deleted.')).not.toBeInTheDocument()
+    expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     const moved = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await within(moved).findByText('Keep this thought')).toBeVisible()
   })

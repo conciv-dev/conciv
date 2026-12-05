@@ -112,13 +112,25 @@ export function RecorderPanel(props: {
     <div class="p-3 flex flex-1 flex-col gap-3 min-h-0 overflow-hidden">
       <Switch fallback={<RecorderEmptyNotice />}>
         <Match when={page().status === 'pending'}>
-          <RecorderNotice text="Waiting for the page: nothing is recorded until it connects." />
+          <ctx.ui.Empty
+            icon={<ctx.ui.Icon name="unplug" />}
+            title="Waiting for the page"
+            description="Nothing is recorded until it connects."
+          />
         </Match>
         <Match when={page().status === 'inactive'}>
-          <RecorderNotice text="Recording is off: the page plugin is not active, so nothing is recorded." />
+          <ctx.ui.Empty
+            icon={<ctx.ui.Icon name="circle-dashed" />}
+            title="Recording is off"
+            description="The page plugin is not active, so nothing is recorded."
+          />
         </Match>
         <Match when={props.captureFailed()}>
-          <RecorderNotice text="Recording is unavailable: capture failed to start on this page." />
+          <ctx.ui.Empty
+            icon={<ctx.ui.Icon name="circle-alert" />}
+            title="Recording is unavailable"
+            description="Capture failed to start on this page."
+          />
         </Match>
         <Match when={recording.isError}>
           <RecorderErrorNotice retry={retry} />
