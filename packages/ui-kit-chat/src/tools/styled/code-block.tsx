@@ -48,8 +48,9 @@ const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
 const NO_GAPS = '[--diffs-gap-block:0px] [--diffs-gap-inline:0px]'
 const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
 
-const BOX =
-  'relative block w-full min-w-0 overflow-hidden bg-chat-sunken border rounded-chat-sm [--clamp-fade-from:var(--chat-sunken)]'
+const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-chat-sm'
+const BOX = `${BOX_BASE} bg-chat-sunken [--clamp-fade-from:var(--chat-sunken)]`
+const BOX_FOLD = `${BOX_BASE} [--clamp-fade-from:var(--chat-fill)]`
 const ROOM_FOR_CORNER = '[&>[data-code-corner]~[data-code-viewport]]:pe-14'
 const GAPS_UNDER_HEADER =
   '[&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-block:0.5rem] [&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-inline:0.5rem]'
@@ -58,14 +59,14 @@ const BOX_TONE: Record<CodeBlockTone, string> = {
   error: 'border-chat-danger-line',
 }
 const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS}`
-const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem]`
+const VIEWPORT_UNDER_HEADER = `relative min-w-0 overflow-hidden ${HEADED_GAP} [--diffs-gap-inline:0.5rem] border-t border-chat-line`
 const CORNER_ACTIONS = 'absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const EXPAND_BUTTON = '[font-family:var(--chat-mono)] tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW =
-  'box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4 bg-chat-fill border-b border-chat-line'
+const HEADER_ROW_FOLD = 'box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
+const HEADER_ROW = `${HEADER_ROW_FOLD} bg-chat-fill border-b border-chat-line`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
   normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-text-2',
   error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-danger',
@@ -210,7 +211,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     collapsed: () => local.collapsed === true,
   }
   const boxClass = () =>
-    `${BOX}  ${ROOM_FOR_CORNER}  ${GAPS_UNDER_HEADER}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
+    `${block.collapsed() ? BOX_FOLD : BOX}  ${ROOM_FOR_CORNER}  ${GAPS_UNDER_HEADER}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
   return (
     <CodeBlockContext.Provider value={block}>
       <Show
@@ -236,9 +237,10 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
 }
 
 export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
+  const block = useCodeBlock()
   return (
     <HeaderPlacement.Provider value={true}>
-      <div class={HEADER_ROW} data-code-header="">
+      <div class={block.collapsed() ? HEADER_ROW_FOLD : HEADER_ROW} data-code-header="">
         {props.children}
       </div>
     </HeaderPlacement.Provider>

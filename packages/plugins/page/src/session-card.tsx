@@ -61,7 +61,7 @@ const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
 const ACTING_LABEL = 'acting'
 
 const RAIL =
-  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full bg-chat-sunken border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
+  'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
   'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
 const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
