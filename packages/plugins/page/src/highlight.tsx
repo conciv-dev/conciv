@@ -29,7 +29,7 @@ const GLIDE = 'transition-transform duration-[80ms] ease-chat'
 const BOX =
   'fixed left-0 top-0 pointer-events-none rounded-chat-surface-sm bg-chat-accent-08 [outline:2px_solid_var(--chat-accent)] shadow-[0_0_0_1px_var(--chat-accent-line),0_0_16px_var(--chat-accent-20)]'
 const LABEL =
-  'fixed left-0 top-0 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-[80vw] whitespace-nowrap -mt-1 text-[0.6875rem] font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
+  'fixed left-0 top-0 pointer-events-none inline-flex items-center pad-optical-1.5 max-w-[80vw] whitespace-nowrap -mt-1 text-chat-xs font-chat-mono rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg'
 const HINT =
   'fixed top-3 left-1/2 -translate-x-1/2 pointer-events-none inline-flex items-center pad-optical-1.5 rounded-chat-pill bg-chat-panel text-chat-text-2 border border-chat-line shadow-chat-lg text-xs'
 
@@ -149,9 +149,9 @@ function HighlightInspector(props: HighlightOptions & {onExit: () => void}): JSX
     <>
       <div aria-hidden="true" data-conciv-capture class="cursor-crosshair pointer-events-auto inset-0 fixed" />
       <div role="status" class={HINT}>
-        <span class="text-cap-box">Inspecting · click to open source ·</span>
-        <Kbd>Esc</Kbd>
-        <span class="text-cap-box">to exit</span>
+        <span class="text-cap-box">
+          Inspecting · click to open source · <Kbd>Esc</Kbd> to exit
+        </span>
       </div>
       <div aria-hidden="true" class="contents">
         <Show when={state.hovered}>
