@@ -114,7 +114,7 @@ From the kit and `ctx.ui`, as they are:
 - `Code` (stack and URL), `Json` (data), `CopyButton` (ids), `Progress` (context used)
 - `Loader`, `ScrollArea` (the body under the pinned header)
 
-New, and why. Neither our kit nor Ark has these; Chakra (built on Ark) has both.
+New, and why. Checked against Ark UI's own list (its MCP, 64 Solid components): Ark has no empty state, label/value list or stat, so these are kit parts styled on our tokens, as Chakra builds its DataList and Stat on top of Ark. The Ark parts the kit does not wrap yet (Accordion, Toggle Group, Pagination, Steps, Tree View, Format) are not needed here: Load more covers paging and `Intl` formats the numbers.
 
 | Part       | Where                                       | Why                                                                                                                                                                                                                                                       |
 | ---------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
