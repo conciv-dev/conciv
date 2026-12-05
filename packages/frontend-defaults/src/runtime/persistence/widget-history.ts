@@ -27,6 +27,7 @@ export function persistWidgetHistory(
       adapter,
       changes: stored.changes,
       restore: stored.restore,
+      settled: stored.settle,
       trust: watchTrust(connection.trust),
     }).pipe(Scope.provide(scope)),
   )

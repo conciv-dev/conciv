@@ -12,7 +12,7 @@ import {
   type JSX,
 } from 'solid-js'
 import {RouterProvider, createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createStoredHistory, type StoredHistory} from '@internal/storage-history'
+import {createStoredHistory, SYSTEM_MOVE, type StoredHistory} from '@internal/storage-history'
 import {
   makeEngineRpcClient,
   normalizeApiBase,
@@ -58,13 +58,17 @@ function runDisposers(disposers: ReadonlyArray<() => void>): void {
   }
 }
 
-type Navigation = {readonly history: RouterHistory; readonly stored: StoredHistory | undefined}
+type Navigation = {
+  readonly history: RouterHistory
+  readonly stored: StoredHistory | undefined
+  readonly settled: Promise<void>
+}
 
 function navigationHistory(navigation: Platform['navigation']): Navigation {
-  if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined}
-  if ('history' in navigation) return {history: navigation.history, stored: undefined}
+  if (navigation === 'browser') return {history: createBrowserHistory(), stored: undefined, settled: Promise.resolve()}
+  if ('history' in navigation) return {history: navigation.history, stored: undefined, settled: Promise.resolve()}
   const stored = createStoredHistory()
-  return {history: stored.history, stored}
+  return {history: stored.history, stored, settled: stored.settled}
 }
 
 function widgetHistoryKey(platform: Platform): WidgetHistoryKey | undefined {
@@ -91,12 +95,13 @@ function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void>
 function routerConfig(
   parts: AppParts,
   rpc: EngineClient,
-  history: RouterHistory,
+  navigation: Pick<Navigation, 'history' | 'settled'>,
   session: {read: () => string | null},
 ) {
   return {
     rpc,
-    history,
+    history: navigation.history,
+    historySettled: navigation.settled,
     environment: {rootNode: parts.platform.root, document},
     settings: parts.settings,
     plugins: parts.plugins,
@@ -173,7 +178,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigation.history,
+      navigation,
       session,
     ),
     connected: () => engineConnected(login.status()),
@@ -188,6 +193,8 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const nextApiBase = readRebindApiBase(asked)
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
     if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
+    const search = router.latestLocation.search
+    navigation.stored?.reset()
     platform.connect(nextApiBase, undefined)
     router.options.context.queryClient.resetQueries().catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the queries did not reset after a rebind', error})
@@ -198,8 +205,9 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     const followed = router
       .navigate({
         to: '/',
-        search: (previous) => (previous.core === undefined ? previous : {...previous, core: nextApiBase}),
+        search: search.core === undefined ? search : {...search, core: nextApiBase},
         replace: true,
+        state: SYSTEM_MOVE,
       })
       .catch((error: unknown) => {
         log.error({
@@ -230,7 +238,7 @@ function ServersApp(props: AppParts): JSX.Element {
         builtins: untrack(() => props.builtins),
       },
       client,
-      navigation.history,
+      {history: navigation.history, settled: Promise.resolve()},
       session,
     ),
     servers: true,

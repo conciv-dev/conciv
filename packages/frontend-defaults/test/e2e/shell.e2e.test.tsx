@@ -398,7 +398,7 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, a tab opened from it starts there, a move made before the engine answers is kept, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a move made before the engine answers is kept, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -415,8 +415,26 @@ describe('a named widget across a remount', () => {
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    const second = shellEngine()
-    const widget = await mountShell({engine, browserTab, navigation: {widget: 'docs'}, rebinds: [second]})
+    const writtenToSecond = Promise.withResolvers<string>()
+    const second = shellEngine(
+      createFakeEngine({
+        handlers: {
+          history: {
+            write: ({value}) => {
+              writtenToSecond.resolve(value)
+              return {applied: true}
+            },
+          },
+        },
+      }),
+    )
+    const widget = await mountShell({
+      engine,
+      browserTab,
+      navigation: {widget: 'docs'},
+      rebinds: [second],
+      settings: {defaultOpen: true},
+    })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
@@ -427,6 +445,7 @@ describe('a named widget across a remount', () => {
     await user.click(await screen.findByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
+    expect(await writtenToSecond.promise).not.toContain(sessionId)
     cleanup()
 
     const asked = Promise.withResolvers<void>()

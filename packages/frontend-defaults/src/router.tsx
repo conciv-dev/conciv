@@ -90,6 +90,7 @@ export type ConcivRouterContext = {
 export type ConcivRouterConfig = {
   rpc: EngineClient
   history: RouterHistory
+  historySettled: Promise<void>
   environment: ConcivEnvironment
   settings: ConcivSettings
   connected?: () => boolean
@@ -252,7 +253,7 @@ export function createConcivRouter(config: ConcivRouterConfig) {
       void router.invalidate()
     },
     trusted: once(() => {
-      void data.forgetGoneDrafts(shownSessions())
+      void config.historySettled.then(() => data.forgetGoneDrafts(shownSessions()))
     }),
     revoked: () => {
       void data.forgetLocalDrafts()

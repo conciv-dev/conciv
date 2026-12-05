@@ -17,6 +17,7 @@ import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {EngineDefinition, PanelDefinition} from '@conciv/protocol/widget'
 import {CONNECTION_CHANGED_EVENT, DOCK_REVEAL_EVENT, PANEL_TOGGLED_EVENT} from '@conciv/types/event-bus'
 import type {ConcivRouterContext} from '../router.js'
@@ -63,24 +64,39 @@ import {PluginOverlay, PluginPanelKeys} from '../shell/plugin-surfaces.js'
 import '../styles.css'
 import 'virtual:uno.css'
 
-function setShutter(router: AnyRouter, open: boolean): Promise<void> {
+type MoveState = typeof SYSTEM_MOVE | undefined
+
+function setShutter(router: AnyRouter, open: boolean, state?: MoveState): Promise<void> {
   const value: true | undefined = open ? true : undefined
   return router.navigate({
     to: '.',
     search: (prev: Record<string, unknown>) => ({...prev, open: value}),
     replace: true,
+    state,
   })
 }
 
 function openPanelOn(
   router: AnyRouter,
-  input: {waitingOn: string | undefined; onPanel: boolean; warm: string | undefined; replace: boolean},
+  input: {
+    waitingOn: string | undefined
+    onPanel: boolean
+    warm: string | undefined
+    replace: boolean
+    state: MoveState
+  },
 ): Promise<void> {
-  if (input.waitingOn === undefined && input.onPanel) return setShutter(router, true)
+  if (input.waitingOn === undefined && input.onPanel) return setShutter(router, true, input.state)
   const sessionId = input.waitingOn ?? input.warm
   if (sessionId)
-    return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
+    return router.navigate({
+      to: '/panel/$sessionId',
+      params: {sessionId},
+      search: {open: true},
+      replace: input.replace,
+      state: input.state,
+    })
+  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace, state: input.state})
 }
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
@@ -314,13 +330,14 @@ function RootChrome(props: {
       }),
     )
   }
-  const showPanel = (): Promise<void> => {
+  const showPanel = (state?: MoveState): Promise<void> => {
     if (!panelOpen()) hostRestoreTarget = rootEl ? hostFocusTarget(rootEl) : null
     return openPanelOn(router, {
       waitingOn: waiting().at(-1)?.sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
       warm: warm.sessionId(),
       replace: Boolean(quickMatch()),
+      state,
     })
   }
   const closePanel = (restoreFocus = true): Promise<void> => {
@@ -341,7 +358,7 @@ function RootChrome(props: {
     })
   }
   const openStoredOnLoad = createReaction(() => {
-    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel()
+    if (!settings.fromHost.defaultOpen && preferences.openOnLoad() && closedMatch()) void showPanel(SYSTEM_MOVE)
   })
   openStoredOnLoad(() => preferences.status() === 'success')
   makeEventListener(document, 'pointerdown', (event: PointerEvent) => {
@@ -393,7 +410,7 @@ function RootChrome(props: {
   onMount(() => {
     const opensOnLoad = () =>
       (settings.surface === 'dock' && panelMatch() && !shutterOpen()) || (settings.defaultOpen && closedMatch())
-    if (opensOnLoad()) void showPanel()
+    if (opensOnLoad()) void showPanel(SYSTEM_MOVE)
     makeEventListener(window, 'resize', reportPanelState)
     Effect.runSync(Deferred.succeed(context.platform.widget, {panel, engine}))
   })
