@@ -22,9 +22,9 @@ const STEP_TITLES: Record<TryStep, string> = {
 
 function CopyRow(props: {ui: InternalUi; label: string; text: string; onCopy: () => void}): JSX.Element {
   return (
-    <div class="py-1.5 pl-3 pr-1.5 border border-chat-line rounded-chat-surface-md bg-chat-fill flex gap-2 items-center">
+    <div class="pad-optical-2 text-[12px] border border-chat-line rounded-chat-surface-md bg-chat-fill flex items-center">
       <props.ui.TruncatedText
-        class="text-[12px] text-chat-text-2 font-mono text-start flex-1 min-w-0"
+        class="text-cap-box text-chat-text-2 font-mono text-start flex-1 min-w-0"
         text={props.text}
       />
       <props.ui.CopyButton text={props.text} label={props.label} onCopied={() => props.onCopy()} />
@@ -39,14 +39,16 @@ function StepMarker(props: {ui: InternalUi; index: number; state: StepState}): J
       fallback={
         <span
           data-state={props.state}
-          class="text-[11px] text-chat-text-3 border border-chat-line rounded-chat-pill shrink-0 grid size-5 trans-cbb place-items-center data-[state=active]:text-chat-accent data-[state=active]:border-chat-accent"
+          class="pad-optical-0.25 text-[11px] text-chat-text-3 border border-chat-line rounded-chat-pill shrink-0 grid trans-cbb place-items-center data-[state=active]:text-chat-accent data-[state=active]:border-chat-accent"
         >
-          {props.index}
+          <span class="icon-line grid place-items-center">
+            <span class="text-cap-box">{props.index}</span>
+          </span>
         </span>
       }
     >
-      <span class="text-chat-on-accent rounded-chat-pill bg-chat-accent shrink-0 grid size-5 place-items-center anim-pop">
-        <props.ui.Icon name="check" size="small" />
+      <span class="pad-optical-0.25 text-[11px] text-chat-on-accent border border-chat-accent rounded-chat-pill bg-chat-accent shrink-0 grid place-items-center anim-pop">
+        <props.ui.Icon name="check" class="icon-line" />
       </span>
     </Show>
   )
@@ -62,8 +64,8 @@ function Step(props: {
   return (
     <li data-state={props.state} class="group flex gap-3">
       <StepMarker ui={props.ui} index={props.index} state={props.state} />
-      <div class="pt-px flex flex-1 flex-col gap-2 min-w-0">
-        <p class="text-[13px] text-chat-text font-semibold trans-color-bg group-data-[state=pending]:text-chat-text-3">
+      <div class="flex flex-1 flex-col gap-2 min-w-0">
+        <p class="text-cap-box text-[13px] text-chat-text font-semibold trans-color-bg group-data-[state=pending]:text-chat-text-3">
           {props.title}
         </p>
         {props.children}
