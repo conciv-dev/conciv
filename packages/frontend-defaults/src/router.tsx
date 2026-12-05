@@ -193,7 +193,6 @@ export function createConcivRouter(config: ConcivRouterConfig) {
     routeTree,
     history: config.history,
     scrollRestoration: () => false,
-    defaultPreload: 'intent',
     defaultPendingComponent: PendingPane,
     defaultPendingMs: 300,
     defaultPendingMinMs: 500,

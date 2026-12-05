@@ -8,7 +8,8 @@ Solid contexts and hooks for app-wide and per-pane state: app context accessors,
 
 - `context.ts`: the app context and its accessor hooks.
 - `live-sessions.ts`: owns one chat client per session (`useChatSession` keyed on session id and connection generation) and the activity each session shows; a pane is handed the client of its session, never builds one.
-- `pane-context.ts`, `pane-provider.tsx`, `pane-status.ts`: the per-session pane context (chat, refresh, attachments, `newSession`, `replaceSession`, and the session `status` that `createPaneStatus` derives from the chat and the row's `lastRunAt`).
+- `pane-context.ts`, `pane-provider.tsx`, `pane-status.ts`: the per-session pane context (chat, refresh, attachments, `newSession`, `replaceSession`, `chatEntrance`, and the session `status` that `createPaneStatus` derives from the chat and the row's `lastRunAt`).
+- `pane-session.ts:createPaneSession`: the panel session route's pane context and status bar data: the chat, the `sessions.get` query, the refresh coordinator, the session `status`, the run clock's elapsed label, the session's diff totals, attachments, `newSession`, `replaceSession` and `chatEntrance`.
 - `start-session.ts`: the one new-session action every caller uses; on a failure it logs, shows the danger notice `Could not start a new session. Check that the engine is running, then try again.` and rejects, so each caller only handles success.
 - `browser-engine.ts`: `createBrowserEngine`, the engine connection a host hands the shell as `Platform.engine`.
 - `engine-login.tsx`, `reachability.ts`: login, trust and engine reachability; the boot login query (`engineLoginQueryOptions`, started by the router), the route guard `ensureLoggedIn`, `loggedIn` for the login routes, and `EngineLoginDialog`.
@@ -26,6 +27,8 @@ Solid contexts and hooks for app-wide and per-pane state: app context accessors,
 - `live-sessions.ts:hydrated`: a terminal `lastRun` settles the run only when it is the run this registry is watching, so a run that ended while the connection was down still settles once a replacement client hydrates, and older terminal runs are ignored
 - `warm-session.ts:createWarmSession`: the warm id latches once set; queries run only while `connected()`
 - `pane-provider.tsx:PaneProvider`: `newSession` calls `props.onNewSession` if given, otherwise creates a session over rpc and navigates to it
+- `pane-session.ts:createPaneSession`: `chatEntrance` is `anim-tab-left` while the chat is shown after another view (settings excluded), so the chat slides in from the left when the user comes back to it, and empty otherwise; `PaneProvider`'s is always empty
+- `pane-session.ts:createPaneSession`: `newSession` starts a session through `useStartSession`, navigates to it and announces `Started a new session`; a failed start is already logged and notified, so it is swallowed
 - `pane-provider.tsx:PaneProvider`: `replaceSession(sessionId)` calls `props.onReplaceSession` if given (the quick terminal swaps that pane's id in place), otherwise navigates to `/panel/$sessionId`; `replaceSession` is required on every pane context, and the panel route's own pane context navigates to `/panel/$sessionId` with it
 
 ## Side Effects

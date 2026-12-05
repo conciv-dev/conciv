@@ -357,12 +357,6 @@ const HARNESS_LABEL =
   'self-start ps-[var(--chat-trace-gutter)] text-chat-micro leading-loose [font-family:var(--chat-mono)] text-chat-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
-function resetSlideOnSelf(reset: () => void) {
-  return (event: AnimationEvent) => {
-    if (event.target === event.currentTarget) reset()
-  }
-}
-
 type ComposerApi = {
   addAttachment: (file: File) => Promise<string | null>
   addItem: (item: DraftItem) => void
@@ -624,8 +618,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         <div
           ref={(element) => (paneBody = element)}
           {...viewTabPanelAttributes(props.viewTab)}
-          onAnimationEnd={resetSlideOnSelf(pane.resetSlide)}
-          class={`chat-density flex flex-1 flex-col min-h-0 ${pane.slideClass()}`}
+          class={`chat-density flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
         >
           <SessionLinks pane={pluginSession}>
             <Thread>

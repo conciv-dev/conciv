@@ -6,8 +6,7 @@ import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   search: {middlewares: [retainSearchParams(['settingsAt'])]},
-  beforeLoad: async ({context, params, preload}) => {
-    if (preload) return
+  beforeLoad: async ({context, params}) => {
     const resolved = await context.queryClient
       .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))
       .catch((error: unknown) => {

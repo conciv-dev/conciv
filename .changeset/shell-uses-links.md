@@ -3,7 +3,7 @@
 '@conciv/frontend-plugin-api': patch
 ---
 
-The status bar view tabs and the settings sections are links, so TanStack preloads a section or view when the pointer or focus reaches it, and the status bar views preload while the bar is on screen. The manual preload of every settings section is gone.
+The status bar view tabs and the settings sections are links. The status bar view tabs are Ark's router tabs: a click follows the link, and arrow keys on a focused view tab move to the next view and open it. The chat slides in from the left when the user comes back to it from another view.
 
 Inside a host page, a widget link's `href` is a fragment (`#/panel/…`), so a host router that prefetches links, or an open in a new tab, no longer asks the host for a widget path it does not have.
 
