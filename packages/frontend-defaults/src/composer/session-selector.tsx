@@ -321,19 +321,19 @@ export function SessionSelector(props: {
       <Combobox.Control class="inline-flex min-w-0 max-w-full">
         <Combobox.Trigger
           focusable
-          class="group text-[0.75rem] text-chat-text-2 border border-transparent rounded-chat-pill bg-transparent inline-flex gap-1.5 h-7 min-w-0 cursor-pointer trans-cbb items-center hover:text-chat-text-hi [&[aria-disabled=true]]:opacity-[0.55] [&[aria-disabled=true]]:cursor-not-allowed max-w-full p-0 font-chat-mono"
+          class="group text-[0.75rem] text-chat-text-2 border border-transparent rounded-chat-pill bg-transparent inline-flex pad-optical-1.5 min-w-0 cursor-pointer trans-cbb items-center hover:text-chat-text-hi [&[aria-disabled=true]]:opacity-[0.55] [&[aria-disabled=true]]:cursor-not-allowed max-w-full font-chat-mono"
           data-empty={canRename() ? undefined : ''}
           aria-label={`Session: ${triggerLabel()}`}
         >
           <Show
             when={canRename()}
-            fallback={<Sparkles class="text-chat-accent shrink-0 size-3.25" aria-hidden="true" />}
+            fallback={<Sparkles class="text-chat-accent shrink-0 icon-line" aria-hidden="true" />}
           >
             <span class="rounded-chat-pill bg-chat-accent shrink-0 size-1.75" aria-hidden="true" />
           </Show>
-          <TruncatedText class="min-w-0 group-data-[empty]:text-chat-text-2" text={triggerLabel()} />
+          <TruncatedText class="text-cap-box min-w-0 group-data-[empty]:text-chat-text-2" text={triggerLabel()} />
           <ChevronDown
-            class="opacity-45 shrink-0 size-3.25 [transition:rotate_160ms_var(--chat-ease),opacity_120ms_var(--chat-ease)] group-data-[state=open]:opacity-90 group-hover:opacity-90 group-data-[state=open]:rotate-180"
+            class="opacity-45 shrink-0 icon-line [transition:rotate_160ms_var(--chat-ease),opacity_120ms_var(--chat-ease)] group-data-[state=open]:opacity-90 group-hover:opacity-90 group-data-[state=open]:rotate-180"
             aria-hidden="true"
           />
         </Combobox.Trigger>
@@ -343,7 +343,7 @@ export function SessionSelector(props: {
           ref={(element) => {
             content = element
           }}
-          class="p-1 border border-chat-line-2 rounded-chat-surface-md bg-chat-panel flex-col max-h-90 w-70 hidden shadow-chat-lg z-10 focus-visible:outline-none data-[state=open]:flex data-[state=open]:anim-combo"
+          class="p-1 optical-inset-2 border border-chat-line-2 rounded-chat-surface-md bg-chat-panel flex-col max-h-90 w-70 hidden shadow-chat-lg z-10 focus-visible:outline-none data-[state=open]:flex data-[state=open]:anim-combo"
         >
           <search role="search" class="mb-1 border-b border-b-chat-line-soft flex flex-col">
             <div class="flex gap-1 items-center">
@@ -352,7 +352,7 @@ export function SessionSelector(props: {
                 ref={(element) => {
                   input = element
                 }}
-                class="text-[0.8125rem] text-chat-text px-2 bg-transparent flex-1 h-8 min-w-0 [border:none] placeholder:text-chat-text-3 focus:outline-none"
+                class="text-[0.8125rem] text-chat-text pad-optical-2 bg-transparent flex-1 min-w-0 [border:none] placeholder:text-chat-text-3 focus:outline-none"
                 placeholder="Search sessions…"
                 onPointerDown={(event) => event.stopPropagation()}
               />
@@ -387,7 +387,7 @@ export function SessionSelector(props: {
               </TooltipIconButton>
             </div>
             <Switch.Root
-              class="px-2 min-h-11"
+              class="px-optical-inset min-h-11"
               checked={allProjects()}
               onCheckedChange={(details) => writeSearch({allProjects: details.checked})}
             >
@@ -408,18 +408,18 @@ export function SessionSelector(props: {
           </Show>
           <Show when={list.isError && !list.isFetchNextPageError}>
             <div
-              class="text-[0.75rem] text-chat-text-3 px-2 py-2.5 flex gap-2 items-center justify-between"
+              class="text-[0.75rem] text-chat-text-3 px-optical-inset py-2.5 flex gap-2 items-center justify-between"
               role="status"
             >
-              <span>Couldn't load sessions</span>
+              <span class="block text-cap-box">Couldn't load sessions</span>
               <Button variant="outline" size="xs" onClick={() => void list.refetch()}>
                 Retry
               </Button>
             </div>
           </Show>
           <Show when={list.isSuccess && sessionsLoaded().length === 0 && !list.hasNextPage}>
-            <div class="text-[0.75rem] text-chat-text-3 px-2 py-2.5" role="status">
-              {search() ? 'No sessions match' : 'No other sessions yet'}
+            <div class="text-[0.75rem] text-chat-text-3 px-optical-inset py-2.5" role="status">
+              <span class="block text-cap-box">{search() ? 'No sessions match' : 'No other sessions yet'}</span>
             </div>
           </Show>
           <Combobox.Context>
@@ -442,7 +442,7 @@ export function SessionSelector(props: {
                         when={list.isFetchNextPageError}
                         fallback={
                           <div
-                            class="text-[0.75rem] text-chat-text-3 px-2 flex gap-2 min-h-11 items-center"
+                            class="text-[0.75rem] text-chat-text-3 px-optical-inset flex gap-2 min-h-11 items-center"
                             role="status"
                             aria-busy="true"
                           >
@@ -450,15 +450,15 @@ export function SessionSelector(props: {
                               class="rounded-chat-pill bg-chat-text-3 shrink-0 size-1.75 anim-pulse"
                               aria-hidden="true"
                             />
-                            Loading more…
+                            <span class="block text-cap-box">Loading more…</span>
                           </div>
                         }
                       >
                         <div
-                          class="text-[0.75rem] text-chat-text-3 px-2 py-1.5 flex gap-2 items-center justify-between"
+                          class="text-[0.75rem] text-chat-text-3 px-optical-inset py-1.5 flex gap-2 items-center justify-between"
                           role="status"
                         >
-                          <span>Couldn't load more sessions</span>
+                          <span class="block text-cap-box">Couldn't load more sessions</span>
                           <Button variant="outline" size="xs" onClick={() => void list.fetchNextPage()}>
                             Retry
                           </Button>
@@ -471,10 +471,10 @@ export function SessionSelector(props: {
                         when={typeof row === 'string' ? undefined : row}
                         fallback={
                           <div
-                            class="text-[0.6875rem] text-chat-text-3 tracking-[0.02em] font-semibold px-2 pb-0.5 pt-1.5 [text-transform:uppercase]"
+                            class="text-[0.6875rem] text-chat-text-3 tracking-[0.02em] font-semibold px-optical-inset py-1 [text-transform:uppercase]"
                             aria-hidden="true"
                           >
-                            {typeof row === 'string' ? row : ''}
+                            <span class="block text-cap-box">{typeof row === 'string' ? row : ''}</span>
                           </div>
                         }
                       >
@@ -528,7 +528,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
     <Combobox.Item
       ref={(element) => setRow('element', element)}
       item={props.session}
-      class="text-chat-text px-2 py-[0.4375rem] rounded-chat-surface-sm flex gap-2 cursor-pointer items-center data-[highlighted]:text-chat-text-hi data-[highlighted]:bg-chat-fill-strong [&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark"
+      class="text-chat-text pad-optical-2 rounded-chat-surface-sm flex cursor-pointer items-center data-[highlighted]:text-chat-text-hi data-[highlighted]:bg-chat-fill-strong [&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark"
       aria-labelledby={labelId}
       aria-describedby={excerpt() === null ? undefined : excerptId}
     >
@@ -553,7 +553,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         )}
       </Show>
       <div class="flex flex-1 flex-col gap-px min-w-0">
-        <TruncatedText text={props.session.title}>
+        <TruncatedText class="text-cap-box" text={props.session.title}>
           <Combobox.ItemText>
             <Highlight text={props.session.title} query={readMatched(props.session)} ignoreCase matchAll exactMatch />
           </Combobox.ItemText>
@@ -568,7 +568,7 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
             </div>
           )}
         </Show>
-        <span class="text-[0.6875rem] text-chat-text-3 truncate" aria-hidden="true">
+        <span class="block text-cap-box text-[0.6875rem] text-chat-text-3 truncate" aria-hidden="true">
           Edited <RelativeTime value={new Date(props.session.updatedAt)} />
           <SessionSize sizeBytes={props.session.sizeBytes} />
           {props.suffix}
@@ -583,13 +583,13 @@ function SessionOption(props: {session: PickerSession; suffix: string; copied: s
         </span>
       </div>
       <Show when={props.session.origin === 'conciv'}>
-        <Sparkles class="text-chat-accent opacity-80 shrink-0 size-3.25" aria-hidden="true" />
+        <Sparkles class="text-chat-accent opacity-80 shrink-0 icon-line" aria-hidden="true" />
       </Show>
       <Show when={props.session.running}>
         <span class="rounded-chat-pill bg-chat-success shrink-0 size-1.75 anim-pulse" aria-hidden="true" />
       </Show>
       <Combobox.ItemIndicator class="text-chat-accent ml-auto hidden data-[state=checked]:inline-flex">
-        <Check class="size-5 block" aria-hidden="true" />
+        <Check class="icon-line block" aria-hidden="true" />
       </Combobox.ItemIndicator>
     </Combobox.Item>
   )

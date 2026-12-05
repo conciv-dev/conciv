@@ -242,8 +242,6 @@
     },
     {
       "files": [
-        "packages/frontend-defaults/src/composer/session-preview.tsx",
-        "packages/frontend-defaults/src/composer/session-selector.tsx",
         "packages/frontend-defaults/src/settings/settings-ui.tsx",
         "packages/frontend-defaults/src/settings/shortcuts-list.tsx",
         "packages/frontend-defaults/src/shell/fab.tsx",
