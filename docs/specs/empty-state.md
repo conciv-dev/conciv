@@ -100,6 +100,21 @@ Insights (#1399) adopts it in its own branch once this lands:
 
 The details drawer is redesigned in `insights-details.md`: a smaller drawer over the list that closes on a click outside, the same for logs, runs and sessions, with the content each kind needs.
 
+## Loading without a flash
+
+An empty state is often preceded by a loading state, and a loader that appears for 80ms and then vanishes is a flash of its own. The router already sets the rule for route changes (`defaultPendingMs: 300`, `defaultPendingMinMs: 500` in `packages/frontend-defaults/src/router.tsx`): show nothing for the first 300ms, and once a loader is shown, keep it for at least 500ms. Everything outside the router follows the same rule with the same numbers.
+
+- **A kit `Pending`** (`packages/ui-kit-system/src/pending.tsx`) gates a loading branch. It takes `pending` (a boolean accessor), `fallback` (what shows while loading) and `children` (what shows after).
+  - While `pending` is true for less than 300ms, it shows nothing.
+  - Past 300ms it shows the fallback.
+  - Once the fallback is shown, it stays at least 500ms, even if loading ends sooner. Then the children show.
+  - `pendingMs` and `pendingMinMs` override the 300 and 500.
+- **The timing is a zag machine:** `packages/ui-kit-system/src/machines/pending/`, laid out like the kit's `button` machine. Its states are idle, waiting, showing and settled. The 300ms and 500ms are zag `after` transitions, not timers in components. `Pending` runs it through the kit's `useMachine`.
+- **The kit `Loader` gets the delay on its own:** a `pendingMs` prop, default 300. A Loader used as a Suspense fallback (`PluginLoader`) shows nothing for the first 300ms. A Suspense fallback cannot hold resolved content, so the 500ms minimum applies only where `Pending` gates the branch.
+- **Loading states use the same centred spot as the empty state:** `Empty` with the kit `Loader` in its media and the loading words as the title. Loading, empty and error then occupy one place and only the content changes.
+- **Used by:** the recorder panel's and card's loading states (through `Pending`), `PluginLoader` (through the Loader's delay), and Insights' `Loaded` when Insights moves onto it.
+- **Proof:** the kit's existing unit or e2e tests extend with fake timers, to show that a load under 300ms never shows the fallback and that a fallback shown at 300ms stays until 800ms. The tests fold into an existing describe where one fits; otherwise the PR accounts for the new case under the budget rules.
+
 ## Tests
 
 No new test case and no budget raised. Every moved empty state keeps its words, so the existing journeys that read them (whiteboard inbox, recorder, test runner, chat pane) keep proving them, now through the shared component. Where a journey matched a text that changes (the recorder's sentence splits into a title and a description), the assertion is updated to the new text.
