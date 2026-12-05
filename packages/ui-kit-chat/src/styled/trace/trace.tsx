@@ -3,7 +3,7 @@ import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {FOCUS_INSET} from '../classes.js'
-import {TRACE_HOVER_INDENT, TRACE_LINE, TRACE_MICROLABEL} from './trace-row.js'
+import {TRACE_CONTENT_INDENT, TRACE_LABEL_COLUMN, TRACE_LINE, TRACE_MICROLABEL} from './trace-row.js'
 import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
@@ -11,8 +11,8 @@ export type TraceBranch = {readonly ring: boolean}
 export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBranch) => JSX.Element}
 
 const HEADER_ITEM = 'min-w-0 w-full'
-const HEADER_ROW = `group w-full ${TRACE_LINE} ${TRACE_HOVER_INDENT} text-start cursor-pointer select-none rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 ${FOCUS_INSET}`
-const HEADER_LABEL = `${TRACE_MICROLABEL} text-chat-microlabel`
+const HEADER_ROW = `group w-full ${TRACE_LINE} ${TRACE_CONTENT_INDENT} text-start cursor-pointer select-none rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 ${FOCUS_INSET}`
+const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
 const COMPACT_LINE = 'flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
 const TOGGLE =
