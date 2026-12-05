@@ -4,11 +4,11 @@ import XIcon from 'lucide-solid/icons/x'
 import {nativeFocusPart} from './native-focus.js'
 
 const ROOT =
-  'relative w-80 max-w-[calc(100vw-2rem)] flex flex-col gap-1 items-start py-3 pl-3.5 pr-9 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg [translate:var(--x)_var(--y)] [scale:var(--scale)] [z-index:var(--z-index)] [height:var(--height)] [opacity:var(--opacity)] [transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)] data-[type=error]:[border-color:var(--chat-danger)] data-[type=success]:[border-color:var(--chat-success)]'
-const TITLE = 'text-[0.8125rem] font-chat text-chat-text-hi'
-const DESCRIPTION = 'text-[0.75rem] text-chat-text-2'
+  'relative w-80 max-w-viewport flex flex-col gap-1 items-start py-3 pl-3.5 pr-9 rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg translate-x-$x translate-y-$y scale-$scale z-$z-index h-$height opacity-$opacity trans-toast data-type-error:border-chat-danger data-type-success:border-chat-success'
+const TITLE = 'text-chat-md font-chat text-chat-text-hi'
+const DESCRIPTION = 'text-chat-sm text-chat-text-2'
 const CLOSE =
-  'absolute top-1.5 right-1.5 inline-flex items-center justify-center size-7 rounded-chat-surface-sm text-chat-text-3 cursor-pointer hover:text-chat-text hover:bg-chat-fill-strong focus-ring'
+  'absolute top-1.5 right-1.5 inline-flex items-center justify-center text-chat-sm leading-5 pad-optical-1 svg:icon-line border border-transparent rounded-chat-surface-sm text-chat-text-3 cursor-pointer hover:text-chat-text hover:bg-chat-fill-strong focus-ring'
 
 type ToasterInstance = CreateToasterReturn
 
@@ -24,7 +24,7 @@ function Toaster(props: {toaster: ToasterInstance}): JSX.Element {
             <Ark.Description class={DESCRIPTION}>{toast().description}</Ark.Description>
           </Show>
           <Ark.CloseTrigger class={CLOSE} aria-label="Dismiss notification">
-            <XIcon size={16} />
+            <XIcon />
           </Ark.CloseTrigger>
         </Ark.Root>
       )}

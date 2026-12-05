@@ -126,6 +126,14 @@ export const publishErrors = /* @__PURE__ */ defineErrorCatalog('publish', {
     message: ({builtIns, violations}: {builtIns: string[]; violations: string[]}) =>
       `a plugin under packages/plugins draws through ctx.ui (conciv's own plugins read conciv's members with OpaqueUi.toInternal), never with @conciv/ui-kit*; only the built-ins ${builtIns.join(' and ')} ("conciv": {"builtin": true} in package.json) draw with the kit directly:\n${violations.join('\n')}`,
   },
+  UNO_CLASS_BLOCKED: {
+    message: ({blocked}: {blocked: string[]}) =>
+      `a UnoCSS class the preset's blocklist refuses (packages/uno-preset/src/blocklist.ts) is in a product source the unocss/blocklist override in .oxlintrc.json does not exempt:\n${blocked.join('\n')}`,
+    fix: 'Replace each class with a preset token, shortcut or named variant (packages/uno-preset/README.md).',
+  },
+  INVALID_LINT_CONFIG: {
+    message: ({path, reason}: {path: string; reason: string}) => `${path}: invalid oxlint config\n${reason}`,
+  },
   INVALID_TURBO_CONFIG: {
     message: ({path, reason}: {path: string; reason: string}) => `${path}: invalid turbo.json\n${reason}`,
   },

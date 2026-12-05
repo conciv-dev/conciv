@@ -31,10 +31,7 @@ export function VirtualLines(props: VirtualLinesProps): JSX.Element {
 
   return (
     <ScrollArea.Root class={props.class} style={{height: `${height()}px`}}>
-      <ScrollArea.Viewport
-        ref={setViewport}
-        class="h-full w-full [scrollbar-width:none] overflow-auto [&::-webkit-scrollbar]:hidden"
-      >
+      <ScrollArea.Viewport ref={setViewport} class="h-full w-full scrollbar-hidden overflow-auto">
         <ScrollArea.Content style={{height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%'}}>
           <For each={virtualizer.getVirtualItems()}>
             {(item) => (

@@ -1,4 +1,8 @@
-import {onMount, type JSX} from 'solid-js'
+import {onMount, Show, type JSX} from 'solid-js'
+import type {ChatMessage, ToolCallPart} from '@conciv/types/chat-message-types'
+import {defaultGrouper, type GroupEntry, type GroupRenderProps, type Grouper} from '../store/grouping.js'
+import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
+import {ToolCard} from '../tools/styled/tool-card.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat, type Chat} from '@conciv/client/chat'
@@ -16,7 +20,7 @@ type Story = StoryObj
 const WIDE_ARGS = {command: `grep -rn "${'x'.repeat(160)}" packages/`}
 
 function Welcome(): JSX.Element {
-  return <div class="text-[0.8125rem] text-chat-text-3 m-auto">Ask anything to begin.</div>
+  return <div class="text-chat-md text-chat-text-3 m-auto">Ask anything to begin.</div>
 }
 
 function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
@@ -33,7 +37,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
   })
   onMount(() => props.expose(chat))
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-chat-lg bg-chat-bg h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -96,7 +100,7 @@ export const Neutral: Story = play()
 
 function Divider(): JSX.Element {
   return (
-    <div class="text-[length:var(--chat-text-xs)] text-chat-text-3 self-center" role="separator">
+    <div class="text-chat-xs text-chat-text-3 self-center" role="separator">
       New session
     </div>
   )
@@ -113,7 +117,7 @@ function SlotsApp(): JSX.Element {
     }),
   })
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-chat-lg bg-chat-bg h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -121,7 +125,7 @@ function SlotsApp(): JSX.Element {
             <NowLine title="Running pnpm test" onStop={() => chat.stop()} />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer busy={<span class="text-[length:var(--chat-text-xs)] text-chat-text-3">Compacting…</span>} />
+            <Composer busy={<span class="text-cap-box text-chat-xs text-chat-text-3">Compacting…</span>} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>
@@ -139,7 +143,7 @@ function ShiftApp(): JSX.Element {
     ]),
   )
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-chat-lg bg-chat-bg h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -189,5 +193,106 @@ export const Slots: Story = {
     const c = within(canvasElement)
     await waitFor(() => expect(c.getByText('Running pnpm test')).toBeVisible())
     await waitFor(() => expect(c.getByText('Compacting…')).toBeVisible())
+  },
+}
+
+const OUTSIDE_CARD_KEY = 'group-story-page'
+const OUTSIDE_CLIENT = {origin: 'hub', client: 'Claude Code'}
+
+function outsideCall(id: string, name: string, run: string): ToolCallPart {
+  return {
+    type: 'tool-call',
+    id,
+    name,
+    arguments: '{}',
+    input: {},
+    state: 'input-complete',
+    metadata: {conciv: {...OUTSIDE_CLIENT, run}},
+  }
+}
+
+function outsideTurn(id: string, name: string, run: string): ChatMessage {
+  return {
+    id: `call-${id}`,
+    role: 'assistant',
+    parts: [outsideCall(id, name, run), {type: 'tool-result', toolCallId: id, content: '{}', state: 'complete'}],
+  }
+}
+
+const CONFIRM_CARD: ToolCardEntry = {
+  names: ['confirm_ui'],
+  render: () => <span>Confirm card</span>,
+  hasEmbeddedBody: () => true,
+  display: 'standalone',
+}
+
+const OUTSIDE_CARD_MESSAGES: ChatMessage[] = [
+  {id: 'u1', role: 'user', parts: [{type: 'text', content: 'click the counter'}]},
+  {
+    id: 'a1',
+    role: 'assistant',
+    parts: [
+      {type: 'text', content: 'Asking first.'},
+      {type: 'tool-call', id: 'k1', name: 'confirm_ui', arguments: '{}', input: {}, state: 'input-complete'},
+      {type: 'tool-result', toolCallId: 'k1', content: '{}', state: 'complete'},
+    ],
+  },
+  outsideTurn('c1', 'page_click', 'r1'),
+  {id: 'u2', role: 'user', parts: [{type: 'text', content: 'again, after a check'}]},
+  outsideTurn('c2', 'shell', 'r2'),
+  outsideTurn('c3', 'page_click', 'r3'),
+]
+
+const groupPageClicks: Grouper = (parts, context) =>
+  defaultGrouper(parts, context).map((path, index) => {
+    const part = parts[index]
+    const call =
+      part?.type === 'tool-result'
+        ? parts.find((item) => item.type === 'tool-call' && item.id === part.toolCallId)
+        : part
+    return call?.type === 'tool-call' && call.name === 'page_click' ? [OUTSIDE_CARD_KEY] : path
+  })
+
+function StoryPageCard(props: GroupRenderProps): JSX.Element {
+  const call = (): ToolCallPart | undefined =>
+    props.parts().find((part): part is ToolCallPart => part.type === 'tool-call' && part.name === 'page_click')
+  return (
+    <Show when={call()}>
+      {(click) => (
+        <ToolCard title="Clicked the counter" part={click()} result={props.resultFor(click().id)} folded>
+          {props.children}
+        </ToolCard>
+      )}
+    </Show>
+  )
+}
+
+const OUTSIDE_CARD_ENTRIES: GroupEntry[] = [{key: OUTSIDE_CARD_KEY, render: StoryPageCard}]
+
+function OutsideCardApp(): JSX.Element {
+  const chat = createChat({threadId: 'thread', connection: storyConnection()})
+  onMount(() => chat.setMessages(OUTSIDE_CARD_MESSAGES))
+  return (
+    <div class="rounded-chat-surface-md bg-chat-panel h-160 w-96 overflow-hidden">
+      <ChatProvider chat={chat}>
+        <Thread>
+          <Thread.Viewport>
+            <Thread.Messages
+              tools={[CONFIRM_CARD]}
+              grouping={{grouper: groupPageClicks, context: {toolEntries: [CONFIRM_CARD]}}}
+              groupEntries={OUTSIDE_CARD_ENTRIES}
+            />
+          </Thread.Viewport>
+        </Thread>
+      </ChatProvider>
+    </div>
+  )
+}
+
+export const OutsideCardTurn: Story = {
+  render: () => <OutsideCardApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await waitFor(() => expect(c.getAllByText('Clicked the counter')).toHaveLength(2))
   },
 }

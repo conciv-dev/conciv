@@ -44,6 +44,7 @@ export default Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()
+    const attached = () => ctx.sessions.attached()
 
     const queryClient = useQueryClient()
     const symbolicate = symbolicateInSession(routed, queryClient)
@@ -57,12 +58,11 @@ export default Plugin.define({
     const {runtime, scope} = createScopedRuntime(Layer.empty)
     const simulator = runtime.runSync(
       makeSimulator({
-        session: () => routed()?.id ?? null,
-        running: (sessionId) => routed()?.id === sessionId && routed()?.run.status() === 'running',
+        session: () => attached()?.id ?? null,
         taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
         log: ctx.log,
         onStop: (sessionId) => {
-          const session = routed()
+          const session = attached()
 
           if (session?.id === sessionId) void session.run.interrupt()
         },
@@ -104,11 +104,17 @@ export default Plugin.define({
 
     createKeyed(
       () => {
-        const session = routed()
+        const session = attached()
 
-        return session?.run.status() === 'running' ? session : undefined
+        const going = session?.run.status() === 'running' || session?.run.outside() === 'running'
+
+        return session?.server.connected && going ? session : undefined
       },
-      (session) => onCleanup(() => simulator.endRun(session.id)),
+      (session) => {
+        const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))
+
+        onCleanup(() => void runtime.runFork(Fiber.interrupt(holding)))
+      },
     )
 
     createKeyed(

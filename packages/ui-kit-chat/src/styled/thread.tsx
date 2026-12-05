@@ -30,7 +30,7 @@ import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '../tools/primitives/define-toolkit.js'
 import {useThread} from '../store/chat-context.js'
 import {useToolCtx} from '../store/tool-context.js'
-import {Thread as ThreadPrimitive} from '../primitives/thread/thread.js'
+import {Thread as ThreadPrimitive, TurnSlot} from '../primitives/thread/thread.js'
 import {Message, shownAttachmentParts} from '../primitives/message/message.js'
 import {useMessage} from '../primitives/message/message-context.js'
 import {
@@ -65,7 +65,7 @@ import {
   ANSWER_ROW_CLASS,
   ASSISTANT_ROOT_CLASS,
   GROUP_ROW_CLASS,
-  OUTSIDE_GROUP_ROW_CLASS,
+  GROUP_ROW_JOINED_CLASS,
   PROMPT_GUTTER_CLASS,
   PROMPT_BODY_CLASS,
   PROMPT_NOTES_ROW_CLASS,
@@ -73,8 +73,9 @@ import {
   PROMPT_TEXT_CLASS,
   PROMPT_TIME_CLASS,
   TURN_FRAME_CLASS,
+  TURN_SPACED_FRAME_CLASS,
+  THREAD_COLUMN_CLASS,
   USER_ROOT_CLASS,
-  TURN_LEAD_CLASS,
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
@@ -84,9 +85,11 @@ import {PlainTextFallbackContext} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
+import {outsideTag} from '../tools/styled/tool-call-card.js'
 import {Trace, type TraceBranch, type TraceItem} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
+import {RAIL_CARD_ELBOW, RAIL_CARD_TEE} from './trace/rail.js'
 import {AssistantActionBar} from './action-bar.js'
 import {FOCUS} from './classes.js'
 
@@ -210,11 +213,17 @@ function useOutsideAt(): (offset: number) => boolean {
   return (offset) => isOutsideTurn(thread.turns[message.index() + offset]?.turn())
 }
 
-function TurnFrame(props: ParentProps): JSX.Element {
+function firstToolCall(parts: readonly ChatPart[]): ToolCallPart | undefined {
+  return parts.find((part): part is ToolCallPart => part.type === 'tool-call')
+}
+
+function TurnFrame(props: ParentProps<{railContinues?: boolean}>): JSX.Element {
   const message = useMessage()
-  const outsideAt = useOutsideAt()
-  const lead = createMemo(() => message.index() > 0 && !(outsideAt(0) && outsideAt(-1)))
-  return <div class={lead() ? `${TURN_FRAME_CLASS} ${TURN_LEAD_CLASS}` : TURN_FRAME_CLASS}>{props.children}</div>
+  return (
+    <div class={message.index() > 0 && !props.railContinues ? TURN_SPACED_FRAME_CLASS : TURN_FRAME_CLASS}>
+      {props.children}
+    </div>
+  )
 }
 
 function AssistantTurn(props: {
@@ -236,7 +245,12 @@ function AssistantTurn(props: {
   }
   const grouping = createMemo(() => props.grouping ?? defaultGrouping(props.entries))
   const lastPartIndex = createMemo(() => turnParts.items().length - 1)
-  const runActive = () => thread.isRunning && message.isLast()
+  const outsideAt = useOutsideAt()
+  const outside = createMemo(() => outsideAt(0))
+  const outsideLive = createMemo(() =>
+    parts().some((part) => part.type === 'tool-call' && turnParts.resultFor(part.id) === undefined),
+  )
+  const runActive = () => (outside() ? outsideLive() : thread.isRunning && message.isLast())
   const nodes = createMemo<readonly GroupNode[]>(
     (previous) =>
       shareGroupNodes(previous, groupParts(parts(), grouping().grouper, {...grouping().context, live: runActive()})),
@@ -252,9 +266,20 @@ function AssistantTurn(props: {
   const groupStillOpen = (node: GroupNodeGroup): boolean => (node.indices.at(-1) ?? -1) === lastGroupedPartIndex()
   const nodeLive = (node: GroupNode): boolean =>
     node.type === 'part' ? partLive(node.index) : node.indices.some(partLive) || (runActive() && groupStillOpen(node))
-  const outsideAt = useOutsideAt()
-  const outside = createMemo(() => outsideAt(0))
+  const joinsAbove = createMemo(() => outside() && outsideAt(-1))
   const joinsBelow = createMemo(() => outside() && outsideAt(1))
+  const railContinues = createMemo(() => {
+    const first = nodes()[0]
+    return joinsAbove() && first !== undefined && asGroupNode(first)?.key === CHAIN_GROUP_KEY
+  })
+  const taggedCallId = createMemo(() => {
+    const first = firstToolCall(parts())
+    const tag = first && outsideTag(first)
+    if (first === undefined || tag === undefined) return undefined
+    const previous = thread.turns[message.index() - 1]?.turn()
+    const previousFirst = firstToolCall(previous?.messages.flatMap((turnMessage) => turnMessage.parts) ?? [])
+    return previousFirst && outsideTag(previousFirst) === tag ? undefined : first.id
+  })
   const actionRowIndex = createMemo(() =>
     runActive() || joinsBelow() ? undefined : parts().findLastIndex((part) => asText(part) !== null),
   )
@@ -312,6 +337,7 @@ function AssistantTurn(props: {
                     disclosure={disclosure}
                     sessionID={config.sessionID()}
                     ring={branch.ring}
+                    tagged={callPart().id === taggedCallId()}
                     chain
                   />
                 )}
@@ -335,6 +361,7 @@ function AssistantTurn(props: {
           items={items()}
           folded={folded()}
           headless={outside()}
+          joinsAbove={joinsAbove()}
           joinsBelow={joinsBelow()}
         />
       </Show>
@@ -386,6 +413,7 @@ function AssistantTurn(props: {
                     renderPending={config.renderPending()}
                     disclosure={disclosure}
                     sessionID={config.sessionID()}
+                    tagged={callId === taggedCallId()}
                     chain={false}
                   />
                 )
@@ -417,7 +445,15 @@ function AssistantTurn(props: {
               )
               return (
                 <Show when={group().key !== CHAIN_GROUP_KEY} fallback={rendered()}>
-                  <div class={outside() ? OUTSIDE_GROUP_ROW_CLASS : GROUP_ROW_CLASS}>{rendered()}</div>
+                  <div
+                    class={
+                      joinsAbove()
+                        ? `${GROUP_ROW_JOINED_CLASS} ${joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW}`
+                        : GROUP_ROW_CLASS
+                    }
+                  >
+                    {rendered()}
+                  </div>
                 </Show>
               )
             }}
@@ -433,11 +469,14 @@ function AssistantTurn(props: {
     </Key>
   )
   return (
-    <Show when={nodes().length > 0}>
-      <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
-        <NodeListView nodes={nodes()} />
-      </Message.Root>
-    </Show>
+    <TurnFrame railContinues={railContinues()}>
+      <TurnPrefix />
+      <Show when={nodes().length > 0}>
+        <Message.Root data-conciv-msg role="article" aria-label={label()} class={ASSISTANT_ROOT_CLASS}>
+          <NodeListView nodes={nodes()} />
+        </Message.Root>
+      </Show>
+    </TurnFrame>
   )
 }
 
@@ -577,28 +616,34 @@ function PromptSuffix(): JSX.Element {
 function AssistantMessageView(): JSX.Element {
   const config = useContext(ThreadConfigContext)
   return (
-    <TurnFrame>
-      <TurnPrefix />
-      <Show
-        when={config.assistant()}
-        fallback={
-          <AssistantTurn
-            entries={config.entries()}
-            render={config.render()}
-            grouping={config.grouping()}
-            groupEntries={config.groupEntries()}
-          />
-        }
-      >
-        {(component) => <Dynamic component={component()} />}
-      </Show>
-    </TurnFrame>
+    <Show
+      when={config.assistant()}
+      fallback={
+        <AssistantTurn
+          entries={config.entries()}
+          render={config.render()}
+          grouping={config.grouping()}
+          groupEntries={config.groupEntries()}
+        />
+      }
+    >
+      {(component) => (
+        <TurnFrame>
+          <TurnPrefix />
+          <Dynamic component={component()} />
+        </TurnFrame>
+      )}
+    </Show>
   )
 }
 
 function SystemMessageView(): JSX.Element {
   const config = useContext(ThreadConfigContext)
-  return <Show when={config.system()}>{(component) => <Dynamic component={component()} />}</Show>
+  return (
+    <TurnFrame>
+      <Show when={config.system()}>{(component) => <Dynamic component={component()} />}</Show>
+    </TurnFrame>
+  )
 }
 
 const MESSAGES_COMPONENTS = {
@@ -617,18 +662,18 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   preloadCodeViews()
   onMount(warmHighlightBackends)
   return (
-    <ThreadPrimitive.Root
-      class={`flex flex-col h-full min-h-0 [color:var(--chat-text)] [font-family:var(--chat-font)] ${props.class ?? ''}`}
-    >
+    <ThreadPrimitive.Root class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}>
       <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
     </ThreadPrimitive.Root>
   )
 }
 
-const LATEST_STRIP =
-  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:[transition:none] data-[shown]:opacity-100 data-[shown]:translate-y-0'
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} flex grow shrink-0 flex-col gap-chat-turn`
 
-const LATEST_CHIP = `pointer-events-auto [font-family:var(--chat-mono)] text-chat-xs leading-none uppercase tracking-widest px-2 rounded-[var(--chat-radius-chip)] inline-flex gap-1 min-h-5.5 cursor-pointer [background:var(--chat-rail-bg)] [border:1px_solid_var(--chat-line-soft)] [color:var(--chat-text-2)] trans-cbb motion-reduce:[transition:none] items-center hover:[border-color:var(--chat-line)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
+const LATEST_STRIP =
+  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
+
+const LATEST_CHIP = `pointer-events-auto font-chat-mono text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-chat-chip inline-flex cursor-pointer bg-chat-rail-bg border border-chat-line-soft text-chat-text-2 trans-cbb motion-reduce:transition-none items-center hover:border-chat-line hover:text-chat-text-hi ${FOCUS}`
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()
@@ -639,8 +684,8 @@ function LatestStrip(): JSX.Element {
       inert={viewport.isAtBottom() ? true : undefined}
     >
       <ThreadPrimitive.ScrollToBottom class={LATEST_CHIP}>
-        <ArrowDown class="size-3" aria-hidden="true" />
-        Latest
+        <ArrowDown class="icon-line" aria-hidden="true" />
+        <span class="text-cap-box">Latest</span>
       </ThreadPrimitive.ScrollToBottom>
     </div>
   )
@@ -651,13 +696,13 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="px-chat-inset pb-4 pt-3 flex flex-1 flex-col gap-1.5 min-h-0 relative overflow-y-auto [&>[data-thread-list]]:gap-0"
+        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
         footer={<LatestStrip />}
       >
-        {props.children}
+        <div class={THREAD_COLUMN_CONTENT}>{props.children}</div>
       </ThreadPrimitive.Viewport>
     </div>
   )
@@ -703,8 +748,46 @@ function ThreadMessages(props: ThreadMessagesProps): JSX.Element {
   )
 }
 
+export type ThreadTurnProps = Pick<
+  ThreadMessagesProps,
+  'sessionID' | 'tools' | 'render' | 'renderPending' | 'grouping' | 'groupEntries'
+> & {turnKey: string}
+
+function ThreadTurn(props: ThreadTurnProps): JSX.Element {
+  const thread = useThread()
+  const item = createMemo(() => thread.turns.find((turn) => turn.key === props.turnKey))
+  const total = () => thread.turns.length
+  return (
+    <ThreadConfigContext.Provider
+      value={{
+        sessionID: () => props.sessionID,
+        entries: () => props.tools ?? [],
+        render: () => props.render,
+        renderPending: () => props.renderPending ?? false,
+        assistant: () => undefined,
+        system: () => undefined,
+        turnPrefix: () => undefined,
+        promptSuffix: () => undefined,
+        attachmentCards: () => [],
+        grouping: () => props.grouping,
+        groupEntries: () => props.groupEntries ?? [],
+        readOnly: () => true,
+        refreshDisabled: () => true,
+      }}
+    >
+      <Show when={item()}>
+        {(found) => <TurnSlot item={found()} total={total} messages={{components: MESSAGES_COMPONENTS}} />}
+      </Show>
+    </ThreadConfigContext.Provider>
+  )
+}
+
 function ThreadComposer(props: ParentProps): JSX.Element {
-  return <div class="flex flex-col min-h-0">{props.children}</div>
+  return (
+    <div class="flex flex-col min-h-0 items-center">
+      <div class="chat-column flex flex-col min-h-0">{props.children}</div>
+    </div>
+  )
 }
 
 export const Thread = Object.assign(ThreadRoot, {
@@ -712,6 +795,7 @@ export const Thread = Object.assign(ThreadRoot, {
   Viewport: ThreadViewport,
   Welcome: ThreadWelcome,
   Messages: ThreadMessages,
+  Turn: ThreadTurn,
   Composer: ThreadComposer,
 })
 

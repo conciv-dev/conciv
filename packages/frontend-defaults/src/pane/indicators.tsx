@@ -7,9 +7,9 @@ import Info from 'lucide-solid/icons/info'
 import {Progress} from '@conciv/ui-kit-system'
 
 const DIVIDER =
-  "self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-[''] before:flex-1 before:h-px before:bg-chat-line-soft after:content-[''] after:flex-1 after:h-px after:bg-chat-line-soft"
+  'self-stretch flex items-center gap-2.5 px-0.5 anim-msg before:content-empty before:flex-1 before:h-px before:bg-chat-line-soft after:content-empty after:flex-1 after:h-px after:bg-chat-line-soft'
 const DIVIDER_LABEL =
-  'inline-flex items-center gap-1.25 text-[0.6875rem] font-medium tracking-[0.06em] [text-transform:uppercase]'
+  'inline-flex items-center gap-1.25 text-chat-xs leading-inherit font-medium tracking-wider uppercase'
 
 type DividerKind = 'new' | 'compact' | 'stopped'
 
@@ -30,7 +30,7 @@ export function Divider(props: {kind: DividerKind; pending?: boolean}): JSX.Elem
       <span class={DIVIDER_LABEL}>
         <Dynamic
           component={icon()}
-          class={`size-3 ${props.pending ? '[transform-origin:center] anim-compact' : ''}`}
+          class={`size-3 ${props.pending ? 'origin-center anim-compact' : ''}`}
           aria-hidden="true"
         />
         {label()}
@@ -57,10 +57,10 @@ export function CompactSpinner(): JSX.Element {
       role="status"
       aria-label="Compacting context…"
     >
-      <Progress.Root value={25} class="block [--size:1.375rem] [--thickness:0.15625rem]" aria-hidden="true">
-        <Progress.Circle class="[transform-origin:center] anim-compact">
+      <Progress.Root value={25} class="block progress-circle-md" aria-hidden="true">
+        <Progress.Circle class="origin-center anim-compact">
           <Progress.CircleTrack class="stroke-chat-line-2" />
-          <Progress.CircleRange class="[stroke-linecap:round] stroke-chat-accent" />
+          <Progress.CircleRange class="stroke-cap-round stroke-chat-accent" />
         </Progress.Circle>
       </Progress.Root>
     </div>
@@ -72,7 +72,7 @@ const SKELETON_BUBBLE = 'rounded-chat-surface-md bg-chat-fill-strong anim-switch
 export function ConversationSkeleton(props: {label?: string}): JSX.Element {
   return (
     <div
-      class="flex flex-col gap-2.5 anim-msg animate-delay-[200ms] animate-fill-mode-backwards"
+      class="flex flex-col gap-2.5 anim-msg animate-delay-200 animate-fill-mode-backwards"
       role="status"
       aria-label={props.label ?? 'Loading conversation'}
     >

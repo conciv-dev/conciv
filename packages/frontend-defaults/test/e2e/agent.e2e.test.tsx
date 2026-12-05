@@ -294,7 +294,7 @@ describe('the agent writes in the composer', () => {
     await userEvent.keyboard('{Enter}')
     await userEvent.click(within(shipAsk).getByRole('button', {name: 'Deny'}))
     expect(JSON.stringify(await typedThenShip)).toContain('said no')
-    expect(await screen.findByText('Shelved')).toBeVisible()
+    await expect.element(page.getByText('Shelved')).toBeVisible()
     expect(screen.getByRole('article', {name: 'You: Shelve the crates'})).toBeVisible()
 
     const sendSentence = 'Sends this message as you'
@@ -340,7 +340,7 @@ describe('the agent writes in the composer', () => {
     const submitAsk = await screen.findByRole('group', {name: 'Permission request'})
     await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
     expect(await submitting).toEqual(expect.objectContaining({ok: true}))
-    expect(await screen.findByText('Shipping')).toBeVisible()
+    await expect.element(page.getByText('Shipping')).toBeVisible()
     expect((await engine.requests())[beforeShelving]?.system.join('\n')).toMatch(/^Agent set Model to /m)
     const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
     expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()

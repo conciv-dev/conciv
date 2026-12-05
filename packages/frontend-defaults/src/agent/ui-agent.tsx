@@ -1,5 +1,5 @@
 import {EvlogError, log} from 'evlog'
-import {toolErrors} from '@conciv/errors'
+import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
 import {Effect, Semaphore} from 'effect'
 import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
@@ -130,13 +130,13 @@ export function UiAgentHost(props: ParentProps) {
           message: 'an agent step asked to run outside a call, so it did not',
           ref: action.ref,
         })
-        throw toolErrors.ACT_OUTSIDE_CALL({action: action.action, ref: action.ref})
+        throw agentErrors.OUTSIDE_CALL({action: action.action, ref: action.ref})
       }
       const answer = await rpc
         .allow({requestId, action: AgentActionSchema.parse({...action, args: action.args.map(toJson)})}, {signal})
         .catch((error: unknown) => {
           if (!signal.aborted) log.warn({action: 'agent', message: 'the engine did not answer an agent step', error})
-          throw toolErrors.ACT_ENGINE_SILENT({action: action.action, ref: action.ref})
+          throw agentErrors.ENGINE_SILENT({action: action.action, ref: action.ref})
         })
       if (answer.answer === 'yes') {
         if (callId !== undefined && onOwnComposer({ref: action.ref})) sendingCalls.add(callId)

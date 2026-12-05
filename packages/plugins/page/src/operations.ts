@@ -162,10 +162,7 @@ async function acting(call: Call, input: Locator, value: () => unknown, beat: Be
     call.simulator.startTask(call.agentId)
     call.simulator.touchTask()
     return Effect.runPromise(
-      Effect.tryPromise({try: async () => value(), catch: (error) => error}).pipe(
-        Effect.map(result),
-        Effect.ensuring(Effect.sync(() => call.simulator.settleTask())),
-      ),
+      Effect.tryPromise({try: async () => value(), catch: (error) => error}).pipe(Effect.map(result)),
     )
   }
   return Effect.runPromise(
@@ -690,7 +687,7 @@ function readPlainRecord(value: unknown): Record<string, unknown> | null {
 type PendingBundleEntry = {kind: ElementCaptureKind; capture: ElementCapture; pendingCss: PendingCssText | null}
 
 type CaptureCollector = {
-  take: (kind: ElementCaptureKind, el: Element | null) => void
+  take: (kind: ElementCaptureKind, el: Element | null, previewed: boolean) => void
   entries: () => readonly PendingBundleEntry[]
 }
 
@@ -704,10 +701,11 @@ function makeCaptureCollector(
   const entries: PendingBundleEntry[] = []
   const seen = new Set<ElementCaptureKind>()
   return {
-    take: (kind, el) => {
+    take: (kind, el, previewed) => {
       if (el === null || seen.has(kind)) return
       try {
-        const taken = takeElementCapture(el, kind, {document: page.document, snapshot: snapshot(), inspectable})
+        const deps = {document: page.document, snapshot: previewed ? snapshot() : null, inspectable}
+        const taken = takeElementCapture(el, kind, deps)
         if (taken === null) return
         seen.add(kind)
         entries.push({kind, capture: taken.capture, pendingCss: taken.pendingCss})
@@ -750,22 +748,23 @@ async function tryBuildCaptureBundle(
 }
 
 function capturingCall(call: Call, mode: ToolCaptureMode, captures: CaptureCollector): Call {
-  if (mode !== 'before-after') return call
+  if (mode === 'none') return call
+  const previewed = mode === 'before-after'
   return {
     ...call,
     resolve: (locator) => {
       const el = call.resolve(locator)
-      captures.take('before', el)
+      captures.take('before', el, previewed)
       return el
     },
     read: (locator) => {
       const el = call.read(locator)
-      captures.take('before', el)
+      captures.take('before', el, previewed)
       return el
     },
     target: (locator) => {
       const el = call.target(locator)
-      captures.take('before', el)
+      captures.take('before', el, previewed)
       return el
     },
   }
@@ -841,7 +840,7 @@ export function makePageOperations(
     const entries = yield* capturedConsole(page)
     void snapshots.warm()
     const {action} = command
-    const mode = captureMode(action)
+    const mode = command.queued === undefined ? captureMode(action) : 'none'
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
@@ -866,7 +865,7 @@ export function makePageOperations(
     if (!record || !isJsonSerializable(record)) {
       return yield* Effect.fail(pageErrors.RESULT_NOT_SERIALIZABLE({action: action.type}))
     }
-    if (mode !== 'none' && command.queued === undefined) captures.take('after', slot.el)
+    if (mode !== 'none') captures.take('after', slot.el, true)
     const capture = yield* Effect.promise(() => tryBuildCaptureBundle(captures.entries(), action.type, log))
     const value = yield* Effect.try({try: () => z.json().parse(record), catch: toPageFailure})
     const outcome: Outcome = {

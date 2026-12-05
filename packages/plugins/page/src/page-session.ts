@@ -173,7 +173,17 @@ export function createPageSessionGrouper(): Grouper {
     return dropActlessSessions(parts, paths, basePaths, config.actNames)
   }
   const sticky = stickyGrouper(classify)
-  return (parts, context) => (context.live === true ? sticky(parts, context) : classify(parts, context))
+  const live: Grouper = (parts, context) => {
+    const paths = sticky(parts, context)
+    const parentIds = foldableParentIds(parts, config.actNames)
+    if (parentIds.size === 0) return paths
+    const settled = classify(parts, context)
+    return paths.map((path, index) => {
+      const part = parts[index]
+      return part?.type === 'tool-call' && parentIds.has(part.id) ? (settled[index] ?? null) : path
+    })
+  }
+  return (parts, context) => (context.live === true ? live(parts, context) : classify(parts, context))
 }
 
 export function pageSessionCallParts(parts: ReadonlyArray<ChatPart>, indices: ReadonlyArray<number>): ToolCallPart[] {

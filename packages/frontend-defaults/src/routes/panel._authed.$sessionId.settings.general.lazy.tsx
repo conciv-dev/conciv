@@ -12,6 +12,12 @@ const COLOR_MODES = [
   {value: 'dark', label: 'Dark'},
 ]
 
+const CHAT_WIDTHS = [
+  {value: 'focused', label: 'Focused'},
+  {value: 'default', label: 'Default'},
+  {value: 'wide', label: 'Wide'},
+]
+
 const WEB_LAUNCHERS = [
   {value: 'mascot', label: 'Mascot'},
   {value: 'hidden', label: 'Hidden'},
@@ -46,6 +52,15 @@ function GeneralSettings(): JSX.Element {
                   skins={SKIN_NAMES}
                   shown={theme().skinFromPage ? theme().skin : undefined}
                   lock={theme().skinFromPage ? 'Set by the page in --conciv-skin' : undefined}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="chatWidth">
+              {(field) => (
+                <field.SegmentField
+                  label="Chat width"
+                  hint="How wide the conversation runs on a wide panel."
+                  options={CHAT_WIDTHS}
                 />
               )}
             </form.AppField>

@@ -43,7 +43,7 @@ export function genericToolHeadline(part: ToolCallPart): GenericToolHeadline {
 
 export function genericToolRowProjection(source: ToolRowProps): ToolRowProjection {
   const headline = genericToolHeadline(source.part)
-  const args = headline.args.join(' ')
+  const args = (headline.subtitle === undefined ? headline.args.slice(1) : headline.args).join(' ')
   return {
     mark: source.result?.outcome ?? resolveRowMark(source.part, source.result),
     label: shortToolLabel(source.part.name),

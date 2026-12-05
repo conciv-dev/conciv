@@ -4,21 +4,23 @@ import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
   FOLD_ROW,
-  FOLD_SLOT,
   FoldIndicator,
+  FoldSlot,
+  PLAIN_ROW,
   TRACE_HOVER_INDENT,
   TRACE_LINE,
-  TraceMark,
-  TraceRing,
+  TraceLead,
+  TraceTail,
 } from '../../styled/trace/trace-row.js'
 import {TraceBodyFrame} from '../../styled/trace/output-block.js'
 import {SHIMMER} from '../../styled/shimmer.js'
 import {formatDuration} from '../primitives/tool-util.js'
 import type {ToolRowMark} from '../primitives/tool-row.js'
 import {useToolCallDuration, useToolCallTag} from './card-chrome.js'
-import {Chip} from './chip.js'
-import {Icon, type IconProps} from '../../icons/icon.js'
+import type {IconProps} from '../../icons/icon.js'
 import {ShapedText} from './shaped-content.js'
+import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
+import {stoppedMessage} from '../primitives/tool-util.js'
 
 export type TriggerTitle = {
   title: string
@@ -36,6 +38,7 @@ export interface BasicToolProps {
   children?: JSX.Element
   hasContent?: boolean
   status?: string
+  tool?: string
   hideDetails?: boolean
   defaultOpen?: boolean
   open?: boolean
@@ -52,14 +55,13 @@ export interface BasicToolProps {
 }
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
-const TITLE = 'flex-none min-w-0 max-w-full truncate text-chat-sm leading-none [font-family:var(--chat-mono)]'
+const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-chat-sm leading-none font-chat-mono'
 const TITLE_TONE = 'text-chat-target'
-const SUBTITLE = 'flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-text-2'
+const SUBTITLE = 'text-cap-box flex-1 min-w-0 truncate text-chat-sm leading-none font-chat-mono text-chat-text-2'
 const ARG =
-  'flex-none min-w-0 max-w-1/3 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-dim'
-const DURATION = 'flex-none ms-auto text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-dim'
+  'text-cap-box flex-initial min-w-0 max-w-1/3 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
+const DURATION = 'text-cap-box min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-dim'
 const ACTION = 'flex-none inline-flex items-center'
-const ICON = 'flex-none text-chat-dim'
 
 function isTriggerTitle(value: unknown): value is TriggerTitle {
   return !(value instanceof Node) && z.object({title: z.string()}).safeParse(value).success
@@ -97,7 +99,46 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
     const value = triggerContent()
     return isTriggerTitle(value) ? undefined : value
   }
-  const showToggle = () => hasChildren() && !props.hideDetails && canToggle()
+  const stopText = () => (props.status === 'cancelled' && props.tool ? stoppedMessage(props.tool) : undefined)
+  const hasBody = () => hasChildren() || stopText() !== undefined
+  const showToggle = () => hasBody() && !props.hideDetails && canToggle()
+  const line = (): JSX.Element => (
+    <>
+      <TraceLead running={pending()} mark={statusMark(props.status)} icon={props.icon ?? 'plug'} />
+      <Switch>
+        <Match when={triggerTitle()}>
+          {(title) => (
+            <>
+              <span class={`${TITLE}  ${title().titleClass ?? TITLE_TONE}  ${pending() ? SHIMMER : ''}`}>
+                {title().title}
+              </span>
+              <Show when={!pending() || title().subtitle || title().args?.length}>
+                <Show when={title().subtitle}>
+                  {(subtitle) => (
+                    <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
+                  )}
+                </Show>
+                <For each={title().args}>
+                  {(arg) => (
+                    <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
+                      {arg}
+                    </span>
+                  )}
+                </For>
+              </Show>
+              <Show when={!pending() && title().action}>
+                <span class={ACTION}>{title().action}</span>
+              </Show>
+            </>
+          )}
+        </Match>
+        <Match when={true}>{triggerElement()}</Match>
+      </Switch>
+      <TraceTail tag={tag()}>
+        <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
+      </TraceTail>
+    </>
+  )
   return (
     <Collapsible.Root
       open={controlled() ? open() : undefined}
@@ -108,54 +149,33 @@ export function BasicTool(props: BasicToolProps): JSX.Element {
       data-compact={props.compact ? 'true' : undefined}
       data-rail={props.rail === false ? 'false' : undefined}
     >
-      <Collapsible.Trigger
-        disabled={!showToggle()}
-        class={ROW}
-        onClick={props.onTriggerClick}
-        onKeyDown={props.onTriggerKeyDown}
+      <Show
+        when={showToggle()}
+        fallback={
+          <div class={PLAIN_ROW} data-rail-line="">
+            {line()}
+            <FoldSlot />
+          </div>
+        }
       >
-        <Show when={pending()} fallback={<TraceMark mark={statusMark(props.status)} />}>
-          <TraceRing />
-        </Show>
-        <Icon name={props.icon ?? 'plug'} size="small" class={ICON} />
-        <Switch>
-          <Match when={triggerTitle()}>
-            {(title) => (
-              <>
-                <span class={`${TITLE}  ${title().titleClass ?? TITLE_TONE}  ${pending() ? SHIMMER : ''}`}>
-                  {title().title}
-                </span>
-                <Show when={!pending() || title().subtitle || title().args?.length}>
-                  <Show when={title().subtitle}>
-                    {(subtitle) => (
-                      <TruncatedText class={`${SUBTITLE}  ${title().subtitleClass ?? ''}`} text={subtitle()} />
-                    )}
-                  </Show>
-                  <For each={title().args}>
-                    {(arg) => (
-                      <span class={`${ARG}  ${title().argsClass ?? ''}`} data-agent-hidden="">
-                        {arg}
-                      </span>
-                    )}
-                  </For>
-                </Show>
-                <Show when={!pending() && title().action}>
-                  <span class={ACTION}>{title().action}</span>
-                </Show>
-              </>
-            )}
-          </Match>
-          <Match when={true}>{triggerElement()}</Match>
-        </Switch>
-        <Show when={tag()}>{(value) => <Chip kind="pill" compact value={value()} />}</Show>
-        <Show when={durationText()}>{(text) => <span class={DURATION}>{text()}</span>}</Show>
-        {showToggle() ? <FoldIndicator /> : <span aria-hidden="true" class={FOLD_SLOT} />}
-      </Collapsible.Trigger>
+        <Collapsible.Trigger
+          class={ROW}
+          data-rail-line=""
+          onClick={props.onTriggerClick}
+          onKeyDown={props.onTriggerKeyDown}
+        >
+          {line()}
+          <FoldIndicator />
+        </Collapsible.Trigger>
+      </Show>
       <Show when={props.action}>{(action) => <span class={ACTION}>{action()}</span>}</Show>
-      <Show when={hasChildren() && !props.hideDetails}>
+      <Show when={hasBody() && !props.hideDetails}>
         <Collapsible.Content>
           <div class={BLOCK}>
-            <TraceBodyFrame tone={props.status === 'error' ? 'error' : 'normal'}>{props.children}</TraceBodyFrame>
+            <TraceBodyFrame tone={props.status === 'error' ? 'error' : 'normal'}>
+              {hasChildren() ? props.children : undefined}
+              <Show when={stopText()}>{(text) => <p class={QUIET_TEXT_CLASS}>{text()}</p>}</Show>
+            </TraceBodyFrame>
           </div>
         </Collapsible.Content>
       </Show>
@@ -201,6 +221,7 @@ export function GenericTool(props: {
 }): JSX.Element {
   return (
     <BasicTool
+      tool={props.tool}
       status={props.status}
       trigger={{title: `Called ${props.tool}`, subtitle: label(props.input), args: args(props.input)}}
       hideDetails={props.hideDetails}

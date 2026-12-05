@@ -5,15 +5,17 @@ import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
+import {buttonClass} from './button.js'
 import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import * as button from './machines/button/button.js'
 
 export type TooltipIconButtonVariant = 'ghost' | 'solid'
 export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
+export type TooltipIconButtonSize = 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'
 
 const BASE =
-  'inline-flex items-center justify-center [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn focus-ring disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]'
+  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-btn focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
 
 const VARIANT: Record<TooltipIconButtonVariant, string> = {
   ghost: 'rounded-chat-surface-md bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
@@ -24,13 +26,18 @@ function TooltipLabel(props: {tooltip: string; shortcut: string | undefined}): J
   return (
     <>
       {props.tooltip}
-      <Show when={props.shortcut}>{(shortcut) => <Kbd class="ms-[7px]">{shortcut()}</Kbd>}</Show>
+      <Show when={props.shortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
     </>
   )
 }
 
-function iconButtonClass(variant: TooltipIconButtonVariant | undefined, size: string | undefined): string {
-  return `${BASE}  ${VARIANT[variant ?? 'ghost']}  ${size ?? 'size-8'}`
+function iconButtonClass(
+  variant: TooltipIconButtonVariant | undefined,
+  size: TooltipIconButtonSize | undefined,
+  custom: string | undefined,
+): string {
+  if (size === undefined && custom !== undefined) return `${BASE}  ${VARIANT[variant ?? 'ghost']}  ${custom}`
+  return buttonClass({variant: variant ?? 'ghost', size: size ?? 'icon', class: custom})
 }
 
 export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -38,6 +45,7 @@ export type TooltipIconButtonProps = JSX.ButtonHTMLAttributes<HTMLButtonElement>
   shortcut?: string
   side?: TooltipIconButtonSide
   variant?: TooltipIconButtonVariant
+  size?: TooltipIconButtonSize
   keepOpenOnClick?: boolean
 }
 
@@ -60,6 +68,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
     'shortcut',
     'side',
     'variant',
+    'size',
     'class',
     'keepOpenOnClick',
     'shared',
@@ -104,7 +113,7 @@ function SharedTooltipIconButton(props: TooltipIconButtonProps & {shared: Shared
   return (
     <Tooltip.Trigger
       value={rootId()}
-      class={iconButtonClass(local.variant, local.class)}
+      class={iconButtonClass(local.variant, local.size, local.class)}
       {...rest}
       aria-label={local.tooltip}
       asChild={(triggerProps) => (
@@ -122,6 +131,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
     'shortcut',
     'side',
     'variant',
+    'size',
     'class',
     'keepOpenOnClick',
     'id',
@@ -160,7 +170,7 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
       closeOnClick={!local.keepOpenOnClick}
     >
       <Tooltip.Trigger
-        class={iconButtonClass(local.variant, local.class)}
+        class={iconButtonClass(local.variant, local.size, local.class)}
         {...rest}
         aria-label={local.tooltip}
         asChild={(triggerProps) => (
@@ -183,16 +193,26 @@ export type TooltipIconButtonSlotProps = {
   shortcut?: string
   side?: TooltipIconButtonSide
   variant?: TooltipIconButtonVariant
+  size?: TooltipIconButtonSize
   class?: string
   wrapperClass?: string
   children: (buttonProps: () => JSX.ButtonHTMLAttributes<HTMLButtonElement>) => JSX.Element
 }
 
 export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.Element {
-  const [local] = splitProps(props, ['tooltip', 'shortcut', 'side', 'variant', 'class', 'wrapperClass', 'children'])
+  const [local] = splitProps(props, [
+    'tooltip',
+    'shortcut',
+    'side',
+    'variant',
+    'size',
+    'class',
+    'wrapperClass',
+    'children',
+  ])
   const buttonProps = (describedBy: string | undefined): JSX.ButtonHTMLAttributes<HTMLButtonElement> => ({
     type: 'button',
-    class: iconButtonClass(local.variant, local.class),
+    class: iconButtonClass(local.variant, local.size, local.class),
     'aria-label': local.tooltip,
     'aria-describedby': describedBy,
   })
