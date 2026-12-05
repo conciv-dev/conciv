@@ -25,9 +25,21 @@ export const Empty = {Root, Header, Media, Title, Description, Content}
 
 Spacing: Media sits a little above the title (gap ≈ 0.75rem). Title and description are tight (≈ 0.25rem). Header to Content is ≈ 1rem. Use the preset's tokens only: no arbitrary values where a token exists, no new CSS files.
 
-No `size` prop: a drawer or a section uses the same component, and it centres in whatever height it gets. No `role`: an empty state is static content; the surface that loads it already announces loading.
+No `size` prop: a drawer or a section uses the same component, and it centres in whatever height it gets. Root is a `region` labelled by its Title (see Agent coverage), not a live region: the surface that loads it already announces loading.
 
 A story (`empty.stories.tsx`) shows the icon tile with a title, description and one action, then the bare media variant. Its play function checks what a user reads: the title, the description and the action button by role.
+
+## Agent coverage (every new kit part)
+
+Every component added to the kit is covered by the agent layer (`useMachine` from `@conciv/ui-kit-system/agent`), as the existing ones are. That holds for `Empty` here and for `DataList` and `Stat` (`insights-details.md`).
+
+- **Every part a person can act on is a machine-backed kit part that registers itself:**
+  - `Button` or `Anchor` for Empty's actions, a Stat that drills down, and a DataList value that links to another row;
+  - `CopyButton` for an id;
+  - `Collapsible` for a long value.
+- No new kit part renders a raw `<button>`, `<a href>` or `onClick` element, so nothing on screen is something a person can press and the agent cannot.
+- **The agent can tell where an action sits.** Empty's Root is a labelled place: `role="region"`, with `aria-labelledby` pointing at its Title. So "Clear filters" is found within "No logs match these filters", and an agent reading the panel can tell an empty place from a broken one. DataList and Stat are static content the agent reads as text, like a Callout. Their links and copy buttons are registered through the parts above.
+- **Proof:** the kit's agent journey (`packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`) gains the steps where an agent finds an empty place by its title and presses its action. The app hears the press once, as from a person, with the agent as the source. These steps fold into an existing describe if one fits; otherwise the PR accounts for the new case under the test budget rules.
 
 ## The plugin API: `ctx.ui.Empty`
 
