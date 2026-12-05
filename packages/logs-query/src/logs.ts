@@ -104,9 +104,13 @@ function reportScan({scanned, matched, skipped, code}: Scan) {
   )
 }
 
+function readFields(compiled: CompiledWhere): string {
+  return [...compiled.fields].toSorted().join(',')
+}
+
 function annotatePushdown(compiled: CompiledWhere) {
   return record({
-    whereFields: [...compiled.fields].toSorted().join(','),
+    whereFields: readFields(compiled),
     complete: compiled.complete,
     pushed: uniq(compiled.pushed.map((condition) => condition.column)).join(','),
   })
@@ -298,7 +302,13 @@ export function deleteBefore(cutoff: string) {
   return LogRows.Service.use((rows) => rows.deleteBefore(cutoff)).pipe(Effect.tap((deleted) => record({deleted})))
 }
 
-export function tailMatches(row: Pick<LogEvent, 'level' | 'source'>, input: LogsTailInput): boolean {
+export const tail = Effect.fn('core.logs.tail')(function* (input: LogsTailInput) {
+  yield* record(omitBy({whereLength: input.where?.length}, isUndefined))
+  const compiled = yield* readWhere(input.where)
+  yield* record({whereFields: readFields(compiled)})
   const levels: readonly string[] | undefined = input.level
-  return (input.source === undefined || row.source === input.source) && (levels?.includes(row.level) ?? true)
-}
+  return (row: LogEvent) =>
+    (input.source === undefined || row.source === input.source) &&
+    (levels?.includes(row.level) ?? true) &&
+    acceptsRow(compiled, {...toRecord(row, false), data: row.data ?? {}}).kind === 'match'
+})
