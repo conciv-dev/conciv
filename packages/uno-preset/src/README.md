@@ -4,7 +4,7 @@
 
 `presetConciv()` (`uno-preset.ts`, preset name `@internal/uno-preset`) builds the conciv UnoCSS preset: presetWind4 (reset preflight off, variablePrefix `unx-`, class-based dark mode) plus a typography preset themed with --chat-* CSS variables, theme tokens (colors, radius, fonts, easing, keyframes, text sizes, line heights, tracking, durations), shortcuts for motion, transitions, effects and shadows, optical spacing rules (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`, `icon-line`, `text-cap-box`), the chat column and turn measure (`chat-column`, `chat-measure`) and block rules for json-tree, density and the loader.
 
-`presetConciv({sheet: 'plugin'})` emits utilities and presetWind4's properties layer only (no theme variables, no loader or spacing preflight), so a plugin's own sheet adds nothing the app's sheet already owns; its `@property` rules reach the document through the shell's `AdoptedStyle`. `pluginSheetConfig` is a plugin package's whole UnoCSS config, scanning only its own `src`; `buildPluginSheet` (`build-shadow-css.ts`) runs it over a plugin's `src` (tests, specs, stories and `.generated` left out) and writes `src/.generated/css.ts`.
+`presetConciv({sheet: 'plugin'})` emits utilities and presetWind4's properties layer only (no theme variables, no loader preflight), so a plugin's own sheet adds nothing the app's sheet already owns; its `@property` rules reach the document through the shell's `AdoptedStyle`. `pluginSheetConfig` is a plugin package's whole UnoCSS config, scanning only its own `src`; `buildPluginSheet` (`build-shadow-css.ts`) runs it over a plugin's `src` (tests, specs, stories and `.generated` left out) and writes `src/.generated/css.ts`.
 
 ## Invariants
 
