@@ -5,7 +5,7 @@ import {cva} from 'class-variance-authority'
 type EmptyMediaVariant = 'icon' | 'default'
 
 const root = cva(
-  '@container flex flex-1 flex-col min-w-0 border-dashed rounded-chat-surface-md font-chat text-center text-balance',
+  '@container flex flex-1 flex-col w-full min-w-0 border-dashed rounded-chat-surface-md font-chat text-center text-balance',
 )
 const LAYOUT = 'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 @3xs:p-4 @sm:p-6 @md:p-12'
 const header = cva('flex flex-col items-center gap-2 max-w-sm text-center')
