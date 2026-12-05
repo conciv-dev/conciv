@@ -1024,6 +1024,10 @@ export interface UiEmptyProps {
   readonly class?: string
 }
 
+export interface UiLoadingProps {
+  readonly title: string
+}
+
 export interface UiKeybindProps {
   readonly keys: readonly string[]
   readonly class?: string
@@ -1344,6 +1348,21 @@ export interface Ui {
    * ```
    */
   Empty(props: UiEmptyProps): JSX.Element
+  /**
+   * What a place shows while it loads: the app's loading indicator in an icon tile above the title, centred in the
+   * space it fills, announced as a status. Nothing of it shows for the first moment, so a load that finishes quickly
+   * never flashes it.
+   *
+   * @param props - The title, saying what is loading.
+   *
+   * @example
+   * ```tsx
+   * <Suspense fallback={<ctx.ui.Loading title="Loading the report" />}>
+   *   <Report />
+   * </Suspense>
+   * ```
+   */
+  Loading(props: UiLoadingProps): JSX.Element
   /**
    * Keys shown as chips, as menus and tooltips show shortcuts.
    *

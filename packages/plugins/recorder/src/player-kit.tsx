@@ -1,6 +1,6 @@
 import {Match, Suspense, Switch, type JSX} from 'solid-js'
 import {useQuery, type UseQueryResult} from '@conciv/client'
-import {RecorderErrorNotice, RecorderLoading} from './notices.js'
+import {RecorderErrorNotice} from './notices.js'
 import {Style, pending, usePlugin} from '@conciv/frontend-plugin-api'
 import {loadPlayerKit, type PlayerKit} from './player.js'
 
@@ -24,8 +24,9 @@ export function PlayerKitSwitch(props: {
   kit: UseQueryResult<PlayerKit>
   children: (kit: PlayerKit) => JSX.Element
 }): JSX.Element {
+  const ctx = usePlugin()
   return (
-    <Suspense fallback={<RecorderLoading text="Loading player…" />}>
+    <Suspense fallback={<ctx.ui.Loading title="Loading player…" />}>
       <Switch>
         <Match when={props.kit.isError}>
           <RecorderErrorNotice retry={() => location.reload()} text="Could not load the player." />

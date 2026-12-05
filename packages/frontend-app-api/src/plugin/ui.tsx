@@ -52,6 +52,7 @@ import {
   type LoaderSize,
 } from '@conciv/ui-kit-system'
 import {ActionRow, Group, SettingsHeader} from './settings-layout'
+import {LoadingState} from './plugin-loader'
 import {useLayers} from '../lib/layers'
 
 const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
@@ -422,6 +423,7 @@ const publicUi: Ui = {
       </Show>
     </Empty.Root>
   ),
+  Loading: (props) => <LoadingState title={props.title} />,
   Keybind: (props) => (
     <Show when={props.keys.length > 0}>
       <Keys keys={props.keys} class={props.class} />
