@@ -5,8 +5,9 @@ import {cva} from 'class-variance-authority'
 type EmptyMediaVariant = 'icon' | 'default'
 
 const root = cva(
-  'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 p-6 @md:p-12 border-dashed rounded-chat-surface-md font-chat text-center text-balance',
+  '@container flex flex-1 flex-col min-w-0 border-dashed rounded-chat-surface-md font-chat text-center text-balance',
 )
+const LAYOUT = 'flex flex-1 flex-col items-center justify-center gap-6 min-w-0 @3xs:p-4 @sm:p-6 @md:p-12'
 const header = cva('flex flex-col items-center gap-2 max-w-sm text-center')
 const media = cva('flex shrink-0 items-center justify-center mb-2 [&_svg]:pointer-events-none [&_svg]:shrink-0', {
   variants: {
@@ -24,8 +25,12 @@ const description = cva(
 const content = cva('flex flex-col items-center gap-4 w-full max-w-sm min-w-0 text-chat-sm text-balance')
 
 function Root(props: HTMLArkProps<'div'>): JSX.Element {
-  const [local, rest] = splitProps(props, ['class'])
-  return <ark.div data-slot="empty" {...rest} class={root({class: local.class})} />
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <ark.div data-slot="empty" {...rest} class={root({class: local.class})}>
+      <div class={LAYOUT}>{local.children}</div>
+    </ark.div>
+  )
 }
 
 function Header(props: HTMLArkProps<'div'>): JSX.Element {
