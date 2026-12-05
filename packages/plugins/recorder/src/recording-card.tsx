@@ -137,7 +137,7 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
             <RecorderNotice text="Recording expired." />
           </Match>
           <Match when={(events()?.length ?? 0) < REPLAY_MIN_EVENTS}>
-            <RecorderNotice text="Nothing to replay in this recording." />
+            <ctx.ui.Empty icon={<ctx.ui.Icon name="clapperboard" />} title="Nothing to replay in this recording" />
           </Match>
         </Switch>
       </div>

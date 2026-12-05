@@ -131,7 +131,7 @@ describe("the user works the agent's comments on the canvas", () => {
     await user.clear(search)
     expect(await within(inbox).findByRole('button', {name: /The price wraps on small screens/})).toBeVisible()
     await user.type(search, 'checkout')
-    expect(await within(inbox).findByText('No comments match “checkout”.')).toBeVisible()
+    expect(await within(inbox).findByText('No comments match “checkout”')).toBeVisible()
     await user.clear(search)
 
     await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))

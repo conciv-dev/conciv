@@ -196,5 +196,12 @@ function LiveBadge(): JSX.Element {
 }
 
 function RecorderEmptyNotice(): JSX.Element {
-  return <RecorderNotice text="No recording yet: interact with the page first." />
+  const ctx = usePlugin()
+  return (
+    <ctx.ui.Empty
+      icon={<ctx.ui.Icon name="clapperboard" />}
+      title="No recording yet"
+      description="Interact with the page first."
+    />
+  )
 }

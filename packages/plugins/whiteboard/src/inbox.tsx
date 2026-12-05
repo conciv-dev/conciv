@@ -154,16 +154,22 @@ export function Inbox(): JSX.Element {
           <Show
             when={model.inboxThreads().length > 0}
             fallback={
-              <div class="px-4 py-10 text-center flex flex-col gap-1">
-                <strong class="text-chat-sm text-chat-text">No comments yet</strong>
-                <p class="text-chat-xs text-chat-text-3">Comment on a page element from the composer to leave one.</p>
-              </div>
+              <ui.Empty
+                class="h-full"
+                icon={<ui.Icon name="message-square-plus" />}
+                title="No comments yet"
+                description="Comment on a page element from the composer to leave one."
+              />
             }
           >
             <Show
               when={feed().length > 0}
               fallback={
-                <p class="text-chat-sm text-chat-text-3 px-4 py-10 text-center">No comments match “{search.query}”.</p>
+                <ui.Empty
+                  class="h-full"
+                  icon={<ui.Icon name="search" />}
+                  title={`No comments match “${search.query}”`}
+                />
               }
             >
               <div class="flex flex-col divide-chat-line-soft divide-y">

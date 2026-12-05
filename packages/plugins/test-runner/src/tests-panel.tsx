@@ -39,7 +39,7 @@ function statusSentence(status: RunViewStatus, summary: Summary): string {
   if (status === 'running') return `Running tests: ${counts(summary)}`
   if (status === 'done') return `Test run finished: ${counts(summary)}`
   if (status === 'unavailable') return 'The test runner is unavailable'
-  return 'No test run yet'
+  return ''
 }
 
 function TestLine(props: {ui: Ui; test: TestRow}): JSX.Element {
@@ -150,9 +150,11 @@ export function TestsPanel(props: TestsPanelProps): JSX.Element {
         </span>
       </div>
       <Show when={props.run.status === 'idle'}>
-        <p class="text-chat-sm text-chat-text-3">
-          Ask the agent to run the tests; the results show here as they come in.
-        </p>
+        <props.ui.Empty
+          icon={<props.ui.Icon name="flask-conical" />}
+          title="No test run yet"
+          description="Ask the agent to run the tests; the results show here as they come in."
+        />
       </Show>
       <Show when={props.run.status === 'unavailable' ? props.run : undefined}>
         {(view) => (
