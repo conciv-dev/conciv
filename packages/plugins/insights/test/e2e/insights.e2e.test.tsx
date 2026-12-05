@@ -207,11 +207,16 @@ describe('the Insights tab', () => {
       expect(within(details).getByRole('heading', {level: 3, name: 'Fix the checkout'})).toHaveFocus(),
     )
     expect(within(details).getByRole('button', {name: 'Back to Error log'})).toBeVisible()
+    const messageHeader = page
+      .getByRole('table', {name: 'Logs', exact: true})
+      .getByRole('columnheader', {name: 'Message', exact: true})
+    await expect.element(messageHeader).toBeInViewport({ratio: 1})
     const sessionRuns = await within(details).findByRole('table', {name: 'Runs of this session'})
     expect(within(sessionRuns).getByRole('cell', {name: 'Completed'})).toBeVisible()
     await user.click(within(sessionRuns).getByRole('cell', {name: 'Failed'}))
     expect(await within(panel).findByRole('dialog', {name: 'Failed run'})).toBe(details)
     expect(await within(details).findByText('The model refused the request')).toBeVisible()
+    await expect.element(messageHeader).toBeInViewport({ratio: 1})
     await user.click(within(details).getByRole('button', {name: 'Back to Fix the checkout'}))
     await waitFor(() =>
       expect(within(details).getByRole('heading', {level: 3, name: 'Fix the checkout'})).toHaveFocus(),

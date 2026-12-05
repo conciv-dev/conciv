@@ -192,7 +192,7 @@ export function DetailsDrawer(props: {deps: DetailsDeps; section: DetailsSection
       ref={(node) => {
         area = node
       }}
-      class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate"
+      class="flex flex-1 flex-col min-h-0 relative overflow-clip isolate"
     >
       {props.children}
       <props.deps.ui.Drawer
