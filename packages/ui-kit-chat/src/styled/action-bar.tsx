@@ -14,10 +14,9 @@ import {FOCUS, HIGHLIGHT} from './classes.js'
 const ICON = 14
 const MORE_LABEL = 'More message actions'
 
-const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 [&_svg]:icon-line rounded-chat-sm [color:var(--chat-text-2)] cursor-pointer [transition:background_140ms_var(--chat-ease),color_140ms_var(--chat-ease)] hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)] data-[state=open]:[background:var(--chat-fill-strong)] ${FOCUS}`
-const MENU =
-  'min-w-32 p-1.5 rounded-[var(--chat-radius-md)] [border:1px_solid_var(--chat-line)] [background:var(--chat-panel)] shadow-[var(--chat-shadow-lg)] anim-presence-in'
-const ITEM = `flex items-center pad-optical-2 text-[length:var(--chat-text-sm)] rounded-chat-sm cursor-pointer select-none [color:var(--chat-text-2)] hover:[background:var(--chat-fill-strong)] hover:[color:var(--chat-text-hi)] [outline:none] ${HIGHLIGHT}`
+const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-chat-xs leading-4 svg:icon-line rounded-chat-sm text-chat-text-2 cursor-pointer transition-colors duration-140 ease-chat hover:text-chat-text-hi hover:bg-chat-fill-strong data-open:bg-chat-fill-strong ${FOCUS}`
+const MENU = 'min-w-32 p-1.5 rounded-chat-md border border-chat-line bg-chat-panel shadow-chat-lg anim-presence-in'
+const ITEM = `flex items-center pad-optical-2 text-chat-sm rounded-chat-sm cursor-pointer select-none text-chat-text-2 hover:bg-chat-fill-strong hover:text-chat-text-hi outline-none ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()
@@ -67,7 +66,7 @@ function CopyButton(props: {buttonProps: JSX.ButtonHTMLAttributes<HTMLButtonElem
 }
 
 const AUTOHIDE_VISIBILITY =
-  '[transition:opacity_110ms_var(--chat-ease)] motion-reduce:[transition:none] data-[autohide=true]:opacity-0 data-[autohide=true]:pointer-events-none data-[autohide=true]:data-[active=true]:opacity-100 data-[autohide=true]:data-[active=true]:pointer-events-auto data-[autohide=true]:focus-within:opacity-100 data-[autohide=true]:focus-within:pointer-events-auto'
+  'transition-opacity duration-110 ease-chat motion-reduce:transition-none data-autohide:opacity-0 data-autohide:pointer-events-none data-autohide:data-active-true:opacity-100 data-autohide:data-active-true:pointer-events-auto data-autohide:focus-within:opacity-100 data-autohide:focus-within:pointer-events-auto'
 
 const ASSISTANT_BAR_CLASS = `flex gap-0.5 pointer-events-auto ${AUTOHIDE_VISIBILITY}`
 
@@ -130,7 +129,7 @@ export function UserActionBar(): JSX.Element {
       autohideFloat="always"
       role="toolbar"
       aria-label="Message actions"
-      class={`flex flex-col pointer-events-auto items-end data-[floating=true]:bottom-0 data-[floating=true]:right-0 data-[floating=true]:absolute ${AUTOHIDE_VISIBILITY}`}
+      class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
     >
       <ActionBar.Edit
         render={(props) => (

@@ -662,9 +662,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   preloadCodeViews()
   onMount(warmHighlightBackends)
   return (
-    <ThreadPrimitive.Root
-      class={`flex flex-col h-full min-h-0 [color:var(--chat-text)] [font-family:var(--chat-font)] ${props.class ?? ''}`}
-    >
+    <ThreadPrimitive.Root class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}>
       <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
     </ThreadPrimitive.Root>
   )
@@ -673,9 +671,9 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
 const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} flex grow shrink-0 flex-col gap-chat-turn`
 
 const LATEST_STRIP =
-  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:[transition:none] data-[shown]:opacity-100 data-[shown]:translate-y-0'
+  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
 
-const LATEST_CHIP = `pointer-events-auto [font-family:var(--chat-mono)] text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-[var(--chat-radius-chip)] inline-flex cursor-pointer [background:var(--chat-rail-bg)] [border:1px_solid_var(--chat-line-soft)] [color:var(--chat-text-2)] trans-cbb motion-reduce:[transition:none] items-center hover:[border-color:var(--chat-line)] hover:[color:var(--chat-text-hi)] ${FOCUS}`
+const LATEST_CHIP = `pointer-events-auto font-chat-mono text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-chat-chip inline-flex cursor-pointer bg-chat-rail-bg border border-chat-line-soft text-chat-text-2 trans-cbb motion-reduce:transition-none items-center hover:border-chat-line hover:text-chat-text-hi ${FOCUS}`
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()

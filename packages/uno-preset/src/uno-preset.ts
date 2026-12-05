@@ -24,6 +24,7 @@ import {opticalRules} from './optical.js'
 import {columnRules} from './column.js'
 import {codeSurfaceRules} from './code-surface.js'
 import {trace} from './trace.js'
+import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
 
 export {DENSITY_CLASS} from './density.js'
@@ -55,6 +56,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       ...opticalRules,
       ...columnRules,
       ...codeSurfaceRules,
+      ...chatRules,
       ...loaderRules,
     ],
     variants: [inThread, ...controlVariants, ...deviceVariants],
@@ -73,7 +75,17 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       data: dataStates,
       aria: ariaStates,
     },
-    shortcuts: {...shortcuts, ...controls, ...motion, ...effects, ...shadows, ...trace, ...fab, ...loaderShortcuts},
+    shortcuts: {
+      ...shortcuts,
+      ...controls,
+      ...motion,
+      ...effects,
+      ...shadows,
+      ...trace,
+      ...fab,
+      ...chat,
+      ...loaderShortcuts,
+    },
   }
 }
 

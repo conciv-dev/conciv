@@ -311,13 +311,12 @@ function reuseLines(previous: readonly CodeLine[], next: readonly CodeLine[]): r
   return next.map((line, index) => reuseLine(previous[index], line))
 }
 
-const STREAMED_CODE =
-  'not-prose min-w-0 [--shiki-background:transparent] [&_pre]:m-0 [&_pre]:p-2 [&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere] [&_pre]:[font-family:var(--chat-mono)]'
+const STREAMED_CODE = 'not-prose min-w-0 shiki-paintless'
 
 function StreamedCodeRows(props: {style: string | undefined; lines: readonly CodeLine[]}): JSX.Element {
   return (
     <div class={STREAMED_CODE}>
-      <pre style={props.style}>
+      <pre class="font-chat-mono p-2 whitespace-pre-wrap wrap-anywhere" style={props.style}>
         <code>
           <Index each={props.lines}>
             {(line) => (
@@ -355,7 +354,7 @@ function StreamedCodeBody(props: {language: string; code: string}): JSX.Element 
 
 const NO_LINK_PREFIXES: string[] = []
 
-const PROSE = 'prose-chat [&>[data-code-surface]]:my-2'
+const PROSE = 'prose-chat code-surface-gap-2'
 
 function RenderedFenceContent(props: {language: string; code: string; fallback: () => void}): JSX.Element {
   const markdown = useMarkdown()
