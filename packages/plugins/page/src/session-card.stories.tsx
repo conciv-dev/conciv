@@ -306,15 +306,50 @@ const STOPPED_RESULTS: Record<string, ToolResultPart> = {
   e1: {...storyResult({error: 'stopped'}, 'error', 'e1'), outcome: 'cancelled'},
 }
 
+const PARTLY_STOPPED_STEPS = [
+  storyPart(
+    'execute_typescript',
+    {
+      typescriptCode:
+        "await external_page_click({selector: '#save'})\nreturn await external_page_eval({code: 'return 1'})",
+    },
+    'complete',
+    'x2',
+  ),
+  storyPart('page_click', {selector: '#save'}, 'complete', 'c2'),
+  storyPart('page_eval', {code: 'return 1'}, 'complete', 'e2'),
+]
+
+const PARTLY_STOPPED_RESULTS: Record<string, ToolResultPart> = {
+  x2: {...storyResult({error: 'stopped'}, 'error', 'x2'), outcome: 'cancelled'},
+  c2: storyResult({ok: true}, 'complete', 'c2'),
+  e2: {...storyResult({error: 'stopped'}, 'error', 'e2'), outcome: 'cancelled'},
+}
+
 export const StoppedScript: Story = {
-  render: () => sessionFrame(STOPPED_STEPS, STOPPED_RESULTS, {}, false),
+  render: () => (
+    <div class="flex flex-col gap-3">
+      <section aria-label="Stopped before any step">{sessionFrame(STOPPED_STEPS, STOPPED_RESULTS, {}, false)}</section>
+      <section aria-label="Stopped after a step">
+        {sessionFrame(PARTLY_STOPPED_STEPS, PARTLY_STOPPED_RESULTS, {c2: fieldCapture('Save')}, false)}
+      </section>
+    </div>
+  ),
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('button', {name: /Page script cancelled/})).toHaveAttribute('aria-expanded', 'true')
-    await expect(canvas.queryByText('Ran script on the page')).toBeNull()
-    await expect(canvas.getByRole('img', {name: 'cancelled'})).toBeVisible()
-    await expect(canvas.getByText('Cancelled')).toBeVisible()
-    await expect(canvas.queryByText('Running a script')).toBeNull()
+    const none = within(canvas.getByRole('region', {name: 'Stopped before any step'}))
+    await expect(none.getByRole('button', {name: /Page script cancelled/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(none.queryByText('Ran script on the page')).toBeNull()
+    await expect(none.getAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    await expect(none.getByText('Cancelled')).toBeVisible()
+    await expect(none.queryByText('Running a script')).toBeNull()
+    const partly = within(canvas.getByRole('region', {name: 'Stopped after a step'}))
+    await expect(partly.getByRole('button', {name: /Edited the page/})).toHaveAttribute('aria-expanded', 'true')
+    await expect(partly.queryByText(/Page edit cancelled/)).toBeNull()
+    await expect(partly.getByText('Clicked')).toBeVisible()
+    await expect(partly.getByText('Save')).toBeVisible()
+    await expect(partly.getAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
+    await expect(partly.getByText('Cancelled')).toBeVisible()
   },
 }
 

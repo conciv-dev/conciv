@@ -301,7 +301,8 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     const labels = pageSessionScripted(steps()) ? SESSION_LABEL.script : SESSION_LABEL.edit
     if (props.streaming) return labels.running
     const ended = ENDED_SESSION[status()]
-    return ended === undefined ? labels.done : `${labels.ended} ${ended}`
+    if (ended === undefined || steps().some((step) => step.state === 'complete')) return labels.done
+    return `${labels.ended} ${ended}`
   }
   const scripts = createMemo(() => sessionScripts(parts()))
   return (
