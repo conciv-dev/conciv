@@ -24,7 +24,7 @@ const TONE: Record<ComposerPillTone, string> = {
 const SLOT = 'inline-flex items-center min-w-0 max-w-full'
 
 const PILL =
-  'relative min-w-0 max-w-full gap-1 min-h-6 px-2 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-chat-fill-strong focus-ring after:content-[""] after:absolute after:-inset-y-2.5 after:inset-x-0'
+  'relative min-w-0 max-w-full pad-optical-1.5 rounded-chat-pill font-chat-mono text-chat-xs aria-expanded:bg-chat-fill-strong focus-ring after:content-[""] after:absolute after:-inset-y-2.5 after:inset-x-0'
 
 const PANEL = 'w-80 max-w-[calc(100vw-2rem)] p-1 font-chat text-chat-sm'
 
@@ -178,7 +178,7 @@ function PillContent(props: {view: ComposerPillView}): JSX.Element {
   return (
     <>
       <PillIcon name={props.view.icon} tone={props.view.tone} />
-      <span dir="auto" class="min-w-0 max-w-60 truncate">
+      <span dir="auto" class="block text-cap-box min-w-0 max-w-60 truncate">
         {props.view.label}
       </span>
     </>
@@ -189,7 +189,7 @@ function PillIcon(props: {name?: IconName; tone?: ComposerPillTone}): JSX.Elemen
   return (
     <Show when={props.name}>
       {(name) => (
-        <Icon name={name()} class={`shrink-0 size-3.5 ${props.tone ? TONE[props.tone] : 'text-chat-text-3'}`} />
+        <Icon name={name()} class={`shrink-0 icon-line ${props.tone ? TONE[props.tone] : 'text-chat-text-3'}`} />
       )}
     </Show>
   )
