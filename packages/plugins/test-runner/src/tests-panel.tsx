@@ -130,23 +130,21 @@ function FailureCard(props: {
 
 export function TestsPanel(props: TestsPanelProps): JSX.Element {
   const running = () => props.run.status === 'running'
+  const idle = () => props.run.status === 'idle'
   const failures = () => selectTests(props.run).flatMap((test) => (test.error ? [test.error] : []))
   const files = () => testFiles(selectTests(props.run))
   const failingHeading = createUniqueId()
   const filesHeading = createUniqueId()
   return (
     <div class="p-3 flex flex-1 flex-col gap-4 min-h-0 overflow-y-auto">
-      <div class="flex gap-2 min-w-0 items-center">
+      <div class={idle() ? 'flex flex-1 min-w-0' : 'flex gap-2 min-w-0 items-center'}>
         <Show when={running()}>
           <span class="text-chat-accent flex shrink-0">
             <props.ui.Loader size="small" />
           </span>
         </Show>
-        <div role="status" aria-live="polite" class="text-chat-sm text-chat-text-2 flex-1 min-w-0">
-          <Show
-            when={props.run.status === 'idle'}
-            fallback={statusSentence(props.run.status, selectSummary(props.run))}
-          >
+        <div role="status" aria-live="polite" class="text-chat-sm text-chat-text-2 flex flex-1 flex-col min-w-0">
+          <Show when={idle()} fallback={statusSentence(props.run.status, selectSummary(props.run))}>
             <props.ui.Empty
               icon={<props.ui.Icon name="flask-conical" />}
               title="No test run yet"
