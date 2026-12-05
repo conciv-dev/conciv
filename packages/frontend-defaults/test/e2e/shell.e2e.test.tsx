@@ -418,6 +418,7 @@ describe('a named widget across a remount', () => {
     const writtenToSecond = Promise.withResolvers<string>()
     const second = shellEngine(
       createFakeEngine({
+        token: 'second-token',
         handlers: {
           history: {
             write: ({value}) => {
@@ -428,11 +429,17 @@ describe('a named widget across a remount', () => {
         },
       }),
     )
+    const secondAsked = Promise.withResolvers<void>()
+    const secondToken = Promise.withResolvers<string>()
     const widget = await mountShell({
       engine,
       browserTab,
       navigation: {widget: 'docs'},
       rebinds: [second],
+      engineToken: () => {
+        secondAsked.resolve()
+        return secondToken.promise
+      },
       settings: {defaultOpen: true},
     })
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
@@ -440,12 +447,23 @@ describe('a named widget across a remount', () => {
     expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
     await user.click(screen.getByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await widget.engine.rebind({apiBase: second.apiBase})
+    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await secondAsked.promise
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    secondToken.resolve('second-token')
+    await rebinding
+    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
     await user.click(await screen.findByRole('button', {name: 'Settings'}))
     await user.click(await screen.findByRole('button', {name: 'Settings', pressed: true}))
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
     expect(await writtenToSecond.promise).not.toContain(sessionId)
+    const secondSessions = await createORPCClient<EngineClient>(
+      second.connect({token: 'second-token'}).link,
+    ).sessions.list()
+    expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
+    expect(second.sessionHeaders()).not.toContain(sessionId)
     cleanup()
 
     const asked = Promise.withResolvers<void>()

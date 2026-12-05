@@ -98,6 +98,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     failures: 0,
     links: new Set(),
     connections: new Set(),
+    sessionHeaders: [],
     up: undefined,
   }
   const reading: {engine: FakeEngineReading; version: string | null} = {
@@ -194,6 +195,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     sent: () => chat.sent(),
     drafts: () => [...drafts.values()],
     unanswered: () => [...unanswered],
+    sessionHeaders: () => [...access.sessionHeaders],
     dispose: () => {
       events.end()
       endLinks(access)

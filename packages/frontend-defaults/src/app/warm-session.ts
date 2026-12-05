@@ -22,5 +22,5 @@ export function createWarmSession(data: AppData, connected: () => boolean, query
     }),
     client,
   )
-  return {sessionId: () => (resolved.isSuccess ? resolved.data.sessionId : undefined)}
+  return {sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined)}
 }

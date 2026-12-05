@@ -43,6 +43,7 @@ export type Access = {
   failures: number
   readonly links: Set<AbortController>
   readonly connections: Set<FakeConnection>
+  readonly sessionHeaders: string[]
   up: PromiseWithResolvers<void> | undefined
 }
 
@@ -109,7 +110,11 @@ export function fakeConnection(
     }
   }
   const link: ClientLink<RpcClientContext> = {
-    call: (path, input, callOptions) => invoke(path, input, callOptions.signal),
+    call: (path, input, callOptions) => {
+      const sessionId = callOptions.context.concivSessionId
+      if (sessionId) access.sessionHeaders.push(sessionId)
+      return invoke(path, input, callOptions.signal)
+    },
   }
   const auth = createORPCClient<EngineClient>(link).auth
   const trustWithToken = async (token: string): Promise<boolean> => {

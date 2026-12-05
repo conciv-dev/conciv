@@ -14,7 +14,7 @@ import {useQuery} from '@conciv/client'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 import {createClientSettings} from '@conciv/client'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
-import {Show, createEffect, createMemo, createReaction, createSignal, onCleanup, onMount} from 'solid-js'
+import {Show, createEffect, createMemo, createReaction, createSignal, on, onCleanup, onMount} from 'solid-js'
 import {createEventListener, makeEventListener} from '@solid-primitives/event-listener'
 import {Deferred, Effect} from 'effect'
 import {SYSTEM_MOVE} from '@internal/storage-history'
@@ -154,10 +154,12 @@ function AppRoot() {
     return ids[Math.min(quick.focus, ids.length - 1)] ?? null
   }
   const warm = createWarmSession(app.data, app.connected, app.queryClient)
-  const activeSession = createMemo<string | null>(
-    (previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null,
-    null,
+  const sessionThisConnection = createMemo(
+    on(app.connectionGeneration, () =>
+      createMemo<string | null>((previous) => sessionFromRoute() ?? previous ?? warm.sessionId() ?? null, null),
+    ),
   )
+  const activeSession = (): string | null => sessionThisConnection()()
   app.bindActiveSession?.(() => activeSession())
   const liveSessions = makeLiveSessions({
     active: activeSession,
