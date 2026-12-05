@@ -33,7 +33,7 @@ const BACKDROP =
   'inset-0 z-[2147483646] [&[hidden]]:hidden [background:var(--chat-backdrop)] data-[state=open]:anim-drawer-backdrop-in data-[state=closed]:anim-drawer-backdrop-out'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
 const CONTENT =
-  'relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=grabber]+*]:pt-0'
+  'relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line data-[pass-through]:border-chat-line-2 shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=grabber]+*]:pt-0'
 const BOTTOM =
   'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-[96%] data-[swipe-direction=down]:border-t data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-[state=open]:anim-drawer-in-bottom data-[swipe-direction=down]:data-[state=closed]:anim-drawer-out-bottom'
 const TOP =
@@ -304,7 +304,10 @@ function ReadyMadeDrawer(
           <Backdrop contained={props.contained} />
         </Show>
         <Positioner contained={props.contained}>
-          <Content aria-label={props.title === undefined ? props.label : undefined}>
+          <Content
+            aria-label={props.title === undefined ? props.label : undefined}
+            data-pass-through={passThrough() ? '' : undefined}
+          >
             <Show when={placement() === 'bottom'}>
               <Grabber>
                 <GrabberIndicator />
