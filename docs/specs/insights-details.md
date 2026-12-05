@@ -7,9 +7,10 @@ Status: agreed and built in #1399.
 Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details open in **a drawer over the list**, the kit Drawer that `ctx.ui.Drawer` already renders, contained in the section.
 
 - **It opens small.** About half the section's height, so the list stays readable above it and the row you opened stays in view. Drag the handle up to read long details at full height (the kit Drawer's snap points: half and full).
-- **It closes on a click outside.** A click on the filters, the table header or the dimmed area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list does not close it: the drawer stays open and shows that row's details, in one click (Insights keeps it open through the kit Drawer's `onInteractOutside`).
-- **Half is half the section, not the window.** zag measures a fractional snap point against the window, so Insights measures its list section and passes the half and full heights in px.
-- **The scrim dims the list evenly.** The sticky table header is dimmed like the rows, not turned into a grey band. The sheet uses the panel's surface.
+- **It closes on a click outside.** A click on the filters, the table header or the empty list area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list does not close it: the drawer stays open and shows that row's details, in one click (Insights keeps it open through the kit Drawer's `onInteractOutside`).
+- **Half is half the section, not the window.** zag measures a fractional snap point against the window. The kit's contained Drawer reads a fraction as a fraction of its container instead, and follows the container when it resizes, open or closed.
+- **No scrim.** The drawer is non-modal: the list under it stays live and clickable. So nothing dims the list or changes its background when the drawer opens. The kit draws no backdrop colour for a contained, non-modal Drawer. The sheet uses the panel's surface, and its rounded top edge and border set it apart from the list.
+- **Opening, following a link or focusing inside it never moves the list.** The list section does not scroll when focus moves into the drawer, and the drawer stays at its snap point until the user drags it.
 
 Today logs and sessions open a drawer that covers the whole list and shows a dump of fields, and runs open nothing. All three become the one drawer below.
 
