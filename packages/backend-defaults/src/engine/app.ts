@@ -1071,6 +1071,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('closeRpc', plugins.closeRpc),
           disposeStep('closePlugins', plugins.closePlugins),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
+          disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
           disposeStep('closePermissions', plugins.closePermissions),
           disposeStep('endAllRuns', () => plane.endAllRuns()),
           disposeStep('shutdownPtys', ptys.shutdown),
