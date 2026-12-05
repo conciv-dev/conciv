@@ -15,20 +15,22 @@ export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAI
 export const TRACE_INDENT = 'ps-[var(--chat-trace-gutter)]'
 const TRACE_END = 'pe-2'
 export const TRACE_HOVER_INDENT = `ps-[var(--chat-trace-gutter)] ${TRACE_END}`
+export const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
+export const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
 export const PLAIN_ROW = `${ROW} w-full`
 export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'select-none flex-none w-chat-mark text-center text-chat-xs leading-none [font-family:var(--chat-mono)]'
-const LABEL = `${TRACE_MICROLABEL} text-chat-microlabel`
-const RUN_LABEL = `${TRACE_MICROLABEL} text-chat-accent`
+const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
+const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
 const LEAD_ICON = 'flex-none text-chat-dim'
 const TARGET = 'flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
 const RUN_TEXT = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-text-2'
 const TAIL = 'flex-none ms-auto flex items-center gap-2'
 const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2'
 const META = 'min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)]'
-export const BLOCK = `flex flex-col gap-1 min-w-0 ps-chat-trace-content ${TRACE_END} ${RAIL_RESET}`
+export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
 const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
 const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70 data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`

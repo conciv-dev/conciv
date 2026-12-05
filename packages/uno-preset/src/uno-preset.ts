@@ -9,7 +9,6 @@ import {ease} from './easing.js'
 import {animation} from './animation.js'
 import {text} from './type-scale.js'
 import {duration} from './duration.js'
-import {spacing} from './spacing.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
@@ -45,7 +44,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
     variants: [inThread],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
-    theme: {colors, radius, font, ease, animation, text, duration, spacing},
+    theme: {colors, radius, font, ease, animation, text, duration},
     shortcuts: {...shortcuts, ...motion, ...effects, ...shadows, ...loaderShortcuts},
   }
 }
