@@ -98,10 +98,10 @@ function pageToolMutating(tool: string): boolean {
 
 export const ELEMENT_TARGET_KEYS: readonly string[] = ['selector', 'ref', 'name']
 
-export const QUIET_TEXT_CLASS = 'text-[length:var(--chat-text-xs)] m-0 text-chat-text-3'
+export const QUIET_TEXT_CLASS = 'text-chat-xs leading-inherit text-chat-text-3'
 
 export const LIST_ROW_CLASS =
-  'pad-optical-1.5 flex items-start leading-[var(--chat-trace-gutter)] [&:not(:first-child)]:[border-top:1px_solid_var(--chat-line-soft)]'
+  'pad-optical-1.5 flex items-start leading-chat-gutter not-first:border-t not-first:border-chat-line-soft'
 
 const COUNT_FORMAT = new Intl.NumberFormat()
 const COUNT_PLURAL = new Intl.PluralRules('en')

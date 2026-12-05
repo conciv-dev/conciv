@@ -6,20 +6,18 @@ import {useHubConnections} from './hub-connections.js'
 
 const ROW = 'contents'
 const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-chat-pill bg-chat-fill text-chat-text-2'
-const AGENT =
-  'inline-flex items-center gap-[var(--optical-px)] rounded-chat-pill focus-visible:[outline:var(--chat-focus)]'
-const ICON =
-  'inline-flex items-center justify-center h-[1lh] min-w-[1lh] mx-[calc(var(--optical-py)-var(--optical-px))]'
+const AGENT = 'inline-flex items-center gap-$optical-px rounded-chat-pill focus-visible:outline-focus'
+const ICON = 'inline-flex items-center justify-center icon-line'
 const ACTING_ICON = `${ICON} anim-pulse`
 const BAR =
-  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-[acting]:size-2'
-const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
-const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
+  'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-acting:size-2'
+const BAR_A = `${BAR} rotate-45 group-data-acting:rotate-90`
+const BAR_B = `${BAR} -rotate-45 group-data-acting:rotate-0`
 const CARD = 'flex flex-col w-full p-chat-gutter'
-const CARD_CONTENT = 'w-80 max-w-[var(--available-width)]'
+const CARD_CONTENT = 'w-80 max-w-$available-width'
 const NOTE = 'max-w-60 p-2 text-chat-xs text-chat-text-2'
 const DISCONNECT =
-  'icon-line rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
+  'icon-line rounded-chat-pill relative after:content-empty after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
 
 export type AgentActivity = {
   readonly harnessId: string
@@ -116,10 +114,10 @@ function PendingChip(props: {label: string}): JSX.Element {
   return (
     <span class={CHIP} role="status" aria-live="polite">
       <span class={ICON} aria-hidden="true">
-        <Progress.Root value={25} class="block [--size:0.75rem] [--thickness:0.125rem]">
-          <Progress.Circle class="[transform-origin:center] anim-compact">
+        <Progress.Root value={25} class="block progress-circle-sm">
+          <Progress.Circle class="origin-center anim-compact">
             <Progress.CircleTrack class="stroke-chat-line-2" />
-            <Progress.CircleRange class="[stroke-linecap:round] stroke-chat-accent" />
+            <Progress.CircleRange class="stroke-cap-round stroke-chat-accent" />
           </Progress.Circle>
         </Progress.Root>
       </span>

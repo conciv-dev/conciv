@@ -21,24 +21,23 @@ import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
-const RAIL =
-  'flex shrink-0 items-center gap-2.5 pe-3 ps-chat-inset py-2 [border-block-end:1px_solid_var(--chat-line-soft)]'
+const RAIL = 'flex shrink-0 items-center gap-2.5 pe-3 ps-chat-inset py-2 border-be border-chat-line-soft'
 const RAIL_LEFT = 'flex flex-1 flex-col justify-center min-w-0 gap-0.5'
 const RAIL_MICROLABEL =
-  'block text-cap-box [font-family:var(--chat-mono)] text-[length:var(--chat-text-micro)] uppercase tracking-[0.14em] [color:var(--chat-microlabel)] whitespace-nowrap'
-const RAIL_SEPARATOR = 'chat-rail-context-full [color:var(--chat-separator)] px-[5px]'
+  'block text-cap-box font-chat-mono text-chat-micro leading-inherit uppercase tracking-chat-caps text-chat-microlabel whitespace-nowrap'
+const RAIL_SEPARATOR = 'chat-rail-context-full text-chat-separator px-1.25'
 const RAIL_TITLE_ROW =
-  'group flex items-center gap-1 min-w-0 [font-family:var(--chat-font-display)] text-[14.5px] font-semibold tracking-[-0.012em] [color:var(--chat-text-hi)]'
+  'group flex items-center gap-1 min-w-0 font-chat-display text-chat-body leading-inherit font-semibold tracking-chat-tight text-chat-text-hi'
 const RAIL_TITLE = 'min-w-0 truncate text-cap-box'
 const RAIL_TITLE_LINE = 'flex items-center gap-2 min-w-0'
 const ROW_FAILED = 'Couldn’t load this session'
 const ROW_FAILED_LABEL = 'This session could not be loaded'
 const RAIL_TITLE_TRIGGER =
-  '[&[hidden]]:hidden !justify-start gap-1.5 min-w-0 p-0 text-start [font:inherit] [letter-spacing:inherit] [color:inherit] rounded-chat-sm focus-ring aria-busy:cursor-progress'
+  'respect-hidden !justify-start gap-1.5 min-w-0 p-0 text-start inherit-font tracking-inherit text-inherit rounded-chat-sm focus-ring aria-busy:cursor-progress'
 const RAIL_TITLE_RENAME =
-  'size-7 shrink-0 [&[hidden]]:hidden opacity-0 [transition:opacity_120ms_var(--chat-ease)] motion-reduce:[transition:none] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
+  'size-7 shrink-0 respect-hidden opacity-0 transition-opacity duration-120 ease-chat motion-reduce:transition-none group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100'
 const GHOST =
-  'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm [transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[border-color:var(--chat-line-soft)] hover:text-chat-text'
+  'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm trans-chip hover:bg-chat-fill hover:border-chat-line-soft hover:text-chat-text'
 const PRESSED = 'aria-pressed:bg-chat-fill aria-pressed:border-chat-line-soft aria-pressed:text-chat-text-hi'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25'
 const RAIL_MENU_CONTENT_STYLE = {
@@ -47,10 +46,10 @@ const RAIL_MENU_CONTENT_STYLE = {
   'border-radius': 'var(--chat-radius-md)',
 }
 const RAIL_MENU_LABEL =
-  '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-microlabel)] block px-optical-inset py-0.5'
-const RAIL_MENU_SEPARATOR = 'w-full border-0 [border-block-start:1px_solid_var(--chat-line-soft)] my-0.5'
+  'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest text-chat-microlabel block px-optical-inset py-0.5'
+const RAIL_MENU_SEPARATOR = 'w-full border-chat-line-soft'
 const RAIL_MENU_ROW =
-  '!justify-start !pad-optical-2.25 rounded-chat-sm text-[12.5px] [color:var(--chat-text-2)] w-full text-start focus-ring [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] hover:[color:var(--chat-text-hi)] disabled:opacity-40 disabled:cursor-default'
+  '!justify-start !pad-optical-2.25 rounded-chat-sm text-chat-base leading-inherit text-chat-text-2 w-full text-start focus-ring trans-color-bg hover:bg-chat-fill hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
 
 const POP_OUT_LOST_KEY = 'pop-out-lost'
 function SessionTitle(props: {
@@ -110,7 +109,7 @@ function SessionTitle(props: {
                     <TruncatedText class={RAIL_TITLE} text={title()} side="bottom" />
                     <Show when={props.refreshing}>
                       <RefreshCw
-                        class="size-3.5 block shrink-0 [color:var(--chat-text-2)] [transform-origin:center] anim-tool-spin"
+                        class="size-3.5 block shrink-0 text-chat-text-2 origin-center anim-tool-spin"
                         aria-hidden="true"
                       />
                     </Show>
@@ -273,14 +272,18 @@ export function SessionHeader(): JSX.Element {
                   onNewSession={() => void newSession()}
                 />
               </Suspense>
-              <hr class={RAIL_MENU_SEPARATOR} />
+              <div class="py-0.5">
+                <hr class={RAIL_MENU_SEPARATOR} />
+              </div>
               <span class={RAIL_MENU_LABEL}>
                 <span class="block text-cap-box">Context</span>
               </span>
               <Suspense fallback={<UsagePending />}>
                 <ContextSummary usage={usage()} />
               </Suspense>
-              <hr class={RAIL_MENU_SEPARATOR} />
+              <div class="py-0.5">
+                <hr class={RAIL_MENU_SEPARATOR} />
+              </div>
               <Show when={chatShown()}>
                 <Popover.CloseTrigger
                   asChild={(closeProps) => (

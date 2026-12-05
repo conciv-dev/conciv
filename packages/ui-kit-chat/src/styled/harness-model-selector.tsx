@@ -44,7 +44,7 @@ import {
 } from '../primitives/model-selector/model-menu.js'
 
 const MODEL_SELECTOR_TRIGGER =
-  'text-chat-sm font-chat [color:var(--chat-text-2)] leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-[var(--chat-radius-pill)] [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] [transition:color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),background-color_120ms_var(--chat-ease)] motion-reduce:transition-none hover:[color:var(--chat-text-hi)] hover:[background:var(--chat-fill-strong)]'
+  'text-chat-sm font-chat text-chat-text-2 leading-4 pad-optical-1 max-w-42 min-w-0 shrink inline-flex items-center cursor-pointer rounded-chat-pill !bg-chat-fill border !border-chat-line transition-colors duration-120 ease-chat motion-reduce:transition-none hover:text-chat-text-hi hover:!bg-chat-fill-strong'
 
 const MODELS_UNAVAILABLE = 'Couldn’t load models'
 const MODELS_LOADING = 'Loading models'
@@ -77,51 +77,50 @@ const EFFORT_DEFAULT_NOTE = 'Using the model’s default effort.'
 const EFFORT_DEFAULT = 'default'
 const EFFORT_DEFAULT_NAME = 'Default'
 
-const PROMPT_FONT = '[font-family:var(--chat-mono)] text-[13px] leading-[1.45]'
+const PROMPT_FONT = 'font-chat-mono text-chat-md leading-chat'
 const PROMPT_SLOT = 'min-w-0 shrink-4 flex items-center gap-1.5 min-h-7 select-none'
-const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden -ms-1.5 px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-[state=open]:bg-chat-fill-strong ${PROMPT_FONT}`
+const PROMPT = `inline-flex items-center gap-1 min-w-0 min-h-7 overflow-hidden px-1.5 rounded-chat-sm focus-ring trans-bg hover:bg-chat-fill-strong data-open:bg-chat-fill-strong ${PROMPT_FONT}`
 const PROMPT_MODEL =
-  'min-w-0 max-w-[32ch] truncate text-chat-text-3 anim-word-in tracking-[-0.04em] [word-spacing:-0.3em]'
+  'text-cap-box min-w-0 max-w-32ch truncate text-chat-text-3 anim-word-in tracking-tighter word-spacing-tight'
 const PROMPT_GLYPH = 'text-chat-accent'
 const PILL_NAME = 'text-cap-box min-w-0 truncate'
 const PILL_STACK = 'grid grid-cols-1 min-w-0'
 const PILL_LAYER = 'col-start-1 row-start-1 inline-flex items-center gap-1 min-w-0'
 const PILL_GHOST = `${PILL_LAYER} invisible`
-const PILL_GHOST_NAME = `${PILL_NAME} before:content-[attr(data-label)]`
+const PILL_GHOST_NAME = `${PILL_NAME} before:content-data-label`
 const PILL_STATES = [PILL_LOADING, PILL_FAILED, PILL_EMPTY]
 const FAILED_ICON = 'text-chat-text-3 shrink-0 size-3.5 block'
-const BARS = 'shrink-0 inline-flex items-end gap-[2px] h-[0.75em]'
-const BAR =
-  'w-[2px] rounded-[1px] [transition:background-color_160ms_var(--chat-ease)_var(--bar-delay)] motion-reduce:[transition:none]'
+const BARS = 'shrink-0 inline-flex items-end gap-0.5 h-0.75em'
+const BAR = 'w-0.5 rounded-full transition-colors duration-160 ease-chat motion-reduce:transition-none'
 const BAR_STEP_MS = 45
 const BAR_ON = `${BAR} bg-chat-text-3`
 const BAR_OFF = `${BAR} bg-chat-line-2`
-const CONTENT = 'w-80 max-w-[var(--available-width)] p-1 font-chat'
-const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 mb-1 border-b border-b-chat-line-soft text-chat-text-3'
+const CONTENT = 'w-80 max-w-available p-1 font-chat'
+const SEARCH_ROW = 'flex items-center gap-2 px-2.5 pb-1 border-b border-b-chat-line-soft text-chat-text-3'
 const SEARCH_INPUT =
-  'flex-1 min-w-0 pad-optical-2 bg-transparent [border:none] text-[0.8125rem] text-chat-text placeholder:text-chat-text-3 focus:outline-none'
+  'flex-1 min-w-0 pad-optical-2 bg-transparent border-none text-chat-md text-chat-text placeholder:text-chat-text-3 focus:outline-none'
 const LIST = 'max-h-80 overflow-y-auto overscroll-contain'
 const GROUP_TRIGGER =
-  'group flex w-full items-center pad-optical-2 text-[0.875rem] rounded-chat-surface-sm [border:none] bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-chat-fill'
+  'group flex w-full items-center pad-optical-2 text-chat-body rounded-chat-surface-sm border-none bg-transparent text-start cursor-pointer select-none focus-ring trans-bg hover:bg-chat-fill'
 const GROUP_CHEVRON =
-  'icon-line block text-chat-text-3 [transition:rotate_200ms_var(--chat-ease-expo)] group-data-[state=open]:rotate-90 motion-reduce:[transition:none]'
+  'icon-line block text-chat-text-3 transition-transform duration-200 ease-chat-expo group-data-open:rotate-90 motion-reduce:transition-none'
 const RETRY =
   'flex w-full items-center pad-optical-2 rounded-chat-surface-sm text-chat-body text-chat-text-hi focus-ring trans-bg hover:bg-chat-fill'
 const RETRY_TEXT = 'text-cap-box flex-1 min-w-0 truncate text-start'
-const MESSAGE = 'm-0 py-2 px-2.5 text-[0.75rem] text-chat-text-2'
+const MESSAGE = 'py-2 px-2.5 text-chat-sm text-chat-text-2'
 const ROW_BODY = 'flex flex-col flex-1 min-w-0'
-const ROW_NAME = 'block truncate text-[0.875rem] text-chat-text-hi'
-const ROW_DESCRIPTION = 'block truncate text-[0.75rem] text-chat-text-2'
+const ROW_NAME = 'block truncate text-chat-body text-chat-text-hi'
+const ROW_DESCRIPTION = 'block truncate text-chat-sm text-chat-text-2'
 const ROW_END = 'size-4 shrink-0 grid place-items-center text-chat-text-hi'
-const SEPARATOR = 'mx-1.5 my-1 h-px bg-chat-line'
-const EFFORT = 'flex flex-col px-1.5 py-1.75'
-const EFFORT_HEAD = 'flex items-baseline justify-between mb-2'
-const EFFORT_TITLE = 'text-[0.75rem] font-medium text-chat-text-hi'
-const EFFORT_HINT_TEXT = 'text-[0.6875rem] text-chat-text-3 [@media(hover:none)]:hidden'
+const SEPARATOR = 'box-content h-px px-1.5 py-1 bg-chat-line bg-clip-content'
+const EFFORT = 'flex flex-col gap-2 px-1.5 py-1.75'
+const EFFORT_HEAD = 'flex items-baseline justify-between'
+const EFFORT_TITLE = 'text-chat-sm font-medium text-chat-text-hi'
+const EFFORT_HINT_TEXT = 'text-chat-xs leading-normal text-chat-text-3 touch:hidden'
 const EFFORT_TRACK = 'flex w-full'
-const EFFORT_SEGMENT = 'flex-1 basis-0 min-w-0 text-[0.75rem]'
-const EFFORT_NOTE_BOX = 'mt-2 h-8'
-const EFFORT_NOTE_TEXT = 'text-[0.75rem] leading-4 text-chat-text-2'
+const EFFORT_SEGMENT = 'flex-1 basis-0 min-w-0 text-chat-sm'
+const EFFORT_NOTE_BOX = 'h-8'
+const EFFORT_NOTE_TEXT = 'text-chat-sm leading-4 text-chat-text-2'
 
 type Announce = (message: string, assertive?: boolean) => void
 
@@ -204,7 +203,7 @@ function EffortBars(props: {levels: readonly ReasoningEffort[]; value: Reasoning
             class={index() <= active() ? BAR_ON : BAR_OFF}
             style={{
               height: `${((index() + 1) / props.levels.length) * 100}%`,
-              '--bar-delay': `${delay(index())}ms`,
+              'transition-delay': `${delay(index())}ms`,
             }}
           />
         )}
@@ -364,7 +363,7 @@ function SwitchConfirm(props: {
         </div>
       }
     >
-      <p class="text-[0.8125rem] text-chat-text m-0">
+      <p class="text-chat-md text-chat-text">
         Switching to {local.target.harness.name} sends this chat’s history (about {historyTokensLabel(local.history)}).
       </p>
     </Dialog>
@@ -537,6 +536,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
               </Match>
               <Match when={!failed()}>
                 <Listbox.Root
+                  class="flex flex-col gap-1"
                   collection={collection()}
                   value={selected()}
                   defaultHighlightedValue={selected()[0] ?? null}
@@ -605,7 +605,7 @@ export function HarnessModelSelector(props: HarnessModelSelectorProps): JSX.Elem
         )}
       </Show>
       <Show when={!pill()}>
-        <span class={`shrink-0 ${PROMPT_FONT}`}>
+        <span class={`text-cap-box shrink-0 ${PROMPT_FONT}`}>
           <span class={PROMPT_GLYPH} aria-hidden="true">
             ❯
           </span>

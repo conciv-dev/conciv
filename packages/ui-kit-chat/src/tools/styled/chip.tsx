@@ -3,7 +3,7 @@ import {cva} from 'class-variance-authority'
 import {CLIP_REVEAL, createClipReveal, revealTriggerProps, Tooltip} from '@conciv/ui-kit-system'
 
 const chip = cva(
-  'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-[var(--chat-radius-pill)] [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)]',
+  'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-chat-pill font-chat-mono text-chat-xs',
   {
     variants: {
       compact: {
@@ -24,49 +24,38 @@ const chip = cva(
     compoundVariants: [
       {
         kind: 'field',
-        tone: 'neutral',
-        class:
-          '[background:color-mix(in_oklch,var(--chat-accent)_10%,transparent)] [border:1px_solid_color-mix(in_oklch,var(--chat-accent)_42%,transparent)] [color:var(--chat-accent-link)]',
-      },
-      {
-        kind: 'field',
-        tone: 'accent',
-        class:
-          '[background:color-mix(in_oklch,var(--chat-accent)_10%,transparent)] [border:1px_solid_color-mix(in_oklch,var(--chat-accent)_42%,transparent)] [color:var(--chat-accent-link)]',
+        tone: ['neutral', 'accent'],
+        class: 'bg-chat-accent/10 border border-chat-accent/42 text-chat-accent-link',
       },
       {
         kind: 'field',
         tone: 'success',
-        class:
-          '[background:color-mix(in_oklch,var(--chat-success)_10%,transparent)] [border:1px_solid_color-mix(in_oklch,var(--chat-success)_42%,transparent)] [color:var(--chat-success)]',
+        class: 'bg-chat-success/10 border border-chat-success/42 text-chat-success',
       },
       {
         kind: 'field',
         tone: 'danger',
-        class:
-          '[background:color-mix(in_oklch,var(--chat-danger)_10%,transparent)] [border:1px_solid_var(--chat-danger-line)] [color:var(--chat-danger)]',
+        class: 'bg-chat-danger/10 border border-chat-danger-line text-chat-danger',
       },
       {
         kind: 'pill',
         tone: 'neutral',
-        class: '[background:var(--chat-sunken)] [border:1px_solid_var(--chat-line-soft)] [color:var(--chat-text-2)]',
+        class: 'bg-chat-sunken border border-chat-line-soft text-chat-text-2',
       },
       {
         kind: 'pill',
         tone: 'accent',
-        class:
-          '[background:var(--chat-sunken)] [border:1px_solid_color-mix(in_srgb,var(--chat-accent)_45%,transparent)] [color:var(--chat-accent)]',
+        class: 'bg-chat-sunken border border-chat-accent/45 text-chat-accent',
       },
       {
         kind: 'pill',
         tone: 'success',
-        class:
-          '[background:var(--chat-sunken)] [border:1px_solid_color-mix(in_srgb,var(--chat-success)_45%,transparent)] [color:var(--chat-success)]',
+        class: 'bg-chat-sunken border border-chat-success/45 text-chat-success',
       },
       {
         kind: 'pill',
         tone: 'danger',
-        class: '[background:var(--chat-sunken)] [border:1px_solid_var(--chat-danger-line)] [color:var(--chat-danger)]',
+        class: 'bg-chat-sunken border border-chat-danger-line text-chat-danger',
       },
     ],
     defaultVariants: {kind: 'field', tone: 'neutral', compact: false},
@@ -75,10 +64,10 @@ const chip = cva(
 
 export const CHIP = chip({kind: 'field', tone: 'neutral', compact: false})
 
-const FIELD_KEY = 'text-cap-box text-chat-text-3 m-0'
-const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden [color:var(--chat-text)] m-0'
+const FIELD_KEY = 'text-cap-box text-chat-text-3'
+const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden text-chat-text'
 const PILL_VALUE = 'text-cap-box min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
-const ROW = 'm-0 p-0 flex flex-wrap gap-1.5'
+const ROW = 'p-0 flex flex-wrap gap-1.5'
 
 function fieldTermContent(name: string | undefined, value: string, valueRef: (node: HTMLElement) => void): JSX.Element {
   return (

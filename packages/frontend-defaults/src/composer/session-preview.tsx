@@ -32,7 +32,7 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 text-chat-danger text-[0.75rem]'
+const FAILED = 'flex items-center pad-optical-2 text-chat-danger text-chat-sm leading-inherit'
 const EARLIER = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 py-2.5 bg-chat-panel'
 
 export function SessionPreview(props: {
@@ -60,7 +60,7 @@ export function SessionPreview(props: {
       finalFocusEl={props.input}
     >
       <Popover.Positioner>
-        <Popover.Content class="w-104 max-w-[calc(100vw-2rem)] overflow-hidden" aria-labelledby={titleId}>
+        <Popover.Content class="w-104 max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
           <Show when={props.target} keyed>
             {(target) => <PreviewBody target={target} input={props.input} />}
           </Show>
@@ -91,15 +91,18 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
   })
   return (
     <div class="flex flex-col h-90 min-h-0 anim-combo">
-      <header class="text-[0.8125rem] pad-optical-2.5 border-b border-b-chat-line-soft flex min-w-0 items-center">
+      <header class="text-chat-md leading-inherit pad-optical-2.5 border-b border-b-chat-line-soft flex min-w-0 items-center">
         <Popover.Title class="text-cap-box text-chat-text-hi font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>
           <TruncatedText text={props.target.title} />
         </Popover.Title>
-        <TruncatedText class="text-cap-box text-[0.6875rem] text-chat-text-3 max-w-2/5" text={props.target.project} />
+        <TruncatedText
+          class="text-cap-box text-chat-xs leading-inherit text-chat-text-3 max-w-2/5"
+          text={props.target.project}
+        />
         <Show when={props.target.resume}>{(command) => <ResumeCopyButton command={command()} />}</Show>
       </header>
-      <div class="flex flex-1 flex-col min-h-0 [&_mark]:bg-chat-accent-20 [&_mark]:text-chat-text [&_mark]:rounded-chat-chip [&_mark]:[box-shadow:inset_0_-1px_var(--chat-accent)] [&_mark]:anim-mark">
+      <div class="flex flex-1 flex-col min-h-0 highlight-marks">
         <Suspense fallback={<PreviewLoading />}>
           <Switch>
             <Match when={pages.isError && pages.data === undefined}>
@@ -132,7 +135,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
           </Switch>
         </Suspense>
       </div>
-      <footer class="text-[0.6875rem] text-chat-text-3 pad-optical-2.25 border-t border-t-chat-line-soft flex items-center">
+      <footer class="text-chat-xs leading-inherit text-chat-text-3 pad-optical-2.25 border-t border-t-chat-line-soft flex items-center">
         <span class="flex items-center gap-1">
           <Kbd>{formatHotkey(FOCUS_THREAD)}</Kbd>
           <span class="block text-cap-box">read</span>
@@ -157,7 +160,7 @@ function ResumeCopyButton(props: {command: string}): JSX.Element {
     <ClipboardCopyButton
       clipboard={resume}
       tooltips={RESUME_TOOLTIPS}
-      class="size-7 shrink-0 relative after:absolute after:-inset-2 after:content-['']"
+      class="size-7 shrink-0 relative after:absolute after:-inset-2 after:content-empty"
     />
   )
 }

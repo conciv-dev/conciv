@@ -1,33 +1,21 @@
 import {createEffect, onCleanup, onMount, type Accessor, type JSX} from 'solid-js'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 
-export const RAIL_SPINE =
-  "relative [--rail-tick:block] [--rail-elbow:none] before:content-[''] before:absolute before:inset-y-0 before:start-[calc(var(--chat-trace-gutter)/2)] before:w-px before:bg-chat-glyph before:pointer-events-none"
-export const RAIL_ROWS =
-  "[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-[''] [&>li]:before:absolute [&>li]:before:inset-y-0 [&>li]:before:start-[calc(var(--chat-trace-gutter)/2)] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none"
-export const RAIL_END =
-  '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]'
-export const RAIL_MARK =
-  "before:content-[''] before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-[''] after:absolute after:top-0 after:start-[calc(var(--chat-trace-gutter)/2)] after:w-[calc(var(--chat-trace-gutter)/2)] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]"
-export const RAIL_RESET = '[--rail-tick:none] [--rail-elbow:none]'
-export const RAIL_JOIN_ABOVE =
-  'not-first:before:content-empty not-first:before:absolute not-first:before:bottom-full not-first:before:h-chat-turn not-first:before:start-chat-mark not-first:before:w-px not-first:before:bg-chat-glyph not-first:before:pointer-events-none'
-const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-[''] before:absolute before:top-[calc(-1*var(--chat-turn-gap))] before:start-[calc(var(--chat-trace-gutter)/2)] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
-export const RAIL_CARD_ELBOW = `${RAIL_CARD} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`
-export const RAIL_CARD_TEE = `${RAIL_CARD} before:bottom-0 after:content-[''] after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`
+export const RAIL_SPINE = 'rail-spine'
+export const RAIL_ROWS = 'rail-rows'
+export const RAIL_END = 'rail-end'
+export const RAIL_MARK = 'rail-mark'
+export const RAIL_RESET = 'rail-reset'
+export const RAIL_JOIN_ABOVE = 'rail-join-above'
+export const RAIL_CARD_ELBOW = 'rail-card-elbow'
+export const RAIL_CARD_TEE = 'rail-card-tee'
 
-const SVG_CLASS =
-  'absolute [inset-block-start:0] [inset-inline-start:0] w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center'
-const RUN_TRAVEL =
-  '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:[transition:none]'
-const RUN_FADE_CLASS =
-  'absolute [inset-block-start:0] [inset-inline-start:0] w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_var(--chat-duration-slow)_var(--chat-ease)] motion-reduce:[transition:none]'
-const RUN_WINDOW =
-  'absolute [inset-inline-start:0] w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
-const RUN_BOTTOM_CLASS = `${RUN_WINDOW} [inset-block-end:0] [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`
-const RUN_TOP_CLASS = `${RUN_WINDOW} [inset-block-start:100%] [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`
-const RUN_SHIFT_CLASS = `absolute [inset-block-start:0] [inset-inline-start:0] [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`
-const RUN_PATH_CLASS = '[stroke:var(--chat-accent)] stroke-1 fill-none'
+const SVG_CLASS = 'rail-run-svg'
+const RUN_FADE_CLASS = 'rail-run-fade'
+const RUN_BOTTOM_CLASS = 'rail-run-bottom'
+const RUN_TOP_CLASS = 'rail-run-top'
+const RUN_SHIFT_CLASS = 'rail-run-shift'
+const RUN_PATH_CLASS = 'stroke-chat-accent stroke-1 fill-none'
 
 type RunGeometry = {
   gutter: number

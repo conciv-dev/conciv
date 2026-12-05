@@ -156,6 +156,9 @@ Used as `bg-*`, `text-*`, `border-*`.
 | `chat-rail-bg` | `var(--chat-rail-bg)` |
 | `chat-statusbar-bg` | `var(--chat-statusbar-bg)` |
 | `chat-ground` | `var(--chat-ground)` |
+| `chat-bg` | `var(--chat-bg)` |
+| `chat-backdrop` | `var(--chat-backdrop)` |
+| `chat-perforation` | `var(--chat-perforation)` |
 | `chat-selection-bg` | `var(--chat-selection-bg)` |
 
 ### radii
@@ -170,6 +173,8 @@ Used as `rounded-*`.
 | `chat-pill` | `var(--chat-radius-pill)` |
 | `chat-chip` | `var(--chat-radius-chip)` |
 | `chat-sm` | `var(--chat-radius-sm)` |
+| `chat-md` | `var(--chat-radius-md)` |
+| `chat-lg` | `var(--chat-radius-lg)` |
 
 ### fonts
 

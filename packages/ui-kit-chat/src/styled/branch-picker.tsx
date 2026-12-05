@@ -8,7 +8,7 @@ export function BranchPicker(props: {class?: string}): JSX.Element {
   return (
     <BranchPickerPrimitive.Root
       hideWhenSingleBranch
-      class={`text-[0.6875rem] inline-flex gap-0.5 [color:var(--chat-text-3)] items-center ${props.class ?? ''}`}
+      class={`text-chat-xs text-chat-text-3 leading-normal inline-flex gap-0.5 items-center ${props.class ?? ''}`}
     >
       <BranchPickerPrimitive.Previous
         render={(buttonProps) => (

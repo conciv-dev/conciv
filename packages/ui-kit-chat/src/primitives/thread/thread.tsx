@@ -42,7 +42,7 @@ import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8
-const SPACER = 'relative w-full flex-none h-[var(--chat-thread-total-size)]'
+const SPACER = 'relative w-full flex-none'
 const ROW = 'absolute top-0 start-0 w-full flex flex-col'
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
@@ -259,12 +259,7 @@ function VirtualMessages(props: {
     }
   })
   return (
-    <div
-      ref={setSpacer}
-      data-thread-list
-      class={SPACER}
-      style={{'--chat-thread-total-size': `${virtualizer.totalSize()}px`}}
-    >
+    <div ref={setSpacer} data-thread-list class={SPACER} style={{height: `${virtualizer.totalSize()}px`}}>
       <For each={virtualizer.items}>
         {(item) => (
           <div

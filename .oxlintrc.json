@@ -90,6 +90,7 @@
       }
     ],
     "unocss/order": "warn",
+    "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
@@ -649,6 +650,22 @@
         "packages/ui-kit-system/src/scripts/**"
       ],
       "rules": {"no-console": "off"}
+    },
+    {
+      "files": [
+        "**/*.stories.ts",
+        "**/*.stories.tsx",
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "apps/site/**",
+        "apps/examples/**",
+        "apps/storybook/**",
+        "packages/uno-preset/**"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
     }
   ],
   "ignorePatterns": [

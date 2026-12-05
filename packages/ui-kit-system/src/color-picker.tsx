@@ -15,21 +15,21 @@ const ChannelInput = nativeFocusPart(Ark.ChannelInput, 'input')
 const ROOT = 'flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0'
 const CONTROL = 'flex items-center gap-2'
 const TRIGGER =
-  'grid size-8 shrink-0 p-0 overflow-hidden rounded-chat-surface-md bg-transparent [border:1px_solid_var(--chat-line-2)] cursor-pointer focus-ring data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[readonly]:cursor-default'
+  'grid size-8 shrink-0 p-0 overflow-hidden rounded-chat-surface-md bg-transparent border border-chat-line-2 cursor-pointer focus-ring data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const VALUE_SWATCH = 'size-full'
 const HEX_FRAME = `${INPUT_FRAME} w-28`
 const HEX_INPUT =
-  'flex-1 w-full min-w-0 bg-transparent [border:none] pad-optical-1.75 text-inherit font-chat-mono text-[0.75rem] leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-chat-mono text-chat-sm leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
-  'grid place-items-center size-6 p-0 rounded-chat-pill bg-transparent [border:2px_solid_transparent] cursor-pointer trans-border focus-ring data-[state=checked]:border-chat-text-hi data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'
+  'grid place-items-center size-6 p-0 rounded-chat-pill bg-transparent border-2 border-transparent cursor-pointer trans-border focus-ring data-checked:border-chat-text-hi data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-chat-pill'
-const PRESET_CHECK = 'size-3 text-chat-on-accent [filter:drop-shadow(0_0_1px_var(--chat-panel))]'
+const PRESET_CHECK = 'size-3 text-chat-on-accent drop-shadow-panel'
 const CONTENT =
-  'hidden data-[state=open]:flex data-[state=open]:anim-combo flex-col gap-3 w-60 p-3 z-[2147483647] rounded-chat-surface-md bg-chat-panel [border:1px_solid_var(--chat-line)] shadow-chat-lg focus-visible:outline-none'
+  'hidden data-open:flex data-open:anim-combo flex-col gap-3 w-60 p-3 z-2147483647 rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg focus-visible:outline-none'
 const AREA = 'relative h-36 overflow-hidden rounded-chat-surface-sm touch-none'
 const THUMB =
-  'size-3.5 rounded-chat-pill [border:2px_solid_var(--chat-panel)] [box-shadow:0_0_0_1px_var(--chat-text-hi)] -translate-x-1/2 -translate-y-1/2 focus-ring'
+  'size-3.5 rounded-chat-pill border-2 border-chat-panel ring-1 ring-chat-text-hi -translate-x-1/2 -translate-y-1/2 focus-ring'
 const SLIDER = 'relative h-3 rounded-chat-pill'
 const SLIDER_TRACK = 'h-3 rounded-chat-pill'
 const SLIDER_THUMB = `${THUMB} top-1/2`

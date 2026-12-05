@@ -87,14 +87,14 @@ const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | '
   'x-large': 'xl',
 }
 
-const MENU_ITEM = `${LIST_PANEL_ITEM} data-[highlighted]:bg-chat-fill-strong data-[highlighted]:text-chat-text data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed`
+const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 
 const MUTED_ICON = 'shrink-0 text-chat-text-3'
 
-const MENU_CONTENT = 'w-max max-w-[calc(100vw-2rem)]'
+const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-[12px] text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
+  'text-chat-sm leading-inherit text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
 
 const subtitleTone = {default: '', muted: 'text-chat-text-3', warning: 'text-chat-warn', danger: 'text-chat-danger'}
 
@@ -266,7 +266,7 @@ const publicUi: Ui = {
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <Dialog.Title>{props.title}</Dialog.Title>
             <Show when={props.description}>
-              <Dialog.Description class="m-0 text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
+              <Dialog.Description class="text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
             </Show>
           </div>
           <Show when={props.closable !== false}>

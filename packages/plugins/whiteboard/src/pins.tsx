@@ -23,7 +23,7 @@ function DragPrompt(props: DragPromptProps): JSX.Element {
       onOpenChange={(open) => open || props.onCancel()}
       label="Pin drift"
     >
-      <div class="optical-inset-1 text-[0.75rem] leading-5 flex flex-col min-w-45 pointer-events-auto">
+      <div class="optical-inset-1 text-chat-sm leading-5 flex flex-col min-w-45 pointer-events-auto">
         <Show when={props.source}>
           {(source) => (
             <h2 class="px-optical-inset text-chat-xs text-chat-text-2 font-chat-mono py-0.5">

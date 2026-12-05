@@ -63,13 +63,9 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
   return (
     <Show
       when={props.percent !== undefined}
-      fallback={
-        <span class="block text-cap-box [font-variant-numeric:tabular-nums]">
-          {compact.format(props.fallbackTokens)}
-        </span>
-      }
+      fallback={<span class="block text-cap-box tabular-nums">{compact.format(props.fallbackTokens)}</span>}
     >
-      <span class="block text-cap-box [font-variant-numeric:tabular-nums]">{pct.format(props.percent ?? 0)}</span>
+      <span class="block text-cap-box tabular-nums">{pct.format(props.percent ?? 0)}</span>
       <Ring percent={props.percent ?? 0} />
     </Show>
   )
@@ -78,8 +74,8 @@ function TrackerBadge(props: {percent?: number; fallbackTokens: number}): JSX.El
 function ContextMeter(props: {percent?: number; used: number; max: number}): JSX.Element {
   return (
     <Show when={props.percent !== undefined}>
-      <div class="p-3 border-b border-b-chat-line-soft">
-        <div class="text-xs mb-2 flex justify-between">
+      <div class="flex flex-col gap-2 p-3 border-b border-b-chat-line-soft">
+        <div class="text-xs flex justify-between">
           <span>{pct.format(props.percent ?? 0)}</span>
           <span class="text-chat-text-2 font-chat-mono">
             {compact.format(props.used)} / {compact.format(props.max)}
@@ -169,15 +165,14 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
 
 const SUMMARY_ROOT = 'flex flex-col gap-2 px-1 py-1'
 const SUMMARY_HEADLINE =
-  '[font-family:var(--chat-mono)] text-[11px] [color:var(--chat-text-2)] flex items-baseline gap-1.5 [font-variant-numeric:tabular-nums]'
-const SUMMARY_BAR_TRACK = 'h-1 rounded-[var(--chat-radius-pill)] overflow-hidden [background:var(--chat-fill)]'
-const SUMMARY_BAR_FILL = 'h-full [background:var(--chat-accent)]'
-const SUMMARY_SEPARATOR = 'h-px [background:var(--chat-line-soft)]'
-const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-[11px]'
-const SUMMARY_LABEL =
-  '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-microlabel)]'
-const SUMMARY_VALUE = '[color:var(--chat-text-2)] [font-variant-numeric:tabular-nums]'
-const SUMMARY_COST_VALUE = '[color:var(--chat-text-hi)] font-semibold [font-variant-numeric:tabular-nums]'
+  'font-chat-mono text-chat-xs leading-inherit text-chat-text-2 flex items-baseline gap-1.5 tabular-nums'
+const SUMMARY_BAR_TRACK = 'h-1 rounded-chat-pill overflow-hidden bg-chat-fill'
+const SUMMARY_BAR_FILL = 'h-full bg-chat-accent'
+const SUMMARY_SEPARATOR = 'h-px bg-chat-line-soft'
+const SUMMARY_ROW = 'flex justify-between items-baseline gap-2 text-chat-xs leading-inherit'
+const SUMMARY_LABEL = 'font-chat-mono text-chat-micro leading-inherit uppercase tracking-widest text-chat-microlabel'
+const SUMMARY_VALUE = 'text-chat-text-2 tabular-nums'
+const SUMMARY_COST_VALUE = 'text-chat-text-hi font-semibold tabular-nums'
 
 function SummaryRow(props: {label: string; tokens?: number}): JSX.Element {
   return (
@@ -199,7 +194,7 @@ export function ContextSummary(props: {usage: UsageSnapshot | null}): JSX.Elemen
         <Show when={derived().percent !== undefined}>
           <div class={SUMMARY_HEADLINE}>
             <span>{pct.format(derived().percent ?? 0)}</span>
-            <span class="[color:var(--chat-separator)]">·</span>
+            <span class="text-chat-separator">·</span>
             <span>
               {compact.format(derived().used ?? 0)} / {compact.format(derived().maxTokens ?? 0)}
             </span>

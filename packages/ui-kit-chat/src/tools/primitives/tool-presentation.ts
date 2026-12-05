@@ -6,7 +6,7 @@ export type CardPhase = 'running' | 'done'
 
 export const MUTATING_BADGE = 'page edit'
 
-export const QUIET_TEXT_CLASS = 'text-[length:var(--chat-text-xs)] m-0 [color:var(--chat-text-3)]'
+export const QUIET_TEXT_CLASS = 'text-chat-xs leading-normal text-chat-text-3'
 
 export const OUTCOME_LABEL: Record<NonNullable<ToolResultPart['outcome']> | 'error', string> = {
   error: 'Error',
@@ -24,7 +24,7 @@ export const OUTCOME_TONE: Record<
 }
 
 export const DANGER_TEXT_CLASS =
-  'text-[length:var(--chat-text-xs)] leading-[var(--chat-trace-gutter)] whitespace-pre-wrap [overflow-wrap:anywhere] [color:var(--chat-danger)] [font-family:var(--chat-mono)] m-0'
+  'text-chat-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere text-chat-danger font-chat-mono'
 
 export const FILE_HEADER_CSS =
   '[data-diffs-header=default]{box-sizing:border-box;block-size:2rem;min-height:0;padding-inline:0.75rem 0.25rem;background-color:var(--chat-fill);border-block-end:1px solid var(--chat-line-soft);color:var(--chat-text-2);font-size:var(--chat-text-xs);font-family:var(--chat-mono)}[data-diffs-header]~[data-file] [data-code],[data-diffs-header]~[data-diff] [data-code]{padding-top:var(--diffs-gap-block,var(--diffs-gap-fallback))}'

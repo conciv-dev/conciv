@@ -23,16 +23,15 @@ import {CAP_TEXT} from './cap-text.js'
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'
 const KBD =
-  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-[0.25rem] bg-chat-fill font-chat-mono text-[0.6875rem] text-chat-text-hi [border:1px_solid_var(--chat-line-2)] [border-block-end-width:2px]'
-const EMPTY = 'text-cap-box text-[0.75rem] text-chat-text-3'
-const PANEL =
-  'flex flex-col gap-2.5 p-3 rounded-chat-surface-md [border:1px_solid_var(--chat-accent)] bg-chat-accent-08 anim-pop'
+  'inline-grid place-items-center min-w-5.5 pad-optical-0.5 rounded-sm bg-chat-fill font-chat-mono text-chat-xs text-chat-text-hi border border-chat-line-2 border-b-2 leading-normal'
+const EMPTY = 'text-cap-box text-chat-sm text-chat-text-3'
+const PANEL = 'flex flex-col gap-2.5 p-3 rounded-chat-surface-md border border-chat-accent bg-chat-accent-08 anim-pop'
 const CAPTURE =
-  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm [border:1px_dashed_var(--chat-line-2)] font-chat-mono text-[0.75rem] text-chat-text-hi focus-ring'
+  'grid place-items-center pad-optical-3.25 rounded-chat-surface-sm border border-dashed border-chat-line-2 font-chat-mono text-chat-sm text-chat-text-hi focus-ring'
 const MODIFIERS = 'flex items-center gap-1'
 const MODIFIER =
-  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent [border:1px_solid_var(--chat-line-2)] font-chat-mono text-[0.6875rem] text-chat-text-2 cursor-pointer trans-cbb focus-ring data-[state=on]:bg-chat-accent data-[state=on]:border-chat-accent data-[state=on]:text-chat-on-accent'
-const WARNING = 'flex items-start gap-1.5 text-[0.75rem] leading-snug text-chat-warn'
+  'inline-grid place-items-center min-w-8 pad-optical-1.75 rounded-chat-surface-sm bg-transparent border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-2 cursor-pointer trans-cbb focus-ring data-on:bg-chat-accent data-on:border-chat-accent data-on:text-chat-on-accent'
+const WARNING = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-warn'
 const ACTIONS = 'flex items-center justify-end gap-1.5'
 
 const MODIFIER_ORDER: CanonicalModifier[] = ['Meta', 'Control', 'Alt', 'Shift']

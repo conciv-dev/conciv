@@ -11,10 +11,10 @@ const FRAME_MS = 90
 
 const STOP_LABEL = 'Stop generating'
 
-const ROOT = 'flex items-baseline gap-2 min-w-0 w-full ps-[var(--chat-trace-gutter)] anim-msg'
-const GLYPH = 'flex-none inline-block w-[1ch] text-[12px] leading-[1.5] [font-family:var(--chat-mono)] text-chat-accent'
-const LABEL = 'text-[12px] leading-[1.5] [font-family:var(--chat-mono)] text-chat-text-2'
-const STOP = `flex-none self-stretch inline-flex items-center px-1.5 rounded-chat-sm cursor-pointer [background:transparent] [border:none] [font-family:var(--chat-mono)] text-[9.5px] font-bold uppercase tracking-[0.12em] leading-none text-chat-text-3 hover:text-chat-danger trans-color-bg ${FOCUS}`
+const ROOT = 'flex items-baseline gap-2 min-w-0 w-full ps-chat-gutter anim-msg'
+const GLYPH = 'flex-none inline-block w-1ch text-chat-sm leading-normal font-chat-mono text-chat-accent'
+const LABEL = 'text-chat-sm leading-normal font-chat-mono text-chat-text-2'
+const STOP = `flex-none self-stretch inline-flex items-center px-1.5 rounded-chat-sm cursor-pointer bg-transparent border-none font-chat-mono text-chat-micro font-bold uppercase tracking-chat-caps leading-none text-chat-text-3 hover:text-chat-danger trans-color-bg ${FOCUS}`
 
 function StopButton(props: {onStop: () => void}): JSX.Element {
   const service = useMachine({machine: button, props: {type: 'button', action: () => props.onStop()}})
