@@ -408,8 +408,7 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
   )
 }
 
-const LOCATION_CLASS =
-  'text-chat-xs text-chat-text-2 leading-[var(--chat-trace-gutter)] font-chat-mono m-0 min-w-0 block'
+const LOCATION_CLASS = 'text-chat-xs text-chat-text-2 leading-chat-gutter font-chat-mono min-w-0 block'
 
 const AppErrorsSchema = z.array(AppError.pick({message: true, source: true}).partial({source: true}).loose())
 
