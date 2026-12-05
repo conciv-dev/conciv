@@ -1,0 +1,144 @@
+# Insights details: what a click shows, the same way for every row
+
+Status: design for review. Nothing is built until it is agreed.
+
+## The rule
+
+Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details **replace the list inside the same tab**. A header across the top has a back control, the path you took, and the row's actions. Escape or Back returns to the list with that row focused and the scroll where it was.
+
+Today logs and sessions open a drawer that covers the list, and runs open nothing. All three become the one pattern below, and the drawers go.
+
+Details link to each other: a log names its session, a run names its session, and a session lists its runs and its errors. Following a link goes one level deeper in the same tab, and the path grows ("Logs › Error › Session"). Back walks it one step at a time.
+
+## Anatomy (the same for log, run and session)
+
+The panel is about 480px wide; every wireframe is drawn at that width.
+
+```
+┌────────────────────────────────────────────────────┐
+│ ‹  Logs › Error log                    ↑  ↓   ⋯    │  1 header
+├────────────────────────────────────────────────────┤
+│ ● Error · Widget · 2 min ago                       │  2 status line
+│ Upload of cart.png failed after 2 attempts         │  3 title
+│                                                    │
+│ ┌ facts ─────────────────────────────────────────┐ │  4 facts
+│ │ Time         Dec 5, 11:20:31.042               │ │
+│ │ Service      widget                            │ │
+│ │ Session      Fix the checkout  ›               │ │
+│ │ Duration     249 ms                            │ │
+│ └────────────────────────────────────────────────┘ │
+│                                                    │
+│ Error                                              │  5 sections
+│ ┌────────────────────────────────────────────────┐ │
+│ │ TypeError: Failed to fetch                     │ │
+│ │   at upload (cart.ts:42)                       │ │
+│ └────────────────────────────────────────────────┘ │
+│ Data                                    Copy JSON  │
+│ ▸ { file: "cart.png", attempt: 2 }                 │
+└────────────────────────────────────────────────────┘
+```
+
+1. **Header**:
+   - On the left, a Back icon button, then the path as plain text links: the list's name, then each opened row's short name. Each crumb is a link back to that level.
+   - On the right, Previous and Next icon buttons that step to the neighbouring row of the list you came from without going back. They are disabled at the ends. ArrowUp and ArrowDown do the same while focus is in the header.
+   - Last, a ⋯ menu with the row's secondary actions: copy id, copy as JSON.
+   - The header stays pinned while the body scrolls.
+2. **Status line**: the state, where it came from and when, one line in `text-chat-sm text-chat-text-2`. It starts with the kit `StatusDot` in the level's or status's tone. Time is `RelativeTime`, with the exact time in its tooltip.
+3. **Title**: what the row is, in `text-chat-lg text-chat-text-hi`. It wraps up to three lines, then truncates with the rest in a tooltip. It never repeats in the facts.
+4. **Facts**: a label/value list, sans text, labels in `text-chat-text-3` on the left at a fixed width, values in `text-chat-text` on the right.
+   - Mono is used only for ids, URLs and code.
+   - Numbers are `tabular-nums`.
+   - Facts with no value are left out, and so are zeros that mean "nothing happened" (cost $0.00 and 0 tokens on a session that never ran).
+   - An id gets a copy button on hover and focus.
+   - A fact that is another row (Session) is a link that opens it, marked with ›.
+5. **Sections**:
+   - Each section has a small heading (`text-chat-sm font-medium`) and holds one kind of content: an error block, a table of related rows, a JSON tree, or a usage breakdown.
+   - Sections with nothing in them are left out. The one exception is the section the view exists for (a session's runs), which shows an `Empty` instead.
+   - A related table is the same Insights `Table`, and its rows open the same way.
+
+## What each kind shows
+
+### Log
+
+| Part        | Content                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Path        | "Logs › <Level> log"                                                                                                                                                                                                                                                                                                                                                     |
+| Status line | level dot and level · Widget or Engine · relative time. If the row stands for repeats, "· logged 3 times"                                                                                                                                                                                                                                                              |
+| Title       | the message (the `msg` of a JSON message, as the list shows it)                                                                                                                                                                                                                                                                                                         |
+| Facts       | Time (exact, with milliseconds) · Service · Environment · Session (link) · Request id (mono, copy) · Tool call (when the log came from an agent tool call, `data.toolCallId`)                                                                                                                                                                                         |
+| Sections    | **Error**: the error text in a danger block, the stack in mono under it. **Request**: for a request log, method, path or URL (mono), status with its tone, duration, initiator and size, as facts. **Web vital**: for a vital, the metric, its value, its rating dot and the page. **Data**: the remaining `data` keys as the JSON tree, collapsed past the first level, with Copy JSON. **Around this time**: up to 10 logs from the same source within 5 seconds either side, as a table, with this one marked. |
+| Actions     | Copy log as JSON · Copy id · "Show only this message" (sets the search to this message and goes back to the list)                                                                                                                                                                                                                                                       |
+
+### Run
+
+Runs are clickable for the first time.
+
+| Part        | Content                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Path        | "Runs › <Status> run"                                                                                                                                                                                                                                                                                                                                                   |
+| Status line | status dot and status · harness · relative start time · duration                                                                                                                                                                                                                                                                                                         |
+| Title       | the session's title, or "Untitled session"                                                                                                                                                                                                                                                                                                                               |
+| Facts       | Model (mono) · Session (link) · Started (exact) · Finished (exact) · Turns                                                                                                                                                                                                                                                                                               |
+| Sections    | **Error**: a failed run's error and error code in a danger block. **Usage**: four stats in a row (Cost, Input tokens, Output tokens, Cache read), then context used as a progress bar (context tokens of context window) when both are known; only stats with a value. **Logs during this run**: the session's logs between start and finish, as the Logs table, errors first, with an `Empty` that says so when there are none. |
+| Actions     | Open the session in chat · Copy run id                                                                                                                                                                                                                                                                                                                                  |
+
+### Session
+
+| Part        | Content                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Path        | "Sessions › <title>"                                                                                                                                                                                                                                                                                                            |
+| Status line | running dot and "Running", or "Last run 5 min ago" · harness · model                                                                                                                                                                                                                                                             |
+| Title       | the session's title, or "Untitled session"                                                                                                                                                                                                                                                                                      |
+| Facts       | Created · Last active · Session id (mono, copy)                                                                                                                                                                                                                                                                                 |
+| Sections    | **Totals**, only when it has run: stats in a row (Runs, Failed, Cost, Tokens). **Runs**: the session's runs as the Runs table, newest first, Load more. When there are none, an `Empty` with title "No runs yet", description "This session has not run the agent.", and "Open in chat" as the action. **Errors**: the session's error and fatal logs, the latest 10, as the Logs table. |
+| Actions     | **Open in chat** (a visible button at the top right of the title, not in the menu: it is the main thing a session leads to) · Copy session id                                                                                                                                                                                  |
+
+## The lists, in the same pass
+
+- **Sessions** shows a session that has run, or the one the user is in. A titled session with no run and no cost is noise and is left out. Columns: Title (with the running dot), Last run, Runs, Cost. Harness moves into the details. An empty cell shows an en dash in `text-chat-text-3`, never blank.
+- **Runs**: unchanged columns. The summary line above the table stays.
+- **Every empty list** is the kit `Empty` (spec: `empty-state.md`): centred in the section under the filters, with an icon for the place. With no filters it says what fills the place; with filters set it names them and offers Clear filters.
+
+## The Overview, in the same pass
+
+- An empty chart keeps its height and frame and shows an `Empty` inside, as `empty-state.md` says.
+- Every tile drills down: Cost and Runs go to Runs; Failed runs goes to Runs filtered to Failed; Errors goes to Logs filtered to Error and Fatal. Each uses the Overview's range.
+- A bar in "Errors by service" goes to Logs filtered to that service and to Error and Fatal.
+- A tile with nothing in the range draws a flat muted baseline, so the four tiles keep one shape.
+
+## Parts it is built from
+
+From the kit and `ctx.ui`, as they are:
+- `Button` and `IconButton` (Back, Previous, Next, Open in chat), `Menu` (⋯), `Tooltip`
+- `StatusDot`, `RelativeTime`, `Chip` (status in a crumb when needed), `Callout` tone danger (the error block)
+- `Code` (stack and URL), `Json` (data), `CopyButton` (ids), `Progress` (context used)
+- `Loader`, `ScrollArea` (the body under the pinned header)
+
+New, and why. Neither our kit nor Ark has these; Chakra (built on Ark) has both.
+
+| Part       | Where                                       | Why                                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Empty`    | kit + `ctx.ui.Empty` (`empty-state.md`)     | requested; every empty place                                                                                                                                                                                                                              |
+| `DataList` | kit + `ctx.ui.DataList`                     | the label/value facts. Today it is `Fields` in the plugin, the mono dump in the screenshot. Compound: `Root` (orientation horizontal or vertical), `Item`, `Label`, `Value`. Used here, and by every settings or details panel that lists facts. |
+| `Stat`     | kit + `ctx.ui.Stat`                         | a number with its label and an optional trend. The Overview tiles, a session's totals and a run's usage are the same thing drawn three ways today. Compound: `Root`, `Label`, `Value`, `Help`, optional trend slot.                             |
+
+The details view itself (header, status line, title, sections) stays in the Insights plugin: one component, `Details`, used by all three kinds. If a second plugin needs the same view, it moves to the kit then, not before.
+
+## Keyboard and focus
+
+- Opening details moves focus to the title. Back, Escape or a crumb returns focus to the row that opened it.
+- Previous and Next keep focus on themselves, so you can step through rows by pressing one repeatedly.
+- The body is one scroll area. The header never scrolls away.
+- Every link fact and every related row is a real focusable element with a name.
+
+## How it is proven
+
+- **The e2e journey** (already one per plugin) walks one path through all three kinds:
+  1. open an error log;
+  2. follow its session;
+  3. open a run from the session;
+  4. follow Back twice to the log, then Escape to the list, with focus on the log row;
+  5. step with Next.
+- **The it test** is unchanged.
+- No new test cases.
+- **Before the PR**, every state is screenshotted at 480px in light and dark, and I review each one myself: each list empty, filtered empty, loading and full; each kind of details, with and without every optional section.
