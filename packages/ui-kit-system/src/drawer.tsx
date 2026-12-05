@@ -300,7 +300,9 @@ function ReadyMadeDrawer(
   return (
     <Ark.RootProvider value={api} lazyMount unmountOnExit>
       <Place contained={props.contained ?? false}>
-        <Backdrop contained={props.contained} class={passThrough() ? 'pointer-events-none' : undefined} />
+        <Show when={!passThrough()}>
+          <Backdrop contained={props.contained} />
+        </Show>
         <Positioner contained={props.contained}>
           <Content aria-label={props.title === undefined ? props.label : undefined}>
             <Show when={placement() === 'bottom'}>
