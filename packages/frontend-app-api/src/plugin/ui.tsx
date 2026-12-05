@@ -30,8 +30,10 @@ import {
   ClipboardCopyButton,
   Collapsible,
   createListCollection,
+  DataList,
   Dialog,
   Drawer,
+  Empty,
   Kbd,
   LIST_PANEL_ITEM,
   Loader,
@@ -39,6 +41,7 @@ import {
   Popover,
   RelativeTime,
   Select,
+  Stat,
   StatusDot,
   Switch,
   Tabs,
@@ -405,6 +408,22 @@ const publicUi: Ui = {
       </Show>
     </Callout.Root>
   ),
+  Empty: (props) => (
+    <Empty.Root class={props.class}>
+      <Empty.Header>
+        <Show when={props.icon}>
+          <Empty.Media>{props.icon}</Empty.Media>
+        </Show>
+        <Empty.Title>{props.title}</Empty.Title>
+        <Show when={props.description}>
+          <Empty.Description>{props.description}</Empty.Description>
+        </Show>
+      </Empty.Header>
+      <Show when={props.children}>
+        <Empty.Content>{props.children}</Empty.Content>
+      </Show>
+    </Empty.Root>
+  ),
   Keybind: (props) => (
     <Show when={props.keys.length > 0}>
       <Keys keys={props.keys} class={props.class} />
@@ -468,6 +487,8 @@ export const ui = OpaqueUi.createInstance('v1', {
     )
   },
   ErrorMessage: (props) => <ErrorBlock message={props.message} label={props.label} />,
+  DataList,
+  Stat,
   TruncatedText: (props) => <TruncatedText text={props.text} class={props.class} />,
   StatusDot: (props) => (
     <Show when={stillDot[props.tone]} fallback={<StatusVisual status="running" form="dot" />}>

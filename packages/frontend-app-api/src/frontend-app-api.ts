@@ -1,7 +1,7 @@
 import type {ComponentProps, JSX} from 'solid-js'
 import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
-import type {Drawer, Tabs} from '@conciv/ui-kit-system'
+import type {DataList, Drawer, Stat, Tabs} from '@conciv/ui-kit-system'
 import type {EngineConnection} from '@conciv/client'
 import type {Engine} from '@conciv/protocol/widget'
 import {
@@ -98,6 +98,8 @@ export interface InternalMentionFieldProps {
 interface InternalUiMembers {
   BasicTool(props: InternalBasicToolProps): JSX.Element
   ErrorMessage(props: InternalErrorMessageProps): JSX.Element
+  readonly DataList: typeof DataList
+  readonly Stat: typeof Stat
   TruncatedText(props: InternalTruncatedTextProps): JSX.Element
   StatusDot(props: InternalStatusDotProps): JSX.Element
   Json(props: InternalJsonProps): JSX.Element
