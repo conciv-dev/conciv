@@ -18,7 +18,7 @@ export type ButtonVariant =
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg' | 'bare' | 'none'
 
 export const buttonClass = cva(
-  'inline-flex items-center justify-center [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn [border-width:1px] [border-style:solid] disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]',
+  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-btn border border-solid disabled:opacity-50 disabled:cursor-not-allowed press-scale',
   {
     variants: {
       variant: {
@@ -34,18 +34,15 @@ export const buttonClass = cva(
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: 'font-chat focus-ring text-[0.6875rem] leading-4 rounded-chat-surface-sm pad-optical-1 [&_svg]:icon-line',
-        sm: 'font-chat focus-ring text-[0.75rem] leading-5 rounded-chat-surface-sm pad-optical-1 [&_svg]:icon-line',
-        md: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-1.5 [&_svg]:icon-line',
-        lg: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-2.25 [&_svg]:icon-line',
-        'icon-xs':
-          'font-chat focus-ring text-[0.6875rem] leading-4 rounded-chat-surface-sm pad-optical-1 [&_svg]:icon-line',
-        'icon-sm':
-          'font-chat focus-ring text-[0.75rem] leading-5 rounded-chat-surface-sm pad-optical-1 [&_svg]:icon-line',
-        icon: 'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-1.5 [&_svg]:icon-line',
-        'icon-lg':
-          'font-chat focus-ring text-[0.8125rem] leading-5 rounded-chat-surface-md pad-optical-2.25 [&_svg]:icon-line',
-        bare: 'font-chat focus-ring gap-1.5 text-[0.75rem] p-0',
+        xs: 'font-chat focus-ring text-chat-xs leading-4 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
+        sm: 'font-chat focus-ring text-chat-sm leading-5 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
+        md: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-1.5 svg:icon-line',
+        lg: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-2.25 svg:icon-line',
+        'icon-xs': 'font-chat focus-ring text-chat-xs leading-4 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
+        'icon-sm': 'font-chat focus-ring text-chat-sm leading-5 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
+        icon: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-1.5 svg:icon-line',
+        'icon-lg': 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-2.25 svg:icon-line',
+        bare: 'font-chat focus-ring gap-1.5 text-chat-sm p-0',
         none: 'gap-1.5',
       },
     },
