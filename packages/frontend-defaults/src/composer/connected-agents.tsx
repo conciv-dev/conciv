@@ -16,6 +16,7 @@ const BAR =
 const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
 const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
 const CARD = 'flex flex-col w-full p-chat-gutter'
+const CARD_CONTENT = 'w-80 max-w-[var(--available-width)]'
 const NOTE = 'max-w-60 p-2 text-chat-xs text-chat-text-2'
 const DISCONNECT =
   'icon-line rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
@@ -86,6 +87,7 @@ function AgentLabel(props: {harnessId: string; name: string; activity: AgentActi
       openDelay={400}
       triggerClass={AGENT}
       positioning={{placement: 'top-start'}}
+      class={props.activity ? CARD_CONTENT : undefined}
       trigger={
         <>
           <span class={props.activity ? ACTING_ICON : ICON}>
