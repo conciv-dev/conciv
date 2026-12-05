@@ -22,7 +22,8 @@ function ConnectRoute(): JSX.Element {
 
   const bind = useMutation(() => ({
     mutationFn: (server: ServerBinding) => binding.bind(server),
-    onSuccess: (sessionId) => router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}}),
+    onSuccess: (sessionId) =>
+      router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: true}),
   }))
 
   const servers = usePluginServers()
