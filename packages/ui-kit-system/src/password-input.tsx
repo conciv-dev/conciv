@@ -10,10 +10,8 @@ import {INPUT_FRAME} from './input-frame.js'
 import {TooltipIconButton} from './tooltip-icon-button.js'
 
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent [border:none] px-2.5 py-1.25 text-inherit font-chat-mono text-[0.75rem] leading-5 focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-chat-mono text-chat-sm leading-5 focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
 const ACTIONS = 'flex items-center gap-0.5 shrink-0 px-0.5'
-const ICON = 'size-3.5'
-const BUTTON = 'size-7'
 
 type PasswordInputProps = {
   value: string
@@ -89,12 +87,12 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
                 asChild={(triggerProps) => (
                   <TooltipIconButton
                     {...triggerProps()}
-                    class={BUTTON}
+                    size="icon-sm"
                     tooltip={current().visible ? 'Hide secret' : 'Show secret'}
                     disabled={disabled()}
                   >
-                    <Show when={current().visible} fallback={<Eye class={ICON} aria-hidden="true" />}>
-                      <EyeOff class={ICON} aria-hidden="true" />
+                    <Show when={current().visible} fallback={<Eye aria-hidden="true" />}>
+                      <EyeOff aria-hidden="true" />
                     </Show>
                   </TooltipIconButton>
                 )}
@@ -102,7 +100,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
             )}
           </Ark.Context>
           <Show when={local.copyable}>
-            <ClipboardCopyButton text={local.value} class={BUTTON} disabled={disabled() || local.value === ''} />
+            <ClipboardCopyButton text={local.value} size="icon-sm" disabled={disabled() || local.value === ''} />
           </Show>
         </span>
       </Ark.Control>

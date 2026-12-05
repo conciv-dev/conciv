@@ -75,8 +75,10 @@ function CommentEntry(props: {comment: CommentRow}): JSX.Element {
     <article class="py-2 border-t border-chat-line-soft flex flex-col gap-1 first:border-t-0">
       <div class="flex gap-2 items-center">
         <ui.Avatar name={model.displayName(props.comment)} src={props.comment.authorAvatar ?? undefined} />
-        <span class="text-chat-sm text-chat-text font-medium truncate">{model.displayName(props.comment)}</span>
-        <span class="text-chat-xs text-chat-text-3 shrink-0">
+        <span class="text-cap-box text-chat-sm text-chat-text font-medium truncate">
+          {model.displayName(props.comment)}
+        </span>
+        <span class="text-cap-box text-chat-xs text-chat-text-3 shrink-0">
           <ui.RelativeTime value={new Date(props.comment.createdAt)} />
         </span>
         <Show when={model.ownedBySelf(props.comment)}>

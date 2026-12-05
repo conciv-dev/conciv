@@ -42,8 +42,8 @@ import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8
-const SPACER = 'relative w-full flex-none [row-gap:inherit] h-[var(--chat-thread-total-size)]'
-const ROW = 'absolute top-0 start-0 w-full flex flex-col [row-gap:inherit]'
+const SPACER = 'relative w-full flex-none'
+const ROW = 'absolute top-0 start-0 w-full flex flex-col'
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
 
@@ -101,7 +101,7 @@ function ViewportFooter(props: DivProps): JSX.Element {
 
 export type MessagesComponents = {UserMessage?: Component; AssistantMessage?: Component; SystemMessage?: Component}
 
-type MessagesProps =
+export type MessagesProps =
   | {components: MessagesComponents; children?: never}
   | {children: (message: () => ChatMessage) => JSX.Element; components?: never}
 
@@ -113,13 +113,13 @@ function componentForTurn(turn: Turn, components: MessagesComponents): Component
   return components.SystemMessage
 }
 
-type TurnSlotProps = {
+export type TurnSlotProps = {
   item: TurnItem
   total: Accessor<number>
   messages: MessagesProps
 }
 
-function TurnSlot(props: TurnSlotProps): JSX.Element {
+export function TurnSlot(props: TurnSlotProps): JSX.Element {
   const item = untrack(() => props.item)
   const parts = createTurnParts(item.turn)
   const isLast = createMemo(() => item.index() === props.total() - 1)
@@ -146,7 +146,11 @@ function TurnSlot(props: TurnSlotProps): JSX.Element {
 function PlainMessages(props: {messages: MessagesProps}): JSX.Element {
   const thread = useThread()
   const total = () => thread.turns.length
-  return <For each={thread.turns}>{(item) => <TurnSlot item={item} total={total} messages={props.messages} />}</For>
+  return (
+    <div data-thread-list class="flex flex-col">
+      <For each={thread.turns}>{(item) => <TurnSlot item={item} total={total} messages={props.messages} />}</For>
+    </div>
+  )
 }
 
 function VirtualMessages(props: {
@@ -168,19 +172,18 @@ function VirtualMessages(props: {
   )
   const estimator = useTurnEstimator()
   const [spacer, setSpacer] = createSignal<HTMLDivElement>()
-  const [metrics, setMetrics] = createStore({gap: 0, scrollMargin: 0})
+  const [metrics, setMetrics] = createStore({scrollMargin: 0})
   const settledEstimate = (index: number): TurnEstimate | undefined => {
     if (index === items().length - 1) return undefined
     const item = items()[index]
     if (!item) return undefined
-    return estimator?.estimateTurn(item.turn(), index)
+    return estimator?.estimateTurn(item.turn())
   }
   const measureViewportMetrics = (): void => {
     const viewport = props.internal.element()
     const node = spacer()
     if (!viewport || !node) return
     setMetrics({
-      gap: Number.parseFloat(getComputedStyle(node).rowGap) || 0,
       scrollMargin: node.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop,
     })
   }
@@ -190,7 +193,6 @@ function VirtualMessages(props: {
     keyAt: (index) => items()[index]?.key,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,
     exactAt: (index) => settledEstimate(index)?.exact === true,
-    gap: () => metrics.gap,
     scrollMargin: () => metrics.scrollMargin,
     overscan: () => (turnCount() < VIRTUALIZE_THRESHOLD ? turnCount() : EVICTING_OVERSCAN),
   })
@@ -236,17 +238,18 @@ function VirtualMessages(props: {
       scheduleEstimateRefresh()
     })
     const viewport = props.internal.element()
-    if (viewport) {
+    const list = spacer()
+    if (viewport && list) {
       measureViewportMetrics()
-      let lastWidth = viewport.clientWidth
-      createResizeObserver(viewport, ({width}) => {
-        scheduleMetricsRefresh()
+      createResizeObserver(viewport, scheduleMetricsRefresh)
+      let lastWidth = list.clientWidth
+      createResizeObserver(list, ({width}) => {
         if (width === lastWidth) return
         lastWidth = width
         scheduleEstimateRefresh()
       })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
-      siblings.observe(viewport, {childList: true})
+      siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())
       const previousAnchoring = viewport.style.overflowAnchor
       viewport.style.overflowAnchor = 'none'
@@ -256,12 +259,7 @@ function VirtualMessages(props: {
     }
   })
   return (
-    <div
-      ref={setSpacer}
-      data-thread-list
-      class={SPACER}
-      style={{'--chat-thread-total-size': `${virtualizer.totalSize()}px`}}
-    >
+    <div ref={setSpacer} data-thread-list class={SPACER} style={{height: `${virtualizer.totalSize()}px`}}>
       <For each={virtualizer.items}>
         {(item) => (
           <div

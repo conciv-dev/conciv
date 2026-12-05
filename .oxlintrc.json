@@ -90,6 +90,7 @@
       }
     ],
     "unocss/order": "warn",
+    "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
@@ -232,6 +233,18 @@
       "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**"],
       "rules": {
         "conciv/no-delegated-focus": "error"
+      }
+    },
+    {
+      "files": ["packages/ui-kit-*/src/**", "packages/frontend-defaults/src/**", "packages/plugins/*/src/**"],
+      "rules": {
+        "conciv/optical-text-box": "error"
+      }
+    },
+    {
+      "files": ["packages/frontend-defaults/src/shell/fab.tsx"],
+      "rules": {
+        "conciv/optical-text-box": "off"
       }
     },
     {
@@ -637,6 +650,22 @@
         "packages/ui-kit-system/src/scripts/**"
       ],
       "rules": {"no-console": "off"}
+    },
+    {
+      "files": [
+        "**/*.stories.ts",
+        "**/*.stories.tsx",
+        "**/test/**",
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "apps/site/**",
+        "apps/examples/**",
+        "apps/storybook/**",
+        "packages/uno-preset/**"
+      ],
+      "rules": {
+        "unocss/blocklist": "off"
+      }
     }
   ],
   "ignorePatterns": [

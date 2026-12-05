@@ -69,7 +69,11 @@ function opensTurn(message: ChatMessage, previous: ChatMessage | undefined): boo
 }
 
 export function isOutsideTurn(turn: Turn | undefined): boolean {
-  return outsideRun(turn?.messages[0]) !== undefined
+  return readOutsideRun(turn) !== undefined
+}
+
+export function readOutsideRun(turn: Turn | undefined): string | undefined {
+  return outsideRun(turn?.messages[0])
 }
 
 function outsideRun(message: ChatMessage | undefined): string | undefined {

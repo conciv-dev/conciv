@@ -90,9 +90,7 @@ function Root(props: ActivityProps): JSX.Element {
           groupEntries: () => props.groupEntries ?? parent.groupEntries(),
         }}
       >
-        <div
-          class={`flex flex-col min-h-0 min-w-0 [color:var(--chat-text)] [font-family:var(--chat-font)] ${props.class ?? ''}`}
-        >
+        <div class={`text-chat-text font-chat flex flex-col min-h-0 min-w-0 ${props.class ?? ''}`}>
           {props.children}
         </div>
       </ActivityConfigContext.Provider>
@@ -125,9 +123,9 @@ function stepGlyph(status: ToolStatus): JSX.Element {
   )
 }
 
-const STEP_TRIGGER = `group flex w-full items-center gap-2 px-2 py-1 rounded-chat-sm text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
+const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-sm text-chat-sm text-chat-text-2 cursor-pointer select-none hover:bg-chat-fill-strong ${FOCUS_INSET}`
 const STEP_CHEVRON =
-  'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 [transition:rotate_150ms_var(--chat-ease)] group-data-[state=open]:opacity-100 group-data-[state=closed]:-rotate-90'
+  'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-chat group-data-open:opacity-100 group-data-closed:-rotate-90'
 
 function asThinking(part: ChatPart | undefined): Extract<ChatPart, {type: 'thinking'}> | null {
   return part?.type === 'thinking' && part.content.trim().length > 0 ? part : null
@@ -145,7 +143,7 @@ function StepShell(
     <Collapsible.Root open={collapse.open()} onOpenChange={(details) => collapse.setOpen(details.open)}>
       <Collapsible.Trigger class={STEP_TRIGGER}>
         {props.glyph}
-        <TruncatedText class={`text-left flex-1 min-w-0 ${props.titleClass ?? ''}`} text={props.title} />
+        <TruncatedText class={`text-cap-box text-left flex-1 min-w-0 ${props.titleClass ?? ''}`} text={props.title} />
         <ChevronDown size={12} class={STEP_CHEVRON} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>
@@ -191,7 +189,7 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
   const open = () => userOpen() ?? (parentRunning() || attention())
   return (
     <Show when={props.subCalls.length > 0}>
-      <div class="mt-1.5">
+      <div class="pt-1.5">
         <Group.Root class={SUB_GROUP_ROOT} streaming={parentRunning()} open={open()} onOpenChange={setUserOpen}>
           <Group.Trigger class={SUB_GROUP_TRIGGER} label="tool call" count={props.subCalls.length} iconSize={12} />
           <Group.Content class={SUB_GROUP_BODY}>
@@ -206,21 +204,18 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
 function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX.Element {
   return (
     <StepShell glyph={stepGlyph('complete')} title="Reasoning">
-      <div class="text-[length:var(--chat-text-sm)] leading-[1.45] whitespace-pre-wrap [color:var(--chat-text-2)]">
-        {props.part.content}
-      </div>
+      <div class="text-chat-sm text-chat-text-2 leading-chat whitespace-pre-wrap">{props.part.content}</div>
     </StepShell>
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center gap-2 px-2 py-1.5 rounded-[var(--chat-radius-md)] text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none [background:var(--chat-fill)] [border:1px_solid_var(--chat-line)] hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
+const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-md text-chat-sm text-chat-text-2 cursor-pointer select-none bg-chat-fill inset-ring-1 inset-ring-chat-line hover:bg-chat-fill-strong ${FOCUS_INSET}`
 const GROUP_CHEVRON =
-  'size-3 shrink-0 ml-auto [transition:rotate_150ms_var(--chat-ease)] group-data-[state=closed]:-rotate-90 group-data-[state=open]:rotate-0'
+  'size-3 shrink-0 ml-auto transition-transform duration-150 ease-chat group-data-closed:-rotate-90 group-data-open:rotate-0'
 
-const SUB_GROUP_ROOT =
-  'w-full rounded-[var(--chat-radius-md)] [border:1px_solid_var(--chat-line)] [background:var(--chat-fill)] overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center gap-2 px-3 py-2 text-[length:var(--chat-text-sm)] [color:var(--chat-text-2)] cursor-pointer select-none [background:transparent] font-medium hover:[background:var(--chat-fill-strong)] ${FOCUS_INSET}`
-const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 pt-3 pb-2 [border-top:1px_solid_var(--chat-line)]'
+const SUB_GROUP_ROOT = 'w-full rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
+const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-chat-sm text-chat-text-2 cursor-pointer select-none font-medium hover:bg-chat-fill-strong ${FOCUS_INSET}`
+const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-chat-line'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {
   return indices.filter((index) => {
@@ -253,7 +248,7 @@ function StepGroup(props: {turn: Turn; node: GroupNodeGroup; liveSegment: boolea
           <Loader size={12} class={SPIN} aria-hidden="true" />
         </Show>
         <TruncatedText
-          class={`font-medium text-left flex-1 min-w-0 ${props.liveSegment ? SHIMMER : ''}`}
+          class={`text-cap-box font-medium text-left flex-1 min-w-0 ${props.liveSegment ? SHIMMER : ''}`}
           text={title()}
         />
         <ChevronDown size={12} class={GROUP_CHEVRON} aria-hidden="true" />
@@ -383,9 +378,9 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
       {(text) => (
         <div
           data-conciv-msg
-          class="text-[length:var(--chat-text-sm)] leading-[1.45] px-2.5 py-1.5 rounded-[var(--chat-radius-md)] max-w-[85%] [background:var(--chat-accent)] [color:var(--chat-on-accent)] [overflow-wrap:anywhere] self-end anim-msg"
+          class="pad-optical-2 text-chat-sm text-chat-on-accent leading-chat rounded-chat-md bg-chat-accent max-w-85% wrap-anywhere self-end anim-msg"
         >
-          {text()}
+          <span class="text-cap-box block">{text()}</span>
         </div>
       )}
     </Show>

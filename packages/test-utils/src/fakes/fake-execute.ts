@@ -37,7 +37,7 @@ export type ExecuteOutcome =
   | {readonly kind: 'failed'; readonly message: string}
   | {readonly kind: 'stopped'}
 
-type Settled = {readonly content: string; readonly outcome: 'complete' | 'error' | 'denied'}
+type Settled = {readonly content: string; readonly outcome: 'complete' | 'error' | 'denied' | 'cancelled'}
 
 function readResources(input: unknown): string {
   if (typeof input !== 'object' || input === null) return ''
@@ -55,6 +55,8 @@ function askTitle(name: string, input: unknown, request: FakeAsk): string {
 function resultMetadata(settled: Settled, base: Record<string, unknown>): Record<string, unknown> {
   if (settled.outcome === 'complete') return base
   if (settled.outcome === 'denied') return {...base, tanstack: {state: 'output-error', toolResultOutcome: 'denied'}}
+  if (settled.outcome === 'cancelled')
+    return {...base, tanstack: {state: 'output-error', toolResultOutcome: 'cancelled'}}
   return {...base, tanstack: {state: 'output-error'}}
 }
 
@@ -63,6 +65,8 @@ function resultPart(toolCallId: string, settled: Settled): ChatPart {
     return {type: 'tool-result', toolCallId, content: settled.content, state: 'complete'}
   if (settled.outcome === 'denied')
     return {type: 'tool-result', toolCallId, content: settled.content, state: 'error', outcome: 'denied'}
+  if (settled.outcome === 'cancelled')
+    return {type: 'tool-result', toolCallId, content: settled.content, state: 'error', outcome: 'cancelled'}
   return {type: 'tool-result', toolCallId, content: settled.content, state: 'error'}
 }
 
@@ -94,6 +98,8 @@ function endCall(sink: ExecuteSink, toolCallId: string, start: number, settled: 
   })
   sink.part(resultPart(toolCallId, settled))
 }
+
+const STOPPED_CALL = 'the call was stopped'
 
 function stopped(signal: AbortSignal): Promise<'stopped'> {
   return aborted(signal).then(() => 'stopped' as const)
@@ -142,7 +148,13 @@ export async function executeTool(
   const outerStart = beginCall(sink, call.id, 'execute_typescript', {typescriptCode: program})
   const childStart = beginCall(sink, childId, call.name, call.input, call.id)
   const outcome = await Promise.race([runTool(deps, sink, childId, call.name, call.input), stopped(sink.signal)])
-  if (outcome === 'stopped' || outcome.kind === 'stopped' || sink.signal.aborted) return {kind: 'stopped'}
+  if (outcome === 'stopped' || outcome.kind === 'stopped' || sink.signal.aborted) {
+    if (sink.runId === null) {
+      endCall(sink, childId, childStart, {content: JSON.stringify({error: STOPPED_CALL}), outcome: 'cancelled'})
+      endCall(sink, call.id, outerStart, {content: JSON.stringify({error: STOPPED_CALL}), outcome: 'cancelled'})
+    }
+    return {kind: 'stopped'}
+  }
   if (outcome.kind === 'denied') {
     endCall(sink, childId, childStart, {content: JSON.stringify({error: NOT_APPROVED}), outcome: 'denied'})
     endCall(sink, call.id, outerStart, {

@@ -22,6 +22,7 @@ import {
   ComposerHandlersProvider,
   NowLine,
   readComposerDraft,
+  readOutsideRun,
   Thread,
   ToolProvider,
   useComposerContext,
@@ -34,9 +35,9 @@ import {
   type Grouper,
   type Grouping,
   type TurnItem,
+  type ThreadTurnProps,
   type TurnPrefixSource,
   useThreadViewport,
-  TURN_MEASURE_CLASS,
 } from '@conciv/ui-kit-chat'
 import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
@@ -47,7 +48,6 @@ import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
 import {
-  OutsideCallMetadataSchema,
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
@@ -66,7 +66,7 @@ import {ComposerActionsPending} from '../shell/pending.js'
 import {ComposerActions} from '../composer/actions.js'
 import {promptWithNotes} from '../composer/comment-note.js'
 import {ComposerNotes, SentNotes} from '../composer/note-card.js'
-import {ConnectedAgents} from '../composer/connected-agents.js'
+import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
 import {useEngineNotices} from '../shell/notice-context.js'
 import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent} from './draft-storage.js'
@@ -146,7 +146,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const LIST = `relative flex flex-col gap-1.5 min-w-0 p-0 m-0 list-none self-stretch ${TURN_MEASURE_CLASS}`
+const LIST = 'relative flex flex-col gap-1.5 min-w-0 p-0 list-none self-stretch'
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
   const part: ToolCallPart = {
@@ -181,10 +181,9 @@ function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.E
   )
 }
 
-const OVERLAY =
-  'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset pt-3 pb-2 [background:var(--chat-bg)]'
-const DEFERRED = 'anim-msg animate-delay-[200ms] animate-fill-mode-backwards'
-const FAILED = 'flex items-center gap-2 text-chat-danger text-[0.75rem]'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-chat-bg'
+const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
+const FAILED = 'flex items-center gap-2 text-chat-danger text-chat-sm leading-inherit'
 
 function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Element {
   const viewport = useThreadViewport()
@@ -211,7 +210,7 @@ function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Eleme
       <Show when={older.isError}>
         <div class={OVERLAY}>
           <div class={FAILED} role="alert">
-            <span class="flex-1">Couldn’t load earlier messages.</span>
+            <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
             <Button variant="outline-danger" onClick={() => void older.refetch()}>
               Retry
             </Button>
@@ -259,6 +258,12 @@ function DraftUnsavedNotice(props: {
       <StandingNotice tone="warn" message={message()} action={{label: 'Retry', run: () => props.retry()}} />
     </Show>
   )
+}
+
+function OutsideTurn(props: Omit<ThreadTurnProps, 'turnKey'> & {callId: string}): JSX.Element {
+  const thread = useThread()
+  const turnKey = () => thread.turns.find((item) => readOutsideRun(item.turn()) === props.callId)?.key
+  return <Show when={turnKey()}>{(key) => <Thread.Turn {...props} turnKey={key()} />}</Show>
 }
 
 function createToolGroups(declared: readonly DeclaredToolGroup[]): {grouper: Grouper; entries: GroupEntry[]} {
@@ -346,17 +351,16 @@ function sentByAgent(content: string | SendContent): SendContent {
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
 const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 [background:var(--chat-queue-bg)] [box-shadow:inset_0_1px_0_var(--chat-line-soft)] [color:var(--chat-text-3)] [font-family:var(--chat-mono)] text-chat-xs leading-snug'
+  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden [&>*+*]:before:content-["·"] [&>*+*]:before:px-1 [&>*+*]:before:[color:var(--chat-separator)]'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:text-chat-separator'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
 const HEADER_SLOT =
   'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL =
-  'self-start ps-[var(--chat-trace-gutter)] text-chat-micro leading-loose [font-family:var(--chat-mono)] text-chat-faint'
+const HARNESS_LABEL = 'self-start ps-chat-gutter text-chat-micro leading-loose font-chat-mono text-chat-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {
@@ -576,11 +580,33 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         </div>
       )
     }
-    const actingAgent = createMemo(() =>
-      thread.isRunning
-        ? (OutsideCallMetadataSchema.safeParse(activeToolCall(lastTurn())?.metadata).data?.conciv.client ?? undefined)
-        : undefined,
-    )
+    const outsideCall = createMemo(() => chat.outsideCalls().findLast((call) => call.phase === 'running'))
+    const actingAgent = createMemo((): AgentActivity | undefined => {
+      const client = outsideCall()?.client
+      if (client === null || client === undefined) return undefined
+      return {
+        harnessId: client,
+        stop: () => {
+          const call = outsideCall()
+          if (call !== undefined) void chat.stopOutsideCall(call.runId)
+        },
+        card: () => (
+          <Show when={outsideCall()}>
+            {(call) => (
+              <OutsideTurn
+                callId={call().callId}
+                sessionID={sessionId}
+                tools={tools()}
+                render={toolRender.render}
+                renderPending={toolRender.pending()}
+                grouping={grouping()}
+                groupEntries={toolGroups.entries}
+              />
+            )}
+          </Show>
+        ),
+      }
+    })
     const composerPlaceholder = () => (thread.isEmpty ? 'Ask a question…' : 'Add an instruction…')
     const lastMessage = () => lastTurn()?.messages.at(-1)
     const lastMessageId = createMemo(() => lastMessage()?.id)

@@ -1,9 +1,9 @@
-import {createMemo, createSignal, splitProps, type JSX} from 'solid-js'
+import {createMemo, createSignal, Show, splitProps, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {isEqual} from 'es-toolkit'
 import {OutsideCallMetadataSchema, type ToolCallPart, type ToolResultPart} from '@conciv/types/chat-message-types'
 import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry, ToolCardView, ToolUIComponent} from '../primitives/define-toolkit.js'
+import type {EmbeddedBody, ToolCardEntry, ToolCardView, ToolUIComponent} from '../primitives/define-toolkit.js'
 import {ToolFallback} from './tool-fallback.js'
 import {findToolEntry} from '../primitives/define-toolkit.js'
 import {
@@ -17,6 +17,9 @@ import {toolFallbackHasEmbeddedBody} from './tool-fallback.js'
 import {genericToolRowProjection} from './generic-tool-headline.js'
 import {CardChromeProvider, ToolPartProvider, type EmbeddedHeaderChannel} from './card-chrome.js'
 import {TraceToolRow} from '../../styled/trace/trace-row.js'
+import {toolStatus} from '../primitives/tool-status.js'
+import {stoppedMessage} from '../primitives/tool-util.js'
+import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
 import {TraceBodyFrame, type TraceOutputTone} from '../../styled/trace/output-block.js'
 
 export type ToolCallCardProps = Omit<ToolCardProps, 'addResult'> & {
@@ -33,7 +36,7 @@ export type CardBodyQuery = {
   fallback: ToolCardView | undefined
 }
 
-export function cardRendersEmbeddedBody(query: CardBodyQuery): boolean {
+export function cardRendersEmbeddedBody(query: CardBodyQuery): EmbeddedBody {
   const entry = findToolEntry(query.tools, query.part)
   if (entry) return entry.hasEmbeddedBody(query.part, query.result, query.ctx)
   if (query.ctx.catalog.meta(query.part.name)) return metaToolHasEmbeddedBody(query.part, query.result, query.ctx)
@@ -69,10 +72,10 @@ function ToolCardView(props: ToolCallCardProps): JSX.Element {
   )
 }
 
-export type ToolTraceRowProps = ToolCallCardProps & {ring?: boolean}
+export type ToolTraceRowProps = ToolCallCardProps & {ring?: boolean; tagged?: boolean}
 
 export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
-  const [local] = splitProps(props, ['part', 'result', 'ctx', 'tools', 'fallback', 'durationMs', 'ring'])
+  const [local] = splitProps(props, ['part', 'result', 'ctx', 'tools', 'fallback', 'durationMs', 'ring', 'tagged'])
   const [cardHeader, setCardHeader] = createSignal<{read: () => EmbeddedCardHeader}>()
   const publishHeader: EmbeddedHeaderChannel = (read) => {
     const published = {read}
@@ -90,7 +93,7 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
     undefined,
     {equals: isEqual},
   )
-  const tag = createMemo(() => outsideTag(local.part))
+  const tag = createMemo(() => (local.tagged ? outsideTag(local.part) : undefined))
   const rowLine = () => `${projection().target} ${projection().meta ?? ''}`
   const bodyTone = (): TraceOutputTone => (projection().mark === 'fail' ? 'error' : 'normal')
   const embeddedCard = (): JSX.Element => (
@@ -110,7 +113,7 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
       />
     </CardChromeProvider>
   )
-  const framed = createMemo(() =>
+  const embeddedBody = createMemo(() =>
     cardRendersEmbeddedBody({
       part: local.part,
       result: local.result,
@@ -119,13 +122,27 @@ export function ToolTraceRow(props: ToolTraceRowProps): JSX.Element {
       fallback: local.fallback,
     }),
   )
+  const framed = () => embeddedBody() !== false
+  const entry = createMemo(() => findToolEntry(local.tools?.(), local.part))
+  const stopText = createMemo(() =>
+    toolStatus(local.part, local.result) === 'cancelled' ? stoppedMessage(local.part.name) : '',
+  )
   const cardBody = (): JSX.Element => (
-    <TraceBodyFrame tone={bodyTone()} chrome={framed()}>
+    <TraceBodyFrame tone={bodyTone()} chrome={framed() && !entry()?.bareBody}>
       {embeddedCard()}
+      <Show when={stopText()}>{(text) => <p class={QUIET_TEXT_CLASS}>{text()}</p>}</Show>
     </TraceBodyFrame>
   )
   return (
-    <TraceToolRow projection={projection()} ring={local.ring ?? true} body={cardBody} foldable={framed()} tag={tag()} />
+    <TraceToolRow
+      projection={projection()}
+      ring={local.ring ?? true}
+      body={cardBody}
+      foldable={framed() || stopText().length > 0}
+      defaultOpen={embeddedBody() === true && stopText().length === 0}
+      tag={tag()}
+      icon={entry()?.icon}
+    />
   )
 }
 

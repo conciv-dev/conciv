@@ -60,6 +60,7 @@ import {
   usePreferences,
   useRpc,
 } from '../../app/context'
+import {createSessionRun} from '../../app/live-sessions.js'
 import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
 import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {quickPaneIds, quickSearchFor} from '../../lib/quick-search'
@@ -488,7 +489,8 @@ export function createPluginAttachment(apis: HostApis) {
   const host = usePluginHost()
   const rpc = useRpc()
   const appData = useAppData()
-  const {keepDraft} = useLiveSessions()
+  const liveSessions = useLiveSessions()
+  const {keepDraft} = liveSessions
   const queryClient = useAppQueryClient()
   const connection = useConnected()
   const theme = useHostTheme()
@@ -520,6 +522,7 @@ export function createPluginAttachment(apis: HostApis) {
         tab: id,
         server: engine,
         pending: false,
+        run: createSessionRun(liveSessions, id),
         get location() {
           const root = project.isSuccess ? project.data?.root : undefined
 
@@ -565,6 +568,7 @@ export function createPluginAttachment(apis: HostApis) {
       server: engine,
       pending: false,
       browserTab,
+      run: createSessionRun(liveSessions, id),
       get location() {
         const root = attachedRoot()
 

@@ -1,0 +1,39 @@
+import type {StaticShortcutMap} from 'unocss'
+
+const HALF_GUTTER = 'calc(var(--chat-trace-gutter)/2)'
+
+const RAIL_LINE = 'before:w-px before:bg-chat-glyph before:pointer-events-none'
+
+const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:top-[calc(-1*var(--chat-turn-gap))] before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
+
+const RUN_TRAVEL =
+  '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:transition-none'
+
+const RUN_WINDOW = 'absolute start-0 w-[var(--chat-trace-gutter)] h-[var(--rail-height,0px)] overflow-hidden'
+
+export const trace = {
+  'rail-spine': `relative [--rail-tick:block] [--rail-elbow:none] before:content-empty before:absolute before:inset-y-0 before:start-[${HALF_GUTTER}] ${RAIL_LINE}`,
+  'rail-rows': `[&>li]:relative [&>li]:[--rail-tick:block] [&>li]:[--rail-elbow:none] [&>li]:before:content-empty [&>li]:before:absolute [&>li]:before:inset-y-0 [&>li]:before:start-[${HALF_GUTTER}] [&>li]:before:w-px [&>li]:before:bg-chat-glyph [&>li]:before:pointer-events-none`,
+  'rail-end':
+    '[&>li:last-child]:before:hidden [&>li:last-child]:[--rail-tick:none] [&>li:last-child]:[--rail-elbow:block]',
+  'rail-mark': `before:content-empty before:absolute before:top-[var(--rail-at,50%)] before:start-[calc(var(--chat-trace-gutter)/2+1px)] before:w-[calc(var(--chat-trace-gutter)/2-1px)] before:h-px before:bg-chat-glyph before:pointer-events-none before:[display:var(--rail-tick,none)] after:content-empty after:absolute after:top-0 after:start-[${HALF_GUTTER}] after:w-[${HALF_GUTTER}] after:h-[calc(var(--rail-at,50%)+1px)] after:border-solid after:border-s after:border-b after:border-chat-glyph after:rounded-es-xs after:pointer-events-none after:[display:var(--rail-elbow,none)]`,
+  'rail-reset': '[--rail-tick:none] [--rail-elbow:none]',
+  'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
+  'rail-join-above':
+    'not-first:before:content-empty not-first:before:absolute not-first:before:bottom-full not-first:before:h-chat-turn not-first:before:start-chat-mark not-first:before:w-px not-first:before:bg-chat-glyph not-first:before:pointer-events-none',
+  'rail-card-elbow': `${RAIL_CARD} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
+  'rail-card-tee': `${RAIL_CARD} before:bottom-0 after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`,
+  'rail-run-svg':
+    'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center',
+  'rail-run-fade':
+    'absolute top-0 start-0 w-[var(--chat-trace-gutter)] h-0 pointer-events-none [transition:opacity_var(--chat-duration-slow)_var(--chat-ease)] motion-reduce:transition-none',
+  'rail-run-bottom': `${RUN_WINDOW} bottom-0 [translate:0_var(--rail-bottom,0px)] ${RUN_TRAVEL}`,
+  'rail-run-top': `${RUN_WINDOW} top-full [translate:0_calc(var(--rail-top,0px)-var(--rail-bottom,0px))] ${RUN_TRAVEL}`,
+  'rail-run-shift': `absolute top-0 start-0 [translate:0_calc(-1*var(--rail-top,0px))] ${RUN_TRAVEL}`,
+  'min-w-trace-label': '[min-width:var(--chat-trace-label)]',
+  'max-h-trace-clamp': '[max-height:var(--chat-trace-clamp)]',
+  'max-h-trace-clamp-tall': '[max-height:var(--chat-trace-clamp-tall)]',
+  'clamp-fade-up': '[background:linear-gradient(to_top,var(--clamp-fade-from,var(--chat-frame-bg)),transparent)]',
+  'clamp-fade-down': '[background:linear-gradient(to_bottom,var(--clamp-fade-from,var(--chat-frame-bg)),transparent)]',
+  'shadow-chat-accent-glow': '[box-shadow:0_0_4px_var(--chat-accent)]',
+} satisfies StaticShortcutMap

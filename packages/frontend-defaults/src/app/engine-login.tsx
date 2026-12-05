@@ -9,7 +9,7 @@ import {
   type QueryClient,
   type TrustStatus,
 } from '@conciv/client'
-import {Button, Dialog, PinInput, buttonClass} from '@conciv/ui-kit-system'
+import {Button, ButtonLabel, Dialog, PinInput, buttonClass} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useLayers} from './context.js'
@@ -182,18 +182,16 @@ export function EngineLoginDialog(props: {
               Send a new code
             </Button>
             <Link {...props.close} class={buttonClass({variant: 'outline'})}>
-              Close
+              <ButtonLabel>Close</ButtonLabel>
             </Link>
           </div>
         }
       >
         <div class="flex flex-col gap-3">
-          <p class="text-sm text-chat-text-2 m-0">
+          <p class="text-sm text-chat-text-2">
             conciv can read your project, run commands and open your editor. Confirm it's you before continuing.
           </p>
-          <p class="text-sm text-chat-text m-0">
-            Enter the 6-digit code printed in the terminal running your dev server.
-          </p>
+          <p class="text-sm text-chat-text">Enter the 6-digit code printed in the terminal running your dev server.</p>
           <PinInput
             label="One-time authorization code"
             length={CODE_LENGTH}
@@ -204,11 +202,11 @@ export function EngineLoginDialog(props: {
             }}
             onValueComplete={(code, controls) => submit(code, controls.clear)}
           />
-          <div class="grid min-h-[2lh] text-sm">
-            <p role="alert" class="[grid-area:1/1] text-chat-danger m-0">
+          <div class="grid min-h-2lh text-sm">
+            <p role="alert" class="col-start-1 row-start-1 text-chat-danger">
               {alerting() ? notice() : ''}
             </p>
-            <p role="status" class="[grid-area:1/1] text-chat-text-2 m-0">
+            <p role="status" class="col-start-1 row-start-1 text-chat-text-2">
               {alerting() ? '' : notice()}
             </p>
           </div>

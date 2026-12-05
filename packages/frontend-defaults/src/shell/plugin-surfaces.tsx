@@ -302,7 +302,7 @@ export function PluginTabContent() {
                       role="group"
                       aria-label={region().entry(params().view)?.tab.title ?? params().view}
                       tabindex={-1}
-                      class="relative flex flex-1 flex-col min-h-0 focus-visible:[outline:var(--chat-focus)] focus-visible:[outline-offset:-2px]"
+                      class="relative flex flex-1 flex-col min-h-0 focus-visible:outline-focus focus-visible:-outline-offset-2"
                     >
                       <RegionContent
                         pane={region().pane}

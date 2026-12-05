@@ -3,7 +3,7 @@ import {Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {Portal} from 'solid-js/web'
 import {Icon} from '@conciv/ui-kit-chat'
-import {Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
+import {ButtonLabel, Empty, EnvironmentProvider, buttonClass} from '@conciv/ui-kit-system'
 import {useConnectionGeneration, useHostTheme, useSettings} from '../app/context.js'
 import {PaneProvider} from '../app/pane-provider.js'
 import {ChatPane} from '../pane/chat-pane.js'
@@ -15,8 +15,9 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {Link} from '../lib/link.js'
 
-const PIP_ACTION = 'text-chat-text-2 leading-none size-8 hover:text-chat-text hover:bg-chat-fill-strong'
-const POPPED_OUT = 'fixed inset-0 pointer-events-auto [background:var(--chat-bg)] text-chat-text'
+const PIP_ACTION =
+  'text-chat-text-2 text-sm leading-3.5 pad-optical-2.5 svg:icon-line hover:text-chat-text hover:bg-chat-fill-strong'
+const POPPED_OUT = 'fixed inset-0 pointer-events-auto bg-chat-bg text-chat-text'
 
 export const Route = createLazyFileRoute('/pip/$sessionId')({component: PipSession})
 
@@ -69,7 +70,7 @@ function PipSession(): JSX.Element {
           </Empty.Header>
           <Empty.Content>
             <Link {...inline({})} class={buttonClass({variant: 'outline', class: 'min-h-11'})}>
-              Bring it back
+              <ButtonLabel>Bring it back</ButtonLabel>
             </Link>
           </Empty.Content>
         </Empty.Root>
@@ -83,10 +84,10 @@ function PipSession(): JSX.Element {
                 {(key) => (
                   <PaneProvider sessionId={key.sessionId}>
                     <PluginSession sessionId={key.sessionId} />
-                    <div class="flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-[0.875rem] leading-[1.45]">
+                    <div class="flex flex-col h-full min-h-0 bg-chat-panel text-chat-text font-chat text-chat-body leading-chat">
                       <EngineStaleNotice />
                       <EngineUnreachableNotice />
-                      <div class="flex justify-end px-2 pt-1">
+                      <div class="flex justify-end px-2 py-1">
                         <RefreshButton class={PIP_ACTION} />
                       </div>
                       <NoticeSurface />

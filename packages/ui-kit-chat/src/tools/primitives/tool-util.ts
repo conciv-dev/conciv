@@ -1,3 +1,4 @@
+import {aiErrors} from '@conciv/errors'
 import type {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
@@ -48,4 +49,8 @@ export function formatDuration(ms: number | undefined): string | undefined {
   const minutes = Math.floor(s / 60)
   const seconds = Math.round(s - minutes * 60)
   return `${minutes}m ${seconds}s`
+}
+
+export function stoppedMessage(name: string): string {
+  return aiErrors.TOOL_STOPPED({name}).message
 }

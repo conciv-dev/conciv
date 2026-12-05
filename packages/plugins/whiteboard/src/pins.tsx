@@ -23,9 +23,13 @@ function DragPrompt(props: DragPromptProps): JSX.Element {
       onOpenChange={(open) => open || props.onCancel()}
       label="Pin drift"
     >
-      <div class="flex flex-col min-w-45 pointer-events-auto">
+      <div class="optical-inset-1 text-chat-sm leading-5 flex flex-col min-w-45 pointer-events-auto">
         <Show when={props.source}>
-          {(source) => <h2 class="text-chat-xs text-chat-text-2 font-chat-mono px-2 pb-1">{source()}</h2>}
+          {(source) => (
+            <h2 class="px-optical-inset text-chat-xs text-chat-text-2 font-chat-mono py-0.5">
+              <span class="text-cap-box block">{source()}</span>
+            </h2>
+          )}
         </Show>
         <ui.Button variant="ghost" size="small" class="justify-start" onClick={() => props.onDisconnect()}>
           Disconnect from source
@@ -57,7 +61,7 @@ const PIN_MARK = 'relative size-6 rounded-full rounded-bl-none border-2 border-c
 const UNREAD_DOT = 'absolute -top-1 -right-1 size-2.5 rounded-chat-pill bg-chat-accent ring-2 ring-chat-panel'
 
 const ANCHOR_TAG =
-  'font-chat-mono text-chat-micro text-chat-text-2 bg-chat-panel border border-chat-line rounded-chat-surface-sm px-1 py-px whitespace-nowrap'
+  'font-chat-mono text-chat-micro text-chat-text-2 bg-chat-panel border border-chat-line rounded-chat-surface-sm pad-optical-0.5 whitespace-nowrap'
 
 const AnchorLine = z.object({source: z.object({line: z.number().nullable().optional()})})
 
@@ -123,7 +127,13 @@ export function PinsLayer(): JSX.Element {
                           <span class={UNREAD_DOT} aria-hidden="true" />
                         </Show>
                       </span>
-                      <Show when={tag()}>{(text) => <span class={ANCHOR_TAG}>{text()}</span>}</Show>
+                      <Show when={tag()}>
+                        {(text) => (
+                          <span class={ANCHOR_TAG}>
+                            <span class="text-cap-box block">{text()}</span>
+                          </span>
+                        )}
+                      </Show>
                     </button>
                   </ui.Tooltip>
                 </div>

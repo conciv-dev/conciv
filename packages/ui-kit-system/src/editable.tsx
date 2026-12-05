@@ -5,7 +5,7 @@ import {useMachine, type CommitDetails} from './agent/use-machine.js'
 
 const AREA = 'flex items-center min-w-0'
 const INPUT =
-  'min-w-0 w-full bg-chat-fill [border:none] p-0 [font:inherit] [letter-spacing:inherit] [color:inherit] [line-height:inherit] rounded-t-chat-surface-sm outline-none [box-shadow:inset_0_-0.125rem_0_var(--chat-line)] focus-visible:[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]'
+  'min-w-0 w-full bg-chat-fill border-none p-0 font-inherit-all tracking-inherit text-inherit rounded-t-chat-surface-sm outline-none underline-line focus-visible:underline-accent'
 
 type RootProps = Omit<EditableRootProps, 'onValueCommit'> & {
   onValueCommit?: (details: editable.ValueChangeDetails, commit: CommitDetails) => void

@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'vitest'
-import {screen, within, render} from '@solidjs/testing-library'
+import {cleanup, screen, within, render} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {createORPCClient} from '@orpc/client'
 import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
@@ -256,15 +256,17 @@ describe('plugins in settings', () => {
 })
 
 describe('the general settings change the panel', () => {
-  test('the user picks a colour mode, a skin, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens', async () => {
+  test('the user picks a colour mode, a skin, a chat width, hides the launcher and brings it back, and closes the panel with a page click, and the host closes it while it opens, and the chat width stays after a reload', async () => {
     const user = userEvent.setup()
     const history = createMemoryHistory({initialEntries: ['/panel/latest?open=true']})
-    const widget = await mountShell({engine: shellEngine(), history})
+    const engine = shellEngine()
+    const widget = await mountShell({engine, history})
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
     await user.click(await screen.findByRole('radio', {name: 'Dark'}))
     await user.click(screen.getByRole('radio', {name: 'Terminal'}))
+    await user.click(screen.getByRole('radio', {name: 'Wide'}))
     await user.click(screen.getByRole('combobox', {name: 'Launcher'}))
     await user.click(await screen.findByRole('option', {name: 'Hidden'}))
     await user.click(screen.getByRole('switch', {name: 'Close on outside click'}))
@@ -273,6 +275,7 @@ describe('the general settings change the panel', () => {
     expect(await screen.findByRole('switch', {name: 'Close on outside click', checked: true})).toBeVisible()
     expect(screen.getByRole('radio', {name: 'Dark'})).toBeChecked()
     expect(screen.getByRole('radio', {name: 'Terminal'})).toBeChecked()
+    expect(screen.getByRole('radio', {name: 'Wide'})).toBeChecked()
     expect(screen.getByRole('combobox', {name: 'Launcher'})).toHaveTextContent('Hidden')
     expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
 
@@ -296,6 +299,11 @@ describe('the general settings change the panel', () => {
     unsubscribe()
     expect(screen.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(panel).not.toBeVisible()
+    cleanup()
+
+    await mountShell({engine, history: createMemoryHistory({initialEntries: ['/panel/latest?open=true']})})
+    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    expect(await screen.findByRole('radio', {name: 'Wide'})).toBeChecked()
   })
 
   test('a project that chose to open on page load shows the panel when the page loads', async () => {

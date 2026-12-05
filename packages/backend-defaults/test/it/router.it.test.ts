@@ -6,7 +6,13 @@ import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {approvalRequestedEvent, ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {
+  approvalRequestedEvent,
+  ChatEventType,
+  outsideCallEvent,
+  runLifecycleEvent,
+  type ChatEvent,
+} from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 
@@ -74,6 +80,57 @@ describe.concurrent('outside agents', () => {
     expect(replies).toHaveLength(2)
     expect(replies.at(-1)?.parts).toEqual(
       expect.arrayContaining([expect.objectContaining({type: 'text', content: 'The release notes are out'})]),
+    )
+  })
+
+  test("an outside call reaches the session as an outside call of its agent, not as the panel's run, a subscriber that comes mid-call learns of it, and stopping it by its run ends that call and not the panel's reply", async ({
+    createEngine,
+    connect,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    const rpc = connect(engine)
+    const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
+    const outside = engine.outside({tab: engine.session.id})
+    const outsideCalls = (chunks: ChatEvent[]) => chunks.flatMap((chunk) => outsideCallEvent.parse(chunk) ?? [])
+
+    const publishing = outside.call('notes_publish', {title: 'Launch plan'})
+    const asked = await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null)
+    await engine.session.approve()
+    await publishing
+    const published = await readThrough(events, (chunk) => chunk.type === ChatEventType.RUN_FINISHED)
+
+    expect(outsideCalls([...asked, ...published])).toEqual([
+      expect.objectContaining({client: 'terminal', phase: 'running', runId: expect.stringMatching(/^mirror-/)}),
+      expect.objectContaining({client: 'terminal', phase: 'completed', finishedAt: expect.any(Number)}),
+    ])
+    expect([...asked, ...published].flatMap((chunk) => runLifecycleEvent.parse(chunk) ?? [])).toEqual([])
+
+    const reply = await engine.gate()
+    await engine.reply(TestLLM.text('The panel reply still lands'))
+    const replied = engine.session.send('Keep going')
+    await reply.started
+    const stopping = outside.call('notes_publish', {title: 'Draft'})
+    const running = outsideCalls(await readThrough(events, (chunk) => approvalRequestedEvent.parse(chunk) !== null))
+    const runId = running[0]?.runId ?? ''
+    const late = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
+    const caughtUp = await readThrough(late, (chunk) => outsideCallEvent.parse(chunk) !== null)
+    expect(outsideCalls(caughtUp)).toEqual([expect.objectContaining({runId, phase: 'running'})])
+    expect(await rpc.chat.stop({sessionId: engine.session.id, runIds: [runId]})).toEqual({ok: true})
+
+    expect(await stopping).toEqual(
+      expect.objectContaining({
+        isError: true,
+        content: [expect.objectContaining({text: expect.stringContaining('was stopped before it finished')})],
+      }),
+    )
+    const ended = await readThrough(events, (chunk) => outsideCallEvent.parse(chunk)?.phase === 'aborted')
+    expect(outsideCalls(ended)).toEqual([expect.objectContaining({runId, phase: 'aborted'})])
+    await reply.release()
+    await replied
+    const history = await rpc.chat.hydrate({sessionId: engine.session.id})
+    expect(history.messages.flatMap((message) => message.parts)).toEqual(
+      expect.arrayContaining([expect.objectContaining({type: 'text', content: 'The panel reply still lands'})]),
     )
   })
 
