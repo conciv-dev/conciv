@@ -102,21 +102,27 @@ The details drawer is redesigned in `insights-details.md`: a smaller drawer over
 
 ## Loading without a flash
 
-An empty state is often preceded by a loading state, and a loader that appears for 80ms and then vanishes is a flash of its own. The router already sets the rule for route changes (`defaultPendingMs: 300`, `defaultPendingMinMs: 500` in `packages/frontend-defaults/src/router.tsx`): show nothing for the first 300ms, and once a loader is shown, keep it for at least 500ms. Everything outside the router follows the same rule with the same numbers. The router cannot cover those loads itself: it waits only on what a route match waits on (a loader, `beforeLoad`, the lazy chunk). A plugin's own query starts after its view's route has resolved, and a plugin cannot add a loader to that route without plugin routing, which is out of scope. The 300 and 500 live in one exported constant in the kit (`PENDING = {ms: 300, minMs: 500}`). The router config (`defaultPendingMs`, `defaultPendingMinMs`) and `Pending` both read it, so the two can never drift apart.
+Status: proposed, waiting for the maintainer's yes.
 
-- **A kit `Pending`** (`packages/ui-kit-system/src/pending.tsx`) gates a loading branch. It takes `pending` (a boolean accessor), `fallback` (what shows while loading) and `children` (what shows after).
-  - While `pending` is true for less than 300ms, it shows nothing.
-  - Past 300ms it shows the fallback.
-  - Once the fallback is shown, it stays at least 500ms, even if loading ends sooner. Then the children show.
-  - `pendingMs` and `pendingMinMs` override the 300 and 500.
-- **The timing is TanStack Pacer**, which we already ship (`@tanstack/pacer`, `@tanstack/solid-pacer`), not a new machine.
-  - The 300ms delay is a Pacer debouncer on `pending`.
-  - The 500ms minimum is a Pacer debouncer with a dynamic `wait`, the time left of 500ms since the fallback appeared.
-  - Components hold no timers and no `createSignal`.
-- **The kit `Loader` gets the delay on its own:** a `pendingMs` prop, default 300. A Loader used as a Suspense fallback (`PluginLoader`) shows nothing for the first 300ms. A Suspense fallback cannot hold resolved content, so the 500ms minimum applies only where `Pending` gates the branch.
-- **Loading states use the same centred spot as the empty state:** `Empty` with the kit `Loader` in its media and the loading words as the title. Loading, empty and error then occupy one place and only the content changes.
-- **Used by:** the recorder panel's and card's loading states (through `Pending`), `PluginLoader` (through the Loader's delay), and Insights' `Loaded` when Insights moves onto it.
-- **Proof:** the kit's existing unit or e2e tests extend with fake timers, to show that a load under 300ms never shows the fallback and that a fallback shown at 300ms stays until 800ms. The tests fold into an existing describe where one fits; otherwise the PR accounts for the new case under the budget rules.
+An empty state is often preceded by a loading state, and a loader that appears for 80ms and then vanishes is a flash of its own. The router sets the rule for route changes (`defaultPendingMs: 300`, `defaultPendingMinMs: 500` in `packages/frontend-defaults/src/router.tsx`): show nothing for the first 300ms, and once a loader is shown, keep it for at least 500ms.
+
+The router cannot cover a load inside a component. It waits only on what a route match waits on (a loader, `beforeLoad`, the lazy chunk). A plugin's own query starts after its view's route has resolved, and a plugin cannot add a loader to its route without plugin routing, which is out of scope. So the rule moves to the one place every in-component load already passes through: the Suspense boundary.
+
+- **A kit `Suspense`**, a drop-in for Solid's with the same `fallback` and `children`.
+  - **Delay:** the fallback does not show unless loading lasts longer than 300ms.
+  - **Minimum:** once shown, the fallback stays at least 500ms. Content that resolves sooner mounts underneath, the fallback stays on top until 500ms, then goes.
+  - **Timing:** TanStack Pacer (already shipped), with no timers or signals in components.
+- **One constant:** `PENDING = {ms: 300, minMs: 500}` is exported from the kit. The router config and the kit `Suspense` both read it, so they never drift apart.
+- **Default fallback:** an `Empty` whose media holds the kit `Loader`, titled "Loading". Loading, empty and error then sit in the same centred spot. A boundary passes its own fallback when it has better words ("Loading recording…").
+- **Everywhere, enforced:**
+  - Every `<Suspense>` in the repo moves to the kit's. Today there are 19, including the plugin host's boundary around every plugin render (`host.tsx`, `render.tsx`), so every plugin gets the behaviour with no code.
+  - A lint rule (`conciv/no-solid-suspense`) refuses `Suspense` from `solid-js` outside the kit.
+  - Plugins that want their own boundary use `ctx.ui.Suspense`.
+- **One way to wait:** a component waits on data by reading it inside a boundary, which solid-query and resources already do. A hand-rolled `isPending ? <Loading/> : …` branch is replaced by that read. The recorder's panel and card are the first: their `isPending` switches go. Insights' `Loaded` already works this way.
+- **Proof:**
+  - The kit's tests extend with fake timers: a load under 300ms never shows the fallback, and a fallback shown at 300ms stays until 800ms.
+  - The plugin host's existing journey proves a plugin panel loads through the boundary.
+  - Steps fold into existing describes; anything new is accounted for under the budget rules.
 
 ## Tests
 
