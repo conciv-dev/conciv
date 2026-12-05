@@ -5,20 +5,21 @@ import {Clawd} from './clawd/clawd.js'
 import {useHubConnections} from './hub-connections.js'
 
 const ROW = 'contents'
-const CHIP_BASE =
-  'inline-flex items-center gap-1 min-h-6 ps-1.5 select-none rounded-chat-pill bg-chat-fill text-chat-text-2'
-const CHIP = `${CHIP_BASE} pe-0.5`
-const PLAIN_CHIP = `${CHIP_BASE} pe-2`
-const AGENT = 'inline-flex items-center gap-1 rounded-chat-pill focus-visible:[outline:var(--chat-focus)]'
-const ACTING_ICON = 'inline-flex anim-pulse'
+const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-chat-pill bg-chat-fill text-chat-text-2'
+const AGENT =
+  'inline-flex items-center gap-[var(--optical-px)] rounded-chat-pill focus-visible:[outline:var(--chat-focus)]'
+const ICON =
+  'inline-flex items-center justify-center h-[1lh] min-w-[1lh] mx-[calc(var(--optical-py)-var(--optical-px))]'
+const ACTING_ICON = `${ICON} anim-pulse`
 const BAR =
   'absolute left-1/2 top-1/2 -translate-1/2 w-0.375 h-2.75 rounded-xs bg-current trans-morph group-data-[acting]:size-2'
 const BAR_A = `${BAR} rotate-45 group-data-[acting]:rotate-90`
 const BAR_B = `${BAR} -rotate-45 group-data-[acting]:rotate-0`
 const CARD = 'flex flex-col w-full p-chat-gutter'
+const CARD_CONTENT = 'w-80 max-w-[var(--available-width)]'
 const NOTE = 'max-w-60 p-2 text-chat-xs text-chat-text-2'
 const DISCONNECT =
-  'size-5 rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
+  'icon-line rounded-chat-pill relative after:content-[""] after:absolute after:-inset-3 text-chat-text-3 hover:text-chat-text-hi'
 
 export type AgentActivity = {
   readonly harnessId: string
@@ -86,12 +87,13 @@ function AgentLabel(props: {harnessId: string; name: string; activity: AgentActi
       openDelay={400}
       triggerClass={AGENT}
       positioning={{placement: 'top-start'}}
+      class={props.activity ? CARD_CONTENT : undefined}
       trigger={
         <>
-          <span class={props.activity ? ACTING_ICON : 'inline-flex'}>
+          <span class={props.activity ? ACTING_ICON : ICON}>
             <AgentIcon harnessId={props.harnessId} />
           </span>
-          <span>{props.name}</span>
+          <span class="text-cap-box">{props.name}</span>
         </>
       }
     >
@@ -112,14 +114,16 @@ function AgentIcon(props: {harnessId: string}): JSX.Element {
 
 function PendingChip(props: {label: string}): JSX.Element {
   return (
-    <span class={PLAIN_CHIP} role="status" aria-live="polite">
-      <Progress.Root value={25} class="block [--size:0.75rem] [--thickness:0.125rem]" aria-hidden="true">
-        <Progress.Circle class="[transform-origin:center] anim-compact">
-          <Progress.CircleTrack class="stroke-chat-line-2" />
-          <Progress.CircleRange class="[stroke-linecap:round] stroke-chat-accent" />
-        </Progress.Circle>
-      </Progress.Root>
-      {props.label}
+    <span class={CHIP} role="status" aria-live="polite">
+      <span class={ICON} aria-hidden="true">
+        <Progress.Root value={25} class="block [--size:0.75rem] [--thickness:0.125rem]">
+          <Progress.Circle class="[transform-origin:center] anim-compact">
+            <Progress.CircleTrack class="stroke-chat-line-2" />
+            <Progress.CircleRange class="[stroke-linecap:round] stroke-chat-accent" />
+          </Progress.Circle>
+        </Progress.Root>
+      </span>
+      <span class="text-cap-box">{props.label}</span>
     </span>
   )
 }

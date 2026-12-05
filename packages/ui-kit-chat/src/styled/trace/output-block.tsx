@@ -22,7 +22,7 @@ const YIELD_TO_CODE =
   '[&:has([data-code-surface])]:[border-color:transparent] [&:has([data-code-surface])]:[background:transparent] [&:has([data-code-surface])]:p-0'
 const CONTENT =
   'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-chat-xs leading-[var(--chat-trace-gutter)] [font-family:var(--chat-mono)] text-chat-frame-text'
-const ACTION_BUTTON = 'size-6 shrink-0'
+const ACTION_BUTTON = 'shrink-0'
 
 const TONE_NAME: Record<TraceOutputTone, string> = {normal: 'Output', error: 'Error output'}
 
@@ -81,7 +81,12 @@ export function TraceOutputBlock(props: {
   const openAction = (): JSX.Element => (
     <Show when={local.onOpen}>
       {(onOpen) => (
-        <TooltipIconButton tooltip={local.openLabel ?? 'Open'} class={ACTION_BUTTON} onClick={() => onOpen()()}>
+        <TooltipIconButton
+          tooltip={local.openLabel ?? 'Open'}
+          size="icon-xs"
+          class={ACTION_BUTTON}
+          onClick={() => onOpen()()}
+        >
           <Maximize2 class="size-3.5" aria-hidden="true" />
         </TooltipIconButton>
       )}

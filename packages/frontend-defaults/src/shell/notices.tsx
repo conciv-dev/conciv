@@ -39,13 +39,13 @@ const FUSE_MS = 6_000
 const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success', warn: 'warning', danger: 'error'}
 
 const NOTICE =
-  'w-full flex items-center gap-2 text-[0.75rem] leading-[1.4] font-medium font-chat px-2.5 py-2 border rounded-chat-surface-md shadow-chat-lg [word-break:break-word]'
+  'w-full flex items-center text-[0.75rem] leading-[1.4] font-medium font-chat pad-optical-2.5 border rounded-chat-surface-md shadow-chat-lg [word-break:break-word]'
 const STACKED =
   'w-full overflow-hidden rounded-chat-surface-md bg-chat-panel [translate:var(--x)_var(--y)] [scale:var(--scale)] [z-index:var(--z-index)] [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] [transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)] motion-reduce:[transition:opacity_240ms_var(--chat-ease)]'
-const ICON_SLOT = 'shrink-0 flex items-center h-1lh'
-const ICON = 'size-3.5 block'
-const DESCRIPTION = 'font-normal text-chat-text-3'
-const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1 pt-1'
+const ICON_SLOT = 'shrink-0 flex'
+const ICON = 'icon-line block'
+const DESCRIPTION = 'text-cap-box font-normal text-chat-text-3'
+const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
@@ -106,7 +106,7 @@ export function StandingNotice(props: {
   return (
     <div class="p-2.5">
       <div class={`${NOTICE} ${warn() ? TONE_WARN : TONE_DANGER}`} role={warn() ? 'status' : 'alert'}>
-        <p class="flex-1 min-w-0 m-0">{props.message}</p>
+        <p class="flex-1 min-w-0 m-0 text-cap-box">{props.message}</p>
         <Show when={props.action}>
           {(action) => (
             <Button
@@ -155,8 +155,8 @@ export function createNoticeStore(): NoticeStore {
             <Toast.Root class={STACKED} role={toast().type === 'error' ? 'alert' : 'status'}>
               <div class={`${NOTICE} h-full ${toneClass(toast().type)}`}>
                 <NoticeIconSlot type={toast().type} icon={extras()?.icon} />
-                <div class="flex-1 min-w-0">
-                  <Toast.Title>{toast().title}</Toast.Title>
+                <div class="flex-1 min-w-0 flex flex-col gap-2">
+                  <Toast.Title class="text-cap-box">{toast().title}</Toast.Title>
                   <Show when={toast().description}>
                     {(description) => <Toast.Description class={DESCRIPTION}>{description()}</Toast.Description>}
                   </Show>

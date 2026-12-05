@@ -3,7 +3,7 @@ import {cva} from 'class-variance-authority'
 import {CLIP_REVEAL, createClipReveal, revealTriggerProps, Tooltip} from '@conciv/ui-kit-system'
 
 const chip = cva(
-  'inline-flex min-w-0 items-center gap-1.25 overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-[var(--chat-radius-pill)] [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)]',
+  'inline-flex min-w-0 items-center overflow-hidden text-ellipsis whitespace-nowrap leading-none rounded-[var(--chat-radius-pill)] [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)]',
   {
     variants: {
       compact: {
@@ -11,8 +11,8 @@ const chip = cva(
         false: 'max-w-full',
       },
       kind: {
-        field: 'px-2.25 pt-1.25 pb-1',
-        pill: 'px-2 pt-1.25 pb-1',
+        field: 'pad-optical-1.75',
+        pill: 'pad-optical-1.75',
       },
       tone: {
         neutral: '',
@@ -75,9 +75,9 @@ const chip = cva(
 
 export const CHIP = chip({kind: 'field', tone: 'neutral', compact: false})
 
-const FIELD_KEY = 'text-chat-text-3 m-0'
-const FIELD_VALUE = 'whitespace-nowrap text-ellipsis overflow-hidden [color:var(--chat-text)] m-0'
-const PILL_VALUE = 'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
+const FIELD_KEY = 'text-cap-box text-chat-text-3 m-0'
+const FIELD_VALUE = 'text-cap-box whitespace-nowrap text-ellipsis overflow-hidden [color:var(--chat-text)] m-0'
+const PILL_VALUE = 'text-cap-box min-w-0 overflow-hidden text-ellipsis whitespace-nowrap'
 const ROW = 'm-0 p-0 flex flex-wrap gap-1.5'
 
 function fieldTermContent(name: string | undefined, value: string, valueRef: (node: HTMLElement) => void): JSX.Element {
@@ -167,9 +167,9 @@ export function Chip(props: {
         <Tooltip.Positioner>
           <Tooltip.Content class={reveal.clipped() ? CLIP_REVEAL : undefined}>
             <Show when={reveal.clipped()}>
-              <span class="block">{local.value}</span>
+              <span class="text-cap-box block">{local.value}</span>
             </Show>
-            <Show when={local.tooltip}>{(tooltip) => <span class="block">{tooltip()}</span>}</Show>
+            <Show when={local.tooltip}>{(tooltip) => <span class="text-cap-box block">{tooltip()}</span>}</Show>
           </Tooltip.Content>
         </Tooltip.Positioner>
       </Show>

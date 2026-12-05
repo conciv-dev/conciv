@@ -21,7 +21,7 @@ const ROW_STATUS: Record<TodoItemStatus, string> = {
   in_progress: 'text-chat-text-hi',
   completed: 'text-chat-text-3 line-through',
 }
-const DOT = 'flex-none inline-flex items-center h-4.5'
+const DOT = 'flex-none inline-flex items-center h-[1lh]'
 const DOT_STATUS: Record<TodoItemStatus, string> = {
   pending: '',
   in_progress: 'text-chat-accent',
@@ -43,7 +43,9 @@ function Body(): JSX.Element {
               <span class={`${DOT}  ${DOT_STATUS[todo.status]}`} aria-hidden="true">
                 <Dynamic component={STATUS_ICON[todo.status]} size={13} />
               </span>
-              {todo.status === 'in_progress' ? (todo.activeForm ?? todo.content) : todo.content}
+              <span class="text-cap-box">
+                {todo.status === 'in_progress' ? (todo.activeForm ?? todo.content) : todo.content}
+              </span>
             </li>
           )}
         </For>

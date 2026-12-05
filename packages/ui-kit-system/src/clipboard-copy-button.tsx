@@ -5,7 +5,12 @@ import Copy from 'lucide-solid/icons/copy'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {createClipboardCopy, writeClipboardText, type ClipboardCopy, type ClipboardCopyLabels} from './clipboard.js'
 import {Swap} from './swap.js'
-import {TooltipIconButton, type TooltipIconButtonSide, type TooltipIconButtonVariant} from './tooltip-icon-button.js'
+import {
+  TooltipIconButton,
+  type TooltipIconButtonSide,
+  type TooltipIconButtonSize,
+  type TooltipIconButtonVariant,
+} from './tooltip-icon-button.js'
 
 export type ClipboardCopyTooltips = {idle: string; copied: string; failed: string}
 
@@ -19,6 +24,7 @@ export type ClipboardCopyButtonProps = {
   resetMs?: number
   side?: TooltipIconButtonSide
   variant?: TooltipIconButtonVariant
+  size?: TooltipIconButtonSize
   class?: string
   disabled?: boolean
   writeText?: (text: string) => Promise<void>
@@ -35,6 +41,7 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
     'resetMs',
     'side',
     'variant',
+    'size',
     'class',
     'disabled',
     'writeText',
@@ -66,7 +73,8 @@ export function ClipboardCopyButton(props: ClipboardCopyButtonProps): JSX.Elemen
         tooltip={tooltip()}
         side={local.side}
         variant={local.variant}
-        class={local.class ?? 'size-7'}
+        size={local.size ?? (local.class === undefined ? 'icon-sm' : undefined)}
+        class={local.class}
         disabled={local.disabled}
         keepOpenOnClick
         data-copied={clipboard.copied() ? '' : undefined}

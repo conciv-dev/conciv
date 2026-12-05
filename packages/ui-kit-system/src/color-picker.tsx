@@ -19,7 +19,7 @@ const TRIGGER =
 const VALUE_SWATCH = 'size-full'
 const HEX_FRAME = `${INPUT_FRAME} w-28`
 const HEX_INPUT =
-  'flex-1 w-full min-w-0 bg-transparent [border:none] px-2.5 py-1.25 text-inherit font-chat-mono text-[0.75rem] leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent [border:none] pad-optical-1.75 text-inherit font-chat-mono text-[0.75rem] leading-5 uppercase focus-visible:outline-none read-only:cursor-default'
 const PRESETS = 'flex flex-wrap items-center gap-1.5'
 const PRESET =
   'grid place-items-center size-6 p-0 rounded-chat-pill bg-transparent [border:2px_solid_transparent] cursor-pointer trans-border focus-ring data-[state=checked]:border-chat-text-hi data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed'

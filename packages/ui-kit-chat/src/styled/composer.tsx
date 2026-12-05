@@ -34,7 +34,7 @@ export type ComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-chat-sm [border:none] cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] [&:hover:not(:disabled)]:[background:var(--chat-fill-strong)] [&:hover:not(:disabled)]:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
+  'pad-optical-1.25 text-[12.5px] [&_svg]:icon-line rounded-chat-sm [border:none] cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] [&:hover:not(:disabled)]:[background:var(--chat-fill-strong)] [&:hover:not(:disabled)]:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
 const INPUT =
   'block max-h-30 [color:var(--chat-text-hi)] text-[length:var(--chat-text-md)] leading-[1.45] placeholder:[color:var(--chat-text-3)]'
 const GUTTER = 'flex-none pt-1.5 select-none [font-family:var(--chat-mono)] text-[13px] [color:var(--chat-accent)]'
@@ -42,15 +42,15 @@ const ATTACHMENT_LABEL = 'Add an attachment'
 const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center gap-1.5 py-1 px-2.5 rounded-chat-sm [border:none] cursor-pointer [font-family:var(--chat-font)] text-[12.5px] font-medium bg-transparent [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] disabled:opacity-40 disabled:cursor-default'
+  'flex-none inline-flex items-center pad-optical-1.25 rounded-chat-sm [border:none] cursor-pointer [font-family:var(--chat-font)] text-[12.5px] font-medium bg-transparent [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)] disabled:opacity-40 disabled:cursor-default'
 const TRAILING_SEND_ACTIVE =
   'text-chat-on-accent [background:var(--chat-accent)] hover:[background:var(--chat-accent-hi)]'
 const TRAILING_SEND_IDLE = 'text-chat-text-3'
 const TRAILING_STOP = 'text-chat-text-2'
-const TRAILING_HINT = '[font-family:var(--chat-mono)] text-[10px] opacity-70'
+const TRAILING_HINT = 'text-cap-box [font-family:var(--chat-mono)] text-[10px] opacity-70'
 const QUEUE_ROW =
-  'flex items-center gap-2 px-3 py-1.5 text-[length:var(--chat-text-sm)] text-chat-text-2 [&:not(:first-child)]:[border-block-start:1px_solid_var(--chat-line-soft)]'
-const QUEUE_ACTION = `${FOCUS} shrink-0 px-1.5 py-0.5 rounded-chat-sm bg-transparent [border:none] cursor-pointer font-medium text-[length:var(--chat-text-xs)] [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)]`
+  'flex items-center pad-optical-2 text-[length:var(--chat-text-sm)] text-chat-text-2 [&:not(:first-child)]:[border-block-start:1px_solid_var(--chat-line-soft)]'
+const QUEUE_ACTION = `${FOCUS} shrink-0 pad-optical-0.75 rounded-chat-sm bg-transparent [border:none] cursor-pointer font-medium text-[length:var(--chat-text-xs)] [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill-strong)]`
 
 function reportRemoveFailed(error: unknown): void {
   log.error({action: 'composer', message: 'could not remove the attachment', error})
@@ -88,7 +88,7 @@ function TrailingSend(props: {disabled: boolean}): JSX.Element {
       class={`${TRAILING_BTN}  ${props.disabled ? TRAILING_SEND_IDLE : TRAILING_SEND_ACTIVE}`}
       aria-label={SEND_LABEL}
     >
-      Send
+      <span class="text-cap-box">Send</span>
       <span class={TRAILING_HINT} aria-hidden="true">
         ⏎
       </span>
@@ -110,7 +110,7 @@ function TrailingStop(props: {onStop: () => void}): JSX.Element {
   const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
-      Stop
+      <span class="text-cap-box">Stop</span>
       <span class={TRAILING_HINT} aria-hidden="true">
         ^C
       </span>
@@ -141,16 +141,18 @@ export function Composer(props: ComposerProps): JSX.Element {
         <ComposerPrimitive.Queue>
           {() => (
             <div class={QUEUE_ROW}>
-              <QueueItem.Text class="flex-1 min-w-0 truncate" />
-              <QueueItem.Steer class={`${QUEUE_ACTION} [color:var(--chat-accent)]`}>Steer</QueueItem.Steer>
+              <QueueItem.Text class="text-cap-box flex-1 min-w-0 truncate" />
+              <QueueItem.Steer class={`${QUEUE_ACTION} [color:var(--chat-accent)]`}>
+                <span class="text-cap-box block">Steer</span>
+              </QueueItem.Steer>
               <QueueItem.Remove class={`${QUEUE_ACTION} [color:var(--chat-text-3)] hover:[color:var(--chat-text)]`}>
-                Remove
+                <span class="text-cap-box block">Remove</span>
               </QueueItem.Remove>
             </div>
           )}
         </ComposerPrimitive.Queue>
       </div>
-      <div class="px-2 pb-1 pt-2 flex shrink-0 flex-nowrap gap-2 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden empty:hidden">
+      <div class="px-2 py-1.5 flex shrink-0 flex-nowrap gap-2 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden empty:hidden">
         <ComposerPrimitive.Attachments
           component={() => (
             <ComposerAttachment component={props.AttachmentComponent} onRemoveFailed={reportRemoveFailed} />

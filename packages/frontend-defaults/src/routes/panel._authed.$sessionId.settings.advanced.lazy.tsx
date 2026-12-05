@@ -61,8 +61,8 @@ function AdvancedSettings(): JSX.Element {
             return (
               <ActionRow label={entry.label} hint={entry.hint}>
                 <button {...api().getRootProps()} class={BUTTON_WARN}>
-                  <RotateCcw class="size-3.25" aria-hidden="true" />
-                  {entry.action}
+                  <RotateCcw class="icon-line" aria-hidden="true" />
+                  <span class="block text-cap-box">{entry.action}</span>
                 </button>
               </ActionRow>
             )
@@ -84,7 +84,7 @@ function AdvancedSettings(): JSX.Element {
           hint={`Every setting ${SCOPE_NAMES[search().scope]}. Chats and history are kept.`}
         >
           <Link from={AdvancedRoute.fullPath} to="./reset" replace state class={BUTTON_DANGER_FILL}>
-            Reset all
+            <span class="block text-cap-box">Reset all</span>
           </Link>
         </ActionRow>
       </Group>

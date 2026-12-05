@@ -88,8 +88,8 @@ function CardRow(props: {children: JSX.Element}): JSX.Element {
   return <div class="text-chat-xs font-chat-mono flex gap-2 items-baseline">{props.children}</div>
 }
 
-function CardNote(props: {children: JSX.Element; class?: string}): JSX.Element {
-  return <div class={`text-chat-xs text-chat-text-3 ${props.class ?? ''}`}>{props.children}</div>
+function CardNote(props: {children: JSX.Element}): JSX.Element {
+  return <div class="text-chat-xs text-chat-text-3">{props.children}</div>
 }
 
 function isRunning(status: ToolProps['status']): boolean {
@@ -385,19 +385,23 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
     <InspectionCard {...props} ui={ui} logo={logo} summary={summary()} hasContent={cache() !== null}>
       <Show when={cache()}>
         {(value) => (
-          <CardRows>
+          <div class="flex flex-col gap-1.5">
             <Show when={value().queries.length === 0 && value().mutations.length === 0}>
               <CardNote>no cached queries</CardNote>
             </Show>
             <Show when={value().queries.length > 0}>
-              <CardNote>queries</CardNote>
-              <For each={value().queries}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              <CardRows>
+                <CardNote>queries</CardNote>
+                <For each={value().queries}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              </CardRows>
             </Show>
             <Show when={value().mutations.length > 0}>
-              <CardNote class="pt-1">mutations</CardNote>
-              <For each={value().mutations}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              <CardRows>
+                <CardNote>mutations</CardNote>
+                <For each={value().mutations}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              </CardRows>
             </Show>
-          </CardRows>
+          </div>
         )}
       </Show>
     </InspectionCard>

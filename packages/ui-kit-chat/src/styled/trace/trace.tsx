@@ -19,8 +19,10 @@ export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBran
 const HEADER_ITEM = 'min-w-0 w-full'
 const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
 const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const SUMMARY = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
-const COMPACT_LINE = 'flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
+const SUMMARY =
+  'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
+const COMPACT_LINE =
+  'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
 const ROOT = 'min-w-0 w-full relative'
 const ROWS = `relative flex flex-col min-w-0 p-0 m-0 list-none ${RAIL_ROWS}`
 

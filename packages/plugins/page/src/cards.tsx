@@ -45,13 +45,14 @@ const ConsolePayload = pageOperation('console').output
 const TIME_FORMAT = new Intl.DateTimeFormat(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'})
 
 const CONSOLE_LIST = `m-0 p-0 list-none block w-full max-h-[13.75rem] overflow-auto text-[length:var(--chat-text-xs)] ${SUNKEN_SURFACE}`
-const LEVEL = 'text-[length:var(--chat-text-xs)] flex-none w-10 uppercase [font-family:var(--chat-mono)]'
+const LEVEL = 'text-cap-box text-[length:var(--chat-text-xs)] flex-none w-10 uppercase [font-family:var(--chat-mono)]'
 const LEVEL_QUIET = `${LEVEL} text-chat-text-3`
 const LEVEL_DANGER = `${LEVEL} text-chat-danger`
-const TIME = 'text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)] tabular-nums'
+const TIME =
+  'text-cap-box text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)] tabular-nums'
 const TEXT =
-  'text-[length:var(--chat-text-sm)] flex-1 min-w-0 whitespace-pre-wrap [color:var(--chat-text)] [font-family:var(--chat-mono)] [overflow-wrap:anywhere]'
-const TEXT_DANGER = `${DANGER_TEXT_CLASS} flex-1 min-w-0 [overflow-wrap:anywhere]`
+  'text-cap-box text-[length:var(--chat-text-sm)] flex-1 min-w-0 whitespace-pre-wrap [color:var(--chat-text)] [font-family:var(--chat-mono)] [overflow-wrap:anywhere]'
+const TEXT_DANGER = `text-cap-box ${DANGER_TEXT_CLASS} flex-1 min-w-0 [overflow-wrap:anywhere]`
 
 const ERROR_LEVELS: readonly string[] = ['error', 'uncaught', 'unhandled']
 
@@ -445,9 +446,9 @@ const HTML_CLASS = 'max-w-full'
 const A11Y_LIST = `m-0 p-0 list-none max-h-[13.75rem] w-full ${SUNKEN_SURFACE} overflow-auto`
 const LIST_ITEM = `text-[length:var(--chat-text-xs)] ${LIST_ROW_CLASS}`
 const ROLE =
-  'text-[length:var(--chat-text-xs)] flex-none [color:var(--chat-accent-link)] [font-family:var(--chat-mono)]'
-const A11Y_NAME = 'flex-1 min-w-0 whitespace-nowrap text-ellipsis [color:var(--chat-text)] overflow-hidden'
-const REF = 'text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)]'
+  'text-cap-box text-[length:var(--chat-text-xs)] flex-none [color:var(--chat-accent-link)] [font-family:var(--chat-mono)]'
+const A11Y_NAME = 'text-cap-box flex-1 min-w-0 whitespace-nowrap text-ellipsis [color:var(--chat-text)] overflow-hidden'
+const REF = 'text-cap-box text-[length:var(--chat-text-xs)] flex-none text-chat-text-3 [font-family:var(--chat-mono)]'
 
 export type A11yNode = Partial<ReturnType<typeof buildSnapshot>[number]>
 

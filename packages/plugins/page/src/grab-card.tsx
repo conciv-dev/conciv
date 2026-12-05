@@ -15,7 +15,8 @@ const CARD =
 const PREVIEW_SLOT = 'relative max-w-full'
 const OPEN_BUTTON =
   'absolute inset-0 cursor-pointer focus-visible:[outline:var(--chat-focus)] focus-visible:[outline-offset:-0.125rem]'
-const SOURCE_LINE = 'text-chat-text-2 flex gap-1.5 [word-break:break-all] items-center'
+const SOURCE_LINE = 'text-chat-text-2 flex gap-1.5 [word-break:break-all] items-start'
+const SOURCE_ICON = 'icon-line flex-none inline-flex items-center justify-center text-chat-accent'
 const AGENT_TEXT =
   'text-chat-text-2 [font-family:var(--chat-mono)] text-xs whitespace-pre-wrap [word-break:break-all] m-0'
 const CARD_SNAPSHOT = 'block w-auto h-auto max-w-full max-h-[40cqh]'
@@ -84,8 +85,10 @@ function GrabBody(props: {payload: StoredGrab; staged: boolean}): JSX.Element {
           <Show when={sourceLabel(source())}>
             {(label) => (
               <span class={SOURCE_LINE}>
-                <CornerDownRight class="text-chat-accent flex-none" size={12} aria-hidden="true" />
-                in {label()}
+                <span class={SOURCE_ICON}>
+                  <CornerDownRight size={12} aria-hidden="true" />
+                </span>
+                <span class="text-cap-box">in {label()}</span>
               </span>
             )}
           </Show>
@@ -150,7 +153,7 @@ function StoredGrabCard(props: {session: MountedSession; id: GrabId; staged: boo
           <Loader.Root size="sm" bare translations={{value: () => READING_LABEL}}>
             <Loader.Indicator class="text-chat-text-3 size-4" />
           </Loader.Root>
-          <span class={AGENT_TEXT}>{`${READING_LABEL}…`}</span>
+          <span class={`text-cap-box ${AGENT_TEXT}`}>{`${READING_LABEL}…`}</span>
         </div>
       }
     >

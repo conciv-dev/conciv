@@ -19,7 +19,7 @@ type FieldProps = {label: string; hint?: string; lock?: string}
 
 const SEGMENT_ROOT =
   '!grid w-full !gap-0.5 !p-0.5 !bg-chat-sunken ![border-color:var(--chat-line-soft)] !rounded-chat-sm'
-const SEGMENT_ITEM = '!min-h-7.5 !px-2 !text-[0.75rem] !rounded-[var(--chat-radius-chip)]'
+const SEGMENT_ITEM = '!text-[0.75rem] !rounded-[var(--chat-radius-chip)]'
 const SEGMENT_INDICATOR =
   '!rounded-[var(--chat-radius-chip)] !bg-chat-fill-strong ![border-color:var(--chat-line-2)] !shadow-none'
 
@@ -109,7 +109,7 @@ export function SkinField(props: FieldProps & {skins: readonly SkinName[]; shown
             <RadioGroup.Item class={SKIN} value={name}>
               <SkinPreview name={name} />
               <span class={SKIN_CAPTION}>
-                <RadioGroup.ItemText>{skinDefinition(name).label}</RadioGroup.ItemText>
+                <RadioGroup.ItemText class="block text-cap-box">{skinDefinition(name).label}</RadioGroup.ItemText>
                 <span class={MICRO}>{SKIN_TAG[name]}</span>
               </span>
               <RadioGroup.ItemControl class="hidden" />

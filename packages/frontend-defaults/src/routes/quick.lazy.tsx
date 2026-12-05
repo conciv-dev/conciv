@@ -28,7 +28,7 @@ import {PluginSession} from '../shell/plugin-surfaces.js'
 const CLOSE =
   'bg-transparent [border:none] text-chat-text-2 text-[1.375rem] cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
 
-const PANE_ACTION = 'text-chat-text-3 leading-none size-6'
+const PANE_ACTION = 'text-chat-text-3 text-xs leading-3.5 pad-optical-1.75 [&_svg]:icon-line'
 
 const ADD_PANE_FAILED_MESSAGE = 'conciv could not start a pane. Check the engine connection and retry.'
 
@@ -79,15 +79,15 @@ function QuickTerminalHeader(props: {
   onClose: () => void
 }): JSX.Element {
   return (
-    <header class="px-4.5 py-3 border-b border-b-chat-line-soft flex shrink-0 gap-3 items-center">
+    <header class="pad-optical-3.5 border-b border-b-chat-line-soft flex shrink-0 items-center">
       <span class="tracking-[-0.01em] font-semibold flex gap-2 items-center">
         <span class="text-base text-chat-accent" aria-hidden="true">
           ✦
         </span>
-        conciv
+        <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-[0.6875rem] text-chat-text-3 leading-none tracking-[0.08em] font-medium font-chat-mono px-2.25 py-1 border border-chat-line-2 rounded-chat-pill uppercase">
-        quick terminal
+      <span class="text-[0.6875rem] text-chat-text-3 leading-4 tracking-[0.08em] font-medium font-chat-mono pad-optical-1 border border-chat-line-2 rounded-chat-pill uppercase">
+        <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
       <TooltipIconButton tooltip="Pop out to a window" class={CLOSE} onClick={props.onPip}>
@@ -316,7 +316,7 @@ function QuickLayer(): JSX.Element {
                         if (focusedIndex() !== index()) focusPane(index())
                       }}
                     >
-                      <div class="text-xs text-chat-text-3 leading-none font-chat-mono px-3 py-2 border-b border-b-chat-line-soft flex shrink-0 gap-2 items-center">
+                      <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
                         <Suspense fallback={<SessionPillPending />}>
                           <SessionSelector
                             activeId={() => id}

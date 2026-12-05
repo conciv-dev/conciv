@@ -15,10 +15,10 @@ const LABEL =
   'inline-flex items-center gap-2 p-0 text-[0.8125rem] leading-snug font-medium text-chat-text-hi data-[disabled]:text-chat-text-2'
 const HELP = 'text-[0.75rem] leading-snug text-chat-text-2'
 const ERROR = 'flex items-start gap-1.5 text-[0.75rem] leading-snug text-chat-danger'
-const ICON = 'size-3.5 shrink-0 mt-px'
+const ICON = 'icon-line shrink-0'
 const CONTROL = {
   row: 'flex shrink-0 justify-end',
-  stack: 'flex flex-col min-w-0',
+  stack: 'flex flex-col gap-1 min-w-0',
 }
 
 type FieldShellProps = {
