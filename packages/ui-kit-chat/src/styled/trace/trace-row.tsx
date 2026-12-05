@@ -127,6 +127,7 @@ export function TraceFoldableRow(props: {
         open={open()}
         onOpenChange={(details) => fold.setOpen(details.open)}
         disabled={!foldable()}
+        lazyMount={false}
         class="min-w-0 w-full"
       >
         <Show
