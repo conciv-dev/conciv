@@ -12,13 +12,15 @@ import {
 import {
   e2ePackages,
   type E2eShardPlan,
+  hasDedicatedJob,
   parseTimings,
   planE2eShards,
   planShards,
   plannedPackages,
   readPackagePart,
   type ShardPlan,
-  type WorkspacePackage,
+  type PlannedPackage,
+  workspacePackages,
 } from './shards.ts'
 import {
   findFiles,
@@ -40,11 +42,10 @@ const VALUE_FLAGS = ['--timings', '--task', '--output', '--coverage', '--coverag
 
 type TaskConfig = {
   turboRuns: string[][]
-  reportRoots: string[]
   render: Partial<RenderOptions>
   affectedTasks: string[]
-  candidates: (rootDir: string) => WorkspacePackage[]
-  pack: (packages: WorkspacePackage[], timings: Record<string, number>) => (ShardPlan | E2eShardPlan)[]
+  candidates: (rootDir: string) => PlannedPackage[]
+  pack: (packages: PlannedPackage[], timings: Record<string, number>) => (ShardPlan | E2eShardPlan)[]
 }
 
 const E2E_APPS_CONCURRENCY = '50%'
@@ -52,7 +53,6 @@ const E2E_APPS_CONCURRENCY = '50%'
 const TASKS: Record<string, TaskConfig> = {
   test: {
     turboRuns: [['typecheck', 'test', '--continue=dependencies-successful']],
-    reportRoots: ['packages', 'apps'],
     render: {},
     affectedTasks: ['typecheck', 'test'],
     candidates: plannedPackages,
@@ -63,7 +63,6 @@ const TASKS: Record<string, TaskConfig> = {
       ['typecheck', '--continue'],
       ['test:e2e', '--continue', `--concurrency=${E2E_APPS_CONCURRENCY}`],
     ],
-    reportRoots: ['e2e', 'apps/site'],
     render: {title: 'E2e consumer apps', details: true},
     affectedTasks: ['typecheck', 'test:e2e'],
     candidates: e2ePackages,
@@ -131,8 +130,6 @@ function selectPackages(rootDir: string, tasks: string[]): AffectedSelection {
   )
 }
 
-const STORYBOOK_PACKAGE = 'conciv-storybook'
-
 function plan(args: string[]): void {
   const rootDir = process.cwd()
   const baseline = argValues(args, '--timings').reduce<Record<string, number>>(
@@ -147,7 +144,9 @@ function plan(args: string[]): void {
   const shards = config.pack(selected, baseline)
   const include = shards.map((shard) => ({...shard, packages: shard.packages.join(' ')}))
   const matrix = JSON.stringify({include})
-  const storybook = affected === null || affected.includes(STORYBOOK_PACKAGE)
+  const storybook =
+    affected === null ||
+    workspacePackages(rootDir).some((entry) => hasDedicatedJob(entry) && affected.includes(entry.name))
   const summary = renderPlanSummary(
     config.render.title ?? 'Package tests',
     selection,
@@ -205,16 +204,22 @@ function run(args: string[]): void {
   if (failures.length > 0) throw new AggregateError(failures, `${failures.length} turbo run(s) failed in this shard`)
 }
 
+function reportRoots(args: string[]): string[] {
+  return taskConfig(args)
+    .candidates(process.cwd())
+    .map(({dir}) => dir)
+}
+
 function report(args: string[]): void {
   const outputPath = argValue(args, '--output') ?? 'shard-report.json'
-  writeFileSync(outputPath, `${JSON.stringify(loadSummaries(taskConfig(args).reportRoots))}\n`)
+  writeFileSync(outputPath, `${JSON.stringify(loadSummaries(reportRoots(args)))}\n`)
 }
 
 const PACKAGE_DIR_SEPARATOR = '__'
 
 function coverage(args: string[]): void {
   const outputDir = argValue(args, '--output') ?? 'coverage-report'
-  for (const lcov of findFiles(taskConfig(args).reportRoots, 'lcov.info')) {
+  for (const lcov of findFiles(reportRoots(args), 'lcov.info')) {
     const reportDir = dirname(lcov)
     if (basename(reportDir) !== 'coverage') continue
     const packageDir = dirname(reportDir)

@@ -1,13 +1,22 @@
-import {existsSync, readFileSync, readdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {readFileSync, realpathSync} from 'node:fs'
+import {join, relative} from 'node:path'
 
-export type WorkspacePackage = {name: string; e2e: boolean}
+export type PlannedPackage = {
+  name: string
+  dir: string
+  scripts: string[]
+  dependencies: string[]
+  harnessClis: boolean
+}
+
+type PlannedEntry = Pick<PlannedPackage, 'name'>
 
 export type ShardPlan = {shard: string; packages: string[]}
 
 export type E2eShardPlan = {shard: string; harnesses: boolean; packages: string[]}
 
-export type ShardSizing = {
+type ShardSizing = {
   targetMs: number
   overheadMs: number
   minShards: number
@@ -16,13 +25,9 @@ export type ShardSizing = {
   splitHeavy: boolean
 }
 
-const PACKAGE_GROUPS = ['packages', 'packages/plugins', 'apps']
+const DEDICATED_JOB_SCRIPT = 'storybook'
 
-const E2E_GROUPS = ['e2e', 'apps']
-
-const PACKAGES_WITH_DEDICATED_JOBS = ['conciv-storybook']
-
-const E2E_HARNESS_PACKAGE = 'conciv-e2e-harnesses'
+const E2E_SCRIPT = 'test:e2e'
 
 const TARGET_SHARD_MS = 150_000
 const DEFAULT_PACKAGE_MS = 5_000
@@ -51,52 +56,79 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function hasE2eScript(manifest: Record<string, unknown>): boolean {
-  const scripts = manifest.scripts
-  return isRecord(scripts) && typeof scripts['test:e2e'] === 'string'
+function readKeys(value: unknown): string[] {
+  return isRecord(value) ? Object.keys(value) : []
 }
 
-function readPackage(dir: string): WorkspacePackage | null {
+function readPlannedPackage(dir: string): PlannedPackage {
   const manifestPath = join(dir, 'package.json')
-  if (!existsSync(manifestPath)) return null
   const manifest: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  if (!isRecord(manifest) || typeof manifest.name !== 'string')
-    throw new Error(`no usable package name in ${manifestPath}`)
-  if (!VALID_PACKAGE_NAME.test(manifest.name))
-    throw new Error(`invalid package name in ${manifestPath}: ${manifest.name}`)
-  return {name: manifest.name, e2e: hasE2eScript(manifest)}
+  if (!isRecord(manifest) || typeof manifest.name !== 'string' || !VALID_PACKAGE_NAME.test(manifest.name))
+    throw new Error(`no valid package name in ${manifestPath}`)
+  return {
+    name: manifest.name,
+    dir,
+    scripts: readKeys(manifest.scripts),
+    dependencies: [...readKeys(manifest.dependencies), ...readKeys(manifest.devDependencies)],
+    harnessClis: isRecord(manifest.conciv) && manifest.conciv.harnessClis === true,
+  }
 }
 
-function discoverPackages(rootDir: string, groupDirs: string[]): WorkspacePackage[] {
-  const found = groupDirs.flatMap((group) => {
-    const groupPath = join(rootDir, group)
-    if (!existsSync(groupPath)) return []
-    return readdirSync(groupPath, {withFileTypes: true})
-      .filter((entry) => entry.isDirectory())
-      .flatMap((entry) => readPackage(join(groupPath, entry.name)) ?? [])
-  })
-  return found.toSorted((a, b) => a.name.localeCompare(b.name))
+function listWorkspaceDirs(rootDir: string): string[] {
+  const listed: unknown = JSON.parse(
+    execFileSync('pnpm', ['ls', '--recursive', '--depth', '-1', '--json'], {
+      cwd: rootDir,
+      encoding: 'utf8',
+      maxBuffer: 50_000_000,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }),
+  )
+  if (!Array.isArray(listed)) throw new Error('pnpm ls --json did not list the workspace')
+  const root = realpathSync(rootDir)
+  return listed.flatMap((entry: unknown) =>
+    isRecord(entry) && typeof entry.path === 'string' && entry.path !== root
+      ? [join(rootDir, relative(root, entry.path))]
+      : [],
+  )
 }
 
-export function plannedPackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, PACKAGE_GROUPS).filter((entry) => !PACKAGES_WITH_DEDICATED_JOBS.includes(entry.name))
+export function workspacePackages(rootDir: string): PlannedPackage[] {
+  return listWorkspaceDirs(rootDir)
+    .map(readPlannedPackage)
+    .toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-export function e2ePackages(rootDir: string): WorkspacePackage[] {
-  return discoverPackages(rootDir, E2E_GROUPS).filter((entry) => entry.e2e)
+export function hasDedicatedJob(entry: PlannedPackage): boolean {
+  return entry.scripts.includes(DEDICATED_JOB_SCRIPT)
 }
 
-export function planE2eShards(packages: WorkspacePackage[], timings: Record<string, number>): E2eShardPlan[] {
+export function isE2eApp(entry: PlannedPackage): boolean {
+  return entry.scripts.includes(E2E_SCRIPT)
+}
+
+export function plannedPackages(rootDir: string): PlannedPackage[] {
+  return workspacePackages(rootDir).filter((entry) => !hasDedicatedJob(entry) && !isE2eApp(entry))
+}
+
+export function e2ePackages(rootDir: string): PlannedPackage[] {
+  return workspacePackages(rootDir).filter(isE2eApp)
+}
+
+export function planE2eShards(
+  packages: Pick<PlannedPackage, 'name' | 'harnessClis'>[],
+  timings: Record<string, number>,
+): E2eShardPlan[] {
+  const needHarnessClis = packages.filter((entry) => entry.harnessClis).map(({name}) => name)
   return planShards(packages, timings, E2E_SHARD_SIZING).map((plan) => ({
     shard: plan.shard,
-    harnesses: plan.packages.includes(E2E_HARNESS_PACKAGE),
+    harnesses: plan.packages.some((name) => needHarnessClis.includes(name)),
     packages: plan.packages,
   }))
 }
 
 const PART_SEPARATOR = '#'
 
-export type PackagePart = {name: string; part: {index: number; count: number} | null}
+type PackagePart = {name: string; part: {index: number; count: number} | null}
 
 export function readPackagePart(entry: string): PackagePart {
   const [name = entry, part] = entry.split(PART_SEPARATOR)
@@ -105,7 +137,7 @@ export function readPackagePart(entry: string): PackagePart {
   return {name, part: {index: Number(match[1]), count: Number(match[2])}}
 }
 
-type WeightedEntry = WorkspacePackage & {weightMs: number}
+type WeightedEntry = PlannedEntry & {weightMs: number}
 
 function partCount(entry: WeightedEntry, sizing: ShardSizing, limit: number): number {
   if (!sizing.splitHeavy) return 1
@@ -122,7 +154,7 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
 }
 
 export function planShards(
-  packages: WorkspacePackage[],
+  packages: PlannedEntry[],
   timings: Record<string, number>,
   sizing: ShardSizing = PACKAGE_SHARD_SIZING,
 ): ShardPlan[] {
@@ -145,7 +177,7 @@ export function planShards(
   const bins = Array.from({length: shardCount}, (_, index) => ({
     shard: `shard-${index + 1}`,
     loadMs: 0,
-    members: [] as WorkspacePackage[],
+    members: [] as PlannedEntry[],
   }))
   for (const entry of weighted) {
     const owner = readPackagePart(entry.name).name

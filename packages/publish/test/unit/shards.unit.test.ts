@@ -4,11 +4,7 @@ import {E2E_SHARD_SIZING, parseTimings, planShards, readPackagePart} from '../..
 describe('the CI shard plan', () => {
   test('splits a package heavier than one shard into parts, one part per shard, and keeps light packages whole', () => {
     const plan = planShards(
-      [
-        {name: '@internal/frontend-defaults', e2e: false},
-        {name: '@conciv/backend-defaults', e2e: false},
-        {name: '@conciv/types', e2e: false},
-      ],
+      [{name: '@internal/frontend-defaults'}, {name: '@conciv/backend-defaults'}, {name: '@conciv/types'}],
       {'@internal/frontend-defaults': 600_000, '@conciv/backend-defaults': 20_000, '@conciv/types': 10_000},
     )
     const appParts = plan.map((shard) =>
@@ -32,7 +28,7 @@ describe('the CI shard plan', () => {
 
   test('never gives one shard two parts of a package, even when the package alone wants more parts than there are shards', () => {
     const plan = planShards(
-      [{name: '@internal/frontend-defaults', e2e: false}],
+      [{name: '@internal/frontend-defaults'}],
       {'@internal/frontend-defaults': 600_000},
       {
         targetMs: 100_000,
@@ -52,7 +48,7 @@ describe('the CI shard plan', () => {
   })
 
   test('keeps an e2e app whole however heavy it is, weighing a multi-project app by the sum of its playwright projects', () => {
-    const plan = planShards([{name: 'conciv-e2e-next', e2e: true}], {'conciv-e2e-next': 3_000_000}, E2E_SHARD_SIZING)
+    const plan = planShards([{name: 'conciv-e2e-next'}], {'conciv-e2e-next': 3_000_000}, E2E_SHARD_SIZING)
 
     expect(plan.flatMap((shard) => shard.packages)).toEqual(['conciv-e2e-next'])
 
