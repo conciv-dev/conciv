@@ -56,7 +56,7 @@ describe.concurrent('outside agents', () => {
     expect(during.messages).toContainEqual(programRow('running'))
     expect(transcript(during.messages)).toEqual([
       expect.objectContaining({
-        id: after.messages[0]?.id,
+        id: transcript(after.messages)[0]?.id,
         parts: expect.arrayContaining([expect.objectContaining({type: 'tool-call', name: 'execute_typescript'})]),
       }),
     ])
