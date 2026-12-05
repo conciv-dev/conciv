@@ -8,7 +8,7 @@ The model is shadcn's Empty (https://ui.shadcn.com/docs/components/base/empty): 
 
 ## The kit component: `Empty` in `@conciv/ui-kit-system`
 
-File: `packages/ui-kit-system/src/empty.tsx`, exported from the package index next to `Callout`. It follows `callout.tsx` in shape: plain Solid parts in one object, each a semantic element with its props spread, `data-scope="empty"` and `data-part="<part>"`, and `class` merged last.
+File: `packages/ui-kit-system/src/empty.tsx`, exported from the package index next to `Callout`. It is shadcn's Empty (https://ui.shadcn.com/docs/components/base/empty) in Solid, with the same parts, the same elements, the same `data-slot` names and the same Media `variant` (`default` | `icon`), styled with our tokens. Each part is built on Ark's `ark` factory (`@ark-ui/solid/factory`, `ark.div`), so it takes `asChild` like every Ark part. Its props are spread, and `class` is merged last. The parts sit in one object, as `Callout` does.
 
 ```tsx
 export const Empty = {Root, Header, Media, Title, Description, Content}
@@ -25,7 +25,7 @@ export const Empty = {Root, Header, Media, Title, Description, Content}
 
 Spacing: Media sits a little above the title (gap ≈ 0.75rem). Title and description are tight (≈ 0.25rem). Header to Content is ≈ 1rem. Use the preset's tokens only: no arbitrary values where a token exists, no new CSS files.
 
-No `size` prop: a drawer or a section uses the same component, and it centres in whatever height it gets. Root is a `region` labelled by its Title (see Agent coverage), not a live region: the surface that loads it already announces loading.
+No `size` prop: a drawer or a section uses the same component, and it centres in whatever height it gets. Accessibility is exactly shadcn's: plain elements with `data-slot` (`empty`, `empty-header`, `empty-icon`, `empty-title`, `empty-description`, `empty-content`) and no ARIA role. The Title is text, Media is decoration, and the actions are real buttons that name themselves.
 
 A story (`empty.stories.tsx`) shows the icon tile with a title, description and one action, then the bare media variant. Its play function checks what a user reads: the title, the description and the action button by role.
 
@@ -38,8 +38,8 @@ Every component added to the kit is covered by the agent layer (`useMachine` fro
   - `CopyButton` for an id;
   - `Collapsible` for a long value.
 - No new kit part renders a raw `<button>`, `<a href>` or `onClick` element, so nothing on screen is something a person can press and the agent cannot.
-- **The agent can tell where an action sits.** Empty's Root is a labelled place: `role="region"`, with `aria-labelledby` pointing at its Title. So "Clear filters" is found within "No logs match these filters", and an agent reading the panel can tell an empty place from a broken one. DataList and Stat are static content the agent reads as text, like a Callout. Their links and copy buttons are registered through the parts above.
-- **Proof:** the kit's agent journey (`packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`) gains the steps where an agent finds an empty place by its title and presses its action. The app hears the press once, as from a person, with the agent as the source. These steps fold into an existing describe if one fits; otherwise the PR accounts for the new case under the test budget rules.
+- **The agent reaches every action.** Empty, DataList and Stat are static content the agent reads as text, like a Callout. Their actions, links and copy buttons are the registered parts above, so an agent finds "Clear filters" by its name and presses it.
+- **Proof:** the kit's agent journey (`packages/ui-kit-system/test/e2e/agent.e2e.test.tsx`) gains the steps where an agent finds an empty state's action by its name and presses it. The app hears the press once, as from a person, with the agent as the source. These steps fold into an existing describe if one fits; otherwise the PR accounts for the new case under the test budget rules.
 
 ## The plugin API: `ctx.ui.Empty`
 

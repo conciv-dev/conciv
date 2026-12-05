@@ -124,8 +124,13 @@ New, and why. Checked against Ark UI's own list (its MCP, 64 Solid components): 
 | Part       | Where                                       | Why                                                                                                                                                                                                                                                       |
 | ---------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Empty`    | kit + `ctx.ui.Empty` (`empty-state.md`)     | requested; every empty place                                                                                                                                                                                                                              |
-| `DataList` | kit + `ctx.ui.DataList`                     | the label/value facts. Today it is `Fields` in the plugin, the mono dump in the screenshot. Compound: `Root` (orientation horizontal or vertical), `Item`, `Label`, `Value`. Used here, and by every settings or details panel that lists facts. |
-| `Stat`     | kit + `ctx.ui.Stat`                         | a number with its label and an optional trend. The Overview tiles, a session's totals and a run's usage are the same thing drawn three ways today. Compound: `Root`, `Label`, `Value`, `Help`, optional trend slot.                             |
+| `DataList` | kit, and the internal `ui` for Insights     | the label/value facts. Today it is `Fields` in the plugin, the mono dump in the screenshot. Compound: `Root` (orientation horizontal or vertical), `Item`, `Label`, `Value`. Used here, and by every settings or details panel that lists facts. |
+| `Stat`     | kit, and the internal `ui` for Insights     | a number with its label and an optional trend. The Overview tiles, a session's totals and a run's usage are the same thing drawn three ways today. Compound: `Root`, `Label`, `Value`, `Help`, optional trend slot.                             |
+
+`DataList` and `Stat` follow Chakra's anatomy, which is built on Ark (shadcn has neither), in Solid, on Ark's `ark` factory with `asChild`:
+
+- `DataList.Root` is a `<dl>`, with `orientation` set to `horizontal` (label beside value, the default) or `vertical`. `DataList.Item` is a `<div>` holding `DataList.ItemLabel` (`<dt>`) and `DataList.ItemValue` (`<dd>`).
+- `Stat.Root` is a `<dl>`. `Stat.Label` is a `<dt>`, and `Stat.ValueText` is a `<dd>` with tabular numbers. `Stat.ValueUnit` is a `<span>` inside the value, `Stat.HelpText` a `<span>`, and `Stat.UpIndicator`/`Stat.DownIndicator` are trend marks with their own text for screen readers. `Stat.Group` lays several out in a row.
 
 The details view itself (header, status line, title, sections) stays in the Insights plugin: one component, `Details`, used by all three kinds. If a second plugin needs the same view, it moves to the kit then, not before.
 
