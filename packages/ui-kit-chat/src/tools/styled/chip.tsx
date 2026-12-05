@@ -24,12 +24,7 @@ const chip = cva(
     compoundVariants: [
       {
         kind: 'field',
-        tone: 'neutral',
-        class: 'bg-chat-accent/10 border border-chat-accent/42 text-chat-accent-link',
-      },
-      {
-        kind: 'field',
-        tone: 'accent',
+        tone: ['neutral', 'accent'],
         class: 'bg-chat-accent/10 border border-chat-accent/42 text-chat-accent-link',
       },
       {
