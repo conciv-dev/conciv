@@ -1,8 +1,10 @@
 import {
   createContext,
   createMemo,
+  createSignal,
   from,
   mergeProps,
+  on,
   Show,
   splitProps,
   useContext,
@@ -231,6 +233,12 @@ function Place(props: {contained: boolean; children: JSX.Element}): JSX.Element 
 
 type DrawerName = {title: string; label?: never} | {label: string; title?: never}
 
+function fractionsOfContent(snapPoints: zagDrawer.SnapPoint[], contentSize: number): zagDrawer.SnapPoint[] {
+  return snapPoints.map((point) =>
+    typeof point === 'number' && point <= 1 ? `${Math.round(point * contentSize)}px` : point,
+  )
+}
+
 function ReadyMadeDrawer(
   props: DrawerName & {
     open: boolean
@@ -247,18 +255,50 @@ function ReadyMadeDrawer(
 ): JSX.Element {
   const placement = () => props.placement ?? 'bottom'
   const passThrough = () => props.contained === true && props.modal === false
+  const [machine, setMachine] = createSignal<UseDrawerReturn>()
+  const contentSize = createMemo(() => machine()?.().getContentSize() ?? null)
+  const snapPoints = createMemo(() => {
+    const size = contentSize()
+    if (props.contained !== true || props.snapPoints === undefined || size === null) return props.snapPoints
+    return fractionsOfContent(props.snapPoints, size)
+  })
+  const active = createMemo(
+    on(
+      () => props.open,
+      () => createSignal(0),
+    ),
+  )
+  const api = useDrawer({
+    get open() {
+      return props.open
+    },
+    onOpenChange: (details) => props.onOpenChange?.(details.open),
+    onInteractOutside: (event) => props.onInteractOutside?.(event),
+    get swipeDirection() {
+      return SWIPE_DIRECTION[placement()]
+    },
+    get snapPoints() {
+      return snapPoints()
+    },
+    get snapPoint() {
+      return props.contained === true ? snapPoints()?.[active()[0]()] : undefined
+    },
+    onSnapPointChange: (details) => {
+      const index = (snapPoints() ?? []).findIndex(
+        (point, at) => point === details.snapPoint || props.snapPoints?.[at] === details.snapPoint,
+      )
+      if (index >= 0) active()[1](index)
+    },
+    get modal() {
+      return props.modal ?? true
+    },
+    get trapFocus() {
+      return props.trapFocus ?? props.modal ?? true
+    },
+  })
+  setMachine(() => api)
   return (
-    <Root
-      open={props.open}
-      onOpenChange={(details) => props.onOpenChange?.(details.open)}
-      onInteractOutside={(event) => props.onInteractOutside?.(event)}
-      swipeDirection={SWIPE_DIRECTION[placement()]}
-      snapPoints={props.snapPoints}
-      modal={props.modal ?? true}
-      trapFocus={props.trapFocus ?? props.modal ?? true}
-      lazyMount
-      unmountOnExit
-    >
+    <Ark.RootProvider value={api} lazyMount unmountOnExit>
       <Place contained={props.contained ?? false}>
         <Backdrop contained={props.contained} class={passThrough() ? 'pointer-events-none' : undefined} />
         <Positioner contained={props.contained}>
@@ -295,7 +335,7 @@ function ReadyMadeDrawer(
           </Content>
         </Positioner>
       </Place>
-    </Root>
+    </Ark.RootProvider>
   )
 }
 
