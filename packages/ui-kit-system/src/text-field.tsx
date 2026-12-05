@@ -1,21 +1,13 @@
-import {
-  createMemo,
-  createEffect,
-  createUniqueId,
-  mergeProps,
-  onCleanup,
-  onMount,
-  Show,
-  splitProps,
-  type JSX,
-} from 'solid-js'
+import {createMemo, createEffect, createUniqueId, mergeProps, onMount, Show, splitProps, type JSX} from 'solid-js'
 import {Field, useFieldContext} from '@ark-ui/solid/field'
 import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {mergeProps as mergeHandlers} from '@zag-js/solid'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {useMachine} from './agent/use-machine.js'
 import * as input from './machines/input/input.js'
 import * as textarea from './machines/textarea/textarea.js'
-import {applyAutosize, observeAutosize} from './autosize.js'
+import {applyAutosize} from './autosize.js'
 import {INPUT_FRAME} from './input-frame.js'
 
 const ROOT = 'flex flex-col gap-1'
@@ -158,16 +150,18 @@ export function TextArea(props: TextAreaProps): JSX.Element {
   let el: HTMLTextAreaElement | undefined
   let lastHeight = 0
   const grow = () => {
-    if (!el) return
+    if (!el?.isConnected) return
     const height = applyAutosize(el, local.minRows, local.maxRows)
     if (height === lastHeight) return
     lastHeight = height
     local.onHeightChange?.(height)
   }
-  onMount(() => {
-    grow()
-    if (el) onCleanup(observeAutosize(el, grow))
-  })
+  onMount(grow)
+  createResizeObserver(
+    () => el,
+    () => requestAnimationFrame(grow),
+  )
+  makeEventListener(document.fonts, 'loadingdone', grow)
   createEffect(() => {
     void local.value
     grow()

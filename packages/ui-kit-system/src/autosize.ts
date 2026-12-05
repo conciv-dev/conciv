@@ -39,6 +39,7 @@ const HIDDEN_STYLE: [string, string][] = [
   ['top', '0'],
   ['right', '0'],
   ['display', 'block'],
+  ['transition', 'none'],
 ]
 
 const CLONE_MARK = 'data-autosize-clone'
@@ -93,22 +94,4 @@ export function applyAutosize(el: HTMLTextAreaElement, minRows: number, maxRows:
   el.style.height = `${fit.height}px`
   el.style.overflowY = fit.overflowY
   return fit.height
-}
-
-export function observeAutosize(el: HTMLTextAreaElement, refit: () => void): () => void {
-  let lastWidth = el.clientWidth
-  let frame = 0
-  const observer = new ResizeObserver(() => {
-    if (el.clientWidth === lastWidth) return
-    lastWidth = el.clientWidth
-    cancelAnimationFrame(frame)
-    frame = requestAnimationFrame(refit)
-  })
-  observer.observe(el)
-  document.fonts.addEventListener('loadingdone', refit)
-  return () => {
-    cancelAnimationFrame(frame)
-    observer.disconnect()
-    document.fonts.removeEventListener('loadingdone', refit)
-  }
 }
