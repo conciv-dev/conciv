@@ -24,6 +24,7 @@ export const opticalRules: Rule[] = [
       ].join('\n'),
   ],
   ['px-optical-inset', {'padding-inline': 'var(--optical-inset)'}],
+  ['tracking-trim', {'margin-inline-end': 'calc(var(--unx-tracking, 0em) * -1)'}],
   [
     'icon-line',
     {width: '1lh', height: '1lh', 'margin-inline': 'calc(var(--optical-py, 0px) - var(--optical-px, 0px))'},

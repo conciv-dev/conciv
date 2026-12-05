@@ -101,7 +101,7 @@ function ActionList(props: {ui: InternalUi; actions: RecordingAction[]}): JSX.El
       <div class="flex flex-col gap-0.5">
         <For each={props.actions}>
           {(action) => (
-            <div class="text-chat-xs leading-[var(--chat-trace-gutter)] font-chat-mono flex gap-2 min-w-0 items-center">
+            <div class="text-chat-xs leading-chat-gutter font-chat-mono flex gap-2 min-w-0 items-center">
               <span class="text-cap-box text-chat-text-3 flex-none tabular-nums">{action.at}</span>
               <props.ui.Chip value={action.kind} compact />
               <props.ui.TruncatedText class="text-cap-box text-chat-text-2 flex-1 min-w-0" text={action.detail} />
