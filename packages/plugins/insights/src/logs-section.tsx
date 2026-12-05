@@ -1,15 +1,16 @@
 import {createMemo, onCleanup, Show, Suspense, untrack, type JSX} from 'solid-js'
 import {isEqual, isPlainObject} from 'es-toolkit'
+import {IR} from '@tanstack/db'
 import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {EventLevel} from '@conciv/protocol'
+import type {EventLevel, LogsTailInput} from '@conciv/protocol'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatDuration, RANGES, parseMessageJson, shortId} from './format.js'
 import type {Range} from './rpc.js'
 import type {InsightsData, LogRow} from './insights-data.js'
 import {Fields, FILTERS, Loaded, NoRows, SECTION, type Field, type SectionProps} from './loaded.js'
-import {DEV_SERVER_LOADS} from './logs-where.js'
+import {logsWhere} from './logs-where.js'
 import {Table, type Column} from './table.js'
 import {
   DEFAULT_FILTERS,
@@ -47,13 +48,6 @@ function sourceLabel(source: string | null): string {
   if (source === 'client') return 'Widget'
   if (source === 'engine') return 'Engine'
   return source ?? ''
-}
-
-function isPlumbing(row: LogRow): boolean {
-  const data = row.data
-  if (data === null) return false
-  if (Object.hasOwn(data, 'rpc')) return true
-  return data.kind === 'request' && DEV_SERVER_LOADS.some((initiator) => initiator === data.initiatorType)
 }
 
 function rowFields(row: LogRow): readonly Field[] {
@@ -177,15 +171,6 @@ function readFilters(view: View): LogFilters {
   }
 }
 
-function matchesFilters(row: LogRow, filters: LogFilters): boolean {
-  return (
-    (filters.levels.length === 0 || filters.levels.some((level) => level === row.level)) &&
-    (filters.source === 'all' || row.source === filters.source) &&
-    (filters.plumbing || !isPlumbing(row)) &&
-    (row.message ?? '').toLowerCase().includes(filters.text.toLowerCase())
-  )
-}
-
 function LogList(props: {
   ui: InternalUi
   view: View
@@ -246,23 +231,24 @@ function LogList(props: {
   )
 }
 
+function readTailInput(filters: LogFilters): LogsTailInput {
+  const text = new IR.Func<boolean>('ilike', [new IR.PropRef(['message']), new IR.Value(`%${filters.text}%`)])
+  return {
+    level: filters.levels.length > 0 ? [...filters.levels] : undefined,
+    source: filters.source === 'all' ? undefined : filters.source,
+    where: logsWhere(filters.text === '' ? undefined : text, filters.plumbing),
+  }
+}
+
 async function followTail(
   utils: QueryUtils,
   data: InsightsData,
   filters: LogFilters,
   signal: AbortSignal,
 ): Promise<void> {
-  const events = await utils.logs.tail.call(
-    {
-      level: filters.levels.length > 0 ? [...filters.levels] : undefined,
-      source: filters.source === 'all' ? undefined : filters.source,
-    },
-    {signal},
-  )
+  const events = await utils.logs.tail.call(readTailInput(filters), {signal})
   const collection = data.logs(filters.range, filters.plumbing)
-  for await (const event of events) {
-    if (matchesFilters(event, filters)) await collection.utils.writeUpsert(event)
-  }
+  for await (const event of events) await collection.utils.writeUpsert(event)
 }
 
 function LiveTail(props: {utils: () => QueryUtils; data: InsightsData; filters: LogFilters}): JSX.Element {
