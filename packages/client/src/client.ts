@@ -46,15 +46,19 @@ export type {ChatSession} from './chat.js'
 import {createTanstackQueryUtils, type RouterUtils} from '@orpc/tanstack-query'
 import {contractCode} from '@conciv/protocol'
 import {engineErrors} from '@conciv/errors'
+import {MIN_DELAY, type MinDelayTiming} from '@conciv/types/min-delay'
 import {minDelay} from './min-delay.js'
 
-export function makeQueryUtils(client: EngineClient): RouterUtils<EngineClient> {
+export type QueryUtilsOptions = {readonly minDelay?: MinDelayTiming}
+
+export function makeQueryUtils(client: EngineClient, options: QueryUtilsOptions = {}): RouterUtils<EngineClient> {
+  const timing = options.minDelay ?? MIN_DELAY
   return createTanstackQueryUtils(client, {
     queryInterceptors: [
       ({fnContext, next}) =>
-        fnContext.client.getQueryData(fnContext.queryKey) === undefined ? minDelay(next()) : next(),
+        fnContext.client.getQueryData(fnContext.queryKey) === undefined ? minDelay(next(), timing) : next(),
     ],
-    mutationInterceptors: [({next}) => minDelay(next())],
+    mutationInterceptors: [({next}) => minDelay(next(), timing)],
   })
 }
 
