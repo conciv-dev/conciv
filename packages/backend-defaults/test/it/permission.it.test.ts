@@ -2,6 +2,7 @@ import {describe} from 'vitest'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 import {z} from 'zod'
+import {hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
 
 describe.concurrent('asks', () => {
   test('a permission rule that denies the action fails the call and says it is denied', async ({
@@ -22,7 +23,7 @@ describe.concurrent('asks', () => {
     )
   })
 
-  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped on the program's row, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result, capped like any script result, in the same run through wait_jobs", async ({
+  test("a tool's fallback ask makes the call wait for approval even when every action is allowed, a program call stopped while it waits says it was stopped on the program's row, a call still waiting after 10 s answers a running job whose result reaches the idle session once allowed, and a turn whose script runs past 10 s gets its result, capped like any script result, in the same run through wait_jobs while the run streams one program row from running to succeeded that a reload reads", async ({
     createEngine,
     connect,
     expect,
@@ -97,13 +98,20 @@ describe.concurrent('asks', () => {
       TestLLM.text('Read it'),
     )
     const thirdAsked = await engine.event('permission.asked')
-    const reading = engine.session.send('Read my third note')
+    const rpc = connect(engine)
+    const reading = sendTurn(rpc, engine.session.id, 'Read my third note')
     const third = z.object({id: z.string()}).parse((await thirdAsked.arrived).data)
     const waiting = await engine.gate()
     await engine.clock.advance(waiting.started)
     await waiting.release()
     await engine.rpc.call('asks', 'reply', {sessionId: engine.session.id, requestId: third.id, decision: 'once'})
-    await reading
+    const streamed = streamedRows(await reading)
+
+    expect(new Set(streamed.map((row) => row.id)).size).toBe(1)
+    expect(streamed.map((row) => row.program.status)).toEqual(expect.arrayContaining(['running', 'succeeded']))
+    expect(streamed.at(-1)?.program).toEqual(expect.objectContaining({toolCallId: 'c2', status: 'succeeded'}))
+    const reloaded = await hydratedRows(rpc, engine.session.id)
+    expect(reloaded.filter((row) => row.id === streamed.at(-1)?.id)).toEqual([streamed.at(-1)])
 
     const [handedOff, waited] = (await engine.requests()).slice(-2)
     expect(JSON.stringify(handedOff?.messages.at(-1))).toContain(String.raw`\"status\":\"running\"`)
