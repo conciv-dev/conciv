@@ -7,7 +7,7 @@ type QueueStripProps = {queue: readonly QueuedMessage[]}
 const VISIBLE_LIMIT = 3
 
 const STRIP =
-  'flex flex-col gap-[3px] py-2.5 pe-chat-inset ps-chat-inset [background:var(--chat-queue-bg)] [border-block-start:1px_solid_var(--chat-line-soft)]'
+  'flex flex-col gap-[3px] py-2 pe-chat-inset ps-chat-inset [background:var(--chat-queue-bg)] [border-block-start:1px_solid_var(--chat-line-soft)]'
 const HEADER = 'flex items-center gap-[9px]'
 const CAP = 'block text-cap-box'
 const HEADER_LABEL = `${CAP} [font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.13em] [color:var(--chat-microlabel)]`
@@ -16,12 +16,13 @@ const ROW = 'flex items-center gap-1.5 min-w-0'
 const BRANCH = `${CAP} flex-none [font-family:var(--chat-mono)] text-[12px] [color:var(--chat-glyph)]`
 const MARK = `${CAP} flex-none text-[11px] [color:var(--chat-faint)]`
 const TEXT = `${CAP} flex-1 min-w-0 truncate text-[12.5px] [font-family:var(--chat-font)] [color:var(--chat-text-2)]`
-const STATE = `${CAP} [font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-faint)]`
+const STATE_TYPE = '[font-family:var(--chat-mono)] text-[9.5px] uppercase tracking-[0.1em] [color:var(--chat-faint)]'
+const STATE = `${CAP} ${STATE_TYPE}`
 const ACTION =
   'flex-none pad-optical-1 rounded-chat-sm bg-transparent [border:none] cursor-pointer text-[10.5px] [transition:color_120ms_var(--chat-ease),background-color_120ms_var(--chat-ease)] hover:[background:var(--chat-fill)] focus-visible:[outline:var(--chat-focus)] focus-visible:[outline-offset:0.125rem]'
 const REMOVE = `${ACTION} [color:var(--chat-text-3)] hover:[color:var(--chat-danger)]`
 const STEER = `${ACTION} [color:var(--chat-accent)]`
-const MORE_ROW = `${ROW} ${STATE}`
+const MORE_ROW = `${ROW} ${STATE_TYPE}`
 
 function branchGlyph(last: boolean): string {
   return last ? '└─' : '├─'
