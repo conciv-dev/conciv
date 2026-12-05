@@ -7,12 +7,13 @@ import {scaleBand} from '@tanstack/charts/scales/band'
 import {scaleLinear} from '@tanstack/charts/scales/linear'
 import {Chart} from '@tanstack/charts/solid'
 import {tooltip} from '@tanstack/charts/tooltip'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {countLabel, formatBucket, formatBucketSpan, formatCost, formatCount, RANGES, rangeLabel} from './format.js'
 import type {InsightsData, ResultEntry} from './insights-data.js'
-import type {Range} from './rpc.js'
-import {Empty, FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
-import {useRefilter, type View} from './view-state.js'
+import type {Range, RunStatus} from './rpc.js'
+import {FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
+import {DEFAULT_FILTERS, useRefilter} from './view-state.js'
 
 type Bucket = {readonly start: number; readonly value: number}
 type StatusGroup = 'Completed' | 'Failed' | 'Other'
@@ -89,15 +90,31 @@ function TipCard(props: {title: string; children?: JSX.Element}): JSX.Element {
   )
 }
 
-function Tile(props: {label: string; value: string; buckets: readonly Bucket[]}): JSX.Element {
+type Drill = () => void
+
+function Tile(props: {
+  ui: InternalUi
+  label: string
+  value: string
+  buckets: readonly Bucket[]
+  onOpen: Drill
+}): JSX.Element {
   const id = createUniqueId()
   const definition = createMemo(() => {
     const buckets = props.buckets
-    const highest = Math.max(...buckets.map((bucket) => bucket.value))
+    const highest = Math.max(0, ...buckets.map((bucket) => bucket.value))
+    const empty = highest === 0
     return defineChart(
       {
-        marks: [lineY(buckets, {x: 'start', y: 'value', stroke: 'var(--chat-accent)', strokeWidth: 1.5})],
-        scales: {x: {scale: scaleLinear}, y: {scale: scaleLinear().domain([0, highest > 0 ? highest : 1])}},
+        marks: [
+          lineY(buckets, {
+            x: 'start',
+            y: 'value',
+            stroke: empty ? 'var(--chat-line-2)' : 'var(--chat-accent)',
+            strokeWidth: 1.5,
+          }),
+        ],
+        scales: {x: {scale: scaleLinear}, y: {scale: scaleLinear().domain(empty ? [-0.1, 1] : [0, highest])}},
         guides: false,
         margin: 0,
         theme: THEME,
@@ -109,22 +126,38 @@ function Tile(props: {label: string; value: string; buckets: readonly Bucket[]})
     <div
       role="group"
       aria-labelledby={id}
-      class="p-3 border border-chat-line rounded-chat-surface-md bg-chat-fill-soft flex flex-col gap-1 min-w-0"
+      class="border border-chat-line rounded-chat-surface-md bg-chat-fill-soft flex min-w-0"
     >
-      <span id={id} class="text-chat-sm text-chat-text-2">
-        {props.label}
-      </span>
-      <span class="text-chat-lg text-chat-text-hi tabular-nums">{props.value}</span>
-      <div aria-hidden="true" class="h-7 min-w-0">
-        <Show when={props.buckets.some((bucket) => bucket.value > 0)}>
-          <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
-        </Show>
-      </div>
+      <props.ui.Button
+        variant="ghost"
+        size="small"
+        class="rounded-chat-surface-md flex-1 min-w-0"
+        onClick={() => props.onOpen()}
+      >
+        <span class="py-1.5 flex flex-1 flex-col gap-1 min-w-0 items-start">
+          <span id={id} class="text-chat-sm text-chat-text-2">
+            {props.label}
+          </span>
+          <span class="text-chat-lg text-chat-text-hi tabular-nums">{props.value}</span>
+          <span aria-hidden="true" class="h-7 min-w-0 w-full">
+            <Show when={props.buckets.length > 1}>
+              <Chart definition={definition()} height={28} initialWidth={120} ariaLabel={`${props.label} over time`} />
+            </Show>
+          </span>
+        </span>
+      </props.ui.Button>
     </div>
   )
 }
 
-function ChartBox(props: {title: string; empty: string | undefined; children: JSX.Element}): JSX.Element {
+type ChartEmpty = {readonly icon: IconName; readonly title: string; readonly sentence: string}
+
+function ChartBox(props: {
+  ui: InternalUi
+  title: string
+  empty: ChartEmpty | undefined
+  children: JSX.Element
+}): JSX.Element {
   const id = createUniqueId()
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
@@ -132,13 +165,25 @@ function ChartBox(props: {title: string; empty: string | undefined; children: JS
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
-        {(sentence) => <p class="text-chat-sm text-chat-text-3 m-0">{sentence()}</p>}
+        {(empty) => (
+          <props.ui.Empty
+            class="border border-chat-line rounded-chat-surface-md border-dashed flex-none h-40"
+            icon={<props.ui.Icon name={empty().icon} />}
+            title={empty().title}
+            description={empty().sentence}
+          />
+        )}
       </Show>
     </section>
   )
 }
 
-function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: string | undefined}): JSX.Element {
+function CostChart(props: {
+  ui: InternalUi
+  range: Range
+  buckets: readonly Bucket[]
+  empty: ChartEmpty | undefined
+}): JSX.Element {
   const definition = createMemo(() => {
     const range = props.range
     const buckets = props.buckets
@@ -161,7 +206,7 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
     )
   })
   return (
-    <ChartBox title="Cost over time" empty={props.empty}>
+    <ChartBox ui={props.ui} title="Cost over time" empty={props.empty}>
       <Chart
         definition={definition()}
         height={CHART_HEIGHT}
@@ -183,11 +228,12 @@ function CostChart(props: {range: Range; buckets: readonly Bucket[]; empty: stri
 }
 
 function RunsChart(props: {
+  ui: InternalUi
   range: Range
   step: number
   rows: readonly StatusCount[]
   peak: number
-  empty: string | undefined
+  empty: ChartEmpty | undefined
 }): JSX.Element {
   const definition = createMemo(() => {
     const range = props.range
@@ -233,7 +279,7 @@ function RunsChart(props: {
     )
   })
   return (
-    <ChartBox title="Runs over time" empty={props.empty}>
+    <ChartBox ui={props.ui} title="Runs over time" empty={props.empty}>
       <Chart
         definition={definition()}
         height={CHART_HEIGHT}
@@ -269,7 +315,13 @@ function RunsChart(props: {
   )
 }
 
-function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; empty: string | undefined}): JSX.Element {
+function ErrorsChart(props: {
+  ui: InternalUi
+  range: Range
+  services: readonly ServiceCount[]
+  empty: ChartEmpty | undefined
+  onService: (service: string) => void
+}): JSX.Element {
   const definition = createMemo(() => {
     const services = props.services
     const highest = Math.max(...services.map((entry) => entry.count))
@@ -303,12 +355,15 @@ function ErrorsChart(props: {range: Range; services: readonly ServiceCount[]; em
     )
   })
   return (
-    <ChartBox title="Errors by service" empty={props.empty}>
+    <ChartBox ui={props.ui} title="Errors by service" empty={props.empty}>
       <Chart
         definition={definition()}
         height={props.services.length * SERVICE_ROW + 32}
         initialWidth={480}
         class="min-w-0"
+        onSelect={(point) => {
+          if (point !== null) props.onService(point.datum.service)
+        }}
         ariaLabel={`Errors by service, ${rangeLabel(props.range)}`}
         renderTooltipBody={(tip) => (
           <Show when={tip.points[0]?.datum}>
@@ -344,11 +399,17 @@ function readTotal(tiles: readonly ResultEntry[], id: string): number {
   return tiles.find((entry) => entry.id === id)?.value ?? 0
 }
 
+type Drills = {
+  readonly runs: (statuses: RunStatus[]) => void
+  readonly errors: (service: string) => void
+}
+
 function OverviewBody(props: {
   ui: InternalUi
   data: InsightsData
   range: Range
   onRange: (range: Range) => void
+  drill: Drills
 }): JSX.Element {
   const ids = createMemo(
     () => {
@@ -387,47 +448,102 @@ function OverviewBody(props: {
   const services = createMemo(() => serviceRows().map((entry) => ({service: entry.id, count: entry.value})))
   const total = (id: string) => readTotal(tiles(), id)
   const quiet = () => total('runs') === 0 && total('errors') === 0
-  const noRuns = () => (total('runs') === 0 ? `No runs in the ${label()}.` : undefined)
-  const noCost = () => (total('cost') === 0 ? `No cost recorded in the ${label()}.` : undefined)
-  const noErrors = () => (total('errors') === 0 ? `No errors in the ${label()}.` : undefined)
+  const noRuns = (): ChartEmpty | undefined =>
+    total('runs') === 0
+      ? {icon: 'list-checks', title: 'No runs yet', sentence: `No runs in the ${label()}.`}
+      : undefined
+  const noCost = (): ChartEmpty | undefined =>
+    total('cost') === 0
+      ? {icon: 'sparkles', title: 'No cost yet', sentence: `No cost recorded in the ${label()}.`}
+      : undefined
+  const noErrors = (): ChartEmpty | undefined =>
+    total('errors') === 0
+      ? {icon: 'circle-alert', title: 'No errors', sentence: `No errors in the ${label()}.`}
+      : undefined
   return (
     <div class="@container flex flex-col gap-4 min-w-0">
       <div class="gap-2 grid grid-cols-2 @md:grid-cols-4">
-        <Tile label="Cost" value={formatCost(total('cost'))} buckets={readTile(tiles(), 'cost')} />
-        <Tile label="Runs" value={formatCount(total('runs'))} buckets={readTile(tiles(), 'runs')} />
-        <Tile label="Failed runs" value={formatCount(total('failedRuns'))} buckets={readTile(tiles(), 'failedRuns')} />
-        <Tile label="Errors" value={formatCount(total('errors'))} buckets={readTile(tiles(), 'errors')} />
+        <Tile
+          ui={props.ui}
+          label="Cost"
+          value={formatCost(total('cost'))}
+          buckets={readTile(tiles(), 'cost')}
+          onOpen={() => props.drill.runs([])}
+        />
+        <Tile
+          ui={props.ui}
+          label="Runs"
+          value={formatCount(total('runs'))}
+          buckets={readTile(tiles(), 'runs')}
+          onOpen={() => props.drill.runs([])}
+        />
+        <Tile
+          ui={props.ui}
+          label="Failed runs"
+          value={formatCount(total('failedRuns'))}
+          buckets={readTile(tiles(), 'failedRuns')}
+          onOpen={() => props.drill.runs(['failed'])}
+        />
+        <Tile
+          ui={props.ui}
+          label="Errors"
+          value={formatCount(total('errors'))}
+          buckets={readTile(tiles(), 'errors')}
+          onOpen={() => props.drill.errors('')}
+        />
       </div>
       <Show
         when={!quiet()}
         fallback={
-          <div class="flex flex-col items-center">
-            <Empty>{`Nothing happened in the ${label()}.`}</Empty>
+          <props.ui.Empty
+            icon={<props.ui.Icon name="inbox" />}
+            title={`Nothing happened in the ${label()}`}
+            description="Runs and errors show here as the agent works and the app logs."
+          >
             <Show when={props.range !== '7d'}>
               <props.ui.Button size="small" variant="neutral" onClick={() => props.onRange('7d')}>
                 Show last 7 days
               </props.ui.Button>
             </Show>
-          </div>
+          </props.ui.Empty>
         }
       >
-        <CostChart range={props.range} buckets={cost()} empty={noCost()} />
+        <CostChart ui={props.ui} range={props.range} buckets={cost()} empty={noCost()} />
         <RunsChart
+          ui={props.ui}
           range={props.range}
           step={readStep(cost())}
           rows={statusRows()}
           peak={Math.max(0, ...readTile(tiles(), 'runs').map((bucket) => bucket.value))}
           empty={noRuns()}
         />
-        <ErrorsChart range={props.range} services={services()} empty={noErrors()} />
+        <ErrorsChart
+          ui={props.ui}
+          range={props.range}
+          services={services()}
+          empty={noErrors()}
+          onService={(service) => props.drill.errors(service)}
+        />
       </Show>
     </div>
   )
 }
 
-export function OverviewSection(props: SectionProps & {view: View}): JSX.Element {
+export function OverviewSection(props: SectionProps): JSX.Element {
   const {pending, refilter} = useRefilter(() => props.view)
   const showRange = (range: Range) => refilter('overview', {range})
+  const range = () => props.view.state.applied.overview.range
+  const drill: Drills = {
+    runs: (statuses) => {
+      refilter('runs', {...DEFAULT_FILTERS.runs, statuses, range: range()})
+      props.view.set('section', 'Runs')
+    },
+    errors: (service) => {
+      refilter('logs', {...DEFAULT_FILTERS.logs, levels: ['error', 'fatal'], service, range: range()})
+      props.view.set('logs', 'draft', '')
+      props.view.set('section', 'Logs')
+    },
+  }
   return (
     <div class={SECTION}>
       <div role="toolbar" aria-label="Filters" class={FILTERS}>
@@ -440,12 +556,7 @@ export function OverviewSection(props: SectionProps & {view: View}): JSX.Element
       </div>
       <div class="overscroll-contain flex-1 min-h-0 overflow-y-auto">
         <Loaded ui={props.ui} what="overview" busy={pending()}>
-          <OverviewBody
-            ui={props.ui}
-            data={props.data}
-            range={props.view.state.applied.overview.range}
-            onRange={showRange}
-          />
+          <OverviewBody ui={props.ui} data={props.data} range={range()} onRange={showRange} drill={drill} />
         </Loaded>
       </div>
     </div>

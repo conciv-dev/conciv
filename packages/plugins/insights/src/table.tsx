@@ -18,6 +18,7 @@ type TableProps<Row> = {
   readonly readKey: (row: Row) => string
   readonly columns: readonly Column<Row>[]
   readonly onRowClick?: (row: Row) => void
+  readonly readCurrent?: (row: Row) => boolean
   readonly rowHint?: string
   readonly busy?: boolean
   readonly more?: boolean
@@ -45,7 +46,7 @@ const HEADER_CELL = 'text-chat-text-2 font-medium px-1.5 py-0.5 text-start bg-ch
 const CELL = 'px-1.5 py-0.5 truncate'
 const ROW = 'border-b border-chat-line'
 const ACTION_ROW =
-  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
+  'border-b border-chat-line cursor-pointer trans-bg hover:bg-chat-fill aria-[current=true]:bg-chat-fill-strong outline-none focus-visible:[outline:0.125rem_solid_var(--chat-accent)] focus-visible:[outline-offset:-0.125rem]'
 
 function readShownClass<Row>(column: Column<Row>, classes: Record<Size, string>): string {
   return column.shownFrom === undefined ? '' : classes[column.shownFrom]
@@ -122,6 +123,7 @@ export function Table<Row>(props: TableProps<Row>): JSX.Element {
                 class={actionable() ? ACTION_ROW : ROW}
                 tabIndex={readTabIndex(row())}
                 aria-describedby={describedBy()}
+                aria-current={props.readCurrent?.(row()) === true ? 'true' : undefined}
                 onFocus={() => setFocus('key', props.readKey(row()))}
                 onClick={() => open(row())}
                 onKeyDown={(event) => moveWithKeys(event, row())}

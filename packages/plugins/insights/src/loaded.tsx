@@ -1,30 +1,20 @@
 import {ErrorBoundary, For, Show, Suspense, type JSX} from 'solid-js'
-import type {QueryUtils} from '@conciv/client'
+import type {IconName} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
+import type {DetailsDeps} from './details-deps.js'
 import type {InsightsData} from './insights-data.js'
 import {rangeLabel} from './format.js'
 import type {Range} from './rpc.js'
 
-export type SectionProps = {
-  readonly ui: InternalUi
-  readonly utils: () => QueryUtils
-  readonly data: InsightsData
-}
+export type SectionProps = DetailsDeps & {readonly data: InsightsData}
+
+const LIST = new Intl.ListFormat(undefined, {type: 'conjunction'})
 
 type LoadedProps = {
   readonly ui: InternalUi
   readonly what: string
   readonly busy?: boolean
   readonly children: JSX.Element
-}
-
-function Loading(props: {ui: InternalUi; what: string}): JSX.Element {
-  return (
-    <div role="status" class="text-chat-sm text-chat-text-3 py-6 flex gap-2 items-center justify-center">
-      <props.ui.Loader size="small" />
-      {`Loading ${props.what}`}
-    </div>
-  )
 }
 
 function readMessage(error: unknown): string {
@@ -43,7 +33,7 @@ export function Loaded(props: LoadedProps): JSX.Element {
         </div>
       )}
     >
-      <Suspense fallback={<Loading ui={props.ui} what={props.what} />}>
+      <Suspense fallback={<props.ui.Loading title={`Loading ${props.what}`} />}>
         <div
           aria-busy={props.busy === true ? 'true' : undefined}
           class="flex flex-1 flex-col gap-3 min-h-0 min-w-0 aria-busy:opacity-60"
@@ -55,45 +45,38 @@ export function Loaded(props: LoadedProps): JSX.Element {
   )
 }
 
-export function Empty(props: {children: string}): JSX.Element {
-  return <p class="text-chat-sm text-chat-text-3 m-0 py-6 text-center">{props.children}</p>
-}
-
 type NoRowsProps = {
   readonly ui: InternalUi
   readonly what: string
-  readonly range: Range
-  readonly filtered: boolean
+  readonly icon: IconName
+  readonly range: Range | undefined
+  readonly fills: string
+  readonly filters: readonly string[]
   readonly onClear: () => void
 }
 
 export function NoRows(props: NoRowsProps): JSX.Element {
+  const unfiltered = () => {
+    const range = props.range
+    return range === undefined ? `No ${props.what} yet` : `No ${props.what} in the ${rangeLabel(range)}`
+  }
   return (
-    <Show when={props.filtered} fallback={<Empty>{`No ${props.what} in the ${rangeLabel(props.range)}.`}</Empty>}>
-      <div class="flex flex-col items-center">
-        <Empty>{`No ${props.what} match these filters.`}</Empty>
+    <Show
+      when={props.filters.length > 0}
+      fallback={
+        <props.ui.Empty icon={<props.ui.Icon name={props.icon} />} title={unfiltered()} description={props.fills} />
+      }
+    >
+      <props.ui.Empty
+        icon={<props.ui.Icon name="search" />}
+        title={`No ${props.what} match these filters`}
+        description={`Filtered by ${LIST.format(props.filters)}.`}
+      >
         <props.ui.Button size="small" variant="neutral" onClick={() => props.onClear()}>
           Clear filters
         </props.ui.Button>
-      </div>
+      </props.ui.Empty>
     </Show>
-  )
-}
-
-export type Field = {readonly label: string; readonly value: string | number | null}
-
-export function Fields(props: {fields: readonly Field[]}): JSX.Element {
-  return (
-    <dl class="text-chat-xs m-0 gap-x-3 gap-y-0.5 grid grid-cols-[auto_1fr] min-w-0">
-      <For each={props.fields.filter((field) => field.value !== null && field.value !== '')}>
-        {(field) => (
-          <>
-            <dt class="text-chat-text-3">{field.label}</dt>
-            <dd class="text-chat-text-2 font-chat-mono m-0 min-w-0 break-anywhere">{String(field.value)}</dd>
-          </>
-        )}
-      </For>
-    </dl>
   )
 }
 
@@ -116,3 +99,11 @@ export function Parts(props: {values: readonly string[]}): JSX.Element {
 
 export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0'
 export const FILTERS = 'flex flex-wrap gap-2 items-center shrink-0'
+
+export function ListArea(props: {children: JSX.Element}): JSX.Element {
+  return (
+    <div class="flex flex-1 flex-col min-h-0 relative overflow-hidden isolate [&>[data-part=backdrop]]:pointer-events-none">
+      {props.children}
+    </div>
+  )
+}

@@ -2,83 +2,27 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {isEqual, median, sumBy} from 'es-toolkit'
 import {inArray, useLiveQuery} from '@tanstack/solid-db'
+import {useQueryClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
-import type {InternalUi} from '@internal/frontend-app-api'
-import {countLabel, formatCost, formatDuration, formatTokens, RANGES} from './format.js'
-import type {InsightsData} from './insights-data.js'
-import {FILTERS, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
-import {Table, type Column} from './table.js'
+import {sessionOptions} from './details-deps.js'
+import {DetailsDrawer, openDetails} from './details-drawer.js'
+import {countLabel, formatCost, formatDuration, RANGES, rangeLabel} from './format.js'
+import {FILTERS, ListArea, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, type Range, type Run, type RunStatus} from './rpc.js'
-import {DEFAULT_FILTERS, isFiltered, toggled, useRefilter, type RunFilters, type View} from './view-state.js'
+import {runColumns, STATUS_LABEL} from './run-rows.js'
+import {runTargets} from './session-details.js'
+import {Table} from './table.js'
+import {DEFAULT_FILTERS, toggled, useRefilter, type RunFilters} from './view-state.js'
 
 const PAGE = 50
 
-type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
+const LIST = new Intl.ListFormat(undefined, {type: 'disjunction'})
 
-const STATUS_LABEL: Record<RunStatus, string> = {
-  running: 'Running',
-  interrupted: 'Interrupted',
-  completed: 'Completed',
-  failed: 'Failed',
-  aborted: 'Stopped',
-}
-
-const STATUS_TONE: Record<RunStatus, Tone> = {
-  running: 'running',
-  interrupted: 'warning',
-  completed: 'success',
-  failed: 'danger',
-  aborted: 'neutral',
-}
-
-export function runColumns(ui: InternalUi): Column<Run>[] {
+function filterNames(filters: RunFilters): string[] {
   return [
-    {
-      id: 'started',
-      header: 'Started',
-      width: 96,
-      cell: (run) => <ui.RelativeTime value={new Date(run.startedAt)} />,
-    },
-    {
-      id: 'status',
-      header: 'Status',
-      width: 96,
-      cell: (run) => (
-        <span class="inline-flex gap-1.5 items-center">
-          <ui.StatusDot tone={STATUS_TONE[run.status]} />
-          {STATUS_LABEL[run.status]}
-        </span>
-      ),
-    },
-    {id: 'model', header: 'Model', cell: (run) => <span class="font-chat-mono">{run.model ?? ''}</span>},
-    {
-      id: 'cost',
-      header: 'Cost',
-      width: 72,
-      cell: (run) => <span class="tabular-nums">{formatCost(run.usage?.totalCostUsd)}</span>,
-    },
-    {id: 'harness', header: 'Harness', width: 88, shownFrom: '2xl', cell: (run) => run.harnessId},
-    {
-      id: 'duration',
-      header: 'Duration',
-      width: 80,
-      shownFrom: 'xl',
-      cell: (run) => <span class="tabular-nums">{formatDuration(run.durationMs)}</span>,
-    },
-    {
-      id: 'tokens',
-      header: 'Tokens',
-      width: 136,
-      shownFrom: '3xl',
-      cell: (run) => <span class="tabular-nums">{formatTokens(run.usage)}</span>,
-    },
-    {
-      id: 'error',
-      header: 'Error',
-      shownFrom: 'md',
-      cell: (run) => <span class="text-chat-danger">{run.status === 'failed' ? (run.error ?? '') : ''}</span>,
-    },
-  ]
+    filters.statuses.length > 0 ? LIST.format(filters.statuses.map((status) => STATUS_LABEL[status])) : '',
+    filters.range === DEFAULT_FILTERS.runs.range ? '' : rangeLabel(filters.range),
+  ].filter((name) => name !== '')
 }
 
 function RunsSummary(props: {runs: readonly Run[]}): JSX.Element {
@@ -100,17 +44,12 @@ function RunsSummary(props: {runs: readonly Run[]}): JSX.Element {
   )
 }
 
-function RunsList(props: {
-  ui: InternalUi
-  data: InsightsData
-  view: View
-  shown: number
-  onMore: () => void
-  loadingMore: boolean
-  onClear: () => void
-}): JSX.Element {
+function RunsList(
+  props: SectionProps & {shown: number; onMore: () => void; loadingMore: boolean; onClear: () => void},
+): JSX.Element {
   const filters = () => props.view.state.applied.runs
   const columns = createMemo(() => runColumns(props.ui))
+  const queryClient = useQueryClient()
   const query = createMemo(
     () => ({range: filters().range, statuses: [...filters().statuses], shown: props.shown}),
     undefined,
@@ -133,8 +72,10 @@ function RunsList(props: {
         <NoRows
           ui={props.ui}
           what="runs"
-          range={filters().range}
-          filtered={isFiltered(props.view, 'runs')}
+          icon="list-checks"
+          range={props.view.state.chosen.runs.range}
+          fills="Runs appear here when the agent works in this project."
+          filters={filterNames(props.view.state.chosen.runs)}
           onClear={props.onClear}
         />
       }
@@ -149,12 +90,17 @@ function RunsList(props: {
         more={loaded().length > props.shown}
         onMore={props.onMore}
         loadingMore={props.loadingMore}
+        onRowClick={(run) => {
+          const open = () => openDetails(props.view, 'runs', {kind: 'run', run}, runTargets(runs()))
+          void queryClient.ensureQueryData(sessionOptions(props.rpc, run.sessionId)).then(open, open)
+        }}
+        rowHint="Opens the run details"
       />
     </Show>
   )
 }
 
-export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
+export function RunsSection(props: SectionProps): JSX.Element {
   const chosen = () => props.view.state.chosen.runs
   const {pending, start, refilter} = useRefilter(() => props.view)
   const [paging, setPaging] = createStore({shown: PAGE})
@@ -190,17 +136,18 @@ export function RunsSection(props: SectionProps & {view: View}): JSX.Element {
           onChange={(range) => rerun({range})}
         />
       </div>
-      <Loaded ui={props.ui} what="runs" busy={pending()}>
-        <RunsList
-          ui={props.ui}
-          data={props.data}
-          view={props.view}
-          shown={paging.shown}
-          onMore={showMore}
-          loadingMore={pending()}
-          onClear={() => rerun(DEFAULT_FILTERS.runs)}
-        />
-      </Loaded>
+      <ListArea>
+        <Loaded ui={props.ui} what="runs" busy={pending()}>
+          <RunsList
+            {...props}
+            shown={paging.shown}
+            onMore={showMore}
+            loadingMore={pending()}
+            onClear={() => rerun(DEFAULT_FILTERS.runs)}
+          />
+        </Loaded>
+        <DetailsDrawer deps={props} section="runs" />
+      </ListArea>
     </div>
   )
 }

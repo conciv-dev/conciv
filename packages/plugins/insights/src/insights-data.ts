@@ -11,9 +11,11 @@ import {
 import {queryCollectionOptions} from '@tanstack/query-db-collection'
 import {onCleanup} from 'solid-js'
 import type {PluginClient, QueryClient, QueryUtils, RpcEventPayload} from '@conciv/client'
+import {minDelay} from '@conciv/frontend-plugin-api'
 import {rangeStart} from './format.js'
 import {logsWhere} from './logs-where.js'
 import {
+  hasActivity,
   RUN_STATUSES,
   type Insights,
   type LiveView,
@@ -230,13 +232,15 @@ function logsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
         const options = context.meta?.loadSubsetOptions
         const where = logsWhere(options?.where, plumbing)
         const sort = readSort(options)
-        return readWindow<LogRow>(
-          (cursor, limit, signal) =>
-            rpc
-              .rows({scope: {range}, where, sort, limit, cursor}, {signal})
-              .then((page) => ({rows: page.events, next: page.next})),
-          options,
-          context.signal,
+        return minDelay(
+          readWindow<LogRow>(
+            (cursor, limit, signal) =>
+              rpc
+                .rows({scope: {range}, where, sort, limit, cursor}, {signal})
+                .then((page) => ({rows: page.events, next: page.next})),
+            options,
+            context.signal,
+          ),
         )
       },
     }),
@@ -255,34 +259,38 @@ function runsCollection(rpc: InsightsClient, queryClient: QueryClient, range: Ra
       queryFn: (context) => {
         const options = context.meta?.loadSubsetOptions
         const status = readStatuses(options)
-        return readWindow<Run>(
-          (cursor, limit, signal) =>
-            rpc
-              .runs({scope: {range}, status, limit, cursor}, {signal})
-              .then((page) => ({rows: page.runs, next: page.next})),
-          options,
-          context.signal,
+        return minDelay(
+          readWindow<Run>(
+            (cursor, limit, signal) =>
+              rpc
+                .runs({scope: {range}, status, limit, cursor}, {signal})
+                .then((page) => ({rows: page.runs, next: page.next})),
+            options,
+            context.signal,
+          ),
         )
       },
     }),
   )
 }
 
-function sessionsCollection(rpc: InsightsClient, queryClient: QueryClient) {
+function sessionsCollection(rpc: InsightsClient, queryClient: QueryClient, current: string | undefined) {
   return createCollection(
     queryCollectionOptions({
-      queryKey: rpc.sessions.key(),
+      queryKey: rpc.sessions.key({input: {current}}),
       syncMode: 'on-demand',
       autoIndex: 'eager',
       defaultIndexType: BasicIndex,
       queryClient,
       getKey: (session: SessionRow) => session.id,
       queryFn: (context) =>
-        readWindow<SessionRow>(
-          (cursor, limit, signal) =>
-            rpc.sessions({limit, cursor}, {signal}).then((page) => ({rows: page.sessions, next: page.next})),
-          context.meta?.loadSubsetOptions,
-          context.signal,
+        minDelay(
+          readWindow<SessionRow>(
+            (cursor, limit, signal) =>
+              rpc.sessions({limit, cursor, current}, {signal}).then((page) => ({rows: page.sessions, next: page.next})),
+            context.meta?.loadSubsetOptions,
+            context.signal,
+          ),
         ),
     }),
   )
@@ -292,13 +300,14 @@ type RowChange = RpcEventPayload<typeof Insights, 'rowChanged'>['data']
 
 type LogsCollection = ReturnType<typeof logsCollection>
 type RunsCollection = ReturnType<typeof runsCollection>
+type SessionsCollection = ReturnType<typeof sessionsCollection>
 
 export type InsightsData = {
   readonly results: ReturnType<typeof resultsCollection>
   readonly viewId: (view: LiveView) => string
   readonly logs: (range: Range, plumbing: boolean) => LogsCollection
   readonly runs: (range: Range) => RunsCollection
-  readonly sessions: ReturnType<typeof sessionsCollection>
+  readonly sessions: (current: string | undefined) => SessionsCollection
 }
 
 function isSyncing(collection: Pick<Collection, 'status'>): boolean {
@@ -308,9 +317,18 @@ function isSyncing(collection: Pick<Collection, 'status'>): boolean {
 export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient, utils: QueryUtils): InsightsData {
   const known = new Map<string, LiveView>()
   const results = resultsCollection(rpc, known)
-  const sessions = sessionsCollection(rpc, queryClient)
+  const sessions = new Map<string, SessionsCollection>()
   const logs = new Map<string, LogsCollection>()
   const runs = new Map<Range, RunsCollection>()
+
+  const readSessions = (current: string | undefined): SessionsCollection => {
+    const scope = current ?? ''
+    const found = sessions.get(scope)
+    if (found !== undefined) return found
+    const made = sessionsCollection(rpc, queryClient, current)
+    sessions.set(scope, made)
+    return made
+  }
 
   const readLogs = (range: Range, plumbing: boolean): LogsCollection => {
     const scope = `${range}|${plumbing}`
@@ -337,11 +355,17 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
       )
       .map(([, collection]) => collection.utils.writeUpsert(run))
 
-  const writeSession = (change: Extract<RowChange, {table: 'sessions'}>): Promise<unknown> => {
-    if (!isSyncing(sessions)) return Promise.resolve()
-    if (!('delete' in change)) return sessions.utils.writeUpsert(change.upsert)
-    return sessions.has(change.delete) ? sessions.utils.writeDelete(change.delete) : Promise.resolve()
-  }
+  const writeSession = (change: Extract<RowChange, {table: 'sessions'}>): Promise<unknown> =>
+    Promise.all(
+      [...sessions]
+        .filter(([, collection]) => isSyncing(collection))
+        .map(([scope, collection]) => {
+          const kept = 'upsert' in change && hasActivity(change.upsert, scope === '' ? undefined : scope)
+          if (kept) return collection.utils.writeUpsert(change.upsert)
+          const id = 'upsert' in change ? change.upsert.id : change.delete
+          return collection.has(id) ? collection.utils.writeDelete(id) : Promise.resolve()
+        }),
+    )
 
   const changeRun = (run: Run): Promise<unknown> =>
     Promise.all([
@@ -358,7 +382,7 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
   onCleanup(() => {
     stopRows()
     void results.cleanup()
-    void sessions.cleanup()
+    sessions.forEach((collection) => void collection.cleanup())
     logs.forEach((collection) => void collection.cleanup())
     runs.forEach((collection) => void collection.cleanup())
   })
@@ -369,5 +393,5 @@ export function createInsightsData(rpc: InsightsClient, queryClient: QueryClient
     return id
   }
 
-  return {results, viewId, logs: readLogs, runs: readRuns, sessions}
+  return {results, viewId, logs: readLogs, runs: readRuns, sessions: readSessions}
 }
