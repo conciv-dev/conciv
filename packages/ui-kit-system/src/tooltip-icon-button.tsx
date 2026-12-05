@@ -15,7 +15,7 @@ export type TooltipIconButtonSide = 'top' | 'bottom' | 'left' | 'right'
 export type TooltipIconButtonSize = 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg'
 
 const BASE =
-  'inline-flex items-center justify-center [&_svg]:block [&_svg]:shrink-0 cursor-pointer trans-btn focus-ring disabled:opacity-50 disabled:cursor-not-allowed active:not-disabled:[transform:scale(0.97)]'
+  'inline-flex items-center justify-center svg:block svg:shrink-0 cursor-pointer trans-btn focus-ring disabled:opacity-50 disabled:cursor-not-allowed press-scale'
 
 const VARIANT: Record<TooltipIconButtonVariant, string> = {
   ghost: 'rounded-chat-surface-md bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',

@@ -20,7 +20,7 @@ export type TruncatedTextSide = 'top' | 'bottom' | 'left' | 'right'
 
 const ROUNDING_SLACK = 1
 
-export const CLIP_REVEAL = 'max-w-[25rem] [overflow-wrap:anywhere]'
+export const CLIP_REVEAL = 'max-w-100 wrap-anywhere'
 
 function isClipped(element: HTMLElement | undefined): boolean {
   if (element === undefined) return false
