@@ -1,4 +1,5 @@
 import {toolErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
 import {observable} from 'solid-js'
@@ -459,6 +460,20 @@ const isPlain = (value: unknown) =>
   value === null ||
   (Array.isArray(value) && value.every((item) => typeof item !== 'object'))
 
+const guesses = [
+  toolErrors.ACT_NOT_FOUND.code,
+  toolErrors.ACT_NO_BUTTON.code,
+  toolErrors.ACT_NOT_IN_SECTION.code,
+  toolErrors.ACT_ONE_CHOICE.code,
+  toolErrors.ACT_NO_ITEM.code,
+  toolErrors.ACT_NO_ITEM_VALUE.code,
+]
+
+const isGuess = (thrown: unknown) => EvlogError.isEvlogError(thrown) && guesses.some((guess) => guess === thrown.code)
+
+const isUnanswered = (thrown: unknown) =>
+  EvlogError.isEvlogError(thrown) && thrown.code === toolErrors.ACT_UNANSWERED.code
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const limit = 100
@@ -542,9 +557,6 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     folder: undefined,
     watching: false,
   }
-  const unfound = new WeakMap<Error, string>()
-  const guessed = new WeakSet<Error>()
-  const unanswered = new WeakSet<Error>()
   const view = () => registry.read()
   const {bound, componentLabel, rowOf, rowElementOf, shownParts, ownParts, stateKeys} = view()
 
@@ -594,19 +606,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     )
   }
 
-  const wrongGuess = (message: string) => {
-    const error = new Error(message)
-    guessed.add(error)
-    return error
-  }
+  const isUnfound = (error: unknown): error is EvlogError =>
+    EvlogError.isEvlogError(error) && error.code === toolErrors.ACT_NOT_FOUND.code
 
-  const notFound = (message: string, looked = message) => {
-    const error = wrongGuess(message)
-    unfound.set(error, looked)
-    return error
+  const lookedFor = (missing: EvlogError) => {
+    const looked = missing.internal?.looked
+    return isUnfound(looked) ? looked : missing
   }
-
-  const isUnfound = (error: unknown): error is Error => error instanceof Error && unfound.has(error)
 
   const current = (entry: Entry) => view().entryByToken(entry.token) ?? entry
 
@@ -929,9 +935,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         return pick
       }
       if (near.length > 1) {
-        throw new Error(
-          `"${ref}" names ${near.length} components: ${near.map(placedName).join(', ')}. Use a ref${near.some(({entry}) => entry.sections?.length) ? `, or put its section first, like "${near.map(({entry}) => entry.sections?.at(-1)).find(Boolean)} > ${ref}"` : ''}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.`,
-        )
+        throw toolErrors.ACT_REF_AMBIGUOUS({
+          ref,
+          components: near.map(placedName),
+          section: near.map(({entry}) => entry.sections?.at(-1)).find(Boolean),
+        })
       }
     }
     const offLimits = [...view().entries.values()].some(
@@ -941,9 +949,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           (words.trim() && wordsOf(`${entry.label ?? ''} ${entry.row ?? ''}`).includes(words))),
     )
     if (offLimits) {
-      throw new Error(`"${ref}" isn't available to agents here. Ask the person.`)
+      throw toolErrors.ACT_OFF_LIMITS({ref})
     }
-    const labels = shownNow.map(({entry}) => entry.label).filter(Boolean)
+    const labels = shownNow.flatMap(({entry}) => (entry.label ? [entry.label] : []))
     const closed = shownNow.flatMap(({entry, instance, parts}) => {
       const {items} = describe(entry, instance, parts)
       const value = instance.get().value
@@ -955,14 +963,14 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     })
     const over = shownNow.some(({parts}) => isInert(parts)) ? above() : undefined
     const buttons = over ? buttonsOf(over.parts).map(textOrName) : []
-    const none = `No component "${ref}" on the page. Its labels: ${[...new Set(labels)].slice(0, 30).join(', ') || 'none'}.`
-    const cover = over
-      ? ` ${over.entry.label ?? over.entry.component} (${over.entry.ref}) is open over the rest of the page${buttons.length ? `, with the buttons ${buttons.join(', ')}` : ''}: finish it or close it before a step on what it covers.`
-      : ''
-    throw notFound(
-      `${none}${closed.length ? ` It may be behind one of these, which a step can open first: ${closed.join('; ')}.` : ''}${cover}`,
-      `${none}${cover}`,
-    )
+    const lookup = {
+      ref,
+      labels: [...new Set(labels)].slice(0, 30),
+      over: over && `${over.entry.label ?? over.entry.component} (${over.entry.ref})`,
+      buttons,
+    }
+    const looked = toolErrors.ACT_NOT_FOUND({...lookup, behind: []})
+    throw closed.length ? toolErrors.ACT_NOT_FOUND({...lookup, behind: closed, internal: {looked}}) : looked
   }
 
   const apart = (components: AgentComponent[]) => {
@@ -1171,7 +1179,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       })
       const matches = exact.length ? exact : near.length ? near : loose
       if (matches.length > 1) {
-        throw new Error(`"${text}" names ${matches.length} buttons in ${entry.ref}. Use the whole text of one.`)
+        throw toolErrors.ACT_BUTTON_AMBIGUOUS({text, count: matches.length, ref: entry.ref})
       }
       return {buttons: all, button: matches[0]}
     }
@@ -1206,7 +1214,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     const {buttons, button} = found
     if (!button) {
-      throw wrongGuess(`No button "${text}" in ${entry.ref}. Buttons: ${buttons.map(textOrName).join(', ') || 'none'}.`)
+      throw toolErrors.ACT_NO_BUTTON({text, ref: entry.ref, buttons: buttons.map(textOrName)})
     }
     const refuseDisabled = async () => {
       if (!button.matches(':disabled') && button.getAttribute('aria-disabled') !== 'true') {
@@ -1215,7 +1223,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (opened) {
         await close()
       }
-      throw new Error(`"${textOrName(button)}" in ${entry.ref} is disabled now.`)
+      throw toolErrors.ACT_PART_DISABLED({part: textOrName(button), name: entry.ref})
     }
     await refuseDisabled()
     const pressed = `Pressed "${textOrName(button)}"`
@@ -1541,18 +1549,20 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const [way, ...others] = await behind(() => findsOne(name, action, text, fresh))
       const namedWay = (each: Place[]) => each.map((place) => place.item.label).join(' > ')
       if (way && others.length) {
-        throw new Error(
-          `"${name}" is in ${others.length + 1} closed sections: ${[way, ...others].map(namedWay).join(', ')}. Put the one you mean first, like "${way.at(-1)?.item.label} > ${name}".`,
-          {cause: missing},
-        )
+        throw toolErrors.ACT_IN_SECTIONS({
+          name,
+          sections: [way, ...others].map(namedWay),
+          last: way.at(-1)?.item.label,
+          cause: missing,
+        })
       }
       if (!way) {
         if (scope) {
-          throw wrongGuess(`No "${name}" in a section or tab named like "${scope.place}".`)
+          throw toolErrors.ACT_NOT_IN_SECTION({name, place: scope.place})
         }
         const [split, ...more] = splits(ref, true)
         if (!split || more.length) {
-          throw owner.state.partial ? missing : notFound(unfound.get(missing) ?? missing.message)
+          throw owner.state.partial ? missing : lookedFor(missing)
         }
         const before = new Set(live().map(({entry}) => entry.ref))
         for (const place of split.route) {
@@ -1626,13 +1636,9 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       return ok
     }
     if (signal?.aborted) {
-      throw new Error(`${stepAction.action} on ${stepAction.ref} was cancelled.`)
+      throw toolErrors.ACT_CANCELLED({action: stepAction.action, ref: stepAction.ref})
     }
-    const silent = new Error(
-      `No answer to ${stepAction.action} on ${stepAction.ref} in ${wait < 1000 ? `${wait} ms` : `${Math.round(wait / 1000)} seconds`}, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.`,
-    )
-    unanswered.add(silent)
-    throw silent
+    throw toolErrors.ACT_UNANSWERED({action: stepAction.action, ref: stepAction.ref, wait})
   }
 
   async function perform(
@@ -1663,7 +1669,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const held = key ? (state[key] ?? null) : undefined
       const name = `${entry.label ?? entry.component} (${entry.ref})`
       if (redact(entry, held) !== held) {
-        throw new Error(`${name} is private, so expect can't check it.`)
+        throw toolErrors.ACT_EXPECT_PRIVATE({name})
       }
       const shownLabel = describe(entry, instance, parts).items?.find((item) => item.value === held)?.label
       const words = typeof args[0] === 'string' ? wordsOf(args[0]) : ''
@@ -1671,15 +1677,16 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       const fits = !!key && (sameValue(held, args[0]) || (shownLabel !== undefined && sameValue(shownLabel, args[0])))
       if (!fits && !onRow) {
         const now = words && entry.row ? entry.row : key ? held : entry.row
-        throw new Error(`${name} is ${JSON.stringify(now ?? null)}, not ${JSON.stringify(args[0])}.`)
+        throw toolErrors.ACT_EXPECT_MISMATCH({name, held: now, expected: args[0]})
       }
       return {ref: entry.ref, result: null}
     }
     if (isInert(parts)) {
       const over = above()?.entry
-      throw new Error(
-        `${entry.label ?? entry.component} (${entry.ref}) is behind ${over ? `${over.label ?? over.component} (${over.ref}), which is open` : 'what is open'}. Finish that or close it first.`,
-      )
+      throw toolErrors.ACT_COVERED({
+        name: `${entry.label ?? entry.component} (${entry.ref})`,
+        over: over && `${over.label ?? over.component} (${over.ref})`,
+      })
     }
     const {actions, disabled, items} = describe(entry, instance, parts)
     if (entry.agent?.reveals) {
@@ -1713,10 +1720,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         request.confirm = confirm
       }
       if (confirm && !allow) {
-        throw new Error(`Needs a person: "${confirm}". Ask them to ${what} themselves.`)
+        throw toolErrors.ACT_NEEDS_PERSON({confirm, what})
       }
       if (!(await allowed(request))) {
-        throw new Error(confirm ? `The person said no to "${confirm}".` : `The app refused ${action} on ${entry.ref}.`)
+        throw confirm ? toolErrors.ACT_PERSON_DECLINED({confirm}) : toolErrors.ACT_APP_REFUSED({action, ref: entry.ref})
       }
       asked.add(key)
       return true
@@ -1745,7 +1752,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     let press: Awaited<ReturnType<typeof pressing>> | undefined
     if (action === 'press') {
       if (!actions.includes('press')) {
-        throw new Error(`${entry.component} ${entry.ref} has nothing to press now.`)
+        throw toolErrors.ACT_NOTHING_TO_PRESS({component: entry.component, ref: entry.ref})
       }
       const text = args[0] === undefined ? undefined : String(args[0])
       press = await pressing(entry, instance, text, () => ask(args, targetsOf(), `press "${text}"`))
@@ -1753,30 +1760,34 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     } else {
       const method = apiOf(instance)[action]
       if (!isMethod(method) || disabled || !takes(entry, action)) {
-        throw new Error(
-          `${entry.component} ${entry.ref} takes no ${action} now. It takes: ${actions.join(', ') || 'nothing'}.${actions.includes('press') ? pressable(instance) : ''}`,
-        )
+        throw toolErrors.ACT_ACTION_UNAVAILABLE({
+          component: entry.component,
+          ref: entry.ref,
+          action,
+          actions,
+          press: actions.includes('press') ? pressable(instance) : '',
+        })
       }
       if (/^(open|close|toggle)$/.test(action) && args[0] === undefined && Array.isArray(instance.get().value)) {
-        throw new Error(
-          `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes one of its items: ${items?.map((item) => item.label).join(', ') || 'none'}.`,
-        )
+        throw toolErrors.ACT_ITEM_NEEDED({
+          action,
+          name: `${entry.label ?? entry.component} (${entry.ref})`,
+          items: items?.map((item) => item.label) ?? [],
+        })
       }
       if (/^(expand|collapse|toggle)$/.test(action) && Array.isArray(args[0])) {
-        throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
+        throw toolErrors.ACT_ONE_ITEM({action, name: `${entry.label ?? entry.component} (${entry.ref})`})
       }
       const runsCommand = action === 'run' && entry.component === 'command'
       if (runsCommand && args[0] == null) {
         const highlighted = instance.get().value
         if (highlighted == null) {
-          throw new Error(`Name the command to run in ${entry.label ?? entry.component} (${entry.ref}).`)
+          throw toolErrors.ACT_COMMAND_UNNAMED({name: `${entry.label ?? entry.component} (${entry.ref})`})
         }
         args = [highlighted, ...args.slice(1)]
       }
       if (runsCommand && typeof args[0] !== 'string') {
-        throw new Error(
-          `Name one command to run in ${entry.label ?? entry.component} (${entry.ref}), by its value or label.`,
-        )
+        throw toolErrors.ACT_COMMAND_NOT_ONE({name: `${entry.label ?? entry.component} (${entry.ref})`})
       }
       const closed = entry.agent?.closed && instance.get().allowCustomValue !== true
       const opens = 'setOpen' in apiOf(instance)
@@ -1803,7 +1814,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const control = bound(instance).find((part) => part.el.matches('input, textarea'))?.el
         const most = control && 'maxLength' in control && typeof control.maxLength === 'number' ? control.maxLength : -1
         if (most >= 0 && typed.length > most) {
-          throw new Error(`setValue on ${name} takes at most ${most} characters, not ${typed.length}.`)
+          throw toolErrors.ACT_TEXT_TOO_LONG({name, most, length: typed.length})
         }
       }
       const given = args[0]
@@ -1812,7 +1823,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const rest = given.trim().replace(/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i, '')
         const byLabel = opens && (Number.isNaN(number) || rest.trim())
         if (!byLabel && (Number.isNaN(number) || /^[\s,.']*\d/.test(rest))) {
-          throw new Error(`${entry.component} ${entry.ref} takes a number.`)
+          throw toolErrors.ACT_NOT_A_NUMBER({component: entry.component, ref: entry.ref})
         }
         if (!byLabel) {
           args = [Array.isArray(state.value) ? [number] : number, ...args.slice(1)]
@@ -1825,9 +1836,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           list.length !== count ||
           list.some((value: unknown) => typeof value !== 'number' || !Number.isFinite(value))
         ) {
-          throw new Error(
-            `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes ${count === 1 ? 'a number' : `a list of ${count} numbers, one for each thumb`}.`,
-          )
+          throw toolErrors.ACT_NUMBERS_NEEDED({name: `${entry.label ?? entry.component} (${entry.ref})`, count})
         }
         args = [list, ...args.slice(1)]
       }
@@ -1839,7 +1848,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         typeof args[0] !== 'string' &&
         !(typeof args[0] === 'number' && Number.isFinite(args[0]))
       ) {
-        throw new Error(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a number.`)
+        throw toolErrors.ACT_NUMBERS_NEEDED({name: `${entry.label ?? entry.component} (${entry.ref})`, count: 1})
       }
       if (action === 'setValue') {
         const {min, max} = state
@@ -1848,17 +1857,20 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const outside = [args[0]]
           .flat()
           .find(
-            (value) =>
+            (value): value is number =>
               typeof value === 'number' && ((low !== undefined && value < low) || (high !== undefined && value > high)),
           )
         if (outside !== undefined) {
-          throw new Error(
-            `setValue on ${entry.label ?? entry.component} (${entry.ref}) takes a number ${low !== undefined && high !== undefined ? `from ${min} to ${max}` : low !== undefined ? `of ${min} or more` : `of ${max} or less`}, not ${outside}.`,
-          )
+          throw toolErrors.ACT_OUT_OF_RANGE({
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+            low,
+            high,
+            value: outside,
+          })
         }
       }
       if (action === 'setValue' && closed && Array.isArray(args[0]) && !Array.isArray(state.value)) {
-        throw wrongGuess(`setValue on ${entry.label ?? entry.component} (${entry.ref}) takes one item, not a list.`)
+        throw toolErrors.ACT_ONE_CHOICE({name: `${entry.label ?? entry.component} (${entry.ref})`})
       }
       if (
         action === 'setValue' &&
@@ -1881,9 +1893,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         typeof readPrimitiveOptions(entry.component)[listKey] !== 'function'
       ) {
         if (typeof args[0] !== 'string') {
-          throw new Error(
-            `${action} on ${entry.label ?? entry.component} (${entry.ref}) takes a list, not ${JSON.stringify(args[0]) ?? 'nothing'}.`,
-          )
+          throw toolErrors.ACT_LIST_NEEDED({
+            action,
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+            given: args[0],
+          })
         }
         args = [[args[0]], ...args.slice(1)]
       }
@@ -1926,9 +1940,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           const foundItems = listItemsNow.filter((item) => label && fold(item.label) === label)
           const [match] = foundItems
           if (foundItems.length > 1) {
-            throw new Error(
-              `"${String(args[0])}" names ${foundItems.length} items in ${name}: ${foundItems.map((item) => item.value).join(', ')}. Use a value.`,
-            )
+            throw toolErrors.ACT_ITEM_AMBIGUOUS({
+              text: String(args[0]),
+              name,
+              values: foundItems.map((item) => item.value),
+            })
           }
           if (match) {
             const listed = data?.find((item) => fold(item.label) === label)
@@ -1943,14 +1959,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
             action !== 'setQuery' &&
             (entry.secret || !holds(args[0]))
           ) {
-            throw wrongGuess(
-              `No item "${String(args[0])}" in ${name}. Its items: ${
-                listItemsNow
-                  .slice(0, 20)
-                  .map((item) => item.label)
-                  .join(', ') || 'none'
-              }${listItemsNow.length > 20 ? ', …' : ''}.`,
-            )
+            throw toolErrors.ACT_NO_ITEM({
+              text: String(args[0]),
+              name,
+              items: listItemsNow.slice(0, 20).map((item) => item.label),
+              more: listItemsNow.length > 20,
+            })
           }
         }
       }
@@ -1958,11 +1972,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         const files = Array.isArray(state.value) ? state.value : []
         const file = files.find((value: unknown) => keyOf(value) === args[0])
         if (file === undefined) {
-          throw new Error(
-            `No file "${args[0]}" in ${entry.label ?? entry.component} (${entry.ref}). Its files: ${
-              (dataOf(entry, instance) ?? []).map((item) => item.label).join(', ') || 'none'
-            }.`,
-          )
+          throw toolErrors.ACT_NO_FILE({
+            file: args[0],
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+            files: (dataOf(entry, instance) ?? []).map((item) => item.label),
+          })
         }
         args = [file, ...args.slice(1)]
       }
@@ -1971,9 +1985,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         (action === 'setValue' || action === 'addFiles') &&
         [args[0]].flat().some((value) => !(value instanceof File))
       ) {
-        throw new Error(
-          `${entry.label ?? entry.component} (${entry.ref}) takes files, and a step's text isn't one. Leave choosing a file to the person. removeFile and clear take the files it holds.`,
-        )
+        throw toolErrors.ACT_FILES_ONLY({name: `${entry.label ?? entry.component} (${entry.ref})`})
       }
       const list = args[0]
       if (ofItems && Array.isArray(list) && list.some((value: unknown) => typeof value === 'string')) {
@@ -1989,9 +2001,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           }
           const matches = listed.filter((item) => fold(item.label) === fold(value))
           if (matches.length > 1) {
-            throw new Error(
-              `"${value}" names ${matches.length} items in ${name}: ${matches.map((item) => item.value).join(', ')}. Use a value.`,
-            )
+            throw toolErrors.ACT_ITEM_AMBIGUOUS({text: value, name, values: matches.map((item) => item.value)})
           }
           const [match] = matches
           return match ? own(match) : value
@@ -2015,7 +2025,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         )
         const hasList = action === 'setValue' ? listed.length || knownData || opens : knownData
         if (hasList && unknown !== undefined) {
-          throw wrongGuess(`No item ${JSON.stringify(unknown)} in ${entry.label ?? entry.component} (${entry.ref}).`)
+          throw toolErrors.ACT_NO_ITEM_VALUE({value: unknown, name: `${entry.label ?? entry.component} (${entry.ref})`})
         }
       }
       if (/^set[A-Z]/.test(action)) {
@@ -2048,16 +2058,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           group.multiple === false &&
           group.deselectable === false
         ) {
-          throw new Error(
-            `${entry.label ?? entry.component} (${entry.ref}) keeps one toggle pressed. Choose another instead.`,
-          )
+          throw toolErrors.ACT_ONE_PRESSED({name: `${entry.label ?? entry.component} (${entry.ref})`})
         }
         refuseBlocked = () => {
           const disabledNow = new Set([...(seen.whileOpen ?? []), ...disabledItems(entry, instance)])
           if (entry.secret && replaces && disabledNow.size > 0) {
-            throw new Error(
-              `${entry.label ?? entry.component} (${entry.ref}) has a disabled item, so its value can't be replaced. Change its items one at a time.`,
-            )
+            throw toolErrors.ACT_DISABLED_ITEM_HELD({name: `${entry.label ?? entry.component} (${entry.ref})`})
           }
           const now = instance.get()[action === 'setChecked' ? 'checked' : 'value']
           const mine = entry.secret ? [] : (Array.isArray(now) ? now : [now]).map(keyOf)
@@ -2073,7 +2079,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           }
           const known = dataOf(entry, instance) ?? renderedItems(bound(instance))
           const blockedLabel = known.find((item) => item.value === blocked)?.label || blocked
-          throw new Error(`"${blockedLabel}" in ${entry.label ?? entry.component} (${entry.ref}) is disabled now.`)
+          throw toolErrors.ACT_PART_DISABLED({
+            part: blockedLabel,
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+          })
         }
         refuseBlocked()
         const hidden = runsCommand
@@ -2081,9 +2090,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
           : undefined
         if (hidden !== undefined) {
           const hiddenLabel = (dataOf(entry, instance) ?? []).find((item) => item.value === hidden)?.label || hidden
-          throw new Error(
-            `"${hiddenLabel}" isn't shown in ${entry.label ?? entry.component} (${entry.ref}) now. Set the query or page that shows it, then run it.`,
-          )
+          throw toolErrors.ACT_ITEM_HIDDEN({
+            item: hiddenLabel,
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+          })
         }
       }
       const runArgs = args
@@ -2104,15 +2114,15 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       let asking = await askToRun()
       for (let times = 1; asking; times++) {
         if (times === 3) {
-          throw new Error(`${entry.ref} kept changing while it was being approved.`)
+          throw toolErrors.ACT_KEPT_CHANGING({ref: entry.ref})
         }
         asking = await askToRun()
       }
       if (isOffLimits(targets())) {
-        throw new Error(`${entry.ref} isn't available to agents now.`)
+        throw toolErrors.ACT_WENT_OFF_LIMITS({ref: entry.ref})
       }
       if (!press && isComponentDisabled(instance.get(), bound(instance), instance)) {
-        throw new Error(`${entry.component} ${entry.ref} is disabled now.`)
+        throw toolErrors.ACT_DISABLED({component: entry.component, ref: entry.ref})
       }
       refuseBlocked?.()
     } catch (refused) {
@@ -2123,7 +2133,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     await press?.refuseDisabled()
     if (guard && !guard()) {
-      throw new Error(`The restoration of ${entry.ref} was superseded by a newer change.`)
+      throw toolErrors.ACT_SUPERSEDED({ref: entry.ref})
     }
     const secret = !!entry.secret || (!!press && isSecret([press.button]))
     dispatch({type: 'stepped', step: {entry, secret}})
@@ -2140,8 +2150,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       if (!secret) {
         throw error
       }
-      // eslint-disable-next-line preserve-caught-error
-      throw new Error(`${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: [redacted]`)
+      throw toolErrors.ACT_FAILED({
+        action,
+        name: `${entry.label ?? entry.component} (${entry.ref})`,
+        error: '[redacted]',
+      })
     }
     const refused = view().canceled.get(entry.id)
     const outcome: {rejected?: {error: unknown}; ended: boolean} = {ended: false}
@@ -2169,9 +2182,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       outcome.ended = true
       const failed = outcome.rejected ?? (settled.error != null ? {error: settled.error} : undefined)
       if (failed) {
-        throw new Error(
-          `${action} on ${entry.label ?? entry.component} (${entry.ref}) failed: ${failure(failed.error)}`,
-        )
+        throw toolErrors.ACT_FAILED({
+          action,
+          name: `${entry.label ?? entry.component} (${entry.ref})`,
+          error: failure(failed.error),
+        })
       }
       if (settled.pending) {
         return {ref: entry.ref, result: `${action} is still running.`}
@@ -2204,20 +2219,22 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         return list.length && numeric.length === list.length ? numeric.toSorted((a, b) => a - b) : undefined
       }
       const askedNumbers = numbers(args[0])
-      const steps = typeof stepSize === 'number' && askedNumbers ? `it moves in steps of ${stepSize}` : ''
+      const step = typeof stepSize === 'number' && askedNumbers ? stepSize : undefined
       if (stays()) {
         const state = instance.get()
         const off =
-          !!steps &&
-          typeof stepSize === 'number' &&
+          step !== undefined &&
           !!askedNumbers?.some((value) => {
-            const along = (value - (typeof min === 'number' ? min : 0)) / stepSize
+            const along = (value - (typeof min === 'number' ? min : 0)) / step
             return Math.abs(along - Math.round(along)) > 1e-9
           })
         const held = setKey ? state[setKey] : undefined
-        throw new Error(
-          `${action} on ${entry.label ?? entry.component} (${entry.ref}) didn't take${isPlain(held) ? `: it is still ${JSON.stringify(redact(entry, held) ?? null)}` : ''}${off ? `, and ${steps}` : ''}.`,
-        )
+        throw toolErrors.ACT_DIDNT_TAKE({
+          action,
+          name: `${entry.label ?? entry.component} (${entry.ref})`,
+          still: isPlain(held) ? JSON.stringify(redact(entry, held) ?? null) : undefined,
+          step: off ? step : undefined,
+        })
       }
       const now = setKey ? instance.get()[setKey] : undefined
       const took = numbers(now)
@@ -2227,9 +2244,13 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         took?.length === askedNumbers.length &&
         askedNumbers.some((value, at) => Math.abs((took[at] ?? value) - value) > 1e-9 * Math.max(1, Math.abs(value)))
       ) {
-        throw new Error(
-          `${action} on ${entry.label ?? entry.component} (${entry.ref}) took ${JSON.stringify(now)}, not ${JSON.stringify(args[0])}${steps && `: ${steps}`}. It is ${JSON.stringify(now)} now.`,
-        )
+        throw toolErrors.ACT_TOOK_OTHER({
+          action,
+          name: `${entry.label ?? entry.component} (${entry.ref})`,
+          took: now,
+          asked: args[0],
+          step,
+        })
       }
       const turnedDown = goal && sameValue(now, goal.value) ? undefined : refused
       const api = apiOf(instance)
@@ -2264,9 +2285,11 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         }
         if (still()) {
           const key = turnedDown ?? stateKeys(entry, before).find((each) => each !== 'open' && each in before)
-          throw new Error(
-            `${action} on ${entry.label ?? entry.component} (${entry.ref}) changed nothing${key ? `: it is still ${JSON.stringify(redact(entry, before[key], key) ?? null)}` : ''}.`,
-          )
+          throw toolErrors.ACT_CHANGED_NOTHING({
+            action,
+            name: `${entry.label ?? entry.component} (${entry.ref})`,
+            still: key ? JSON.stringify(redact(entry, before[key], key) ?? null) : undefined,
+          })
         }
       }
       return {ref: entry.ref, result: result ?? null}
@@ -2285,7 +2308,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     )
     outcome.ended = true
     if (settled.error != null) {
-      throw new Error(`${pressed}, and its action failed: ${failure(settled.error)}`)
+      throw toolErrors.ACT_PRESS_FAILED({pressed, error: failure(settled.error)})
     }
     if (settled.pending) {
       return {ref: entry.ref, result: `${pressed}. Its action is still running.`}
@@ -2373,8 +2396,8 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
         })
       } catch (thrown) {
         const rest = steps.length - index - 1
-        const closed = thrown instanceof Error && guessed.has(thrown) ? await outline() : ''
-        const silent = thrown instanceof Error && unanswered.has(thrown)
+        const closed = isGuess(thrown) ? await outline() : ''
+        const silent = isUnanswered(thrown)
         error = {
           step: index,
           message: `${messageOf(thrown)}${closed}${index ? ' The steps before this one stay done.' : ''}${rest && !callerSignal()?.aborted && !silent ? ` Send it again with the ${rest === 1 ? 'step' : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ''}`,
