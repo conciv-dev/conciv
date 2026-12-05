@@ -67,6 +67,8 @@ export const dataStates = {
   overlap: 'overlap',
   acting: 'acting',
   empty: 'empty',
+  'overflow-x': 'overflow-x',
+  'overflow-y': 'overflow-y',
 }
 
 export const ariaStates = {

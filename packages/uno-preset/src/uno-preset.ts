@@ -13,6 +13,7 @@ import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
+import {controls, controlVariants} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
@@ -44,7 +45,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       typography,
     ],
     rules: [jsonTree, ...densityRules, ...insetRules, ...gutterRules, ...opticalRules, ...columnRules, ...loaderRules],
-    variants: [inThread, ...deviceVariants],
+    variants: [inThread, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
     theme: {
@@ -60,7 +61,7 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       data: dataStates,
       aria: ariaStates,
     },
-    shortcuts: {...shortcuts, ...motion, ...effects, ...shadows, ...loaderShortcuts},
+    shortcuts: {...shortcuts, ...controls, ...motion, ...effects, ...shadows, ...loaderShortcuts},
   }
 }
 

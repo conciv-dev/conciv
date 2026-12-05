@@ -1,0 +1,62 @@
+import type {StaticShortcutMap, VariantObject} from 'unocss'
+
+function selectorVariant(name: string, suffix: string): VariantObject {
+  const prefix = `${name}:`
+  return {
+    name,
+    match: (matcher) =>
+      matcher.startsWith(prefix)
+        ? {matcher: matcher.slice(prefix.length), selector: (selector) => `${selector}${suffix}`}
+        : undefined,
+  }
+}
+
+const AFTER_GRABBER = 'after-grabber:'
+
+export const controlVariants: VariantObject[] = [
+  {
+    name: 'after-grabber',
+    match: (matcher) =>
+      matcher.startsWith(AFTER_GRABBER)
+        ? {matcher: matcher.slice(AFTER_GRABBER.length), selector: (selector) => `[data-part=grabber] + ${selector}`}
+        : undefined,
+  },
+  selectorVariant('is-hidden', '[hidden]'),
+  selectorVariant('has-readonly', ':has([readonly])'),
+  selectorVariant('has-field-focus', ':has(:is(input, textarea):focus-visible)'),
+  selectorVariant('has-field-disabled', ':has(:is(input, textarea):disabled)'),
+]
+
+export const controls = {
+  'margin-reset': 'm-0',
+  'baseline-centre': "before:content-['\\200b'] before:w-0 before:self-center before:text-chat-md before:leading-snug",
+  'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
+  'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
+  'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
+  'trans-op': '[transition:opacity_150ms_var(--chat-ease)]',
+  'trans-op-scale': '[transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)]',
+  'trans-tf-expo': '[transition:transform_var(--chat-duration-fast)_var(--chat-ease-expo)]',
+  'trans-visibility-out': '[transition:visibility_0s_linear_200ms]',
+  'trans-switch': '[transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1',
+  'trans-switch-thumb': '[transition:background-color_320ms_ease] motion-reduce:duration-1',
+  'trans-toast':
+    '[transition:translate_400ms_var(--chat-ease),scale_400ms_var(--chat-ease),opacity_240ms_var(--chat-ease),height_400ms_var(--chat-ease)]',
+  'indicator-slide':
+    '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:240ms] motion-reduce:[--transition-duration:0ms]',
+  'indicator-slide-fast':
+    '[--transition-timing-function:var(--chat-ease-expo)] [--transition-duration:200ms] motion-reduce:[--transition-duration:0.01ms]',
+  'drop-shadow-panel': '[filter:drop-shadow(0_0_1px_var(--chat-panel))]',
+  'underline-line': '[box-shadow:inset_0_-0.125rem_0_var(--chat-line)]',
+  'underline-accent': '[box-shadow:inset_0_-0.125rem_0_var(--chat-accent)]',
+  'ring-danger': '[box-shadow:0_0_0_0.1875rem_color-mix(in_oklch,var(--chat-danger)_14%,transparent)]',
+  'kbd-face':
+    '[color:color-mix(in_oklch,currentColor_72%,transparent)] [background:color-mix(in_oklch,currentColor_9%,transparent)] [box-shadow:inset_0_-1px_0_color-mix(in_oklch,currentColor_12%,transparent)]',
+  'shadow-tooltip': '[box-shadow:0_1px_2px_rgba(0,0,0,0.12),0_8px_24px_-8px_rgba(0,0,0,0.45)]',
+  'max-w-viewport': 'max-w-[calc(100vw-2rem)]',
+  'max-h-viewport': 'max-h-[calc(100dvh-2rem)]',
+  'max-h-viewport-loose': 'max-h-[calc(100dvh-8rem)]',
+  'w-dialog-lg': 'w-[min(34rem,calc(100vw-2rem))]',
+  'drawer-indent':
+    'transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))]',
+  'w-dialog-xl': 'w-[min(75rem,calc(100vw-2rem))]',
+} satisfies StaticShortcutMap
