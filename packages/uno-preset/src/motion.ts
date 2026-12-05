@@ -66,6 +66,8 @@ export const motion = {
   'anim-think-shimmer':
     'animate-chat-think-shimmer animate-duration-[1.6s] animate-ease-linear animate-iteration-count-infinite motion-reduce:animate-none',
 
+  'trans-morph':
+    '[transition:width_var(--chat-duration-normal)_var(--chat-ease),height_var(--chat-duration-normal)_var(--chat-ease),border-radius_var(--chat-duration-normal)_var(--chat-ease),rotate_var(--chat-duration-normal)_var(--chat-ease)] motion-reduce:[transition:none]',
   'trans-bg': '[transition:background-color_var(--chat-duration-fast)_var(--chat-ease)]',
   'trans-bg-tf': '[transition:background-color_120ms_var(--chat-ease),transform_100ms_var(--chat-ease)]',
   'trans-border': '[transition:border-color_120ms_var(--chat-ease)]',

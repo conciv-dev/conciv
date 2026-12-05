@@ -1,29 +1,41 @@
-import {createMemo, splitProps, type JSX} from 'solid-js'
+import {createMemo, Show, splitProps, type JSX} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolRowMark, ToolRowProjection} from '../../tools/primitives/tool-row.js'
 import {FOCUS_INSET} from '../classes.js'
 import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
+import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
 import {Chip} from '../../tools/styled/chip.js'
+import {Icon, type IconProps} from '../../icons/icon.js'
+import {RAIL_MARK, RAIL_RESET} from './rail.js'
 
 export const TRACE_MICROLABEL =
   'uppercase text-chat-micro leading-none tracking-widest [font-family:var(--chat-mono)] flex-none'
-export const TRACE_LINE = 'relative flex items-center gap-2 min-w-0 h-[var(--chat-trace-gutter)]'
+export const TRACE_LINE = `relative flex items-center gap-2 min-w-0 py-1.5 ${RAIL_MARK}`
 export const TRACE_INDENT = 'ps-[var(--chat-trace-gutter)]'
-export const TRACE_HOVER_INDENT = 'ps-[var(--chat-trace-gutter)] pe-2'
+const TRACE_END = 'pe-2'
+export const TRACE_HOVER_INDENT = `ps-[var(--chat-trace-gutter)] ${TRACE_END}`
+export const TRACE_CONTENT_INDENT = `ps-chat-trace-content ${TRACE_END}`
+export const TRACE_LABEL_COLUMN = 'min-w-[var(--chat-trace-label)]'
 
 const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT}`
-export const FOLD_ROW = `group/row w-full text-start cursor-pointer rounded-chat-sm [background:transparent] trans-bg motion-reduce:[transition:none] hover:[background:var(--chat-fill)] disabled:cursor-default disabled:hover:[background:transparent] ${FOCUS_INSET}`
+export const PLAIN_ROW = `${ROW} w-full`
+export const FOLD_ROW = `group/row w-full text-start select-text cursor-pointer rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:bg-chat-accent-08 disabled:cursor-default disabled:hover:bg-transparent ${FOCUS_INSET}`
 const MARK = 'select-none flex-none w-chat-mark text-center text-chat-xs leading-none [font-family:var(--chat-mono)]'
-const LABEL = `${TRACE_MICROLABEL} min-w-10 text-chat-microlabel`
-const RUN_LABEL = `${TRACE_MICROLABEL} min-w-10 text-chat-accent`
+const LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
+const RUN_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-accent`
+const LEAD_ICON = 'flex-none text-chat-dim'
 const TARGET = 'flex-1 min-w-0 truncate text-chat-sm leading-none [font-family:var(--chat-mono)] text-chat-target'
 const RUN_TEXT = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-text-2'
-const META = 'flex-none min-w-0 max-w-1/2 truncate text-chat-xs leading-none [font-family:var(--chat-mono)]'
-export const BLOCK = `flex flex-col gap-1 min-w-0 py-1 ${TRACE_INDENT}`
+const TAIL = 'flex-none ms-auto flex items-center gap-2'
+const META_SLOT = 'flex-none flex justify-end min-w-20 max-w-1/2'
+const META = 'min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)]'
+export const BLOCK = `flex flex-col gap-1 min-w-0 ${TRACE_CONTENT_INDENT} ${RAIL_RESET}`
 export const ROW_ITEM = 'relative list-none min-w-0'
-export const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
-const FOLD = `${FOLD_SLOT} text-chat-affordance opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70 data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
+const FOLD_SLOT = 'flex-none inline-flex w-3 justify-center'
+const FOLD_TURN = `${FOLD_SLOT} text-chat-affordance data-[state=closed]:-rotate-90 trans-op-rotate motion-reduce:[transition:none]`
+const FOLD = `${FOLD_TURN} opacity-0 group-hover/row:opacity-70 group-focus-visible/row:opacity-100 data-[state=closed]:opacity-70`
+const FOLD_SHOWN = `${FOLD_TURN} opacity-70 group-focus-visible/row:opacity-100`
 
 const RING =
   'relative flex-none inline-flex items-center justify-center size-chat-mark rounded-full [border:1.5px_solid_var(--chat-accent)]'
@@ -75,9 +87,31 @@ export function TraceRing(): JSX.Element {
   )
 }
 
-export function FoldIndicator(): JSX.Element {
+export function TraceLead(props: {running: boolean; mark: ToolRowMark; icon?: IconProps['name']}): JSX.Element {
   return (
-    <Collapsible.Indicator class={FOLD}>
+    <>
+      {props.running ? <TraceRing /> : <TraceMark mark={props.mark} />}
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={LEAD_ICON} />}</Show>
+    </>
+  )
+}
+
+export function TraceTail(props: {tag?: string; children?: JSX.Element}): JSX.Element {
+  return (
+    <span class={TAIL}>
+      <Show when={props.tag}>{(tag) => <Chip kind="pill" compact value={tag()} />}</Show>
+      <span class={META_SLOT}>{props.children}</span>
+    </span>
+  )
+}
+
+export function FoldSlot(): JSX.Element {
+  return <span aria-hidden="true" class={FOLD_SLOT} />
+}
+
+export function FoldIndicator(props: {shown?: boolean}): JSX.Element {
+  return (
+    <Collapsible.Indicator class={props.shown ? FOLD_SHOWN : FOLD}>
       <ChevronDown class="size-3" aria-hidden="true" />
     </Collapsible.Indicator>
   )
@@ -88,17 +122,36 @@ export function TraceFoldableRow(props: {
   ring?: boolean
   body?: () => JSX.Element
   foldable?: boolean
+  defaultOpen?: boolean
 }): JSX.Element {
-  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable'])
+  const [local] = splitProps(props, ['line', 'ring', 'body', 'foldable', 'defaultOpen'])
   const foldable = () => local.foldable ?? local.body !== undefined
   const body = createMemo(() => local.body)
+  const fold = createSettleFold({revealed: () => local.defaultOpen ?? true})
+  const open = () => !foldable() || fold.open()
   return (
     <li class={ROW_ITEM} data-trace-live={local.ring ? '' : undefined}>
-      <Collapsible.Root defaultOpen disabled={!foldable()} class="min-w-0 w-full">
-        <Collapsible.Trigger disabled={!foldable()} class={`${ROW}  ${FOLD_ROW}`}>
-          {local.line()}
-          {foldable() ? <FoldIndicator /> : <span aria-hidden="true" class={FOLD_SLOT} />}
-        </Collapsible.Trigger>
+      <Collapsible.Root
+        open={open()}
+        onOpenChange={(details) => fold.setOpen(details.open)}
+        disabled={!foldable()}
+        lazyMount={false}
+        class="min-w-0 w-full"
+      >
+        <Show
+          when={foldable()}
+          fallback={
+            <div class={PLAIN_ROW} data-rail-line="">
+              {local.line()}
+              <FoldSlot />
+            </div>
+          }
+        >
+          <Collapsible.Trigger class={`${ROW}  ${FOLD_ROW}`} data-rail-line="">
+            {local.line()}
+            <FoldIndicator />
+          </Collapsible.Trigger>
+        </Show>
         <Collapsible.Content>{body() ? <div class={BLOCK}>{body()?.()}</div> : undefined}</Collapsible.Content>
       </Collapsible.Root>
     </li>
@@ -124,9 +177,12 @@ export function TraceRunRow(props: {
           ·
         </span>
       )}
+      <Icon name="sparkles" size="small" class={LEAD_ICON} />
       <span class={RUN_LABEL}>{local.label}</span>
       <TruncatedText class={RUN_TEXT} text={local.text} />
-      {local.meta ? <TruncatedText class={`${META} text-chat-dim`} text={local.meta ?? ''} /> : undefined}
+      <TraceTail>
+        {local.meta ? <TruncatedText class={`${META} text-chat-dim`} text={local.meta ?? ''} /> : undefined}
+      </TraceTail>
     </>
   )
   return <TraceFoldableRow line={line} ring={local.ring} body={local.body} foldable={local.foldable} />
@@ -137,20 +193,31 @@ export function TraceToolRow(props: {
   ring?: boolean
   body?: () => JSX.Element
   foldable?: boolean
+  defaultOpen?: boolean
   tag?: string
+  icon?: IconProps['name']
 }): JSX.Element {
-  const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'tag'])
+  const [local] = splitProps(props, ['projection', 'ring', 'body', 'foldable', 'defaultOpen', 'tag', 'icon'])
   const running = () => local.projection.mark === 'run' && (local.ring ?? true)
   const body = () => local.projection.block ?? local.body
   const metaClass = () => `${META}  ${metaTone(local.projection.mark, local.projection.meta ?? '')}`
   const line = (): JSX.Element => (
     <>
-      {running() ? <TraceRing /> : <TraceMark mark={local.projection.mark} />}
+      <TraceLead running={running()} mark={local.projection.mark} icon={local.icon} />
       <span class={running() ? RUN_LABEL : LABEL}>{local.projection.label}</span>
       <TruncatedText class={TARGET} text={local.projection.target} />
-      {local.tag ? <Chip kind="pill" compact value={local.tag ?? ''} /> : undefined}
-      {local.projection.meta ? <TruncatedText class={metaClass()} text={local.projection.meta ?? ''} /> : undefined}
+      <TraceTail tag={local.tag}>
+        {local.projection.meta ? <TruncatedText class={metaClass()} text={local.projection.meta ?? ''} /> : undefined}
+      </TraceTail>
     </>
   )
-  return <TraceFoldableRow line={line} ring={local.ring} body={body()} foldable={local.foldable} />
+  return (
+    <TraceFoldableRow
+      line={line}
+      ring={local.ring}
+      body={body()}
+      foldable={local.foldable}
+      defaultOpen={local.defaultOpen}
+    />
+  )
 }

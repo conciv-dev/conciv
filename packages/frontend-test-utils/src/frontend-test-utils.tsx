@@ -171,7 +171,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     visit: {},
     directory: engine.directory,
     local: undefined,
-    run: {status: () => 'idle', interrupt: async () => ({interrupted: false})},
+    run: {status: () => 'idle', outside: () => 'idle', interrupt: async () => ({interrupted: false})},
   }
   const screen: SessionScreen = {
     composer: {

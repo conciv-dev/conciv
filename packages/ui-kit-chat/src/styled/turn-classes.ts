@@ -1,10 +1,10 @@
 export const TURN_MEASURE_CLASS = 'w-full [max-width:max(68ch,86cqi)]'
 
-export const TURN_INDENT_CLASS = 'ps-[var(--chat-trace-gutter)]'
+export const TURN_INDENT_CLASS = 'in-thread:ps-chat-gutter'
 
 export const TURN_FRAME_CLASS = 'flex flex-col gap-1.5'
 
-export const TURN_LEAD_CLASS = 'pt-1.5'
+export const TURN_SPACED_FRAME_CLASS = `${TURN_FRAME_CLASS} in-thread:pt-chat-turn`
 
 export const USER_ROOT_CLASS = 'flex flex-col gap-1.5 min-w-0 self-stretch'
 
@@ -27,9 +27,7 @@ export const ASSISTANT_ROOT_CLASS = `flex flex-col gap-1.5 min-w-0 [color:var(--
 
 export const ANSWER_ROW_CLASS = `flex min-w-0 w-full ${TURN_INDENT_CLASS}`
 
-export const GROUP_ROW_CLASS = `min-w-0 ${TURN_INDENT_CLASS}`
-
-export const OUTSIDE_GROUP_ROW_CLASS = `${GROUP_ROW_CLASS} py-0.75`
+export const GROUP_ROW_CLASS = 'min-w-0 in-thread:ps-chat-trace-content'
 
 export const ANSWER_ACTION_ROW_CLASS = `flex items-start h-6 min-w-0 ${TURN_INDENT_CLASS}`
 

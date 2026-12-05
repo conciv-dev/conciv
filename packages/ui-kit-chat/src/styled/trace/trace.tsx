@@ -2,23 +2,29 @@ import {createMemo, createSelector, createSignal, For, Show, splitProps, type JS
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {AgentRegistryProvider, createRegistry} from '@conciv/ui-kit-system/agent'
 import {createSettleFold} from '../../primitives/util/create-settle-fold.js'
-import {FOCUS_INSET} from '../classes.js'
-import {TRACE_HOVER_INDENT, TRACE_LINE, TRACE_MICROLABEL} from './trace-row.js'
-import {TraceRail} from './rail.js'
+import {
+  FOLD_ROW,
+  FoldIndicator,
+  TRACE_CONTENT_INDENT,
+  TRACE_LABEL_COLUMN,
+  TRACE_LINE,
+  TRACE_MICROLABEL,
+} from './trace-row.js'
+import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
 
 export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBranch) => JSX.Element}
 
-const HEADER_ITEM = 'min-w-0 w-full pb-px'
-const HEADER_ROW = `group w-full ${TRACE_LINE} ${TRACE_HOVER_INDENT} text-start cursor-pointer select-none [background:transparent] rounded-chat-sm trans-bg motion-reduce:[transition:none] hover:[background:var(--chat-fill)] ${FOCUS_INSET}`
-const HEADER_LABEL = `${TRACE_MICROLABEL} text-chat-microlabel`
+const HEADER_ITEM = 'min-w-0 w-full'
+const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
+const ARM =
+  'absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none before:content-empty before:absolute before:top-1/2 before:start-chat-gutter before:end-0 before:h-px before:bg-chat-glyph'
+const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
 const SUMMARY = 'flex-1 min-w-0 truncate text-chat-md leading-none [font-family:var(--chat-font)] text-chat-summary'
 const COMPACT_LINE = 'flex-1 min-w-0 truncate text-chat-xs leading-none [font-family:var(--chat-mono)] text-chat-text-3'
-const TOGGLE =
-  'flex-none text-chat-xs leading-none [font-family:var(--chat-font)] text-chat-dim group-hover:text-chat-affordance trans-color-bg motion-reduce:[transition:none]'
 const ROOT = 'min-w-0 w-full relative'
-const ROWS = 'relative flex flex-col gap-px min-w-0 p-0 m-0 list-none'
+const ROWS = `relative flex flex-col min-w-0 p-0 m-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
   summary: string
@@ -27,6 +33,7 @@ export function Trace(props: {
   label?: string
   folded?: boolean
   headless?: boolean
+  joinsAbove?: boolean
   joinsBelow?: boolean
   defaultOpen?: boolean
   open?: boolean
@@ -39,6 +46,7 @@ export function Trace(props: {
     'label',
     'folded',
     'headless',
+    'joinsAbove',
     'joinsBelow',
     'defaultOpen',
     'open',
@@ -71,38 +79,37 @@ export function Trace(props: {
         open={open()}
         onOpenChange={(details) => change(details.open)}
         ref={setRootEl}
-        class={local.headless ? `${ROOT} pt-px` : ROOT}
+        class={local.joinsAbove ? `${ROOT} ${RAIL_JOIN_ABOVE}` : ROOT}
         data-agent-hidden=""
       >
-        <TraceRail
-          root={rootEl}
-          header={headerEl}
-          list={listEl}
-          liveKey={lastLiveKey}
-          open={open}
-          joinsBelow={() => local.joinsBelow ?? false}
-        />
+        <TraceRail root={rootEl} header={headerEl} list={listEl} liveKey={lastLiveKey} open={open} />
         <Show when={!local.headless}>
-          <div ref={setHeaderEl} class={HEADER_ITEM}>
-            <Collapsible.Trigger class={HEADER_ROW}>
+          <div ref={setHeaderEl} class={open() ? `${HEADER_ITEM} ${RAIL_SPINE}` : HEADER_ITEM}>
+            <Collapsible.Trigger class={HEADER_ROW} data-rail-line="">
               <Show
                 when={open()}
                 fallback={
                   <>
                     <TruncatedText class={COMPACT_LINE} text={local.compactLine} />
-                    <span class={TOGGLE}>Show trace</span>
+                    <span class="sr-only">Show trace</span>
                   </>
                 }
               >
+                <span aria-hidden="true" class={ARM} />
                 <span class={HEADER_LABEL}>Trace</span>
                 <TruncatedText class={SUMMARY} text={local.summary} />
-                <span class={TOGGLE}>Hide trace</span>
+                <span class="sr-only">Hide trace</span>
               </Show>
+              <FoldIndicator shown />
             </Collapsible.Trigger>
           </div>
         </Show>
         <Collapsible.Content>
-          <ul ref={setListEl} class={ROWS} aria-label={local.label ?? 'Execution trace'}>
+          <ul
+            ref={setListEl}
+            class={local.joinsBelow ? ROWS : `${ROWS} ${RAIL_END}`}
+            aria-label={local.label ?? 'Execution trace'}
+          >
             <For each={local.items}>{(item) => item.render(branchFor(item))}</For>
           </ul>
         </Collapsible.Content>

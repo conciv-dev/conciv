@@ -16,6 +16,7 @@ export type Outside = {
   describe: () => Promise<{execute: string; discover: string | null}>
   discover: (toolNames: string[]) => Promise<OutsideReply>
   call: (name: string, input?: unknown) => Promise<OutsideReply>
+  execute: (typescriptCode: string) => Promise<OutsideReply>
 }
 
 function failedReply(error: unknown): OutsideReply {
@@ -38,12 +39,15 @@ export function outsideAgent(apiBase: string, token: string, agent: OutsideAgent
     headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent.client ?? TERMINAL_CLIENT},
   })
   const session = sessionInput(agent.tab)
+  const execute = (typescriptCode: string): Promise<OutsideReply> =>
+    replied(rpc.code.execute({...session, typescriptCode}).then(codeExecuteReply))
   return {
     describe: () => rpc.code.describe(undefined),
     discover: (toolNames) => replied(rpc.code.discover({...session, toolNames}).then(codeDiscoverReply)),
     call: (name, input) =>
       Promise.resolve()
         .then(() => externalCallProgram(name, input))
-        .then((typescriptCode) => replied(rpc.code.execute({...session, typescriptCode}).then(codeExecuteReply))),
+        .then(execute),
+    execute,
   }
 }

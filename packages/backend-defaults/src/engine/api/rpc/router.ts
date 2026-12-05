@@ -47,13 +47,14 @@ import {
 } from './mount.js'
 import type {SessionScope} from '../../runtime/scope-types.js'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {callTrace} from '../call-trace.js'
+import {callTrace, type CallEnd} from '../call-trace.js'
+import {readHeldExit} from '../../runtime/outside-calls.js'
 import {openCodeSession, type CodeSandboxSession} from '../mcp.js'
 import {callPluginTool, pluginSignature, pluginSignatures} from '../../runtime/plugin-signatures.js'
 import {settlingAsks, decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 
 function chatRouter(deps: RpcDeps, sessionOs: SessionOs): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -265,19 +266,22 @@ function hubTraced<Value, Failure, Services>(
       driving: () => deps.code.driving(scope.id),
       runtime: deps.code.runtime,
     })
-    const finish = (text: string, failed: boolean) =>
+    const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
+    const finish = (text: string, ended: CallEnd) =>
       Effect.promise(() => {
-        void mirror.publish(trace.result(mirrored, text, failed))
+        void mirror.publish(trace.result(mirrored, text, ended))
         return mirror.settle()
       })
+    const ending = (exit: Exit.Exit<Value, Failure>) => {
+      if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
+      if (Exit.hasInterrupts(exit)) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
+      return finish(failureText(Cause.squash(exit.cause)), 'failed')
+    }
     return yield* Effect.uninterruptibleMask((restore) =>
       Effect.promise(() => mirror.publish(trace.start(mirrored, name, input))).pipe(
-        Effect.andThen(restore(run)),
-        Effect.onExit((exit) =>
-          Exit.isSuccess(exit)
-            ? finish(cappedText(safeStringify(exit.value)), false)
-            : finish(failureText(Cause.squash(exit.cause)), true),
-        ),
+        Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
+        Effect.onExit((held) => ending(readHeldExit(held))),
+        Effect.flatMap((exit) => exit),
       ),
     )
   })

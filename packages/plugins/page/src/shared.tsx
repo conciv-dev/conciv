@@ -210,7 +210,7 @@ export function PageTool(
 }
 
 export function cardErrorMessage(result: ToolResultPart | undefined): string | undefined {
-  if (result?.state !== 'error') return undefined
+  if (result?.state !== 'error' || result.outcome === 'cancelled') return undefined
   const direct = result.error
   if (typeof direct === 'string' && direct.length > 0) return direct
   const text = resultText(result)

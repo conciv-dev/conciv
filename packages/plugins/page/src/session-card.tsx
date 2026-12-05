@@ -2,17 +2,13 @@ import {z} from 'zod'
 import {createMemo, Index, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
+import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
 import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
 import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
 import {
   CARD_HEADLINE_TEXT,
   CardHeadline,
   Chip,
-  CodeBlock,
-  CodeBlockActions,
-  CodeBlockContent,
-  CodeBlockCopyButton,
   CollapsibleSection,
   ErrorBlock,
   parseInput,
@@ -20,6 +16,7 @@ import {
   SHIMMER,
   StatusVisual,
   ToolCard,
+  TraceMark,
   type ToolStatus,
   clip,
   GENERIC_TOOL_ICON,
@@ -30,15 +27,29 @@ import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerun
 import {CaptureContext, SessionCaptures} from './captures.js'
 
 const SESSION_LABEL = {
-  edit: {running: 'Editing the page', done: 'Edited the page'},
-  script: {running: 'Running script on the page', done: 'Ran script on the page'},
+  edit: {running: 'Editing the page', done: 'Edited the page', ended: 'Page edit'},
+  script: {running: 'Running script on the page', done: 'Ran script on the page', ended: 'Page script'},
+}
+
+type EndedStepState = Exclude<PageSessionStep['state'], 'streaming' | 'complete'>
+
+const ENDED_STEP: Record<EndedStepState, {word: string; mark: 'cancelled' | 'denied' | 'fail'}> = {
+  aborted: {word: 'cancelled', mark: 'cancelled'},
+  denied: {word: 'denied', mark: 'denied'},
+  error: {word: 'failed', mark: 'fail'},
+}
+
+const ENDED_SESSION: Partial<Record<ToolStatus, string>> = {
+  cancelled: 'cancelled',
+  denied: 'denied',
+  error: 'failed',
 }
 
 const SESSION_SUMMARY = 'the AI drove the live page'
 
-const HEAD = 'flex flex-1 items-center gap-2 min-w-0 ps-4 h-9'
+const HEAD = 'flex flex-1 items-center gap-2 min-w-0 ps-4 h-[var(--chat-card-head)]'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = `flex-1 min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] ${CARD_HEADLINE_TEXT}`
+const HEAD_TITLE = `flex-initial min-w-[9ch] text-[length:var(--chat-text-md)] [color:var(--chat-text)] ${CARD_HEADLINE_TEXT}`
 const HEAD_COUNT = `hidden @sm:inline flex-none min-w-[9ch] text-end whitespace-nowrap [font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex self-stretch my-1.5'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
@@ -51,7 +62,7 @@ const ACTING_LABEL = 'acting'
 const RAIL =
   'm-0 p-0 list-none grid grid-cols-[auto_minmax(5rem,max-content)_1fr_minmax(0,max-content)] gap-x-2.5 w-full bg-chat-sunken border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
 const ROW =
-  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:[background:var(--chat-fill)]'
+  'group px-2.5 py-1.5 grid grid-cols-subgrid col-span-4 items-center min-w-0 [transition:background_140ms_var(--chat-ease)] hover:bg-chat-accent-08'
 const ROW_ENTRANCE = '[[data-state=open]_&]:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-[0ms]',
@@ -121,12 +132,6 @@ function sessionScripts(parts: ReadonlyArray<ToolCallPart>): string[] {
   })
 }
 
-function contextLabel(thinkingCount: number, scriptCount: number): string {
-  if (thinkingCount > 0 && scriptCount > 0) return 'Reasoning · script'
-  if (thinkingCount > 0) return 'Reasoning'
-  return 'Script'
-}
-
 function sessionErrorMessage(
   parts: ReadonlyArray<ToolCallPart>,
   resultFor: (toolCallId: string) => ToolResultPart | undefined,
@@ -140,14 +145,26 @@ function sessionErrorMessage(
   return undefined
 }
 
-function sessionStatus(steps: ReadonlyArray<PageSessionStep>, streaming: boolean, errored: boolean): ToolStatus {
+function sessionStatus(
+  steps: ReadonlyArray<PageSessionStep>,
+  streaming: boolean,
+  ended: {errored: boolean; stopped: boolean},
+): ToolStatus {
   if (streaming) return 'running'
-  return errored || steps.some((step) => step.state === 'error') ? 'error' : 'complete'
+  if (ended.errored || steps.some((step) => step.state === 'error')) return 'error'
+  if (steps.some((step) => step.state === 'denied')) return 'denied'
+  return ended.stopped || steps.some((step) => step.state === 'aborted') ? 'cancelled' : 'complete'
+}
+
+function sessionStopped(
+  parts: ReadonlyArray<ToolCallPart>,
+  resultFor: (toolCallId: string) => ToolResultPart | undefined,
+): boolean {
+  return parts.some((part) => resultFor(part.id)?.outcome === 'cancelled')
 }
 
 function activeSentence(step: PageSessionStep): string {
-  const target = step.namedTarget ? `“${step.target}”` : step.target
-  return `${pageVerbGerund(step.verb)} ${target}…`
+  return `${pageVerbGerund(step.verb)} ${step.target}…`
 }
 
 function rowGlyphClass(state: PageSessionStep['state'], streaming: boolean): string {
@@ -165,9 +182,7 @@ function StepGlyph(props: {step: PageSessionStep; ordinal: number; streaming: bo
   return (
     <span class={rowGlyphClass(props.step.state, props.streaming)}>
       <Switch fallback={<>{props.ordinal}</>}>
-        <Match when={props.step.state === 'error'}>
-          <StatusVisual status="error" form="icon" />
-        </Match>
+        <Match when={endedStep(props.step.state)}>{(ended) => <TraceMark mark={ended().mark} />}</Match>
         <Match when={props.step.state === 'streaming'}>
           <StatusVisual status="running" form="icon" />
         </Match>
@@ -188,13 +203,24 @@ function rowVerbClass(state: PageSessionStep['state'], streaming: boolean): stri
 function rowTargetClass(state: PageSessionStep['state']): string {
   if (state === 'error') return ROW_TARGET_ERROR
   if (state === 'streaming') return ROW_TARGET_ACTIVE
-  if (state === 'aborted') return ROW_TARGET_ABORTED
+  if (state === 'aborted' || state === 'denied') return ROW_TARGET_ABORTED
   return ROW_TARGET
 }
 
+function endedStep(state: PageSessionStep['state']): (typeof ENDED_STEP)[EndedStepState] | undefined {
+  return state === 'streaming' || state === 'complete' ? undefined : ENDED_STEP[state]
+}
+
+function capitalize(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
 function stepLabel(step: PageSessionStep, view: ReturnType<typeof pageStepView>): string {
-  if (view === undefined) return step.verb
-  return step.state === 'complete' ? view.label.done : view.label.running
+  const ended = endedStep(step.state)
+  if (ended !== undefined) return capitalize(ended.word)
+  const label = (step.onElement ? ELEMENT_STEP_LABEL[step.verb] : undefined) ?? view?.label
+  if (label === undefined) return step.verb
+  return step.state === 'complete' ? label.done : label.running
 }
 
 function StepRow(props: {step: PageSessionStep; index: number; streaming: boolean}): JSX.Element {
@@ -233,7 +259,7 @@ function SessionHeader(props: {
         <StatusDot tone="warn" />
         <StatusDot tone="success" />
       </span>
-      <CardHeadline class="flex-1">
+      <CardHeadline class="flex-initial">
         <MorphLabel text={props.title} boxClass={HEAD_TITLE} />
         <span class={HEAD_COUNT}>{props.count}</span>
       </CardHeadline>
@@ -266,10 +292,17 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     pageSessionSteps(parts(), props.resultFor, captureFor, PAGE_ACT_TOOL_NAMES, props.streaming),
   )
   const errorMessage = () => sessionErrorMessage(parts(), props.resultFor)
-  const status = () => sessionStatus(steps(), props.streaming, errorMessage() !== undefined)
+  const status = () =>
+    sessionStatus(steps(), props.streaming, {
+      errored: errorMessage() !== undefined,
+      stopped: sessionStopped(parts(), props.resultFor),
+    })
   const title = () => {
     const labels = pageSessionScripted(steps()) ? SESSION_LABEL.script : SESSION_LABEL.edit
-    return props.streaming ? labels.running : labels.done
+    if (props.streaming) return labels.running
+    const ended = ENDED_SESSION[status()]
+    if (ended === undefined || steps().some((step) => step.state === 'complete')) return labels.done
+    return `${labels.ended} ${ended}`
   }
   const scripts = createMemo(() => sessionScripts(parts()))
   return (
@@ -300,23 +333,16 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
               {(step, index) => <StepRow step={step()} index={index} streaming={props.streaming} />}
             </Index>
           </ul>
-          <Show when={thinking().length > 0 || scripts().length > 0}>
-            <CollapsibleSection header={<span>{contextLabel(thinking().length, scripts().length)}</span>}>
+          <Show when={thinking().length > 0}>
+            <CollapsibleSection header={<span>Reasoning</span>}>
               <div class="flex flex-col gap-2 min-w-0">
                 <Index each={thinking()}>{(part) => <ReasoningText text={part().content} />}</Index>
-                <Index each={scripts()}>
-                  {(script) => (
-                    <CodeBlock label="session.ts" text={script()}>
-                      <CodeBlockActions>
-                        <CodeBlockCopyButton />
-                      </CodeBlockActions>
-                      <CodeBlockContent file={{name: 'session.ts', lang: 'ts', contents: script()}} />
-                    </CodeBlock>
-                  )}
-                </Index>
               </div>
             </CollapsibleSection>
           </Show>
+          <Index each={scripts()}>
+            {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
+          </Index>
           <Show when={errorMessage()}>{(message) => <ErrorBlock message={message()} />}</Show>
         </ToolCard>
       )}
@@ -327,9 +353,26 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
 export type PageSessionStep = {
   verb: string
   target: string
-  namedTarget: boolean
+  onElement: boolean
   value?: string
-  state: 'streaming' | 'complete' | 'error' | 'aborted'
+  state: 'streaming' | 'complete' | 'error' | 'aborted' | 'denied'
+}
+
+const ELEMENT_STEP_LABEL: Record<string, {running: string; done: string}> = {
+  fill: {running: 'Typing into', done: 'Typed into'},
+  check: {running: 'Checking', done: 'Checked'},
+  uncheck: {running: 'Unchecking', done: 'Unchecked'},
+  press: {running: 'Pressing a key in', done: 'Pressed a key in'},
+  submit: {running: 'Submitting', done: 'Submitted'},
+  setattr: {running: 'Setting an attribute on', done: 'Set an attribute on'},
+  removeattr: {running: 'Removing an attribute from', done: 'Removed an attribute from'},
+  addclass: {running: 'Adding a class to', done: 'Added a class to'},
+  removeclass: {running: 'Removing a class from', done: 'Removed a class from'},
+  setstyle: {running: 'Styling', done: 'Styled'},
+  settext: {running: 'Setting the text of', done: 'Set the text of'},
+  sethtml: {running: 'Setting the HTML of', done: 'Set the HTML of'},
+  remove: {running: 'Removing', done: 'Removed'},
+  insert: {running: 'Inserting content at', done: 'Inserted content at'},
 }
 
 const FIXED_TARGETS: Record<string, string> = {css: 'stylesheet', eval: 'script', effect: 'effect'}
@@ -356,8 +399,16 @@ function nonEmpty(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
-function descriptorField(capture: ToolCaptureView | undefined, field: 'accessibleName' | 'value'): string | undefined {
-  return nonEmpty(capture?.after?.descriptor[field]) ?? nonEmpty(capture?.before?.descriptor[field])
+function actedElement(capture: ToolCaptureView | undefined): string | undefined {
+  const descriptor = capture?.before?.descriptor ?? capture?.after?.descriptor
+  const name = nonEmpty(descriptor?.accessibleName)
+  if (name === undefined) return undefined
+  const role = nonEmpty(descriptor?.role)
+  return role === undefined ? `“${name}”` : `${role} “${name}”`
+}
+
+function settledValue(capture: ToolCaptureView | undefined): string | undefined {
+  return nonEmpty(capture?.after?.descriptor.value) ?? nonEmpty(capture?.before?.descriptor.value)
 }
 
 function codeTargetLine(verb: string, input: Record<string, unknown>): string | undefined {
@@ -373,18 +424,18 @@ function stepTarget(
   verb: string,
   input: Record<string, unknown>,
   capture: ToolCaptureView | undefined,
-): {target: string; namedTarget: boolean} {
+): {target: string; onElement: boolean} {
   const codeLine = codeTargetLine(verb, input)
-  if (codeLine !== undefined) return {target: codeLine, namedTarget: false}
+  if (codeLine !== undefined) return {target: codeLine, onElement: false}
   const fixed = FIXED_TARGETS[verb]
-  if (fixed !== undefined) return {target: fixed, namedTarget: false}
-  const named = descriptorField(capture, 'accessibleName')
-  if (named !== undefined) return {target: named, namedTarget: true}
+  if (fixed !== undefined) return {target: fixed, onElement: false}
+  const acted = actedElement(capture)
+  if (acted !== undefined) return {target: acted, onElement: true}
   const located = nonEmpty(input.selector) ?? nonEmpty(input.ref)
-  if (located !== undefined) return {target: located, namedTarget: false}
+  if (located !== undefined) return {target: located, onElement: true}
   const componentName = nonEmpty(input.name)
-  if (componentName !== undefined) return {target: componentName, namedTarget: true}
-  return {target: 'page', namedTarget: false}
+  if (componentName !== undefined) return {target: `“${componentName}”`, onElement: false}
+  return {target: 'page', onElement: false}
 }
 
 function stepValue(
@@ -398,10 +449,12 @@ function stepValue(
     if (source === undefined) return undefined
     return clip(firstMeaningfulLine(source) ?? source)
   }
-  return nonEmpty(input.value) ?? descriptorField(capture, 'value')
+  return nonEmpty(input.value) ?? settledValue(capture)
 }
 
 function stepState(result: ToolResultPart | undefined, streaming: boolean): PageSessionStep['state'] {
+  if (result?.outcome === 'cancelled') return 'aborted'
+  if (result?.outcome === 'denied') return 'denied'
   if (result?.state === 'error') return 'error'
   if (result?.state === 'complete') return 'complete'
   return streaming ? 'streaming' : 'aborted'

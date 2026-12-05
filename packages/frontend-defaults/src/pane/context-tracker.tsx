@@ -142,6 +142,7 @@ export function ContextTracker(props: {usage: UsageSnapshot | null}): JSX.Elemen
   return (
     <Show when={props.usage && derived().hasData}>
       <HoverCard
+        class="w-60"
         label="Model context usage"
         triggerClass="text-chat-text-2 px-1.5 py-0.5 rounded-chat-surface-sm inline-flex gap-1.5 cursor-pointer items-center hover:text-chat-text-hi hover:bg-chat-fill-soft"
         trigger={

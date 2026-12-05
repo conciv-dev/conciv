@@ -5,6 +5,7 @@ import type {ChatPlane} from '../../backend-defaults.js'
 import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionPrimitives} from './primitives.js'
+import {readMirroredCall, type OutsideCalls} from './outside-calls.js'
 import type {CoreRuntime, EngineScope, SessionScope} from './scope-types.js'
 
 export type CoreRuntimeDeps = {
@@ -14,6 +15,7 @@ export type CoreRuntimeDeps = {
   staleness: () => Promise<EngineStaleness>
   interruptIdle: (sessionId: SessionId, stopped: boolean) => Promise<boolean>
   cancelCodeModeJobs: (sessionId: SessionId) => Promise<boolean>
+  outsideCalls: OutsideCalls
   runtime: EngineRuntime
 }
 
@@ -30,7 +32,12 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
     stream: {
       publish: (chunk) => stream.publish(id, chunk),
       listen: (onChunk) => stream.listen(id, onChunk),
-      events: (signal) => caughtUpThenLive(stream.events(id, signal), () => deps.plane.catchUp(id), deps.runtime),
+      events: (signal) =>
+        caughtUpThenLive(
+          stream.events(id, signal),
+          async () => [...(await deps.plane.catchUp(id)), ...(await Effect.runPromise(deps.outsideCalls.running(id)))],
+          deps.runtime,
+        ),
     },
     asks: {ui: () => deps.plane.askUi(id)},
     history: {
@@ -39,6 +46,9 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
     },
     run: {
       stop: async (runIds) => {
+        const outside = (runIds ?? []).flatMap((runId) => readMirroredCall(runId) ?? [])
+        if (outside.length > 0 && outside.length === runIds?.length)
+          return {ok: true, stopped: await Effect.runPromise(deps.outsideCalls.stop(id, outside))}
         const {stopped} = await deps.plane.stop(id, runIds)
         const interrupted = await deps.interruptIdle(id, stopped)
         const cancelled = await deps.cancelCodeModeJobs(id)
