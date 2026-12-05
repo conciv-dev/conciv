@@ -37,7 +37,7 @@ function ThreadApp(props: {expose: (chat: Chat) => void}): JSX.Element {
   })
   onMount(() => props.expose(chat))
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-[var(--chat-radius-lg)] [background:var(--chat-bg)] h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -117,7 +117,7 @@ function SlotsApp(): JSX.Element {
     }),
   })
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-[var(--chat-radius-lg)] [background:var(--chat-bg)] h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>
@@ -125,7 +125,7 @@ function SlotsApp(): JSX.Element {
             <NowLine title="Running pnpm test" onStop={() => chat.stop()} />
           </Thread.Viewport>
           <Thread.Composer>
-            <Composer busy={<span class="text-[length:var(--chat-text-xs)] text-chat-text-3">Compacting…</span>} />
+            <Composer busy={<span class="text-cap-box text-chat-xs text-chat-text-3">Compacting…</span>} />
           </Thread.Composer>
         </Thread>
       </ChatProvider>
@@ -143,7 +143,7 @@ function ShiftApp(): JSX.Element {
     ]),
   )
   return (
-    <div class="rounded-[var(--chat-radius-lg)] h-96 w-96 [background:var(--chat-bg)] overflow-hidden">
+    <div class="rounded-[var(--chat-radius-lg)] [background:var(--chat-bg)] h-96 w-96 overflow-hidden">
       <ChatProvider chat={chat}>
         <Thread>
           <Thread.Viewport>

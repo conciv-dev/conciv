@@ -13,11 +13,11 @@ import {AttachmentUI, type RemoveAttachment} from './attachment-ui.js'
 import {QueueItem} from '../primitives/queue-item/queue-item.js'
 import {FOCUS} from './classes.js'
 
-function Slot(props: ParentProps<{fallback?: JSX.Element}>): JSX.Element {
+function Slot(props: ParentProps<{fallback?: JSX.Element; class?: string}>): JSX.Element {
   const resolved = children(() => props.children)
   return (
     <Show when={resolved()} fallback={props.fallback}>
-      {resolved()}
+      {props.class ? <span class={props.class}>{resolved()}</span> : resolved()}
     </Show>
   )
 }
@@ -37,6 +37,7 @@ const GHOST =
   'self-start pad-optical-1.25 text-chat-base svg:icon-line rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent transition-colors duration-120 ease-chat enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
 const INPUT = 'block max-h-30 text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
 const GUTTER = 'flex-none select-none font-chat-mono text-chat-md text-chat-accent'
+const BUSY = 'self-start flex items-center min-h-1lh text-chat-md leading-chat'
 const ATTACHMENT_LABEL = 'Add an attachment'
 const SEND_LABEL = 'Send message'
 const STOP_LABEL = 'Stop generating'
@@ -180,7 +181,9 @@ export function Composer(props: ComposerProps): JSX.Element {
             </TooltipIconButtonSlot>
           </Show>
           <Slot>{props.children}</Slot>
-          <Slot fallback={<TrailingControls />}>{props.busy}</Slot>
+          <Slot fallback={<TrailingControls />} class={BUSY}>
+            {props.busy}
+          </Slot>
         </Tooltip.Group>
       </div>
     </ComposerPrimitive.Root>
