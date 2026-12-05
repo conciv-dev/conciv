@@ -1,66 +1,70 @@
-import {createHistory, parseHref, type NavigationBlocker, type RouterHistory} from '@tanstack/history'
-import type {EvlogError} from 'evlog'
-import {causeFrom, persistenceErrors} from '@conciv/errors'
-import {decodeStack, encodeStack} from './codec.js'
+import {
+  createHistory,
+  parseHref,
+  type NavigationBlocker,
+  type ParsedHistoryState,
+  type RouterHistory,
+} from '@tanstack/history'
+import type {HistoryChange} from './history-persist.js'
 import {emptyStack, step, type Stack, type StackEvent} from './stack.js'
+
+export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter} from './adapter.js'
+export {persistHistory, type HistoryChange} from './history-persist.js'
+
+declare module '@tanstack/history' {
+  interface HistoryState {
+    conciv?: 'system'
+  }
+}
 
 export type WebStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-type WebStorageHistoryOptions = {
-  readonly storage: WebStorage
-  readonly key: string
-  readonly onError: (error: EvlogError) => void
+export const SYSTEM_MOVE = {conciv: 'system'} as const
+
+export type StoredHistory = {
+  readonly history: RouterHistory
+  readonly changes: (listener: (change: HistoryChange) => void) => () => void
+  readonly restore: (stack: Stack) => void
 }
 
-function readStack(opts: WebStorageHistoryOptions): Stack {
-  const raw = readRaw(opts)
-  if (!raw.ok) return emptyStack()
-  const decoded = decodeStack(raw.value)
-  if (decoded.ok) return decoded.stack
-  opts.onError(persistenceErrors.NOT_READ({key: opts.key, ...causeFrom(decoded.cause)}))
-  return emptyStack()
-}
-
-function readRaw(
-  opts: WebStorageHistoryOptions,
-): {readonly ok: true; readonly value: string | null} | {readonly ok: false} {
-  try {
-    return {ok: true, value: opts.storage.getItem(opts.key)}
-  } catch (cause) {
-    opts.onError(persistenceErrors.NOT_READ({key: opts.key, ...causeFrom(cause)}))
-    return {ok: false}
-  }
-}
-
-function save(opts: WebStorageHistoryOptions, stack: Stack): void {
-  try {
-    opts.storage.setItem(opts.key, encodeStack(stack))
-  } catch (cause) {
-    opts.onError(persistenceErrors.NOT_STORED({key: opts.key, ...causeFrom(cause)}))
-  }
-}
-
-export function createWebStorageHistory(opts: WebStorageHistoryOptions): RouterHistory {
-  const current = {stack: readStack(opts), blockers: Array.of<NavigationBlocker>()}
-  const apply = (event: StackEvent): void => {
+export function createStoredHistory(): StoredHistory {
+  const current = {stack: emptyStack(), blockers: Array.of<NavigationBlocker>()}
+  const listeners = new Set<(change: HistoryChange) => void>()
+  const apply = (event: StackEvent, user: boolean): void => {
     current.stack = step(current.stack, event)
-    save(opts, current.stack)
+    for (const listener of listeners) listener({stack: current.stack, user})
   }
-  return createHistory({
+  const move = (type: 'push' | 'replace', href: string, state: ParsedHistoryState): void => {
+    const {conciv, ...kept} = state
+    apply({type, href, state: kept}, conciv !== 'system')
+  }
+  const history = createHistory({
     getLocation: () => {
       const entry = current.stack.entries[current.stack.index]
       return parseHref(entry?.href ?? '/', entry?.state)
     },
     getLength: () => current.stack.entries.length,
-    pushState: (href, state) => apply({type: 'push', href, state}),
-    replaceState: (href, state) => apply({type: 'replace', href, state}),
-    back: () => apply({type: 'go', delta: -1}),
-    forward: () => apply({type: 'go', delta: 1}),
-    go: (delta) => apply({type: 'go', delta}),
+    pushState: (href, state) => move('push', href, state),
+    replaceState: (href, state) => move('replace', href, state),
+    back: () => apply({type: 'go', delta: -1}, true),
+    forward: () => apply({type: 'go', delta: 1}, true),
+    go: (delta) => apply({type: 'go', delta}, true),
     createHref: (path) => path,
     getBlockers: () => current.blockers,
     setBlockers: (next) => {
       current.blockers = next
     },
+    destroy: () => listeners.clear(),
   })
+  return {
+    history,
+    changes: (listener) => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    restore: (stack) => {
+      current.stack = stack
+      history.notify({type: 'REPLACE'})
+    },
+  }
 }

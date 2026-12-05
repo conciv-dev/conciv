@@ -77,7 +77,7 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
+  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal, the widget's logs or the widget's history, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
     createEngine,
     expect,
   }) => {
@@ -113,6 +113,13 @@ describe.concurrent('outside agents', () => {
     )
     await expect(outside.logs.write({events: []})).rejects.toMatchObject(
       refused("outside agents can't write the widget's logs"),
+    )
+    const historyKey = {widget: 'host', tab: crypto.randomUUID(), writer: crypto.randomUUID()}
+    await expect(outside.history.read(historyKey)).rejects.toMatchObject(
+      refused("outside agents can't read or write the widget's history"),
+    )
+    await expect(outside.history.write({...historyKey, value: '{}'})).rejects.toMatchObject(
+      refused("outside agents can't read or write the widget's history"),
     )
 
     const levels = await outside.logs.level()

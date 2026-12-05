@@ -2,7 +2,7 @@
   "name": "@internal/storage-history",
   "version": "0.0.25",
   "private": true,
-  "description": "Private to conciv: the widget's navigation history kept in Web Storage, as a reducer, a codec and a TanStack RouterHistory adapter. Inlined into its users' builds, never published.",
+  "description": "Private to conciv: the widget's navigation history, as a reducer, a codec, a TanStack RouterHistory over the in-memory stack and the machine that keeps it in the engine through an adapter. Inlined into its users' builds, never published.",
   "homepage": "https://conciv.dev",
   "license": "MIT",
   "repository": {
@@ -21,7 +21,9 @@
   },
   "dependencies": {
     "@conciv/errors": "workspace:*",
+    "@conciv/protocol": "workspace:*",
     "@tanstack/history": "^1.162.5",
+    "effect": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
   },
@@ -33,6 +35,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 3
+    "testBudget": 5
   }
 }

@@ -1,8 +1,27 @@
 import {z} from 'zod'
 import {SessionId} from '@conciv/types/chat-types'
 
-export const BrowserTabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)
+export const WidgetId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)
+export type WidgetId = z.infer<typeof WidgetId>
+
+export const BrowserTabId = z.string().regex(/^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/u)
 export type BrowserTabId = z.infer<typeof BrowserTabId>
+
+export const WIDGET_HISTORY_MAX_BYTES = 256 * 1024
+
+const WidgetHistoryKey = z.object({widget: WidgetId, tab: BrowserTabId, writer: z.uuid()})
+
+export const WidgetHistoryRead = WidgetHistoryKey
+export type WidgetHistoryRead = z.infer<typeof WidgetHistoryRead>
+
+export const WidgetHistoryValue = z
+  .string()
+  .refine((value) => new TextEncoder().encode(value).byteLength <= WIDGET_HISTORY_MAX_BYTES, {
+    message: `the history value is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`,
+  })
+
+export const WidgetHistoryWrite = WidgetHistoryKey.extend({value: WidgetHistoryValue})
+export type WidgetHistoryWrite = z.infer<typeof WidgetHistoryWrite>
 
 export const BrowserTab = z.object({
   id: BrowserTabId,

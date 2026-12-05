@@ -74,6 +74,7 @@ import * as EventFeed from '../event-feed.js'
 import * as Tab from '../../core/tab/tab.js'
 import * as TabProjector from '../../core/tab/projector.js'
 import * as Job from '../../core/job/job.js'
+import * as History from '../../core/history/history.js'
 import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
 import {parseInput, provideSessions} from './plugin-sessions.js'
@@ -232,7 +233,7 @@ export type PluginRuntimeInput = {
   homeDatabase: DatabaseHome.HomeDatabase
   engineId: string
   ids: Identifier.Maker
-  config: Pick<ResolvedConcivConfig, 'plugins' | 'policies' | 'permissions'>
+  config: Pick<ResolvedConcivConfig, 'plugins' | 'policies' | 'permissions' | 'historyRetention'>
   plugins: readonly EffectPlugin[]
   httpClient: Layer.Layer<HttpClient.HttpClient> | undefined
   harness: HarnessAdapter
@@ -318,6 +319,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     ),
     Layer.provideMerge(Tab.layer.pipe(Layer.provide(TabProjector.layer))),
     Layer.provideMerge(Job.layer),
+    Layer.provideMerge(History.layer(input.config.historyRetention)),
     Layer.provideMerge(provideSessions(input.sessions)),
     Layer.provideMerge(SessionInbox.layer),
     Layer.provideMerge(Bus.configured()),

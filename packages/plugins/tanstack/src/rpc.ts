@@ -96,7 +96,7 @@ export type ServerFnTrace = ServerFnTraces['traces'][number]
 export const DevtoolsAvailable = z.object({router: z.boolean(), query: z.boolean(), base: z.string()})
 export type DevtoolsAvailable = z.infer<typeof DevtoolsAvailable>
 
-const TabId = z.string().regex(/^tab_[a-f0-9-]{36}$/u)
+const TabId = Rpc.BrowserTabId
 export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
 const tab = {

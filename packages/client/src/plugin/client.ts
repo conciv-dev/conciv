@@ -47,6 +47,7 @@ export function make(
     experimental: raw.experimental,
     event: raw.event,
     logs: raw.logs,
+    history: raw.history,
     runs: raw.runs,
   } satisfies {readonly [Group in keyof typeof contract]: EngineClient[Group]}
   return {

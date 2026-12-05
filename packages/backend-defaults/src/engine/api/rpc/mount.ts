@@ -26,6 +26,7 @@ import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
 import {EvlogLogger} from 'evlog/effect'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
+import type * as History from '../../../core/history/history.js'
 import type {
   Agent,
   Bus,
@@ -76,6 +77,7 @@ export type EngineServices =
   | SessionInbox.Interface
   | Session.Interface
   | Tab.Interface
+  | History.Interface
   | Job.Interface
   | LogLevel.Interface
   | LogStore.Interface
@@ -268,6 +270,10 @@ const WIDGET_LOG_PROCEDURES: readonly string[] = ['logs.write']
 
 const OUTSIDE_WIDGET_LOG_REFUSAL = "outside agents can't write the widget's logs"
 
+const WIDGET_HISTORY_PROCEDURES: readonly string[] = ['history.read', 'history.write']
+
+const OUTSIDE_WIDGET_HISTORY_REFUSAL = "outside agents can't read or write the widget's history"
+
 export function makeHubAdmission(deps: RpcDeps) {
   return middlewareGen<EngineRpcContext>(function* ({context, next, path}, input) {
     const hub = hubOrigin((header) => rpcHeader(context, header))
@@ -291,6 +297,7 @@ function outsideRefusal(procedure: string): string | null {
   if (PLUGIN_PROCEDURES.includes(procedure)) return OUTSIDE_PLUGIN_REFUSAL
   if (PTY_PROCEDURES.includes(procedure)) return OUTSIDE_PTY_REFUSAL
   if (WIDGET_LOG_PROCEDURES.includes(procedure)) return OUTSIDE_WIDGET_LOG_REFUSAL
+  if (WIDGET_HISTORY_PROCEDURES.includes(procedure)) return OUTSIDE_WIDGET_HISTORY_REFUSAL
   return null
 }
 

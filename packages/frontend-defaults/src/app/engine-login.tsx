@@ -12,6 +12,7 @@ import {
 import {Button, Dialog, PinInput} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
 import {redirect} from '@tanstack/solid-router'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import {useLayers} from './context.js'
 
 export type EngineLogin = {
@@ -110,7 +111,7 @@ export async function ensureLoggedIn(input: {
 }): Promise<void> {
   const status = await bootLogin(input.context)
   if (status === undefined || input.cause !== 'enter' || !engineLocked(status)) return
-  throw redirect({to: '/login', search: {redirect: input.location.href}})
+  throw redirect({state: SYSTEM_MOVE, to: '/login', search: {redirect: input.location.href}})
 }
 
 export async function loggedIn(context: LoginRouteContext): Promise<boolean> {
