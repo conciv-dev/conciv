@@ -669,22 +669,7 @@
     },
     {
       "files": [
-        "packages/ui-kit-chat-tools/src/conciv-cards/ui-card.tsx",
-        "packages/ui-kit-chat-tools/src/core-cards/code-run-card.tsx",
-        "packages/ui-kit-chat-tools/src/styled/tools/search-card.tsx",
-        "packages/ui-kit-chat-tools/src/styled/tools/search-matches.tsx",
-        "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx",
-        "packages/ui-kit-chat/src/primitives/thread/thread.tsx",
-        "packages/ui-kit-chat/src/styled/action-bar.tsx",
-        "packages/ui-kit-chat/src/styled/attachment-ui.tsx",
-        "packages/ui-kit-chat/src/styled/branch-picker.tsx",
-        "packages/ui-kit-chat/src/styled/classes.ts",
-        "packages/ui-kit-chat/src/styled/follow-up-suggestions.tsx",
-        "packages/ui-kit-chat/src/styled/group.tsx",
-        "packages/ui-kit-chat/src/styled/markdown-renderer.tsx",
-        "packages/ui-kit-chat/src/styled/morph-label.tsx",
-        "packages/ui-kit-chat/src/styled/shimmer.ts",
-        "packages/ui-kit-chat/src/styled/thread.tsx",
+        "packages/ui-kit-chat/src/styled/harness-model-selector.tsx",
         "packages/ui-kit-terminal/src/styled/terminal.tsx"
       ],
       "rules": {
