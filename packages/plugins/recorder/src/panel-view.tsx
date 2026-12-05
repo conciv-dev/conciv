@@ -203,7 +203,7 @@ function LiveBadge(): JSX.Element {
           <span class="rounded-full bg-chat-danger inset-0 absolute" />
         </span>
       </span>
-      <span class="text-cap-box text-chat-text tracking-[0.1em] font-chat font-semibold">LIVE</span>
+      <span class="text-cap-box text-chat-text tracking-[0.1em] font-chat font-semibold -me-[0.1em]">LIVE</span>
     </div>
   )
 }
