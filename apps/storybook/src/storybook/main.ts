@@ -15,6 +15,8 @@ const config: StorybookConfig = {
     '../../../../packages/ui-kit-tap/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/solid-diffs/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/solid-streamdown/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../../../../packages/frontend-defaults/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
+    '../../../../packages/frontend-app-api/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
   ],
   addons: [
     '@chromatic-com/storybook',
