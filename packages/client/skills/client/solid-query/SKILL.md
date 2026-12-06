@@ -11,12 +11,12 @@ Server reads are queries, server writes are mutations, and every query key comes
 
 ## Imports
 
-Import every TanStack Query hook, `QueryClient` and `QueryClientProvider` from `@conciv/client` (`packages/client/src/client.ts:6-22`), and build query utils with its `makeQueryUtils` (`packages/client/src/client.ts:30-32`), never from `@tanstack/solid-query`, `@tanstack/query-core` or `@orpc/tanstack-query` (a lint error from the `no-restricted-imports` rule in the repo-root `.oxlintrc.json`). `@conciv/client` bundles the single patched copy (TanStack/query#11230) that the widget and every plugin share.
+Import every TanStack Query hook, `QueryClient` and `QueryClientProvider` from `@conciv/client` (`packages/client/src/client.ts:6-22`), and build query utils with its `makeQueryUtils` over the engine client, or `makeRouterUtils` over any other oRPC client router (`packages/client/src/client.ts`), never from `@tanstack/solid-query`, `@tanstack/query-core` or `@orpc/tanstack-query` (a lint error from the `no-restricted-imports` rule in the repo-root `.oxlintrc.json`). `@conciv/client` bundles the single patched copy (TanStack/query#11230) that the widget and every plugin share.
 
 ## The two rules that are never negotiated
 
 1. **Reads = `useQuery`. Writes = `useMutation`.** "I only need it once when the dialog opens" is a read. "It returns data I then display" is a read. A mutation that calls a list/get procedure is wrong in review, no exceptions.
-2. **Keys come from `appData.utils.<router>.<procedure>.queryOptions({input})`** (`makeQueryUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/client.ts:30-32`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
+2. **Keys come from `appData.utils.<router>.<procedure>.queryOptions({input})`** (`makeRouterUtils` wraps oRPC's `createTanstackQueryUtils`, `packages/client/src/client.ts`). Never write a key array by hand; hand-rolled keys silently miss every invalidation.
 
 ## Canonical call sites (copy these)
 

@@ -1,12 +1,12 @@
 import {createStore} from 'solid-js/store'
-import {makeQueryUtils, useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
+import {makeRouterUtils, useMutation, useQuery, useQueryClient, type ConcivClient} from '@conciv/client'
 
 export const FIGMA_INTEGRATION = 'figma'
 export const FIGMA_KEY_SETTINGS = 'figma'
 
 export function createFigmaKey(client: ConcivClient) {
   const queryClient = useQueryClient()
-  const utils = makeQueryUtils({integration: client.integration, credential: client.credential})
+  const utils = makeRouterUtils({integration: client.integration, credential: client.credential})
   const [form, setForm] = createStore({draft: '', saved: false})
   const refresh = () =>
     Promise.all([

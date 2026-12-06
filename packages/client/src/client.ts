@@ -51,7 +51,7 @@ import {minDelay} from './min-delay.js'
 
 export type QueryUtilsOptions = {readonly minDelay?: MinDelayTiming}
 
-export function makeQueryUtils<Router extends AnyNestedClient>(
+export function makeRouterUtils<Router extends AnyNestedClient>(
   client: Router,
   options: QueryUtilsOptions = {},
 ): RouterUtils<Router> {
@@ -65,7 +65,14 @@ export function makeQueryUtils<Router extends AnyNestedClient>(
   })
 }
 
-export type QueryUtils = RouterUtils<EngineClient>
+export function makeQueryUtils(
+  client: Omit<EngineClient, 'event'>,
+  options: QueryUtilsOptions = {},
+): RouterUtils<Omit<EngineClient, 'event'>> {
+  return makeRouterUtils(client, options)
+}
+
+export type QueryUtils = ReturnType<typeof makeQueryUtils>
 
 export type UseChatSessionOptions = {
   rpc: EngineClient
