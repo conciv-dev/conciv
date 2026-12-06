@@ -6,7 +6,7 @@
 
 **Architecture:** Code depends on Effect services (`FileSystem`, `Path`, `ChildProcessSpawner` and ours); Node APIs appear only in the engine's assembly, which provides the `@effect/platform-node` layers and the process's `pid` and `hostname`. Storage goes behind adapters (`KV`, a new `EventJournal`) with a drizzle layer for Node and a memory layer for the browser. The fake engine activates plugins through the same activation code the real engine uses.
 
-**Tech Stack:** Effect 4.1.5 (`FileSystem`, `Path`, `Encoding`, `Layer`), drizzle-orm (Node layers only), oRPC, vitest (browser mode for e2e), oxlint plugin.
+**Tech Stack:** Effect 4.1.5 (`FileSystem`, `Path`, `Base64` from `effect/encoding`, `Layer`), drizzle-orm (Node layers only), oRPC, vitest (browser mode for e2e), oxlint plugin.
 
 **Spec:** `docs/specs/engine-anywhere.md` (same branch). Read it first; this plan does not repeat its reasons.
 
@@ -20,7 +20,7 @@
 - AGENTS.md: functions not classes, no IIFEs, no `any`/`as`/`@ts-ignore`, no code comments, no raw `createSignal`/`createEffect`.
 - Tests: real implementations, no mocks (`vi.fn`, `vi.mock`, ...), no sleeps; a raised `testBudget` carries the account from `docs/agents/testing.md` in the commit body.
 - Every PR: `fallow audit --format json --quiet --explain --gate-marker agent` passes before each commit; `pnpm conciv-publish check-changesets --require-coverage --base origin/main` passes; gates run with `TURBO_CONCURRENCY=70%`.
-- Each part below is one PR, off main, in order. Parts do not reuse code from `feat/page-fake-engine` or `feat/fake-engine-page-tools`.
+- Each part below is one PR, in order; Part 4 is stacked on Part 3's branch (maintainer, 2026-12-06) and rebased on main once Part 3 merges. Parts do not reuse code from `feat/page-fake-engine` or `feat/fake-engine-page-tools`.
 
 ## Review Focus
 
