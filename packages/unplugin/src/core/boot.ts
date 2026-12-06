@@ -1,6 +1,6 @@
 import type {Engine, LogEntry} from '@conciv/backend/start'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {installConcivBinShim} from './bin-shim.js'
 import {readEngineLine} from './engine-log.js'
 import {makeOpenInEditor} from './open-editor.js'

@@ -1,7 +1,7 @@
 import {log} from 'evlog'
 import {access, mkdir, rm, symlink} from 'node:fs/promises'
 import {join, delimiter} from 'node:path'
-import {createConcivStateDir} from '@conciv/types/state-types'
+import {createConcivStateDir} from '@conciv/home/state-dir'
 import {fileURLToPath} from 'node:url'
 
 async function linkConcivBin(binDir: string): Promise<void> {

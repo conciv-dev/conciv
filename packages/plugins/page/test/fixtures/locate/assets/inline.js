@@ -1,0 +1,2 @@
+export const checkout = 'checkout'
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJmaWxlIjoiY2hlY2tvdXQuanMiLCJzb3VyY2VzIjpbInNyYy9jaGVja291dC50c3giXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IkFBV0kifQ==

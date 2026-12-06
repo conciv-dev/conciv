@@ -2,7 +2,7 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto'
 import {chmod, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
-import {createConcivStateDir} from './state-types.js'
+import {createConcivStateDir} from './state-dir.js'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
 

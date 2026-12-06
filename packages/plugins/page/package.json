@@ -73,6 +73,7 @@
   },
   "devDependencies": {
     "@conciv/backend-test-utils": "workspace:*",
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",

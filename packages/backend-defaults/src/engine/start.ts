@@ -8,7 +8,7 @@ import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
 import type {EngineStaleness} from '@conciv/protocol'
 import {makeApp, type MadeApp, type MakeAppOpts} from './app.js'
@@ -22,7 +22,7 @@ import {engineMcpUrl} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
 import {resolveConfig, type ConcivConfig, type ResolvedConcivConfig} from './config.js'
-import {createConcivStateDir, concivStateDir} from '@conciv/types/state-types'
+import {createConcivStateDir, concivStateDir} from '@conciv/home/state-dir'
 import {requireHarness} from './lib/require-harness.js'
 import type {Simulation, StartSimulation} from './lib/simulation.js'
 import ownPackage from '../../package.json' with {type: 'json'}
@@ -31,7 +31,7 @@ import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserRequester} from '@conciv/types/engine-trust'
+import type {BrowserRequester} from '@conciv/home/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
@@ -111,7 +111,7 @@ export type BackendOptions = {
   onShutdown?: () => void
 
   harness?: HarnessAdapter
-  plugins?: readonly Plugin[]
+  plugins?: readonly Plugin<Services>[]
   widgetPageDir?: string
   devEndpointDir?: string
   homeDir?: string

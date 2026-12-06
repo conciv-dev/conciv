@@ -1,29 +1,28 @@
-import {mkdir, readFile, rename, writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 import {Effect} from 'effect'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import {PromptPresentationSchema} from '@conciv/types/chat-message-types'
 import type {SessionPrompt} from '@conciv/backend-plugin-api/effect/session'
 import {GRAB_NOTE_ORIGIN, readGrabId} from './page-helpers.js'
 import {GrabId, StoredGrab} from '@conciv/protocol/page'
+import type {Disk} from './files.js'
 
 export type GrabStore = ReturnType<typeof makeGrabStore>
 
-export function makeGrabStore(root: string) {
-  const directory = join(root, CONCIV_STATE_DIR, 'page', 'grabs')
-  const file = (id: GrabId) => join(directory, `${id}.json`)
+export function makeGrabStore({fileSystem, path, root}: Disk) {
+  const directory = path.join(root, CONCIV_STATE_DIR, 'page', 'grabs')
+  const file = (id: GrabId) => path.join(directory, `${id}.json`)
 
-  const save = (grab: StoredGrab) =>
-    Effect.tryPromise(async () => {
-      const id = GrabId.parse(`grab_${crypto.randomUUID()}`)
-      await mkdir(directory, {recursive: true})
-      await writeFile(`${file(id)}.tmp`, JSON.stringify(grab), {flag: 'wx'})
-      await rename(`${file(id)}.tmp`, file(id))
-      return id
-    })
+  const save = Effect.fn('page.grabs.save')(function* (grab: StoredGrab) {
+    const id = GrabId.parse(`grab_${crypto.randomUUID()}`)
+    yield* fileSystem.makeDirectory(directory, {recursive: true})
+    yield* fileSystem.writeFileString(`${file(id)}.tmp`, JSON.stringify(grab), {flag: 'wx'})
+    yield* fileSystem.rename(`${file(id)}.tmp`, file(id))
+    return id
+  })
 
   const get = (id: GrabId) =>
-    Effect.tryPromise(async () => StoredGrab.parse(JSON.parse(await readFile(file(id), 'utf8')))).pipe(
+    fileSystem.readFileString(file(id)).pipe(
+      Effect.flatMap((text) => Effect.try(() => StoredGrab.parse(JSON.parse(text)))),
       Effect.orElseSucceed(() => null),
     )
 

@@ -9,7 +9,7 @@ import {parseInput} from './runtime/plugin-sessions.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
@@ -63,7 +63,7 @@ import {differenceBy, memoize} from 'es-toolkit'
 import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
 import {Bus, Database, KV, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
-import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
 import {readModel} from '../db/read-model.js'
 import {openDb, type ConcivDb} from '../db/connection.js'
@@ -244,7 +244,7 @@ export type MakeAppOpts = {
 
   boundOrigin?: () => string | undefined
 
-  plugins?: readonly EffectPlugin[]
+  plugins?: readonly EffectPlugin<Services>[]
 
   staleness?: () => EngineStaleness | undefined
 

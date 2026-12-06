@@ -12,7 +12,7 @@ import {describe} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {makeViteHook} from '../../src/core/vite.js'
 import conciv from '../../src/vite.js'
 import {

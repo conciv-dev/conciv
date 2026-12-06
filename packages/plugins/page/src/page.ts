@@ -1,4 +1,4 @@
-import {Effect} from 'effect'
+import {Effect, FileSystem, Path} from 'effect'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import {PageConnection} from './connection.js'
 import {addPictures, makeGrabStore} from './grabs.js'
@@ -10,7 +10,11 @@ export default Plugin.define({
   effect: (ctx) =>
     Effect.gen(function* () {
       const symbolicator = yield* makeSymbolicator({root: ctx.location.directory})
-      const grabs = makeGrabStore(ctx.location.directory)
+      const grabs = makeGrabStore({
+        fileSystem: yield* FileSystem.FileSystem,
+        path: yield* Path.Path,
+        root: ctx.location.directory,
+      })
       const connection = yield* PageConnection.make(ctx, symbolicator, grabs)
       yield* PageTools.register(ctx, connection, symbolicator)
       yield* ctx.session.hook('prompt', addPictures(grabs))

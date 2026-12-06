@@ -37,7 +37,7 @@ services. Concretely:
   `crypto.subtle.digest`, `TextEncoder`, `URL`, `fetch`;
 - what Effect already does is used, not rewrapped: `FileSystem.glob` (Effect 4.1.5) instead of the `glob` package,
   `Path` instead of `node:path` (it is win32-aware on Windows), `Equal.equals` instead of `isDeepStrictEqual`,
-  `Encoding` instead of `Buffer`;
+  `Base64` from `effect/encoding` instead of `Buffer`;
 - no `*-node.ts` twins: a service has one implementation on Effect services, plus a memory layer only where the
   browser cannot have the real thing (storage, cross-process locks).
 

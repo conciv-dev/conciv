@@ -1,13 +1,13 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {concivStateDir, createConcivStateDir} from '@conciv/types/state-types'
+import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import {sql} from 'drizzle-orm'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Effect, Layer} from 'effect'
 import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {migrations} from './migrations.gen.js'
-import {takeMigrationLock} from '@conciv/types/migration-lock'
+import {takeMigrationLock} from '@conciv/home/migration-lock'
 import {markRunningRunsDetached} from './run-migrations.js'
 
 const makeConcivDb = makeWithDefaults()

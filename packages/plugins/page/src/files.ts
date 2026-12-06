@@ -1,40 +1,34 @@
 export * as PageFiles from './files.js'
-import {randomUUID} from 'node:crypto'
-import {mkdir, writeFile} from 'node:fs/promises'
-import {extname, join} from 'node:path'
-import {Effect} from 'effect'
+import {Effect, type FileSystem, type Path} from 'effect'
 import type {EvlogError} from 'evlog'
-import {z} from 'zod'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 import * as Tool from '@conciv/protocol/schema/tool'
 import {MAX_FILE_BYTES, type File} from '@conciv/protocol/page'
 import {causeFrom, pageErrors} from './errors/errors.js'
 
-const Coded = z.object({code: z.string()})
+export type Disk = {readonly fileSystem: FileSystem.FileSystem; readonly path: Path.Path; readonly root: string}
 
-const SCREENSHOTS = join(CONCIV_STATE_DIR, 'tmp', 'screenshots')
-
-export function save(files: readonly File[], root: string) {
-  return saving(files, root).pipe(Effect.mapError(failure))
+export function save(files: readonly File[], disk: Disk) {
+  return saving(files, disk).pipe(Effect.mapError(failure))
 }
 
-function saving(files: readonly File[], root: string) {
+function saving(files: readonly File[], {fileSystem, path, root}: Disk) {
   return Effect.gen(function* () {
     if (files.length === 0) return []
     if (files.reduce((size, file) => size + file.data.byteLength, 0) > MAX_FILE_BYTES)
       return yield* Effect.fail(pageErrors.FILES_TOO_LARGE())
-    yield* Effect.tryPromise({
-      try: () => mkdir(join(root, SCREENSHOTS), {recursive: true}),
-      catch: notSaved,
-    })
+    const screenshots = path.join(CONCIV_STATE_DIR, 'tmp', 'screenshots')
+    yield* fileSystem.makeDirectory(path.join(root, screenshots), {recursive: true}).pipe(Effect.mapError(notSaved))
     return yield* Effect.forEach(
       files,
       (file) => {
-        const path = join(SCREENSHOTS, `${randomUUID()}${extname(captureName(file.name))}`)
-        return Effect.tryPromise({
-          try: () => writeFile(join(root, path), file.data, {flag: 'wx'}),
-          catch: notSaved,
-        }).pipe(Effect.as({id: file.id, name: file.name, mime: file.mime, bytes: file.data.byteLength, path}))
+        const saved = path.join(screenshots, `${crypto.randomUUID()}${path.extname(captureName(file.name))}`)
+        return fileSystem
+          .writeFile(path.join(root, saved), file.data, {flag: 'wx'})
+          .pipe(
+            Effect.mapError(notSaved),
+            Effect.as({id: file.id, name: file.name, mime: file.mime, bytes: file.data.byteLength, path: saved}),
+          )
       },
       {concurrency: 'unbounded'},
     )
@@ -56,8 +50,6 @@ function failure(error: EvlogError) {
   const advice = [error.message, error.why, error.fix].filter(Boolean).join(' ')
   if (error.code !== pageErrors.FILES_NOT_SAVED.code) return Tool.toolError({message: advice, error})
   const cause = error.cause
-  const detail = cause instanceof Error ? cause.message.slice(0, 400) : String(cause).slice(0, 400)
-  const coded = Coded.safeParse(cause)
-  const code = coded.success && !detail.startsWith(coded.data.code) ? `${coded.data.code}: ` : ''
-  return Tool.toolError({message: `${advice} Details: ${code}${detail}`, error: cause})
+  const detail = cause instanceof Error ? cause.message : String(cause)
+  return Tool.toolError({message: `${advice} Details: ${detail.slice(0, 400)}`, error: cause})
 }

@@ -1,5 +1,5 @@
 import {fileURLToPath} from 'node:url'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {
   createHarnessEngine,
@@ -19,7 +19,7 @@ export type EngineSetting = HarnessEngineSetting
 
 export type {CreateBackend, HarnessEngineStart}
 
-export type EngineStart = Omit<HarnessEngineStart, 'plugins'> & {plugins?: readonly (Plugin | string)[]}
+export type EngineStart = Omit<HarnessEngineStart, 'plugins'> & {plugins?: readonly (Plugin<Services> | string)[]}
 
 export type {EngineCommandHandlers, EngineCommands, EngineHandle} from './browser-commands.js'
 
