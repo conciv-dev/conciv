@@ -45,8 +45,8 @@ const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-s-chat-
 const DIFF_FILES = `${CAP} text-chat-text-3`
 const DIFF_ADDS = `${CAP} text-chat-success`
 const DIFF_DELS = `${CAP} text-chat-danger`
-const VIEW_GROUP = 'flex-1 flex items-stretch justify-end min-w-0'
-const VIEW_SCROLL = 'flex min-w-0'
+const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
+const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
 const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fade-x'
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
@@ -140,9 +140,6 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
               </Tabs.List>
             </ScrollArea.Content>
           </ScrollArea.Viewport>
-          <ScrollArea.Scrollbar orientation="horizontal">
-            <ScrollArea.Thumb />
-          </ScrollArea.Scrollbar>
         </ScrollArea.Root>
       </Tabs.Root>
     </div>

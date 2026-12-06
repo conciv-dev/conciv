@@ -38,6 +38,7 @@ import {
   type ThreadTurnProps,
   type TurnPrefixSource,
   useThreadViewport,
+  TURN_MEASURE_CLASS,
 } from '@conciv/ui-kit-chat'
 import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
@@ -146,7 +147,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const LIST = 'relative flex flex-col gap-1.5 min-w-0 p-0 list-none self-stretch'
+const LIST = `relative flex flex-col gap-1.5 min-w-0 p-0 list-none self-stretch ${TURN_MEASURE_CLASS}`
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
   const part: ToolCallPart = {

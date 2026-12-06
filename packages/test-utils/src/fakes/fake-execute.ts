@@ -1,5 +1,12 @@
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {ChatPart} from '@conciv/types/chat-message-types'
+import {
+  ChatEventType,
+  codeModeActivity,
+  codeModeRowId,
+  type ChatEvent,
+  type CodeModeCall,
+  type CodeModeProgram,
+} from '@conciv/types/chat-event-types'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import {aborted} from './fake-channel.js'
@@ -25,6 +32,8 @@ export type ExecuteDeps = {
 export type ExecuteSink = {
   readonly emit: (event: ChatEvent) => void
   readonly part: (part: ChatPart) => void
+  readonly row: (message: ChatMessage) => void
+  readonly origin: CodeModeProgram['origin']
   readonly marker: Readonly<Record<string, unknown>>
   readonly messageId: string
   readonly runId: string | null
@@ -70,9 +79,9 @@ function resultPart(toolCallId: string, settled: Settled): ChatPart {
   return {type: 'tool-result', toolCallId, content: settled.content, state: 'error'}
 }
 
-function beginCall(sink: ExecuteSink, toolCallId: string, name: string, input: unknown, parent?: string): number {
+function beginCall(sink: ExecuteSink, toolCallId: string, name: string, input: unknown): number {
   const start = Date.now()
-  const metadata = {...sink.marker, time: {start}, ...(parent === undefined ? {} : {parentToolCallId: parent})}
+  const metadata = {...sink.marker, time: {start}}
   const args = JSON.stringify(input ?? {})
   sink.emit({
     type: ChatEventType.TOOL_CALL_START,
@@ -85,6 +94,36 @@ function beginCall(sink: ExecuteSink, toolCallId: string, name: string, input: u
   sink.emit({type: ChatEventType.TOOL_CALL_END, toolCallId, metadata: sink.marker})
   sink.part({type: 'tool-call', id: toolCallId, name, arguments: args, input, state: 'input-complete', metadata})
   return start
+}
+
+function showProgram(sink: ExecuteSink, program: CodeModeProgram): void {
+  const id = codeModeRowId(program.job)
+  sink.emit(codeModeActivity.snapshot(id, program))
+  sink.row({
+    id,
+    role: 'activity',
+    parts: [{type: 'activity', activityType: codeModeActivity.activityType, content: program}],
+  })
+}
+
+function settledCall(call: CodeModeCall, outcome: ExecuteOutcome): CodeModeCall {
+  const end = Date.now()
+  const time = {...call.time, end}
+  if (outcome.kind === 'done') return {...call, status: 'succeeded', result: outcome.value, time}
+  if (outcome.kind === 'denied') return {...call, status: 'failed', error: NOT_APPROVED, outcome: 'denied', time}
+  if (outcome.kind === 'failed') return {...call, status: 'failed', error: outcome.message, time}
+  return {
+    ...call,
+    status: 'failed',
+    error: 'The program was stopped before this call finished',
+    outcome: 'cancelled',
+    time,
+  }
+}
+
+function endedStatus(outcome: ExecuteOutcome): CodeModeProgram['status'] {
+  if (outcome.kind === 'done') return 'succeeded'
+  return outcome.kind === 'stopped' ? 'cancelled' : 'failed'
 }
 
 function endCall(sink: ExecuteSink, toolCallId: string, start: number, settled: Settled): void {
@@ -144,36 +183,49 @@ export async function executeTool(
   call: {readonly id: string; readonly name: string; readonly input: unknown},
 ): Promise<ExecuteOutcome> {
   const childId = `call_${call.id}`
+  const job = `cm_${call.id}`
   const program = `return await external_${call.name}(${JSON.stringify(call.input)})`
   const outerStart = beginCall(sink, call.id, 'execute_typescript', {typescriptCode: program})
-  const childStart = beginCall(sink, childId, call.name, call.input, call.id)
-  const outcome = await Promise.race([runTool(deps, sink, childId, call.name, call.input), stopped(sink.signal)])
-  if (outcome === 'stopped' || outcome.kind === 'stopped' || sink.signal.aborted) {
-    if (sink.runId === null) {
-      endCall(sink, childId, childStart, {content: JSON.stringify({error: STOPPED_CALL}), outcome: 'cancelled'})
+  const child: CodeModeCall = {
+    id: childId,
+    name: call.name,
+    args: call.input,
+    status: 'running',
+    time: {start: Date.now()},
+  }
+  const running: CodeModeProgram = {
+    job,
+    toolCallId: call.id,
+    origin: sink.origin,
+    status: 'running',
+    calls: [child],
+    console: [],
+  }
+  showProgram(sink, running)
+  const raced = await Promise.race([runTool(deps, sink, childId, call.name, call.input), stopped(sink.signal)])
+  const outcome: ExecuteOutcome = raced === 'stopped' || sink.signal.aborted ? {kind: 'stopped'} : raced
+  showProgram(sink, {...running, status: endedStatus(outcome), calls: [settledCall(child, outcome)]})
+  if (outcome.kind === 'stopped') {
+    if (sink.runId === null)
       endCall(sink, call.id, outerStart, {content: JSON.stringify({error: STOPPED_CALL}), outcome: 'cancelled'})
-    }
-    return {kind: 'stopped'}
+    return outcome
   }
   if (outcome.kind === 'denied') {
-    endCall(sink, childId, childStart, {content: JSON.stringify({error: NOT_APPROVED}), outcome: 'denied'})
     endCall(sink, call.id, outerStart, {
-      content: JSON.stringify({success: false, error: {message: NOT_APPROVED}}),
+      content: JSON.stringify({success: false, error: {message: NOT_APPROVED}, job}),
       outcome: 'denied',
     })
     return outcome
   }
   if (outcome.kind === 'failed') {
-    endCall(sink, childId, childStart, {content: outcome.message, outcome: 'error'})
     endCall(sink, call.id, outerStart, {
-      content: JSON.stringify({success: false, error: {message: outcome.message}}),
+      content: JSON.stringify({success: false, error: {message: outcome.message}, job}),
       outcome: 'error',
     })
     return outcome
   }
-  endCall(sink, childId, childStart, {content: JSON.stringify(outcome.value), outcome: 'complete'})
   endCall(sink, call.id, outerStart, {
-    content: JSON.stringify({success: true, result: outcome.value}),
+    content: JSON.stringify({success: true, result: outcome.value, job}),
     outcome: 'complete',
   })
   return outcome

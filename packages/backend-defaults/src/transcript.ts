@@ -3,6 +3,7 @@ import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import {toModelMessages, type ChatMessage} from '@conciv/types/chat-message-types'
 import {inSpan, type ChatStores, type Tracer} from './ai.js'
 import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
+import {readRun, sameTurn} from './ai/reply.js'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {HarnessAdapter} from '@conciv/harness'
 import {Effect} from 'effect'
@@ -28,14 +29,7 @@ export function normalizedChunk(chunk: ChatEvent, normalize: (name: string) => s
 
 const ObservedMetadataSchema = z.looseObject({sandboxObserved: z.literal(true)})
 
-const RunMetadataSchema = z.object({tanstack: z.object({run: z.object({id: z.string()})})})
-
 const ImportedMetadataSchema = z.object({conciv: z.object({harnessId: z.string()})})
-
-function readRun(message: ChatMessage): string | null {
-  const parsed = RunMetadataSchema.safeParse(message.metadata)
-  return parsed.success ? parsed.data.tanstack.run.id : null
-}
 
 function readImportedHarness(message: ChatMessage): string | null {
   const parsed = ImportedMetadataSchema.safeParse(message.metadata)
@@ -59,13 +53,6 @@ export function messageHarnesses(
 function stampedImport(message: ChatMessage, harnessId: string): ChatMessage {
   if (message.role !== 'assistant') return message
   return {...message, metadata: {...message.metadata, conciv: {harnessId}}}
-}
-
-function sameTurn(previous: ChatMessage, message: ChatMessage): boolean {
-  if (previous.id === message.id) return true
-  if (previous.role !== 'assistant' || message.role !== 'assistant') return false
-  const run = readRun(message)
-  return run !== null && run === readRun(previous)
 }
 
 type ToolCallPart = Extract<ChatMessage['parts'][number], {type: 'tool-call'}>

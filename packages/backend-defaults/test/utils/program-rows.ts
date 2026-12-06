@@ -1,0 +1,36 @@
+import {randomUUID} from 'node:crypto'
+import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} from '@conciv/types/chat-event-types'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import type {EngineClient} from '@conciv/client'
+
+function programRows(messages: readonly ChatMessage[]) {
+  return messages.flatMap((message) =>
+    message.role === 'activity'
+      ? message.parts.flatMap((part) =>
+          part.type === 'activity' && part.activityType === codeModeActivity.activityType
+            ? [{id: message.id, program: CodeModeProgramSchema.parse(part.content)}]
+            : [],
+        )
+      : [],
+  )
+}
+
+export function streamedRows(events: readonly ChatEvent[]) {
+  return events.flatMap((event) =>
+    event.type === ChatEventType.ACTIVITY_SNAPSHOT && event.activityType === codeModeActivity.activityType
+      ? [{id: event.messageId, program: CodeModeProgramSchema.parse(event.content)}]
+      : [],
+  )
+}
+
+export async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Promise<ChatEvent[]> {
+  const runId = randomUUID()
+  const messages = [{id: `${runId}-user`, role: 'user', content: text}]
+  const events: ChatEvent[] = []
+  for await (const event of await rpc.chat.send({sessionId, runId, messages})) events.push(event)
+  return events
+}
+
+export async function hydratedRows(rpc: EngineClient, sessionId: string) {
+  return programRows((await rpc.chat.hydrate({sessionId})).messages)
+}

@@ -5,7 +5,7 @@ set -euo pipefail
 # Installer version: 3.36.0
 # Requires bash and jq. On Windows run via git-bash or WSL.
 # Blocks Claude Code and Codex git commit when fallow audit returns verdict
-# fail. Hand-edited in this repo: a git push is not audited (see AGENTS.md). Both harnesses send the PreToolUse payload on stdin and
+# fail. Hand-edited in this repo: a git push is not audited (see docs/agents/fallow.md). Both harnesses send the PreToolUse payload on stdin and
 # treat exit 2 as a block.
 # Runtime errors fail open with a single stderr notice so skips stay visible.
 # Set FALLOW_GATE_DEBUG=1 to also log when a command is skipped because it is

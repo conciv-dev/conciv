@@ -11,6 +11,7 @@ import {
   type Capability,
   type DebugConfig,
   type SchemaInput,
+  type ToolExecutionContext,
   type ToolResultOutcome,
 } from '@tanstack/ai'
 import {
@@ -22,7 +23,14 @@ import {
 } from '@tanstack/ai-code-mode'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
-import {codeModeCallEvent, codeModeErrorEvent, codeModeResultEvent} from '@conciv/types/chat-event-types'
+import {
+  codeModeActivity,
+  codeModeCallEvent,
+  codeModeErrorEvent,
+  codeModeResultEvent,
+  codeModeRowId,
+  type CodeModeProgram,
+} from '@conciv/types/chat-event-types'
 import {ChatContentPartSchema, type ChatContentPart} from '@conciv/types/chat-types'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
@@ -43,7 +51,10 @@ import {
   type CodeModeJob,
   type CodeModeOutcome,
   type CodeModeWait,
+  type ProgramEmit,
+  type ProgramSink,
 } from '../code-mode-job.js'
+import {HarnessCallSchema} from './tool-bridge-server.js'
 
 const QUICKJS_MEMORY_LIMIT_MB = 256
 
@@ -172,6 +183,36 @@ function executeOutcome(value: unknown): CodeModeOutcome {
   return {text: [safeStringify(body), ...shown].join('\n'), failed: !parsed.data.success}
 }
 
+function readCallId(context: ToolContext | undefined): string | null {
+  return context?.toolCallId ?? HarnessCallSchema.safeParse(context?.context).data?.harnessToolCallId ?? null
+}
+
+function programEmit(context: ToolContext | undefined): ProgramEmit | null {
+  const emitActivity = context?.emitActivity
+  if (emitActivity === undefined) return null
+  return (program: CodeModeProgram) => emitActivity(codeModeActivity, codeModeRowId(program.job), program)
+}
+
+function reporting(context: ToolContext | undefined, signal: AbortSignal, report: ProgramSink): ToolContext {
+  const emit = context?.emitCustomEvent
+  const emitCustomEvent: ToolExecutionContext['emitCustomEvent'] = (name, value, options) => {
+    if (emit !== undefined && (!report(name, value) || deniedCall(name, value))) emit(name, value, options)
+  }
+  return {...context, abortSignal: signal, emitCustomEvent}
+}
+
+function deniedCall(name: string, value: unknown): boolean {
+  return codeModeErrorEvent.read(name, value)?.outcome === 'denied'
+}
+
+function named(value: unknown, id: string): unknown {
+  return isRecord(value) ? {...value, job: id} : value
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
@@ -181,12 +222,14 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
       job.run({
         sessionID: job.sessionID,
         origin: 'chat',
-        callId: context?.toolCallId ?? '',
+        callId: readCallId(context),
         signal: context?.abortSignal,
-        run: (signal) => execute(args, {...context, abortSignal: signal}),
+        run: (signal, report) => execute(args, reporting(context, signal, report)),
         outcome: executeOutcome,
         handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
         stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
+        named,
+        emit: programEmit(context),
       }),
   }
 }
@@ -196,7 +239,7 @@ function waitJobsTool(job: CodeModeJobBinding): ChatTool {
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
-  }).server(async (input) => waitedReply(await job.wait(job.sessionID, input.jobs)))
+  }).server(async (input, context) => waitedReply(await job.wait(job.sessionID, input.jobs, programEmit(context))))
 }
 
 const FailedRunSchema = z.object({success: z.literal(false), error: z.object({message: z.string()})})
@@ -359,6 +402,7 @@ const ExecuteResultSchema = z.object({
     })
     .optional(),
   files: z.array(ChatContentPartSchema).optional(),
+  job: z.string().optional(),
 })
 
 export type CodeModeToolsInput = {

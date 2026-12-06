@@ -3,4 +3,4 @@
 '@conciv/app': patch
 ---
 
-The chat thread and the composer sit in one centred column, 46rem at most, so they line up and stop stretching across a wide panel. A user prompt is as wide as its text, up to 82% of the column or 64 characters, at the column's end. Settings › General › Chat width picks a focused, default or wide column.
+Settings › General › Chat width picks how the chat thread runs on a wide panel: Full (the default) keeps every turn at the start of the thread beside its gutter, as wide as 68 characters or 86% of the panel, and Wide, Centered and Focused put the thread in one centred column of 62rem, 46rem or 30.5rem. A user prompt sits at its turn's start in every choice.
