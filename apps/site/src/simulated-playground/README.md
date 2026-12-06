@@ -20,9 +20,13 @@ every other playground still plays through `src/playground` and the playground s
 - UI steps (typing the prompt, pressing Enter, starting a new session on Restart) go through `createWidgetDom`
   (`@internal/frontend-defaults/drive/widget-dom`) on the widget's shadow root.
 - Pacing: each step waits its `holdMs` (divided by the speed) before its reply plays, the first step starts 200 ms
-  after play, text streams at 25 tokens a second times the speed, and Pause holds both. A finished run stays on its
-  final state until Restart, which stops any running run, starts a new session in the same widget and resets the demo
-  app's counter.
+  after play, text streams at 25 tokens a second times the speed, and Pause holds both. A step's label shows once its
+  row (or the reply's first text) is in the thread log, not before. A finished run stays on its final state until
+  Restart, which stops any running run, starts a new session in the same widget and resets the demo app's counter.
+- Restart, at any point and any number of times: the old run's signal aborts every wait it is in, so it pushes no
+  reply and releases no gate after that. A queued gate is reused by the next run only while no turn has taken it; a
+  gate a stopped turn took stays held, so its turn can never take the new run's replies. Resets run one after another,
+  and only the newest Restart plays.
 - `simulated-runs.ts`: a failure to start (the fake engine, a plugin's activation, the mount) sets `failure`, which
   shows the playground's error card; unmounting the panel pane disposes the widget and the fake engine.
 

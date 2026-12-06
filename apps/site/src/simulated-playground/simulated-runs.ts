@@ -47,9 +47,10 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
   const live: {
     playback: SimulatedPlayback | undefined
     run: AbortController | undefined
+    resetting: Promise<void>
     clock: ReturnType<typeof setInterval> | undefined
     visible: boolean
-  } = {playback: undefined, run: undefined, clock: undefined, visible: false}
+  } = {playback: undefined, run: undefined, resetting: Promise.resolve(), clock: undefined, visible: false}
 
   const set = (next: Partial<SimulatedRunsState>): void => {
     state = {...state, ...next}
@@ -63,11 +64,14 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
     if (live.clock !== undefined) return
     live.clock = setInterval(() => set({seconds: state.seconds + 1}), CLOCK_TICK_MS)
   }
-  const play = (playback: SimulatedPlayback): void => {
+  const nextRun = (): AbortController => {
     live.run?.abort()
     const run = new AbortController()
     live.run = run
-    set({started: true, paused: false, ended: false, step: -1, seconds: 0})
+    return run
+  }
+  const play = (playback: SimulatedPlayback, run: AbortController): void => {
+    set({started: true, paused: false, ended: false, step: -1, seconds: 0, count: 0, pageChanges: 0})
     runClock()
     playback
       .play(run.signal)
@@ -84,7 +88,7 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
   }
   const startWhenShown = (): void => {
     if (live.playback === undefined || !live.visible || state.started) return
-    play(live.playback)
+    play(live.playback, nextRun())
   }
 
   return {
@@ -150,14 +154,19 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
     restart: (): void => {
       const playback = live.playback
       if (playback === undefined) return
-      live.run?.abort()
+      const run = nextRun()
       stopClock()
       playback.resume()
-      set({count: 0, pageChanges: 0, step: -1})
-      playback
-        .reset()
-        .then(() => play(playback))
-        .catch((error: unknown) => set({failure: describeFailure(error)}))
+      set({paused: false, ended: false, step: -1})
+      live.resetting = live.resetting
+        .then(async () => {
+          if (run.signal.aborted) return
+          await playback.reset()
+          if (!run.signal.aborted) play(playback, run)
+        })
+        .catch((error: unknown) => {
+          if (!run.signal.aborted) set({failure: describeFailure(error)})
+        })
     },
     setSpeed: (speed: PlaygroundSpeed): void => {
       live.playback?.setSpeed(speed)
