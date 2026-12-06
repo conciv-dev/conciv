@@ -30,7 +30,6 @@ import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
-import {claudeConnectEndpointFile} from '@conciv/harness/init/claude/endpoint'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {BrowserRequester} from '@conciv/types/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
@@ -453,10 +452,6 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const endpointDir = opts.devEndpointDir ?? defaultDevEndpointDir()
   const origin = boundOrigin()
   try {
-    if (origin) {
-      const endpoint = claudeConnectEndpointFile({stateDir: paths.dir, mcpUrl: engineMcpUrl(origin, agentToken)})
-      await writePrivateFile(endpoint.path, endpoint.contents)
-    }
     if (opts.widgetPageDir && origin) {
       await writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid})
     }

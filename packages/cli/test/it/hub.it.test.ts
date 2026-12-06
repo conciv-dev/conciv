@@ -12,13 +12,15 @@ describe('the hub', () => {
 
   const SHELF_URL = 'http://localhost:5173/shelf'
 
+  const CLAUDE_SESSION = '7c0d2f4e-5b1a-4c3d-9e8f-0a1b2c3d4e5f'
+
   const TextReplySchema = z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])})
 
   function readText(reply: unknown): unknown {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it, runs one outside any tab, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
+  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
     createEngine,
     hub,
     rawHub,
@@ -56,7 +58,7 @@ describe('the hub', () => {
       return {gone, open}
     }
     const first = await openWidget()
-    const agent = await hub(engine.home)
+    const agent = await hub(engine.home, 'claude', {CLAUDE_CODE_SESSION_ID: CLAUDE_SESSION})
     const tabWidget = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {[CONCIV_SESSION_HEADER]: tab},
@@ -95,6 +97,9 @@ describe('the hub', () => {
       result: 'outside',
       logs: [],
     })
+    expect((await widget.sessions.list({includeHidden: true})).sessions).toContainEqual(
+      expect.objectContaining({native: expect.objectContaining({nativeId: CLAUDE_SESSION})}),
+    )
     const {sessionId: closed} = await widget.sessions.create()
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab: closed})).toMatchObject({
       content: [{type: 'text', text: cliErrors.HUB_TAB_NOT_OPEN({tab: closed}).message}],

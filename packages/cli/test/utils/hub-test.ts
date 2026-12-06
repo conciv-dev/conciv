@@ -39,17 +39,17 @@ function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
 }
 
 export const test = base.extend<{
-  hub: (home: string, agent?: string) => Promise<MCPClient>
+  hub: (home: string, agent?: string, env?: Record<string, string>) => Promise<MCPClient>
   rawHub: (home: string) => RawHub
 }>({
   hub: async ({task: _task}, use) => {
     const clients: MCPClient[] = []
-    await use(async (home, agent) => {
+    await use(async (home, agent, env = {}) => {
       const client = await createMCPClient({
         transport: stdioTransport({
           command: process.execPath,
           args: hubArgs(agent),
-          env: {CONCIV_HOME: home, HOME: home},
+          env: {...env, CONCIV_HOME: home, HOME: home},
         }),
       })
       clients.push(client)

@@ -26,7 +26,9 @@ envelope with a suggested fix.
   and refuses a disconnected agent (`request.ts`). `conciv plugin call` and `conciv auth link` send none of these
   headers: the terminal calls as the owner.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
-  `npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`, `@conciv/harness/init/hub`). It is a
+  `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
+  `@conciv/harness/init/hub`), under the server name `conciv`. It forwards the harness's session id when its
+  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`). It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
   arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine:

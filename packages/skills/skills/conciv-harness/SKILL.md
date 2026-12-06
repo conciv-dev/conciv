@@ -253,7 +253,7 @@ slash-command probe passes `cwd: ctx.cwd` into the Claude Agent SDK's `query()`
   (`packages/types/src/harness-types.ts:51-55`), required whenever `slashCommands !== 'none'`. Each
   `HarnessCommand` is `{name, description?, argumentHint?}`.
 - There is no connect sidecar on the adapter. Agent sessions outside the browser reach conciv through
-  the `conciv-hub` MCP server (`conciv mcp serve --agent <harness>`, `packages/cli/src/hub.ts`), which
+  the `conciv` MCP server (`conciv mcp serve --agent <harness>`, `packages/cli/src/hub.ts`), which
   the user installs from the composer's "Connect agents" menu, `conciv mcp connect <harness>` or
   `conciv init`. The install argv is the harness's init contribution's `hub: {name, shellEnv, add,
   remove?}` (`packages/types/src/harness-types.ts:87-92`; opencode's at

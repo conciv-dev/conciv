@@ -19,7 +19,7 @@ import {pageAfter} from '../_shared/page.js'
 import {whenMissing} from '../_shared/when-missing.js'
 import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
-import {CLAUDE_CONNECT_MCP_SERVER, CLAUDE_CONNECT_PLUGIN} from '../init/claude/names.js'
+import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
 import {loadClaudeAgentSdk} from './sdk.js'
 
 const TextBlock = z.object({type: z.literal('text'), text: z.string()})
@@ -37,14 +37,10 @@ const ToolResultBlock = z.object({
   is_error: z.boolean().optional(),
 })
 
-const CONCIV_MCP_PREFIXES = [
-  `mcp__${CLAUDE_CONNECT_MCP_SERVER}__`,
-  `mcp__plugin_${CLAUDE_CONNECT_PLUGIN}_${CLAUDE_CONNECT_MCP_SERVER}__`,
-]
+const CONCIV_MCP_PREFIX = `mcp__${CONCIV_MCP_SERVER}__`
 
 function canonicalToolName(name: string): string {
-  const prefix = CONCIV_MCP_PREFIXES.find((candidate) => name.startsWith(candidate))
-  return prefix === undefined ? name : name.slice(prefix.length)
+  return name.startsWith(CONCIV_MCP_PREFIX) ? name.slice(CONCIV_MCP_PREFIX.length) : name
 }
 
 const TextContentPart = z.object({type: z.literal('text'), text: z.string()})

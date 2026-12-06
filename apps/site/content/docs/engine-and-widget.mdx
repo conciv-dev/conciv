@@ -85,7 +85,6 @@ everything except `settings/`.
     <File name="trusted-browsers.json" />
     <File name="conciv.db" />
     <File name="chat-system-prompt.txt" />
-    <File name="mcp-endpoint.json" />
     <Folder name="claude-connect" />
     <Folder name="settings" />
     <Folder name="bin" />
@@ -96,8 +95,7 @@ everything except `settings/`.
 - `trusted-browsers.json` lists the browsers that logged in.
 - `conciv.db` is a SQLite file. It holds sessions, chat history and saved permission answers.
 - `chat-system-prompt.txt` is the prompt the engine gives the agent, written on every start.
-- `mcp-endpoint.json` holds the engine's MCP address. The engine writes it on every start.
-- `claude-connect/` holds the Claude Code plugin that `init` sets up. Its bridge reads `mcp-endpoint.json`.
+- `claude-connect/` holds the Claude Code plugin that `init` sets up. It holds the conciv skill.
 - `settings/` holds project settings saved from the widget. Git does not ignore it, so you can commit it.
 - `bin/conciv` is the conciv command. It comes first on the `PATH` of the agents the engine starts.
 

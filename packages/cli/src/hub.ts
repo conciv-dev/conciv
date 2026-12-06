@@ -4,7 +4,13 @@ import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {createMCPServer, type McpServer} from '@tanstack/ai-mcp/server'
 import {serveMCPStdio} from '@tanstack/ai-mcp/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
+import {
+  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_CLIENT_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  SessionId,
+} from '@conciv/types/chat-types'
+import {initContributions} from '@conciv/harness/init/registry'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
@@ -104,7 +110,13 @@ type CallContext = {
 
 export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Promise<CliOutcome> {
   const home = concivHome({env})
-  const headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: agent}
+  const sessionVariable = initContributions[agent].hub?.sessionEnv
+  const nativeId = sessionVariable === undefined ? '' : (env[sessionVariable]?.trim() ?? '')
+  const headers = {
+    [CONCIV_ORIGIN_HEADER]: 'hub',
+    [CONCIV_CLIENT_HEADER]: agent,
+    ...(nativeId === '' ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: nativeId}),
+  }
   const cancels = new Map<string | number, AbortController>()
 
   async function withClient<Value>(
@@ -264,7 +276,7 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   }
 
   const server = createMCPServer({
-    name: 'conciv-hub',
+    name: 'conciv',
     version: cliManifest.version,
     sessions: 'stateless',
     setup: serveTools,

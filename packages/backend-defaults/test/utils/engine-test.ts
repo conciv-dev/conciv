@@ -99,7 +99,7 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
     await use(async (engine, headers = {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'}) => {
       const url = new URL('/api/mcp', engine.address.apiBase)
       url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, engine.address.token)
-      const client = new Client({name: 'conciv-hub-test', version: '0.0.0'})
+      const client = new Client({name: 'conciv-test', version: '0.0.0'})
       await client.connect(new StreamableHTTPClientTransport(url, {requestInit: {headers}}))
       clients.push(client)
       return client

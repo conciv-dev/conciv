@@ -20,7 +20,7 @@ export function connectAgentStep(agent: InitHarnessId, consented: () => InitHarn
     running: `Connecting ${name} to conciv…`,
     completed: `Connected ${name} to conciv`,
     detect: async () => ((await connected(io, agent)) ? 'present' : 'missing'),
-    plan: async () => ({summary: `add conciv-hub to the ${name} MCP config`, wouldEdit: [`${name} MCP config`]}),
+    plan: async () => ({summary: `add conciv to the ${name} MCP config`, wouldEdit: [`${name} MCP config`]}),
     apply: (ctx) => applyConnect(ctx, agent, consented, io, card),
     verify: async () => connected(io, agent),
     manualCard: () => card,

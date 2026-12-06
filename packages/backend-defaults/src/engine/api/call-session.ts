@@ -122,19 +122,28 @@ export async function admit(
   const refused = await admitCaller(deps, request)
   if (refused !== null) return refused
   const hub = request.trace.hub
+  if (hub !== null) return admitHub(deps, hub.client, request.nativeId, tab, kind)
   if (request.header !== null || request.nativeId !== null) {
     const scope = await deps.sessionFor(request.header, request.nativeId)
     if (tab !== undefined && tab !== scope.id) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
     return {scope, tab: tab ?? null, outside: false, allow: allowed}
   }
-  if (tab === undefined) {
-    return {scope: await deps.sessionFor(null, null), tab: null, outside: hub !== null, allow: allowed}
-  }
-  if (hub === null) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+  if (tab !== undefined) return declaredText(aiErrors.TAB_NOT_YOURS({tab}))
+  return {scope: await deps.sessionFor(null, null), tab: null, outside: false, allow: allowed}
+}
+
+async function admitHub(
+  deps: CallDeps,
+  client: string | null,
+  nativeId: HarnessSessionId | null,
+  tab: SessionId | undefined,
+  kind: CallKind,
+): Promise<Admitted | string> {
+  if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
   if (!(await deps.tabOpen(tab))) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const scope = deps.forSession(tab)
   const allow = async (signal: AbortSignal) =>
-    (await deps.admitOutside(scope, hub.client, signal)) ?? (await deps.hubRefusal(hub.client))
+    (await deps.admitOutside(scope, client, signal)) ?? (await deps.hubRefusal(client))
   return {scope, tab, outside: false, allow: kind === 'act' ? allow : allowed}
 }
 

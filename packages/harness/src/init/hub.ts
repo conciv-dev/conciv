@@ -1,4 +1,6 @@
 import {execFile} from 'node:child_process'
+import {mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
 import {z} from 'zod'
 import {
   endHubOperation,
@@ -38,8 +40,10 @@ type LeasedRun = (argv: string[]) => Promise<RunOutcome>
 
 type Hub = {remove?: string[]}
 
-function hubServeArgv(harness: InitHarnessId): string[] {
-  return ['npx', '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', harness]
+const NPX_PREFIX_DIR = 'npx'
+
+function hubServeArgv(home: string, harness: InitHarnessId): string[] {
+  return ['npx', '--prefix', join(home, NPX_PREFIX_DIR), '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', harness]
 }
 
 export function createHubConnections(home: string, run: Run = makeChildRun()) {
@@ -60,7 +64,7 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       const current = readGeneration(prepared.home)
       if (!current.ok) return current
       const install = (leased: LeasedRun) =>
-        installHub(hub, hub.add(hubServeArgv(harness), {CONCIV_HOME: home}), leased, () =>
+        installHub(hub, hub.add(hubServeArgv(home, harness), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
       const outcome = await underLease(prepared.home, harness, run, install)
@@ -77,14 +81,14 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       if (remove === undefined) {
         return {
           ok: true,
-          note: `${hub.name} keeps its conciv-hub entry in opencode.json; conciv refuses it until you reconnect.`,
+          note: `${hub.name} keeps its conciv entry in opencode.json; conciv refuses it until you reconnect.`,
         }
       }
       const outcome = await underLease(prepared.home, harness, run, (leased) => uninstallHub(hub.name, remove, leased))
       if (outcome !== BUSY) return outcome
       return {
         ok: true,
-        note: `${busy(hub.name)}, so its conciv-hub entry stays for now; conciv refuses it until you reconnect.`,
+        note: `${busy(hub.name)}, so its conciv entry stays for now; conciv refuses it until you reconnect.`,
       }
     },
     refusal: async (client: string | null): Promise<string | null> => {
@@ -117,13 +121,15 @@ async function uninstallHub(name: string, remove: string[], run: LeasedRun): Pro
   if (removed.ok || ALREADY_REMOVED.test(removed.output)) return {ok: true}
   return {
     ok: true,
-    note: `${name} could not remove its conciv-hub entry (${removed.message}); conciv refuses it until you reconnect.`,
+    note: `${name} could not remove its conciv entry (${removed.message}); conciv refuses it until you reconnect.`,
   }
 }
 
 async function reachHome(home: string): Promise<{ok: true; home: PreparedHome} | {ok: false; message: string}> {
   try {
-    return {ok: true, home: await prepareHome(home)}
+    const prepared = await prepareHome(home)
+    await mkdir(join(home, NPX_PREFIX_DIR), {recursive: true})
+    return {ok: true, home: prepared}
   } catch (error) {
     return {ok: false, message: `conciv could not reach its home db: ${errorText(error)}`}
   }

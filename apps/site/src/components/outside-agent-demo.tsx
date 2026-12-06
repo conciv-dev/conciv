@@ -13,10 +13,10 @@ const CALLS: readonly ReactNode[] = [
     {'> What does the main heading on my open tab say?'}
   </span>,
   <span key="tabs">
-    <span className="text-primary">conciv-hub</span> list_tabs
+    <span className="text-primary">conciv</span> list_tabs
   </span>,
   <span key="run">
-    <span className="text-primary">conciv-hub</span> execute_typescript
+    <span className="text-primary">conciv</span> execute_typescript
     <span className="block ps-[2ch] text-foreground">{"external_page_text({selector: 'h1'})"}</span>
   </span>,
 ]
