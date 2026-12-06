@@ -57,7 +57,7 @@ pnpm turbo run build --filter=@conciv/app
 
 The gate has two halves and different owners. The automated half runs inside the `phone-smoke` verifier during the fan-out. The simulator half CANNOT: a subagent cannot suspend the conversation to ask the user and wait, so a verifier that owned it would always return UNVERIFIED and the gate could never go green. The simulator half is therefore an orchestrator step in the main conversation, after the fan-out returns and before the release PR opens. Neither half alone clears the gate.
 
-**Automated half (verifier, always run, no simulator needed).** No spec drives the built widget at a phone viewport today, so a green run is not evidence for any of the three browser checks. Behaviour that needs the real built widget in a real browser and is not about a framework is tested once, in the one e2e host app (AGENTS.md, Testing; its specs are in `e2e/vite-react/test/`). Three named gaps must be WRITTEN as part of this release, at a phone viewport (393x800):
+**Automated half (verifier, always run, no simulator needed).** No spec drives the built widget at a phone viewport today, so a green run is not evidence for any of the three browser checks. Behaviour that needs the real built widget in a real browser and is not about a framework is tested once, in the one e2e host app (docs/agents/testing.md; its specs are in `e2e/vite-react/test/`). Three named gaps must be WRITTEN as part of this release, at a phone viewport (393x800):
 
 - `paints an opaque sheet on a phone`: a screenshot of the open sheet over the page.
 - `scrolls the transcript to the latest turn on a phone`: a screenshot after a long turn showing the newest message at the bottom edge.

@@ -151,7 +151,7 @@ export const layer = Layer.effect(
             requestId: item.request.id,
             reply: 'reject',
           })
-          .pipe(Effect.ensuring(Deferred.fail(item.deferred, permissionErrors.DECLINED()))),
+          .pipe(Effect.ensuring(Deferred.interrupt(item.deferred))),
       )
       pending.clear()
     }).pipe(Effect.uninterruptible)
@@ -244,7 +244,7 @@ export const layer = Layer.effect(
           const deferred = yield* Deferred.make<void, EvlogError>()
           const item: Pending = {request, agent: input.agent, fallback: input.fallback, deferred}
           if (closed) {
-            yield* Deferred.fail(deferred, permissionErrors.DECLINED())
+            yield* Deferred.interrupt(deferred)
             return item
           }
           if (pending.has(request.id))
@@ -267,7 +267,7 @@ export const layer = Layer.effect(
 
     const assert = Effect.fn('Permission.assert')((input: AssertInput) =>
       Effect.gen(function* () {
-        if (closed) return yield* Effect.die(permissionErrors.DECLINED())
+        if (closed) return yield* Effect.interrupt
         const result = yield* evaluateInput(input)
         return yield* Effect.uninterruptibleMask((restore) =>
           Effect.gen(function* () {

@@ -1,12 +1,12 @@
-import {createMemo, type JSX} from 'solid-js'
-import {HoverCard as Ark} from '@ark-ui/solid/hover-card'
+import {createMemo, mergeProps, splitProps, type JSX} from 'solid-js'
+import {HoverCard as Ark, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import * as hoverCard from '@zag-js/hover-card'
 import type {EventObject} from '@zag-js/core'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const CONTENT =
-  'hidden data-[state=open]:block data-[state=open]:anim-combo z-[2147483647] w-60 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-[0.75rem] font-chat focus-visible:outline-none'
+  'hidden data-open:block data-open:anim-combo z-2147483647 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-chat-sm font-chat focus-visible:outline-none'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 
@@ -39,29 +39,32 @@ const agentHoverCard = {
   },
 }
 
-export function HoverCard(props: {
+const DEFAULTS = {openDelay: 0, closeDelay: 120}
+const POSITIONING = {strategy: 'fixed', placement: 'bottom-start', gutter: 6} as const
+
+function withDefaults<Props extends {positioning?: hoverCard.PositioningOptions | undefined}>(props: Props) {
+  return mergeProps(DEFAULTS, props, {
+    get positioning(): hoverCard.PositioningOptions {
+      return {...POSITIONING, ...props.positioning}
+    },
+  })
+}
+
+type HoverCardProps = UseHoverCardProps & {
+  readonly dir?: never
+  readonly getRootNode?: never
   trigger: JSX.Element
   triggerClass?: string
   children: JSX.Element
-  openDelay?: number
-  closeDelay?: number
-  sideOffset?: number
   class?: string
   label?: string
-}): JSX.Element {
+}
+
+export function HoverCard(props: HoverCardProps): JSX.Element {
+  const [machine] = splitProps(props, hoverCard.props)
   const service = useMachine({
     machine: agentHoverCard,
-    props: {
-      get openDelay() {
-        return props.openDelay ?? 0
-      },
-      get closeDelay() {
-        return props.closeDelay ?? 120
-      },
-      get positioning(): hoverCard.PositioningOptions {
-        return {strategy: 'fixed', placement: 'bottom-start', gutter: props.sideOffset ?? 6}
-      },
-    },
+    props: withDefaults(machine),
     agent: {actions: ['setOpen']},
   })
   const api = createMemo(() => hoverCard.connect(service, service.normalize))

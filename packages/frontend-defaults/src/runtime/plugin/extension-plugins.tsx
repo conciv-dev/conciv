@@ -15,8 +15,7 @@ import {useBuiltinPlugin, usePluginManager, useReservedPlugins} from './root'
 import {widgetPluginErrors} from '@conciv/errors'
 
 const STATUS = 'text-chat-xs text-chat-text-2'
-const NOTE = `m-0 ${STATUS}`
-const FAILURE = 'm-0 font-chat-mono text-chat-xs text-chat-danger whitespace-pre-wrap break-words'
+const FAILURE = 'font-chat-mono text-chat-xs text-chat-danger whitespace-pre-wrap break-words'
 
 type PluginRows = ReturnType<typeof createPluginRows>
 
@@ -226,7 +225,7 @@ function OwnServerPlugins(props: {rows: PluginRows}) {
         </Group>
       </Show>
       <Show when={host.installed().some((item) => !item.builtin)}>
-        <p class={NOTE}>
+        <p class={STATUS}>
           Switches turn off only a plugin's page UI. Add "-&lt;id&gt;" to the plugins option of conciv() in your build
           config to turn off its server part.
         </p>
@@ -261,7 +260,7 @@ function PluginError(props: {error: string; fix: string | undefined}) {
           {open() ? 'Hide details' : 'Show details'}
         </Button>
       </Show>
-      <Show when={props.fix}>{(text) => <p class={NOTE}>{text()}</p>}</Show>
+      <Show when={props.fix}>{(text) => <p class={STATUS}>{text()}</p>}</Show>
     </div>
   )
 }

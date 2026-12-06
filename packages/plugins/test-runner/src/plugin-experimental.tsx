@@ -49,7 +49,7 @@ const DOT_TONE: Record<TestRow['state'], string> = {
 }
 
 const SUMMARY =
-  'w-full py-1 flex gap-1.5 items-center text-start text-chat-sm text-chat-text-2 cursor-pointer select-none list-none transition-colors duration-chat-fast ease-chat motion-reduce:transition-none hover:text-chat-text focus-ring [&::-webkit-details-marker]:hidden'
+  'w-full py-1 flex gap-1.5 items-center text-start text-chat-sm text-chat-text-2 cursor-pointer select-none transition-colors duration-chat-fast ease-chat motion-reduce:transition-none hover:text-chat-text focus-ring details-marker-hidden'
 const CHEVRON =
   'text-chat-text-3 flex shrink-0 transition-transform duration-chat-fast ease-chat motion-reduce:transition-none -rotate-90'
 const LEVEL = {
@@ -76,10 +76,10 @@ function Disclosure(props: {
       <summary class={SUMMARY}>
         <span class="flex flex-1 gap-1.5 min-w-0 items-center">{props.header(labelId)}</span>
         <span class={LEVEL[props.level].chevron}>
-          <props.ui.Icon name="chevron-down" size="small" />
+          <props.ui.Icon name="chevron-down" class="icon-line" />
         </span>
       </summary>
-      <div class="text-chat-sm text-chat-text-2 pb-1.5 ps-4 pt-1">{props.children}</div>
+      <div class="text-chat-sm text-chat-text-2 py-1.25 ps-4">{props.children}</div>
     </details>
   )
 }
@@ -89,11 +89,16 @@ function TestLine(props: {test: TestRow; labelId?: string}): JSX.Element {
     <>
       <span class={`rounded-chat-pill shrink-0 size-1.75 inline-block ${DOT_TONE[props.test.state]}`} />
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
-      <span id={props.labelId} class="text-chat-sm text-chat-text-2 font-chat-mono flex-1 min-w-0 truncate">
+      <span
+        id={props.labelId}
+        class="text-cap-box text-chat-sm text-chat-text-2 font-chat-mono flex-1 min-w-0 truncate"
+      >
         {props.test.name}
       </span>
       <Show when={shortDuration(props.test.durationMs)}>
-        {(value) => <span class="text-chat-xs text-chat-text-3 font-chat-mono shrink-0 tabular-nums">{value()}</span>}
+        {(value) => (
+          <span class="text-cap-box text-chat-xs text-chat-text-3 font-chat-mono shrink-0 tabular-nums">{value()}</span>
+        )}
       </Show>
     </>
   )
@@ -106,9 +111,9 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
     return trace && trace !== props.error.message.trim() ? trace : ''
   }
   return (
-    <div class="pt-1 flex flex-col gap-2">
+    <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-chat-micro text-chat-danger leading-none tracking-widest font-chat-mono uppercase">
+        <p class="text-cap-box text-chat-micro text-chat-danger leading-none tracking-widest font-chat-mono uppercase">
           {location()}
         </p>
         <p class="text-chat-xs text-chat-danger leading-normal font-chat-mono whitespace-pre-wrap break-anywhere">
@@ -150,7 +155,10 @@ function FileSection(props: Actions & {group: FileGroup; accordion: string}): JS
       open
       header={(labelId) => (
         <>
-          <span id={labelId} class="text-chat-sm text-chat-text font-chat-mono font-semibold min-w-0 truncate">
+          <span
+            id={labelId}
+            class="text-cap-box text-chat-sm text-chat-text font-chat-mono font-semibold min-w-0 truncate"
+          >
             {pathTail(props.group.file)}
           </span>
           <Show when={failed() > 0}>

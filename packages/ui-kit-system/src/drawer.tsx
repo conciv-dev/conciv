@@ -27,33 +27,33 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
 
-const TOP_LAYER = 'z-[2147483647]'
+const TOP_LAYER = 'z-2147483647'
 const PLACE = {page: 'fixed', contained: 'absolute'}
 const BACKDROP =
-  'inset-0 z-[2147483646] [&[hidden]]:hidden [background:var(--chat-backdrop)] data-[state=open]:anim-drawer-backdrop-in data-[state=closed]:anim-drawer-backdrop-out'
-const POSITIONER = `inset-0 ${TOP_LAYER} flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
+  'inset-0 z-2147483646 is-hidden:hidden bg-chat-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
+const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
 const CONTENT =
-  'relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border-chat-line data-[pass-through]:border-chat-line-2 data-[pass-through]:isolate data-[pass-through]:before:content-[""] data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:-z-1 data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-chat-fill-soft data-[pass-through]:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-[""] after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=grabber]+*]:pt-2 [&>[data-part=header]+*]:pt-2'
+  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-[pass-through]:border-chat-line-2 data-[pass-through]:isolate data-[pass-through]:before:content-empty data-[pass-through]:before:absolute data-[pass-through]:before:inset-0 data-[pass-through]:before:-z-1 data-[pass-through]:before:rounded-inherit data-[pass-through]:before:bg-chat-fill-soft data-[pass-through]:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none [&>[data-part=header]+*]:pt-2'
 const BOTTOM =
-  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-[96%] data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-chat-surface-lg data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-[state=open]:anim-drawer-in-bottom data-[swipe-direction=down]:data-[state=closed]:anim-drawer-out-bottom'
+  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:[padding-block-end:max(0px,var(--drawer-translate-y))] data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
 const TOP =
-  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-[96%] data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-chat-surface-lg data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-[state=open]:anim-drawer-in-top data-[swipe-direction=up]:data-[state=closed]:anim-drawer-out-top [&[data-swipe-direction=up]>[data-part=grabber]]:items-start'
+  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top [&[data-swipe-direction=up]>[data-part=grabber]]:items-start'
 const LEFT =
-  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-100 data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-chat-surface-lg data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-[state=open]:anim-drawer-in-left data-[swipe-direction=left]:data-[state=closed]:anim-drawer-out-left'
+  'data-swipe-left:w-full data-swipe-left:max-w-100 data-swipe-left:border-r data-swipe-left:rounded-r-chat-surface-lg data-swipe-left:after:inset-y-0 data-swipe-left:after:right-full data-swipe-left:after:w-12 data-swipe-left:data-open:anim-drawer-in-left data-swipe-left:data-closed:anim-drawer-out-left'
 const RIGHT =
-  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-100 data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-chat-surface-lg data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-[state=open]:anim-drawer-in-right data-[swipe-direction=right]:data-[state=closed]:anim-drawer-out-right'
+  'data-swipe-right:w-full data-swipe-right:max-w-100 data-swipe-right:border-l data-swipe-right:rounded-l-chat-surface-lg data-swipe-right:after:inset-y-0 data-swipe-right:after:left-full data-swipe-right:after:w-12 data-swipe-right:data-open:anim-drawer-in-right data-swipe-right:data-closed:anim-drawer-out-right'
 const GRABBER =
   'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
 const SWIPE_AREA =
-  'z-[2147483646] data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
+  'z-2147483646 data-swipe-up:inset-x-0 data-swipe-up:bottom-0 data-swipe-up:h-6 data-swipe-down:inset-x-0 data-swipe-down:top-0 data-swipe-down:h-6 data-swipe-left:inset-y-0 data-swipe-left:right-0 data-swipe-left:w-6 data-swipe-right:inset-y-0 data-swipe-right:left-0 data-swipe-right:w-6'
 const INDENT_BACKGROUND = 'absolute inset-0 bg-black'
 const INDENT =
-  'relative z-0 bg-chat-panel origin-top will-change-transform transition-[transform,border-radius] ease-chat-drawer [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] motion-reduce:transition-none'
-const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold m-0 flex-1 min-w-0'
-const DESCRIPTION = 'text-chat-text-2 text-chat-xs m-0'
-const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto overscroll-contain'
+  'relative z-0 bg-chat-panel origin-top will-change-transform drawer-indent ease-chat-drawer motion-reduce:transition-none'
+const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
+const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
+const DESCRIPTION = 'text-chat-text-2 text-chat-xs margin-reset'
+const BODY = 'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
 
 type Placement = keyof typeof SWIPE_DIRECTION

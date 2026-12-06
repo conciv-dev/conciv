@@ -48,16 +48,19 @@ export function ToolPartRow(props: {
   disclosure: ToolDisclosure
   sessionID?: string
   ring?: boolean
+  tagged: boolean
   chain: boolean
 }): JSX.Element {
   const status = () => STATUS[toolStatus(props.part, props.result)]
   const registered = createMemo(() => props.render?.(props.part.name)?.render !== undefined)
-  const entry = createMemo(() =>
-    status() === 'error' || registered() ? undefined : findToolEntry(props.entries, props.part),
-  )
-  const startsOpen = () => status() !== 'error' && registered()
+  const entry = createMemo(() => {
+    if (registered()) return undefined
+    const found = findToolEntry(props.entries, props.part)
+    return status() === 'error' && found?.showsFailure !== true ? undefined : found
+  })
+  const startsOpen = () => status() !== 'error' && status() !== 'cancelled' && registered()
   const settled = () => status() !== 'running' && status() !== 'pending'
-  const output = () => (settled() ? toolOutput(props.part, props.result) : undefined)
+  const output = () => (settled() && status() !== 'cancelled' ? toolOutput(props.part, props.result) : undefined)
   const input = createMemo(() => parseInput(ToolInputSchema, props.part) ?? {})
   const metadata = createMemo(() => ToolMetadataSchema.parse(props.part.metadata ?? {}))
   const durationMs = () => toolCallDuration(props.part)
@@ -69,7 +72,7 @@ export function ToolPartRow(props: {
       metadata={metadata()}
       output={output()}
       error={status() === 'error' ? props.result?.error || output() : undefined}
-      tag={outsideTag(props.part)}
+      tag={props.tagged ? outsideTag(props.part) : undefined}
       status={status()}
       sessionID={props.sessionID}
       defaultOpen={startsOpen()}
@@ -89,6 +92,7 @@ export function ToolPartRow(props: {
         durationMs={durationMs()}
         tools={() => [...props.entries]}
         ring={props.ring}
+        tagged={props.tagged}
       />
     ) : (
       <ToolCallCard

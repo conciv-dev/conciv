@@ -35,42 +35,36 @@ function FabRobot(props: {
 }
 
 const FAB_BASE =
-  'group fixed w-max h-13 p-0.75 rounded-chat-pill border border-chat-line bg-chat-panel text-chat-accent text-[1.375rem] cursor-pointer select-none touch-none pointer-events-auto shadow-chat-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring active:[transform:translateY(0)_scale(0.94)]'
-const FAB_LIFT =
-  '[@media(hover:hover)_and_(pointer:fine)]:hover:[transform:translateY(-0.125rem)] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-chat-hover'
-const FAB_BUSY = 'conciv-fab-busy absolute -inset-[0.1875rem] rounded-chat-pill pointer-events-none'
+  'group fixed w-max h-13 p-0.75 rounded-chat-pill border border-chat-line bg-chat-panel text-chat-accent text-chat-xl leading-inherit cursor-pointer select-none touch-none pointer-events-auto shadow-chat-lg inline-flex items-center font-chat trans-lift anim-fab focus-ring fab-press'
+const FAB_LIFT = 'fab-lift'
+const FAB_BUSY = 'conciv-fab-busy absolute -inset-0.75 rounded-chat-pill pointer-events-none'
 const FAB_ATTN = 'border-2 border-chat-accent anim-fab-ring'
 const FAB_LOCK =
-  'absolute -bottom-px size-5 inline-flex items-center justify-center text-chat-warn pointer-events-none [transition:transform_240ms_var(--chat-ease-expo)_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:transform_240ms_var(--chat-ease-expo)] group-focus-visible:[transition:transform_240ms_var(--chat-ease-expo)] [@media(hover:none)]:[transition:transform_240ms_var(--chat-ease-expo)]'
-const FAB_LOCK_TOWARD_END =
-  'left-8 [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transform:translate(1.0625rem,-1rem)] group-focus-visible:[transform:translate(1.0625rem,-1rem)] [@media(hover:none)]:[transform:translate(1.0625rem,-1rem)]'
-const FAB_LOCK_TOWARD_START =
-  '-left-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transform:translate(0.6875rem,-1rem)] group-focus-visible:[transform:translate(0.6875rem,-1rem)] [@media(hover:none)]:[transform:translate(0.6875rem,-1rem)]'
+  'absolute -bottom-px size-5 inline-flex items-center justify-center text-chat-warn pointer-events-none fab-lock-motion'
+const FAB_LOCK_TOWARD_END = 'left-8 fab-lock-shift-end'
+const FAB_LOCK_TOWARD_START = '-left-0.5 fab-lock-shift-start'
 const FAB_LOCK_CHROME =
-  'absolute inset-0 rounded-chat-pill border border-chat-line bg-chat-panel [transition:opacity_120ms_var(--chat-ease)_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-0 group-focus-visible:opacity-0 [@media(hover:none)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:opacity_120ms_var(--chat-ease)] group-focus-visible:[transition:opacity_120ms_var(--chat-ease)] [@media(hover:none)]:[transition:opacity_120ms_var(--chat-ease)]'
-const FAB_LOCK_ICON =
-  'relative size-4 [transform:scale(0.75)] [transition:transform_240ms_var(--chat-ease-expo)_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:transform_240ms_var(--chat-ease-expo)] group-focus-visible:[transition:transform_240ms_var(--chat-ease-expo)] [@media(hover:none)]:[transition:transform_240ms_var(--chat-ease-expo)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transform:none] group-focus-visible:[transform:none] [@media(hover:none)]:[transform:none]'
-const FAB_UNAUTHORIZED_TRACK =
-  'grid grid-cols-[0fr] [transition:grid-template-columns_240ms_var(--chat-ease-expo)_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] group-focus-visible:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] [@media(hover:none)]:[transition:grid-template-columns_240ms_var(--chat-ease-expo)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:grid-cols-[1fr] group-focus-visible:grid-cols-[1fr] [@media(hover:none)]:grid-cols-[1fr]'
-const FAB_UNAUTHORIZED =
-  'min-w-0 overflow-hidden invisible opacity-0 [transition:opacity_120ms_var(--chat-ease),visibility_0s_linear_120ms] [@media(hover:hover)_and_(pointer:fine)]:group-hover:visible group-focus-visible:visible [@media(hover:none)]:visible [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] group-focus-visible:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s] [@media(hover:none)]:[transition:opacity_200ms_var(--chat-ease)_120ms,visibility_0s]'
-const FAB_LABEL = 'block w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
+  'absolute inset-0 rounded-chat-pill border border-chat-line bg-chat-panel fab-lock-chrome-motion'
+const FAB_LOCK_ICON = 'relative size-4 fab-lock-icon-motion'
+const FAB_UNAUTHORIZED_TRACK = 'grid fab-unauthorized-track-motion'
+const FAB_UNAUTHORIZED = 'min-w-0 overflow-hidden fab-unauthorized-motion'
+const FAB_LABEL = 'block text-cap-box w-max max-w-64 truncate text-sm leading-5 font-medium whitespace-nowrap'
 const FAB_UNAUTHORIZED_TOWARD_END = 'ps-6.5 pe-2 text-chat-warn'
 const FAB_UNAUTHORIZED_TOWARD_START = 'ps-7.5 pe-1 text-chat-warn'
 const FAB_NOTICE_TOWARD_END = 'ps-2 pe-3 text-chat-text-hi'
 const FAB_NOTICE_TOWARD_START = 'ps-3 pe-2 text-chat-text-hi'
-const FAB_DRAGGING = 'transition-none z-[2147483647] cursor-grabbing'
+const FAB_DRAGGING = 'transition-none z-2147483647 cursor-grabbing'
 const FAB_PREVIEWING = 'opacity-0 pointer-events-none'
 const FAB_DOCKED = 'invisible'
 const HOT_CORNER =
-  'fixed size-28 pointer-events-none z-[2147483646] border-chat-accent bg-chat-accent opacity-32 [transition:opacity_150ms_var(--chat-ease)] starting:opacity-0 motion-reduce:transition-none'
+  'fixed size-28 pointer-events-none z-2147483646 border-chat-accent bg-chat-accent opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
 const HOT_CORNER_AT: Record<TriggerCorner, string> = {
   'top-left': 'top-0 left-0 rounded-br-full border-b-2 border-r-2',
   'top-right': 'top-0 right-0 rounded-bl-full border-b-2 border-l-2',
   'bottom-left': 'bottom-0 left-0 rounded-tr-full border-t-2 border-r-2',
   'bottom-right': 'bottom-0 right-0 rounded-tl-full border-t-2 border-l-2',
 }
-const EDGE_TAB = "fixed z-[2147483647] shadow-chat-lg before:content-[''] before:absolute"
+const EDGE_TAB = 'fixed z-2147483647 shadow-chat-lg before:content-empty before:absolute'
 const EDGE_TAB_AT: Record<TriggerEdge, string> = {
   left: 'left-0 w-4.5 h-11 rounded-l-none before:inset-y-0 before:left-0 before:w-11',
   right: 'right-0 w-4.5 h-11 rounded-r-none before:inset-y-0 before:right-0 before:w-11',
@@ -148,7 +142,7 @@ function EdgeTab(props: {tab: LauncherEdgeTab; suppressed: () => '' | undefined;
 const UNAUTHORIZED_BADGE = 'Unauthorized'
 const FAB_ROBOT = 'conciv-fab-rig relative inline-flex'
 const FAB_COUNT =
-  'absolute -top-1 -end-1 min-w-4.5 h-4.5 px-1 inline-flex items-center justify-center rounded-chat-pill bg-chat-accent text-chat-on-accent text-chat-micro font-semibold leading-none tabular-nums ring-2 ring-chat-panel pointer-events-none anim-pop'
+  'absolute -top-1 -end-1 min-w-4.5 pad-optical-2 inline-flex items-center justify-center rounded-chat-pill bg-chat-accent text-chat-on-accent text-chat-micro font-semibold tabular-nums ring-2 ring-chat-panel pointer-events-none anim-pop'
 
 function waitingSummary(notices: readonly AttentionNotice[]): string | null {
   const latest = notices.at(-1)
@@ -236,7 +230,7 @@ export function ShellFab(props: {
             <FabRobot open={props.open} working={props.working} avoid={props.avoid} />
             <Show when={!props.locked() && props.waiting().length > 0}>
               <span class={FAB_COUNT} aria-hidden="true">
-                {props.waiting().length}
+                <span class="block text-cap-box">{props.waiting().length}</span>
               </span>
             </Show>
           </span>

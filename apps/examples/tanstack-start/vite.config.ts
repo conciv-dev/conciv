@@ -20,6 +20,7 @@ export default defineConfig(async () => {
       viteReact(),
       conciv({
         widget: {quickTerminal: {hotkey: 'Alt+k'}},
+        logLevel: 'debug',
         plugins: [
           './node_modules/@conciv/plugin-test-runner',
           './node_modules/@conciv/plugin-tanstack',

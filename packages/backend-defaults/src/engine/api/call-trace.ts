@@ -1,12 +1,13 @@
 import {z} from 'zod'
 import {generateMessageId, outsideCallMessageId, type OutsideCallMetadataSchema} from '@conciv/types/chat-message-types'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {ChatEventType, outsideCallEvent, type ChatEvent, type OutsideCallPhase} from '@conciv/types/chat-event-types'
 import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {safeStringify} from '@conciv/protocol'
 import {Effect} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
 import type {EngineRuntime} from '../lib/logging.js'
+import {mirrorRunId} from '../runtime/outside-calls.js'
 
 const HubOriginSchema = z.object({
   origin: z.enum(['hub']).optional().catch(undefined),
@@ -18,6 +19,8 @@ type HubOrigin = {client: string | null}
 type CallMarker = z.infer<typeof OutsideCallMetadataSchema> | null
 
 type CallRun = {threadId: string; live: boolean}
+
+export type CallEnd = Exclude<OutsideCallPhase, 'running'>
 
 type MirrorSink = {
   publish: (chunk: ChatEvent) => void
@@ -35,9 +38,11 @@ export function callTrace(header: (name: string) => string | null, ids: Maker) {
     hub,
     callId,
     mark: (chunk: ChatEvent): ChatEvent => marked(chunk, marker),
+    running: (): ChatEvent => outsideCall(callId, hub, 'running', {start: clock.startedAt, end: null}),
     start: (run: CallRun, toolName: string, input: unknown): ChatEvent[] => {
       clock.startedAt = Date.now()
       return [
+        outsideCall(callId, hub, 'running', {start: clock.startedAt, end: null}),
         ...(run.live ? [] : [runStarted(run.threadId, callId)]),
         ...startChunks(
           callId,
@@ -49,10 +54,14 @@ export function callTrace(header: (name: string) => string | null, ids: Maker) {
         ),
       ]
     },
-    result: (run: CallRun, text: string, failed: boolean): ChatEvent[] => [
-      resultChunk(callId, text, failed, marker, {start: clock.startedAt, end: Date.now()}),
-      ...(run.live ? [] : [runFinished(run.threadId, callId)]),
-    ],
+    result: (run: CallRun, text: string, ended: CallEnd): ChatEvent[] => {
+      const time = {start: clock.startedAt, end: Date.now()}
+      return [
+        resultChunk(callId, text, ended, marker, time),
+        outsideCall(callId, hub, ended, time),
+        ...(run.live ? [] : [runFinished(run.threadId, callId)]),
+      ]
+    },
     mirror: (run: CallRun, sink: MirrorSink) => mirrorRun(run, kept(run, marker), sink),
   }
 }
@@ -86,6 +95,10 @@ function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
       order.published = order.published.then(() => savedThenSent(chunks))
       return order.published
     },
+    show: (chunks: readonly ChatEvent[]): Promise<void> => {
+      order.published = order.published.then(() => send(chunks))
+      return order.published
+    },
     settle: async (): Promise<void> => {
       await order.published
       if (order.deferred) void save()
@@ -111,16 +124,28 @@ function marked(chunk: ChatEvent, marker: CallMarker): ChatEvent {
   return chunk
 }
 
+function outsideCall(
+  callId: string,
+  hub: HubOrigin | null,
+  phase: OutsideCallPhase,
+  time: {start: number; end: number | null},
+): ChatEvent {
+  return outsideCallEvent.create({
+    callId,
+    runId: mirrorRunId(callId),
+    client: hub?.client ?? null,
+    phase,
+    startedAt: time.start,
+    finishedAt: time.end,
+  })
+}
+
 function runStarted(threadId: string, callId: string): ChatEvent {
   return {type: ChatEventType.RUN_STARTED, runId: mirrorRunId(callId), threadId}
 }
 
 function runFinished(threadId: string, callId: string): ChatEvent {
   return {type: ChatEventType.RUN_FINISHED, runId: mirrorRunId(callId), threadId, finishReason: 'stop'}
-}
-
-function mirrorRunId(callId: string): string {
-  return `mirror-${callId}`
 }
 
 function startChunks(
@@ -145,14 +170,20 @@ function startChunks(
   ]
 }
 
+const ENDED_TANSTACK: Record<CallEnd, {tanstack: Record<string, string>} | null> = {
+  completed: null,
+  failed: {tanstack: {state: 'output-error'}},
+  aborted: {tanstack: {toolResultOutcome: 'cancelled'}},
+}
+
 function resultChunk(
   callId: string,
   text: string,
-  failed: boolean,
+  ended: CallEnd,
   marker: CallMarker,
   time: {start: number; end: number},
 ): ChatEvent {
-  const failure = failed ? {tanstack: {state: 'output-error'}} : null
+  const failure = ENDED_TANSTACK[ended]
   return {
     type: ChatEventType.TOOL_CALL_RESULT,
     messageId: generateMessageId(),

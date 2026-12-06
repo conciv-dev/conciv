@@ -6,21 +6,21 @@ import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
 
-const TOP_LAYER = 'z-[2147483647]'
+const TOP_LAYER = 'z-2147483647'
 const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-[2147483646] [background:var(--chat-backdrop)]'
+const BACKDROP = 'fixed inset-0 z-2147483646 bg-chat-backdrop'
 const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
 const CONTENT_BASE =
-  'my-auto max-w-[calc(100vw-2rem)] rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-[0.875rem] leading-[1.45] border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-[state=open]:anim-rise data-[state=closed]:anim-presence-out'
-const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
+  'my-auto max-w-viewport rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-open:anim-rise data-closed:anim-presence-out'
+const SHELL = 'flex flex-col min-h-0 max-h-viewport'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold m-0 flex-1 min-w-0'
+const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {
   md: 'w-90',
-  lg: 'w-[min(34rem,calc(100vw-2rem))]',
-  xl: 'w-[min(75rem,calc(100vw-2rem))]',
+  lg: 'w-dialog-lg',
+  xl: 'w-dialog-xl',
 }
 
 type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {

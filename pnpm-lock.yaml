@@ -4419,9 +4419,6 @@ importers:
 
   packages/plugins/tanstack:
     dependencies:
-      '@conciv/errors':
-        specifier: workspace:*
-        version: link:../../errors
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
@@ -4483,6 +4480,9 @@ importers:
       '@solidjs/testing-library':
         specifier: 'catalog:'
         version: 0.8.10(@solidjs/router@1.0.0(solid-js@1.9.20))(solid-js@1.9.20)
+      '@tanstack/react-devtools':
+        specifier: 'catalog:'
+        version: 0.10.13(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(csstype@3.2.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.20)
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.107.1(@types/react@19.3.0)(react@19.3.1)
@@ -5062,6 +5062,12 @@ importers:
       '@internal/brand':
         specifier: workspace:*
         version: link:../brand
+      '@unocss/config':
+        specifier: ^66.13.0
+        version: 66.13.0
+      '@unocss/core':
+        specifier: ^66.13.0
+        version: 66.13.0
       citty:
         specifier: 'catalog:'
         version: 0.2.2

@@ -15,7 +15,10 @@ import {
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
 import {tanstackToolLabel, tanstackToolName, type TanstackToolName} from './tool-labels.js'
+import {createFlightTargets} from './devtools-flight-animation.js'
+import {addDevtoolsFlight} from './devtools-flight.js'
 import {addDevtoolsPanels} from './devtools-panel.js'
+import {addDevtoolsSettings} from './devtools-settings.js'
 import {errorRingLayer} from './error-ring.js'
 import {tanstackErrors} from './errors/errors.js'
 import {execute} from './operations.js'
@@ -88,8 +91,8 @@ function CardRow(props: {children: JSX.Element}): JSX.Element {
   return <div class="text-chat-xs font-chat-mono flex gap-2 items-baseline">{props.children}</div>
 }
 
-function CardNote(props: {children: JSX.Element; class?: string}): JSX.Element {
-  return <div class={`text-chat-xs text-chat-text-3 ${props.class ?? ''}`}>{props.children}</div>
+function CardNote(props: {children: JSX.Element}): JSX.Element {
+  return <div class="text-chat-xs text-chat-text-3">{props.children}</div>
 }
 
 function isRunning(status: ToolProps['status']): boolean {
@@ -385,27 +388,30 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
     <InspectionCard {...props} ui={ui} logo={logo} summary={summary()} hasContent={cache() !== null}>
       <Show when={cache()}>
         {(value) => (
-          <CardRows>
+          <div class="flex flex-col gap-1.5">
             <Show when={value().queries.length === 0 && value().mutations.length === 0}>
               <CardNote>no cached queries</CardNote>
             </Show>
             <Show when={value().queries.length > 0}>
-              <CardNote>queries</CardNote>
-              <For each={value().queries}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              <CardRows>
+                <CardNote>queries</CardNote>
+                <For each={value().queries}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              </CardRows>
             </Show>
             <Show when={value().mutations.length > 0}>
-              <CardNote class="pt-1">mutations</CardNote>
-              <For each={value().mutations}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              <CardRows>
+                <CardNote>mutations</CardNote>
+                <For each={value().mutations}>{(entry) => <CacheEntryRow ui={ui} entry={entry} />}</For>
+              </CardRows>
             </Show>
-          </CardRows>
+          </div>
         )}
       </Show>
     </InspectionCard>
   )
 }
 
-const LOCATION_CLASS =
-  'text-chat-xs text-chat-text-2 leading-[var(--chat-trace-gutter)] font-chat-mono m-0 min-w-0 block'
+const LOCATION_CLASS = 'text-chat-xs text-chat-text-2 leading-chat-gutter font-chat-mono min-w-0 block'
 
 const AppErrorsSchema = z.array(AppError.pick({message: true, source: true}).partial({source: true}).loose())
 
@@ -562,10 +568,16 @@ const tanstack: Plugin.Definition = Plugin.define({
       }),
     )
 
-    addDevtoolsPanels(ctx, () => {
-      const live = tree()
-      return live.status === 'active' ? live.value : null
-    })
+    const targets = createFlightTargets()
+    const listed = addDevtoolsPanels(
+      ctx,
+      () => {
+        const live = tree()
+        return live.status === 'active' ? live.value : null
+      },
+      targets,
+    )
+    addDevtoolsSettings(ctx, ctx.icons.logo, addDevtoolsFlight(ctx, targets, ctx.icons.logo), listed)
 
     ctx.add(Slot, {at: 'session.status', render: () => <InspectorChip ui={ctx.ui} logo={ctx.icons.logo} />})
 

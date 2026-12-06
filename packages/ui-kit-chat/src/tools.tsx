@@ -8,6 +8,7 @@ export {ToolFallback as ToolFallbackPrimitive, useToolFallback} from './tools/pr
 export {Permission, usePermission} from './tools/primitives/permission.js'
 export {
   defineToolkit,
+  type EmbeddedBody,
   type ToolBodyPredicate,
   type ToolCardEntry,
   type ToolCardView,

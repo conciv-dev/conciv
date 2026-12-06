@@ -75,6 +75,9 @@ export const colors = {
   'chat-rail-bg': 'var(--chat-rail-bg)',
   'chat-statusbar-bg': 'var(--chat-statusbar-bg)',
   'chat-ground': 'var(--chat-ground)',
+  'chat-bg': 'var(--chat-bg)',
+  'chat-backdrop': 'var(--chat-backdrop)',
+  'chat-perforation': 'var(--chat-perforation)',
 
   'chat-selection-bg': 'var(--chat-selection-bg)',
 } satisfies Theme['colors']

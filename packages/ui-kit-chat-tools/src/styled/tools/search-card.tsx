@@ -34,9 +34,9 @@ import {
 
 const HEADER_ICON_CLASS = 'text-chat-text-3 inline-flex shrink-0 items-center'
 const HEADER_TITLE_CLASS = 'text-chat-text flex-1 min-w-0 truncate'
-const HEADER_PATTERN_CLASS = '[font-family:var(--chat-mono)]'
+const HEADER_PATTERN_CLASS = 'font-chat-mono'
 const HEADER_METRIC_CLASS =
-  'text-chat-text-3 text-[length:var(--chat-text-xs)] flex-none min-w-0 max-w-[35%] truncate [font-family:var(--chat-mono)] tabular-nums'
+  'text-cap-box text-chat-text-3 text-chat-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-chat-mono tabular-nums'
 
 function Icon(): JSX.Element {
   return <SearchIcon size={14} />

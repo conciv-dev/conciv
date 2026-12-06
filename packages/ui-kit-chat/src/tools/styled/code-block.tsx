@@ -8,6 +8,7 @@ import ChevronsUpDown from 'lucide-solid/icons/chevrons-up-down'
 import {
   Button,
   ClipboardCopyButton,
+  Collapsible,
   TooltipIconButton,
   TruncatedText,
   type ClipboardCopyLabels,
@@ -15,6 +16,8 @@ import {
 import {countLabel} from '../primitives/tool-row.js'
 import {CLAMP_LINES, ClampFade, createClamp, type Clamp, type TraceClampSize} from '../../styled/trace/clamp.js'
 import {chatKitErrors} from '@conciv/errors'
+import {FOCUS_INSET} from '../../styled/classes.js'
+import {FoldIndicator} from '../../styled/trace/trace-row.js'
 
 function loadCodeDiffView() {
   return import('./code-diff-view.js')
@@ -38,46 +41,51 @@ function PlainCode(props: {class: string; text: string}): JSX.Element {
   )
 }
 
-export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line-soft rounded-chat-sm'
+export const SUNKEN_SURFACE = 'bg-chat-sunken border border-chat-line rounded-chat-sm'
 
-const PAINTLESS_HIGHLIGHT = '[--shiki-background:transparent]'
+const PAINTLESS_HIGHLIGHT = 'shiki-paintless'
 
-const NO_GAPS = '[--diffs-gap-block:0px] [--diffs-gap-inline:0px]'
-const HEADED_GAP = '[--diffs-gap-block:0.5rem]'
+const NO_GAPS = 'diffs-gap-0'
+const HEADED_GAP = 'diffs-gap-block-2'
 
-const BOX =
-  'relative block w-full min-w-0 overflow-hidden bg-chat-sunken border rounded-chat-sm [--clamp-fade-from:var(--chat-sunken)]'
-const ROOM_FOR_CORNER = '[&>[data-code-corner]~[data-code-viewport]]:pe-14'
-const GAPS_UNDER_HEADER =
-  '[&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-block:0.5rem] [&>[data-code-header]~[data-code-viewport]]:[--diffs-gap-inline:0.5rem]'
+const BOX_BASE = 'relative block w-full min-w-0 overflow-hidden border rounded-chat-sm'
+const BOX = `${BOX_BASE} bg-chat-sunken clamp-fade-from-chat-sunken`
+const BOX_FOLD = `${BOX_BASE} clamp-fade-from-chat-fill`
 const BOX_TONE: Record<CodeBlockTone, string> = {
-  normal: 'border-chat-line-soft',
+  normal: 'border-chat-line',
   error: 'border-chat-danger-line',
 }
-const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS}`
-const CORNER_ACTIONS = 'absolute top-1 end-1 z-2 flex items-center gap-0.5'
+const VIEWPORT = `relative min-w-0 overflow-hidden ${NO_GAPS} peer-data-code-corner:pe-14 peer-data-code-header:diffs-gap-2`
+const VIEWPORT_UNDER_HEADER = 'relative min-w-0 overflow-hidden diffs-gap-2 border-t border-chat-line'
+const CORNER_ACTIONS = 'peer absolute top-1 end-1 z-2 flex items-center gap-0.5'
 const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
-const ACTION_BUTTON = 'size-6 shrink-0'
-const EXPAND_BUTTON = 'h-6 [font-family:var(--chat-mono)] tabular-nums'
+const ACTION_BUTTON = 'shrink-0'
+const EXPAND_BUTTON = 'font-chat-mono tabular-nums'
 const EXPAND_ICON = 'size-3.5'
-const HEADER_ROW =
-  'box-border flex items-center gap-2 min-w-0 h-8 ps-3 pe-1 bg-chat-fill border-b border-chat-line-soft'
+const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-chat-xs leading-4'
+const HEADER_ROW = `${HEADER_ROW_FOLD} bg-chat-fill border-b border-chat-line`
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-text-2',
-  error: 'flex-1 min-w-0 text-chat-xs leading-4 [font-family:var(--chat-mono)] text-chat-danger',
+  normal: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-text-2',
+  error: 'text-cap-box flex-1 min-w-0 text-chat-xs leading-4 font-chat-mono text-chat-danger',
 }
 const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 text-chat-text-3'
-const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} [font-family:var(--chat-mono)]`
+const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
+const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-chat-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
 const TEXT_SIZE = {
-  xs: 'text-[length:var(--chat-text-xs)] leading-[var(--chat-trace-gutter)]',
-  sm: 'text-[length:var(--chat-text-sm)]',
+  xs: 'text-chat-xs leading-chat-gutter',
+  sm: 'text-chat-sm',
+}
+
+const CODE_TEXT_SIZE = {
+  xs: TEXT_SIZE.xs,
+  sm: 'text-chat-sm leading-5',
 }
 
 const CAP: Record<'headed' | 'plain', Record<TraceClampSize, string>> = {
-  headed: {default: '[max-height:calc(2.5rem+11lh)]', tall: '[max-height:calc(2.5rem+17lh)]'},
-  plain: {default: '[max-height:11lh]', tall: '[max-height:17lh]'},
+  headed: {default: 'max-h-headed-11lh', tall: 'max-h-headed-17lh'},
+  plain: {default: 'max-h-11lh', tall: 'max-h-17lh'},
 }
 
 type CodeBlockTone = 'normal' | 'error'
@@ -92,8 +100,8 @@ type OverflowLabel = (hiddenLines: number) => string
 
 const CLAMP_SIZE: Record<Exclude<HeightCap, 'none'>, TraceClampSize> = {result: 'default', log: 'tall'}
 
-const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} [font-family:var(--chat-mono)]`, {
-  variants: {size: TEXT_SIZE},
+const diffBlock = cva(`block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} ${HEADED_GAP} font-chat-mono`, {
+  variants: {size: CODE_TEXT_SIZE},
   defaultVariants: {size: 'xs'},
 })
 
@@ -105,6 +113,7 @@ type CodeBlockContextValue = {
   cap: () => HeightCap
   clampSize: () => TraceClampSize
   overflowLabel: () => OverflowLabel | undefined
+  collapsed: () => boolean
 }
 
 const CodeBlockContext = createContext<CodeBlockContextValue>()
@@ -146,6 +155,7 @@ function CornerExpand(props: {clamp: Clamp}): JSX.Element {
   return (
     <TooltipIconButton
       tooltip={expandLabel(props.clamp, undefined)}
+      size="icon-xs"
       class={ACTION_BUTTON}
       aria-expanded={props.clamp.expanded()}
       onClick={() => props.clamp.toggle()}
@@ -165,6 +175,7 @@ export type CodeBlockProps = {
   tone?: CodeBlockTone
   size?: CodeSize
   overflowLabel?: OverflowLabel
+  collapsed?: boolean
   class?: string
   children: JSX.Element
 }
@@ -178,6 +189,7 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     'tone',
     'size',
     'overflowLabel',
+    'collapsed',
     'class',
     'children',
   ])
@@ -198,26 +210,39 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     cap,
     clampSize,
     overflowLabel: () => local.overflowLabel,
+    collapsed: () => local.collapsed === true,
   }
+  const boxClass = () =>
+    `${block.collapsed() ? BOX_FOLD : BOX}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`
   return (
     <CodeBlockContext.Provider value={block}>
-      <div
-        class={`${BOX}  ${ROOM_FOR_CORNER}  ${GAPS_UNDER_HEADER}  ${BOX_TONE[block.tone()]}  ${TEXT_SIZE[block.size()]}  ${local.class ?? ''}`}
-        role="group"
-        aria-label={local.label}
-        data-code-surface=""
-        data-agent-hidden=""
+      <Show
+        when={block.collapsed()}
+        fallback={
+          <div class={boxClass()} role="group" aria-label={local.label} data-code-surface="" data-agent-hidden="">
+            {local.children}
+          </div>
+        }
       >
-        {local.children}
-      </div>
+        <Collapsible.Root
+          class={boxClass()}
+          role="group"
+          aria-label={local.label}
+          data-code-surface=""
+          data-agent-hidden=""
+        >
+          {local.children}
+        </Collapsible.Root>
+      </Show>
     </CodeBlockContext.Provider>
   )
 }
 
 export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
+  const block = useCodeBlock()
   return (
     <HeaderPlacement.Provider value={true}>
-      <div class={HEADER_ROW} data-code-header="">
+      <div class={block.collapsed() ? HEADER_ROW_FOLD : HEADER_ROW} data-code-header="">
         {props.children}
       </div>
     </HeaderPlacement.Provider>
@@ -227,10 +252,21 @@ export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
 export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): JSX.Element {
   const block = useCodeBlock()
   return (
-    <span class={TITLE_ROW}>
-      {props.icon}
-      <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
-    </span>
+    <Show
+      when={block.collapsed()}
+      fallback={
+        <span class={TITLE_ROW}>
+          {props.icon}
+          <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
+        </span>
+      }
+    >
+      <Collapsible.Trigger class={TITLE_TRIGGER}>
+        {props.icon}
+        <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
+        <FoldIndicator />
+      </Collapsible.Trigger>
+    </Show>
   )
 }
 
@@ -258,6 +294,7 @@ export function CodeBlockCopyButton(props: {
   return (
     <ClipboardCopyButton
       text={block.text()}
+      size="icon-xs"
       class={ACTION_BUTTON}
       labels={props.labels}
       resetMs={props.resetMs}
@@ -269,15 +306,20 @@ export function CodeBlockCopyButton(props: {
 export function CodeBlockViewport(props: {headed?: boolean; children: JSX.Element}): JSX.Element {
   const block = useCodeBlock()
   const capClass = () => CAP[props.headed === true ? 'headed' : 'plain'][block.clampSize()]
-  const viewportClass = () =>
-    block.cap() === 'none' || block.clamp.expanded() ? VIEWPORT : `${VIEWPORT} ${capClass()}`
-  return (
+  const base = () => (block.collapsed() ? VIEWPORT_UNDER_HEADER : VIEWPORT)
+  const viewportClass = () => (block.cap() === 'none' || block.clamp.expanded() ? base() : `${base()} ${capClass()}`)
+  const viewport = () => (
     <div ref={block.clamp.mountViewport} class={viewportClass()} data-code-viewport="">
       <div ref={block.clamp.observeContent} class="min-w-0">
         {props.children}
       </div>
       <ClampFade clamp={block.clamp} />
     </div>
+  )
+  return (
+    <Show when={block.collapsed()} fallback={viewport()}>
+      <Collapsible.Content>{viewport()}</Collapsible.Content>
+    </Show>
   )
 }
 
@@ -294,8 +336,10 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
     </Suspense>
   )
   return (
-    <Show when={block} fallback={view(`${CODE_CONTENT}  ${TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
-      {(current) => <CodeBlockViewport>{view(`${CODE_CONTENT}  ${TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>}
+    <Show when={block} fallback={view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
+      {(current) => (
+        <CodeBlockViewport>{view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
+      )}
     </Show>
   )
 }

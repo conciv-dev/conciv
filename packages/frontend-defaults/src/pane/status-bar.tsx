@@ -36,31 +36,30 @@ const CHIP: Record<ChipKind, string> = {
   done: 'bg-chat-status-done',
 }
 const CHIP_BASE =
-  'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-[0.12em] text-chat-on-status'
+  'flex-none flex items-center gap-1.5 px-2.5 text-chat-micro font-bold uppercase tracking-chat-caps text-chat-on-status'
+const CAP = 'block text-cap-box'
 const CHIP_DOT = 'chat-statusbar-chip-dot flex-none size-1.5 rounded-chat-pill bg-chat-on-status anim-run-ring'
-const CELL_BOX = 'flex-none items-center gap-1.5 px-2.5 py-3 text-chat-xs leading-3.75 text-chat-text-2'
+const CELL_BOX = 'flex-none items-center pad-optical-4.25 text-chat-xs text-chat-text-2'
 const CELL = `flex ${CELL_BOX}`
 const DIFF = `hidden @sm:flex ${CELL_BOX} border-s border-s-solid border-s-chat-line-soft`
-const DIFF_FILES = 'text-chat-text-3'
-const DIFF_ADDS = 'text-chat-success'
-const DIFF_DELS = 'text-chat-danger'
-const VIEW_GROUP = 'flex-1 flex items-stretch justify-end min-w-0'
-const VIEW_SCROLL = 'flex min-w-0'
-const VIEW_VIEWPORT =
-  'flex min-w-0 scroll-px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [--fade-start:0rem] [--fade-end:0rem] [&[data-overflow-x]:not([data-at-left])]:[--fade-start:1.5rem] [&[data-overflow-x]:not([data-at-right])]:[--fade-end:1.5rem] [&[data-overflow-x]]:[mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start),#000_calc(100%_-_var(--fade-end)),transparent)]'
+const DIFF_FILES = `${CAP} text-chat-text-3`
+const DIFF_ADDS = `${CAP} text-chat-success`
+const DIFF_DELS = `${CAP} text-chat-danger`
+const VIEW_GROUP = 'flex-1 flex flex-col min-w-0'
+const VIEW_SCROLL = 'flex flex-1 justify-end min-w-0'
+const VIEW_VIEWPORT = 'flex min-w-0 scroll-px-6 scrollbar-hidden mask-scroll-fade-x'
 const VIEW_CONTENT = 'flex'
 const VIEW_LIST = 'relative flex items-stretch'
 const VIEW_BTN =
-  'flex-none flex items-center px-2.5 py-3 text-chat-xs leading-3.75 font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer [transition:background-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease)] motion-reduce:[transition:none] hover:bg-chat-fill data-[selected]:text-chat-text-hi data-[selected]:bg-chat-fill'
-const VIEW_LINE = 'flex items-baseline gap-1.5 min-w-0'
-const VIEW_ICON = 'flex-none self-center size-3'
-const VIEW_LABEL = 'hidden @sm:block font-chat truncate max-w-24'
+  'flex-none flex items-center pad-optical-4.25 text-chat-xs font-medium text-chat-text-2 bg-transparent border-none border-s border-s-solid border-s-chat-line-soft cursor-pointer trans-color-bg motion-reduce:transition-none hover:bg-chat-fill data-selected:text-chat-text-hi data-selected:bg-chat-fill'
+const VIEW_LINE = 'flex items-center gap-1.5 min-w-0'
+const VIEW_ICON = 'flex-none icon-line'
+const VIEW_LABEL = 'hidden @sm:block text-cap-box font-chat truncate max-w-24'
 const PLUGIN_LABEL =
-  'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-chat [&_svg]:flex-none [&_svg]:self-center [&_svg]:size-3'
+  'flex items-baseline gap-1.5 min-w-0 max-w-24 overflow-hidden whitespace-nowrap font-chat svg:flex-none svg:self-center svg:size-3'
 const VIEW_HINT = 'font-chat text-chat-hint ps-1.5 border-s border-s-solid border-s-chat-frame-line'
-const VIEW_HINT_DIGIT = 'font-chat-mono text-chat-micro'
-const VIEW_INDICATOR =
-  'chat-view-indicator top-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:200ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
+const VIEW_HINT_DIGIT = `${CAP} font-chat-mono text-chat-micro`
+const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-chat-accent w-$width left-$left indicator-motion'
 
 const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
 
@@ -84,11 +83,13 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
             <Show when={chip().kind === 'running'}>
               <span class={CHIP_DOT} aria-hidden="true" />
             </Show>
-            {chip().label}
+            <span class={CAP}>{chip().label}</span>
           </span>
         )}
       </Show>
-      <span class={CELL}>{props.elapsedLabel}</span>
+      <span class={CELL}>
+        <span class={CAP}>{props.elapsedLabel}</span>
+      </span>
       <Show when={props.diff.files > 0}>
         <span class={DIFF}>
           <span class={DIFF_FILES}>
@@ -139,9 +140,6 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
               </Tabs.List>
             </ScrollArea.Content>
           </ScrollArea.Viewport>
-          <ScrollArea.Scrollbar orientation="horizontal">
-            <ScrollArea.Thumb />
-          </ScrollArea.Scrollbar>
         </ScrollArea.Root>
       </Tabs.Root>
     </div>

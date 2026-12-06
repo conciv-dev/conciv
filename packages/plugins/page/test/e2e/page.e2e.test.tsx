@@ -90,19 +90,14 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Edited the page')).toBeVisible()
       expect(within(reply).getByText('9 actions')).toBeVisible()
       expect(within(reply).getByText('Clicked')).toBeVisible()
-      expect(await within(reply).findAllByText('Buy the fern')).toHaveLength(2)
-      expect(within(reply).getByText('Styled an element')).toBeVisible()
+      expect(await within(reply).findAllByText('button “Buy the fern”')).toHaveLength(2)
+      expect(within(reply).getByText('Styled')).toBeVisible()
       expect(within(reply).getByText('Hovered')).toBeVisible()
-      expect(within(reply).getByText('Pressed')).toBeVisible()
+      expect(within(reply).getByText('Pressed a key in')).toBeVisible()
       expect(within(reply).getByText('Scrolled')).toBeVisible()
-      expect(within(reply).getByText('Added a class')).toBeVisible()
-      expect(within(reply).getByText('Set the text')).toBeVisible()
+      expect(within(reply).getByText('Added a class to')).toBeVisible()
+      expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
-      await expect
-        .element(
-          page.getByRole('article', {name: 'Reply to: Explain this page'}).getByText('Buy the fern', {exact: true}),
-        )
-        .toHaveLength(2)
       expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
       expect(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content))).toMatchObject({
         files: expect.arrayContaining([
@@ -179,19 +174,37 @@ describe('the page plugin in the widget', () => {
       expect(await within(reply).findByText('The fern is in the cart')).toBeVisible()
     })
 
-    test("an outside agent's click shows the agent's mask, which goes once the call has answered", async ({
+    test("an outside agent's script types, pauses and clicks under one agent's mask, which goes once the call has answered", async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
       render(() => (
-        <button type="button" id="buy">
-          Buy the fern
-        </button>
+        <form>
+          <label>
+            Name
+            <input id="name" />
+          </label>
+          <button type="button" id="buy">
+            Buy the fern
+          </button>
+        </form>
       ))
 
       const masked = screen.findByRole('status', {name: 'Agent is using this page'})
-      const answer = await engine.outside({tab: engine.session.id}).call('page_click', {selector: '#buy'})
+      const answered = engine
+        .outside({tab: engine.session.id})
+        .execute(
+          [
+            `await external_page_fill({selector: '#name', value: 'Ada'})`,
+            `try { await external_page_wait({selector: '#never', state: 'visible', timeout: 1500}) } catch {}`,
+            `await external_page_click({selector: '#buy'})`,
+            `return 'bought'`,
+          ].join('\n'),
+        )
       const mask = await masked
+      await expect.element(screen.getByRole('textbox', {name: 'Name'})).toHaveValue('Ada')
+      expect(mask).toBeInTheDocument()
+      const answer = await answered
 
       expect(answer.isError).not.toBe(true)
       await expect.element(mask).not.toBeInTheDocument()
@@ -314,12 +327,12 @@ describe('the page plugin in the widget', () => {
       const reply = screen.getByRole('article', {name: 'Reply to: Explain this page'})
       expect(within(reply).getByText('Captured a snapshot')).toBeVisible()
       expect(within(reply).getByText('11 actions')).toBeVisible()
-      expect(within(reply).getAllByText('Typed')).toHaveLength(5)
+      expect(within(reply).getAllByText('Typed into')).toHaveLength(5)
       expect(within(reply).getByText('Clicked')).toBeVisible()
       expect(within(reply).getByText('Selected')).toBeVisible()
-      expect(within(reply).getByText('Checked a box')).toBeVisible()
-      expect(within(reply).getByText('Unchecked a box')).toBeVisible()
-      expect(within(reply).getByText('Submitted the form')).toBeVisible()
+      expect(within(reply).getByText('Checked')).toBeVisible()
+      expect(within(reply).getByText('Unchecked')).toBeVisible()
+      expect(within(reply).getByText('Submitted')).toBeVisible()
       expect(within(reply).getByText('Filled the form')).toBeVisible()
       const captures = JSON.stringify(
         await engine.rpc.call('experimental.page', 'captures.list', {sessionId: engine.session.id}),

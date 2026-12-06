@@ -11,6 +11,7 @@ const LauncherChoiceSchema = z.enum(['mascot', 'native', 'hidden'])
 export const PreferencesSchema = z.object({
   colorScheme: z.enum(['page', 'light', 'dark']).default('page').catch('page'),
   skin: SkinSchema.default(DEFAULT_SKIN_NAME).catch(DEFAULT_SKIN_NAME),
+  chatWidth: z.enum(['focused', 'default', 'wide']).default('default').catch('default'),
   launcher: LauncherChoiceSchema.default('mascot').catch('mascot'),
   openOnLoad: z.boolean().default(false).catch(false),
   closeOnOutsideClick: z.boolean().default(false).catch(false),

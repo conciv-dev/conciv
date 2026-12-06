@@ -7,6 +7,8 @@ import {
   ChatEventType,
   runLifecycleEvent,
   sessionRunEvent,
+  outsideCallEvent,
+  type OutsideCallPhase,
   type ChatEvent,
   type RunLifecycle,
 } from '@conciv/types/chat-event-types'
@@ -15,7 +17,14 @@ import type {PermissionReply} from '@conciv/types/chat-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {aborted, channel, type Channel} from './fake-channel.js'
-import {executeTool, NOT_APPROVED, type AskedCall, type ExecuteDeps, type ExecuteSink} from './fake-execute.js'
+import {
+  executeTool,
+  NOT_APPROVED,
+  type AskedCall,
+  type ExecuteDeps,
+  type ExecuteOutcome,
+  type ExecuteSink,
+} from './fake-execute.js'
 import type {
   Call,
   FakeAsk,
@@ -93,6 +102,13 @@ const CHARS_PER_TOKEN = 4
 const INTERRUPTED = 'Tool execution interrupted'
 
 const STOPPED = 'the run was stopped'
+
+const OUTSIDE_PHASE: Record<ExecuteOutcome['kind'], Exclude<OutsideCallPhase, 'running'>> = {
+  done: 'completed',
+  failed: 'failed',
+  denied: 'failed',
+  stopped: 'aborted',
+}
 
 const STOPPED_METADATA = {tanstack: {stopReason: 'aborted'}}
 
@@ -222,10 +238,6 @@ function isLater(result: unknown): result is () => unknown {
   return typeof result === 'function'
 }
 
-function isChild(metadata: unknown): boolean {
-  return typeof metadata === 'object' && metadata !== null && 'parentToolCallId' in metadata
-}
-
 function openCalls(parts: readonly ChatPart[]): Extract<ChatPart, {type: 'tool-call'}>[] {
   const answered = parts.flatMap((part) => (part.type === 'tool-result' ? [part.toolCallId] : []))
   return parts.flatMap((part) => (part.type === 'tool-call' && !answered.includes(part.id) ? [part] : []))
@@ -265,6 +277,7 @@ export function createChat(
 ) {
   const script: Held[] = []
   const runs = new Map<string, Run>()
+  const outsideStops = new Map<string, AbortController>()
   const sent: FakeSend[] = []
   const pending: Pending[] = []
   const harnesses = new Map<string, string>()
@@ -381,14 +394,14 @@ export function createChat(
   const stopTurn = async (turn: Turn): Promise<true> => {
     await savedToDisk()
     openCalls(turn.parts).forEach((call) => {
-      const child = isChild(call.metadata)
-      const content = JSON.stringify({error: child ? STOPPED : INTERRUPTED})
-      result(turn, call.id, content, {tanstack: {state: 'output-error'}})
-      turn.parts.push(
-        child
-          ? {type: 'tool-result', toolCallId: call.id, content, state: 'error'}
-          : {type: 'tool-result', toolCallId: call.id, content: INTERRUPTED, state: 'error', error: INTERRUPTED},
-      )
+      result(turn, call.id, JSON.stringify({error: INTERRUPTED}), {tanstack: {state: 'output-error'}})
+      turn.parts.push({
+        type: 'tool-result',
+        toolCallId: call.id,
+        content: INTERRUPTED,
+        state: 'error',
+        error: INTERRUPTED,
+      })
     })
     return finish(turn, 'aborted', undefined, null)
   }
@@ -480,6 +493,8 @@ export function createChat(
     const sink: ExecuteSink = {
       emit: (event) => record(run, event),
       part: (part) => turn.parts.push(part),
+      row: (message) => saveMessage(run.sessionId, message),
+      origin: 'chat',
       marker: {},
       messageId: turn.messageId,
       runId: run.id,
@@ -541,7 +556,22 @@ export function createChat(
     const sessionId = agent.session ?? noOutsideSession()
     const callId = `call_${crypto.randomUUID().replaceAll('-', '')}`
     const messageId = outsideCallMessageId(callId)
+    const runId = `mirror-${callId}`
+    const stop = new AbortController()
+    outsideStops.set(runId, stop)
+    const startedAt = Date.now()
     const push = sessionPush(sessionId)
+    const announce = (phase: OutsideCallPhase) =>
+      push.push(
+        outsideCallEvent.create({
+          callId,
+          runId,
+          client: agent.client ?? null,
+          phase,
+          startedAt,
+          finishedAt: phase === 'running' ? null : Date.now(),
+        }),
+      )
     const parts: ChatPart[] = []
     const sink: ExecuteSink = {
       emit: (event) => push.push(event),
@@ -549,14 +579,19 @@ export function createChat(
         parts.push(part)
         saveMessage(sessionId, {id: messageId, role: 'assistant', parts: [...parts]})
       },
+      row: (message) => saveMessage(sessionId, message),
+      origin: 'hub',
       marker: {conciv: {origin: 'hub', client: agent.client ?? null, run: callId}},
       messageId,
       runId: null,
-      signal: new AbortController().signal,
+      signal: stop.signal,
     }
-    push.push({type: ChatEventType.RUN_STARTED, runId: `mirror-${callId}`, threadId: sessionId})
+    announce('running')
+    push.push({type: ChatEventType.RUN_STARTED, runId, threadId: sessionId})
     const outcome = await executeTool(executeDeps(sessionId), sink, {id: callId, name, input})
-    push.push({type: ChatEventType.RUN_FINISHED, runId: `mirror-${callId}`, threadId: sessionId, finishReason: 'stop'})
+    outsideStops.delete(runId)
+    announce(OUTSIDE_PHASE[outcome.kind])
+    push.push({type: ChatEventType.RUN_FINISHED, runId, threadId: sessionId, finishReason: 'stop'})
     if (outcome.kind === 'denied') return outsideText(NOT_APPROVED, true)
     if (outcome.kind === 'failed') return outsideText(outcome.message, true)
     if (outcome.kind === 'stopped') return outsideText(STOPPED, true)
@@ -652,6 +687,7 @@ export function createChat(
         }
       },
       stop: async ({runIds}: {runIds: string[]}) => {
+        runIds.forEach((runId) => outsideStops.get(runId)?.abort())
         const stopping = runIds.flatMap((runId) => {
           const run = runs.get(runId)
           return run === undefined ? [] : [run]

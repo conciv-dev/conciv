@@ -3,21 +3,30 @@ import {fileURLToPath} from 'node:url'
 import type {Preset, UserConfig} from 'unocss'
 import {colors} from './colors.js'
 import {radius} from './radius.js'
+import {fab} from './fab.js'
 import {shadows} from './shadow.js'
 import {font} from './fonts.js'
 import {ease} from './easing.js'
 import {animation} from './animation.js'
-import {text} from './type-scale.js'
+import {text, lineHeight, letterSpacing} from './type-scale.js'
 import {duration} from './duration.js'
-import {spacing} from './spacing.js'
 import {motion} from './motion.js'
 import {effects} from './effects.js'
 import {typography} from './typography.js'
 import {shortcuts} from './shortcuts.js'
+import {controls, controlVariants} from './controls.js'
 import {jsonTree} from './json-tree.js'
 import {densityRules} from './density.js'
 import {insetRules} from './inset.js'
+import {gutterRules} from './gutter.js'
+import {inThread, deviceVariants, dataStates, ariaStates} from './variants.js'
+import {opticalRules} from './optical.js'
+import {columnRules} from './column.js'
+import {codeSurfaceRules} from './code-surface.js'
+import {trace} from './trace.js'
+import {chat, chatRules} from './chat.js'
 import {loaderShortcuts, loaderRules, loaderPreflight} from './loader.js'
+import {blocklist} from './blocklist.js'
 
 export {DENSITY_CLASS} from './density.js'
 export {colors as chatColors} from './colors.js'
@@ -27,6 +36,7 @@ export {ease as chatEase} from './easing.js'
 
 export interface PresetConcivOptions {
   readonly sheet?: 'app' | 'plugin'
+  readonly blocklist?: boolean
 }
 
 export function presetConciv(options: PresetConcivOptions = {}): Preset {
@@ -39,11 +49,45 @@ export function presetConciv(options: PresetConcivOptions = {}): Preset {
       presetWind4({preflights: {reset: false, theme: !plugin}, variablePrefix: 'unx-', dark: 'class'}),
       typography,
     ],
-    rules: [jsonTree, ...densityRules, ...insetRules, ...loaderRules],
+    rules: [
+      jsonTree,
+      ...densityRules,
+      ...insetRules,
+      ...gutterRules,
+      ...opticalRules,
+      ...columnRules,
+      ...codeSurfaceRules,
+      ...chatRules,
+      ...loaderRules,
+    ],
+    variants: [inThread, ...controlVariants, ...deviceVariants],
     preflights: plugin ? [] : [loaderPreflight],
     separators: [':'],
-    theme: {colors, radius, font, ease, animation, text, duration, spacing},
-    shortcuts: {...shortcuts, ...motion, ...effects, ...shadows, ...loaderShortcuts},
+    blocklist: options.blocklist === false ? [] : blocklist,
+    theme: {
+      colors,
+      radius,
+      font,
+      ease,
+      animation,
+      text,
+      leading: lineHeight,
+      tracking: letterSpacing,
+      duration,
+      data: dataStates,
+      aria: ariaStates,
+    },
+    shortcuts: {
+      ...shortcuts,
+      ...controls,
+      ...motion,
+      ...effects,
+      ...shadows,
+      ...trace,
+      ...fab,
+      ...chat,
+      ...loaderShortcuts,
+    },
   }
 }
 

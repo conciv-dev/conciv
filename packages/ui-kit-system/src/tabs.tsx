@@ -3,27 +3,28 @@ import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark
 import * as tabs from '@zag-js/tabs'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {CapText} from './cap-text.js'
 
 const LIST = 'relative flex items-center gap-1 border-b border-chat-line'
 const TRIGGER =
-  'relative inline-flex items-center gap-1.5 py-1.5 px-3 text-[0.8125rem] leading-5 font-chat text-chat-text-3 cursor-pointer select-none trans-btn hover:text-chat-text-2 data-[selected]:text-chat-text focus-ring disabled:opacity-50 disabled:cursor-not-allowed'
-const CONTENT = 'pt-3 focus-visible:outline-none'
-const INDICATOR =
-  'absolute bottom-0 h-0.5 bg-chat-accent [width:var(--width)] [left:var(--left)] [--transition-duration:240ms] [--transition-timing-function:var(--chat-ease-expo)] motion-reduce:[--transition-duration:0ms]'
+  'relative inline-flex items-center pad-optical-1.75 svg:icon-line text-chat-md leading-5 font-chat text-chat-text-3 cursor-pointer select-none trans-btn hover:text-chat-text-2 data-selected:text-chat-text focus-ring disabled:opacity-50 disabled:cursor-not-allowed'
+const ROOT = 'flex flex-col gap-3 data-vertical:flex-row'
+const CONTENT = 'focus-visible:outline-none'
+const INDICATOR = 'absolute bottom-0 h-0.5 bg-chat-accent w-$width left-$left indicator-slide'
 
 type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
   onValueChange?: (details: TabsValueChangeDetails, change: ChangeDetails) => void
 }
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
-  const [machine, rest] = splitProps(props, tabs.props)
+  const [machine, local, rest] = splitProps(props, tabs.props, ['class'])
   const service = useMachine({
     machine: tabs,
     props: machine,
     agent: {actions: ['setValue'], closed: true, reveals: true},
   })
   const api = createMemo(() => tabs.connect(service, service.normalize))
-  return <Ark.RootProvider value={api} {...rest} />
+  return <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
 }
 
 const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
@@ -34,8 +35,12 @@ function List(props: ComponentProps<typeof Ark.List>) {
 }
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`} />
+  const [local, rest] = splitProps(props, ['class', 'children'])
+  return (
+    <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`}>
+      <CapText>{local.children}</CapText>
+    </NativeTrigger>
+  )
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {

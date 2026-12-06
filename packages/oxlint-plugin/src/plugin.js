@@ -1,5 +1,6 @@
 import {isIdentifier} from './ast-walk.js'
 import lucidePerIcon from './lucide-per-icon.js'
+import opticalTextBox from './optical-text-box.js'
 import noAwaitEffectQuery from './no-await-effect-query.js'
 import noComments from './no-comments.js'
 import noForcedClick from './no-forced-click.js'
@@ -253,6 +254,7 @@ export default {
     'core-purity': corePurity,
     'lucide-per-icon': lucidePerIcon,
     'max-test-timeout': maxTestTimeout,
+    'optical-text-box': opticalTextBox,
     'playwright-test-in-e2e': playwrightTestInE2e,
     'no-await-effect-query': noAwaitEffectQuery,
     'no-comments': noComments,
