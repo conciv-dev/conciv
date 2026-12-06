@@ -4,7 +4,7 @@
 
 **Goal:** A plugin's engine part, and the real plugin host that runs it, load and run in a browser on in-memory layers, so the fake engine runs real plugins and the docs playground can run the page plugin.
 
-**Architecture:** Code that runs a plugin depends only on services. Each Node implementation moves to its own `*-node.ts` module that only the Node engine's assembly imports. Storage goes behind adapters (`KV`, a new `EventJournal`) with a drizzle layer for Node and a memory layer for the browser. The fake engine activates plugins through the same activation code the real engine uses.
+**Architecture:** Code depends on Effect services (`FileSystem`, `Path`, `ChildProcessSpawner` and ours); Node APIs appear only in the engine's assembly, which provides the `@effect/platform-node` layers and the process's `pid` and `hostname`. Storage goes behind adapters (`KV`, a new `EventJournal`) with a drizzle layer for Node and a memory layer for the browser. The fake engine activates plugins through the same activation code the real engine uses.
 
 **Tech Stack:** Effect 4.1.5 (`FileSystem`, `Path`, `Encoding`, `Layer`), drizzle-orm (Node layers only), oRPC, vitest (browser mode for e2e), oxlint plugin.
 
@@ -14,7 +14,7 @@
 
 - No SQLite and no wasm in the browser (maintainer, 2026-12-06).
 - "use everything Effect or the adapter patterns ... provide whichever service depends on the env" (maintainer, 2026-12-06).
-- A module that defines or uses a service imports no Node module (`node:*`, `fs`, `path`, `os`, `crypto`, `util`, `url`, `fs/promises`, `buffer`) and no Node-only package (`glob`); Node code lives in a sibling `*-node.ts`.
+- Code that runs a plugin imports no Node module (`node:*`, `fs`, `path`, `os`, `crypto`, `util`, `url`, `fs/promises`, `buffer`), no Node-only package (`glob`), and reads `process` nowhere. Web standards both sides have are fine (`crypto.randomUUID()`, `crypto.subtle.digest`, `TextEncoder`, `URL`, `fetch`). What Effect already does is used, not rewrapped: `FileSystem.glob`, `Path`, `Equal.equals`, `Encoding`. No `*-node.ts` twins.
 - Effect for waiting, timeouts, cancellation, resources and concurrency, fakes included.
 - No plugin package exports test utils; no test-only option, export or branch in product code.
 - AGENTS.md: functions not classes, no IIFEs, no `any`/`as`/`@ts-ignore`, no code comments, no raw `createSignal`/`createEffect`.
@@ -28,7 +28,7 @@
 2. `KV.scan` on the memory layer orders keys by code point and honours `prefix`, `after`, the limit clamp (1..1000, default 100) and `next` exactly as the drizzle layer does. Pinned in Task 4.
 3. `symbolicate` still refuses a source path that resolves outside the project root (`PATH_OUTSIDE_ROOT`) after moving to `FileSystem.realPath`. Pinned in Task 5.
 4. An image tool result's data URI is byte-identical after replacing `Buffer` with Effect's `Encoding.encodeBase64`. Pinned in Task 5.
-5. A Node import creeping back onto the host's load path. Checked by the browser-bundle command in Tasks 2, 3 and 7, and for good by the browser journey in Task 8.
+5. The skill file listing on `FileSystem.glob` drops `.hidden` files or lists `node_modules` (the `glob` package's `dot`/`ignore` semantics vs Effect's `dot`/`exclude`). Pinned in Task 2 Step 1. A Node import creeping back is checked by the browser-bundle command in Tasks 2, 3 and 7 and by the browser journey in Task 8.
 
 ## The browser-bundle check (used by several tasks)
 
@@ -45,46 +45,48 @@ Today it prints a non-zero count (`node:path`, `node:util`, `fs`, `path`, `os`, 
 
 ## Part 1 (PR 1): the plugin host loads in a browser
 
-### Task 1: Node implementations move to `*-node.ts`
+### Task 1: FSUtil, Global and EffectFlock on Effect services
 
 **Files:**
 
-- Modify: `packages/backend-app-api/src/util/fs-util.ts` (keep `Service`, `Interface`, `ignoreGlobs`, `ignoredDirectories`; drop the `path`/`glob` imports and the layer)
-- Create: `packages/backend-app-api/src/util/fs-util-node.ts` (the current `layer`, using `path` and `./glob.js`)
-- Modify: `packages/backend-app-api/src/util/global.ts` (keep `Service`, `Interface`; drop `fs`, `Flock`, `acquire`, `layerWith`)
-- Create: `packages/backend-app-api/src/util/global-node.ts` (`layerWith`, `acquire`, using `fs` and `./flock.js`)
-- Modify: `packages/backend-app-api/src/util/effect-flock.ts` (keep `EffectFlock.Service` and its interface)
-- Create: `packages/backend-app-api/src/util/effect-flock-node.ts` (the current `EffectFlock.layer`, with `crypto`, `os`, `path`, `./hash.js`)
-- Modify: `packages/backend-app-api/src/backend-app-api.ts` (add `export * as FSUtilNode from './util/fs-util-node.js'`, `export * as GlobalNode from './util/global-node.js'`, `export * as EffectFlockNode from './util/effect-flock-node.js'`)
-- Modify callers: `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts:178,301,338,341`, `packages/backend-app-api/test/utils/credential-store.ts:49-51`, `packages/backend-defaults/test/it/otlp.it.test.ts:68`
+- Modify: `packages/backend-app-api/src/util/fs-util.ts`: `FSUtil.layer` uses `FileSystem.FileSystem` and `Path.Path`; `resolve` with `path.resolve`; `windowsPath` and the case-insensitive `realPath` compare read `path.sep === '\\'` instead of `process.platform`; `scan` is removed from `Interface` and the layer; `contains` becomes `contains(path: Path.Path, parent: string, child: string): boolean` with `path.relative`/`path.isAbsolute`/`path.sep`
+- Delete: `packages/backend-app-api/src/util/glob.ts` (its only user was `FSUtil.scan`; `core/filesystem/watcher.ts` imports `hasMagic` from `glob` itself and keeps it)
+- Modify: `packages/backend-app-api/src/util/global.ts`: `layerWith` creates the four folders with `FileSystem.makeDirectory(dir, {recursive: true})` and needs `FileSystem.FileSystem`; no `fs`, no `Flock`
+- Delete: `packages/backend-app-api/src/util/flock.ts`, and the "Flock.setGlobal was not called" entry in `packages/errors/src/filesystem.ts` (verify with `git grep` that nothing else names either)
+- Modify: `packages/backend-app-api/src/util/effect-flock.ts`: paths with `Path.Path`; `crypto.randomUUID()` (global); the lock file name is the hex SHA-1 of the key from `crypto.subtle.digest('SHA-1', new TextEncoder().encode(key))` (same SHA-1 as `Hash.fast` today, so lock file names do not change); `layer` becomes `layer(owner: {readonly pid: number; readonly hostname: string})`; add `layerMemory`, one lock per key with `core/effect/keyed-mutex.ts`'s `KeyedMutex`, `dir` and `options` ignored
+- Modify callers of `contains`: `core/config/plugin/source.ts`, `core/filesystem/watcher.ts`, `util/npm.ts`, backend-defaults `core/config/plugin/skill.ts` (each takes `Path.Path` from its Effect context and passes it down)
+- Modify: `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts`: `EffectFlock.layer({pid: process.pid, hostname: hostname()})` (`hostname` from `node:os`, allowed here: this is the assembly); `NodePath.layer` in the base layers beside `NodeFileSystem.layer`
+- Modify: `packages/backend-app-api/test/utils/credential-store.ts`, `packages/backend-defaults/test/it/otlp.it.test.ts` (the new `layer` signatures; provide `NodePath.layer` where `FSUtil.layer` now needs it)
 
 **Interfaces:**
 
-- Produces: `FSUtil.Service`/`FSUtil.Interface`, `Global.Service`/`Global.Interface`, `EffectFlock.Service` in modules with no Node import; `FSUtilNode.layer`, `GlobalNode.layerWith(input: Global.Interface)`, `EffectFlockNode.layer` for the Node engine.
+- Produces: `FSUtil.Interface` without `scan`; `FSUtil.layer: Layer<FSUtil.Interface, never, FileSystem.FileSystem | Path.Path>`; `FSUtil.contains(path, parent, child)`; `Global.layerWith(input): Layer<Global.Interface, never, FileSystem.FileSystem>`; `EffectFlock.layer(owner)`, `EffectFlock.layerMemory`.
 
-- [ ] **Step 1:** Move the code as listed. No behaviour change; names of the Node layers are the only API change.
-- [ ] **Step 2:** Run `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults`. Expected: all pass (these suites exercise every moved layer on the real engine).
-- [ ] **Step 3:** Commit `refactor(backend-app-api): Node implementations of FSUtil, Global and EffectFlock live in their own -node modules`.
+- [ ] **Step 1:** Run the browser-bundle check; record the count in the commit body.
+- [ ] **Step 2:** Make the edits. `skill.ts` still calls `fs.scan` until Task 2: do Task 2's `skill.ts` listing change in this commit too, so the package typechecks.
+- [ ] **Step 3:** `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults`. Expected: pass (credential, npm install, skill and plugin-storage paths run on the real engine there).
+- [ ] **Step 4:** Commit `refactor(backend-app-api): FSUtil, Global and EffectFlock run on Effect's FileSystem and Path; the unused Promise flock is deleted`.
 
 ### Task 2: the host, skill and bus load without Node
 
 **Files:**
 
-- Modify: `packages/backend-app-api/src/core/plugin/host.ts:1,106` (`storageDirectory` from the `Path.Path` service: `path.join(global.state, 'plugin-storage', encodePluginId(pluginId))` with the service's `join`)
-- Modify: `packages/backend-app-api/src/core/skill.ts:2,38,73,75,83` (`dirname`/`basename` from `Path.Path`)
-- Modify: `packages/backend-app-api/src/core/bus.ts:12,298` (drop `isDeepStrictEqual`; use `Equal.equals` from `effect`, which in 4.1.5 compares plain objects and arrays structurally, key order ignored)
-- Modify: `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts` only if `Path.Path` is not yet provided to the host layer (it is: `NodePath.layer` in the assembly)
+- Modify: `packages/backend-app-api/src/core/plugin/host.ts:1,20,106`: `storageDirectory` with the `Path.Path` service's `join`; `Credential` from `@conciv/protocol/schema/credential` (only `Credential.Id` is used)
+- Modify: `packages/backend-app-api/src/core/skill.ts`: `dirname`/`basename` from `Path.Path`; the file listing (today `fs.scan('**/*', {cwd, absolute: true, include: 'file', dot: true, ignore: FSUtil.ignoreGlobs})`) is `fs.glob('**/*', {root: directory, exclude: FSUtil.ignoreGlobs, dot: true})`, each result joined to `directory` and kept only if `fs.isFile`; then the existing filter, sort and slice. `prepare` takes the `Path` service as a parameter; `toModelOutput` takes `directory`
+- Modify: `packages/backend-defaults/src/core/tool/plugin/skill.ts` (pass `Path.Path` to `Skill.prepare`)
+- Modify: `packages/backend-app-api/src/core/bus.ts:12,298`: `Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())`
+- Modify: `docs/agents/packages.md`: the rule from the spec's "The rule", in two or three lines
 
 **Interfaces:**
 
-- Consumes: Task 1's env-free `FSUtil`, `Global`, `EffectFlock`.
-- Produces: `PluginHost.make` and its closure free of Node imports; `PluginHost.make` now also requires `Path.Path`.
+- Consumes: Task 1's services.
+- Produces: `PluginHost.make` and its closure free of Node imports; `PluginHost.make` requires `Path.Path`.
 
-- [ ] **Step 1:** Run the browser-bundle check. Expected: non-zero (record the count in the commit body).
-- [ ] **Step 2:** `bus.ts:298` becomes `Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())`. Edit host.ts and skill.ts.
-- [ ] **Step 3:** Run the browser-bundle check. Expected: `0`. If anything remains, it names the file: apply the Task 1 split to it and list it in the commit body.
-- [ ] **Step 4:** Run `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults` and `pnpm lint`. Expected: pass.
-- [ ] **Step 5:** Add the rule to `docs/agents/packages.md`: a module that defines or uses a service imports no Node module; its Node implementation is a sibling `*-node.ts` that only the Node engine's assembly imports; the browser gets memory layers. Changeset `@conciv/backend-app-api` patch ("the plugin host and its services load without Node modules; Node layers are FSUtilNode, GlobalNode and EffectFlockNode"). Commit `refactor(backend-app-api): the plugin host loads in a browser`.
+- [ ] **Step 1:** Pin the skill listing before changing it: in the backend-defaults journey that loads a skill folder's files (find it with `git grep -n "SKILL.md" packages/backend-defaults/test`), make the fixture folder hold a `node_modules/x.js` and a `.hidden` file, and assert the listed files include `.hidden` and exclude `node_modules/x.js`. Run it; it passes on today's `glob`.
+- [ ] **Step 2:** Make the edits.
+- [ ] **Step 3:** Run the browser-bundle check. Expected: `0`. If anything remains, it names the file: put it on services the same way and list it in the commit body.
+- [ ] **Step 4:** `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults` and `pnpm lint`. Expected: pass, the pinned skill assertion included.
+- [ ] **Step 5:** Changeset `@conciv/backend-app-api` patch listing every changed API: `FSUtil.scan` removed (use `FileSystem.glob`), `FSUtil.contains(path, parent, child)`, `FSUtil.layer` and `Global.layerWith` need `FileSystem`/`Path`, `EffectFlock.layer(owner)` and `EffectFlock.layerMemory`, `Skill.prepare(fs, path, skill, files)`, `Skill.toModelOutput(skill, directory, files)`, `PluginHost.make` needs `Path`. Commit `refactor(backend-app-api): the plugin host loads in a browser`.
 
 ---
 
@@ -227,7 +229,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 **Files:**
 
 - Create: `packages/backend-app-api/src/core/plugin/activate.ts`
-- Modify: `packages/backend-app-api/src/core/plugin.ts:160-190` (`load` calls `activate`; the Node platform layers stay built here and are passed in)
+- Modify: `packages/backend-app-api/src/core/plugin.ts:160-190` (`load` calls `activate`; `Plugin.layer` stops building `NodeChildProcessSpawner`/`NodeFileSystem`/`NodePath` itself (`plugin.ts:161-163`) and reads `FileSystem`, `Path` and `ChildProcessSpawner` from its context, which the engine's assembly provides)
 
 **Interfaces:**
 

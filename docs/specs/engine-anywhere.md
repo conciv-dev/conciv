@@ -25,17 +25,21 @@ wrong:
 
 ## The rule
 
-Code that runs a plugin depends only on services. Each environment provides the layers:
+Code depends on Effect services: Effect's own (`FileSystem`, `Path`, `ChildProcessSpawner`) and ours (`KV`,
+`EventJournal`, `EffectFlock`, ...). Node APIs appear in one place only: the engine's assembly
+(`backend-defaults` `engine/runtime/plugin-runtime.ts`), which provides the `@effect/platform-node` layers and the
+few facts only the Node process has (its `pid` and `hostname`). The browser provides memory layers over the same
+services. Concretely:
 
-- a module that defines a service, or uses one, imports no Node module (no `node:*`, `fs`, `path`, `os`, `crypto`,
-  `util`, no Node-only package such as `glob`) and calls nothing environment-specific at module top level;
-- the Node implementation of a service lives in its own module, named `*-node.ts`, and only the Node engine's assembly
-  imports it;
-- the browser implementations are in-memory layers over the same service interfaces.
-
-Most services already have this shape (`FSUtil`, `Global`, `KV` are `Context.Service`s with a `layer`). What breaks
-the browser today is that the interface and its Node implementation share a module, so loading the interface loads
-Node. The work is mostly moving code, not rewriting it.
+- a module of code that runs a plugin imports no Node module (`node:*`, `fs`, `path`, `os`, `crypto`, `util`,
+  `url`, `buffer`) and no Node-only package (`glob`); it reads `process` nowhere;
+- web standards that both Node and the browser have are fine as they are: `crypto.randomUUID()`,
+  `crypto.subtle.digest`, `TextEncoder`, `URL`, `fetch`;
+- what Effect already does is used, not rewrapped: `FileSystem.glob` (Effect 4.1.5) instead of the `glob` package,
+  `Path` instead of `node:path` (it is win32-aware on Windows), `Equal.equals` instead of `isDeepStrictEqual`,
+  `Encoding` instead of `Buffer`;
+- no `*-node.ts` twins: a service has one implementation on Effect services, plus a memory layer only where the
+  browser cannot have the real thing (storage, cross-process locks).
 
 ## Today: what keeps `PluginHost.make` from loading in a browser
 
@@ -65,15 +69,24 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
 
 ### 1. The host loads anywhere (`@conciv/backend-app-api`)
 
-- `bus.ts`: drop `node:util`; compare with Effect's `Equal`/structural equality or a JSON compare of the two encoded
-  events (both are JSON from the same schema).
-- `host.ts`: `storageDirectory` from the `Path` service, not `node:path`; `Credential.Id` from
-  `@conciv/protocol/schema/credential`, so `credential.ts` and `effect-flock` stay off the path.
-- `fs-util.ts`, `global.ts`, `skill.ts`: the service stays where it is; the Node code moves to `fs-util-node.ts`,
-  `global-node.ts` (with `flock`), and `skill.ts` takes paths from the `Path` service. The engine's assembly
-  (`core/plugin.ts`, which already provides `NodeFileSystem` and `NodePath`) provides the Node layers.
-- Proof: the esbuild check above, as a test in `backend-app-api` that bundles `host.ts` for the browser and expects no
-  Node import. It fails today.
+- `FSUtil.layer` (`util/fs-util.ts`) on `FileSystem` + `Path`: `resolve` with `Path.resolve`; the Windows checks
+  (`windowsPath`, the case-insensitive `realPath` compare) read `path.sep === '\\'` instead of `process.platform`;
+  `scan` is deleted (its one caller, `skill.ts`, uses `FileSystem.glob`) and with it `util/glob.ts`; `contains`
+  takes the `Path` service: `contains(path, parent, child)`.
+- `Global.layerWith` (`util/global.ts`) creates its folders with `FileSystem.makeDirectory`. `util/flock.ts` is
+  deleted: about 300 lines of Promise-based locking whose only call anywhere is `Flock.setGlobal`; nothing takes a lock
+  with it. Its error (`filesystem` catalog, "Flock.setGlobal was not called") goes with it.
+- `EffectFlock` (`util/effect-flock.ts`, the cross-process file lock): `Path` for paths, `crypto.randomUUID()`, the
+  lock file name from `crypto.subtle.digest('SHA-1', ...)` in hex (today `Hash.fast`, the same SHA-1). The owner facts
+  come in: `EffectFlock.layer({pid, hostname})`, which the engine's assembly calls with `process.pid` and
+  `os.hostname()`. `EffectFlock.layerMemory` locks per key in memory (the existing `KeyedMutex`) for the browser.
+- `host.ts`: `storageDirectory` from `Path`; `Credential.Id` from `@conciv/protocol/schema/credential`.
+- `skill.ts`: `dirname`/`basename` from `Path`; its file listing is `FileSystem.glob('**/*', {root, exclude:
+  FSUtil.ignoreGlobs, dot: true})`, keeping files only, as absolute paths.
+- `bus.ts`: `Equal.equals` (structural for plain objects in Effect 4.1.5) instead of `isDeepStrictEqual`.
+- The engine's assembly provides `NodePath.layer` to the host (today it only feeds the child-process spawner).
+- Proof: the browser-bundle check (esbuild, `--platform=browser`, entry `host.ts`) finds no Node import; it is a
+  verification step in the plan, and Part 4's browser journey runs the host for real.
 
 ### 2. Storage behind adapters, no SQLite in the browser
 
@@ -168,7 +181,7 @@ This lands in PR 4, with the fake engine change.
 
 ## Written down where agents look
 
-- `docs/agents/packages.md`: the rule above (env-free service modules, `*-node.ts` for Node implementations, memory
+- `docs/agents/packages.md`: the rule above (Effect services everywhere, Node only in the engine's assembly, memory
   layers for the browser).
 - `packages/backend-plugin-api/src/README.md`: a plugin's engine part takes `FileSystem`, `Path` and
   `ChildProcessSpawner` from its context and imports no Node module; `conciv/no-node-import` enforces it.
