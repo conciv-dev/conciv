@@ -84,9 +84,16 @@ function followWidgetHistory(
   connection: Accessor<EngineConnection>,
   key: WidgetHistoryKey | undefined,
   readTimeoutMs: number | undefined,
-): void {
-  if (stored === undefined) return
-  createRenderEffect(on(connection, (current) => onCleanup(persistWidgetHistory(stored, current, key, readTimeoutMs))))
+): () => void {
+  if (stored === undefined) return () => {}
+  const bound = {close: () => {}}
+  createRenderEffect(
+    on(connection, (current) => {
+      bound.close = persistWidgetHistory(stored, current, key, readTimeoutMs)
+      onCleanup(bound.close)
+    }),
+  )
+  return () => bound.close()
 }
 
 function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
@@ -183,7 +190,12 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
   const navigation = navigationHistory(platform.navigation)
-  followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform), platform.timings?.historyReadMs)
+  const leaveHistory = followWidgetHistory(
+    navigation.stored,
+    connection,
+    widgetHistoryKey(platform),
+    platform.timings?.historyReadMs,
+  )
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,
@@ -214,6 +226,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
     if (nextApiBase === undefined || nextApiBase === apiBase()) return
     if (platform.connect === undefined) throw widgetErrors.CANNOT_BIND()
     const search = router.latestLocation.search
+    leaveHistory()
     navigation.stored?.reset()
     await router.navigate({to: '/panel', search, replace: true, state: SYSTEM_MOVE}).catch((error: unknown) => {
       log.error({action: 'rebind', message: 'the widget did not leave this engine’s session before a rebind', error})

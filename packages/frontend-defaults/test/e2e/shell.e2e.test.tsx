@@ -398,7 +398,7 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, nothing shows until the engine answers and then it opens where it was and one click closes it, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -463,6 +463,10 @@ describe('a named widget across a remount', () => {
       second.connect({token: 'second-token'}).link,
     ).sessions.list()
     expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
+    cleanup()
+
+    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
 
     const asked = Promise.withResolvers<void>()
