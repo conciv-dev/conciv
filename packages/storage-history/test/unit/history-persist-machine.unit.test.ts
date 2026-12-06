@@ -31,7 +31,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
   const done = (outcome: 'written' | 'taken' | 'gone' | 'full'): HistoryPersistEvent => ({type: 'write-done', outcome})
   const writeFailed: HistoryPersistEvent = {type: 'write-failed', error: notStored}
   const readFailed: HistoryPersistEvent = {type: 'read-failed', error: notRead}
-  const undecodable: HistoryPersistEvent = {type: 'read-done', stack: undefined}
+  const nothingToRestore: HistoryPersistEvent = {type: 'read-done', stack: undefined}
   const disposed: HistoryPersistEvent = {type: 'disposed'}
   const run = (events: readonly HistoryPersistEvent[]) =>
     events.reduce<{step: HistoryPersistTransition; effects: HistoryPersistEffect[]}>(
@@ -99,8 +99,8 @@ describe('the widget history reaches the engine once it is trusted, one write at
       state: 'writing',
     },
     {
-      name: 'a fresh row, or one that does not decode, is not restored: the current stack is written',
-      events: [system(), trusted, undecodable],
+      name: 'an empty log, or one that replays to nothing, is not restored: the current stack is written',
+      events: [system(), trusted, nothingToRestore],
       effects: [{type: 'read'}, {type: 'write', stack: first, base: undefined}, {type: 'settled'}],
       state: 'writing',
     },
@@ -142,7 +142,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
     },
     {
       name: 'a write whose row is gone keeps the stack it sent for the read again, and the read again that fails is sent again on the page left',
-      events: [trusted, read(), system(), done('gone'), readFailed, left, undecodable],
+      events: [trusted, read(), system(), done('gone'), readFailed, left, nothingToRestore],
       effects: [
         {type: 'read'},
         {type: 'restore', stack: row},
