@@ -402,7 +402,7 @@ describe('where the app opens', () => {
 })
 
 describe('a named widget across a remount', () => {
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
@@ -433,13 +433,41 @@ describe('a named widget across a remount', () => {
         },
       }),
     )
+    const latestAskedOfThird = Promise.withResolvers<void>()
+    const latestOnThird = Promise.withResolvers<void>()
+    const third = shellEngine(
+      createFakeEngine({
+        token: 'second-token',
+        sessions: [
+          {id: 'ses_saved', title: 'Left open on the third engine'},
+          {id: 'ses_newest', title: 'Newest on the third engine'},
+        ],
+        handlers: {
+          sessions: {
+            resolve: async ({id}) => {
+              if (id !== undefined) return {sessionId: id}
+              latestAskedOfThird.resolve()
+              await latestOnThird.promise
+              return {sessionId: 'ses_newest'}
+            },
+          },
+        },
+      }),
+    )
+    const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
+    const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
+    await thirdHistory.read(seeded)
+    await thirdHistory.write({
+      ...seeded,
+      value: JSON.stringify({entries: [{href: '/panel/ses_saved?open=true'}], index: 0}),
+    })
     const secondAsked = Promise.withResolvers<void>()
     const secondToken = Promise.withResolvers<string>()
     const widget = await mountShell({
       engine,
       browserTab,
       navigation: {widget: 'docs'},
-      rebinds: [second],
+      rebinds: [second, third],
       engineToken: () => {
         secondAsked.resolve()
         return secondToken.promise
@@ -467,6 +495,19 @@ describe('a named widget across a remount', () => {
       second.connect({token: 'second-token'}).link,
     ).sessions.list()
     expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
+    const rebindingThird = widget.engine.rebind({apiBase: third.apiBase})
+    await latestAskedOfThird.promise
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
+    ).toBeVisible()
+    latestOnThird.resolve()
+    await rebindingThird
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
+    ).toBeVisible()
+    expect((await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})).value).toContain(
+      'ses_saved',
+    )
     cleanup()
 
     await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
