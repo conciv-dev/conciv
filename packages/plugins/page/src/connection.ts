@@ -433,7 +433,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
             kind: 'page-queue',
             sessionID: sessionId,
             queueId: started.queueId,
-            caller: {origin: given.origin, client: given.client},
+            caller: {origin: given.origin, client: given.client, clientSession: given.clientSession},
           },
           run: Deferred.await(started.done).pipe(Effect.map(queueNotice)),
         })

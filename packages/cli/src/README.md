@@ -28,7 +28,7 @@ envelope with a suggested fix.
 - `conciv mcp serve --agent <agent>` is the stdio MCP server each harness's `hub.add` installs, as
   `npx --prefix <home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (`hubServeArgv`,
   `@conciv/harness/init/hub`), under the server name `conciv`. It forwards the harness's session id when its
-  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`). It is a
+  `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
   arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine:

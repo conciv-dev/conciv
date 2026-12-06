@@ -83,6 +83,7 @@ function toolContext(request: ToolRequest, agent: Agent.Id, ids: Maker): Tool.Co
     id: Tool.CallId.make(request.toolCallId ?? 'call_' + ids.ascending()),
     origin: request.origin,
     client: request.client,
+    clientSession: request.clientSession,
     progress: () => Effect.void,
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
   }
@@ -266,6 +267,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     call: {type: 'tool-call', id: context.id, name, input},
     origin: context.origin,
     client: context.client,
+    clientSession: context.clientSession,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }
 }

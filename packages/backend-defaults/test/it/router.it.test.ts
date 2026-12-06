@@ -17,7 +17,12 @@ import {
 import {TestLLM} from '../utils/engine.js'
 import {aiErrors} from '@conciv/errors'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {
+  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_CLIENT_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  CONCIV_SESSION_HEADER,
+} from '@conciv/types/chat-types'
 
 describe.concurrent('outside agents', () => {
   const readThrough = async (
@@ -221,7 +226,7 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
     createEngine,
     connect,
     openTab,
@@ -233,15 +238,21 @@ describe.concurrent('outside agents', () => {
       {clock: 'test'},
     )
     await openTab(engine)
-    const hub = await mcpAgent(engine)
+    const terminal = (session: string) => ({
+      [CONCIV_ORIGIN_HEADER]: 'hub',
+      [CONCIV_CLIENT_HEADER]: 'terminal',
+      [CONCIV_CLAUDE_SESSION_HEADER]: session,
+    })
+    const hub = await mcpAgent(engine, terminal('terminal-one'))
+    const sibling = await mcpAgent(engine, terminal('terminal-two'))
     const tab = engine.session.id
     const readText = (reply: unknown): unknown =>
       JSON.parse(
         z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
           .text,
       )
-    const execute = (text: string) =>
-      hub.callTool({
+    const execute = (text: string, caller = hub) =>
+      caller.callTool({
         name: 'execute_typescript',
         arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
       })
@@ -293,9 +304,14 @@ describe.concurrent('outside agents', () => {
 
     const job = handedOffJob(readText(await engine.clock.advance(execute('Hello'))))
     await engine.session.approve()
+    const siblingJob = handedOffJob(readText(await engine.clock.advance(execute('Sibling', sibling))))
+    await engine.session.approve()
 
-    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [job], tab}}))).toEqual({
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
       jobs: [{job, status: 'completed', output: expect.stringContaining('Hello')}],
+    })
+    expect(readText(await sibling.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
+      jobs: [{job: siblingJob, status: 'completed', output: expect.stringContaining('Sibling')}],
     })
 
     const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))

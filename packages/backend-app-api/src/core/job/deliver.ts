@@ -8,7 +8,7 @@ import type {Caller, Recovery} from './recovery.js'
 
 type Notice = {readonly description: string; readonly text: string; readonly metadata: Record<string, unknown>}
 
-const CHAT: Caller = {origin: 'chat', client: null}
+const CHAT: Caller = {origin: 'chat', client: null, clientSession: null}
 
 function readOwner(recovery: Recovery): Caller {
   return (recovery.kind === 'codemode' || recovery.kind === 'page-queue') && recovery.caller !== undefined
@@ -16,13 +16,10 @@ function readOwner(recovery: Recovery): Caller {
     : CHAT
 }
 
-function ownerKey(caller: Caller): string | null {
-  return caller.origin === 'hub' ? caller.client : null
-}
-
 export function ownedBy(recovery: Recovery, caller: Caller): boolean {
   const owner = readOwner(recovery)
-  return (owner.origin === 'hub') === (caller.origin === 'hub') && ownerKey(owner) === ownerKey(caller)
+  if (owner.origin !== 'hub' || caller.origin !== 'hub') return owner.origin !== 'hub' && caller.origin !== 'hub'
+  return owner.client === caller.client && owner.clientSession === caller.clientSession
 }
 
 function sessionGone(error: unknown): boolean {

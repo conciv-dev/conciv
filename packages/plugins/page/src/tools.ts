@@ -58,7 +58,13 @@ export const register = Effect.fn('PageTools.register')(function* (
   const root = ctx.location.directory
   const execute = Effect.fn('PageTools.execute')(function* (operation: Operation, action: Action, tool: Tool.Context) {
     if (action.type === 'tabs.list') return yield* exportResult(yield* ctx.browserTabs.list(tool.sessionId), [], root)
-    const queueing = {agentId: tool.agent, toolCallId: tool.id, origin: tool.origin, client: tool.client}
+    const queueing = {
+      agentId: tool.agent,
+      toolCallId: tool.id,
+      origin: tool.origin,
+      client: tool.client,
+      clientSession: tool.clientSession,
+    }
     if (action.type === 'queue') {
       const played = yield* connection
         .runQueue(tool.sessionId, {...queueing, action}, 'block')

@@ -9,6 +9,7 @@ export type ToolRequest = {
   toolCallId?: string
   origin: 'hub' | 'mcp' | 'chat'
   client: string | null
+  clientSession: string | null
   signal?: AbortSignal
 }
 

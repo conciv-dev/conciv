@@ -62,6 +62,7 @@ export interface Snapshot {
     readonly call: ToolCall
     readonly origin: Tool.Origin
     readonly client: string | null
+    readonly clientSession: string | null
     readonly progress?: (update: Tool.Metadata) => Effect.Effect<void>
     readonly cancel?: Effect.Effect<void>
     readonly definitions?: ReadonlyMap<string, ToolDefinition>
@@ -275,6 +276,7 @@ export const layer = Layer.effect(
                 id: Tool.CallId.make(input.call.id),
                 origin: input.origin,
                 client: input.client,
+                clientSession: input.clientSession,
                 progress: input.progress ?? (() => Effect.void),
                 cancel: input.cancel,
               }

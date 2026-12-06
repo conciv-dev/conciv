@@ -36,6 +36,7 @@ export type QueueStart = {
   toolCallId: string
   origin: Tool.Origin
   client: string | null
+  clientSession: string | null
 }
 
 type Play = (

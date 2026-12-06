@@ -163,7 +163,10 @@ async function allowedRun(admitted: Admitted, signal: AbortSignal, run: () => Pr
 export async function openCodeSession(deps: CallDeps, admitted: Admitted, request: CallRequest): Promise<CodeSession> {
   const {scope, tab} = admitted
   const hub = request.trace.hub
-  const caller: Caller = hub === null ? {origin: 'mcp', client: null} : {origin: 'hub', client: hub.client}
+  const caller: Caller =
+    hub === null
+      ? {origin: 'mcp', client: null, clientSession: null}
+      : {origin: 'hub', client: hub.client, clientSession: request.nativeId}
   const run = {threadId: scope.id, live: await scope.run.live()}
   const mirror = request.trace.mirror(run, {
     publish: scope.stream.publish,
