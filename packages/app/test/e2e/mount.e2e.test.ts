@@ -41,7 +41,7 @@ describe('the host page drives the widget through its handle', () => {
       for (const handle of handles) handle.unmount()
     },
     engine: async ({task: _task}, use) => {
-      const engine = await createFakeEngine()
+      const engine = createFakeEngine()
       await use(engine)
       await engine.dispose()
     },
@@ -178,7 +178,7 @@ describe('the host page hands the widget an engine', () => {
       element.remove()
     },
     engine: async ({task: _task}, use) => {
-      const engine = await createFakeEngine()
+      const engine = createFakeEngine()
       await use(engine)
       engine.dispose()
     },

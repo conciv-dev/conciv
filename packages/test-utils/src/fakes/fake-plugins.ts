@@ -29,13 +29,16 @@ export function createPlugins(
     handlers: {
       invoke: ({rpcId, method, input}: {rpcId: string; method: string; input?: unknown}, call: Call) =>
         host.invoke(rpcId, method, input, call.signal),
-      list: () => ({
-        location,
-        data: [
-          ...state.bundles.map((bundle) => bundle.info),
-          ...host.listed.filter((info) => state.bundles.every((bundle) => bundle.info.id !== info.id)),
-        ],
-      }),
+      list: async () => {
+        const listed = await host.listed()
+        return {
+          location,
+          data: [
+            ...state.bundles.map((bundle) => bundle.info),
+            ...listed.filter((info) => state.bundles.every((bundle) => bundle.info.id !== info.id)),
+          ],
+        }
+      },
       experimental: async ({id}: {id: string}) => {
         const load = find(id)?.experimental ?? noBundle(id)
         return {location, data: await load()}

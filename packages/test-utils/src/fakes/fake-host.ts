@@ -45,7 +45,7 @@ const ROOT = '/conciv'
 
 type FakeHostInput = {
   readonly directory: string
-  readonly plugins: readonly Plugin<Services>[]
+  readonly plugins: readonly Plugin<Services, Error>[]
   readonly sessions: ReadonlyMap<string, SessionMeta>
   readonly tabs: {readonly list: (sessionId: string) => BrowserTabList; readonly sessions: () => readonly string[]}
   readonly publish: (type: string, data: Record<string, unknown>) => void
@@ -59,7 +59,7 @@ type FakeHostCall = {
 }
 
 export type FakeHost = {
-  readonly listed: readonly PluginSchema.Info[]
+  readonly listed: () => Promise<readonly PluginSchema.Info[]>
   readonly invoke: (rpcId: string, method: string, input: unknown, signal: AbortSignal | undefined) => Promise<unknown>
   readonly execute: (call: FakeHostCall, signal: AbortSignal) => Promise<ExecuteOutcome>
   readonly prompt: (sessionId: string, messageId: string, text: string, signal: AbortSignal) => Promise<void>
@@ -271,16 +271,16 @@ function hostLayer(input: FakeHostInput) {
   )
 }
 
-function listed(plugins: readonly Plugin<Services>[]): PluginSchema.Info[] {
-  return plugins.map((plugin) => ({
+function pluginInfo(plugin: Plugin<Services, Error>, error: string | undefined): PluginSchema.Info {
+  return {
     id: PluginSchema.Id.make(plugin.id),
     source: {type: 'builtin'},
-    state: {status: 'active'},
+    state: error === undefined ? {status: 'active'} : {status: 'failed', error},
     features: {server: true},
-  }))
+  }
 }
 
-function toolOutcome(exit: Exit.Exit<Tool.NormalizedResult, ToolSchema.Error>): ExecuteOutcome {
+function toolOutcome(exit: Exit.Exit<Tool.NormalizedResult, unknown>): ExecuteOutcome {
   if (Exit.isSuccess(exit)) {
     const text = exit.value.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
     return {kind: 'done', value: exit.value.output ?? (text === '' ? null : text)}
@@ -290,14 +290,17 @@ function toolOutcome(exit: Exit.Exit<Tool.NormalizedResult, ToolSchema.Error>): 
   return {kind: 'failed', message: error instanceof Error ? error.message : String(error)}
 }
 
-export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
+export function startFakeHost(input: FakeHostInput): FakeHost {
   const scope = Scope.makeUnsafe()
-  const plugins = listed(input.plugins)
+  const stop = new AbortController()
+  const listing = {current: input.plugins.map((plugin) => pluginInfo(plugin, undefined))}
   const bundler = State.create<BundlerRegistration[], BundlerRegistry>({
     name: 'bundler',
     initial: () => [],
     editor: (registrations) => ({add: (hooks, plugin) => registrations.push({plugin, hooks})}),
   })
+  const activation = (plugin: Plugin<Services, Error>, own: Scope.Scope) =>
+    Activate.activate({plugin, list: () => Effect.sync(() => listing.current), bundler: bundler.transform, scope: own})
   const start = Effect.gen(function* () {
     const context = yield* Layer.buildWithScope(hostLayer(input), scope)
     const bus = Context.get(context, Bus.Service)
@@ -307,35 +310,49 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
         ? Effect.sync(() => input.publish(event.type, {...data}))
         : Effect.void
     })
-    yield* Effect.forEach(
-      [fakeUiAgent, ...input.plugins],
-      (plugin) =>
-        Activate.activate({plugin, list: () => Effect.succeed(plugins), bundler: bundler.transform, scope}).pipe(
+    yield* activation(fakeUiAgent, scope).pipe(Effect.provideContext(context))
+    listing.current = yield* Effect.forEach(input.plugins, (plugin) =>
+      Effect.gen(function* () {
+        const own = yield* Scope.fork(scope)
+        const exit = yield* activation(plugin, own).pipe(
           Effect.provideContext(context),
-        ),
-      {discard: true},
+          Effect.onExit((ended) => (Exit.isFailure(ended) ? Scope.close(own, ended) : Effect.void)),
+          Effect.exit,
+        )
+        if (Exit.isSuccess(exit)) return pluginInfo(plugin, undefined)
+        return pluginInfo(plugin, yield* Activate.loadFailure(plugin.id, exit.cause))
+      }),
     )
     return context
   }).pipe(Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))))
-  const started = await Effect.runPromiseExit(start)
-  if (Exit.isFailure(started)) throw Cause.squash(started.cause)
-  const context = started.value
-  const runWith = Effect.runPromiseExitWith(context)
-  const run = <A, E>(effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>, signal?: AbortSignal) =>
-    runWith(effect, signal === undefined ? undefined : {signal})
-  const forkWith = Effect.runForkWith(context)
+  const ready = Effect.runPromiseExit(start, {signal: stop.signal})
+  const run = async <A, E>(
+    effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>,
+    signal?: AbortSignal,
+  ): Promise<Exit.Exit<A, unknown>> => {
+    const started = await ready
+    if (Exit.isFailure(started)) return Exit.fail(testKitErrors.FAKE_HOST_FAILED({reason: Cause.pretty(started.cause)}))
+    return Effect.runPromiseExitWith(started.value)(effect, signal === undefined ? undefined : {signal})
+  }
   const background = <A, E>(name: string, effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>) => {
-    forkWith(
-      effect.pipe(
-        Effect.tapCause((cause) =>
-          Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(`the fake engine's ${name} failed`, cause),
+    void ready.then((started) => {
+      if (Exit.isFailure(started)) return
+      Effect.runForkWith(started.value)(
+        effect.pipe(
+          Effect.tapCause((cause) =>
+            Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(`the fake engine's ${name} failed`, cause),
+          ),
+          Effect.forkIn(scope),
         ),
-        Effect.forkIn(scope),
-      ),
-    )
+      )
+    })
   }
   return {
-    listed: plugins,
+    listed: async () => {
+      const exit = await run(Effect.sync(() => listing.current))
+      if (Exit.isSuccess(exit)) return exit.value
+      throw Cause.squash(exit.cause)
+    },
     invoke: async (rpcId, method, value, signal) => {
       const exit = await run(
         Rpc.Service.use((rpc) => rpc.call(rpcId, method, value)).pipe(
@@ -403,6 +420,8 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
       )
     },
     close: async () => {
+      stop.abort()
+      await ready
       await Effect.runPromise(Scope.close(scope, Exit.void))
     },
   }

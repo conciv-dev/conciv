@@ -22,7 +22,7 @@ describe('view tabs', () => {
       login: {loggedIn: true},
     }
     const engine = useFakeEngine(
-      await createFakeEngine({
+      createFakeEngine({
         harnesses: [models],
         handlers: {
           experimental: {

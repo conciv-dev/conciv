@@ -2,6 +2,8 @@ import {describe, expect, test} from 'vitest'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeEngineRpcClient} from '@conciv/client'
+import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Effect} from 'effect'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
@@ -9,9 +11,13 @@ import page from '../../src/page.js'
 import {builtins} from '../../src/builtins.js'
 
 describe('the scripted agent works the page through the page plugin on the fake engine', () => {
-  test('the agent reads the page, clicks Save draft, the button reads Saved, and the reply says so', async () => {
+  test('the agent reads the page, clicks Save draft, the button reads Saved, and the reply says so, while a plugin that failed to start shows as failed in the Plugins settings', async () => {
     const user = userEvent.setup()
-    const engine = useFakeEngine(await createFakeEngine({plugins: [page]}))
+    const releaseFeed = Plugin.define({
+      id: 'release-feed',
+      effect: () => Effect.fail(new Error('the release feed is unreachable')),
+    })
+    const engine = useFakeEngine(createFakeEngine({plugins: [releaseFeed, page]}))
     engine.reply(
       FakeLLM.execute('c1', 'page_snapshot', {}),
       FakeLLM.execute('c2', 'page_click', {selector: '#save-draft'}),
@@ -50,5 +56,11 @@ describe('the scripted agent works the page through the page plugin on the fake 
     )
     expect(answers.map((answer) => answer.state)).toEqual(['complete', 'complete'])
     expect(answers[0]?.content).toContain('Save draft')
+
+    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
+    expect(await screen.findByText('release-feed')).toBeVisible()
+    expect(screen.getByText('Failed')).toBeVisible()
+    expect(screen.getByText('failed to load plugin: Error: the release feed is unreachable')).toBeVisible()
   })
 })
