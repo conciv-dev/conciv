@@ -69,11 +69,27 @@ const VIEW_HINT = 'font-chat text-chat-hint ps-1.5 border-s border-s-solid borde
 const VIEW_HINT_DIGIT = `${CAP} font-chat-mono text-chat-micro`
 const VIEW_INDICATOR = 'chat-view-indicator top-0 h-0.5 bg-chat-accent w-$width left-$left indicator-motion'
 
-const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
+const VIEW_STRIP = '[data-scope="scroll-area"][data-part="viewport"]'
+
+function scrollPadding(value: string): number {
+  const parsed = Number.parseFloat(value)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+function revealInStrip(element: HTMLElement): void {
+  const strip = element.closest(VIEW_STRIP)
+  if (strip === null) return
+  const tab = element.getBoundingClientRect()
+  const view = strip.getBoundingClientRect()
+  const style = getComputedStyle(strip)
+  const hiddenBefore = Math.min(tab.left - scrollPadding(style.scrollPaddingLeft) - view.left, 0)
+  const hiddenAfter = Math.max(tab.right + scrollPadding(style.scrollPaddingRight) - view.right, 0)
+  strip.scrollBy({left: hiddenBefore + hiddenAfter})
+}
 
 function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
   createEffect(() => {
-    if (shown()) element.scrollIntoView(REVEAL)
+    if (shown()) revealInStrip(element)
   })
 }
 
