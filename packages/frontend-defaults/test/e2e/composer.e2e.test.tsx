@@ -859,7 +859,7 @@ describe('the composer actions menu', () => {
 })
 
 describe('plugin slash commands', () => {
-  test('a plugin command is listed under Commands where its after places it, runs when picked, and a typed command runs with its arguments instead of sending', async () => {
+  test('a plugin command is listed under Commands where its after places it, runs when picked, a typed command runs with its arguments instead of sending, and the toast it leaves stays under the session picker the user opens over it', async () => {
     const user = userEvent.setup({delay: null})
     const engine = composerEngine()
     engine.reply(FakeLLM.text('Noted'))
@@ -893,6 +893,13 @@ describe('plugin slash commands', () => {
     expect(await within(reply).findByText('Noted')).toBeVisible()
     expect(screen.queryByRole('article', {name: 'You: /review the header'})).not.toBeInTheDocument()
     expect(sentTexts(engine)).toEqual(['Thanks'])
+
+    await expect.element(page.getByText('Reviewing the header', {exact: true})).toBeVisible()
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
+    await user.click(await screen.findByRole('button', {name: /^Session: /}))
+    const search = page.getByRole('combobox', {name: 'Search sessions'})
+    await browserInput.click(search, {timeout: 5_000})
+    await expect.element(search).toHaveFocus()
   })
 })
 
