@@ -57,7 +57,7 @@ export function createWebStorageHistory(opts: WebStorageHistoryOptions): RouterH
     back: () => apply({type: 'go', delta: -1}),
     forward: () => apply({type: 'go', delta: 1}),
     go: (delta) => apply({type: 'go', delta}),
-    createHref: (path) => path,
+    createHref: (path) => `#${path}`,
     getBlockers: () => current.blockers,
     setBlockers: (next) => {
       current.blockers = next

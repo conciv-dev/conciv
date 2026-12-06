@@ -13,7 +13,7 @@ import {
 import {Conciv, type ConcivClient} from '@conciv/client'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
-import {forgetDeletedSessions} from './forget-deleted-sessions.js'
+import {followEngineSessions} from './forget-deleted-sessions.js'
 import {DraftRowSchema, SessionMetaSchema, type DraftRow, type SessionMeta} from '@conciv/protocol'
 import type {EngineClient} from '@conciv/client'
 
@@ -24,13 +24,15 @@ const PendingAttachmentSchema = z.object({
   file: z.instanceof(File),
 })
 
-export type DraftSave = z.input<typeof DraftRowSchema>
+type DraftSave = z.input<typeof DraftRowSchema>
 
 export type PendingDraftAttachment = z.infer<typeof PendingAttachmentSchema>
 
 const DraftSessionSchema = z.object({sessionId: z.string()})
 
 type SessionPage = Awaited<ReturnType<EngineClient['sessions']['list']>>
+
+type CreatedSession = Awaited<ReturnType<EngineClient['sessions']['create']>>
 
 function withoutSessionOnPage<Page extends {sessions: readonly {id: string}[]}>(page: Page, sessionId: string): Page {
   if (!page.sessions.some((session) => session.id === sessionId)) return page
@@ -84,6 +86,7 @@ export type AppData = {
   invalidateSession: (sessionId: string) => Promise<void>
   seedSession: (row: SessionMeta) => Promise<void>
   createSession: () => Promise<{sessionId: string}>
+  sessionCreated: (created: CreatedSession) => void
   readDraft: (sessionId: string) => Promise<DraftRow | null>
   cachedDraft: (sessionId: string) => DraftRow | null | undefined
   saveDraft: (save: DraftSave) => Promise<boolean>
@@ -187,8 +190,7 @@ export function makeAppData(
   type ListedPages<Procedure extends 'list' | 'search'> = NonNullable<
     ReturnType<typeof queryClient.getQueryData<unknown, ReturnType<(typeof utils.sessions)[Procedure]['infiniteKey']>>>
   >
-  const createSession = async (): Promise<{sessionId: string}> => {
-    const {sessionId, session} = await rpc.sessions.create(undefined)
+  const sessionCreated = ({sessionId, session}: CreatedSession): void => {
     seed(session)
     queryClient.setQueriesData<SessionPage>({queryKey: utils.sessions.list.key({type: 'query'})}, (data) =>
       data ? withSessionOnPage(data, session) : data,
@@ -197,25 +199,36 @@ export function makeAppData(
       withSessionInPages(data, session),
     )
     void invalidateSession(sessionId)
-    return {sessionId}
+  }
+  const createSession = async (): Promise<{sessionId: string}> => {
+    const created = await rpc.sessions.create(undefined)
+    sessionCreated(created)
+    return {sessionId: created.sessionId}
   }
   const endDraftSaves = (sessionId: string): void => {
     queryClient.setQueryData(draftQuery(sessionId).queryKey, null)
     forgetDraftSaves(sessionId, SETTLED)
   }
   const sessionGone = (sessionId: string): Promise<boolean> =>
-    rpc.sessions.get({sessionId}).then(
-      (meta) => meta.hidden,
-      (error: unknown) => {
-        log.error({
-          action: 'drafts',
-          message: 'could not check the session, so its local draft stays',
-          sessionId,
-          error,
-        })
-        return false
-      },
-    )
+    queryClient
+      .fetchQuery({
+        ...utils.sessions.get.queryOptions({input: {sessionId}}),
+        staleTime: 0,
+        networkMode: 'always',
+        retry: false,
+      })
+      .then(
+        (meta) => meta.hidden,
+        (error: unknown) => {
+          log.error({
+            action: 'drafts',
+            message: 'could not check the session, so its local draft stays',
+            sessionId,
+            error,
+          })
+          return false
+        },
+      )
   const forgetGoneDraft = async (sessionId: string): Promise<void> => {
     if (!drafts || !(await sessionGone(sessionId))) return
     await drafts.removeItem(sessionId).catch((error: unknown) => {
@@ -256,7 +269,12 @@ export function makeAppData(
       (data) => withoutSessionInPages(data, sessionId),
     )
   }
-  const stopReadingDeletions = forgetDeletedSessions({client, server, forget: forgetDeletedSession})
+  const stopFollowingSessions = followEngineSessions({
+    client,
+    server,
+    forget: forgetDeletedSession,
+    refreshSearch: () => void queryClient.invalidateQueries({queryKey: utils.sessions.search.key()}),
+  })
   return {
     utils,
     client,
@@ -265,6 +283,7 @@ export function makeAppData(
     invalidateSession,
     seedSession,
     createSession,
+    sessionCreated,
     readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
     cachedDraft: (sessionId) => queryClient.getQueryData(draftQuery(sessionId).queryKey),
     saveDraft,
@@ -274,7 +293,7 @@ export function makeAppData(
     sessionDeleted: (sessionId) => queryClient.getQueryData(sessionKey(sessionId))?.hidden === true,
     dispose: () => {
       reading.abort()
-      stopReadingDeletions()
+      stopFollowingSessions()
     },
   }
 }

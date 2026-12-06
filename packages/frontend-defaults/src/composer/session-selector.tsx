@@ -68,8 +68,6 @@ type Elsewhere = {cwd: string; project: string; resume: string | null}
 
 type PickerRow = Bucket | PickerSession
 
-type PickerPage = {sessions: PickerSession[]; next: HarnessListCursor | null}
-
 function pickBucket(updatedAt: number, now: number): Bucket {
   if (updatedAt >= new Date(now).setHours(0, 0, 0, 0)) return 'Today'
   if (updatedAt >= new Date(now).setHours(-24, 0, 0, 0)) return 'Yesterday'
@@ -154,8 +152,6 @@ export function SessionSelector(props: {
     searchWriter.maybeExecute(details.inputValue.trim())
     if (details.inputValue.trim() === '') searchWriter.flush()
   }
-  const indexed = useQuery(() => appData.utils.sessions.changes.liveOptions())
-  const indexVersion = () => ({indexVersion: indexed.data?.version ?? null})
   const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
   const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
     term,
@@ -163,29 +159,25 @@ export function SessionSelector(props: {
     limit: PAGE_SIZE,
     everywhere: allProjects(),
   })
-  const pagesKey = (term: string) =>
-    term === ''
-      ? appData.utils.sessions.list.infiniteKey({input: pageInput, initialPageParam: null})
-      : [
-          ...appData.utils.sessions.search.infiniteKey({input: searchInput(term), initialPageParam: null}),
-          indexVersion(),
-        ]
-  const pages = (term: string, cursor: HarnessListCursor | null, signal: AbortSignal): Promise<PickerPage> =>
-    term === ''
-      ? appData.utils.sessions.list.call(pageInput(cursor), {signal})
-      : appData.utils.sessions.search.call(searchInput(term)(cursor), {signal})
-  const list = useInfiniteQuery(() => {
-    const term = search()
-    return {
-      queryKey: pagesKey(term),
-      queryFn: ({pageParam, signal}: {pageParam: HarnessListCursor | null; signal: AbortSignal}) =>
-        pages(term, pageParam, signal),
+  const list = useInfiniteQuery(() => ({
+    ...appData.utils.sessions.list.infiniteOptions({
+      input: pageInput,
       initialPageParam: null,
-      getNextPageParam: (page: PickerPage) => page.next,
-      placeholderData: keepPreviousData,
-      reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
-    }
-  })
+      getNextPageParam: (page) => page.next,
+    }),
+    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
+  }))
+  const found = useInfiniteQuery(() => ({
+    ...appData.utils.sessions.search.infiniteOptions({
+      input: searchInput(search()),
+      initialPageParam: null,
+      getNextPageParam: (page) => page.next,
+    }),
+    enabled: search() !== '',
+    placeholderData: keepPreviousData,
+    reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
+  }))
+  const shown = () => (search() === '' ? list : found)
   const active = useQuery(() => {
     const sessionId = props.activeId()
     return {
@@ -197,12 +189,13 @@ export function SessionSelector(props: {
   const harnessSuffix = (s: SessionMeta): string =>
     harnesses.switchable() ? ` · ${harnesses.resolveName(s.harnessKind)}` : ''
   const sessionsLoaded = createMemo((): PickerSession[] =>
-    uniqBy(list.data?.pages.flatMap((page) => page.sessions) ?? [], (session) => session.id),
+    uniqBy(shown().data?.pages.flatMap((page): PickerSession[] => page.sessions) ?? [], (session) => session.id),
   )
-  const searching = () => list.isFetchingNextPage || (list.isFetching && (list.isPlaceholderData || list.isPending))
+  const searching = () =>
+    shown().isFetchingNextPage || (shown().isFetching && (shown().isPlaceholderData || shown().isPending))
   const loadMore = () => {
-    if (!list.hasNextPage || list.isFetchingNextPage || list.isFetchNextPageError) return undefined
-    return list.fetchNextPage()
+    if (!shown().hasNextPage || shown().isFetchingNextPage || shown().isFetchNextPageError) return undefined
+    return shown().fetchNextPage()
   }
   const activeId = () => props.activeId()
 
@@ -398,7 +391,7 @@ export function SessionSelector(props: {
               <Switch.HiddenInput />
             </Switch.Root>
           </search>
-          <Show when={list.isLoading && sessionsLoaded().length === 0}>
+          <Show when={shown().isLoading && sessionsLoaded().length === 0}>
             <div class="px-1 py-1.5 flex flex-col gap-1.5" role="status" aria-busy="true">
               <div class={SKEL} />
               <div class={SKEL} />
@@ -406,18 +399,18 @@ export function SessionSelector(props: {
               <span class="sr-only">Loading sessions…</span>
             </div>
           </Show>
-          <Show when={list.isError && !list.isFetchNextPageError}>
+          <Show when={shown().isError && !shown().isFetchNextPageError}>
             <div
               class="text-chat-sm leading-inherit text-chat-text-3 px-optical-inset py-2.5 flex gap-2 items-center justify-between"
               role="status"
             >
               <span class="block text-cap-box">Couldn't load sessions</span>
-              <Button variant="outline" size="xs" onClick={() => void list.refetch()}>
+              <Button variant="outline" size="xs" onClick={() => void shown().refetch()}>
                 Retry
               </Button>
             </div>
           </Show>
-          <Show when={list.isSuccess && sessionsLoaded().length === 0 && !list.hasNextPage}>
+          <Show when={shown().isSuccess && sessionsLoaded().length === 0 && !shown().hasNextPage}>
             <div class="text-chat-sm leading-inherit text-chat-text-3 px-optical-inset py-2.5" role="status">
               <span class="block text-cap-box">{search() ? 'No sessions match' : 'No other sessions yet'}</span>
             </div>
@@ -431,7 +424,7 @@ export function SessionSelector(props: {
                     rows={rows()}
                     readSize={rowSize}
                     readKey={rowKey}
-                    more={list.hasNextPage}
+                    more={shown().hasNextPage}
                     moreRowSize={MORE_ROW_SIZE}
                     onReachMore={loadMore}
                     onScroller={(scroll) => {
@@ -439,7 +432,7 @@ export function SessionSelector(props: {
                     }}
                     moreRow={
                       <Show
-                        when={list.isFetchNextPageError}
+                        when={shown().isFetchNextPageError}
                         fallback={
                           <div
                             class="text-chat-sm leading-inherit text-chat-text-3 px-optical-inset flex gap-2 min-h-11 items-center"
@@ -459,7 +452,7 @@ export function SessionSelector(props: {
                           role="status"
                         >
                           <span class="block text-cap-box">Couldn't load more sessions</span>
-                          <Button variant="outline" size="xs" onClick={() => void list.fetchNextPage()}>
+                          <Button variant="outline" size="xs" onClick={() => void shown().fetchNextPage()}>
                             Retry
                           </Button>
                         </div>

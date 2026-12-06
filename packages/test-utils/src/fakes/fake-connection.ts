@@ -14,6 +14,9 @@ import type {EngineClient} from '@conciv/client'
 import {lookup} from './fake-router.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
+const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
+const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
+
 function makeLoginCode(): string {
   return String(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)
     .padStart(6, '0')
@@ -61,7 +64,7 @@ async function reachEngine(access: Access, procedure: AnyProcedure, path: readon
   if (dropped === undefined) return
   const held =
     path[0] === 'auth' || getAsyncIteratorObjectSchemasDetails(procedure['~orpc'].outputSchemas) !== undefined
-  if (!held) throw engineUnreachable('Cannot send message, WebSocket is not open.')
+  if (!held) throw engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)
   await dropped.promise
 }
 
@@ -188,7 +191,7 @@ function isAsyncIterable(value: unknown): boolean {
 export function endLinks(access: Access): void {
   const links = [...access.links]
   access.links.clear()
-  links.forEach((lifetime) => lifetime.abort())
+  links.forEach((lifetime) => lifetime.abort(engineUnreachable(CONNECTION_CLOSED_MESSAGE)))
 }
 
 export function authHandlers(access: Access) {

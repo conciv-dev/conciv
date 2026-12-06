@@ -8,7 +8,9 @@ import {onTestFinished} from 'vitest'
 import {
   makeBrowserEngineConnection,
   makeEngineRpcClient,
+  makeQueryUtils,
   type EngineConnection,
+  type QueryUtils,
   QueryClient,
   QueryClientProvider,
   useQuery,
@@ -120,14 +122,7 @@ export function bindEngine(engine: FakeEngine | RealEngine): BoundEngine {
   return {apiBase: engine.address.apiBase, directory: engine.root, connection}
 }
 
-function engineClient(engine: BoundEngine): ConcivClient {
-  return Conciv.make(
-    makeEngineRpcClient(() => engine.connection),
-    {server: () => engine.apiBase},
-  )
-}
-
-function testServer(engine: BoundEngine, client: ConcivClient): ServerRef {
+function testServer(engine: BoundEngine, client: ConcivClient, utils: QueryUtils): ServerRef {
   return {
     id: 'engine',
     name: 'conciv',
@@ -141,8 +136,7 @@ function testServer(engine: BoundEngine, client: ConcivClient): ServerRef {
       meta: {
         models: (sessionId) =>
           useQuery(() => ({
-            queryKey: ['meta', 'models', sessionId()],
-            queryFn: () => client.meta.models({sessionId: sessionId() ?? ''}),
+            ...utils.meta.models.queryOptions({input: {sessionId: sessionId() ?? ''}}),
             enabled: sessionId() !== undefined,
             retry: false,
           })),
@@ -151,7 +145,7 @@ function testServer(engine: BoundEngine, client: ConcivClient): ServerRef {
   }
 }
 
-function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly string[]) {
+function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUtils, open: readonly string[]) {
   const [state, setState] = createStore<AppState>({
     open: [...open],
     active: open[0],
@@ -159,7 +153,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, open: readonly
     notes: [],
     toasts: [],
   })
-  const server = testServer(engine, client)
+  const server = testServer(engine, client, utils)
   const session: MountedSession = {
     key: `${server.id}\n${SESSION}`,
     id: SESSION,
@@ -429,8 +423,9 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   const plugins = options.plugins
   const engine = bindEngine(options.engine ?? useFakeEngine())
   await trusted(engine)
-  const client = engineClient(engine)
-  const app = createTestApp(engine, client, options.open ?? [])
+  const rpc = makeEngineRpcClient(() => engine.connection)
+  const client = Conciv.make(rpc, {server: () => engine.apiBase})
+  const app = createTestApp(engine, client, makeQueryUtils(rpc), options.open ?? [])
   const definitions = plugins.map(testEntry)
   const queryClient = new QueryClient()
   const started = Promise.withResolvers<void>()

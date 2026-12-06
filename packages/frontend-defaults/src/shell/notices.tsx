@@ -2,11 +2,24 @@ import {For, Show, type JSX} from 'solid-js'
 import X from 'lucide-solid/icons/x'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
-import {Button, Loader, Toast, ToastGroup, TooltipIconButton, createToaster} from '@conciv/ui-kit-system'
+import type {LinkOptions} from '@tanstack/solid-router'
+import {
+  Button,
+  ButtonLabel,
+  Loader,
+  Toast,
+  ToastGroup,
+  TooltipIconButton,
+  buttonClass,
+  createToaster,
+} from '@conciv/ui-kit-system'
+import {Link} from '../lib/link.js'
 
 export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 
 type NoticeAction = {label: string; run: () => void}
+
+export type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
 
 type NoticeIcon = IconName
 
@@ -19,6 +32,7 @@ type NoticeOptions = {
   loading?: boolean
   action?: NoticeAction
   actions?: readonly NoticeAction[]
+  linkAction?: NoticeLinkAction
   persist?: boolean
 }
 
@@ -32,7 +46,7 @@ export type NoticeStore = {
   Toaster: () => JSX.Element
 }
 
-type NoticeExtras = {icon?: NoticeIcon; actions: readonly NoticeAction[]}
+type NoticeExtras = {icon?: NoticeIcon; actions: readonly NoticeAction[]; linkAction?: NoticeLinkAction}
 
 const FUSE_MS = 6_000
 
@@ -46,6 +60,7 @@ const ICON = 'icon-line block'
 const DESCRIPTION = 'text-cap-box font-normal text-chat-text-3'
 const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
+const ACTION_LINK = buttonClass({variant: 'link', size: 'bare', class: ACTION})
 const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
 
 const TONE_INFO = 'border-chat-line bg-chat-fill text-chat-text-2'
@@ -68,7 +83,7 @@ function noticeActions(options: NoticeOptions): readonly NoticeAction[] {
 function noticeDuration(options: NoticeOptions, actions: readonly NoticeAction[]): number {
   if (options.persist === true || options.loading === true) return Number.POSITIVE_INFINITY
   if (options.duration !== undefined) return options.duration
-  return actions.length > 0 ? Number.POSITIVE_INFINITY : FUSE_MS
+  return actions.length > 0 || options.linkAction ? Number.POSITIVE_INFINITY : FUSE_MS
 }
 
 function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | undefined}): JSX.Element {
@@ -98,8 +113,9 @@ function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | und
 export function StandingNotice(props: {
   message: string
   action?: NoticeAction
+  linkAction?: NoticeLinkAction
   tone?: 'warn' | 'danger'
-  actionRef?: (button: HTMLButtonElement) => void
+  actionRef?: (element: HTMLElement) => void
 }): JSX.Element {
   const warn = (): boolean => props.tone === 'warn'
   return (
@@ -119,6 +135,18 @@ export function StandingNotice(props: {
             </Button>
           )}
         </Show>
+        <Show when={props.linkAction}>
+          {(action) => (
+            <Link
+              {...action().link}
+              class={ACTION_LINK}
+              ref={(element: HTMLAnchorElement) => props.actionRef?.(element)}
+              onClick={(event) => action().onClick?.(event)}
+            >
+              <ButtonLabel>{action().label}</ButtonLabel>
+            </Link>
+          )}
+        </Show>
       </div>
     </div>
   )
@@ -130,7 +158,11 @@ export function createNoticeStore(): NoticeStore {
   const notify: Notify = (message, options = {}) => {
     const actions = noticeActions(options)
     const single = actions.length === 1 ? actions[0] : undefined
-    const extras: NoticeExtras = {icon: options.icon, actions: actions.length > 1 ? actions : []}
+    const extras: NoticeExtras = {
+      icon: options.icon,
+      actions: actions.length > 1 ? actions : [],
+      linkAction: options.linkAction,
+    }
     const id = toaster.create({
       ...(options.key ? {id: options.key} : {}),
       ...(single ? {action: {label: single.label, onClick: single.run}} : {}),
@@ -185,6 +217,13 @@ export function createNoticeStore(): NoticeStore {
                         </Button>
                       )}
                     />
+                  )}
+                </Show>
+                <Show when={extras()?.linkAction}>
+                  {(action) => (
+                    <Link {...action().link} class={ACTION_LINK} onClick={(event) => action().onClick?.(event)}>
+                      <ButtonLabel>{action().label}</ButtonLabel>
+                    </Link>
                   )}
                 </Show>
                 <Toast.CloseTrigger

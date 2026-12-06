@@ -8,7 +8,7 @@ import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
 import {authHandlers, endLinks, fakeConnection, issueCode, type Access} from './fake-connection.js'
 import {createPlugins} from './fake-plugins.js'
-import {buildRouter, withSendRecorded} from './fake-router.js'
+import {buildRouter, withSendRecorded, type FakeHolds} from './fake-router.js'
 import {createSessions} from './fake-sessions.js'
 import {createSettings} from './fake-settings.js'
 import {createLogs} from './fake-logs.js'
@@ -142,7 +142,14 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       },
     },
   }
-  const router = buildRouter(contract, [], [withSendRecorded(options.handlers, chat.recordSend), builtins], unanswered)
+  const holds: FakeHolds = new Map()
+  const router = buildRouter(
+    contract,
+    [],
+    [withSendRecorded(options.handlers, chat.recordSend), builtins],
+    unanswered,
+    holds,
+  )
   const connect = (connectOptions: FakeConnectOptions = {}): EngineConnection => {
     const made = fakeConnection(router, access, () => reading.version, connectOptions)
     access.connections.add(made)
@@ -167,6 +174,18 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     connect,
     reply: (...replies) => chat.reply(replies),
     gate: () => chat.gate(),
+    hold: (path) => {
+      const started = Promise.withResolvers<void>()
+      const released = Promise.withResolvers<void>()
+      holds.set(path, {arrived: () => started.resolve(), released: released.promise})
+      return {
+        started: started.promise,
+        release: () => {
+          holds.delete(path)
+          released.resolve()
+        },
+      }
+    },
     outside: (agent = {}) => chat.outside(agent),
     synthetic: (sessionId, notice) => chat.synthetic(sessionId, notice),
     setBundles: plugins.setBundles,
