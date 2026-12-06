@@ -17,12 +17,11 @@
   --chat-action: light-dark(var(--chat-text-2), #b0a9a9);
   --chat-mono-lift: light-dark(var(--chat-text-3), #9a9391);
 
+  --chat-inset-step: 5;
+  --chat-inset-step-narrow: 3;
   --chat-trace-gutter: 18px;
-  --chat-mark: calc(var(--chat-trace-gutter) / 2);
-  --chat-mark-dot: calc(var(--chat-mark) / 3);
-  --chat-trace-content: calc(var(--chat-trace-gutter) + var(--chat-mark) + var(--spacing) * 2);
+  --chat-trace-gutter-narrow: 16px;
   --chat-trace-label: calc(5 * (1ch + 0.1em));
-  --chat-turn-gap: calc(var(--spacing) * 1.5);
   --chat-trace-clamp: 13rem;
   --chat-trace-clamp-tall: 20rem;
 
@@ -107,6 +106,15 @@
 
   --chat-selection-bg: light-dark(rgba(37, 99, 235, 0.25), #453739);
   --chat-perforation: light-dark(var(--chat-line), var(--chat-line-2));
+}
+
+:root,
+:host,
+.chat-density {
+  --chat-mark: calc(var(--chat-trace-gutter) / 2);
+  --chat-mark-dot: calc(var(--chat-mark) / 3);
+  --chat-trace-content: calc(var(--chat-trace-gutter) + var(--chat-mark) + var(--spacing) * 2);
+  --chat-turn-gap: calc(var(--spacing) * 1.5);
 }
 
 /* Chat prose ramp: the typography preset colors headings and bold `inherit`, which flattens them onto
