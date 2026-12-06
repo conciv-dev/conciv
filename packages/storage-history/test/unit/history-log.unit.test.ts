@@ -1,3 +1,4 @@
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {expect, test} from 'vitest'
 import {commandsBetween, replay, snapshotCommands} from '../../src/history-log.js'
 import {emptyStack, step} from '../../src/stack.js'
@@ -13,13 +14,30 @@ test('the engine’s snapshot plus the diff replays to the live stack, past the 
     {
       before: Array.from({length: 99}, (_, position) => push(`/screen/${position}`)),
       after: [push('/screen/99'), push('/screen/100')],
+      firstCommand: {type: 'drop', count: 2},
     },
   ]
-  for (const {before, after} of rows) {
+  for (const {before, after, firstCommand} of rows) {
     const base = before.reduce(step, emptyStack())
     const next = after.reduce(step, base)
-    expect(replay([...snapshotCommands(base), ...commandsBetween(base, next)])).toEqual(next)
+    const diff = commandsBetween(base, next)
+    if (firstCommand) expect(diff[0]).toEqual(firstCommand)
+    expect(replay([...snapshotCommands(base), ...diff])).toEqual(next)
   }
+  const overCap = Array.from({length: 101}, (_, position): HistoryCommand => ({
+    type: 'entry',
+    index: position,
+    href: `/log/${position}`,
+    state: {key: `key-${position}`},
+  }))
+  const capped = replay([...overCap, {type: 'index', index: 50}])
+  expect(capped?.entries).toHaveLength(100)
+  expect(capped?.entries[0]?.href).toBe('/log/1')
+  expect(capped?.entries.map((entry) => entry.state.__TSR_index)).toEqual(
+    Array.from({length: 100}, (_, position) => position),
+  )
+  expect(capped?.index).toBe(49)
+  expect(replay([...overCap, {type: 'index', index: 0}])?.index).toBe(0)
   expect(replay([])).toBeUndefined()
   expect(
     replay([
