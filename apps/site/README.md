@@ -18,6 +18,8 @@ pnpm dev
 - Screenshots in `public/screenshots` show only text that still exists in the widget's code. A shot whose labels no
   longer match is removed, and the page says it in words instead.
 - The ONNX runtime `.wasm` files (`assets/ort-*`) are dropped from the server bundle (`vite.config.ts`).
+- The playground shell's UnoCSS (`vite.playground-shell.config.ts`) scans `.ts` as well as `.tsx` files, like the
+  widget's own `uno.config.ts`, so classes kept in `.ts` constants (the chat column's `chat-column`) reach its sheet.
 - The prerender skips paths under `/assets/`, and `vite preview` (which the prerender uses) binds `127.0.0.1`.
 - Production has `workers_dev: false` and `preview_urls: false` (`wrangler.jsonc`); the `preview` environment turns
   both on.

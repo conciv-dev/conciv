@@ -246,6 +246,7 @@ const PREEXISTING_TERM_SITES = [
       'packages/ui-kit-chat-tools/uno.config.ts',
       'packages/ui-kit-system/uno.config.ts',
       'packages/uno-preset/src/uno-preset.ts',
+      'apps/site/vite.playground-shell.config.ts',
     ],
   },
   {

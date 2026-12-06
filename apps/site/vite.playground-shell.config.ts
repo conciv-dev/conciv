@@ -28,7 +28,10 @@ export default defineConfig({
   publicDir: false,
   logLevel: 'warn',
   define: {'process.env.NODE_ENV': '"production"', 'define.amd': 'false'},
-  plugins: [UnoCSS({content: {filesystem: SCANNED}, presets: [presetConciv()]}), solid()],
+  plugins: [
+    UnoCSS({content: {pipeline: {include: [/\.tsx?($|\?)/]}, filesystem: SCANNED}, presets: [presetConciv()]}),
+    solid(),
+  ],
   build: {
     outDir: 'public/playground-shell',
     emptyOutDir: true,
