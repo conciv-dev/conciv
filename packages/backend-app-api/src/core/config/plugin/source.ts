@@ -2,8 +2,7 @@ import type {PluginOptions} from '@conciv/backend-plugin-api'
 import * as ConfigPlugin from '../../../schema/config/plugin.js'
 import {FSUtil} from '../../../util/fs-util.js'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {Context, Effect, FiberMap, Layer, Option, PubSub, Schedule, Scope, Semaphore, Stream} from 'effect'
-import path from 'path'
+import {Context, Effect, FiberMap, Layer, Option, Path, PubSub, Schedule, Scope, Semaphore, Stream} from 'effect'
 import {fileURLToPath, pathToFileURL} from 'url'
 import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
@@ -37,6 +36,7 @@ export const layer = Layer.effect(
     const plugins = yield* ConfiguredPlugins
     const watcher = yield* Watcher.Service
     const fs = yield* FSUtil.Service
+    const path = yield* Path.Path
     const location = yield* Location.Service
     const configuredChanges = yield* PubSub.unbounded<void>()
     const concivDirectory = path.join(location.directory, 'conciv')
@@ -51,7 +51,7 @@ export const layer = Layer.effect(
     const untilArmed = (watch: Effect.Effect<Option.Option<Watcher.Update>>) =>
       watch.pipe(Effect.repeat({schedule: Schedule.exponential('100 millis'), times: 4, until: Option.isSome}))
     const reconcile = Effect.fn('ConfigPluginSource.reconcileWatches')(function* () {
-      const plan = watchPlan(location.directory, concivDirectory, yield* fs.isDir(concivDirectory))
+      const plan = watchPlan(path, location.directory, concivDirectory, yield* fs.isDir(concivDirectory))
       for (const key of Array.from(watches, ([existing]) => existing)) {
         if (!plan.has(key)) yield* FiberMap.remove(watches, key)
       }
@@ -88,10 +88,10 @@ export const layer = Layer.effect(
 
     const configuredChanged = PubSub.publish(configuredChanges, undefined).pipe(Effect.asVoid)
     const configuredTargets = Effect.sync(() =>
-      configuredOperations(location, plugins).flatMap((operation) =>
+      configuredOperations(path, location, plugins).flatMap((operation) =>
         operation.type === 'add' &&
         path.isAbsolute(operation.target) &&
-        !isDirectorySource(concivDirectory, operation.target)
+        !isDirectorySource(path, concivDirectory, operation.target)
           ? [operation.target]
           : [],
       ),
@@ -140,7 +140,7 @@ export const layer = Layer.effect(
 
     return Service.of({
       operations: Effect.fn('ConfigPluginSource.operations')(function* () {
-        const operations = yield* scan(fs, location, concivDirectory, plugins)
+        const operations = yield* scan(fs, path, location, concivDirectory, plugins)
         yield* watchConfiguredSources()
         return operations
       }),
@@ -150,7 +150,7 @@ export const layer = Layer.effect(
             Stream.filterEffect((update) =>
               Effect.map(fs.resolve(concivDirectory), (realConcivDirectory) =>
                 [concivDirectory, realConcivDirectory].some(
-                  (directory) => update.path === directory || isDirectorySource(directory, update.path),
+                  (directory) => update.path === directory || isDirectorySource(path, directory, update.path),
                 ),
               ),
             ),
@@ -170,15 +170,15 @@ export const empty = Layer.succeed(
   }),
 )
 
-function watchPlan(root: string, concivDirectory: string, present: boolean) {
+function watchPlan(path: Path.Path, root: string, concivDirectory: string, present: boolean) {
   const directory: Watcher.WatchInput = {path: concivDirectory, type: 'directory', ignore: FSUtil.ignoreGlobs}
   const entries: Watcher.WatchInput = {path: root, type: 'entries', names: [path.basename(concivDirectory)]}
   const targets = present ? [directory, entries] : [entries]
   return new Map(targets.map((target) => [JSON.stringify(target), target]))
 }
 
-function isDirectorySource(concivDirectory: string, file: string) {
-  return PluginSourceDirectory.names.some((name) => FSUtil.contains(path.join(concivDirectory, name), file))
+function isDirectorySource(path: Path.Path, concivDirectory: string, file: string) {
+  return PluginSourceDirectory.names.some((name) => FSUtil.contains(path, path.join(concivDirectory, name), file))
 }
 
 function parse(input: ConfigPlugin.Plugin): Operation {
@@ -190,7 +190,7 @@ function parse(input: ConfigPlugin.Plugin): Operation {
   return {type: 'remove', target: input.slice(1)}
 }
 
-function configuredOperations(location: Location.Interface, plugins: readonly ConfigPlugin.Plugin[]) {
+function configuredOperations(path: Path.Path, location: Location.Interface, plugins: readonly ConfigPlugin.Plugin[]) {
   return plugins.map(parse).map((operation): Operation => {
     if (operation.type === 'remove') return operation
     const target = operation.target.startsWith('file://')
@@ -204,6 +204,7 @@ function configuredOperations(location: Location.Interface, plugins: readonly Co
 
 const scan = Effect.fn('ConfigPluginSource.scan')(function* (
   fs: FSUtil.Interface,
+  path: Path.Path,
   location: Location.Interface,
   concivDirectory: string,
   plugins: readonly ConfigPlugin.Plugin[],
@@ -211,7 +212,7 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
   const discovered = yield* PluginSourceDirectory.discover(fs, concivDirectory).pipe(
     Effect.map((targets) => targets.map((target): Operation => ({type: 'add', target, options: {}}))),
   )
-  const configured = configuredOperations(location, plugins)
+  const configured = configuredOperations(path, location, plugins)
   const resolved = yield* Effect.forEach(configured, (operation) =>
     Effect.gen(function* () {
       if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return Option.some(operation)
@@ -235,7 +236,7 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
       if (directory) {
         const root = yield* fs.resolve(operation.target)
         const resolved = yield* fs.resolve(fileURLToPath(entrypoint))
-        if (!FSUtil.contains(root, resolved)) return []
+        if (!FSUtil.contains(path, root, resolved)) return []
       }
       const times = yield* Effect.forEach(
         [
