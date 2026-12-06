@@ -31,7 +31,11 @@ function PanelSession(): JSX.Element {
     select: (match) => match.search.from,
   })
   const activeView = (): string | null => (chatShown() ? 'chat' : (routedView() ?? null))
-  const selectedView = (): string => activeView() ?? settingsFrom() ?? 'chat'
+  const listedFrom = (): string | undefined => {
+    const from = settingsFrom()
+    return statusBarViews().some((view) => view.id === from) ? from : undefined
+  }
+  const selectedView = (): string => activeView() ?? listedFrom() ?? 'chat'
 
   const viewLink = (view: string) => viewLinkOptions(params().sessionId, view)
   const openView = (view: string) => {

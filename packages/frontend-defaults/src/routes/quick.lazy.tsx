@@ -2,7 +2,7 @@ import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
 import {useQuery, useMutation} from '@conciv/client'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createEffect, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
+import {For, Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
 import {Button, TooltipIconButton, TooltipIconButtonSlot, createResizable} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
@@ -144,7 +144,12 @@ function QuickLayer(): JSX.Element {
   const generation = useConnectionGeneration()
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
-  const paneIds = () => quickPaneIds(search())
+  const paneIds = createMemo(
+    on(
+      () => search().panes,
+      () => quickPaneIds(search()).filter((sessionId) => !appData.sessionDeleted(sessionId)),
+    ),
+  )
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
 
   let rowEl: HTMLDivElement | undefined
@@ -154,7 +159,7 @@ function QuickLayer(): JSX.Element {
   const exit = () => quickExitOptions(search().from)
   const leave = () => void router.navigate(exit())
   const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
+    router.navigate({to: '/quick', search: quickSearchFor(ids, focus), replace: paneIds().length === 0})
   const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
 
   const openPane = (sessionId: string): void => {
@@ -200,6 +205,15 @@ function QuickLayer(): JSX.Element {
     on(reachability.online, (online, wasOnline) => {
       if (online && wasOnline === false) bootstrapPane()
     }),
+  )
+
+  createEffect(
+    on(
+      () => paneIds().length === 0,
+      (empty) => {
+        if (empty) bootstrapPane()
+      },
+    ),
   )
 
   const deletePaneSession = useMutation(() =>
@@ -255,7 +269,6 @@ function QuickLayer(): JSX.Element {
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    bootstrapPane()
   })
   onCleanup(() => restoreFocus?.focus())
 

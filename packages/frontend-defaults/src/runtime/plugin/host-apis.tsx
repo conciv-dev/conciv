@@ -19,7 +19,7 @@ import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
 import {openBrowserTab} from '../browser-tab/open-browser-tab'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import {useQuery} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
@@ -496,6 +496,7 @@ export function createPluginAttachment(apis: HostApis) {
   const theme = useHostTheme()
   const router = useRouter()
   const route = useRoutedSessions()
+  const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
   const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
@@ -722,7 +723,11 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (sessionId === undefined) return
       void router
-        .navigate({to: '/panel/$sessionId/settings/plugins/$page', params: {sessionId, page: panelKey(plugin, page)}})
+        .navigate({
+          to: '/panel/$sessionId/settings/plugins/$page',
+          params: {sessionId, page: panelKey(plugin, page)},
+          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
+        })
         .catch((cause: unknown) =>
           log.error({action: 'plugin', message: 'settings did not open', plugin, error: cause}),
         )

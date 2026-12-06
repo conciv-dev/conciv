@@ -102,7 +102,7 @@ describe('the launcher corner sets where the panel grows', () => {
 })
 
 describe('settings inside the session', () => {
-  test('settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, and the pressed Settings button or Escape return to the board', async () => {
+  test('settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
     expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
@@ -129,7 +129,14 @@ describe('settings inside the session', () => {
     await user.click(screen.getByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
     await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
-    expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    const board = await screen.findByRole('tabpanel', {name: 'Board'})
+    expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
+
+    await user.click(within(board).getByRole('button', {name: 'Open the deploy targets'}))
+    expect(await screen.findByText('Ship to staging first')).toBeVisible()
+    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    expect(await screen.findByRole('tabpanel', {name: 'Board'})).toBeVisible()
   })
 })
 

@@ -222,7 +222,7 @@ describe('plugins in settings', () => {
     expect(screen.getByRole('switch', {name: 'release-train'})).toBeVisible()
   })
 
-  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
+  test('a plugin page joins the sections and its section shows in General, an unknown plugin page opens General with Chat the selected session tab when the view they were opened from is gone, a plugin under a built-in ID is not loaded, and a plugin the engine failed to set up shows the option it refused', async () => {
     const user = userEvent.setup()
     const tanstack: FakePluginInfo = {
       source: {type: 'package', target: '@conciv/plugin-tanstack'},
@@ -238,10 +238,12 @@ describe('plugins in settings', () => {
         }),
       ),
       plugins: [{id: 'terminal', plugin: Plugin.define({setup: () => undefined}), builtin: true}],
-      initialEntries: ['/panel/ses_desk/settings/plugins/nowhere?open=true'],
+      initialEntries: ['/panel/ses_desk/settings/plugins/nowhere?open=true&from=shell-board:gone'],
     })
 
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    const views = screen.getByRole('tablist', {name: 'Session views'})
+    expect(await within(views).findByRole('tab', {name: 'Chat', selected: true})).toBeVisible()
     expect(await screen.findByText('Deploy notes live here')).toBeVisible()
 
     await user.click(screen.getByRole('tab', {name: 'Deploy targets'}))

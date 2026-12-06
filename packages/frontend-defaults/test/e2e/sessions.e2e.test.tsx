@@ -133,12 +133,13 @@ describe('paging the list', () => {
 })
 
 describe('swap a quick pane’s session', () => {
-  test('the user picks another session from a quick pane’s pill', async () => {
+  test('the user picks another session from a quick pane’s pill, and a pane whose session the user closed stays gone when the user comes back to it through history', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Alpha')
     await addSession(engine, 'Beta')
-    await mountShell({engine, initialEntries: ['/quick']})
+    const history = createMemoryHistory({initialEntries: ['/quick']})
+    await mountShell({engine, history})
 
     const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
     await user.click(await within(terminal).findByRole('button', {name: 'Session: Beta'}))
@@ -146,6 +147,23 @@ describe('swap a quick pane’s session', () => {
 
     expect(await screen.findByText('Switched to Alpha')).toBeVisible()
     expect(await within(terminal).findByRole('button', {name: 'Session: Alpha'})).toBeVisible()
+
+    await user.click(within(terminal).getByRole('button', {name: 'Split pane'}))
+    const fresh = await screen.findByRole('region', {name: 'Session: New session'})
+    await user.click(within(fresh).getByRole('button', {name: 'Session: New session'}))
+    await user.click(await screen.findByRole('option', {name: /^Beta, Edited/}))
+    const beta = await screen.findByRole('region', {name: 'Session: Beta'})
+    await user.click(within(beta).getByRole('button', {name: 'Close pane'}))
+    await expect.element(page.getByRole('region', {name: 'Session: Beta', exact: true})).not.toBeInTheDocument()
+
+    history.back()
+    history.back()
+    expect(await screen.findByRole('region', {name: 'Session: New session'})).toBeVisible()
+    history.forward()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
+    expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
+    expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
   })
 })
 
@@ -455,7 +473,7 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split and close it with the buttons, and opened from the panel it closes back to the panel', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, and opened from the panel it closes back to the panel', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
@@ -500,7 +518,13 @@ describe('quick terminal', () => {
     expect(screen.getByRole('region', {name: 'Session: Latest work'})).toBeVisible()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
 
-    await user.click(within(reopened).getByRole('link', {name: 'Close quick terminal'}))
+    history.back()
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    history.forward()
+    const returned = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    expect(await within(returned).findByRole('button', {name: 'Session: Latest work'})).toBeVisible()
+
+    await user.click(within(returned).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))

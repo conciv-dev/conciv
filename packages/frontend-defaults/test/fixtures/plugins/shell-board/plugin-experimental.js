@@ -53,6 +53,7 @@ module.exports = {
               })
             }),
             details,
+            button('Open the deploy targets', () => ctx.layout.settings('deploy-targets')),
             note,
             answer,
           )
