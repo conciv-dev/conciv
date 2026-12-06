@@ -1,10 +1,9 @@
-import {readFile, realpath} from 'node:fs/promises'
-import {fileURLToPath} from 'node:url'
-import {resolve, sep} from 'node:path'
 import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
-import {Cache, Duration, Effect, Exit} from 'effect'
+import {Cache, Duration, Effect, Exit, FileSystem, Path} from 'effect'
+import {Base64} from 'effect/encoding'
 import type {RawFrame, SourceLoc} from '@conciv/protocol'
 import {pageErrors} from './errors/errors.js'
+import type {Disk} from './files.js'
 
 const SERVER_PREFIX = /^about:\/\/React\/Server\//
 const LOOPBACK_HOSTS: readonly string[] = ['localhost', '127.0.0.1', '::1', '[::1]']
@@ -16,12 +15,13 @@ function normalizeUrl(url: string): string {
   return url.replace(SERVER_PREFIX, '').split('?')[0] ?? url
 }
 
-function readFileInRoot(path: string, root: string) {
-  return Effect.tryPromise(async () => {
-    const base = await realpath(root)
-    const absolute = await realpath(resolve(base, path))
-    if (absolute !== base && !absolute.startsWith(base + sep)) throw pageErrors.PATH_OUTSIDE_ROOT({path})
-    return readFile(absolute, 'utf8')
+function readFileInRoot(file: string, {fileSystem, path, root}: Disk) {
+  return Effect.gen(function* () {
+    const base = yield* fileSystem.realPath(root)
+    const absolute = yield* fileSystem.realPath(path.resolve(base, file))
+    if (absolute !== base && !absolute.startsWith(base + path.sep))
+      return yield* Effect.fail(pageErrors.PATH_OUTSIDE_ROOT({path: file}))
+    return yield* fileSystem.readFileString(absolute)
   })
 }
 
@@ -32,24 +32,27 @@ function fetchLoopback(url: string) {
   }).pipe(Effect.timeout(Duration.millis(SOURCE_FETCH_TIMEOUT_MS)))
 }
 
-function readUrl(url: string, root: string): Effect.Effect<string, unknown> {
+function readUrl(url: string, disk: Disk): Effect.Effect<string, unknown> {
   const clean = normalizeUrl(url)
   if (clean.startsWith('file://'))
-    return Effect.try(() => fileURLToPath(clean)).pipe(Effect.flatMap((path) => readFileInRoot(path, root)))
+    return Effect.try(() => new URL(clean)).pipe(
+      Effect.flatMap(disk.path.fromFileUrl),
+      Effect.flatMap((file) => readFileInRoot(file, disk)),
+    )
   if (clean.startsWith('http')) return fetchLoopback(clean)
-  return readFileInRoot(clean, root)
+  return readFileInRoot(clean, disk)
 }
 
-function loadSourceMap(chunkUrl: string, root: string): Effect.Effect<string, unknown> {
+function loadSourceMap(chunkUrl: string, disk: Disk): Effect.Effect<string, unknown> {
   const clean = normalizeUrl(chunkUrl)
-  return readUrl(chunkUrl, root).pipe(
+  return readUrl(chunkUrl, disk).pipe(
     Effect.flatMap((script) => {
       const reference = script.match(/\/\/[#@]\s*sourceMappingURL=([^\s'"]+)\s*$/m)
-      if (!reference) return readUrl(clean + '.map', root)
+      if (!reference) return readUrl(clean + '.map', disk)
       const mapUrl = (reference[1] ?? '').trim()
       if (mapUrl.startsWith('data:'))
-        return Effect.succeed(Buffer.from(mapUrl.slice(mapUrl.indexOf('base64,') + 7), 'base64').toString('utf8'))
-      return Effect.try(() => new URL(mapUrl, clean).href).pipe(Effect.flatMap((href) => readUrl(href, root)))
+        return Effect.fromResult(Base64.decodeString(mapUrl.slice(mapUrl.indexOf('base64,') + 7)))
+      return Effect.try(() => new URL(mapUrl, clean).href).pipe(Effect.flatMap((href) => readUrl(href, disk)))
     }),
   )
 }
@@ -62,12 +65,13 @@ function firstPosition(traced: TraceMap, frame: RawFrame, line: number): SourceL
   return {file: position.source, line: position.line ?? line, column: position.column ?? 0}
 }
 
-function parseSourceMap(chunkUrl: string, root: string): Effect.Effect<TraceMap, unknown> {
-  return loadSourceMap(chunkUrl, root).pipe(Effect.flatMap((map) => Effect.try((): TraceMap => new AnyMap(map))))
+function parseSourceMap(chunkUrl: string, disk: Disk): Effect.Effect<TraceMap, unknown> {
+  return loadSourceMap(chunkUrl, disk).pipe(Effect.flatMap((map) => Effect.try((): TraceMap => new AnyMap(map))))
 }
 
 export const makeSymbolicator = Effect.fn('makeSymbolicator')(function* (options: {root: string}) {
-  const maps = yield* Cache.makeWith((chunkUrl: string) => parseSourceMap(chunkUrl, options.root), {
+  const disk = {fileSystem: yield* FileSystem.FileSystem, path: yield* Path.Path, root: options.root}
+  const maps = yield* Cache.makeWith((chunkUrl: string) => parseSourceMap(chunkUrl, disk), {
     capacity: SOURCE_MAP_CAPACITY,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? SOURCE_MAP_TIME_TO_LIVE : Duration.zero),
   })

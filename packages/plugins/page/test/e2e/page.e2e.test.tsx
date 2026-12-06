@@ -3,6 +3,7 @@ import {page, userEvent as realInput} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {Dynamic} from 'solid-js/web'
+import {z} from 'zod'
 import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {test, TestLLM} from '@conciv/backend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
@@ -17,6 +18,19 @@ describe('the page plugin in the widget', () => {
       typescriptCode: `return await external_page_${tool}(${JSON.stringify(input)})`,
     })
   }
+
+  const Picture = z.object({
+    type: z.literal('image'),
+    source: z.object({type: z.literal('data'), mimeType: z.literal('image/webp'), value: z.string()}),
+  })
+  const Screenshot = z.object({
+    result: z.object({
+      width: z.number(),
+      height: z.number(),
+      files: z.tuple([z.object({mime: z.literal('image/webp'), bytes: z.number()})]),
+    }),
+    files: z.array(z.unknown()),
+  })
 
   async function toolAnswer(engine: Awaited<ReturnType<typeof openPage>>, toolCallId: string) {
     const requests = await engine.requests()
@@ -100,13 +114,17 @@ describe('the page plugin in the widget', () => {
       expect(within(reply).getByText('Set the text of')).toBeVisible()
       expect(within(reply).getByText('Injected CSS')).toBeVisible()
       expect(within(reply).getByRole('img', {name: 'Took a screenshot'})).toBeVisible()
-      expect(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content))).toMatchObject({
-        files: expect.arrayContaining([
-          expect.objectContaining({
-            type: 'image',
-            source: expect.objectContaining({type: 'data', mimeType: 'image/webp'}),
-          }),
-        ]),
+      const shot = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c10'))?.content)))
+      const [picture] = shot.files.flatMap((part) => {
+        const image = Picture.safeParse(part)
+        return image.success ? [image.data] : []
+      })
+      const sent = await (await fetch(`data:image/webp;base64,${picture?.source.value}`)).blob()
+      const seen = await createImageBitmap(sent)
+      expect({width: seen.width, height: seen.height, bytes: sent.size}).toEqual({
+        width: shot.result.width,
+        height: shot.result.height,
+        bytes: shot.result.files[0].bytes,
       })
       await page.viewport(375, 800)
       expect([window.innerWidth, window.innerHeight]).toEqual([375, 800])

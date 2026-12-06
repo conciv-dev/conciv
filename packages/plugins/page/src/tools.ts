@@ -1,6 +1,6 @@
 export * as PageTools from './tools.js'
-import {Buffer} from 'node:buffer'
-import {Effect} from 'effect'
+import {Effect, FileSystem, Path} from 'effect'
+import {Base64} from 'effect/encoding'
 import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Tool from '@conciv/protocol/schema/tool'
@@ -15,7 +15,7 @@ import {
 import {CliTools, PAGE_NAMESPACE, PageChangeEntrySchema} from './page-helpers.js'
 import {RawFrameSchema, SourceLocSchema} from '@conciv/protocol'
 import {toolFailure, type Connection} from './connection.js'
-import {PageFiles} from './files.js'
+import {PageFiles, type Disk} from './files.js'
 import {pageErrors} from './errors/errors.js'
 import {PageSkill} from './skill.js'
 import type {Symbolicator} from './symbolicate.js'
@@ -55,7 +55,7 @@ export const register = Effect.fn('PageTools.register')(function* (
   connection: Connection,
   symbolicator: Symbolicator,
 ) {
-  const root = ctx.location.directory
+  const disk = {fileSystem: yield* FileSystem.FileSystem, path: yield* Path.Path, root: ctx.location.directory}
   const execute = Effect.fn('PageTools.execute')(function* (
     operation: Operation,
     action: Action,
@@ -73,13 +73,13 @@ export const register = Effect.fn('PageTools.register')(function* (
       const played = yield* connection
         .runQueue(tool.sessionId, {...queueing, action}, 'block')
         .pipe(Effect.mapError(asToolError('The queue could not be played')))
-      return yield* exportResult(played, [], root)
+      return yield* exportResult(played, [], disk)
     }
     if (action.type === 'queue_async') {
       const started = yield* connection
         .runQueue(tool.sessionId, {...queueing, action}, 'background')
         .pipe(Effect.mapError(asToolError('The queue could not be started')))
-      return yield* exportResult(started, [], root)
+      return yield* exportResult(started, [], disk)
     }
     const response = yield* connection
       .run({
@@ -111,8 +111,8 @@ export const register = Effect.fn('PageTools.register')(function* (
         `Journaling page.${operation.name} failed`,
       )
     }
-    if (action.type === 'locate') return yield* exportResult(yield* located(output, symbolicator), response.files, root)
-    return yield* exportResult(output, response.files, root)
+    if (action.type === 'locate') return yield* exportResult(yield* located(output, symbolicator), response.files, disk)
+    return yield* exportResult(output, response.files, disk)
   })
   const asked = Effect.fn('PageTools.asked')(function* (operation: Operation, input: unknown, tool: Tool.TabContext) {
     const action = yield* Effect.try({
@@ -224,8 +224,8 @@ function located(output: unknown, symbolicator: Symbolicator): Effect.Effect<unk
   return symbolicator.frames(frames).pipe(Effect.map((source) => ({...parsed.data, source})))
 }
 
-function exportResult(output: unknown, captured: readonly File[], root: string) {
-  return PageFiles.save(captured, root).pipe(
+function exportResult(output: unknown, captured: readonly File[], disk: Disk) {
+  return PageFiles.save(captured, disk).pipe(
     Effect.map((saved): Tool.Result => {
       const record = JsonObject.safeParse(output)
       return {
@@ -237,7 +237,7 @@ function exportResult(output: unknown, captured: readonly File[], root: string) 
               ? [
                   {
                     type: 'file' as const,
-                    uri: `data:${file.mime};base64,${Buffer.from(file.data).toString('base64')}`,
+                    uri: `data:${file.mime};base64,${Base64.encode(file.data)}`,
                     mime: file.mime,
                     name: file.name,
                   },
