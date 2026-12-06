@@ -1,21 +1,15 @@
-import {ORPCError} from '@orpc/server'
+import {engineErrors} from '@conciv/errors'
 import type {FakeHost} from './fake-host.js'
 import type {Call, FakeBundle, FakeEngineOptions} from './fake-types.js'
 
 type Publish = (type: string, data: Record<string, unknown>) => void
 
 function noBundle(pluginId: string): never {
-  throw new ORPCError('PLUGIN_NOT_FOUND', {
-    message: 'no active plugin with a ./plugin-experimental bundle',
-    data: {pluginId, message: `the fake engine serves no plugin bundle ${pluginId}`},
-  })
+  throw engineErrors.PLUGIN_NOT_FOUND({pluginId})
 }
 
 function noChunk(pluginId: string, file: string): never {
-  throw new ORPCError('PLUGIN_CHUNK_NOT_FOUND', {
-    message: "no such chunk in the plugin's current build",
-    data: {pluginId, file},
-  })
+  throw engineErrors.PLUGIN_CHUNK_NOT_FOUND({pluginId, file})
 }
 
 export function createPlugins(

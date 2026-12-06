@@ -1,8 +1,6 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {
-  contractError,
-  engineContractErrors,
   type LogEvent,
   type LogLevels,
   type LogsAttributes,
@@ -18,8 +16,6 @@ import * as Logs from '@internal/logs-query/logs'
 import {memoryLayer} from '@internal/logs-query/memory-rows'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
-
-const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
 
 type ConcivSettings = {readonly project: SettingsSnapshot; readonly global: SettingsSnapshot}
 
@@ -40,8 +36,7 @@ export function createLogs(settings: () => ConcivSettings) {
     ),
   ).pipe(Layer.provide(memoryLayer))
   const runtime = ManagedRuntime.make(rows)
-  const run = <A>(flow: Effect.Effect<A, Parameters<typeof contractError>[0], LogRows.Interface>) =>
-    runtime.runPromise(flow.pipe(Effect.mapError((failure) => contractError(failure, LOGS_ERRORS))))
+  const run = <A, E>(flow: Effect.Effect<A, E, LogRows.Interface>) => runtime.runPromise(flow)
   const follow = (): void => {
     const next = {...current(), dropped: 0}
     if (JSON.stringify(next) === JSON.stringify(shown.levels)) return

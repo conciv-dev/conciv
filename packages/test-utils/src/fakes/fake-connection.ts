@@ -1,6 +1,10 @@
-import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
-import {createORPCClient, RPCSerializer, type ClientLink, type ClientOptions} from '@orpc/client'
-import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
+import {Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
+import {RPCHandler} from '@orpc/server/fetch'
+import {createORPCClient, ORPCError, type ClientLink, type ClientOptions} from '@orpc/client'
+import {RPCLink} from '@orpc/client/fetch'
+import {getAsyncIteratorObjectSchemasDetails} from '@orpc/contract'
+import {wrapEngineEffect, type UndeclaredError} from '@conciv/protocol/engine-errors'
+import {RPC_PREFIX, rpcHandlerOptions, type ServeContext} from '@conciv/serve/rpc-handler-options'
 import {
   createConnectionState,
   engineUnreachable,
@@ -11,11 +15,13 @@ import {
 } from '@conciv/client'
 import type {EngineConnection, EngineTrust, ReachabilityListener, RpcClientContext, TrustListener} from '@conciv/client'
 import type {EngineClient} from '@conciv/client'
+import {Log} from '@internal/log'
 import {Cause} from 'effect'
 import {lookup} from './fake-router.js'
 import {aborted} from './fake-channel.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
+const FAKE_ORIGIN = 'http://fake.engine'
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
 const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 
@@ -32,10 +38,6 @@ function issueCode(access: Access): string {
   access.code = code
   access.failures = 0
   return code
-}
-
-function unauthorizedCall(): never {
-  throw new ORPCError('UNAUTHORIZED', {message: 'this browser is not authorized'})
 }
 
 function refusedTrust(error: unknown): boolean {
@@ -90,36 +92,56 @@ export function fakeConnection(
       else reachabilityListeners.forEach((listener) => listener(signal.reachable))
     }
   }
-  const serializer = new RPCSerializer()
-  const overWire = (value: unknown): unknown => serializer.deserialize(serializer.serialize(value))
-  const invoke = async (path: readonly string[], input: unknown, signal: AbortSignal | undefined): Promise<unknown> => {
-    const procedure = lookup(router, path)
-    if (!(procedure instanceof Procedure))
-      throw new ORPCError('NOT_FOUND', {message: `no procedure at ${path.join('.')}`})
-    await reachEngine(access, procedure, path)
+  const handler = new RPCHandler<ServeContext>(
+    router,
+    rpcHandlerOptions({callContext: async () => ({'effect/wrap': wrapEngineEffect(undeclaredEngineError)})}),
+  )
+  const socket = {
+    allows: (path: readonly string[]) => path[0] === 'auth' || accepts(access, state.current.token),
+    admit: (token: string) => accepts(access, token),
+  }
+  const served = async (request: Request): Promise<Response> => {
+    const {matched, response} = await handler.handle(request, {
+      prefix: RPC_PREFIX,
+      context: {origin: FAKE_ORIGIN, callerOrigin: null, engineCaller: false, headers: {}, socket},
+    })
+    request.signal.throwIfAborted()
+    return matched && response !== undefined ? response : new Response(null, {status: 404})
+  }
+  const wire = new RPCLink<RpcClientContext>({
+    origin: FAKE_ORIGIN,
+    url: RPC_PREFIX,
+    fetch: async (url, init, _callOptions, path) => {
+      const procedure = lookup(router, path)
+      if (procedure instanceof Procedure) await reachEngine(access, procedure, path)
+      return served(new Request(url, init))
+    },
+  })
+  const invoke = async (
+    path: readonly string[],
+    input: unknown,
+    callOptions: ClientOptions<RpcClientContext>,
+  ): Promise<unknown> => {
     const sent = state.current.token
-    if (path[0] !== 'auth' && !accepts(access, sent)) {
-      access.unanswered.push(`${path.join('.')} before the browser was trusted`)
-      dispatch({type: 'unauthorized', token: sent})
-      unauthorizedCall()
-    }
+    if (!socket.allows(path)) access.unanswered.push(`${path.join('.')} before the browser was trusted`)
+    const caller = callOptions.signal
     const lifetime = new AbortController()
     access.links.add(lifetime)
-    const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
+    const ended = caller === undefined ? lifetime.signal : AbortSignal.any([caller, lifetime.signal])
     ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
     try {
-      const result: unknown = overWire(await callProcedure(procedure, overWire(input), {signal: ended}))
+      const result = await wire.call([...path], input, {...callOptions, signal: ended})
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
       return heldOpen(result, path, {
         link: lifetime.signal,
-        caller: signal,
-        back: () => backAndTrusted(signal),
-        reopen: () => invoke(path, input, signal),
+        caller,
+        back: () => backAndTrusted(caller),
+        reopen: () => invoke(path, input, callOptions),
       })
     } catch (error) {
       access.links.delete(lifetime)
       if (refusedTrust(error)) dispatch({type: 'unauthorized', token: sent})
-      throw error instanceof ORPCError ? await reconcileORPCError(procedure['~orpc'].errorMap, error) : error
+      throw error
     }
   }
   const backAndTrusted = async (caller: AbortSignal | undefined): Promise<void> => {
@@ -148,7 +170,7 @@ export function fakeConnection(
     callOptions: ClientOptions<RpcClientContext>,
     attempt: number,
   ): Promise<unknown> =>
-    invoke(path, input, callOptions.signal).catch(async (error: unknown) => {
+    invoke(path, input, callOptions).catch(async (error: unknown) => {
       const asked = callOptions.context.shouldRetry
       const again =
         typeof asked === 'function'
@@ -249,6 +271,9 @@ async function* reopenedAfterDrop(stream: AsyncIterable<unknown>, dropped: Dropp
   const reopened = await dropped.reopen()
   if (isAsyncIterable(reopened)) yield* reopened
 }
+
+const undeclaredEngineError: UndeclaredError = (path, failure) =>
+  Log.error('an engine error the procedure does not declare', {path, cause: failure})
 
 export function endLinks(access: Access): void {
   const links = [...access.links]

@@ -1,8 +1,9 @@
 import type {Tracer} from '../../../ai.js'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
-import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@orpc/effect'
-import {implement, type ORPCError, type Implementer} from '@orpc/server'
-import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
+import {middlewareGen, type WithEffectContext} from '@orpc/effect'
+import {implement, type Implementer} from '@orpc/server'
+import {contract} from '@conciv/protocol'
+import {wrapEngineEffect} from '@conciv/protocol/engine-errors'
 import {z} from 'zod'
 import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
 import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
@@ -21,7 +22,7 @@ import type {createHubInstaller} from './hub.js'
 import type {createSettingsStorage} from '../../settings/settings-storage.js'
 import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
-import {Context, Effect, Option, type ManagedRuntime} from 'effect'
+import {Context, Effect, type ManagedRuntime} from 'effect'
 import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
@@ -54,7 +55,7 @@ import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
-import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 export type EngineServices =
@@ -130,32 +131,8 @@ export type RpcDeps = {
 
 export const os: Implementer<typeof contract, EngineRpcContext> = implement(contract).$context<EngineRpcContext>()
 
-function catalogFailure(failure: unknown): unknown {
-  if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.NOT_FOUND.code)
-    return engineErrors.NOT_FOUND({cause: failure})
-  if (isCatalogError(tabErrors._prefix, failure))
-    return engineErrors.UNAVAILABLE({message: failure.message, cause: failure})
-  return failure
-}
-
-function recordEngineError(options: EffectWrapOptions) {
-  return (failure: EvlogError, answer: ORPCError<string, unknown>): Effect.Effect<void> => {
-    const recorded = Effect.serviceOption(EvlogLogger).pipe(
-      Effect.map(Option.map((logger) => logger.set({error: {code: failure.code, why: failure.why, fix: failure.fix}}))),
-      Effect.asVoid,
-    )
-    if (answer.code !== 'INTERNAL_SERVER_ERROR') return recorded
-    return recorded.pipe(
-      Effect.andThen(Log.error('an engine error the procedure does not declare', {path: options.path, cause: failure})),
-    )
-  }
-}
-
-function wrapEngineEffect<A>(effect: Effect.Effect<A, unknown>, options: EffectWrapOptions): Effect.Effect<A, unknown> {
-  return effect.pipe(
-    Effect.mapError(catalogFailure),
-    answerCatalogErrors(engineErrors._prefix, options.procedure['~orpc'].errorMap, recordEngineError(options)),
-  )
+function undeclaredEngineError(path: readonly string[], failure: EvlogError): Effect.Effect<void> {
+  return Log.error('an engine error the procedure does not declare', {path, cause: failure})
 }
 
 function isAuditable(logger: RequestLogger): logger is AuditableLogger {
@@ -165,10 +142,11 @@ function isAuditable(logger: RequestLogger): logger is AuditableLogger {
 export function makeCallContext(
   host: PluginHost,
 ): (logger: RequestLogger | undefined) => Promise<WithEffectContext<EngineServices>> {
+  const engineWrap = wrapEngineEffect(undeclaredEngineError)
   return async (logger) => {
     const services = await host.context()
     const call = logger !== undefined && isAuditable(logger) ? Context.add(services, EvlogLogger, logger) : services
-    return {'effect/context': call, 'effect/wrap': wrapEngineEffect}
+    return {'effect/context': call, 'effect/wrap': engineWrap}
   }
 }
 

@@ -28,6 +28,10 @@
     "./rpc": {
       "types": "./dist/rpc.d.ts",
       "import": "./dist/rpc.js"
+    },
+    "./rpc-handler-options": {
+      "types": "./dist/rpc-handler-options.d.ts",
+      "import": "./dist/rpc-handler-options.js"
     }
   },
   "publishConfig": {
