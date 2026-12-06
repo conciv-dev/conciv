@@ -65,7 +65,14 @@ export type CallRequest = {
   signal: AbortSignal
 }
 
-export type CallSession = {scope: SessionScope; tab: SessionId | null; outside: boolean}
+export type CallKind = 'act' | 'read'
+
+export type Admitted = {
+  scope: SessionScope
+  tab: SessionId | null
+  outside: boolean
+  allow: (signal: AbortSignal) => Promise<string | null>
+}
 
 export type CodeSession = {
   execute: (typescriptCode: string) => Promise<CodeReply>
@@ -83,74 +90,58 @@ type CallPublisher = {
   runOutside: <A, E>(call: Effect.Effect<A, E>, signal: AbortSignal) => Promise<Exit.Exit<A, E>>
 }
 
-type Refusal = (signal: AbortSignal) => Promise<string | null>
-
-type Admission = {session: Refusal; caller: Refusal}
-
 type CodeExecuteError = Extract<CodeExecuteResult, {ok: false}>['error']
 
 const DECLARED_ERROR_PREFIX = /^((?:[a-z][a-z0-9-]*\.)*[A-Z][A-Z0-9_]+): /
 
-export async function callSession(
-  deps: CallDeps,
-  tab: SessionId | undefined,
-  request: CallRequest,
-): Promise<CallSession> {
-  if (tab !== undefined) {
-    if (!(await deps.tabOpen(tab))) throw aiErrors.TAB_NOT_OPEN({tab})
-    return {scope: deps.forSession(tab), tab, outside: false}
-  }
-  const outside = request.trace.hub !== null && request.header === null && request.nativeId === null
-  return {scope: await deps.sessionFor(request.header, request.nativeId), tab: null, outside}
+function allowed(): Promise<string | null> {
+  return Promise.resolve(null)
 }
 
-export async function runInSession(
+export function admitCaller(deps: CallDeps, request: CallRequest): Promise<string | null> {
+  const origin = request.trace.hub
+  return origin === null ? Promise.resolve(null) : deps.hubRefusal(origin.client)
+}
+
+export async function admit(
   deps: CallDeps,
-  session: CallSession,
   request: CallRequest,
-  run: (code: CodeSession) => Promise<CodeReply>,
-): Promise<CodeReply> {
-  const admit: Admission = {
-    session: (signal) => sessionRefusal(deps, session, request, signal),
-    caller: () => callerRefusal(deps, request),
+  tab: SessionId | undefined,
+  kind: CallKind,
+): Promise<Admitted | string> {
+  const refused = await admitCaller(deps, request)
+  if (refused !== null) return refused
+  const hub = request.trace.hub
+  if (request.header !== null || request.nativeId !== null) {
+    const scope = await deps.sessionFor(request.header, request.nativeId)
+    if (tab !== undefined && tab !== scope.id) return aiErrors.TAB_NOT_YOURS({tab}).message
+    return {scope, tab: tab ?? null, outside: false, allow: allowed}
   }
-  return run(await openCodeSession(deps, session, request, admit))
+  if (tab === undefined) {
+    return {scope: await deps.sessionFor(null, null), tab: null, outside: hub !== null, allow: allowed}
+  }
+  if (hub === null) return aiErrors.TAB_NOT_YOURS({tab}).message
+  if (!(await deps.tabOpen(tab))) return aiErrors.TAB_NOT_OPEN({tab}).message
+  const scope = deps.forSession(tab)
+  const allow = (signal: AbortSignal) => deps.admitOutside(scope, hub.client, signal)
+  return {scope, tab, outside: false, allow: kind === 'act' ? allow : allowed}
 }
 
 export function failedReply(error: unknown): CodeReply {
   return {content: [{type: 'text', text: error instanceof Error ? error.message : String(error)}], isError: true}
 }
 
-export function callerRefusal(deps: CallDeps, request: CallRequest): Promise<string | null> {
-  const origin = request.trace.hub
-  return origin === null ? Promise.resolve(null) : deps.hubRefusal(origin.client)
+export function refusedReply(refusal: string): CodeReply {
+  return {content: [{type: 'text', text: refusal}], isError: true}
 }
 
-async function sessionRefusal(
-  deps: CallDeps,
-  session: CallSession,
-  request: CallRequest,
-  signal: AbortSignal,
-): Promise<string | null> {
-  const origin = request.trace.hub
-  const refusal = await callerRefusal(deps, request)
-  if (origin === null || refusal !== null || session.outside) return refusal
-  return (await deps.admitOutside(session.scope, origin.client, signal)) ?? (await deps.hubRefusal(origin.client))
+async function allowedRun(admitted: Admitted, signal: AbortSignal, run: () => Promise<CodeReply>): Promise<CodeReply> {
+  const refused = await admitted.allow(signal)
+  return refused === null ? run() : refusedReply(refused)
 }
 
-async function admitted(refusal: Refusal, signal: AbortSignal, run: () => Promise<CodeReply>): Promise<CodeReply> {
-  const refused = await refusal(signal)
-  if (refused === null) return run()
-  return {content: [{type: 'text', text: refused}], isError: true}
-}
-
-async function openCodeSession(
-  deps: CallDeps,
-  session: CallSession,
-  request: CallRequest,
-  admit: Admission,
-): Promise<CodeSession> {
-  const {scope, tab} = session
+export async function openCodeSession(deps: CallDeps, admitted: Admitted, request: CallRequest): Promise<CodeSession> {
+  const {scope, tab} = admitted
   const hub = request.trace.hub !== null
   const origin = hub ? 'hub' : 'mcp'
   const run = {threadId: scope.id, live: await scope.run.live()}
@@ -166,7 +157,7 @@ async function openCodeSession(
   const emit: ProgramEmit = (program) => {
     void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
   }
-  const capabilities = session.outside ? await deps.outsideCapabilities(scope.id) : undefined
+  const capabilities = admitted.outside ? await deps.outsideCapabilities(scope.id) : undefined
   const runner = await deps.codeRunner(scope.id, publish, origin, capabilities)
   const calls: CallPublisher = {
     publish: mirror.publish,
@@ -194,7 +185,7 @@ async function openCodeSession(
         callId,
         signal: request.signal,
         run: async (signal, report) => {
-          const refused = await admit.session(signal)
+          const refused = await admitted.allow(signal)
           if (refused !== null) return {ok: false, error: {message: refused}, logs: [], calls: []}
           return runExecute(sandbox, typescriptCode, {...calls, signal}, report)
         },
@@ -212,22 +203,21 @@ async function openCodeSession(
       return codeExecuteReply(result)
     },
     discover: (toolNames) =>
-      admitted(admit.session, request.signal, async () => {
+      allowedRun(admitted, request.signal, async () => {
         const discover = sandbox?.discover ?? null
         if (discover === null) return missing('discover_tools')
         return codeDiscoverReply({tools: cappedValue(await discover.run(toolNames))})
       }),
     direct: (name, input) =>
-      admitted(admit.session, request.signal, async () => {
+      allowedRun(admitted, request.signal, async () => {
         const tool = runner?.direct.find((candidate) => candidate.name === name)
         if (tool === undefined) return missing(name)
         return runDirect(tool, input, calls)
       }),
-    wait: (jobs) =>
-      admitted(admit.caller, request.signal, async () => {
-        const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin, emit), tab))
-        return {content: [{type: 'text', text: safeStringify(waited)}]}
-      }),
+    wait: async (jobs) => {
+      const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, origin, emit), tab))
+      return {content: [{type: 'text', text: safeStringify(waited)}]}
+    },
   }
 }
 

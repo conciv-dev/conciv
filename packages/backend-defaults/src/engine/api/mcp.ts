@@ -14,15 +14,17 @@ import {
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
 import type {ToolCatalog} from '../../backend-defaults.js'
-import {createMCPServer, DISCOVER_DESCRIPTION} from '../../ai.js'
+import {createMCPServer, DISCOVER_DESCRIPTION, withProperty} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
 import {
-  callerRefusal,
-  callSession,
+  admit,
+  admitCaller,
   failedReply,
-  runInSession,
+  openCodeSession,
+  refusedReply,
   type CallDeps,
+  type CallKind,
   type CallRequest,
   type CodeSession,
 } from './call-session.js'
@@ -58,9 +60,15 @@ const WaitJobsToolSchema = WaitJobsInputSchema.extend({tab: TabSchema})
 
 const ListTabsToolSchema = z.object({tab: TabSchema})
 
+const DirectArgsSchema = z.looseObject({tab: TabSchema})
+
 export type McpVars = {mcp: CallDeps}
 
-type InSession = (tab: SessionId | undefined, run: (code: CodeSession) => Promise<CodeReply>) => Promise<CodeReply>
+type InSession = (
+  tab: SessionId | undefined,
+  kind: CallKind,
+  run: (code: CodeSession) => Promise<CodeReply>,
+) => Promise<CodeReply>
 
 function sandboxTools(catalog: ToolCatalog, staleness: EngineStaleness, inSession: InSession) {
   if (catalog.inventory === null) return []
@@ -69,12 +77,12 @@ function sandboxTools(catalog: ToolCatalog, staleness: EngineStaleness, inSessio
       name: EXECUTE_TOOL_NAME,
       description: executeDescription(catalog.inventory, staleness),
       inputSchema: ExecuteToolSchema,
-    }).server((args) => inSession(args.tab, (code) => code.execute(args.typescriptCode))),
+    }).server((args) => inSession(args.tab, 'act', (code) => code.execute(args.typescriptCode))),
     defineTool({name: DISCOVER_TOOL_NAME, description: DISCOVER_DESCRIPTION, inputSchema: DiscoverToolSchema}).server(
-      (args) => inSession(args.tab, (code) => code.discover(args.toolNames)),
+      (args) => inSession(args.tab, 'act', (code) => code.discover(args.toolNames)),
     ),
     defineTool({name: WAIT_JOBS_TOOL_NAME, description: WAIT_JOBS_DESCRIPTION, inputSchema: WaitJobsToolSchema}).server(
-      (args) => inSession(args.tab, (code) => code.wait(args.jobs)),
+      (args) => inSession(args.tab, 'read', (code) => code.wait(args.jobs)),
     ),
   ]
 }
@@ -85,17 +93,19 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     description: LIST_TABS_DESCRIPTION,
     inputSchema: ListTabsToolSchema,
   }).server(async (args) => {
-    const refusal = await callerRefusal(deps, request)
-    if (refusal !== null) return failedReply(new Error(refusal))
+    const refusal = await admitCaller(deps, request)
+    if (refusal !== null) return refusedReply(refusal)
     const tabs = await deps.tabRows(args.tab)
     return {content: [{type: 'text', text: safeStringify({tabs})}], structuredContent: {tabs}}
   })
 }
 
 function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStaleness, request: CallRequest) {
-  const inSession: InSession = (tab, run) =>
-    callSession(deps, tab, request)
-      .then((session) => runInSession(deps, session, request, run))
+  const inSession: InSession = (tab, kind, run) =>
+    admit(deps, request, tab, kind)
+      .then(async (admitted) =>
+        typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, admitted, request)),
+      )
       .catch((error: unknown) => {
         deps.runtime.runFork(Effect.logWarning('[mcp] a tool call failed outside its tool', {error}))
         return failedReply(error)
@@ -104,8 +114,13 @@ function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStal
     defineTool({
       name: capability.name,
       description: capability.description,
-      inputSchema: capability.inputSchema,
-    }).server((args) => inSession(undefined, (code) => code.direct(capability.name, args))),
+      inputSchema: withProperty(capability.inputSchema, 'tab', {type: 'string', description: TAB_DESCRIPTION}),
+    }).server((args) => {
+      const parsed = DirectArgsSchema.safeParse(args)
+      if (!parsed.success) return failedReply(parsed.error)
+      const {tab, ...input} = parsed.data
+      return inSession(tab, 'act', (code) => code.direct(capability.name, input))
+    }),
   )
   return [...sandboxTools(catalog, staleness, inSession), ...directTools, listTabsTool(deps, request)]
 }

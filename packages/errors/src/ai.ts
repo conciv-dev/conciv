@@ -29,6 +29,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Call list_tabs and pass the id of an open tab.',
   },
+  TAB_NOT_YOURS: {
+    status: 403,
+    message: ({tab}: {tab: string}) =>
+      `tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`,
+    why: 'A caller bound to a conciv session acts only in that session, and only the conciv hub names a tab to act in.',
+    fix: 'Leave tab out to act in your own session.',
+  },
   TOOL_NOT_IN_SESSION: {
     status: 404,
     message: ({name, session}: {name: string; session: string}) =>

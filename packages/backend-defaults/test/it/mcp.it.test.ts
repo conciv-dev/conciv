@@ -26,10 +26,11 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one', async ({
     createEngine,
     connect,
-    hubAgent,
+    openTab,
+    mcpAgent,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/shelf'], hubAccess: 'open'})
@@ -37,7 +38,7 @@ describe.concurrent('agent tools', () => {
     const before = await widget.sessions.list({includeHidden: true})
     const outside = engine.outside()
 
-    expect((await (await hubAgent(engine)).listTools()).tools.map((tool) => tool.name)).toEqual(
+    expect((await (await mcpAgent(engine)).listTools()).tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['execute_typescript', 'discover_tools', 'wait_jobs', 'list_tabs']),
     )
     const described = await outside.describe()
@@ -68,6 +69,17 @@ describe.concurrent('agent tools', () => {
         text: expect.stringContaining(`${aiErrors.NO_TAB.code}: ${aiErrors.NO_TAB.message}`),
       }),
     )
+
+    await openTab(engine)
+    const hub = await mcpAgent(engine)
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id}})).toEqual({
+      content: [{type: 'text', text: '{"reset":true}'}],
+    })
+    const {sessionId: closed} = await widget.sessions.create()
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed}})).toEqual({
+      content: [{type: 'text', text: aiErrors.TAB_NOT_OPEN({tab: closed}).message}],
+      isError: true,
+    })
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {

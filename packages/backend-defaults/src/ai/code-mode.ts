@@ -10,6 +10,7 @@ import {
   parseWithStandardSchema,
   type Capability,
   type DebugConfig,
+  type JSONSchema,
   type SchemaInput,
   type ToolExecutionContext,
   type ToolResultOutcome,
@@ -255,6 +256,11 @@ function typeText(schema: Record<string, unknown>, name: string): string {
   const rendered = jsonSchemaToTypeScript(schema, name)
   const prefix = `interface ${rendered.name} `
   return rendered.declaration.startsWith(prefix) ? rendered.declaration.slice(prefix.length) : rendered.name
+}
+
+export function withProperty(schema: SchemaInput, name: string, property: JSONSchema): JSONSchema {
+  const json = convertSchemaToJsonSchema(schema) ?? {type: 'object', properties: {}}
+  return {...json, properties: {...json.properties, [name]: property}}
 }
 
 export function describeSchemas(
