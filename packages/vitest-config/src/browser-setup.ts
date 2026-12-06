@@ -16,11 +16,13 @@ declare module 'vitest/browser' {
 const traceFailures = inject('concivTraceFailures')
 
 const lazyRoutes = import.meta.glob('/src/**/*.lazy.{ts,tsx}')
+const shellLazyRoutes = import.meta.glob('@conciv-test-shell/src/**/*.lazy.{ts,tsx}')
 const packageWarmers = import.meta.glob<{default: () => Promise<unknown>}>('/test/utils/warm-lazy-chunks.{ts,tsx}')
 
 beforeAll(async () => {
   await Promise.all([
     ...Object.values(lazyRoutes).map((load) => load()),
+    ...Object.values(shellLazyRoutes).map((load) => load()),
     ...Object.values(packageWarmers).map(async (load) => (await load()).default()),
   ])
 })
