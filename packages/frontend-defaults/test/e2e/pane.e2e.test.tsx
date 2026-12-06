@@ -24,7 +24,7 @@ describe('a saved session that failed', () => {
 })
 
 describe('a reply with a diagram', () => {
-  test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in plain text', async () => {
+  test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in a code block', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     engine.reply(
@@ -48,7 +48,7 @@ describe('a reply with a diagram', () => {
     const unknownLanguage = streamedReply.getByRole('group', {name: 'foo', exact: true})
     await expect.element(unknownLanguage.getByText('foo', {exact: true})).toBeVisible()
     await expect.element(unknownLanguage.getByText('plain words')).toBeVisible()
-    const rewritten = streamedReply.getByRole('group', {name: 'JavaScript', exact: true})
+    const rewritten = streamedReply.getByRole('group', {name: 'js', exact: true})
     await expect.element(rewritten.getByText('let draft = 1')).toBeVisible()
     await expect.element(rewritten.getByText('``', {exact: true})).toBeVisible()
     streaming.release()
@@ -58,21 +58,15 @@ describe('a reply with a diagram', () => {
     expect(screen.getByText('Responding…')).toBeVisible()
     fenceClosed.release()
     expect(await within(reply).findByText('One of them draws.')).toBeVisible()
-    expect(
-      await within(reply).findByText(
-        (_, element) =>
-          element?.tagName === 'PRE' &&
-          element.getAttribute('aria-busy') === null &&
-          element.textContent?.trim() === 'this is not a diagram',
-      ),
-    ).toBeVisible()
     expect(await within(reply).findByRole('graphics-document')).toBeVisible()
     expect(within(reply).getByText('Start')).toBeVisible()
     expect(within(reply).getByText('Done')).toBeVisible()
     expect(within(reply).getAllByRole('graphics-document')).toHaveLength(1)
-    expect(within(reply).getByText('this is not a diagram')).toBeVisible()
-    const code = page.getByRole('article', {name: 'Reply to: Draw both'}).getByRole('group', {name: 'TypeScript'})
-    await expect.element(code.getByText('TypeScript', {exact: true})).toBeVisible()
+    const failedDiagram = streamedReply.getByRole('group', {name: 'mermaid', exact: true})
+    await expect.element(failedDiagram.getByText('this is not a diagram')).toBeVisible()
+    await expect.element(unknownLanguage.getByText('plain words')).toBeVisible()
+    const code = streamedReply.getByRole('group', {name: 'ts', exact: true})
+    await expect.element(code.getByText('ts', {exact: true})).toBeVisible()
     await expect.element(code.getByText('const total = 1 + 1')).toBeVisible()
     await expect.element(code.getByText('const', {exact: true})).toBeVisible()
   })
@@ -222,7 +216,7 @@ describe('stopping and sending again', () => {
     expect(screen.getByText('Responding…')).toBeVisible()
     const streamedCode = page
       .getByRole('article', {name: 'Reply to: Take your time'})
-      .getByRole('group', {name: 'TypeScript'})
+      .getByRole('group', {name: 'ts', exact: true})
     await expect.element(streamedCode.getByText('const total = 1')).toBeVisible()
     await expect.element(streamedCode.getByText('const', {exact: true})).toBeVisible()
     await expect.element(streamedCode.getByRole('button', {name: 'Copy'})).toBeVisible()

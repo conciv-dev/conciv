@@ -13,7 +13,6 @@ import {
 import {memoize} from 'es-toolkit'
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {detectType, load, render, type DiagramType} from 'pele/lazy'
-import {bundledLanguages, bundledLanguagesInfo} from 'shiki/langs'
 import CodeXml from 'lucide-solid/icons/code-xml'
 import {Streamdown, type FenceView, type FencedView, type HighlightCode} from '@conciv/solid-streamdown'
 import {MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
@@ -103,15 +102,8 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
   })
   const busy = () => streaming() || loaded.loading || fonts.loading
   return (
-    <div ref={setFrame} class="chat-diagram">
-      <Show
-        when={shown()}
-        fallback={
-          <pre aria-busy={busy() ? 'true' : undefined}>
-            <code>{props.code}</code>
-          </pre>
-        }
-      >
+    <div ref={setFrame} class="chat-diagram" aria-busy={busy() ? 'true' : undefined}>
+      <Show when={shown()} fallback={<FenceCard language="mermaid" code={props.code} />}>
         {(diagram) => <>{diagram()}</>}
       </Show>
     </div>
@@ -146,25 +138,19 @@ const codeBlockView = memoize((language: string): FenceView => (props) => (
   <RenderedFenceContent language={language} code={props.code} fallback={props.fallback} />
 ))
 
-function highlightableLanguage(language: string): string {
-  return Object.hasOwn(bundledLanguages, language) ? language : 'text'
-}
-
 const MarkdownStreamingContext = createContext<() => boolean>(() => false)
 
-function languageName(language: string): string {
-  if (!language) return 'Text'
-  const known = bundledLanguagesInfo.find((info) => info.id === language || info.aliases?.includes(language))
-  return known?.name ?? language
+function codeFile(language: string, code: string) {
+  const name = language || 'text'
+  return {name, lang: name, contents: fenceCode(code)}
 }
 
 export function FenceCard(props: {language: string; code: string; title?: string; collapsed?: boolean}): JSX.Element {
   const streaming = useContext(MarkdownStreamingContext)
-  const title = () => props.title ?? languageName(props.language)
-  const code = () => fenceCode(props.code)
-  const file = () => ({name: props.language || 'text', lang: highlightableLanguage(props.language), contents: code()})
+  const file = () => codeFile(props.language, props.code)
+  const title = () => props.title ?? file().name
   return (
-    <CodeBlock label={title()} text={code()} maxHeight="log" collapsed={props.collapsed}>
+    <CodeBlock label={title()} text={file().contents} maxHeight="log" collapsed={props.collapsed}>
       <CodeBlockHeader>
         <CodeBlockTitle icon={<CodeXml class="shrink-0 size-3.5" aria-hidden="true" />}>{title()}</CodeBlockTitle>
         <CodeBlockActions>
@@ -177,6 +163,12 @@ export function FenceCard(props: {language: string; code: string; title?: string
     </CodeBlock>
   )
 }
+
+const compactFenceView = memoize((language: string): FenceView => (props) => (
+  <CodeBlockContent file={codeFile(language, props.code)} />
+))
+
+const compactHighlightCode: HighlightCode = (_code, lang) => compactFenceView(fenceLanguage(lang))
 
 const sharedFenceView = memoize((language: string): FenceView => (props) => (
   <FenceCard language={language} code={props.code} />
@@ -202,6 +194,7 @@ export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
         class="chat-markdown-compact"
         allowedLinkPrefixes={NO_LINK_PREFIXES}
         linkBlockPolicy="text-only"
+        highlightCode={compactHighlightCode}
         highlight={highlight()}
       >
         {props.content}

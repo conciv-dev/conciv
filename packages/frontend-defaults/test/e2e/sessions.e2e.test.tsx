@@ -381,6 +381,9 @@ describe('past sessions the CLI started', () => {
     await user.tripleClick(search)
     await user.keyboard('links')
     expect(await screen.findByRole('option', {name: /^Tidy the footer, Edited/})).toBeVisible()
+    await expect
+      .element(page.getByRole('option', {name: /^Tidy the footer, Edited/}).getByText('display', {exact: true}))
+      .toBeVisible()
     expect(screen.getByText('Earlier')).toBeVisible()
     await expect.element(page.getByText('Yesterday', {exact: true})).not.toBeInTheDocument()
   })
