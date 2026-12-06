@@ -77,12 +77,8 @@ describe.concurrent('plugin tools', () => {
     })
     expect(await measure.call({length: 2})).toEqual({tab: VISIBLE, input: {length: 2}})
     expect(await measure.call({length: 3, tabId: HIDDEN})).toEqual({tab: HIDDEN, input: {length: 3}})
-    expect(JSON.parse((await measure.failure({length: 4, tabId: 'e12'})).message)).toEqual(
-      expect.objectContaining({
-        error: expect.objectContaining({
-          message: expect.stringContaining('Invalid arguments for tool "measure_in_tab":\n- tabId: '),
-        }),
-      }),
+    expect((await measure.failure({length: 4, tabId: 'e12'})).message).toContain(
+      'Invalid arguments for tool measure_in_tab: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
       `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call browser_tabs.list`,
