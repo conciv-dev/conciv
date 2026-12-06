@@ -32,6 +32,8 @@ const DraftSessionSchema = z.object({sessionId: z.string()})
 
 type SessionPage = Awaited<ReturnType<EngineClient['sessions']['list']>>
 
+type CreatedSession = Awaited<ReturnType<EngineClient['sessions']['create']>>
+
 function withoutSessionOnPage<Page extends {sessions: readonly {id: string}[]}>(page: Page, sessionId: string): Page {
   if (!page.sessions.some((session) => session.id === sessionId)) return page
   return {...page, sessions: page.sessions.filter((session) => session.id !== sessionId)}
@@ -84,6 +86,7 @@ export type AppData = {
   invalidateSession: (sessionId: string) => Promise<void>
   seedSession: (row: SessionMeta) => Promise<void>
   createSession: () => Promise<{sessionId: string}>
+  sessionCreated: (created: CreatedSession) => void
   readDraft: (sessionId: string) => Promise<DraftRow | null>
   cachedDraft: (sessionId: string) => DraftRow | null | undefined
   saveDraft: (save: DraftSave) => Promise<boolean>
@@ -187,8 +190,7 @@ export function makeAppData(
   type ListedPages<Procedure extends 'list' | 'search'> = NonNullable<
     ReturnType<typeof queryClient.getQueryData<unknown, ReturnType<(typeof utils.sessions)[Procedure]['infiniteKey']>>>
   >
-  const createSession = async (): Promise<{sessionId: string}> => {
-    const {sessionId, session} = await rpc.sessions.create(undefined)
+  const sessionCreated = ({sessionId, session}: CreatedSession): void => {
     seed(session)
     queryClient.setQueriesData<SessionPage>({queryKey: utils.sessions.list.key({type: 'query'})}, (data) =>
       data ? withSessionOnPage(data, session) : data,
@@ -197,7 +199,11 @@ export function makeAppData(
       withSessionInPages(data, session),
     )
     void invalidateSession(sessionId)
-    return {sessionId}
+  }
+  const createSession = async (): Promise<{sessionId: string}> => {
+    const created = await rpc.sessions.create(undefined)
+    sessionCreated(created)
+    return {sessionId: created.sessionId}
   }
   const endDraftSaves = (sessionId: string): void => {
     queryClient.setQueryData(draftQuery(sessionId).queryKey, null)
@@ -272,6 +278,7 @@ export function makeAppData(
     invalidateSession,
     seedSession,
     createSession,
+    sessionCreated,
     readDraft: (sessionId) => queryClient.ensureQueryData(draftQuery(sessionId)),
     cachedDraft: (sessionId) => queryClient.getQueryData(draftQuery(sessionId).queryKey),
     saveDraft,

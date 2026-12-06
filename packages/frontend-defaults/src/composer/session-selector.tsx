@@ -1,4 +1,5 @@
-import {createMemo, createUniqueId, mapArray, Show, type JSX} from 'solid-js'
+import {log} from 'evlog'
+import {createMemo, createUniqueId, mapArray, onCleanup, Show, type JSX} from 'solid-js'
 import {createStore, reconcile} from 'solid-js/store'
 import {
   Button,
@@ -21,7 +22,15 @@ import type {ConcivTimings} from '../app/platform.js'
 import {createDateNow} from '@solid-primitives/date'
 import {createDebouncer} from '@tanstack/solid-pacer'
 import {useNavigate, useRouteContext, useSearch} from '@tanstack/solid-router'
-import {keepPreviousData, useInfiniteQuery, useQuery} from '@conciv/client'
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryFunctionContext,
+  type QueryKey,
+} from '@conciv/client'
 import {groupBy, isEqual, uniqBy} from 'es-toolkit'
 import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
@@ -31,6 +40,7 @@ import X from 'lucide-solid/icons/x'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {HarnessListCursor} from '@conciv/types/harness-types'
 import {useAnnounce, useAppData} from '../app/context.js'
+import type {AppData} from '../data/app-data.js'
 import {useHarnesses} from '../data/harness-meta.js'
 import {createResumeCopy} from './resume-copy.js'
 import {SessionPreview} from './session-preview.js'
@@ -69,6 +79,28 @@ type Elsewhere = {cwd: string; project: string; resume: string | null}
 type PickerRow = Bucket | PickerSession
 
 type PickerPage = {sessions: PickerSession[]; next: HarnessListCursor | null}
+
+type PickerCursor = HarnessListCursor | null
+
+function pickerQuery<Key extends QueryKey, Page extends PickerPage>(options: {
+  queryKey: Key
+  queryFn: (context: QueryFunctionContext<Key, PickerCursor>) => Page | Promise<Page>
+}) {
+  return {
+    queryKey: options.queryKey,
+    queryFn: (context: QueryFunctionContext<QueryKey, PickerCursor>): PickerPage | Promise<PickerPage> =>
+      options.queryFn({...context, queryKey: options.queryKey}),
+  }
+}
+
+async function refreshSearchOnIndexChange(appData: AppData, queryClient: QueryClient, signal: AbortSignal) {
+  let seen: number | undefined
+  for await (const {version} of await appData.client.sessions.changes(undefined, {signal})) {
+    if (version !== (seen ?? version))
+      void queryClient.invalidateQueries({queryKey: appData.utils.sessions.search.key()})
+    seen = version
+  }
+}
 
 function pickBucket(updatedAt: number, now: number): Bucket {
   if (updatedAt >= new Date(now).setHours(0, 0, 0, 0)) return 'Today'
@@ -154,8 +186,13 @@ export function SessionSelector(props: {
     searchWriter.maybeExecute(details.inputValue.trim())
     if (details.inputValue.trim() === '') searchWriter.flush()
   }
-  const indexed = useQuery(() => appData.utils.sessions.changes.liveOptions())
-  const indexVersion = () => ({indexVersion: indexed.data?.version ?? null})
+  const queryClient = useQueryClient()
+  const following = new AbortController()
+  onCleanup(() => following.abort())
+  refreshSearchOnIndexChange(appData, queryClient, following.signal).catch((error: unknown) => {
+    if (!following.signal.aborted)
+      log.error({action: 'sessions', message: 'stopped following the session search index', error})
+  })
   const pageInput = (cursor: HarnessListCursor | null) => ({cursor, limit: PAGE_SIZE})
   const searchInput = (term: string) => (cursor: HarnessListCursor | null) => ({
     term,
@@ -163,25 +200,14 @@ export function SessionSelector(props: {
     limit: PAGE_SIZE,
     everywhere: allProjects(),
   })
-  const pagesKey = (term: string) =>
-    term === ''
-      ? appData.utils.sessions.list.infiniteKey({input: pageInput, initialPageParam: null})
-      : [
-          ...appData.utils.sessions.search.infiniteKey({input: searchInput(term), initialPageParam: null}),
-          indexVersion(),
-        ]
-  const pages = (term: string, cursor: HarnessListCursor | null, signal: AbortSignal): Promise<PickerPage> =>
-    term === ''
-      ? appData.utils.sessions.list.call(pageInput(cursor), {signal})
-      : appData.utils.sessions.search.call(searchInput(term)(cursor), {signal})
   const list = useInfiniteQuery(() => {
     const term = search()
+    const paging = {initialPageParam: null, getNextPageParam: (page: PickerPage) => page.next}
     return {
-      queryKey: pagesKey(term),
-      queryFn: ({pageParam, signal}: {pageParam: HarnessListCursor | null; signal: AbortSignal}) =>
-        pages(term, pageParam, signal),
-      initialPageParam: null,
-      getNextPageParam: (page: PickerPage) => page.next,
+      ...(term === ''
+        ? pickerQuery(appData.utils.sessions.list.infiniteOptions({input: pageInput, ...paging}))
+        : pickerQuery(appData.utils.sessions.search.infiniteOptions({input: searchInput(term), ...paging}))),
+      ...paging,
       placeholderData: keepPreviousData,
       reconcile: (previous, next) => reconcile(structuredClone(next), {key: 'id'})(previous),
     }

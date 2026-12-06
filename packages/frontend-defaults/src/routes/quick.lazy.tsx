@@ -11,7 +11,7 @@ import X from 'lucide-solid/icons/x'
 import {useAppData, useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
-import {useStartSession} from '../app/start-session.js'
+import {useStartFailed} from '../app/start-session.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
 import {ContextTracker} from '../pane/context-tracker.js'
@@ -161,8 +161,14 @@ function QuickLayer(): JSX.Element {
     resetPaneFlex(rowEl)
   }
 
-  const startSession = useStartSession()
-  const createFreshPane = useMutation(() => ({scope: PANE_SESSIONS_SCOPE, mutationFn: startSession}))
+  const startFailed = useStartFailed()
+  const createFreshPane = useMutation(() =>
+    appData.utils.sessions.create.mutationOptions({
+      scope: PANE_SESSIONS_SCOPE,
+      onSuccess: appData.sessionCreated,
+      onError: startFailed,
+    }),
+  )
 
   const addFreshPane = (): void => {
     if (createFreshPane.isPending) return
