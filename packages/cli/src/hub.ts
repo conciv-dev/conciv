@@ -37,7 +37,7 @@ const HUB_TOOLS: readonly HubTool[] = [
   {
     name: 'execute_typescript',
     description:
-      'Run TypeScript in the sandbox of a conciv dev server, acting in the tab passed as tab. Every capability is an async external_* function; call discover_tools first for their typed signatures. A script still running after 10 s is answered as a job to read with wait_jobs.',
+      'Run TypeScript in the sandbox of a conciv dev server, acting in the tab passed as tab. Every capability is an async external_* function; call discover_tools first for their typed signatures. A script still running is answered as a job to read with wait_jobs.',
     inputSchema: {
       type: 'object',
       properties: {typescriptCode: {type: 'string', description: 'The script; return its result.'}, tab: TAB_INPUT},
@@ -57,7 +57,7 @@ const HUB_TOOLS: readonly HubTool[] = [
   {
     name: 'wait_jobs',
     description:
-      'Wait up to 20 s for the jobs execute_typescript answered as running, in the tab passed as tab, and return each one that finished.',
+      'Wait for the jobs execute_typescript answered as running, in the tab passed as tab, and return each one that finished.',
     inputSchema: {
       type: 'object',
       properties: {jobs: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
