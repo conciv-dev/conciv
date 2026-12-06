@@ -57,6 +57,7 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@lydell/node-pty": "catalog:",
+    "@modelcontextprotocol/server": "catalog:",
     "@orpc/client": "catalog:",
     "@tanstack/ai-mcp": "catalog:",
     "@types/node": "catalog:",

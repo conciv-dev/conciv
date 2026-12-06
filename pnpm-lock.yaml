@@ -54,6 +54,9 @@ catalogs:
     '@modelcontextprotocol/sdk':
       specifier: ^1.32.2
       version: 1.32.2
+    '@modelcontextprotocol/server':
+      specifier: 2.4.0
+      version: 2.4.0
     '@npmcli/arborist':
       specifier: 9.4.0
       version: 9.4.0
@@ -2863,6 +2866,9 @@ importers:
       '@lydell/node-pty':
         specifier: 'catalog:'
         version: 1.1.0
+      '@modelcontextprotocol/server':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@orpc/client':
         specifier: 'catalog:'
         version: 2.0.0-beta.53
