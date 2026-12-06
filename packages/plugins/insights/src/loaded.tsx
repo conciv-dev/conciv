@@ -1,4 +1,4 @@
-import {ErrorBoundary, For, Show, Suspense, type JSX} from 'solid-js'
+import {ErrorBoundary, Show, Suspense, type JSX} from 'solid-js'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
 import type {DetailsDeps} from './details-deps.js'
@@ -80,21 +80,8 @@ export function NoRows(props: NoRowsProps): JSX.Element {
   )
 }
 
-export function Parts(props: {values: readonly string[]}): JSX.Element {
-  return (
-    <span class="flex flex-wrap gap-x-1.5 min-w-0">
-      <For each={props.values.filter((value) => value !== '')}>
-        {(value, index) => (
-          <>
-            <Show when={index() > 0}>
-              <span aria-hidden="true">·</span>
-            </Show>
-            <span class="tabular-nums">{value}</span>
-          </>
-        )}
-      </For>
-    </span>
-  )
+export function Dot(): JSX.Element {
+  return <span aria-hidden="true">·</span>
 }
 
 export const SECTION = 'flex flex-1 flex-col gap-3 min-h-0 px-3'

@@ -1,6 +1,6 @@
 import type {InternalUi} from '@internal/frontend-app-api'
 import type {Tone} from './details.js'
-import {formatCost, formatDuration, formatTokens} from './format.js'
+import {Cost, Count, Duration} from './numbers.js'
 import type {Run, RunStatus} from './rpc.js'
 import type {Column} from './table.js'
 
@@ -18,6 +18,12 @@ export const STATUS_TONE: Readonly<Record<RunStatus, Tone>> = {
   completed: 'success',
   failed: 'danger',
   aborted: 'neutral',
+}
+
+function totalTokens(run: Run): number | undefined {
+  const usage = run.usage
+  if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return undefined
+  return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
 }
 
 export function runColumns(ui: InternalUi): Column<Run>[] {
@@ -44,7 +50,11 @@ export function runColumns(ui: InternalUi): Column<Run>[] {
       id: 'cost',
       header: 'Cost',
       width: 72,
-      cell: (run) => <span class="tabular-nums">{formatCost(run.usage?.totalCostUsd)}</span>,
+      cell: (run) => (
+        <span class="tabular-nums">
+          <Cost ui={ui} value={run.usage?.totalCostUsd} />
+        </span>
+      ),
     },
     {id: 'harness', header: 'Harness', width: 88, shownFrom: '2xl', cell: (run) => run.harnessId},
     {
@@ -52,14 +62,22 @@ export function runColumns(ui: InternalUi): Column<Run>[] {
       header: 'Duration',
       width: 80,
       shownFrom: 'xl',
-      cell: (run) => <span class="tabular-nums">{formatDuration(run.durationMs)}</span>,
+      cell: (run) => (
+        <span class="tabular-nums">
+          <Duration ui={ui} value={run.durationMs} />
+        </span>
+      ),
     },
     {
       id: 'tokens',
       header: 'Tokens',
-      width: 136,
+      width: 80,
       shownFrom: '3xl',
-      cell: (run) => <span class="tabular-nums">{formatTokens(run.usage)}</span>,
+      cell: (run) => (
+        <span class="tabular-nums">
+          <Count ui={ui} value={totalTokens(run)} />
+        </span>
+      ),
     },
     {
       id: 'error',

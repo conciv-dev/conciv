@@ -9,7 +9,8 @@ import {Chart} from '@tanstack/charts/solid'
 import {tooltip} from '@tanstack/charts/tooltip'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import type {InternalUi} from '@internal/frontend-app-api'
-import {countLabel, formatBucket, formatBucketSpan, formatCost, formatCount, RANGES, rangeLabel} from './format.js'
+import {formatBucket, formatBucketSpan, formatCost, formatCount, plural, RANGES, rangeLabel} from './format.js'
+import {Cost, Count} from './numbers.js'
 import type {InsightsData, ResultEntry} from './insights-data.js'
 import type {Range, RunStatus} from './rpc.js'
 import {FILTERS, Loaded, SECTION, type SectionProps} from './loaded.js'
@@ -95,7 +96,7 @@ type Drill = () => void
 function Tile(props: {
   ui: InternalUi
   label: string
-  value: string
+  value: JSX.Element
   buckets: readonly Bucket[]
   onOpen: Drill
 }): JSX.Element {
@@ -217,7 +218,9 @@ function CostChart(props: {
           <Show when={tip.points[0]?.datum}>
             {(bucket) => (
               <TipCard title={formatBucketSpan(props.range, bucket().start, bucket().start + readStep(props.buckets))}>
-                <span class="tabular-nums">{formatCost(bucket().value)}</span>
+                <span class="tabular-nums">
+                  <Cost ui={props.ui} value={bucket().value} />
+                </span>
               </TipCard>
             )}
           </Show>
@@ -300,11 +303,15 @@ function RunsChart(props: {
                     {(entry) => (
                       <span class="flex gap-1.5 items-center">
                         <span aria-hidden="true" class={`rounded-chat-pill size-2 ${GROUP_SWATCH[entry.group]}`} />
-                        <span class="tabular-nums">{`${entry.group} ${formatCount(entry.count)}`}</span>
+                        <span class="tabular-nums">
+                          {entry.group} <Count ui={props.ui} value={entry.count} />
+                        </span>
                       </span>
                     )}
                   </For>
-                  <span class="tabular-nums">{`Total ${formatCount(sumBy(counts(), (entry) => entry.count))}`}</span>
+                  <span class="tabular-nums">
+                    Total <Count ui={props.ui} value={sumBy(counts(), (entry) => entry.count)} />
+                  </span>
                 </TipCard>
               )
             }}
@@ -369,7 +376,9 @@ function ErrorsChart(props: {
           <Show when={tip.points[0]?.datum}>
             {(entry) => (
               <TipCard title={entry().service}>
-                <span class="tabular-nums">{countLabel(entry().count, 'error', 'errors')}</span>
+                <span class="tabular-nums">
+                  <Count ui={props.ui} value={entry().count} /> {plural(entry().count, 'error', 'errors')}
+                </span>
               </TipCard>
             )}
           </Show>
@@ -466,28 +475,28 @@ function OverviewBody(props: {
         <Tile
           ui={props.ui}
           label="Cost"
-          value={formatCost(total('cost'))}
+          value={<Cost ui={props.ui} value={total('cost')} />}
           buckets={readTile(tiles(), 'cost')}
           onOpen={() => props.drill.runs([])}
         />
         <Tile
           ui={props.ui}
           label="Runs"
-          value={formatCount(total('runs'))}
+          value={<Count ui={props.ui} value={total('runs')} />}
           buckets={readTile(tiles(), 'runs')}
           onOpen={() => props.drill.runs([])}
         />
         <Tile
           ui={props.ui}
           label="Failed runs"
-          value={formatCount(total('failedRuns'))}
+          value={<Count ui={props.ui} value={total('failedRuns')} />}
           buckets={readTile(tiles(), 'failedRuns')}
           onOpen={() => props.drill.runs(['failed'])}
         />
         <Tile
           ui={props.ui}
           label="Errors"
-          value={formatCount(total('errors'))}
+          value={<Count ui={props.ui} value={total('errors')} />}
           buckets={readTile(tiles(), 'errors')}
           onOpen={() => props.drill.errors('')}
         />

@@ -979,6 +979,10 @@ export interface UiRelativeTimeProps {
   readonly value: Date
 }
 
+export interface UiFormatNumberProps extends Intl.NumberFormatOptions {
+  readonly value: number
+}
+
 export interface UiAvatarProps {
   readonly name: string
   readonly src?: string
@@ -1252,6 +1256,18 @@ export interface Ui {
    * ```
    */
   RelativeTime(props: UiRelativeTimeProps): JSX.Element
+  /**
+   * A number as text, formatted for the app's locale: a count, a duration, a cost, a share. It takes the options
+   * `Intl.NumberFormat` takes, so units, currencies and fraction digits read the same everywhere in the app.
+   *
+   * @param props - The number as `value`, and the `Intl.NumberFormat` options that format it.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.FormatNumber value={run.costUsd} style="currency" currency="USD" />
+   * ```
+   */
+  FormatNumber(props: UiFormatNumberProps): JSX.Element
   /**
    * A person's round avatar: their image, or their initials while there is none or it fails to load.
    *

@@ -4,10 +4,12 @@ import {isEqual, median, sumBy} from 'es-toolkit'
 import {inArray, useLiveQuery} from '@tanstack/solid-db'
 import {useQueryClient} from '@conciv/client'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions} from './details-deps.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
-import {countLabel, formatCost, formatDuration, RANGES, rangeLabel} from './format.js'
-import {FILTERS, Loaded, NoRows, Parts, SECTION, type SectionProps} from './loaded.js'
+import {countLabel, plural, RANGES, rangeLabel} from './format.js'
+import {Cost, Count, Duration} from './numbers.js'
+import {Dot, FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import {RUN_STATUSES, type Range, type Run, type RunStatus} from './rpc.js'
 import {runColumns, STATUS_LABEL} from './run-rows.js'
 import {runTargets} from './session-details.js'
@@ -25,21 +27,32 @@ function filterNames(filters: RunFilters): string[] {
   ].filter((name) => name !== '')
 }
 
-function RunsSummary(props: {runs: readonly Run[]}): JSX.Element {
+function RunsSummary(props: {ui: InternalUi; runs: readonly Run[]}): JSX.Element {
   const durations = createMemo(() => props.runs.flatMap((run) => (run.durationMs === null ? [] : [run.durationMs])))
-  const statistic = (label: string, value: () => string): string =>
-    durations().length > 0 ? `${label} ${value()}` : ''
+  const failed = () => props.runs.filter((run) => run.status === 'failed').length
   return (
-    <p class="text-chat-md text-chat-text margin-reset shrink-0">
-      <Parts
-        values={[
-          countLabel(props.runs.length, 'run shown', 'runs shown'),
-          `${props.runs.filter((run) => run.status === 'failed').length} failed`,
-          `${formatCost(sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0))} total`,
-          statistic('median', () => formatDuration(median(durations()))),
-          statistic('slowest', () => formatDuration(Math.max(...durations()))),
-        ]}
-      />
+    <p class="text-chat-md text-chat-text margin-reset flex shrink-0 flex-wrap gap-x-1.5 min-w-0 tabular-nums">
+      <span>
+        <Count ui={props.ui} value={props.runs.length} /> {plural(props.runs.length, 'run shown', 'runs shown')}
+      </span>
+      <Dot />
+      <span>
+        <Count ui={props.ui} value={failed()} /> failed
+      </span>
+      <Dot />
+      <span>
+        <Cost ui={props.ui} value={sumBy(props.runs, (run) => run.usage?.totalCostUsd ?? 0)} /> total
+      </span>
+      <Show when={durations().length > 0}>
+        <Dot />
+        <span>
+          median <Duration ui={props.ui} value={median(durations())} />
+        </span>
+        <Dot />
+        <span>
+          slowest <Duration ui={props.ui} value={Math.max(...durations())} />
+        </span>
+      </Show>
     </p>
   )
 }
@@ -80,7 +93,7 @@ function RunsList(
         />
       }
     >
-      <RunsSummary runs={runs()} />
+      <RunsSummary ui={props.ui} runs={runs()} />
       <Table
         ui={props.ui}
         label="Runs"

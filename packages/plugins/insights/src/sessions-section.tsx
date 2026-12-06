@@ -5,22 +5,13 @@ import {useQueryClient} from '@conciv/client'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions} from './details-deps.js'
 import {DetailsDrawer, openDetails} from './details-drawer.js'
-import {formatCost, formatCount} from './format.js'
+import {Blank, Cost, Count} from './numbers.js'
 import {Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
 import type {SessionRow} from './rpc.js'
 import {Table, type Column} from './table.js'
 import type {Target} from './view-state.js'
 
 const PAGE = 30
-
-function Blank(): JSX.Element {
-  return (
-    <span class="text-chat-text-3">
-      <span aria-hidden="true">–</span>
-      <span class="sr-only">None</span>
-    </span>
-  )
-}
 
 function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
   return [
@@ -53,7 +44,9 @@ function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
       width: 64,
       cell: (session) => (
         <Show when={session.runs > 0} fallback={<Blank />}>
-          <span class="tabular-nums">{formatCount(session.runs)}</span>
+          <span class="tabular-nums">
+            <Count ui={ui} value={session.runs} />
+          </span>
         </Show>
       ),
     },
@@ -63,7 +56,9 @@ function sessionColumns(ui: InternalUi): Column<SessionRow>[] {
       width: 72,
       cell: (session) => (
         <Show when={session.cost > 0} fallback={<Blank />}>
-          <span class="tabular-nums">{formatCost(session.cost)}</span>
+          <span class="tabular-nums">
+            <Cost ui={ui} value={session.cost} />
+          </span>
         </Show>
       ),
     },

@@ -1,9 +1,10 @@
 import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {partition} from 'es-toolkit'
 import {useQuery} from '@conciv/client'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions, type KindProps} from './details-deps.js'
 import {Details, DetailsSection, Fact, LinkFact, formatExact, type StatusPart} from './details.js'
-import {formatCost, formatCount, formatDuration} from './format.js'
+import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
 import type {Run} from './rpc.js'
 import {STATUS_LABEL, STATUS_TONE} from './run-rows.js'
@@ -30,27 +31,29 @@ function errorsFirst<Row extends {readonly level: string}>(rows: readonly Row[])
   return [...errors, ...rest]
 }
 
-type UsageStat = {readonly label: string; readonly value: string}
+type UsageStat = {readonly label: string; readonly value: number; readonly Value: typeof Count}
 
 function usageStats(run: Run): UsageStat[] {
   const usage = run.usage
   if (usage === null) return []
-  const stats: readonly [string, number | undefined, (value: number) => string][] = [
-    ['Cost', usage.totalCostUsd, formatCost],
-    ['Input tokens', usage.inputTokens, formatCount],
-    ['Output tokens', usage.outputTokens, formatCount],
-    ['Cache read', usage.cacheReadTokens, formatCount],
+  const stats: readonly [string, number | undefined, typeof Count][] = [
+    ['Cost', usage.totalCostUsd, Cost],
+    ['Input tokens', usage.inputTokens, Count],
+    ['Output tokens', usage.outputTokens, Count],
+    ['Cache read', usage.cacheReadTokens, Count],
   ]
-  return stats.flatMap(([label, value, format]) => (value === undefined ? [] : [{label, value: format(value)}]))
+  return stats.flatMap(([label, value, Value]) => (value === undefined ? [] : [{label, value, Value}]))
 }
 
-function ContextUsed(props: {used: number; window: number}): JSX.Element {
+function ContextUsed(props: {ui: InternalUi; used: number; window: number}): JSX.Element {
   const share = () => Math.min(1, props.used / props.window)
   return (
     <div class="flex flex-col gap-1.5">
       <div class="text-chat-sm flex gap-2 justify-between">
         <span class="text-chat-text-3">Context used</span>
-        <span class="text-chat-text tabular-nums">{`${formatCount(props.used)} of ${formatCount(props.window)} tokens`}</span>
+        <span class="text-chat-text tabular-nums">
+          <Count ui={props.ui} value={props.used} /> of <Count ui={props.ui} value={props.window} /> tokens
+        </span>
       </div>
       <div
         role="progressbar"
@@ -61,7 +64,7 @@ function ContextUsed(props: {used: number; window: number}): JSX.Element {
         aria-valuetext={PERCENT.format(share())}
         class="rounded-chat-pill bg-chat-fill-strong h-1.5 overflow-hidden"
       >
-        <div class="rounded-chat-pill bg-chat-accent h-full" style={{width: PERCENT.format(share())}} />
+        <div class="rounded-chat-pill bg-chat-accent h-full" style={{width: `${share() * 100}%`}} />
       </div>
     </div>
   )
@@ -83,7 +86,7 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
     STATUS_LABEL[run().status],
     run().harnessId,
     {moment: run().startedAt},
-    ...(run().durationMs === null ? [] : [formatDuration(run().durationMs)]),
+    ...(run().durationMs === null ? [] : [{duration: run().durationMs ?? 0}]),
   ]
   return (
     <Details
@@ -120,7 +123,9 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
           <Show when={run().usage?.numTurns}>
             {(turns) => (
               <Fact label="Turns">
-                <span class="tabular-nums">{formatCount(turns())}</span>
+                <span class="tabular-nums">
+                  <Count ui={props.deps.ui} value={turns()} />
+                </span>
               </Fact>
             )}
           </Show>
@@ -147,7 +152,9 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
                   {(stat) => (
                     <Stat.Root>
                       <Stat.Label>{stat.label}</Stat.Label>
-                      <Stat.ValueText>{stat.value}</Stat.ValueText>
+                      <Stat.ValueText>
+                        <stat.Value ui={props.deps.ui} value={stat.value} />
+                      </Stat.ValueText>
                     </Stat.Root>
                   )}
                 </For>
@@ -156,7 +163,7 @@ function RunBody(props: KindProps<'run'>): JSX.Element {
             <Show when={run().usage?.contextTokens}>
               {(used) => (
                 <Show when={run().usage?.contextWindow}>
-                  {(window) => <ContextUsed used={used()} window={window()} />}
+                  {(window) => <ContextUsed ui={props.deps.ui} used={used()} window={window()} />}
                 </Show>
               )}
             </Show>

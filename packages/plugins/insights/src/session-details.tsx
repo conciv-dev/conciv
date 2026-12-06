@@ -1,8 +1,9 @@
 import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
 import {useInfiniteQuery, useQuery} from '@conciv/client'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {sessionOptions, type DetailsDeps, type KindProps, type Navigation} from './details-deps.js'
 import {Details, DetailsSection, Fact, IdFact, formatExact, type StatusPart} from './details.js'
-import {formatCost, formatCount} from './format.js'
+import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
 import type {Run, SessionRow} from './rpc.js'
 import {runColumns} from './run-rows.js'
@@ -72,12 +73,12 @@ function SessionRuns(props: {deps: DetailsDeps; navigation: Navigation; id: stri
   )
 }
 
-function Totals(props: {session: SessionRow}): JSX.Element {
+function Totals(props: {ui: InternalUi; session: SessionRow}): JSX.Element {
   const stats = () => [
-    {label: 'Runs', value: formatCount(props.session.runs)},
-    {label: 'Failed', value: formatCount(props.session.failedRuns)},
-    {label: 'Cost', value: formatCost(props.session.cost)},
-    {label: 'Tokens', value: formatCount(props.session.tokens.input + props.session.tokens.output)},
+    {label: 'Runs', value: props.session.runs, Value: Count},
+    {label: 'Failed', value: props.session.failedRuns, Value: Count},
+    {label: 'Cost', value: props.session.cost, Value: Cost},
+    {label: 'Tokens', value: props.session.tokens.input + props.session.tokens.output, Value: Count},
   ]
   return (
     <DetailsSection title="Totals">
@@ -86,7 +87,9 @@ function Totals(props: {session: SessionRow}): JSX.Element {
           {(stat) => (
             <Stat.Root>
               <Stat.Label>{stat.label}</Stat.Label>
-              <Stat.ValueText>{stat.value}</Stat.ValueText>
+              <Stat.ValueText>
+                <stat.Value ui={props.ui} value={stat.value} />
+              </Stat.ValueText>
             </Stat.Root>
           )}
         </For>
@@ -124,7 +127,7 @@ function SessionBody(props: KindProps<'session'> & {session: SessionRow}): JSX.E
       }
     >
       <Show when={props.session.runs > 0}>
-        <Totals session={props.session} />
+        <Totals ui={props.deps.ui} session={props.session} />
       </Show>
       <Suspense fallback={<props.deps.ui.Loading title="Loading the runs of this session" />}>
         <SessionRuns deps={props.deps} navigation={props.navigation} id={props.session.id} />

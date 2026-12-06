@@ -1,7 +1,9 @@
-import {createMemo, createUniqueId, For, onMount, Show, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, For, Match, onMount, Show, Switch, type JSX} from 'solid-js'
 import {createElementSize} from '@solid-primitives/resize-observer'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {DataList} from './data-list.js'
+import {plural} from './format.js'
+import {Count, Duration} from './numbers.js'
 
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'running'
 
@@ -19,20 +21,45 @@ export function Moment(props: {ui: InternalUi; value: number | string}): JSX.Ele
   )
 }
 
-export type StatusPart = string | {readonly prefix?: string; readonly moment: number | string}
+export type StatusPart =
+  | string
+  | {readonly prefix?: string; readonly moment: number | string}
+  | {readonly duration: number}
+  | {readonly prefix: string; readonly count: number; readonly one: string; readonly other: string}
+
+function readMoment(part: StatusPart) {
+  return typeof part === 'object' && 'moment' in part ? part : undefined
+}
+
+function readDuration(part: StatusPart) {
+  return typeof part === 'object' && 'duration' in part ? part : undefined
+}
+
+function readCount(part: StatusPart) {
+  return typeof part === 'object' && 'count' in part ? part : undefined
+}
 
 function StatusText(props: {ui: InternalUi; part: StatusPart}): JSX.Element {
-  const timed = () => (typeof props.part === 'string' ? undefined : props.part)
-  const text = () => (typeof props.part === 'string' ? props.part : '')
   return (
-    <Show when={timed()} fallback={text()}>
-      {(moment) => (
-        <>
-          <Show when={moment().prefix}>{(prefix) => `${prefix()} `}</Show>
-          <Moment ui={props.ui} value={moment().moment} />
-        </>
-      )}
-    </Show>
+    <Switch fallback={typeof props.part === 'string' ? props.part : ''}>
+      <Match when={readMoment(props.part)}>
+        {(part) => (
+          <>
+            <Show when={part().prefix}>{(prefix) => `${prefix()} `}</Show>
+            <Moment ui={props.ui} value={part().moment} />
+          </>
+        )}
+      </Match>
+      <Match when={readDuration(props.part)}>{(part) => <Duration ui={props.ui} value={part().duration} />}</Match>
+      <Match when={readCount(props.part)}>
+        {(part) => (
+          <>
+            {part().prefix} <Count ui={props.ui} value={part().count} />{' '}
+            {plural(part().count, part().one, part().other)}
+          </>
+        )}
+      </Match>
+    </Switch>
   )
 }
 

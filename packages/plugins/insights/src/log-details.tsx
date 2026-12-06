@@ -1,11 +1,13 @@
 import {createMemo, Show, Suspense, type JSX} from 'solid-js'
 import {omit} from 'es-toolkit'
 import {useQuery} from '@conciv/client'
+import type {InternalUi} from '@internal/frontend-app-api'
 import {minDelay} from '@conciv/frontend-plugin-api'
 import {sessionOptions, type DetailsDeps, type KindProps, type Navigation} from './details-deps.js'
 import {DataList} from './data-list.js'
 import {Details, DetailsSection, Fact, IdFact, LinkFact, type StatusPart, type Tone} from './details.js'
-import {countLabel, formatDuration, shortId} from './format.js'
+import {shortId} from './format.js'
+import {Duration} from './numbers.js'
 import type {LogRow} from './insights-data.js'
 import {
   collapseRepeats,
@@ -53,17 +55,14 @@ const EXACT_TIME = new Intl.DateTimeFormat(undefined, {
   hourCycle: 'h23',
 })
 
-const BYTES = new Intl.NumberFormat(undefined, {
-  style: 'unit',
-  unit: 'byte',
-  notation: 'compact',
-  unitDisplay: 'narrow',
-})
+const BYTES: Intl.NumberFormatOptions = {style: 'unit', unit: 'byte', notation: 'compact', unitDisplay: 'narrow'}
 
-const UNITLESS = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3})
-
-function formatVital(name: string | undefined, value: number): string {
-  return name === 'CLS' ? UNITLESS.format(value) : formatDuration(value)
+function Vital(props: {ui: InternalUi; name: string | undefined; value: number}): JSX.Element {
+  return (
+    <Show when={props.name === 'CLS'} fallback={<Duration ui={props.ui} value={props.value} />}>
+      <props.ui.FormatNumber value={props.value} maximumFractionDigits={3} />
+    </Show>
+  )
 }
 
 function readData(row: LogRow): Readonly<Record<string, unknown>> {
@@ -195,7 +194,9 @@ function RequestSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={duration()}>
           {(value) => (
             <Fact label="Duration">
-              <span class="tabular-nums">{formatDuration(value())}</span>
+              <span class="tabular-nums">
+                <Duration ui={props.deps.ui} value={value()} />
+              </span>
             </Fact>
           )}
         </Show>
@@ -203,7 +204,9 @@ function RequestSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={size()}>
           {(value) => (
             <Fact label="Size">
-              <span class="tabular-nums">{BYTES.format(value())}</span>
+              <span class="tabular-nums">
+                <props.deps.ui.FormatNumber value={value()} {...BYTES} />
+              </span>
             </Fact>
           )}
         </Show>
@@ -220,7 +223,9 @@ function VitalSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={readText(data(), 'name')}>{(value) => <Fact label="Metric">{value()}</Fact>}</Show>
         <Show when={readNumber(data(), 'value') !== undefined}>
           <Fact label="Value">
-            <span class="tabular-nums">{formatVital(readText(data(), 'name'), readNumber(data(), 'value') ?? 0)}</span>
+            <span class="tabular-nums">
+              <Vital ui={props.deps.ui} name={readText(data(), 'name')} value={readNumber(data(), 'value') ?? 0} />
+            </span>
           </Fact>
         </Show>
         <Show when={readText(data(), 'rating')}>
@@ -265,7 +270,7 @@ export function LogDetails(props: KindProps<'log'>): JSX.Element {
     levelLabel(row().level),
     sourceLabel(row().source),
     {moment: row().timestamp},
-    ...(props.target.count > 1 ? [`logged ${countLabel(props.target.count, 'time', 'times')}`] : []),
+    ...(props.target.count > 1 ? [{prefix: 'logged', count: props.target.count, one: 'time', other: 'times'}] : []),
   ]
   return (
     <Details
@@ -282,7 +287,9 @@ export function LogDetails(props: KindProps<'log'>): JSX.Element {
           <Show when={!isRequest() && row().durationMs}>
             {(duration) => (
               <Fact label="Duration">
-                <span class="tabular-nums">{formatDuration(duration())}</span>
+                <span class="tabular-nums">
+                  <Duration ui={props.deps.ui} value={duration()} />
+                </span>
               </Fact>
             )}
           </Show>

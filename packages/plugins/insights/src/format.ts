@@ -16,47 +16,42 @@ export function rangeLabel(range: Range): string {
   return (RANGES.find((entry) => entry.value === range)?.label ?? '').toLowerCase()
 }
 
-const MILLISECONDS = new Intl.NumberFormat(undefined, {style: 'unit', unit: 'millisecond', unitDisplay: 'narrow'})
-const SECONDS = new Intl.NumberFormat(undefined, {
-  style: 'unit',
-  unit: 'second',
-  unitDisplay: 'narrow',
-  maximumFractionDigits: 1,
-})
-const MINUTES = new Intl.NumberFormat(undefined, {
-  style: 'unit',
-  unit: 'minute',
-  unitDisplay: 'narrow',
-  maximumFractionDigits: 1,
-})
-const COUNT = new Intl.NumberFormat()
+type NumberOptions = Intl.NumberFormatOptions & {readonly value: number}
 
-export function formatDuration(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return ''
-  if (ms < 1_000) return MILLISECONDS.format(Math.round(ms))
-  if (ms < 60_000) return SECONDS.format(ms / 1_000)
-  return MINUTES.format(ms / 60_000)
+export function durationOptions(ms: number): NumberOptions {
+  if (ms < 1_000) return {value: Math.round(ms), style: 'unit', unit: 'millisecond', unitDisplay: 'narrow'}
+  if (ms < 60_000)
+    return {value: ms / 1_000, style: 'unit', unit: 'second', unitDisplay: 'narrow', maximumFractionDigits: 1}
+  return {value: ms / 60_000, style: 'unit', unit: 'minute', unitDisplay: 'narrow', maximumFractionDigits: 1}
 }
 
-export function formatCost(usd: number | null | undefined): string {
-  if (usd === null || usd === undefined) return ''
-  if (usd > 0 && usd < 0.0001) return '<$0.0001'
-  return `$${usd.toFixed(usd > 0 && usd < 0.01 ? 4 : 2)}`
+export const COST_FLOOR = 0.0001
+
+export function costOptions(usd: number): NumberOptions {
+  const digits = usd > 0 && usd < 0.01 ? 4 : 2
+  return {value: usd, style: 'currency', currency: 'USD', minimumFractionDigits: digits, maximumFractionDigits: digits}
 }
 
-export function formatTokens(usage: {inputTokens?: number; outputTokens?: number} | null): string {
-  if (usage === null || (usage.inputTokens === undefined && usage.outputTokens === undefined)) return ''
-  return `${COUNT.format(usage.inputTokens ?? 0)} in · ${COUNT.format(usage.outputTokens ?? 0)} out`
+function formatNumber({value, ...options}: NumberOptions): string {
+  return new Intl.NumberFormat(undefined, options).format(value)
+}
+
+export function formatCost(usd: number): string {
+  return usd > 0 && usd < COST_FLOOR ? `<${formatNumber(costOptions(COST_FLOOR))}` : formatNumber(costOptions(usd))
 }
 
 export function formatCount(count: number): string {
-  return COUNT.format(count)
+  return formatNumber({value: count})
 }
 
 const PLURAL = new Intl.PluralRules()
 
+export function plural(count: number, one: string, other: string): string {
+  return PLURAL.select(count) === 'one' ? one : other
+}
+
 export function countLabel(count: number, one: string, other: string): string {
-  return `${COUNT.format(count)} ${PLURAL.select(count) === 'one' ? one : other}`
+  return `${formatCount(count)} ${plural(count, one, other)}`
 }
 
 export function shortId(id: string | null): string {

@@ -3,6 +3,7 @@ import {groupBy, isPlainObject} from 'es-toolkit'
 import type {InternalUi} from '@internal/frontend-app-api'
 import type {Tone} from './details.js'
 import {parseMessageJson, shortId} from './format.js'
+import {Count} from './numbers.js'
 import type {LogRow} from './insights-data.js'
 import type {Column} from './table.js'
 
@@ -82,7 +83,10 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
         <>
           {readMessage(entry.row)}
           <Show when={entry.count > 1}>
-            <span class="text-chat-text-3">{` ×${entry.count}`}</span>
+            <span class="text-chat-text-3">
+              {' ×'}
+              <Count ui={ui} value={entry.count} />
+            </span>
           </Show>
         </>
       ),
