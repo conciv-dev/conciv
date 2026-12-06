@@ -11,9 +11,9 @@ function densityBlock(selector: string): string {
   return `${selector} {\n  --spacing: var(--chat-space, ${SPACING_FALLBACK});\n  --optical-scale: tan(atan2(var(--chat-space, ${SPACING_FALLBACK}), ${SPACING_FALLBACK}));\n}`
 }
 
-function narrowBlock(selector: string, phone: string): string {
+function narrowBlock(selector: string, narrow: string): string {
   const declarations = NARROW_TOKENS.map((token) => `    --${token}: var(--${token}-narrow);`).join('\n')
-  return `@container (max-width: ${phone}) {\n  ${selector} {\n${declarations}\n  }\n}`
+  return `@container (max-width: ${narrow}) {\n  ${selector} {\n${declarations}\n  }\n}`
 }
 
 export const densityRules: Rule<Theme>[] = [
@@ -21,9 +21,9 @@ export const densityRules: Rule<Theme>[] = [
     new RegExp(`^${DENSITY_CLASS}$`),
     (_match, {rawSelector, theme}) => {
       const selector = toEscapedSelector(rawSelector)
-      const phone = theme.container?.phone
-      if (!phone) return densityBlock(selector)
-      return `${densityBlock(selector)}\n${narrowBlock(selector, phone)}`
+      const narrow = theme.container?.narrow
+      if (!narrow) return densityBlock(selector)
+      return `${densityBlock(selector)}\n${narrowBlock(selector, narrow)}`
     },
   ],
 ]

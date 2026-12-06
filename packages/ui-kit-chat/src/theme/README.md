@@ -7,7 +7,7 @@ Theme assets: the thread-side `--chat-*` CSS custom properties, the Shiki CSS-va
 ## Interface
 
 - `tokens.css`: the `:root, :host` `--chat-*` custom properties and `--shiki-*` light-dark pairs; published as `./theme/tokens.css`.
-- `tokens.css` turn geometry: `--chat-inset-step` (5, the panel inset in spacing steps) and `--chat-trace-gutter` (18px), each with a `-narrow` twin (2 and 14px) that uno-preset's `chat-density` swaps in when the panel is no wider than the phone line. The tokens derived from them (`--chat-mark`, `--chat-mark-dot`, `--chat-trace-content`, `--chat-turn-gap`) are declared on `.chat-density` as well as `:root, :host`, so inside the chat they are computed from the chat's own gutter and `--spacing` (the skin's `--chat-space`), and follow the narrow swap.
+- `tokens.css` turn geometry: `--chat-inset-step` (5, the panel inset in spacing steps) and `--chat-trace-gutter` (18px), each with a `-narrow` twin (2 and 14px) that uno-preset's `chat-density` swaps in when the panel is no wider than `PANEL.narrowWidth` (400px, uno-preset's theme `container.narrow`). The tokens derived from them (`--chat-mark`, `--chat-mark-dot`, `--chat-trace-content`, `--chat-turn-gap`) are declared on `.chat-density` as well as `:root, :host`, so inside the chat they are computed from the chat's own gutter and `--spacing` (the skin's `--chat-space`), and follow the narrow swap.
 - `code-theme.ts`, `code-theme-tokens.ts`: the Shiki CSS-variables code theme (`conciv-code`); published as `./theme/code-theme`.
 - `fonts.ts`: JetBrains Mono, Archivo and Source Sans 3 faces as inline woff2 data; published as `./theme/fonts`.
 

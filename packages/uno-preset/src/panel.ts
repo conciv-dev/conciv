@@ -1,5 +1,6 @@
 export const PANEL = {
   phoneWidth: 520,
+  narrowWidth: 400,
   minWidth: 448,
   defaultWidth: 500,
   minHeight: 400,
@@ -10,4 +11,4 @@ export const PANEL = {
 
 export const PHONE_WIDTH = `${PANEL.phoneWidth}px`
 
-export const container = {phone: PHONE_WIDTH}
+export const container = {narrow: `${PANEL.narrowWidth}px`}
