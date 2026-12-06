@@ -27,6 +27,8 @@ describe.concurrent('outside agents', () => {
     if (last(next.value)) return [...read, next.value]
     return readThrough(events, last, [...read, next.value])
   }
+  const transcript = <Message extends {role: string}>(messages: readonly Message[]) =>
+    messages.filter((message) => message.role !== 'activity')
 
   test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
     createEngine,
@@ -34,6 +36,11 @@ describe.concurrent('outside agents', () => {
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    const programRow = (status: string) =>
+      expect.objectContaining({
+        role: 'activity',
+        parts: [expect.objectContaining({activityType: 'code-mode.calls', content: expect.objectContaining({status})})],
+      })
     const rpc = connect(engine)
     const early = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
 
@@ -46,13 +53,15 @@ describe.concurrent('outside agents', () => {
     const seen = await readThrough(late, (chunk) => chunk.type === ChatEventType.RUN_FINISHED)
     const after = await rpc.chat.hydrate({sessionId: engine.session.id})
 
-    expect(during.messages).toEqual([
+    expect(during.messages).toContainEqual(programRow('running'))
+    expect(transcript(during.messages)).toEqual([
       expect.objectContaining({
-        id: after.messages[0]?.id,
+        id: transcript(after.messages)[0]?.id,
         parts: expect.arrayContaining([expect.objectContaining({type: 'tool-call', name: 'execute_typescript'})]),
       }),
     ])
-    expect(after.messages).toEqual([expect.objectContaining({role: 'assistant'})])
+    expect(transcript(after.messages)).toEqual([expect.objectContaining({role: 'assistant'})])
+    expect(after.messages).toContainEqual(programRow('succeeded'))
     expect(seen).toContainEqual(
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining('Launch plan')}),
     )
@@ -71,7 +80,7 @@ describe.concurrent('outside agents', () => {
     const turned = await rpc.chat.hydrate({sessionId: engine.session.id})
     const replies = turned.messages.filter((message) => message.role === 'assistant')
 
-    expect(midTurn.messages.at(-1)).toEqual(
+    expect(transcript(midTurn.messages).at(-1)).toEqual(
       expect.objectContaining({
         id: replies.at(-1)?.id,
         parts: expect.arrayContaining([expect.objectContaining({type: 'tool-call', name: 'execute_typescript'})]),

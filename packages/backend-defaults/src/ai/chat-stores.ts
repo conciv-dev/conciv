@@ -3,10 +3,11 @@ import {Effect} from 'effect'
 import type {MessagePage} from '@tanstack/ai-persistence'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import type {ChatStores} from './chat-server.js'
-import {chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
+import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb} from '../db/connection.js'
 import {aiErrors} from '@conciv/errors'
+import {programRowsAtReplyStart} from './reply.js'
 
 type RunRecord = NonNullable<Awaited<ReturnType<ChatStores['runs']['get']>>>
 
@@ -246,6 +247,32 @@ export function drizzleChatStores(db: ConcivDb, opts: StoreOptions): ChatStores 
             ),
         )
         return rows.map(mapRun)
+      },
+    },
+    activities: {
+      loadActivities: async (threadId) => {
+        const rows = await Effect.runPromise(
+          db
+            .select({recordJson: chatActivities.recordJson})
+            .from(chatActivities)
+            .where(eq(chatActivities.threadId, threadId))
+            .orderBy(asc(chatActivities.position)),
+        )
+        return rows.map((row) => row.recordJson)
+      },
+      saveActivities: async (threadId, records) => {
+        const placed = programRowsAtReplyStart(await wholeThread(threadId), records)
+        await Effect.runPromise(
+          db.transaction((tx) =>
+            Effect.gen(function* () {
+              yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
+              if (records.length === 0) return
+              yield* tx
+                .insert(chatActivities)
+                .values(placed.map((recordJson, position) => ({threadId, position, recordJson})))
+            }),
+          ),
+        )
       },
     },
     metadata: {
