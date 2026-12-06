@@ -83,13 +83,12 @@ function followWidgetHistory(
   stored: StoredHistory | undefined,
   connection: Accessor<EngineConnection>,
   key: WidgetHistoryKey | undefined,
-  readTimeoutMs: number | undefined,
 ): () => void {
   if (stored === undefined) return () => {}
   const bound = {close: () => {}}
   createRenderEffect(
     on(connection, (current) => {
-      bound.close = persistWidgetHistory(stored, current, key, readTimeoutMs)
+      bound.close = persistWidgetHistory(stored, current, key)
       onCleanup(bound.close)
     }),
   )
@@ -190,12 +189,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
   const navigation = navigationHistory(platform.navigation)
-  const leaveHistory = followWidgetHistory(
-    navigation.stored,
-    connection,
-    widgetHistoryKey(platform),
-    platform.timings?.historyReadMs,
-  )
+  const leaveHistory = followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,

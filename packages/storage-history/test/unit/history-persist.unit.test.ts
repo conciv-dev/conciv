@@ -1,6 +1,5 @@
 import {Effect, Exit, Scope} from 'effect'
 import {describe, expect, test} from 'vitest'
-import {engineHistoryAdapter, type HistoryAdapter} from '../../src/adapter.js'
 import {decodeStack, encodeStack} from '../../src/codec.js'
 import {persistHistory, type HistoryChange} from '../../src/history-persist.js'
 import {emptyStack, step, type Stack} from '../../src/stack.js'
@@ -15,7 +14,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     return decoded.ok ? decoded.stack.entries[decoded.stack.index]?.href : undefined
   }
 
-  const mount = (adapter: HistoryAdapter) => {
+  const mount = (gated: ReturnType<typeof gatedHistoryAdapter>) => {
     const changes = listeners<HistoryChange>()
     const trust = listeners<'trusted' | 'checking' | 'untrusted'>()
     const restored = Promise.withResolvers<Stack>()
@@ -23,7 +22,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     const scope = Effect.runSync(Scope.make())
     Effect.runSync(
       persistHistory({
-        adapter,
+        adapter: gated.adapter,
         changes: changes.watch,
         trust: trust.watch,
         restore: restored.resolve,
@@ -33,9 +32,9 @@ describe('a mounted widget keeps its history in the adapter', () => {
     return {changes, trust, restored: restored.promise, settled: settled.promise, scope}
   }
 
-  test('a saved row is restored once trusted and the history settles, one write is in flight with the latest change pending, a failed write is sent again, a mount another one superseded stops writing, a mount closed while its read is pending reads nothing more, and an engine that never answers the read lets the history settle with its late answer moving nothing', async () => {
+  test('a saved row is restored once trusted and the history settles, one write is in flight with the latest change pending, a failed write is sent again, a mount another one superseded stops writing, and a mount closed while its read is pending reads nothing more', async () => {
     const gated = gatedHistoryAdapter(encodeStack(at('/saved')))
-    const {changes, trust, restored, settled, scope} = mount(gated.adapter)
+    const {changes, trust, restored, settled, scope} = mount(gated)
 
     trust.emit('trusted')
     const read = await gated.nextRead()
@@ -71,7 +70,7 @@ describe('a mounted widget keeps its history in the adapter', () => {
     expect([changes.count(), trust.count()]).toEqual([0, 0])
     expect(current(gated.saved())).toBe('/third')
 
-    const closing = mount(gated.adapter)
+    const closing = mount(gated)
     const outcome = Promise.race([closing.restored.then(() => 'restored'), closing.settled])
     closing.trust.emit('trusted')
     const pending = await gated.nextRead()
@@ -80,36 +79,5 @@ describe('a mounted widget keeps its history in the adapter', () => {
     expect(gated.readsOpen()).toBe(0)
     pending.answer()
     expect(await Promise.race([outcome, Promise.resolve('nothing')])).toBe('nothing')
-
-    const late = Promise.withResolvers<{value: string; created: boolean}>()
-    const unanswered = Promise.withResolvers<AbortSignal | undefined>()
-    const written = Promise.withResolvers<string>()
-    const engine = {
-      read: (_input: unknown, options?: {readonly signal?: AbortSignal}) => {
-        unanswered.resolve(options?.signal)
-        return late.promise
-      },
-      write: ({value}: {value: string}) => {
-        written.resolve(value)
-        return Promise.resolve({applied: true})
-      },
-    }
-    const silent = mount(
-      engineHistoryAdapter(
-        engine,
-        {widget: 'docs', tab: 'tab_00000000-0000-4000-8000-000000000001'},
-        {readTimeoutMs: 10},
-      ),
-    )
-    const moved = silent.restored.then(() => 'restored')
-    silent.trust.emit('trusted')
-    expect(await silent.settled).toBe('settled')
-    expect((await unanswered.promise)?.aborted).toBe(true)
-    late.resolve({value: encodeStack(at('/saved')), created: false})
-    engine.read = () => Promise.resolve({value: encodeStack(at('/saved')), created: false})
-    silent.changes.emit({stack: at('/mine'), user: true})
-    expect(current(await written.promise)).toBe('/mine')
-    expect(await Promise.race([moved, Promise.resolve('nothing')])).toBe('nothing')
-    await Effect.runPromise(Scope.close(silent.scope, Exit.void))
   })
 })
