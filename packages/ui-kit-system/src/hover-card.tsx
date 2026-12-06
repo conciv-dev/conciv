@@ -6,7 +6,7 @@ import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 
 const CONTENT =
-  'hidden data-open:block data-open:anim-combo z-2147483647 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-chat-sm font-chat focus-visible:outline-none'
+  'hidden data-open:block data-open:anim-popup-in z-2147483647 rounded-chat-surface-md overflow-hidden bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg text-chat-sm font-chat focus-visible:outline-none'
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 

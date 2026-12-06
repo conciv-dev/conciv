@@ -6,7 +6,7 @@ import {createReaderLocale} from './reader-locale.js'
 export function RelativeTime(props: {value: Date; class?: string}): JSX.Element {
   const locale = createReaderLocale()
   return (
-    <span class={props.class}>
+    <span class={`tabular-nums ${props.class ?? ''}`}>
       <LocaleProvider locale={locale()}>
         <Format.RelativeTime value={props.value} numeric="auto" style="narrow" />
       </LocaleProvider>

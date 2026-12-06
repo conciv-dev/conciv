@@ -30,6 +30,10 @@ export const controlVariants: VariantObject[] = [
   selectorVariant('has-readonly', ':has([readonly])'),
   selectorVariant('has-field-focus', ':has(:is(input, textarea):focus-visible)'),
   selectorVariant('has-field-disabled', ':has(:is(input, textarea):disabled)'),
+  selectorVariant(
+    'hover-editable',
+    ':hover:not(:focus-visible, :disabled, [readonly], [aria-invalid="true"], :has(:is(input, textarea):is(:focus-visible, :disabled, [readonly]), [aria-invalid="true"]))',
+  ),
 ]
 
 export const controls = {
@@ -37,11 +41,13 @@ export const controls = {
   'baseline-centre': "before:content-['\\200b'] before:w-0 before:self-center before:text-chat-md before:leading-snug",
   'font-inherit-all': 'font-inherit text-size-inherit fw-inherit leading-inherit',
   'press-scale': 'active:not-disabled:[transform:scale(0.97)]',
+  'trans-press':
+    '[transition:background-color_120ms_var(--chat-ease),border-color_120ms_var(--chat-ease),color_120ms_var(--chat-ease),opacity_120ms_var(--chat-ease),transform_160ms_var(--chat-ease)] motion-reduce:[transition-property:background-color,border-color,color,opacity]',
   'grid-icon-body': 'grid grid-cols-[auto_minmax(0,1fr)] [&>:not([data-part=icon])]:col-start-2',
   'trans-op': '[transition:opacity_150ms_var(--chat-ease)]',
   'trans-op-scale': '[transition:opacity_150ms_var(--chat-ease),scale_150ms_var(--chat-ease)]',
   'trans-tf-expo': '[transition:transform_var(--chat-duration-fast)_var(--chat-ease-expo)]',
-  'trans-visibility-out': '[transition:visibility_0s_linear_200ms]',
+  'trans-visibility-out': '[transition:visibility_0s_linear_150ms]',
   'trans-switch': '[transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1',
   'trans-switch-thumb': '[transition:background-color_320ms_ease] motion-reduce:duration-1',
   'trans-toast':

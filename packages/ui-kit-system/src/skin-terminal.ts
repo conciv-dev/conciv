@@ -16,7 +16,7 @@ export const terminalSkin: Skin = {
     'chat-text': {light: '#1b201d', dark: '#cfd6d0'},
     'chat-text-hi': {light: '#080b0a', dark: '#f2f7f2'},
     'chat-text-2': {light: '#4c554f', dark: '#98a39b'},
-    'chat-text-3': {light: '#69736c', dark: '#6f7a73'},
+    'chat-text-3': {light: '#646e67', dark: '#77827b'},
     'chat-fill': {light: 'rgba(20, 24, 22, 0.05)', dark: 'rgba(190, 255, 214, 0.05)'},
     'chat-fill-soft': {light: 'rgba(20, 24, 22, 0.03)', dark: 'rgba(190, 255, 214, 0.03)'},
     'chat-fill-strong': {light: 'rgba(20, 24, 22, 0.1)', dark: 'rgba(190, 255, 214, 0.1)'},

@@ -16,6 +16,8 @@ export const motion = {
   'anim-switching': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
 
   'anim-combo': 'animate-fade-in animate-duration-[120ms] animate-ease-chat motion-reduce:animate-none',
+  'anim-popup-in':
+    'origin-[var(--transform-origin)] animate-chat-presence-in animate-duration-[150ms] animate-ease-chat motion-reduce:animate-none',
   'anim-compact': 'animate-spin animate-duration-[0.85s] motion-reduce:animate-none',
   'anim-fab': 'animate-chat-zoom-in animate-duration-[360ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-fab-ring':
@@ -26,7 +28,7 @@ export const motion = {
   'anim-collapse-open':
     'animate-chat-collapse-open animate-duration-[200ms] animate-ease-chat motion-reduce:animate-duration-[0.01ms]',
   'anim-collapse-closed':
-    'animate-chat-collapse-close animate-duration-[200ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
+    'animate-chat-collapse-close animate-duration-[150ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-duration-[0.01ms]',
 
   'anim-shake': 'animate-chat-shake animate-duration-chat-slow animate-ease-chat motion-reduce:animate-none',
   'anim-mark': 'animate-chat-mark-in animate-duration-chat-normal animate-ease-chat motion-reduce:animate-none',
@@ -59,6 +61,9 @@ export const motion = {
     'animate-fade-in animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
   'anim-drawer-backdrop-out':
     'animate-fade-out animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-backdrop-in': 'animate-fade-in animate-duration-[180ms] animate-ease-chat motion-reduce:animate-none',
+  'anim-backdrop-out':
+    'animate-fade-out animate-duration-[120ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-none',
   'anim-pulse': 'animate-pulse animate-duration-[1.4s] motion-reduce:animate-none',
   'anim-skel': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
   'anim-tool-spin': 'animate-spin animate-duration-[0.7s] motion-reduce:animate-none',

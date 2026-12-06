@@ -10,8 +10,8 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {LIST_PANEL} from './list-panel.js'
 
 const CONTENT =
-  'hidden data-open:flex flex-col min-h-0 data-open:anim-pop z-2147483647 rounded-chat-surface-lg bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg focus-visible:outline-none'
-const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-combo ${LIST_PANEL}`
+  'hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in z-2147483647 rounded-chat-surface-lg bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg focus-visible:outline-none'
+const LIST_CONTENT = `hidden data-open:flex flex-col min-h-0 data-open:anim-popup-in ${LIST_PANEL}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
 
