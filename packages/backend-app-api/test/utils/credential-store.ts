@@ -1,5 +1,6 @@
 import {join} from 'node:path'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as NodePath from '@effect/platform-node/NodePath'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {sql} from 'drizzle-orm'
@@ -46,12 +47,12 @@ const store = Layer.unwrap(
     const root = tempDir('conciv-credential-')
     const roots = {cache: join(root, 'cache'), config: root, state: join(root, 'state'), log: join(root, 'log')}
     return Credential.layer.pipe(
-      Layer.provide(EffectFlock.layer),
+      Layer.provide(EffectFlock.layer({pid: process.pid, hostname: 'credential-test'})),
       Layer.provide(Global.layerWith(roots)),
       Layer.provide(FSUtil.layer),
       Layer.provide(Bus.configured()),
       Layer.provide(memoryDatabase),
-      Layer.provide(NodeFileSystem.layer),
+      Layer.provide(Layer.merge(NodeFileSystem.layer, NodePath.layer)),
       Layer.provide(Layer.succeed(Identifier.Service, Identifier.makeMaker())),
     )
   }),

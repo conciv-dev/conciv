@@ -1,6 +1,5 @@
-import path from 'path'
 import {createHash, randomUUID} from 'node:crypto'
-import {Clock, Effect, Schema, Context, Layer, Option, FileSystem} from 'effect'
+import {Clock, Effect, Schema, Context, Layer, Option, FileSystem, Path} from 'effect'
 import type {EvlogError} from 'evlog'
 import {causeFrom, filesystemErrors} from '@conciv/errors'
 import {FSUtil} from './fs-util.js'
@@ -139,6 +138,7 @@ export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
     const afs = yield* FSUtil.Service
+    const path = yield* Path.Path
     const global = yield* Global.Service
     const fs = yield* FileSystem.FileSystem
     const flock = yield* EffectFlock.Service
@@ -279,7 +279,10 @@ export const layer = Layer.effect(
         const links =
           process.platform === 'win32'
             ? Array.from(tree.inventory.values()).filter(
-                (node) => node.isLink && FSUtil.contains(staging, node.path) && FSUtil.contains(staging, node.realpath),
+                (node) =>
+                  node.isLink &&
+                  FSUtil.contains(path, staging, node.path) &&
+                  FSUtil.contains(path, staging, node.realpath),
               )
             : []
         return {result, links}

@@ -1,14 +1,11 @@
-import path from 'path'
-import os from 'os'
-import {randomUUID} from 'crypto'
-import {Context, Effect, Function, Layer, Option, Schedule, Schema} from 'effect'
+import {Hex} from 'effect/encoding'
+import {Context, Effect, Function, Layer, Option, Path, Schedule, Schema} from 'effect'
 import type {EvlogError} from 'evlog'
 import {causeFrom, filesystemErrors} from '@conciv/errors'
 import type {FileSystem, Scope} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
 import {FSUtil} from './fs-util.js'
 import * as Global from './global.js'
-import {Hash} from './hash.js'
 
 export namespace EffectFlock {
   export interface Options {
@@ -60,15 +57,24 @@ export namespace EffectFlock {
 
   const isNotAcquired = (error: EvlogError) => error.code === filesystemErrors.LOCK_NOT_ACQUIRED.code
 
+  const sha1 = (key: string) => Effect.promise(() => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)))
+
   const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound' || e.reason._tag === 'Unknown'
 
-  export const layer: Layer.Layer<Interface, never, Global.Interface | FSUtil.Interface> = Layer.effect(
-    Service,
-    Effect.gen(function* () {
+  export interface Owner {
+    readonly pid: number
+    readonly hostname: string
+  }
+
+  export const layer = (owner: Owner): Layer.Layer<Interface, never, Global.Interface | FSUtil.Interface | Path.Path> =>
+    Layer.effect(Service, make(owner))
+
+  function make(owner: Owner) {
+    return Effect.gen(function* () {
       const global = yield* Global.Service
       const fs = yield* FSUtil.Service
+      const path = yield* Path.Path
       const lockRoot = path.join(global.state, 'locks')
-      const hostname = os.hostname()
       const ensuredDirs = new Set<string>()
 
       const safeStat = (file: string) =>
@@ -135,7 +141,7 @@ export namespace EffectFlock {
 
       const tryAcquireLockDir = (lockDir: string, key: string, staleMs: number) =>
         Effect.gen(function* () {
-          const token = randomUUID()
+          const token = crypto.randomUUID()
           const metaPath = path.join(lockDir, 'meta.json')
           const heartbeatPath = path.join(lockDir, 'heartbeat')
 
@@ -170,7 +176,12 @@ export namespace EffectFlock {
 
           yield* exclusiveWrite(heartbeatPath, '', lockDir, 'heartbeat already existed')
 
-          const metaJson = encodeMeta({token, pid: process.pid, hostname, createdAt: new Date().toISOString()})
+          const metaJson = encodeMeta({
+            token,
+            pid: owner.pid,
+            hostname: owner.hostname,
+            createdAt: new Date().toISOString(),
+          })
           yield* exclusiveWrite(metaPath, metaJson, lockDir, 'meta.json already existed')
 
           return {token, metaPath, heartbeatPath, lockDir} satisfies Handle
@@ -232,7 +243,7 @@ export namespace EffectFlock {
         const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
         yield* ensureDir(lockDir)
 
-        const lockfile = path.join(lockDir, Hash.fast(key) + '.lock')
+        const lockfile = path.join(lockDir, Hex.encode(new Uint8Array(yield* sha1(key))) + '.lock')
 
         const handle = yield* Effect.acquireRelease(acquireHandle(lockfile, key, {staleMs, timeoutMs}), (handle) =>
           release(handle),
@@ -260,6 +271,6 @@ export namespace EffectFlock {
       )
 
       return Service.of({acquire, withLock})
-    }),
-  )
+    })
+  }
 }
