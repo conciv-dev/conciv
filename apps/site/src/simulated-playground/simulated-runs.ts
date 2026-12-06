@@ -41,36 +41,40 @@ function reducedMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+type MountedPlayback = {
+  readonly playback: SimulatedPlayback
+  run: AbortController | undefined
+  resetting: Promise<void>
+}
+
 export function createSimulatedRuns(playground: SimulatedPlayground) {
   let state = SIMULATED_START
   const listeners = new Set<() => void>()
-  const live: {
-    playback: SimulatedPlayback | undefined
-    run: AbortController | undefined
-    resetting: Promise<void>
+  const view: {
+    mounted: MountedPlayback | undefined
     clock: ReturnType<typeof setInterval> | undefined
     visible: boolean
-  } = {playback: undefined, run: undefined, resetting: Promise.resolve(), clock: undefined, visible: false}
+  } = {mounted: undefined, clock: undefined, visible: false}
 
   const set = (next: Partial<SimulatedRunsState>): void => {
     state = {...state, ...next}
     listeners.forEach((listener) => listener())
   }
   const stopClock = (): void => {
-    clearInterval(live.clock)
-    live.clock = undefined
+    clearInterval(view.clock)
+    view.clock = undefined
   }
   const runClock = (): void => {
-    if (live.clock !== undefined) return
-    live.clock = setInterval(() => set({seconds: state.seconds + 1}), CLOCK_TICK_MS)
+    if (view.clock !== undefined) return
+    view.clock = setInterval(() => set({seconds: state.seconds + 1}), CLOCK_TICK_MS)
   }
-  const nextRun = (): AbortController => {
-    live.run?.abort()
+  const nextRun = (mounted: MountedPlayback): AbortController => {
+    mounted.run?.abort()
     const run = new AbortController()
-    live.run = run
+    mounted.run = run
     return run
   }
-  const play = (playback: SimulatedPlayback, run: AbortController): void => {
+  const play = ({playback}: MountedPlayback, run: AbortController): void => {
     set({started: true, paused: false, ended: false, step: -1, seconds: 0, count: 0, pageChanges: 0})
     runClock()
     playback
@@ -87,8 +91,9 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
       })
   }
   const startWhenShown = (): void => {
-    if (live.playback === undefined || !live.visible || state.started) return
-    play(live.playback, nextRun())
+    const mounted = view.mounted
+    if (mounted === undefined || !view.visible || state.started) return
+    play(mounted, nextRun(mounted))
   }
 
   return {
@@ -100,13 +105,14 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
     observe: (element: HTMLElement | null) => {
       if (element === null) return undefined
       return startInView(element, () => {
-        live.visible = true
+        view.visible = true
         startWhenShown()
       })
     },
     mountPanel: (host: HTMLDivElement | null) => {
       if (host === null) return undefined
       const lifetime = new AbortController()
+      const owned: {mounted: MountedPlayback | undefined} = {mounted: undefined}
       Promise.all([import('./start-simulated-playground'), playground.load()])
         .then(([{startSimulatedPlayground}, script]) =>
           startSimulatedPlayground({
@@ -115,6 +121,7 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
             session: playground.session,
             root: demoAppSelector(playground),
             reducedMotion: reducedMotion(),
+            mounting: lifetime.signal,
             onStep: (step) => {
               if (!lifetime.signal.aborted) set({step})
             },
@@ -122,7 +129,10 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
         )
         .then((playback) => {
           if (lifetime.signal.aborted) return playback.dispose()
-          live.playback = playback
+          playback.setSpeed(state.speed)
+          const mounted: MountedPlayback = {playback, run: undefined, resetting: Promise.resolve()}
+          owned.mounted = mounted
+          view.mounted = mounted
           set({ready: true, steps: playback.steps})
           startWhenShown()
         })
@@ -131,45 +141,47 @@ export function createSimulatedRuns(playground: SimulatedPlayground) {
         })
       return () => {
         lifetime.abort()
-        live.run?.abort()
+        const mounted = owned.mounted
+        mounted?.run?.abort()
+        mounted?.playback.dispose()
+        if (view.mounted !== mounted) return
+        view.mounted = undefined
         stopClock()
-        live.playback?.dispose()
-        live.playback = undefined
         set({ready: false, started: false, paused: false, ended: false, step: -1})
       }
     },
     toggle: (): void => {
-      const playback = live.playback
-      if (playback === undefined || !state.started || state.ended) return
+      const mounted = view.mounted
+      if (mounted === undefined || !state.started || state.ended) return
       if (state.paused) {
-        playback.resume()
+        mounted.playback.resume()
         runClock()
         set({paused: false})
         return
       }
-      playback.hold()
+      mounted.playback.hold()
       stopClock()
       set({paused: true})
     },
     restart: (): void => {
-      const playback = live.playback
-      if (playback === undefined) return
-      const run = nextRun()
+      const mounted = view.mounted
+      if (mounted === undefined) return
+      const run = nextRun(mounted)
       stopClock()
-      playback.resume()
+      mounted.playback.resume()
       set({paused: false, ended: false, step: -1})
-      live.resetting = live.resetting
+      mounted.resetting = mounted.resetting
         .then(async () => {
           if (run.signal.aborted) return
-          await playback.reset()
-          if (!run.signal.aborted) play(playback, run)
+          await mounted.playback.reset()
+          if (!run.signal.aborted) play(mounted, run)
         })
         .catch((error: unknown) => {
           if (!run.signal.aborted) set({failure: describeFailure(error)})
         })
     },
     setSpeed: (speed: PlaygroundSpeed): void => {
-      live.playback?.setSpeed(speed)
+      view.mounted?.playback.setSpeed(speed)
       set({speed})
     },
     count: (): void => set({count: state.count + 1, pageChanges: state.pageChanges + 1}),

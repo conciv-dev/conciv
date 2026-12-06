@@ -29,6 +29,10 @@ every other playground still plays through `src/playground` and the playground s
   and only the newest Restart plays.
 - `simulated-runs.ts`: a failure to start (the fake engine, a plugin's activation, the mount) sets `failure`, which
   shows the playground's error card; unmounting the panel pane disposes the widget and the fake engine.
+- Each panel mount owns its playback, its run and its own mount element in the pane; its cleanup aborts the run and
+  disposes the playback, and a start whose mount was already cleaned up never mounts. The widget root is read from
+  that mount element only, so a remount (StrictMode's double ref attach in dev) can never drive another mount's
+  widget.
 
 ## Verification
 

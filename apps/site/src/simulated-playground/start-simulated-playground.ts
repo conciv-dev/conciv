@@ -30,6 +30,7 @@ type StartOptions = {
   readonly root: string
   readonly reducedMotion: boolean
   readonly onStep: (step: number) => void
+  readonly mounting: AbortSignal
 }
 
 const MODEL = 'Playground script'
@@ -93,8 +94,8 @@ function createClock(reducedMotion: boolean) {
   }
 }
 
-function widgetRoot(host: HTMLElement): ShadowRoot {
-  const root = host.querySelector('[data-conciv-root]')?.shadowRoot
+function widgetRoot(element: HTMLElement): ShadowRoot {
+  const root = element.querySelector(':scope > [data-conciv-root]')?.shadowRoot
   if (root === null || root === undefined) throw widgetErrors.NOT_MOUNTED()
   return root
 }
@@ -153,6 +154,7 @@ export async function startSimulatedPlayground({
   root: demoApp,
   reducedMotion,
   onStep,
+  mounting,
 }: StartOptions): Promise<SimulatedPlayback> {
   const clock = createClock(reducedMotion)
   const engine = await createFakeEngine({
@@ -173,19 +175,23 @@ export async function startSimulatedPlayground({
     settings: {surface: 'dock', launcher: false, defaultOpen: true},
   })
   const lifetime = new AbortController()
+  const element = host.appendChild(document.createElement('div'))
+  element.className = 'h-full'
   const dispose = (): void => {
     lifetime.abort()
     clock.resume()
     conciv.unmount()
+    element.remove()
     engine.dispose().catch((error: unknown) => console.error('the playground engine did not stop', error))
   }
   try {
-    await conciv.mount(host)
+    mounting.throwIfAborted()
+    await conciv.mount(element)
   } catch (error) {
     dispose()
     throw error
   }
-  const root = widgetRoot(host)
+  const root = widgetRoot(element)
   const dom = createWidgetDom(root)
   const client = makeEngineRpcClient(() => engine.connection)
   const queued: {gate: FakeGate | undefined} = {gate: undefined}
