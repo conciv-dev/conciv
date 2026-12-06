@@ -40,6 +40,7 @@ export function createTabs(input: TabsInput) {
     )
     return {tabs: serving.map((entry) => ({...entry.tab, focused: entry.tab.id === focusedTabId})), focusedTabId}
   }
+  const sessions = () => [...new Set([...open.values()].map((entry) => entry.sessionId))]
   const handlers: FakeEngineHandlers['tabs'] = {
     open: async (request, call) => {
       if (!input.exists(request.sessionId)) throw new ORPCError('NOT_FOUND', {message: 'session not found'})
@@ -77,7 +78,7 @@ export function createTabs(input: TabsInput) {
       return {ok: true as const}
     },
     list: ({sessionId}) => list(sessionId),
-    sessions: () => [...new Set([...open.values()].map((entry) => entry.sessionId))],
+    sessions: () => sessions(),
     changes: async function* (_request, call) {
       const later = changes.read(call.signal)
       yield {version: version.current}
@@ -90,5 +91,5 @@ export function createTabs(input: TabsInput) {
       open.delete(tabId)
       entry.ended.resolve('closed')
     })
-  return {handlers, forget}
+  return {handlers, forget, list, sessions}
 }

@@ -5,7 +5,7 @@ import type {WidgetApi} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
+import {createFakeEngine, type FakeBundle, type FakeEngine, type FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import {
   ConcivApp,
@@ -80,7 +80,7 @@ function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform
 }
 
 export async function renderTestApp(options: RenderTestAppOptions = {}): Promise<void> {
-  const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine())
+  const engine = options.engine === 'none' ? undefined : (options.engine ?? useFakeEngine(await createFakeEngine()))
   const start = engine === undefined ? CONNECT_START : SHELL_START
   const widget = Deferred.makeUnsafe<WidgetApi>()
   const plugins = options.plugins ?? []

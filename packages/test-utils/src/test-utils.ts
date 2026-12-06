@@ -22,8 +22,6 @@ export type {
   FakeOutsideAgent,
   FakeOutsideReply,
   FakePastSession,
-  FakePluginCall,
-  FakePluginHandler,
   FakePluginInfo,
   FakeReply,
   FakeSend,
@@ -114,7 +112,6 @@ export function storyConnection(options: StoryConnectionOptions = {}): ConnectCo
       },
     },
   })
-  const chat = createORPCClient<EngineClient>(engine.connection.link).chat
   return {
     async *connect(messages, _data, abortSignal, runContext) {
       const runId = runContext?.runId ?? 'story-run'
@@ -124,6 +121,7 @@ export function storyConnection(options: StoryConnectionOptions = {}): ConnectCo
           ? [{...message, id: message.id, role: String(message.role)}]
           : [],
       )
+      const {chat} = createORPCClient<EngineClient>((await engine).connection.link)
       yield* await chat.send({sessionId: STORY_SESSION, runId, messages: turn}, {signal: abortSignal})
     },
   }

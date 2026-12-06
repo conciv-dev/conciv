@@ -138,6 +138,11 @@ export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
     message: 'the fake engine has no reply left',
     fix: 'Script one with engine.reply(...).',
   },
+  FAKE_UNSUPPORTED: {
+    status: 501,
+    message: ({domain}: {domain: string}) => `the fake engine does not model ${domain}`,
+    fix: 'Test this step on the real engine with createEngine from @conciv/backend-test-utils.',
+  },
 })
 
 export function relayRunError({code, message}: {code: string | undefined; message: string}): EvlogError {

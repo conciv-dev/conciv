@@ -100,13 +100,13 @@ async function settled(root: ShadowRoot): Promise<void> {
   await Promise.allSettled(finite.map((animation) => animation.finished))
 }
 
-export const startPlayground: StartPlayground = (options) => {
+export const startPlayground: StartPlayground = async (options) => {
   const script = playgroundScripts[options.script]
   const driveStarted = Promise.withResolvers<void>()
   const builtins = shellBuiltins(driveStarted.resolve)
   const served = servedPlugins(script)
   const root = placeHost(options.host)
-  const engine = createPlaygroundEngine({
+  const engine = await createPlaygroundEngine({
     script,
     reducedMotion: options.reducedMotion,
     editPage: options.editPage,

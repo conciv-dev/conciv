@@ -15,7 +15,7 @@ import {reviewNotesPlugin} from '../utils/sample-plugins.js'
 describe('the composer menus', () => {
   test('a pick from the slash list or the model menu, Escape and an outside click each close the menu and give the composer its focus back at once', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     await mountShell({engine})
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
 
@@ -46,7 +46,7 @@ describe('the composer menus', () => {
 describe('sending with the keyboard', () => {
   test('Enter sends the typed message, the composer empties and asks for the next instruction, and Enter while an IME composes does not send', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Hello from the agent'))
     engine.reply(FakeLLM.text('Composed'))
     await mountShell({engine})
@@ -77,7 +77,7 @@ describe('sending with the keyboard', () => {
 describe('stopping with Escape', () => {
   test('Escape in the composer stops a reply that is still working, does nothing while it stops, closes an open slash list first, then closes the panel', async () => {
     const stopHeld = Promise.withResolvers<void>()
-    const engine = composerEngine({
+    const engine = await composerEngine({
       handlers: {
         chat: {
           stop: async () => {
@@ -125,7 +125,7 @@ describe('stopping with Escape', () => {
 describe('queueing while the agent works', () => {
   test('a message sent during a reply waits in the queue, a removed one never reaches the agent, and the next runs after the reply', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     const gate = engine.gate()
     engine.reply(FakeLLM.text('First answer'), FakeLLM.text('Third answer'))
     await mountShell({engine})
@@ -161,7 +161,7 @@ describe('queueing while the agent works', () => {
 describe('steering the agent', () => {
   test('Steer takes a queued message out of the queue and interrupts the reply with it', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     const gate = engine.gate()
     const steerGate = engine.gate()
     engine.reply(FakeLLM.text('Changed course'))
@@ -191,7 +191,7 @@ describe('steering the agent', () => {
 describe('stopping with a queue', () => {
   test('a long queue shows three rows and a count, and Stop puts every message back in the composer in order', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     const gate = engine.gate()
     await mountShell({engine})
 
@@ -228,7 +228,7 @@ describe('stopping with a queue', () => {
 describe('the slash list', () => {
   test('/ lists the commands of the session’s own harness and a picked one reaches the agent as text', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine({
+    const engine = await composerEngine({
       harnesses: [
         {
           ...ENGINE_HARNESS,
@@ -259,7 +259,7 @@ describe('the slash list', () => {
 describe('the model command', () => {
   test('picking /model from the list or sending exactly /model opens the model menu and sends nothing', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Hi there'))
     await mountShell({engine})
 
@@ -291,7 +291,7 @@ describe('the model command', () => {
 describe('the mention list', () => {
   test('@ lists skills, subagents, tools and this project’s other sessions, a term narrows them, and a pick inserts its mention', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({
+    const engine = await composerEngine({
       sessions: [
         {id: 'ses_current', title: 'Current work'},
         {id: 'ses_login', title: 'Fix login bug'},
@@ -353,7 +353,7 @@ describe('the mention list', () => {
 
   test('with no term, @ ranks a session open in another quick pane above a newer one that is not open', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({
+    const engine = await composerEngine({
       sessions: [
         {id: 'ses_typing', title: 'Typing here'},
         {id: 'ses_newer', title: 'Newer elsewhere'},
@@ -374,7 +374,7 @@ describe('the mention list', () => {
 
   test('a typed term finds a session of another project, which a bare @ leaves out', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({
+    const engine = await composerEngine({
       handlers: {
         meta: {tools: () => ({tools: [{name: 'read', description: 'Read a file'}]})},
         sessions: {
@@ -400,7 +400,7 @@ describe('the mention list', () => {
 describe('picking a model and an effort', () => {
   test('the prompt shows the picked model and effort, the agent runs on them, and a model with no efforts drops the effort', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('On Sonnet'), FakeLLM.text('On Haiku'))
     await mountShell({engine})
 
@@ -460,7 +460,7 @@ describe('switching the harness', () => {
       }),
     )
     const secondListed = Promise.withResolvers<void>()
-    const engine: FakeEngine = composerEngine({
+    const engine: FakeEngine = await composerEngine({
       harnesses: [ENGINE_HARNESS, secondHarness],
       handlers: {
         meta: {
@@ -526,7 +526,7 @@ describe('switching the harness', () => {
 describe('a harness with no models', () => {
   test('the prompt names the harness and the menu says it has no usable models', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({harnesses: [{...ENGINE_HARNESS, models: [], defaultModel: null}]})
+    const engine = await composerEngine({harnesses: [{...ENGINE_HARNESS, models: [], defaultModel: null}]})
     await mountShell({engine})
 
     await user.click(await screen.findByRole('button', {name: 'Model: engine'}))
@@ -538,7 +538,7 @@ describe('a harness with no models', () => {
 describe('a draft per session', () => {
   test('each session keeps its own typed draft across switches in the session picker, and a sent draft does not come back', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({
+    const engine = await composerEngine({
       sessions: [
         {id: 'ses_alpha', title: 'Alpha'},
         {id: 'ses_beta', title: 'Beta'},
@@ -602,7 +602,7 @@ describe('a draft per session', () => {
 describe('a deleted session with a draft', () => {
   test('closing the quick pane of a session deletes it, and New session on its panel carries the typed draft over, announced once the new session shows', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine({sessions: [{id: 'ses_doomed', title: 'Doomed work'}]})
+    const engine = await composerEngine({sessions: [{id: 'ses_doomed', title: 'Doomed work'}]})
     await mountShell({
       engine,
       initialEntries: [
@@ -627,7 +627,7 @@ describe('a deleted session with a draft', () => {
 describe('attaching text files', () => {
   test('pasted files show as chips, Backspace and Remove take them off, and the sent message carries the kept file', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Read them'))
     await mountShell({engine})
 
@@ -682,7 +682,7 @@ describe('the send caps', () => {
     },
   ])('$cap is refused with a notice, and the message stays in the composer', async ({files, notice}) => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     await mountShell({engine})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -705,7 +705,7 @@ describe('the send caps', () => {
 describe('an attachment that cannot be sent', () => {
   test('a text file over the 1MB limit is marked failed, Enter leaves the message in the composer unsent, and it sends once the file is removed', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Read it'))
     await mountShell({engine})
 
@@ -738,7 +738,7 @@ describe('an attachment that cannot be sent', () => {
 describe('notes from a plugin', () => {
   test('a pill attaches a note drawn as the host chip, since only a built-in plugin draws note cards, and hands the composer focus, Remove takes it off, and a sent note reaches the agent and stays on the message', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     const gate = engine.gate()
     engine.reply(FakeLLM.text('Header is sticky now'))
     await mountShell({engine, plugins: [reviewNotesPlugin]})
@@ -774,7 +774,7 @@ describe('notes from a plugin', () => {
 describe('plugin pills', () => {
   test('pills sit in their order, a row runs, a menu pill shows its content, and a pill shows only while its plugin says so', async () => {
     const user = userEvent.setup()
-    const engine = composerEngine()
+    const engine = await composerEngine()
     await mountShell({engine, plugins: [reviewNotesPlugin]})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -800,7 +800,7 @@ describe('plugin pills', () => {
 describe('the composer actions menu', () => {
   test('Start a new session opens an empty session, announced once it shows, and its model menu stays open while its models load', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Done with it'))
     await mountShell({engine})
 
@@ -823,7 +823,7 @@ describe('the composer actions menu', () => {
 
   test('Compress the conversation compacts it, and a message sent while it compacts stays in the composer unsent', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Done with it'))
     const compaction = engine.gate()
     engine.reply(FakeLLM.text('A summary of the work so far'))
@@ -859,7 +859,7 @@ describe('the composer actions menu', () => {
 describe('plugin slash commands', () => {
   test('a plugin command is listed under Commands where its after places it, runs when picked, and a typed command runs with its arguments instead of sending', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = composerEngine()
+    const engine = await composerEngine()
     engine.reply(FakeLLM.text('Noted'))
     await mountShell({engine, plugins: [reviewNotesPlugin]})
 

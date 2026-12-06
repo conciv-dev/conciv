@@ -77,6 +77,7 @@
     "@effect/vitest": "catalog:",
     "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
+    "@internal/test-utils": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
@@ -114,6 +115,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 35
+    "testBudget": 36
   }
 }

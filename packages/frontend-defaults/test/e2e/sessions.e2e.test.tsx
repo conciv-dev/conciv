@@ -6,7 +6,7 @@ import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import {SessionId} from '@conciv/types/chat-types'
-import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
+import {FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
 import {
   addSession,
@@ -22,7 +22,7 @@ import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 describe('find and switch sessions', () => {
   test('the user searches the sessions, switches to one and starts a new one, the open widget is a browser tab that moves with the session, and a header a plugin draws without a framework follows the session', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = shellEngine()
+    const engine = await shellEngine()
     const alpha = await addSession(engine, 'Alpha')
     const beta = await addSession(engine, 'Beta')
     await mountShell({engine, plugins: [sessionBadgePlugin]})
@@ -82,9 +82,7 @@ describe('find and switch sessions', () => {
 describe('a run in the list', () => {
   test('the picker marks the running session and names each harness, the user starts a new session, previews the running one, and hears the reply finish as the row stops running', async () => {
     const user = userEvent.setup({delay: null})
-    const engine = shellEngine(
-      createFakeEngine({harnesses: [harness('fake', 'alpha', MODEL), harness('beta', 'beta', MODEL)]}),
-    )
+    const engine = await shellEngine({harnesses: [harness('fake', 'alpha', MODEL), harness('beta', 'beta', MODEL)]})
     const gate = engine.gate()
     engine.reply(FakeLLM.text('Done'))
     await mountShell({engine})
@@ -128,7 +126,7 @@ describe('paging the list', () => {
       {id: 'ses_pagednew'},
       ...Array.from({length: 31}, (_, offset) => ({id: `ses_paged${31 - offset}`, title: `Session ${31 - offset}`})),
     ]
-    const engine = shellEngine(createFakeEngine({sessions: rows}))
+    const engine = await shellEngine({sessions: rows})
     await mountShell({engine})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
@@ -152,7 +150,7 @@ describe('swap a quick pane’s session', () => {
     const resolving = {
       answer: async (id: string | undefined) => ({sessionId: SessionId.parse(id ?? betaId)}),
     }
-    const engine = shellEngine(createFakeEngine({handlers: {sessions: {resolve: ({id}) => resolving.answer(id)}}}))
+    const engine = await shellEngine({handlers: {sessions: {resolve: ({id}) => resolving.answer(id)}}})
     await addSession(engine, 'Alpha')
     const betaId = await addSession(engine, 'Beta')
     const history = createMemoryHistory({initialEntries: ['/quick']})
@@ -202,7 +200,7 @@ describe('swap a quick pane’s session', () => {
 describe('preview a session', () => {
   test('the user highlights an earlier session, reads its thread in the preview, moves between the thread and the search with the Alt arrows and closes it with Escape', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     engine.reply(FakeLLM.text('The plan has three steps'))
     await mountShell({engine})
 
@@ -243,17 +241,15 @@ describe('preview a session', () => {
 describe('preview a session that has no messages', () => {
   test('the user highlights a session nobody wrote in and the preview says it couldn’t load the session, with a Retry', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(
-      createFakeEngine({
-        handlers: {
-          sessions: {
-            preview: () => {
-              throw new ORPCError('NOT_FOUND', {message: 'session not found'})
-            },
+    const engine = await shellEngine({
+      handlers: {
+        sessions: {
+          preview: () => {
+            throw new ORPCError('NOT_FOUND', {message: 'session not found'})
           },
         },
-      }),
-    )
+      },
+    })
     await addSession(engine, 'Alpha')
     await addSession(engine, 'Beta')
     await mountShell({engine})
@@ -281,7 +277,7 @@ describe('past sessions the CLI started', () => {
     onTestFinished(() => {
       vi.useRealTimers()
     })
-    const engine = shellEngine(createFakeEngine(pastSessions()))
+    const engine = await shellEngine(pastSessions())
     await mountShell({engine, initialEntries: ['/panel?open=true&sessionSearch=checkout&allProjects=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
@@ -369,11 +365,9 @@ describe('a long past session in the preview', () => {
       textMessage(`question-${number}`, 'user', `Question ${number}`),
       textMessage(`answer-${number}`, 'assistant', `Answer ${number}`),
     ])
-    const engine = shellEngine(
-      createFakeEngine({
-        sessions: [{id: 'ses_migrationnew'}, {id: 'ses_pastmigration', title: 'Plan the migration', messages}],
-      }),
-    )
+    const engine = await shellEngine({
+      sessions: [{id: 'ses_migrationnew'}, {id: 'ses_pastmigration', title: 'Plan the migration', messages}],
+    })
     await mountShell({engine})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
@@ -401,7 +395,7 @@ describe('a long past session in the preview', () => {
 describe('open the chat', () => {
   test('the launcher opens the chat on the newest session', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     await addSession(engine, 'Older')
     await addSession(engine, 'Newest')
     await mountShell({engine, initialEntries: ['/']})
@@ -415,7 +409,7 @@ describe('open the chat', () => {
 describe('the launcher while a run works', () => {
   test('the launcher says it is busy until the reply finishes', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     const gate = engine.gate()
     engine.reply(FakeLLM.text('Finished'))
     await mountShell({engine, initialEntries: ['/']})
@@ -440,9 +434,7 @@ describe('the launcher while a run works', () => {
 describe('the launcher while something waits for the user', () => {
   test('an ask that arrives with the panel closed shows on the launcher and opens the panel on it, and a plugin raises its own notice and takes it back', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine(
-      createFakeEngine({tools: {release_ship: {ask: {title: 'release_ship main', always: true}}}}),
-    )
+    const engine = await shellEngine({tools: {release_ship: {ask: {title: 'release_ship main', always: true}}}})
     const gate = engine.gate()
     engine.reply(FakeLLM.toolCall('c1', 'release_ship', {branch: 'main'}, {shipped: true}), FakeLLM.text('Done'))
     await mountShell({engine, initialEntries: ['/'], plugins: [deployWatchPlugin]})
@@ -482,7 +474,7 @@ describe('the launcher while something waits for the user', () => {
 describe('a run fails with a message queued', () => {
   test('the queued message goes back to the composer when the reply fails', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     const gate = engine.gate()
     engine.reply(FakeLLM.failAfter(new Error('The model is unavailable')))
     await mountShell({engine})
@@ -508,7 +500,7 @@ describe('quick terminal', () => {
   test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and Escape while it is still opening goes back to the panel so the next one closes back to the panel too', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     await addSession(engine, 'Latest work')
     const history = createMemoryHistory({initialEntries: ['/']})
     await mountShell({engine, history})
@@ -585,7 +577,7 @@ describe('quick terminal height', () => {
   test('the user resizes the quick terminal from the keyboard down to its floor', async () => {
     const user = userEvent.setup()
     forgetQuickHeight()
-    await mountShell({engine: shellEngine(), initialEntries: ['/quick']})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/quick']})
 
     const handle = await screen.findByRole('separator', {name: 'Resize quick terminal height', value: {now: 416}})
     expect(handle).toBeVisible()
@@ -617,7 +609,7 @@ describe('quick terminal height', () => {
 
   test('the quick terminal opens at the height the user left it', async () => {
     forgetQuickHeight('300')
-    await mountShell({engine: shellEngine(), initialEntries: ['/quick']})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/quick']})
 
     expect(
       await screen.findByRole('separator', {name: 'Resize quick terminal height', value: {now: 300}}),
@@ -633,7 +625,7 @@ describe('the host turns the quick terminal off', () => {
 
   test('the quick terminal route and hotkey do nothing', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/quick'], settings: {quickTerminal: false}})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/quick'], settings: {quickTerminal: false}})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     expect(launcher).toBeVisible()
@@ -650,7 +642,7 @@ describe('the host turns the quick terminal off', () => {
 
   test('the host moves the quick terminal to its own hotkey', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/'], settings: {quickTerminal: {hotkey: 'Mod+K'}}})
+    await mountShell({engine: await shellEngine(), initialEntries: ['/'], settings: {quickTerminal: {hotkey: 'Mod+K'}}})
 
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(document.body).toHaveFocus()
@@ -669,7 +661,7 @@ describe('the host turns the quick terminal off', () => {
 describe('quick pane context usage', () => {
   test('after a reply the quick pane shows how much of the model context the session used', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     engine.reply(FakeLLM.usage({inputTokens: 1200, outputTokens: 5}), FakeLLM.text('Here is the summary'))
     await mountShell({engine, initialEntries: ['/quick']})
 
@@ -694,7 +686,7 @@ describe('quick pane context usage', () => {
 describe('rename a session', () => {
   test('the user cancels a rename with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const engine = await shellEngine()
     await mountShell({engine})
 
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
@@ -739,7 +731,7 @@ describe('pop out', () => {
       initialIndex: 1,
     })
     await mountShell({
-      engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_earlier'}, {id: 'ses_popout'}]})),
+      engine: await shellEngine({sessions: [{id: 'ses_earlier'}, {id: 'ses_popout'}]}),
       history,
     })
 
