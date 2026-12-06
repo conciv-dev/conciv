@@ -369,10 +369,8 @@ describe('the agent asks for permission', () => {
     const engine = paneEngine()
     engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}), FakeLLM.text('Main is shipped'))
     await mountShell({engine})
-
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship main')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
-
     const list = await screen.findByRole('list', {name: 'Permission requests'})
     const ask = within(list).getByRole('group', {name: 'Permission request'})
     expect(ask).toMatchTextContent('release_ship main')
@@ -382,9 +380,7 @@ describe('the agent asks for permission', () => {
     const bar = screen.getByRole('toolbar', {name: 'Session status'})
     expect(within(bar).getByRole('status')).toHaveTextContent('WAITING')
     expect(screen.queryByRole('status', {name: 'Agent activity'})).not.toBeInTheDocument()
-
     await user.click(within(ask).getByRole('button', {name: 'Allow once'}))
-
     expect(await screen.findByText('Main is shipped')).toBeVisible()
     expect(screen.queryByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
   })
@@ -419,7 +415,6 @@ describe('the agent asks for permission', () => {
       FakeLLM.text('Beta is shipped'),
     )
     await mountShell({engine})
-
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship a branch')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     const denied = await screen.findByRole('group', {name: 'Permission request'})
@@ -458,6 +453,11 @@ describe('the agent asks for permission', () => {
     await expect.element(asks.nth(3)).toBeInViewport({ratio: 1})
     await browserInput.keyboard('{Control>}{Enter}{/Control}')
     await expect(replies[3]).resolves.toEqual({content: [{type: 'text', text: '{}'}]})
+    const announcements = page.getByRole('status', {name: 'conciv announcements'})
+    await expect.element(announcements).toHaveTextContent('Allowed the request')
+    await browserInput.click(asks.first())
+    await browserInput.keyboard('{Escape}')
+    await expect.element(announcements).toHaveTextContent('Denied the request')
   })
 
   test('Stop while the card is open takes the ask away', async () => {

@@ -130,6 +130,13 @@ type ToolViewCtxDeps = {
   decide: (approvalId: string, reply: PermissionReply) => Promise<void>
   onError: (error: unknown) => void
   addResult: ToolViewCtx['addResult']
+  announce: (message: string) => void
+}
+
+const DECISION_ANNOUNCEMENT: Record<PermissionReply, string> = {
+  once: 'Allowed the request',
+  always: 'Allowed the request from now on',
+  reject: 'Denied the request',
 }
 
 function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
@@ -137,7 +144,7 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
     catalog: deps.catalog,
     addResult: deps.addResult,
     respondApproval: (approvalId, reply) => {
-      void deps.decide(approvalId, reply).catch(deps.onError)
+      void deps.decide(approvalId, reply).then(() => deps.announce(DECISION_ANNOUNCEMENT[reply]), deps.onError)
     },
   }
 }
@@ -479,6 +486,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     decide: chat.decide,
     onError: () => notices.notify('That permission request is no longer waiting for an answer.', {tone: 'warn'}),
     addResult: messaging.onAnswer,
+    announce,
   })
 
   const toolRender = createToolRender()

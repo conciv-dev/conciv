@@ -32,7 +32,7 @@ function askingCtx(): ToolViewCtx {
 
 function frame(child: JSX.Element): JSX.Element {
   return (
-    <div class="p-4 rounded-[var(--chat-radius-md)] w-[34rem] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] [font-family:var(--chat-font)]">
+    <div class="rounded-[var(--chat-radius-md)] w-[34rem] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] [font-family:var(--chat-font)] p-4">
       <ul class="m-0 p-0 list-none flex flex-col min-w-0">{child}</ul>
     </div>
   )
@@ -66,6 +66,5 @@ export const Answered: Story = {
     await expect(canvas.getByText(COMMAND)).toBeVisible()
     expect(canvas.queryByRole('button', {name: /Allow once/})).toBeNull()
     expect(canvas.queryByRole('button', {name: /Deny/})).toBeNull()
-    await expect(canvas.getByRole('status')).toHaveTextContent('Denied the request')
   },
 }
