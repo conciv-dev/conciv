@@ -55,15 +55,16 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
   const wrapper = Promise.withResolvers<HTMLDivElement>()
   let feed = openFeed(untrack(() => props.file.contents))
   let fileStream: FileStream | undefined = new FileStream(options)
-  let setUp: FileStream | undefined
+  let setUp: {stream: FileStream; done: Promise<void>} | undefined
   const [started, {refetch}] = createResource(async () => {
     const element = await wrapper.promise
     await getSharedHighlighter(getHighlighterOptions(lang, options))
     const current = fileStream
-    if (current === undefined || current === setUp) return
-    setUp = current
+    if (current === undefined) return
+    if (current === setUp?.stream) return setUp.done
     element.replaceChildren()
-    await current.setup(feed.stream, element)
+    setUp = {stream: current, done: current.setup(feed.stream, element)}
+    return setUp.done
   })
 
   createRenderEffect(

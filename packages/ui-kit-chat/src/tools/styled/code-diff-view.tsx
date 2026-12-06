@@ -13,7 +13,7 @@ type CodeFile = {name: string; lang?: string; contents: string}
 
 const STREAM_HOST_FONT = '*:font-inherit-all'
 
-const STREAM_PLAIN_TEXT = 'not-prose whitespace-pre-wrap margin-reset'
+const STREAM_PLAIN_TEXT = 'not-prose whitespace-pre-wrap margin-reset py-$diffs-gap-block px-1ch'
 
 function codeOptions(view: {wrap: boolean; lineNumbers: boolean}): FileOptions<undefined, undefined> {
   return {

@@ -339,9 +339,9 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
     </Suspense>
   )
   return (
-    <Show when={block} fallback={view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE.xs}  ${STANDALONE_LINE}`)}>
+    <Show when={block} fallback={view(`${CODE_CONTENT} ${CODE_TEXT_SIZE.xs} ${STANDALONE_LINE}`)}>
       {(current) => (
-        <CodeBlockViewport>{view(`${CODE_CONTENT}  ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
+        <CodeBlockViewport>{view(`${CODE_CONTENT} ${CODE_TEXT_SIZE[current().size()]}`)}</CodeBlockViewport>
       )}
     </Show>
   )
@@ -349,7 +349,7 @@ export function CodeBlockContent(props: {file: CodeFile; wrap?: boolean; lineNum
 
 export function CodeBlockStream(props: {file: CodeFile}): JSX.Element {
   const block = useCodeBlock()
-  const contentClass = () => `${CODE_CONTENT}  ${CODE_TEXT_SIZE[block.size()]}`
+  const contentClass = () => `${CODE_CONTENT} ${CODE_TEXT_SIZE[block.size()]}`
   return (
     <CodeBlockViewport>
       <Suspense fallback={<PlainCode class={contentClass()} text={props.file.contents} />}>
