@@ -60,7 +60,19 @@ import {
 } from '../backend-defaults.js'
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
-import {Cause, Config, type ConfigProvider, Effect, Exit, Fiber, FiberMap, type Layer, Option, Scope} from 'effect'
+import {
+  Cause,
+  Config,
+  type ConfigProvider,
+  Effect,
+  Exit,
+  Fiber,
+  FiberHandle,
+  FiberMap,
+  type Layer,
+  Option,
+  Scope,
+} from 'effect'
 import {Bus, Database, KV, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import {SessionInbox} from '../backend-defaults.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
@@ -796,6 +808,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   await pluginHost
     .runPromise(KV.Service.use((kv) => LogLevel.Service.use((levels) => levels.bind(kv, !appEnv.logLevelPinned))))
     .catch(startFailed([]))
+  const hubScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
+  await pluginHost
+    .runPromise(
+      FiberHandle.make().pipe(
+        Effect.flatMap((hubUpdate) => FiberHandle.run(hubUpdate, appEnv.hub.refresh)),
+        Scope.provide(hubScope),
+      ),
+    )
+    .catch(startFailed([]))
   const idleScope = await pluginHost.runPromise(Scope.fork(pluginHost.scope, 'sequential')).catch(startFailed([]))
   const idleTriggers = await pluginHost
     .runPromise(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
@@ -1087,6 +1108,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           disposeStep('endListings', endListings),
           disposeStep('closeRpc', plugins.closeRpc),
           disposeStep('closePlugins', plugins.closePlugins),
+          disposeStep('stopHubUpdate', () => pluginHost.runPromise(Scope.close(hubScope, Exit.void))),
           disposeStep('closeIdleTriggers', () => pluginHost.runPromise(Scope.close(idleScope, Exit.void))),
           disposeStep('stopPrograms', () => pluginHost.runPromise(programs.stop)),
           disposeStep('stopOutsideCalls', () => pluginHost.runPromise(Scope.close(outsideScope, Exit.void))),

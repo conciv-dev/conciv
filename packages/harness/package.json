@@ -126,6 +126,7 @@
     "@tanstack/ai-sandbox-local-process": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "execa": "catalog:",
     "smol-toml": "catalog:",
     "zod": "catalog:"
   },
