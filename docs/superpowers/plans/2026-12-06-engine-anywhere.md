@@ -99,7 +99,7 @@ Today it prints a non-zero count (`node:path`, `node:util`, `fs`, `path`, `os`, 
 - Create: `packages/backend-app-api/src/core/event/journal.ts` (service + interface, no drizzle import)
 - Create: `packages/backend-app-api/src/core/event/journal-drizzle.ts` (`layerDrizzle`, today's queries from `bus.ts`, needs `Database.Service`)
 - Modify: `packages/backend-app-api/src/core/bus.ts` (every `db` use goes through `EventJournal.Service`; `bus.ts` imports neither drizzle, `Database`, `EventTable`, `EventSequenceTable` nor `SessionTable`; `latestSequence`/`reserveSequence` exports are removed)
-- Modify: `packages/backend-defaults/src/engine/runtime/permission-cards.ts:145` (`journal.latestSequence(id)` instead of `Bus.latestSequence(db, id)`)
+- Modify: `packages/backend-defaults/src/engine/runtime/permission-cards.ts:156` (`journal.latestSequence(id)` instead of `Bus.latestSequence(db, id)`; it runs inside that file's own `db.transaction`, which the drizzle journal joins because drizzle's transaction is ambient)
 - Modify: `packages/backend-defaults/src/engine/runtime/plugin-runtime.ts` and every other place that builds `Bus.configured()` (grep `Bus.configured(`): provide `EventJournal.layerDrizzle` beside it
 - Modify: `packages/backend-app-api/src/backend-app-api.ts` (export `EventJournal` and `EventJournalDrizzle`)
 
@@ -153,7 +153,7 @@ Mapping from `bus.ts` (line numbers as of the plan; after #1432 removed one impo
 
 - Create: `packages/backend-app-api/src/core/event/journal-memory.ts` (`layerMemory(options?: {readonly sessionAlive?: (sessionID: string) => Effect.Effect<boolean>})`, default `sessionAlive` answers `false`)
 - Modify: `packages/backend-app-api/src/core/kv.ts` (add `layerMemory`, same `Interface`)
-- Modify: `packages/backend-app-api/src/core/permission/saved.ts` (add `PermissionSaved.layerMemory`, same `Interface`: `list`, `add`, `update`, `remove`; `update` of a missing id fails as the drizzle layer does)
+- Modify: `packages/backend-app-api/src/core/permission/saved.ts` (add `PermissionSaved.layerMemory`, same `Interface`: `list`, `add`, `update`, `remove`, with the drizzle layer's rules: `add` skips a row whose `(projectId, action, resource)` exists only when `projectId` is set, `update` fails with `SAVED_NOT_FOUND` or `SAVED_CONFLICT` as the drizzle layer does; ids from `Identifier.Service`)
 - Create: `packages/backend-defaults/test/it/storage-layers.it.test.ts`
 - Modify: `packages/backend-defaults/package.json` (`testBudget` raised by the count `check-test-budget` reports, expected 6: three journeys over two layers; with the account)
 
@@ -176,7 +176,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
   - `describe('plugin storage on the %s KV layer')`, one `it`, table-driven with `it.for` over scan inputs where useful:
     - `set`/`get`/`remove` round trip;
     - keys `a`, `a/1`, `a/2`, `ab`, `b`, `\u{10FFFF}x`: `scan({prefix: 'a/'})` returns `a/1`, `a/2`; `scan({prefix: '', limit: 2})` returns the first two in code-point order and `next` = the second key; `scan({prefix: '', after: next})` continues; `scan({prefix: '', limit: 0})` returns one entry (clamp to 1); `scan({prefix: '', limit: 5000})` returns all (clamp to 1000) (Review Focus 2).
-  - `describe('saved permissions on the %s layer')`, one `it`: `add` two rules, `list` returns both in the drizzle layer's order, `list` with its filter input returns the matching one, `update` changes one and returns it, `update` of an unknown id fails with the same error, `remove` leaves one.
+  - `describe('saved permissions on the %s layer')`, one `it` (`list` has no `orderBy` in the drizzle layer, so compare lists sorted by `action` then `resource`, never by position): `add` a project rule with two resources and a global rule (no `projectId`); `list()` has three, `list({projectId})` has the project's two; `add` the same project rule again: still three (the unique index `permission_project_action_resource_idx` and `onConflictDoNothing`); `add` the same global rule again: four, because SQLite treats each NULL `project_id` as distinct, and the memory layer must do the same; `update` one project rule's resource and get it back; `update` it onto the other project rule's resource fails with `SAVED_CONFLICT`; `update` of an unknown id fails with `SAVED_NOT_FOUND`; `remove` takes one out.
 - [ ] **Step 2:** Run `pnpm vitest run test/it/storage-layers.it.test.ts` in `packages/backend-defaults`. Expected: drizzle cases pass, memory cases fail (layers missing).
 - [ ] **Step 3:** Implement the three `layerMemory`s.
 - [ ] **Step 4:** Run it again. Expected: all pass. Then `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults`.
