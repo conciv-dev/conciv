@@ -7,7 +7,8 @@ import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 
-const HEIGHT_MOTION = 'grid grid-rows-1 data-open:anim-collapse-open data-closed:anim-collapse-closed'
+const HEIGHT_MOTION =
+  'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'
 const STRIP_MOTION = `${HEIGHT_MOTION} overflow-hidden`
 const ITEM_MOTION = `group list-none min-w-0 ${HEIGHT_MOTION}`
 const CARD_MOTION = 'group-data-open:anim-presence-in group-data-closed:anim-presence-out'
