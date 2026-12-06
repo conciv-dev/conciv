@@ -323,6 +323,17 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
   const runWith = Effect.runPromiseExitWith(context)
   const run = <A, E>(effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>, signal?: AbortSignal) =>
     runWith(effect, signal === undefined ? undefined : {signal})
+  const forkWith = Effect.runForkWith(context)
+  const background = <A, E>(name: string, effect: Effect.Effect<A, E, Layer.Success<ReturnType<typeof hostLayer>>>) => {
+    forkWith(
+      effect.pipe(
+        Effect.tapCause((cause) =>
+          Cause.hasInterruptsOnly(cause) ? Effect.void : Effect.logError(`the fake engine's ${name} failed`, cause),
+        ),
+        Effect.forkIn(scope),
+      ),
+    )
+  }
   const invokeErrors = contract.plugin.invoke['~orpc'].errorMap
   return {
     listed: plugins,
@@ -374,17 +385,18 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
       )
       if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) throw Cause.squash(exit.cause)
     },
-    idle: (sessionId) => {
-      void run(
+    idle: (sessionId) =>
+      background(
+        'idle hook',
         PluginHooks.Service.use((hooks) =>
           hooks.trigger('session', 'experimental.idle', {sessionId: SessionSchema.Id.make(sessionId), background: []}),
         ),
-      )
-    },
+      ),
     publish: (type, data) => {
       const definition = EventManifest.Server.get(type)
       if (definition === undefined) return
-      void run(
+      background(
+        `${type} event`,
         Bus.Service.use((bus) =>
           Schema.decodeUnknownEffect(definition.data)(data).pipe(
             Effect.flatMap((decoded) => bus.publish(definition, decoded)),
