@@ -89,7 +89,7 @@ import {outsideTag} from '../tools/styled/tool-call-card.js'
 import {Trace, type TraceBranch, type TraceItem} from './trace/trace.js'
 import {TraceRunRow} from './trace/trace-row.js'
 import {TraceBodyFrame} from './trace/output-block.js'
-import {RAIL_CARD_ELBOW, RAIL_CARD_TEE} from './trace/rail.js'
+import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
 import {AssistantActionBar} from './action-bar.js'
 import {FOCUS} from './classes.js'
 
@@ -268,6 +268,10 @@ function AssistantTurn(props: {
     node.type === 'part' ? partLive(node.index) : node.indices.some(partLive) || (runActive() && groupStillOpen(node))
   const joinsAbove = createMemo(() => outside() && outsideAt(-1))
   const joinsBelow = createMemo(() => outside() && outsideAt(1))
+  const railCard = createMemo(() => {
+    if (joinsAbove()) return joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW
+    return joinsBelow() ? RAIL_CARD_HEAD : undefined
+  })
   const railContinues = createMemo(() => {
     const first = nodes()[0]
     return joinsAbove() && first !== undefined && asGroupNode(first)?.key === CHAIN_GROUP_KEY
@@ -445,13 +449,7 @@ function AssistantTurn(props: {
               )
               return (
                 <Show when={group().key !== CHAIN_GROUP_KEY} fallback={rendered()}>
-                  <div
-                    class={
-                      joinsAbove()
-                        ? `${GROUP_ROW_JOINED_CLASS} ${joinsBelow() ? RAIL_CARD_TEE : RAIL_CARD_ELBOW}`
-                        : GROUP_ROW_CLASS
-                    }
-                  >
+                  <div class={railCard() ? `${GROUP_ROW_JOINED_CLASS} ${railCard()}` : GROUP_ROW_CLASS}>
                     {rendered()}
                   </div>
                 </Show>

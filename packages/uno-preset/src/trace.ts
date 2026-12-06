@@ -4,7 +4,11 @@ const HALF_GUTTER = 'calc(var(--chat-trace-gutter)/2)'
 
 const RAIL_LINE = 'before:w-px before:bg-chat-glyph before:pointer-events-none'
 
-const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:top-[calc(-1*var(--chat-turn-gap))] before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
+const RAIL_CARD = `relative [--rail-at:calc(var(--chat-trace-gutter)/2+var(--chat-text-md)*0.625*var(--optical-scale,1)+1px)] before:content-empty before:absolute before:start-[${HALF_GUTTER}] before:border-solid before:border-s before:border-chat-glyph before:pointer-events-none`
+
+const RAIL_CARD_JOINED = `${RAIL_CARD} before:top-[calc(-1*var(--chat-turn-gap))]`
+
+const RAIL_CARD_TICK = `after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`
 
 const RUN_TRAVEL =
   '[transition:translate_var(--rail-travel,var(--chat-duration-slow))_var(--chat-ease)] motion-reduce:transition-none'
@@ -21,8 +25,9 @@ export const trace = {
   'rail-at-half-gutter': `[--rail-at:${HALF_GUTTER}]`,
   'rail-join-above':
     'not-first:before:content-empty not-first:before:absolute not-first:before:bottom-full not-first:before:h-chat-turn not-first:before:start-chat-mark not-first:before:w-px not-first:before:bg-chat-glyph not-first:before:pointer-events-none',
-  'rail-card-elbow': `${RAIL_CARD} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
-  'rail-card-tee': `${RAIL_CARD} before:bottom-0 after:content-empty after:absolute after:top-[var(--rail-at)] after:start-[calc(var(--chat-trace-gutter)/2+1px)] after:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2-1px)] after:h-px after:bg-chat-glyph after:pointer-events-none`,
+  'rail-card-elbow': `${RAIL_CARD_JOINED} before:w-[calc(var(--chat-trace-content)-var(--chat-trace-gutter)/2)] before:h-[calc(var(--chat-turn-gap)+var(--rail-at)+1px)] before:border-b before:rounded-es-xs`,
+  'rail-card-tee': `${RAIL_CARD_JOINED} before:bottom-0 ${RAIL_CARD_TICK}`,
+  'rail-card-head': `${RAIL_CARD} before:inset-y-0 ${RAIL_CARD_TICK}`,
   'rail-run-svg':
     'absolute top-0 start-0 w-[var(--chat-trace-gutter)] overflow-visible pointer-events-none rtl:-scale-x-100 origin-center',
   'rail-run-fade':

@@ -239,6 +239,7 @@ const OUTSIDE_CARD_MESSAGES: ChatMessage[] = [
   },
   outsideTurn('c1', 'page_click', 'r1'),
   {id: 'u2', role: 'user', parts: [{type: 'text', content: 'again, after a check'}]},
+  outsideTurn('c4', 'page_click', 'r4'),
   outsideTurn('c2', 'shell', 'r2'),
   outsideTurn('c3', 'page_click', 'r3'),
 ]
@@ -293,6 +294,6 @@ export const OutsideCardTurn: Story = {
   render: () => <OutsideCardApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    await waitFor(() => expect(c.getAllByText('Clicked the counter')).toHaveLength(2))
+    await waitFor(() => expect(c.getAllByText('Clicked the counter')).toHaveLength(3))
   },
 }
