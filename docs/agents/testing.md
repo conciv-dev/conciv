@@ -1,0 +1,142 @@
+# Testing
+
+The rules are this section; where the old tests are and the
+rulings the rewrite still carries are in `docs/specs/test-rewrite-after-port.md`.
+
+## Where a test lives
+
+- Every package and app has `test/unit`, `test/it`, `test/e2e`, `test/fixtures` and `test/utils` (an empty one holds a
+  `.gitkeep`). The file name carries its folder's kind:
+  - `test/unit/x.unit.test.ts`: plain vitest in node (or happy-dom) that starts nothing: functions, models, reducers,
+    machines.
+  - `test/it/x.it.test.ts`: node, starts real things: an engine, files, git, a CLI.
+  - `test/e2e/x.e2e.test.tsx`: vitest browser mode (Chromium), mounts the app or a plugin; a perf file is
+    `test/e2e/x.perf.e2e.test.tsx`.
+  - Helpers and fakes in `test/utils`, fixture files in `test/fixtures`.
+- The repo-root `e2e/` holds the real-host suites (Playwright Test, the built widget bundle in real host apps, real
+  harness CLIs). Playwright exists only there (`conciv/playwright-test-in-e2e`). Never jsdom.
+- A test lives in the package whose code it tests, and only there: an engine behaviour in `backend-defaults`, a shell
+  behaviour in `frontend-defaults`, a plugin's tools and screens in that plugin's package. Nothing tests another
+  package's internals.
+- A behaviour lives in the cheapest place that proves it, and only there: unit, then it, then e2e (browser mode), then
+  the root `e2e/` host app. Happy-dom is for code that mounts nothing.
+- Only `packages/cli`'s own tests and the root `e2e/init` suite spawn the CLI. The one
+  package that depends on `@conciv/cli` is `@conciv/unplugin`, and it never runs it: `bin-shim.ts` links the CLI's bin
+  into the engine's `PATH` so the agent the engine starts can run `conciv`.
+- A framework app under `e2e/` holds ONE test: the user signs in and the widget opens with no error in that framework.
+  It gets a second test only for something that broke in that framework, named in its title. Behaviour that needs the
+  real built widget in a real browser but is not about a framework (reload, real windows and downloads, the file
+  chooser, focus between host page and widget, real CLIs) is tested once, in the one e2e host app. A plugin's own
+  journeys, a real engine or a real pty included, stay in that plugin's `test/e2e`: nothing plugin-related goes in
+  the root `e2e/`.
+- Never add tests under `apps/examples/*` (demos). Exception: `apps/examples/tanstack-start` carries demo tests so the
+  in-chat test runner has something to run.
+
+## The test utilities
+
+The point of the test utilities: a plugin tests EVERYTHING about itself from its own package, against
+the real engine or the fake one, in node or the browser, with the same calls. The utilities provide every fake a
+plugin needs; a plugin's `test/utils` holds only that plugin's own sample data, never a
+re-implementation of engine or shell behaviour. If a plugin's test has to live anywhere else, the utilities are
+missing something: add it there. Nothing else is exported; a new export or option on any of them needs the
+maintainer's yes.
+
+- `@conciv/backend-test-utils` (published): `test`, `TestLLM`, `pluginDirectory`.
+  `test` is vitest's `test` extended with a `createEngine` fixture:
+
+  ```ts
+  import {test as it, TestLLM} from '@conciv/backend-test-utils'
+  import page from '../../src/page.js'
+
+  it('the agent reads the page', async ({createEngine}) => {
+    const engine = await createEngine({}, {plugins: [page]})
+    await engine.reply(TestLLM.text('done'))
+    await engine.session.send('Look at the page')
+  })
+  ```
+
+  `createEngine(config, start)` starts the REAL engine (`createBackend` from `@conciv/backend-defaults/backend`) on a
+  free port, with the simulation's scripted model. `config` is the product's own
+  `ConcivConfig`; `start` is only what is not product config (`plugins`, `directory`, `timeouts`, `harnesses`, `env`,
+  `fs`, `clock`, `tokensPerSecond`). The engine ships no plugin: a test passes the plugins it needs in
+  `start.plugins`. Replies are scripted with `engine.reply(...)`, which takes only `TestLLM` replies (`text`,
+  `toolCall`, `failAfter`, `hang`); `engine.gate()` holds a reply. The fixture stops every engine its test started when
+  the test ends, pass or fail; a test never stops one itself. `start.plugins` takes plugin objects or package names
+  (a name loads that package's `.` export from the package under test).
+  The same `test` works in browser mode: the package's `browser` export condition gives a fixture whose engine lives
+  in node and is reached through vitest browser commands (`concivCreateEngine`, `concivSend`, `concivToolCall`,
+  `concivEvent`, `concivClockTick`, ...), which `concivTest({browser: true})` registers from
+  `@conciv/backend-test-utils/vitest` when the package under test has it. In browser mode only data crosses: a
+  function reply (other than `hang()`), a `start.harness` or a plugin object is refused; plugins go by package name.
+
+- `@internal/engine-kit` (private): the engine kit itself, taking `createBackend` as an argument so it depends on
+  neither backend-defaults nor backend-test-utils. `backend-test-utils` bundles it; `backend-defaults` uses it from its
+  own `test/utils` (it cannot depend on backend-test-utils, which depends on it). Nobody else imports it.
+- `@internal/frontend-test-utils` (private): it depends on
+  `@internal/frontend-defaults`, the real shell, so a test renders the shell users get.
+  - `renderInTestApp({plugins, engine})`: a minimal host with one plugin's parts and the shell's chrome off, for a
+    plugin's own screens.
+  - `renderTestApp({plugins, engine})` (`@internal/frontend-test-utils/app`): the full shell from frontend-defaults
+    with the given plugins, for journeys through the chat. `engine` is the fake engine, a real engine from
+    `createEngine` (bound to its address and token over the real `@conciv/client` connection), or `'none'`;
+    `renderInTestApp` takes the same two.
+  - `createExtensionTester(...)`: one extension (a tool card, a tab) on its own.
+  - `useFakeEngine(engine?)`: the fake engine the render uses.
+- `@internal/test-utils`: `createFakeEngine()` and `FakeLLM`. The fake engine is built with oRPC's
+  `implement(contract)` on the real contract (`@conciv/protocol`), reached through an in-memory link, and answers like
+  the real engine: sessions and paging, past CLI sessions, compaction, harness models, run events, permission asks,
+  plugin bundles (`servePluginBundle` in `@internal/frontend-test-utils/app` serves a plugin's built bundle as the
+  engine does, so the shell loads it through its real loader). Per-procedure handlers can be overridden for one test,
+  and `plugins: {<id>: handlers}` answers a plugin's own rpc. When the fake cannot do something a test needs, extend
+  the fake to match the real engine; never drop the step.
+- A plugin's own fakes ship from the plugin
+  as a `./test-utils` subpath, e.g. `@internal/plugin-page/test-utils` (`pageTestPlugin`, the page
+  built-in as the test app renders it) and `@conciv/plugin-test-runner/test-utils` (`createTestRunState`). Other
+  plugins' tests import them; nothing re-creates them.
+- `@internal/vitest-config`: `concivTest({environment?, browser?})` in the package's `vitest.config.ts`, or in its
+  `vite.config.ts` when the package has a Vite app config (then no `vitest.config.ts`), adds the `unit` and `it` projects, and with `browser: true` the `browser` and `perf` ones.
+  `conciv()` (`@conciv/unplugin`) adds nothing under vitest. `test/unit` runs in node unless the package passes
+  `environment: 'happy-dom'`; one file may override it with a first-line `// @vitest-environment happy-dom`. vitest
+  collects tests only from `test/{unit,it,e2e}/**`.
+- Every package's `test` script is plain `vitest run`. `concivTest()` adds a `globalSetup` that gives the run its own
+  home (removed after) with none of the developer's secrets or `CONCIV_*` variables; it keeps the developer's
+  Playwright browsers folder.
+- A package lists the test utilities it uses in its own `devDependencies`, and that must close no loop (a plugin
+  dev-depends on `@internal/frontend-test-utils`, never the reverse).
+
+## How a test is written
+
+- Tests do what a user does: queries by role, label and text, `user-event` (never `fireEvent`, except
+  `fireEvent.keyDown` with `isComposing` for the IME guard). No CSS, DOM or geometry reads (`toHaveCSS`,
+  `getComputedStyle`, `page.evaluate` reads), no class or id locators, no test-ids.
+- Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
+  `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
+  `toBeVisible()`.
+- No mocks or stubs (`vi.fn`, `vi.mock`, `vi.spyOn`, `vi.stubGlobal`, `vi.stubEnv`, fake modules). A fake is a real
+  implementation the product accepts (the scripted harness, the fake engine, an in-memory store). Config goes through
+  Effect `ConfigProvider` or the product's config, never env writes.
+- No sleeps and no per-call timeouts. A product timer a test must cross becomes an option the product reads, default
+  unchanged; fake timers are allowed.
+- One `describe` per user flow, consecutive steps in one test; inputs as `it.each`/`it.for` tables.
+- Tests never write app state outside their temp dirs, and never add `afterEach`/`onTestFinished` for a kit resource:
+  the fixtures and the render helpers clean up.
+- Budgets (`conciv/test-file-budget`): a package lacking one of the five folders fails; a test file outside
+  `test/unit`, `test/it` and `test/e2e` fails; a name whose kind is not its folder fails; never more test files than
+  source files; a test file is at most 1,000 lines.
+- Test budget (`"conciv": {"testBudget": N}` in each package's own `package.json`, absent is 0; `conciv-publish
+  check-test-budget`): it counts test cases. It is a review gate, not a counter to bump. Before you raise a number: (1)
+  list every new test case over budget, by file and name; (2) for each, name the existing test you checked and why it
+  does not cover this; (3) fold it into an existing journey when one fits; (4) only a survivor gets a raised number, and
+  the PR body carries the account for the maintainer.
+
+## Running
+
+- One package: `turbo run test --filter=<pkg>`; one file: `pnpm vitest run <file>` in that package.
+- The calm perf gate (frame-gap budgets) is `pnpm --filter @internal/frontend-defaults test:perf`, kept out of
+  `pnpm test`; run it locally in Chromium and Firefox before merging a chat-plane change.
+- Flame graph of a slow test: `NODE_OPTIONS='--cpu-prof --cpu-prof-dir=/tmp/prof' pnpm vitest run <file>`; each test
+  process writes a `.cpuprofile`. Open it in Chrome DevTools (Performance, Load profile) or speedscope.
+- `e2e/` suites load the PREBUILT widget bundle (`packages/app/dist/conciv-widget.global.js`): rebuild it
+  (`pnpm turbo run build --filter=@conciv/app`) before running them, or you test stale code. Use `browser.newPage()`,
+  not `newContext()`, and never wait for Playwright `networkidle` on a page with the live widget; wait for
+  `domcontentloaded` or a UI signal.

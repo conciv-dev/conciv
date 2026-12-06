@@ -1,8 +1,8 @@
 # Test rewrite after the plugin port
 
-Status: the rewrite's rules are AGENTS.md's Testing section (where a test lives, the test utilities, how a test is
-written, running). This file keeps only what AGENTS.md does not say: where the old tests are and the rulings the
-rewrite still carries. Where this file and AGENTS.md disagree, AGENTS.md wins.
+Status: the rewrite's rules are `docs/agents/testing.md` (where a test lives, the test utilities, how a test is
+written, running). This file keeps only what that file does not say: where the old tests are and the rulings the
+rewrite still carries. Where this file and `docs/agents/testing.md` disagree, `docs/agents/testing.md` wins.
 
 ## Where the old tests are
 
