@@ -1,5 +1,6 @@
 import type {HarnessInitContribution, InitHarnessId} from '@conciv/types/harness-types'
 import {claudeInit} from './claude/init.js'
+import {CONCIV_MCP_SERVER} from './claude/names.js'
 
 const piInit: HarnessInitContribution<'pi'> = {
   harnessId: 'pi',
@@ -17,7 +18,7 @@ const opencodeInit: HarnessInitContribution<'opencode'> = {
       'opencode',
       'mcp',
       'add',
-      'conciv-hub',
+      CONCIV_MCP_SERVER,
       ...Object.entries(env).map(([name, value]) => `--env=${name}=${value}`),
       '--',
       ...command,
@@ -39,10 +40,10 @@ const geminiCliInit: HarnessInitContribution<'gemini-cli'> = {
       '-s',
       'user',
       ...Object.entries(env).map(([name, value]) => `--env=${name}=${value}`),
-      'conciv-hub',
+      CONCIV_MCP_SERVER,
       ...command,
     ],
-    remove: ['gemini', 'mcp', 'remove', '-s', 'user', 'conciv-hub'],
+    remove: ['gemini', 'mcp', 'remove', '-s', 'user', CONCIV_MCP_SERVER],
   },
   init: 'none',
 }
@@ -57,12 +58,12 @@ const codexInit: HarnessInitContribution<'codex'> = {
       'codex',
       'mcp',
       'add',
-      'conciv-hub',
+      CONCIV_MCP_SERVER,
       ...Object.entries(env).flatMap(([name, value]) => ['--env', `${name}=${value}`]),
       '--',
       ...command,
     ],
-    remove: ['codex', 'mcp', 'remove', 'conciv-hub'],
+    remove: ['codex', 'mcp', 'remove', CONCIV_MCP_SERVER],
   },
   init: 'none',
 }

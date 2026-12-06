@@ -3,7 +3,6 @@ import {argument, command, description, name, option, route, schema} from '@bomb
 import {concivHome} from '@conciv/home'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {handler} from './router/handler.js'
-import {serveArgv} from './serve-argv.js'
 import {initContributions} from '@conciv/harness/init/registry'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {cliErrors} from '@conciv/errors'
@@ -41,7 +40,7 @@ const connectCommand = handler(
     agentArgument,
     envelopeFlag,
   ),
-  async ({agent}) => settled(await (await connections()).connect(agent, serveArgv(agent)), {connected: agent}),
+  async ({agent}) => settled(await (await connections()).connect(agent), {connected: agent}),
 )
 
 const disconnectCommand = handler(

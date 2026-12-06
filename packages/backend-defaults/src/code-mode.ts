@@ -1,3 +1,4 @@
+import {Script} from 'node:vm'
 import {z} from 'zod'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import {partition} from 'es-toolkit'
@@ -5,13 +6,13 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
 import {aiErrors, causeFrom} from '@conciv/errors'
-import {cappedValue, safeStringify} from '@conciv/protocol'
+import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import * as CodeMode from './codemode/codemode.js'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
 import * as CodeModeToolRuntime from './codemode/tool-runtime.js'
 import {defineTool, type ChatTool} from '@conciv/types/chat-tool-types'
-import type {ChatContentPart} from '@conciv/types/chat-types'
+import {CODE_MODE_EXTERNAL_PREFIX, type ChatContentPart} from '@conciv/types/chat-types'
 import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type {ConcivServerTool} from './tools.js'
 
@@ -30,6 +31,7 @@ export type CodeCapability = {
   inputSchema: SchemaInput
   outputSchema?: SchemaInput
   execute: (input: unknown, request: ToolRequest) => Promise<CapabilityResult>
+  unavailable?: EvlogError
 }
 
 export type CapabilityResult = {value: unknown; files: ChatContentPart[]; text: string[]}
@@ -80,6 +82,8 @@ function toolContext(request: ToolRequest, agent: Agent.Id, ids: Maker): Tool.Co
     messageId: undefined,
     id: Tool.CallId.make(request.toolCallId ?? 'call_' + ids.ascending()),
     origin: request.origin,
+    client: request.client,
+    clientSession: request.clientSession,
     progress: () => Effect.void,
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
   }
@@ -249,6 +253,7 @@ export function toolDomainCapabilities<R>(
   const added = [
     ...(codeMode === undefined ? [] : codeModeCapabilities(codeMode, current, run)),
     ...directCapabilities(snapshot, current, run),
+    ...snapshot.rejected.map(rejectedCapability),
   ]
   added.filter(taken).forEach((capability) => collided(capability.name))
   return [...offered, ...added.filter((capability) => !taken(capability))]
@@ -261,6 +266,8 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     messageId: context.messageId,
     call: {type: 'tool-call', id: context.id, name, input},
     origin: context.origin,
+    client: context.client,
+    clientSession: context.clientSession,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }
 }
@@ -378,6 +385,8 @@ function sandboxDiscovery(capabilities: readonly CodeCapability[]): {
 }
 
 export type ChatToolSet = {
+  unavailable: UnavailableTool[]
+  refusing: ChatTool[]
   inventory: CodeModeCatalog.Inventory | undefined
   search: SandboxSearch | null
   codeMode: ChatTool[]
@@ -420,13 +429,88 @@ function valueParts(value: unknown): ChatContentPart[] {
   return [{type: 'text', content: typeof value === 'string' ? value : safeStringify(value)}]
 }
 
+export type UnavailableTool = {name: string; error: EvlogError}
+
+export type ToolCatalog = {
+  inventory: CodeModeCatalog.Inventory | null
+  direct: CodeCapability[]
+  unavailable: UnavailableTool[]
+}
+
+function sandboxWrapper(name: string): Effect.Effect<string, EvlogError> {
+  return Effect.try({
+    try: () => new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`),
+    catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),
+  }).pipe(Effect.as(name))
+}
+
+function wrapped(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
+  return sandboxWrapper(capability.name).pipe(
+    Effect.as(capability),
+    Effect.mapError((error) => ({name: capability.name, error})),
+  )
+}
+
+function bindableTools(tools: readonly UnavailableTool[]): UnavailableTool[] {
+  return Effect.runSync(Effect.partition(tools, (tool) => sandboxWrapper(tool.name).pipe(Effect.as(tool))))[0]
+}
+
+function offeredSplit(
+  capabilities: readonly CodeCapability[],
+  codeMode: boolean,
+): {sandboxed: CodeCapability[]; direct: CodeCapability[]; unavailable: UnavailableTool[]} {
+  const [readable, unreadable] = readableCapabilities(capabilities)
+  const [candidates, direct] = partition(readable, (capability) => codeMode && capability.direct !== true)
+  const [sandboxed, unbound] = Effect.runSync(Effect.partition(candidates, wrapped))
+  return {sandboxed, direct, unavailable: [...unreadable, ...unbound]}
+}
+
+function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
+  return {
+    name,
+    path: name,
+    description: error.message,
+    errors: [],
+    inputSchema: {type: 'object', properties: {}},
+    execute: () => Promise.reject(error),
+    unavailable: error,
+  }
+}
+
+function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
+  if (capability.unavailable !== undefined) return Effect.fail({name: capability.name, error: capability.unavailable})
+  return Effect.try({
+    try: () => {
+      describeSchemas(capability.inputSchema, capability.outputSchema)
+      return capability
+    },
+    catch: (cause) => ({
+      name: capability.name,
+      error: aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+    }),
+  })
+}
+
+function readableCapabilities(capabilities: readonly CodeCapability[]): [CodeCapability[], UnavailableTool[]] {
+  return Effect.runSync(Effect.partition(capabilities, readableSchemas))
+}
+
+export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
+  const {sandboxed, direct, unavailable} = offeredSplit(capabilities, codeMode)
+  return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct, unavailable}
+}
+
 export function chatToolSet(
   capabilities: readonly CodeCapability[],
   request: ToolRequest,
   codeMode: boolean,
 ): ChatToolSet {
-  const [sandboxed, directed] = partition(capabilities, (capability) => codeMode && capability.direct !== true)
+  const {sandboxed, direct: directed, unavailable} = offeredSplit(capabilities, codeMode)
   return {
+    unavailable,
+    refusing: codeMode
+      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true))
+      : [],
     ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
     direct: directed.map((capability) => chatTool(capability, request, false)),
