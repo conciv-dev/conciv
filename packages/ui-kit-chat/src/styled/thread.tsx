@@ -100,7 +100,7 @@ export type ThreadComponents = {
 
 export type TurnPrefixSource = {key: string; role: Turn['role']; turn: Accessor<Turn>}
 
-export type ThreadRootProps = ParentProps<{class?: string}>
+export type ThreadRootProps = ParentProps<{class?: string; onNearStart?: () => void}>
 
 export type ThreadMessagesProps = {
   sessionID?: string
@@ -662,7 +662,10 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   preloadCodeViews()
   onMount(warmHighlightBackends)
   return (
-    <ThreadPrimitive.Root class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}>
+    <ThreadPrimitive.Root
+      class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}
+      onNearStart={props.onNearStart}
+    >
       <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
     </ThreadPrimitive.Root>
   )

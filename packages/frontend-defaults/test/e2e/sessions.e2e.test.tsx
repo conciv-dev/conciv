@@ -4,9 +4,17 @@ import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import {SessionId} from '@conciv/types/chat-types'
 import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
-import {addSession, browserTabsOnceCounted, renameFromElsewhere, titleSentSession} from '../utils/engine-client.js'
+import {
+  addSession,
+  browserTabsOnceCounted,
+  renameFromElsewhere,
+  startSessionElsewhere,
+  titleSentSession,
+} from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
@@ -34,6 +42,11 @@ describe('find and switch sessions', () => {
     await user.keyboard('Alp')
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()
     await expect.element(page.getByRole('option', {name: /^Beta, Edited/})).not.toBeInTheDocument()
+    await user.tripleClick(search)
+    await user.keyboard('New')
+    expect(await screen.findByText('No sessions match')).toBeVisible()
+    await startSessionElsewhere(engine)
+    expect(await screen.findByRole('option', {name: /^New session, Edited/})).toBeVisible()
 
     await user.tripleClick(search)
     await user.keyboard('x'.repeat(201))
@@ -132,12 +145,18 @@ describe('paging the list', () => {
 })
 
 describe('swap a quick pane’s session', () => {
-  test('the user picks another session from a quick pane’s pill', async () => {
+  test('the user picks another session from a quick pane’s pill, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed keeps the shown panes until the newest session opens in its place', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
+    const asked = Promise.withResolvers<void>()
+    const released = Promise.withResolvers<void>()
+    const resolving = {
+      answer: async (id: string | undefined) => ({sessionId: SessionId.parse(id ?? betaId)}),
+    }
+    const engine = shellEngine(createFakeEngine({handlers: {sessions: {resolve: ({id}) => resolving.answer(id)}}}))
     await addSession(engine, 'Alpha')
-    await addSession(engine, 'Beta')
-    await mountShell({engine, initialEntries: ['/quick']})
+    const betaId = await addSession(engine, 'Beta')
+    const history = createMemoryHistory({initialEntries: ['/quick']})
+    await mountShell({engine, history})
 
     const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
     await user.click(await within(terminal).findByRole('button', {name: 'Session: Beta'}))
@@ -145,6 +164,38 @@ describe('swap a quick pane’s session', () => {
 
     expect(await screen.findByText('Switched to Alpha')).toBeVisible()
     expect(await within(terminal).findByRole('button', {name: 'Session: Alpha'})).toBeVisible()
+
+    await user.click(within(terminal).getByRole('button', {name: 'Split pane'}))
+    const fresh = await screen.findByRole('region', {name: 'Session: New session'})
+    await user.click(within(fresh).getByRole('button', {name: 'Session: New session'}))
+    await user.click(await screen.findByRole('option', {name: /^Beta, Edited/}))
+    const beta = await screen.findByRole('region', {name: 'Session: Beta'})
+    await user.click(within(beta).getByRole('button', {name: 'Close pane'}))
+    await expect.element(page.getByRole('region', {name: 'Session: Beta', exact: true})).not.toBeInTheDocument()
+
+    history.back()
+    history.back()
+    expect(await screen.findByRole('region', {name: 'Session: New session'})).toBeVisible()
+    history.forward()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
+    expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
+    expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
+    expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+
+    resolving.answer = async (id) => {
+      asked.resolve()
+      await released.promise
+      return {sessionId: SessionId.parse(id ?? betaId)}
+    }
+    history.go(-3)
+    await asked.promise
+    expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+    released.resolve()
+    expect(await within(terminal).findByRole('region', {name: 'Session: New session'})).toBeVisible()
+    expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
+    history.forward()
+    expect(await within(terminal).findByRole('region', {name: 'Session: Alpha'})).toBeVisible()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
   })
 })
 
@@ -231,7 +282,7 @@ describe('past sessions the CLI started', () => {
       vi.useRealTimers()
     })
     const engine = shellEngine(createFakeEngine(pastSessions()))
-    await mountShell({engine, initialEntries: ['/panel/latest?open=true&sessionSearch=checkout&allProjects=true']})
+    await mountShell({engine, initialEntries: ['/panel?open=true&sessionSearch=checkout&allProjects=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
@@ -454,12 +505,13 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split and close it with the buttons, and opened from the panel it closes back to the panel', async () => {
+  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and Escape while it is still opening goes back to the panel so the next one closes back to the panel too', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Latest work')
-    await mountShell({engine, initialEntries: ['/']})
+    const history = createMemoryHistory({initialEntries: ['/']})
+    await mountShell({engine, history})
 
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(document.body).toHaveFocus()
@@ -493,7 +545,18 @@ describe('quick terminal', () => {
     expect(await within(reopened).findByRole('button', {name: 'Session: New session'})).toBeVisible()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(2)
 
-    await user.click(within(reopened).getByRole('button', {name: 'Close quick terminal'}))
+    history.back()
+    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
+    expect(screen.getByRole('region', {name: 'Session: Latest work'})).toBeVisible()
+    expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
+
+    history.back()
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    history.forward()
+    const returned = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    expect(await within(returned).findByRole('button', {name: 'Session: Latest work'})).toBeVisible()
+
+    await user.click(within(returned).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
@@ -502,6 +565,17 @@ describe('quick terminal', () => {
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+
+    const opening = engine.hold('sessions.list')
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await opening.started
+    await user.keyboard('{Escape}')
+    opening.release()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    const afterEscape = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await user.click(within(afterEscape).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   })
@@ -659,13 +733,24 @@ describe('rename a session', () => {
 })
 
 describe('pop out', () => {
-  test('the user is told the pop-out window could not be reopened', async () => {
+  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen', async () => {
+    const history = createMemoryHistory({
+      initialEntries: ['/panel/ses_earlier?open=true&popOut=lost', '/panel/ses_popout?open=true&popOut=lost'],
+      initialIndex: 1,
+    })
     await mountShell({
-      engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_popout'}]})),
-      initialEntries: ['/panel/ses_popout?open=true&popOut=lost'],
+      engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_earlier'}, {id: 'ses_popout'}]})),
+      history,
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    expect(screen.getByRole('button', {name: 'Pop out again'})).toBeVisible()
+    await expect
+      .element(page.getByRole('link', {name: 'Pop out again'}))
+      .toHaveAttribute('href', '/pip/ses_popout?open=true')
+
+    history.back()
+    await expect
+      .element(page.getByRole('link', {name: 'Pop out again'}))
+      .toHaveAttribute('href', '/pip/ses_earlier?open=true')
   })
 })

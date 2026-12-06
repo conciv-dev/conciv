@@ -56,6 +56,7 @@ import {
   type ChatPlane,
   type CodeCapability,
   type SessionPort,
+  type UnavailableTool,
 } from '../backend-defaults.js'
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
@@ -71,6 +72,8 @@ import {createSettingsStorage, settingsOnDisk} from './settings/settings-storage
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import mcpApp, {type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
+import {readTabRows, tabOpen, type TabRowDeps} from './api/tab-rows.js'
+import {engineCatalog, outsideRunCapabilities} from './runtime/tool-catalog.js'
 import {makeHubInstaller} from './api/rpc/hub.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
@@ -97,7 +100,7 @@ import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, loadIsolateDriver, type Tracer} from '../ai.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {engineStaleness} from './lib/engine-stamp.js'
-import {aiErrors, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
   engineMcpUrl,
@@ -132,19 +135,6 @@ import {
 } from '../code-mode-job.js'
 
 type ServeBindings = Parameters<ServeFetch>[1]
-
-export function outsideRunCapabilities(capabilities: readonly CodeCapability[]): CodeCapability[] {
-  return capabilities.map((capability): CodeCapability => {
-    if (capability.direct === true) return capability
-    return {
-      ...capability,
-      errors: [...capability.errors, {code: aiErrors.NO_TAB.code, message: aiErrors.NO_TAB.message}],
-      execute: () => {
-        throw aiErrors.NO_TAB()
-      },
-    }
-  })
-}
 
 const SavedModelsSchema = z.array(HarnessModelSchema)
 
@@ -831,6 +821,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.logError('[core] a plugin tool is left out: a built-in capability already has that name', {name}),
     ),
   )
+  const reportUnavailable = memoize(
+    (tool: UnavailableTool) =>
+      pluginHost.runFork(
+        Effect.logError('[core] a tool is left out of the tool list', {
+          name: tool.name,
+          code: tool.error.code,
+          error: tool.error,
+        }),
+      ),
+    {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
+  )
   const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
@@ -883,8 +884,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runPromise(runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
-  const codeModeWait: CodeModeWait = (sessionID, ids, emit) =>
-    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, programs, emit))
+  const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
+    pluginHost.runPromise(waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
@@ -989,13 +990,23 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
     tracer,
   })
+  const project = {
+    root: opts.cwd,
+    instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
+  }
+  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost}
   const mcp: McpVars['mcp'] = {
-    codeRunner: (sessionId, publish, origin, capabilities) =>
-      plane.codeRunner(sessionId, publish, origin, capabilities),
+    codeRunner: (sessionId, publish, caller, capabilities) =>
+      plane.codeRunner(sessionId, publish, caller, capabilities),
     driving: (sessionId) => plane.driving(sessionId),
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
-    resolveSession: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
+    unavailable: reportUnavailable,
+    sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
+    forSession: (sessionId) => runtime.forSession(sessionId),
+    tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),
+    tabRows: (only) => readTabRows(tabRowDeps, only),
     admitOutside,
     hubRefusal: hub.refusal,
     staleness,
@@ -1020,10 +1031,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const rpcDeps: RpcDeps = {
     ptys,
     code: mcp,
-    project: {
-      root: opts.cwd,
-      instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
-    },
+    project,
     pluginHost,
     eventHeartbeatIntervalMs: opts.eventHeartbeatIntervalMs,
     chat: chatDeps,

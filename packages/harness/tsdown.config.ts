@@ -8,7 +8,6 @@ const entry = [
   'src/init/detect.ts',
   'src/init/hub.ts',
   'src/init/claude/init.ts',
-  'src/init/claude/endpoint.ts',
   'src/init/claude/install-state.ts',
   'src/init/claude/names.ts',
   'src/init/claude/plugin-files.ts',

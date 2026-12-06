@@ -35,7 +35,7 @@ import {
   type AppContextValue,
 } from '../app/context.js'
 import {makeLiveSessions} from '../app/live-sessions.js'
-import {createWarmSession} from '../app/warm-session.js'
+import {createWarmSession, newestSessionId} from '../app/warm-session.js'
 import {createAttention} from '../app/attention.js'
 import {followCoreAttention} from '../app/attention-sources.js'
 import {EngineReachabilityContext, makeEngineReachability} from '../app/reachability.js'
@@ -47,9 +47,9 @@ import {createDraggablePosition, type PanelFrame} from '../lib/draggable-positio
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {quickPaneIds} from '../lib/quick-search.js'
+import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
-import {leaveSettings} from '../settings/leave-settings.js'
+import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery} from '@solid-primitives/media'
@@ -80,7 +80,7 @@ function openPanelOn(
   const sessionId = input.waitingOn ?? input.warm
   if (sessionId)
     return router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {open: true}, replace: input.replace})
-  return router.navigate({to: '/panel/latest', search: {open: true}, replace: input.replace})
+  return router.navigate({to: '/panel', search: {open: true}, replace: input.replace})
 }
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
@@ -122,7 +122,7 @@ function AppRoot() {
   const [arrivedFromConnect, setArrivedFromConnect] = createSignal(false)
   const connectBind = async (server: ServerBinding): Promise<string> => {
     if (app.apiBase() !== server.apiBase) app.bindApiBase?.(server.apiBase, server.token)
-    const {sessionId} = await app.rpc.sessions.resolve({})
+    const sessionId = await newestSessionId(app.queryClient, app.data)
     setArrivedFromConnect(true)
     return sessionId
   }
@@ -134,8 +134,7 @@ function AppRoot() {
     if (pip) return pip.sessionId
     const quick = quickSearch()
     if (!quick) return null
-    const ids = quickPaneIds(quick)
-    return ids[Math.min(quick.focus, ids.length - 1)] ?? null
+    return quick.panes[Math.min(quick.focus, quick.panes.length - 1)] ?? null
   }
   const warm = createWarmSession(app.data, app.connected, app.queryClient)
   const activeSession = createMemo<string | null>(
@@ -254,20 +253,20 @@ function RootChrome(props: {
     <T,>(pending: () => T, settled: () => T) =>
     (): T =>
       routerPending() ? pending() : settled()
-  const panelMatch = latest(
+  const sessionMatch = latest(
     matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
     matchRoute({to: '/panel/$sessionId', fuzzy: true}),
   )
-  const settingsMatch = latest(
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true}),
-  )
+  const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
+  const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
   const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
+  const href = useLocation({select: (location) => location.href})
+  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherVisible = () =>
@@ -358,7 +357,7 @@ function RootChrome(props: {
       return showPanel()
     },
     close: () => {
-      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}, replace: true})
+      if (loginMatch()) return router.navigate({to: '/', search: {open: undefined}})
       return panelOpen() || (closedMatch() && shutterOpen()) ? closePanel() : Promise.resolve()
     },
     toggle: () => (revealDock() || !panelOpen() ? showPanel() : closePanel()),
@@ -407,10 +406,10 @@ function RootChrome(props: {
   )
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    const settingsRoute = settingsMatch()
-    if (settingsRoute) {
+    const settingsExit = latestSettingsExitLink(router)
+    if (settingsExit) {
       event.preventDefault()
-      leaveSettings(router, settingsRoute.sessionId)
+      void router.navigate(settingsExit)
       return
     }
     if (panelMatch()) {
@@ -421,16 +420,17 @@ function RootChrome(props: {
     }
     if (closedMatch()) return
     event.preventDefault()
+    if (quickMatch()) return leaveQuick()
     leaveScreen(router, props.activeSession())
   }
 
   const switchQuick = () => {
     const revealed = revealDock()
     if (quickMatch()) {
-      if (!revealed) leaveScreen(router, props.activeSession())
+      if (!revealed) leaveQuick()
       return
     }
-    void router.navigate({to: '/quick', search: {panes: '', focus: 0}})
+    void router.navigate({to: '/quick', search: {panes: [], focus: 0, from: href()}})
   }
   createHotkeys(() => [
     ...preferences

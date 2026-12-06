@@ -13,7 +13,7 @@ export default defineConfig({
       {
         extends: true,
         plugins: [storybookTest({configDir: path.join(import.meta.dirname, 'src', 'storybook')})],
-        optimizeDeps: browserOptimizeDeps(['@testing-library/dom']),
+        optimizeDeps: {...browserOptimizeDeps(['@testing-library/dom']), force: true},
         test: {
           name: 'storybook',
           maxWorkers: 2,

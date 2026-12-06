@@ -29,6 +29,7 @@ export type {
   ToolFailure,
   Outside,
   OutsideAgent,
+  OutsideCallOptions,
   OutsideReply,
 } from '@internal/engine-kit'
 export * as TestLLM from '@conciv/simulation/test-llm'
@@ -105,9 +106,10 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     },
     outside: (agent = {}) => ({
       describe: () => commands.concivOutsideDescribe(id, agent),
-      discover: (toolNames) => commands.concivOutsideDiscover(id, agent, toolNames),
-      call: (name, input) => commands.concivOutsideCall(id, agent, name, input),
-      execute: (typescriptCode) => commands.concivOutsideExecute(id, agent, typescriptCode),
+      discover: (toolNames, options) => commands.concivOutsideDiscover(id, agent, toolNames, options),
+      call: (name, input, options) => commands.concivOutsideCall(id, agent, name, input, options),
+      execute: (typescriptCode, options) => commands.concivOutsideExecute(id, agent, typescriptCode, options),
+      wait: (jobs) => commands.concivOutsideWait(id, agent, jobs),
     }),
     reply: async (...replies) => {
       await commands.concivReply(id, replies.map(crossing))

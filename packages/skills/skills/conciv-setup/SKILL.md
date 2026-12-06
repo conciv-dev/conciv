@@ -157,7 +157,7 @@ conciv({harness: 'codex'})
 
 To let an agent session in your own terminal find and drive your open conciv tabs, connect it:
 `conciv init` offers it, or run `npx @conciv/cli@latest mcp connect <agent>` with `claude`, `codex`,
-`gemini-cli` or `opencode`. It adds the `conciv-hub` MCP server (`conciv mcp serve --agent <agent>`,
+`gemini-cli` or `opencode`. It adds the `conciv` MCP server (`conciv mcp serve --agent <agent>`,
 `packages/cli/src/hub.ts`) to that agent's config. `conciv mcp disconnect <agent>` removes it
 (`apps/site/content/docs/agents/index.mdx`).
 

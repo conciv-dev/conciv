@@ -350,32 +350,28 @@ export interface Layout {
       }
     | undefined
   /**
-   * Opens Settings.
+   * Opens Settings on one of your plugin's own settings pages.
    *
-   * @param page - A `SettingsPage` id you contributed, or a host page tab; defaults to `general`.
+   * @param page - The id of a `SettingsPage` you contributed.
    */
-  settings(page?: string): void
+  settings(page: string): void
   /**
-   * Opens a new draft session in a directory on a server with its prompt filled in, for the user to review and send.
-   * Does nothing when the app does not list the server.
+   * Opens a new draft session in the app's project with the prompt filled in, for the user to review and send.
    *
-   * @param input - Where the draft runs and what it asks.
+   * @param prompt - What the draft asks.
    *
    * @example
    * ```ts
-   * ctx.layout.draft({ server: session.server.id, directory: session.directory, prompt: "Set up the project" })
+   * ctx.layout.draft('Set up the project')
    * ```
    */
-  draft(input: {readonly server: string; readonly directory: string; readonly prompt: string}): void
+  draft(prompt: string): void
 }
 
 export type StorageScope =
   | 'global'
   | 'project'
-  | {
-      readonly server: string
-      readonly directory?: string
-    }
+  | 'server'
   | {
       readonly session: SessionRef
     }
@@ -391,8 +387,9 @@ export interface StoreOptions<S extends StandardSchemaV1<unknown, object>> {
 export interface Storage {
   /**
    * Opens a durable, schema-decoded store. For keys only known at runtime, such as one per server and directory;
-   * declare `stores` in the definition for keys known up front. Derive nothing from it, such as a request, before
-   * `value` is defined.
+   * declare `stores` in the definition for keys known up front. Scope `'server'` keeps it on the engine the widget runs
+   * on, in its settings, per project, for every browser. Derive nothing from it, such as a request, before `value` is
+   * defined.
    *
    * @param key - The store's key in your namespace.
    * @param options - Its schema, initial value, scope and older homes.
@@ -979,6 +976,10 @@ export interface UiRelativeTimeProps {
   readonly value: Date
 }
 
+export interface UiFormatNumberProps extends Intl.NumberFormatOptions {
+  readonly value: number
+}
+
 export interface UiAvatarProps {
   readonly name: string
   readonly src?: string
@@ -1252,6 +1253,18 @@ export interface Ui {
    * ```
    */
   RelativeTime(props: UiRelativeTimeProps): JSX.Element
+  /**
+   * A number as text, formatted for the app's locale: a count, a duration, a cost, a share. It takes the options
+   * `Intl.NumberFormat` takes, so units, currencies and fraction digits read the same everywhere in the app.
+   *
+   * @param props - The number as `value`, and the `Intl.NumberFormat` options that format it.
+   *
+   * @example
+   * ```tsx
+   * <ctx.ui.FormatNumber value={run.costUsd} style="currency" currency="USD" />
+   * ```
+   */
+  FormatNumber(props: UiFormatNumberProps): JSX.Element
   /**
    * A person's round avatar: their image, or their initials while there is none or it fails to load.
    *

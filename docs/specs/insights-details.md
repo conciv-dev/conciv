@@ -1,14 +1,16 @@
 # Insights details: what a click shows, the same way for every row
 
-Status: design for review. Nothing is built until it is agreed.
+Status: agreed and built in #1399.
 
 ## The rule
 
 Every row Insights shows opens the same way: a click, Enter or Space on a log, run or session row, whether in a list or inside another details view. The row's details open in **a drawer over the list**, the kit Drawer that `ctx.ui.Drawer` already renders, contained in the section.
 
 - **It opens small.** About half the section's height, so the list stays readable above it and the row you opened stays in view. Drag the handle up to read long details at full height (the kit Drawer's snap points: half and full).
-- **It closes on a click outside.** A click on the list or the dimmed area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list closes the drawer and opens that row's details instead.
-- **The scrim dims the list evenly.** The sticky table header is dimmed like the rows, not turned into a grey band. The sheet uses the panel's surface.
+- **It closes on a click outside.** A click on the filters, the table header or the empty list area closes it, and so do Escape and the close button. Focus returns to the row that opened it. A click on another row in the visible list does not close it: the drawer stays open and shows that row's details, in one click (Insights keeps it open through the kit Drawer's `onInteractOutside`).
+- **Half is half the section, not the window.** zag measures a fractional snap point against the window. The kit's contained Drawer reads a fraction as a fraction of its container instead, and follows the container when it resizes, open or closed.
+- **No scrim.** The drawer is non-modal: the list under it stays live and clickable. So nothing dims the list or changes its background when the drawer opens. The kit draws no backdrop colour for a contained, non-modal Drawer. The sheet uses the panel's surface with `chat-fill-soft` laid over it, so in dark mode it reads one step lighter than the list under it, as a popover reads above the page. Its rounded top edge and border also set it apart. The overlay is drawn under the sheet's content, so text and controls keep their own colours, and only a contained, non-modal Drawer gets it.
+- **Opening, following a link or focusing inside it never moves the list.** The list section does not scroll when focus moves into the drawer, and the drawer stays at its snap point until the user drags it.
 
 Today logs and sessions open a drawer that covers the whole list and shows a dump of fields, and runs open nothing. All three become the one drawer below.
 
@@ -43,7 +45,7 @@ The panel is about 480px wide; every wireframe is drawn at that width.
 ```
 
 1. **Header**:
-   - Above it, the drawer's drag handle.
+   - Above it, the drawer's drag handle, kept small as shadcn's: a 12px strip at the sheet's top with the bar at its bottom edge, then 8px to the header row, and 8px from the header row to the body's first line. The chrome above the first detail line is about 60px (it was about 95px: a 44px handle strip and 16px body padding), so at half height the details, not the header, fill the sheet. The handle is a cue, not the drag target: the whole sheet drags. While the sheet is dragged, its content follows the sheet's edge on every frame: dragging up from half shows more details as the sheet rises, never an empty area that fills in on release.
    - On the left, only after following a link inside the drawer: a back step naming the previous details ("‹ Error log"), then the current one's short name. With no steps, the left shows the current details' short name alone.
    - On the right, Previous and Next icon buttons that step to the neighbouring row of the list you came from without going back. They are disabled at the ends. ArrowUp and ArrowDown do the same while focus is in the header.
    - Then a ⋯ menu with the row's secondary actions (copy id, copy as JSON), and Close.

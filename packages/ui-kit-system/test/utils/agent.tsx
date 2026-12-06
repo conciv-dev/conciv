@@ -1,6 +1,7 @@
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {createMemo, For, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
+import {delegateEvents} from 'solid-js/web'
 import {
   AgentRegistryProvider,
   button,
@@ -9,7 +10,16 @@ import {
   useMachine,
   type ObservedChange,
 } from '../../src/agent.js'
-import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider} from '../../src/ui-kit-system.js'
+import {
+  Button,
+  createListCollection,
+  Empty,
+  EnvironmentProvider,
+  Select,
+  Slider,
+  Tooltip,
+  TooltipIconButton,
+} from '../../src/ui-kit-system.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 
@@ -85,6 +95,24 @@ export function mountInShadow(ui: () => JSX.Element) {
   return () => {
     unmount()
     host.remove()
+  }
+}
+
+export function mountInFrame(ui: () => JSX.Element) {
+  const frame = document.createElement('iframe')
+  frame.title = 'Popped-out widget'
+  document.body.append(frame)
+  const frameDocument = frame.contentDocument
+  if (!frameDocument) {
+    throw new Error('the iframe has no document')
+  }
+  delegateEvents(['click', 'keydown'], frameDocument)
+  const container = frameDocument.createElement('div')
+  frameDocument.body.append(container)
+  const {unmount} = render(() => <EnvironmentProvider value={frameDocument}>{ui()}</EnvironmentProvider>, {container})
+  return () => {
+    unmount()
+    frame.remove()
   }
 }
 
@@ -174,5 +202,24 @@ export function EmptyLogs(props: {onPress: (heard: string) => void}) {
         <Probe name="Show last 7 days" onPress={props.onPress} />
       </Empty.Content>
     </Empty.Root>
+  )
+}
+
+export function ClipboardToolbar() {
+  const [shown, setShown] = createSignal(true)
+  return (
+    <Tooltip.Group>
+      <div
+        onKeyDown={(event) => {
+          if (event.key === 'Delete') setShown(false)
+        }}
+      >
+        <p>Clipboard</p>
+        <Show when={shown()} fallback={<p>Toolbar removed</p>}>
+          <TooltipIconButton tooltip="Copy">C</TooltipIconButton>
+          <TooltipIconButton tooltip="Paste">P</TooltipIconButton>
+        </Show>
+      </div>
+    </Tooltip.Group>
   )
 }

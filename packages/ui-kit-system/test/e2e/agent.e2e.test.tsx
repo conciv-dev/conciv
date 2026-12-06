@@ -3,7 +3,6 @@ import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {createSignal, For, Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {delegateEvents} from 'solid-js/web'
 import {AgentRegistryProvider, createHistory, createRegistry, type ObservedChange} from '../../src/agent.js'
 import {describeEntry} from '@conciv/protocol/ui-agent'
 import {
@@ -15,7 +14,6 @@ import {
   Combobox,
   createListCollection,
   Editable,
-  EnvironmentProvider,
   FieldShell,
   HoverCard,
   NumberInput,
@@ -30,6 +28,8 @@ import {
   TooltipIconButton,
 } from '../../src/ui-kit-system.js'
 import {
+  ClipboardToolbar,
+  mountInFrame,
   mountInShadow,
   mountWithAgent,
   mountWithRegistry,
@@ -849,7 +849,7 @@ describe('a field with an error', () => {
 })
 
 describe('buttons report how they were pressed', () => {
-  test('the agent presses a tooltip submit button and its form submits, and the actions of an empty state by their names, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step', async () => {
+  test('the agent presses a tooltip submit button and its form submits, and the actions of an empty state by their names, and a press by mouse, keyboard, script, the agent or in a popped-out window reports its source, and a press whose action throws fails the agent step, and a tooltip group whose buttons leave while one shows its tooltip lets the page go on without it', async () => {
     const copies: string[] = []
     const marked = mountWithAgent(() => (
       <form
@@ -911,31 +911,24 @@ describe('buttons report how they were pressed', () => {
     expect(failed.error).toEqual({step: 0, message: expect.stringContaining('its action failed')})
     failing.unmount()
 
-    const frame = document.createElement('iframe')
-    frame.title = 'Popped-out widget'
-    document.body.append(frame)
-    const frameDocument = frame.contentDocument
-    if (!frameDocument) {
-      throw new Error('the iframe has no document')
-    }
-    delegateEvents(['click', 'keydown'], frameDocument)
-    const frameContainer = frameDocument.createElement('div')
-    frameDocument.body.append(frameContainer)
-    const framed = render(
-      () => (
-        <EnvironmentProvider value={frameDocument}>
-          <Probe onPress={(source) => pressSources.push(source)} />
-        </EnvironmentProvider>
-      ),
-      {container: frameContainer},
-    )
+    const unmountFramed = mountInFrame(() => <Probe onPress={(source) => pressSources.push(source)} />)
     await Promise.resolve()
     pressSources.length = 0
     await userEvent.click(page.frameLocator(page.getByTitle('Popped-out widget')).getByRole('button', {name: 'Probe'}))
     await userEvent.keyboard('{Enter}')
     expect(pressSources).toEqual(['mouse', 'keyboard'])
-    framed.unmount()
-    frame.remove()
+    unmountFramed()
+
+    const toolbar = render(() => <ClipboardToolbar />)
+    await userEvent.click(page.getByText('Clipboard'))
+    await userEvent.tab()
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('Copy')
+    await userEvent.tab()
+    await expect.element(page.getByRole('tooltip')).toHaveTextContent('Paste')
+    await userEvent.keyboard('{Delete}')
+    await expect.element(page.getByText('Toolbar removed')).toBeVisible()
+    await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
+    toolbar.unmount()
   })
 })
 

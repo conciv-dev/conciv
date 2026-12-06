@@ -4,12 +4,6 @@ export const filesystemErrors = /* @__PURE__ */ defineErrorCatalog('filesystem',
   FILESYSTEM_FAILED: {
     message: ({method}: {method: string}) => `Filesystem operation failed: ${method}`,
   },
-  LOCK_GLOBAL_MISSING: {
-    message: 'The lock folder is not set',
-    why: 'Flock.setGlobal was not called before a lock was taken.',
-    fix: 'Call Flock.setGlobal with the state folder at engine start.',
-  },
-  LOCK_ABORTED: {message: 'Waiting for the lock was aborted'},
   LOCK_NOT_ACQUIRED: {message: 'Another process holds the lock'},
   LOCK_TIMEOUT: {
     message: ({key}: {key: string}) => `Timed out waiting for lock: ${key}`,

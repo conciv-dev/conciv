@@ -91,14 +91,18 @@ export function AssistantActionBar(props: {
       <Tooltip.Group>
         <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
         <Show when={!props.readOnly}>
-          <ActionBar.Reload
-            disabled={props.refreshDisabled}
-            render={(buttonProps) => (
-              <TooltipIconButton {...buttonProps} tooltip="Refresh" size="icon-xs">
-                <RefreshCw size={ICON} />
-              </TooltipIconButton>
+          <TooltipIconButtonSlot tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
+            {(buttonProps) => (
+              <ActionBar.Reload
+                disabled={props.refreshDisabled}
+                render={(actionProps) => (
+                  <button {...actionProps} {...buttonProps()}>
+                    <RefreshCw size={ICON} />
+                  </button>
+                )}
+              />
             )}
-          />
+          </TooltipIconButtonSlot>
           <ActionBarMore.Root>
             <TooltipIconButtonSlot tooltip={MORE_LABEL}>
               {(buttonProps) => (
@@ -131,13 +135,17 @@ export function UserActionBar(): JSX.Element {
       aria-label="Message actions"
       class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
     >
-      <ActionBar.Edit
-        render={(props) => (
-          <TooltipIconButton {...props} tooltip="Edit" size="icon-xs">
-            <Pencil size={ICON} />
-          </TooltipIconButton>
+      <TooltipIconButtonSlot tooltip="Edit" size="icon-xs">
+        {(buttonProps) => (
+          <ActionBar.Edit
+            render={(actionProps) => (
+              <button {...actionProps} {...buttonProps()}>
+                <Pencil size={ICON} />
+              </button>
+            )}
+          />
         )}
-      />
+      </TooltipIconButtonSlot>
     </ActionBar.Root>
   )
 }

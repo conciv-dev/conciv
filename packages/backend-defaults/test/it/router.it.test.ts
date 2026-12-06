@@ -1,7 +1,9 @@
 import {writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
-import {ConfigProvider} from 'effect'
+import {ConfigProvider, Duration} from 'effect'
+import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
 import {describe} from 'vitest'
+import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
@@ -14,9 +16,17 @@ import {
   type ChatEvent,
 } from '@conciv/types/chat-event-types'
 import {TestLLM} from '../utils/engine.js'
-import {CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {aiErrors} from '@conciv/errors'
+import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
+import {
+  CONCIV_CLAUDE_SESSION_HEADER,
+  CONCIV_CLIENT_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  CONCIV_SESSION_HEADER,
+} from '@conciv/types/chat-types'
 
 describe.concurrent('outside agents', () => {
+  const ENGINE_DRAIN = Duration.seconds(2)
   const readThrough = async (
     events: AsyncIterator<ChatEvent>,
     last: (chunk: ChatEvent) => boolean,
@@ -33,9 +43,11 @@ describe.concurrent('outside agents', () => {
   test('a panel that opens while an outside call runs, or while a reply waits on an ask, finds the work so far in history and the rest live, as one message', async ({
     createEngine,
     connect,
+    openTab,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    await openTab(engine)
     const programRow = (status: string) =>
       expect.objectContaining({
         role: 'activity',
@@ -95,9 +107,11 @@ describe.concurrent('outside agents', () => {
   test("an outside call reaches the session as an outside call of its agent, not as the panel's run, a subscriber that comes mid-call learns of it, and stopping it by its run ends that call and not the panel's reply", async ({
     createEngine,
     connect,
+    openTab,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    await openTab(engine)
     const rpc = connect(engine)
     const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const outside = engine.outside({tab: engine.session.id})
@@ -143,11 +157,14 @@ describe.concurrent('outside agents', () => {
     )
   })
 
-  test("an outside agent that is disconnected from conciv is refused, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
+  test("an outside agent that is disconnected from conciv is refused before it writes a session row, and a connected one can't answer an ask, connect agents, read the event stream, use plugin routes, the session terminal or the widget's logs, and it can switch the log levels, clean and read the stored logs, still read with both levels off", async ({
     createEngine,
+    connect,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk']})
+    const widget = connect(engine)
+    const before = await widget.sessions.list({includeHidden: true})
     const outside = makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
       headers: {
@@ -162,6 +179,7 @@ describe.concurrent('outside agents', () => {
       isError: true,
       content: [{type: 'text', text: expect.stringContaining('Codex is disconnected from conciv')}],
     })
+    expect(await widget.sessions.list({includeHidden: true})).toEqual(before)
     await expect(outside.chat.permissionDecision({approvalId: 'approval-1', reply: 'once'})).rejects.toMatchObject(
       refused("outside agents can't answer permission requests; decide it in the tab"),
     )
@@ -210,46 +228,152 @@ describe.concurrent('outside agents', () => {
     await levels.return()
   })
 
-  test('with project access a call into a session waits until the user allows it, and one still waiting after 10 s becomes a job the user can still allow or stop', async ({
+  test("with project access a hub caller finds the open tab, its call into the session waits until the user allows it, and one still waiting after 10 s becomes a job it reads with wait_jobs, a sibling session of the same agent reading only its own, one left unread dropped after the keep time, and the user can still allow or stop; the chat's own script running in that tab is not the hub's to read, and its notice still reaches the chat, while the session's own agent reads it with wait_jobs over MCP; a first act in the tab asks once, an agent disconnected while its card waits is refused after the Allow, and a caller bound to another session can't act in it", async ({
     createEngine,
+    connect,
+    openTab,
+    mcpAgent,
     expect,
   }) => {
     const engine = await createEngine(
-      {plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'project'},
+      {plugins: ['./test/fixtures/plugins/desk', './test/fixtures/plugins/asking-notes'], hubAccess: 'project'},
       {clock: 'test'},
     )
-    const outside = engine.outside({tab: engine.session.id})
-    const hub = makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-      headers: {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'terminal'},
+    await openTab(engine)
+    const terminal = (session: string) => ({
+      [CONCIV_ORIGIN_HEADER]: 'hub',
+      [CONCIV_CLIENT_HEADER]: 'terminal',
+      [CONCIV_CLAUDE_SESSION_HEADER]: session,
     })
-    const readJobId = (reply: {content: Array<{type: string; text?: string}>}): string =>
-      /Script (cm_\S+) is still running/.exec(reply.content[0]?.text ?? '')?.[1] ?? ''
+    const hub = await mcpAgent(engine, terminal('terminal-one'))
+    const sibling = await mcpAgent(engine, terminal('terminal-two'))
+    const tab = engine.session.id
+    const readText = (reply: unknown): unknown =>
+      JSON.parse(
+        z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])}).parse(reply).content[0]
+          .text,
+      )
+    const execute = (text: string, caller = hub) =>
+      caller.callTool({
+        name: 'execute_typescript',
+        arguments: {typescriptCode: `return await external_desk_echo({text: '${text}'})`, tab},
+      })
+    const drainPast = async (left: Duration.Duration): Promise<void> => {
+      if (Duration.isLessThanOrEqualTo(left, Duration.zero)) return
+      await engine.clock.drain()
+      return drainPast(Duration.subtract(left, ENGINE_DRAIN))
+    }
+    const handedOffJob = (reply: unknown): string => {
+      const {result} = z.object({result: z.object({job: z.string()})}).parse(reply)
+      expect(reply).toEqual({
+        result: {job: result.job, status: 'running', wait: {tool: 'wait_jobs', input: {jobs: [result.job], tab}}},
+        logs: [],
+      })
+      return result.job
+    }
 
-    const handedOff = await engine.clock.advance(outside.call('desk_echo', {text: 'Hello'}))
-    expect(handedOff).toEqual({
-      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('call wait_jobs')})],
+    expect((await hub.callTool({name: 'list_tabs', arguments: {}})).structuredContent).toEqual({
+      tabs: [expect.objectContaining({tab, href: 'http://localhost:5173/', state: 'visible'})],
     })
-    const job = readJobId(handedOff)
+
+    const firstAsk = await engine.event('permission.asked')
+    const discovered = hub.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
+    await firstAsk.arrived
+    expect((await connect(engine).chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    await engine.session.approve()
+    expect(await discovered).toEqual({
+      content: [expect.objectContaining({type: 'text', text: expect.stringContaining('desk_echo')})],
+    })
+
+    const other = await connect(engine).sessions.create()
+    const bound = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: other.sessionId})
+    expect(await bound.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})).toEqual({
+      content: [
+        {
+          type: 'text',
+          text: `${aiErrors.TAB_NOT_YOURS.code}: tab ${tab} is not yours to act in: a call acts in its own session; leave tab out`,
+        },
+      ],
+      isError: true,
+    })
+
+    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'codex', Date.now()))
+    const codex = await mcpAgent(engine, {[CONCIV_ORIGIN_HEADER]: 'hub', [CONCIV_CLIENT_HEADER]: 'codex'})
+    const codexAsk = await engine.event('permission.asked')
+    const codexDiscover = codex.callTool({name: 'discover_tools', arguments: {toolNames: ['desk_echo'], tab}})
+    await codexAsk.arrived
+    await connect(engine).meta.disconnectHub({harness: 'codex'})
+    await engine.session.approve()
+    expect(await codexDiscover).toEqual({
+      content: [{type: 'text', text: expect.stringContaining('Codex is disconnected from conciv')}],
+      isError: true,
+    })
+
+    const job = handedOffJob(readText(await engine.clock.advance(execute('Hello'))))
+    await engine.session.approve()
+    const siblingJob = handedOffJob(readText(await engine.clock.advance(execute('Sibling', sibling))))
     await engine.session.approve()
 
-    expect(await hub.jobs.wait({ids: [job], waitMs: 30_000})).toEqual({
-      data: [{id: job, status: 'completed', output: expect.stringContaining('Hello')}],
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
+      jobs: [{job, status: 'completed', output: expect.stringContaining('Hello')}],
+    })
+    expect(readText(await sibling.callTool({name: 'wait_jobs', arguments: {tab}}))).toEqual({
+      jobs: [{job: siblingJob, status: 'completed', output: expect.stringContaining('Sibling')}],
     })
 
-    const again = await engine.clock.advance(outside.call('desk_echo', {text: 'Again'}))
-    const stoppedJob = readJobId(again)
+    const unreadJob = handedOffJob(readText(await engine.clock.advance(execute('Unread'))))
+    await engine.session.approve()
+    await drainPast(Duration.sum(UNREAD_HUB_JOB_KEEP, Duration.seconds(10)))
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [unreadJob], tab}}))).toEqual({jobs: []})
+
+    const stoppedJob = handedOffJob(readText(await engine.clock.advance(execute('Again'))))
     await engine.session.stop()
 
-    expect(await hub.jobs.wait({ids: [stoppedJob], waitMs: 30_000})).toEqual({
-      data: [expect.objectContaining({id: stoppedJob, status: 'cancelled'})],
+    expect(readText(await hub.callTool({name: 'wait_jobs', arguments: {jobs: [stoppedJob], tab}}))).toEqual({
+      jobs: [expect.objectContaining({job: stoppedJob, status: 'cancelled'})],
+    })
+
+    await engine.reply(
+      TestLLM.toolCall('chat-notes', 'execute_typescript', {
+        typescriptCode: "return await external_notes_publish({title: 'Chat notes'})",
+      }),
+      TestLLM.text('Publishing once you allow it'),
+    )
+    await engine.clock.advance(engine.session.send('Publish the chat notes'))
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+      jobs: [],
+    })
+    const woken = await engine.gate()
+    await engine.reply(TestLLM.text('The chat notes are out'))
+    await engine.session.approve()
+    await woken.started
+    await woken.release()
+    expect(JSON.stringify((await engine.requests()).at(-1)?.messages)).toMatch(
+      /<codemode id=\\"cm_\w+\\" state=\\"completed\\">\\n\{\\"result\\":\{\\"published\\":\\"Chat notes\\"/,
+    )
+
+    await engine.reply(
+      TestLLM.toolCall('own-notes', 'execute_typescript', {
+        typescriptCode: "return await external_notes_publish({title: 'Own notes'})",
+      }),
+      TestLLM.text('Publishing these too once you allow it'),
+    )
+    await engine.clock.advance(engine.session.send('Publish the own notes'))
+    expect(readText(await engine.clock.advance(hub.callTool({name: 'wait_jobs', arguments: {tab}})))).toEqual({
+      jobs: [],
+    })
+    const own = await mcpAgent(engine, {[CONCIV_SESSION_HEADER]: tab})
+    const ownWait = own.callTool({name: 'wait_jobs', arguments: {}})
+    await engine.session.approve()
+    expect(readText(await ownWait)).toEqual({
+      jobs: [expect.objectContaining({status: 'completed', output: expect.stringContaining('Own notes')})],
     })
 
     const asked = await engine.event('permission.asked')
-    const early = outside.call('desk_echo', {text: 'Early'})
+    const early = execute('Early')
     await asked.arrived
     await engine.session.stop()
-    expect(await early).toEqual({
+    expect(await early).toMatchObject({
       content: [
         expect.objectContaining({type: 'text', text: expect.stringContaining('was stopped before it finished')}),
       ],
@@ -257,8 +381,9 @@ describe.concurrent('outside agents', () => {
     })
   })
 
-  test('with open access a call into a session runs without asking', async ({createEngine, expect}) => {
+  test('with open access a call into a session runs without asking', async ({createEngine, openTab, expect}) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/desk'], hubAccess: 'open'})
+    await openTab(engine)
 
     expect(await engine.outside({tab: engine.session.id}).call('desk_echo', {text: 'Hello'})).toEqual({
       content: [expect.objectContaining({type: 'text', text: expect.stringContaining('Hello')})],

@@ -1,12 +1,29 @@
-import {getRouteApi, useCanGoBack, useMatch, useMatchRoute, useRouter} from '@tanstack/solid-router'
+import {
+  getRouteApi,
+  linkOptions,
+  useCanGoBack,
+  useLocation,
+  useMatch,
+  useMatchRoute,
+  useRouter,
+} from '@tanstack/solid-router'
 import {useMutation, useQuery} from '@conciv/client'
-import {Button, Editable, Popover, TooltipIconButton, TooltipIconButtonSlot, TruncatedText} from '@conciv/ui-kit-system'
+import {
+  Button,
+  ButtonLabel,
+  Editable,
+  Popover,
+  TooltipIconButton,
+  TooltipIconButtonSlot,
+  TruncatedText,
+  buttonClass,
+} from '@conciv/ui-kit-system'
 import X from 'lucide-solid/icons/x'
 import Settings from 'lucide-solid/icons/settings'
 import Pencil from 'lucide-solid/icons/pencil'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Show, Suspense, createEffect, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
+import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {useAnnounce, useAppData, useSettings} from '../app/context.js'
 import {usePane} from '../app/pane-context.js'
 import {SessionSelector} from '../composer/session-selector.js'
@@ -15,8 +32,9 @@ import {ContextSummary} from '../pane/context-tracker.js'
 import {PaneAlert} from '../pane/pane-alert.js'
 import {SessionPillPending, UsagePending} from './pending.js'
 import {useNotices} from './notice-context.js'
-import {openPipTarget} from './pip.js'
-import {leaveSettings} from '../settings/leave-settings.js'
+import {usePopOut} from './pop-out.js'
+import {Link} from '../lib/link.js'
+import {useSettingsExitLink} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
@@ -38,7 +56,7 @@ const RAIL_TITLE_RENAME =
   'size-7 shrink-0 respect-hidden opacity-0 transition-opacity duration-120 ease-chat motion-reduce:transition-none group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100'
 const GHOST =
   'bg-transparent border border-transparent text-chat-text-2 cursor-pointer inline-flex items-center justify-center size-7 rounded-chat-sm trans-chip hover:bg-chat-fill hover:border-chat-line-soft hover:text-chat-text'
-const PRESSED = 'aria-pressed:bg-chat-fill aria-pressed:border-chat-line-soft aria-pressed:text-chat-text-hi'
+const CURRENT = 'aria-current:bg-chat-fill aria-current:border-chat-line-soft aria-current:text-chat-text-hi'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25'
 const RAIL_MENU_CONTENT_STYLE = {
   background: 'var(--chat-bg)',
@@ -139,22 +157,37 @@ function SessionTitle(props: {
 }
 
 function SettingsToggle(props: {sessionId: string}): JSX.Element {
+  const exit = useSettingsExitLink()
   const router = useRouter()
-  const open = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const toggle = () => {
-    if (open()) return leaveSettings(router, props.sessionId)
-    void router.navigate({to: '/panel/$sessionId/settings', params: {sessionId: props.sessionId}})
-  }
+  const pathname = useLocation({select: (location) => location.pathname})
+  const fromView = createMemo(
+    () =>
+      router
+        .matchRoutes(pathname())
+        .flatMap((match) => (match.routeId === '/panel/_authed/$sessionId/$view' ? [match.params.view] : []))[0] ??
+      'chat',
+  )
+  const link = () =>
+    exit() ??
+    linkOptions({
+      to: '/panel/$sessionId/settings',
+      params: {sessionId: props.sessionId},
+      search: {from: fromView()},
+    })
   return (
-    <TooltipIconButton
-      tooltip="Settings"
-      side="bottom"
-      class={`${GHOST} ${PRESSED}`}
-      aria-pressed={open() === true}
-      onClick={toggle}
-    >
-      <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
-    </TooltipIconButton>
+    <TooltipIconButtonSlot tooltip="Settings" side="bottom" class={`${GHOST} ${CURRENT}`}>
+      {(buttonProps) => (
+        <Link
+          {...link()}
+          class={buttonProps().class}
+          aria-label={buttonProps()['aria-label']}
+          aria-describedby={buttonProps()['aria-describedby']}
+          aria-current={exit() === undefined ? undefined : 'page'}
+        >
+          <Settings class="size-3.5 block" strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+      )}
+    </TooltipIconButtonSlot>
   )
 }
 
@@ -170,18 +203,19 @@ function CloseChatButton(): JSX.Element {
   )
 }
 
-function showPopOutLost(lost: () => boolean, popOut: () => void): void {
+function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnType<typeof usePopOut>): void {
   const notices = useNotices()
+  const lost = createMemo(lostSession)
   onCleanup(() => notices.remove(POP_OUT_LOST_KEY))
   createEffect(
-    on(lost, (isLost) => {
-      if (!isLost) {
+    on(lost, (sessionId) => {
+      if (sessionId === undefined) {
         notices.remove(POP_OUT_LOST_KEY)
         return
       }
       notices.notify('The pop-out window could not be reopened.', {
         key: POP_OUT_LOST_KEY,
-        action: {label: 'Pop out again', run: popOut},
+        linkAction: {label: 'Pop out again', link: popOut.link(), onClick: popOut.click},
       })
     }),
   )
@@ -190,7 +224,6 @@ function showPopOutLost(lost: () => boolean, popOut: () => void): void {
 export function SessionHeader(): JSX.Element {
   const params = sessionRoute.useParams()
   const appData = useAppData()
-  const router = useRouter()
   const pane = usePane()
   const announce = useAnnounce()
   const sessionMenu = useSessionMenu(() => params().sessionId)
@@ -202,20 +235,8 @@ export function SessionHeader(): JSX.Element {
       .catch(() => undefined)
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
-  const popOut = () => {
-    const sessionId = params().sessionId
-    if (openPipTarget()) {
-      void router.navigate({to: '/pip/$sessionId', params: {sessionId}})
-      return
-    }
-    void router.navigate({
-      to: '/panel/$sessionId',
-      params: {sessionId},
-      search: {popOut: 'lost', open: true},
-      replace: true,
-    })
-  }
-  showPopOutLost(() => search().popOut === 'lost', popOut)
+  const popOut = usePopOut(() => params().sessionId)
+  showPopOutLost(() => (search().popOut === 'lost' ? params().sessionId : undefined), popOut)
 
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)
@@ -303,10 +324,14 @@ export function SessionHeader(): JSX.Element {
                   )}
                 />
               </Show>
-              <Button variant="plain" size="none" class={RAIL_MENU_ROW} onClick={popOut}>
+              <Link
+                {...popOut.link()}
+                class={buttonClass({variant: 'plain', size: 'none', class: RAIL_MENU_ROW})}
+                onClick={popOut.click}
+              >
                 <PictureInPicture2 class="icon-line block shrink-0" aria-hidden="true" />
-                Pop out to a window
-              </Button>
+                <ButtonLabel>Pop out to a window</ButtonLabel>
+              </Link>
             </div>
           </Popover.Content>
         </Popover.Positioner>
@@ -356,14 +381,13 @@ function useSessionMenu(sessionId: () => string): {
     if (openedInApp()) return router.history.back()
     const activeView = view()
     if (activeView === undefined) {
-      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true, replace: true})
+      void router.navigate({to: '/panel/$sessionId', params: {sessionId: sessionId()}, search: true})
       return
     }
     void router.navigate({
       to: '/panel/$sessionId/$view',
       params: {sessionId: sessionId(), view: activeView},
       search: true,
-      replace: true,
     })
   }
   const setOpen = (next: boolean) => {
@@ -373,7 +397,7 @@ function useSessionMenu(sessionId: () => string): {
   }
   const activate = async (id: string) => {
     if (id === sessionId() && open()) return hide()
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId: id}, replace: open()})
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId: id}})
   }
   return {open, setOpen, activate}
 }

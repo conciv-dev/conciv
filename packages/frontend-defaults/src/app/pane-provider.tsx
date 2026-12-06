@@ -38,8 +38,7 @@ export function PaneProvider(props: {
   })
 
   const value: PaneContextValue = {
-    slideClass: () => '',
-    resetSlide: () => {},
+    chatEntrance: () => '',
     attachments: makePendingAttachmentQueue(),
     newSession: () => {
       if (props.onNewSession) {

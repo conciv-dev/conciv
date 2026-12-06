@@ -1,6 +1,5 @@
 import {createFileRoute} from '@tanstack/solid-router'
-import {writeLastTab} from '../settings/last-tab.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/settings/shortcuts')({
-  onEnter: () => writeLastTab('shortcuts'),
+  staticData: {settingsTab: {label: 'Shortcuts', icon: 'keyboard', order: 1}},
 })

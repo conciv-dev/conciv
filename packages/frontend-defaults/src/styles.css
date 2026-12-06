@@ -18,7 +18,7 @@
 /* A single focus-visible treatment for every interactive control: a magenta ring
    floated off the panel so it reads on any surface. (Inputs that already shift
    their border opt out via :focus styles below.) */
-:where(button, [role='button']):focus-visible {
+:where(button, [role='button'], [role='tab']):focus-visible {
   outline: none;
   box-shadow:
     0 0 0 2px var(--chat-panel),

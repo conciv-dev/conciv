@@ -1,4 +1,4 @@
-import {Cause, Clock, Context, Effect, Layer, Option, PubSub, Schema, Stream} from 'effect'
+import {Cause, Clock, Context, Effect, Equal, Layer, Option, PubSub, Schema, Stream} from 'effect'
 import * as Event from '@conciv/protocol/schema/event'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type * as EventLog from '../schema/event-log.js'
@@ -9,7 +9,6 @@ import {sessions as SessionTable} from './session/sql.js'
 import type * as Location from '@conciv/protocol/schema/location'
 import * as KeyedMutex from './effect/keyed-mutex.js'
 import {coreErrors} from '@conciv/errors'
-import {isDeepStrictEqual} from 'node:util'
 import {Durable} from '../schema/durable-event-manifest.js'
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as SessionLegacy from '../schema/session-legacy.js'
@@ -295,7 +294,7 @@ export function configured(options?: Options) {
                         stored?.id === event.id &&
                         stored.type === versionedType(definition.type, durable.version) &&
                         stored.created === (event.created ?? 0) &&
-                        isDeepStrictEqual(SessionLegacy.event(definition.type, stored.data), encode())
+                        Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())
                       ) {
                         if (input.ownerID && row?.ownerID == null) {
                           yield* db
