@@ -1,5 +1,4 @@
 import {causeFrom, startLogger, widgetErrors} from '@conciv/errors'
-import {z} from 'zod'
 import {Cause, Deferred, Effect, Exit, Fiber, Option, Ref, Scope} from 'effect'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
@@ -13,6 +12,7 @@ import type {
   WidgetRpc,
 } from '@conciv/protocol/widget'
 import {readLogLevel, type ConcivSettingsInit, type LogLevel} from '@conciv/types/config-types'
+import {WidgetId} from '@conciv/protocol/schema/browser-tab'
 
 export type {ConcivSettingsInit} from '@conciv/types/config-types'
 export type {Engine, WidgetRpc} from '@conciv/protocol/widget'
@@ -47,11 +47,6 @@ export type ConcivHandle = {
   rpc: WidgetRpc
 }
 
-const WidgetId = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{1,64}$/)
-  .optional()
-
 type Mounted = {readonly scope: Scope.Closeable; readonly widget: Deferred.Deferred<WidgetApi>}
 
 function startPageLog(level: LogLevel): void {
@@ -72,10 +67,10 @@ function renderWidget(init: ConcivInit, el: HTMLElement, widget: Deferred.Deferr
   }).pipe(
     Effect.flatMap(({mountImpl, claimWidgetTab}) =>
       claimWidgetTab(init.id).pipe(
-        Effect.flatMap((browserTab) =>
+        Effect.flatMap((claimed) =>
           Effect.acquireRelease(
             Effect.try({
-              try: () => mountImpl(init, el, widget, browserTab),
+              try: () => mountImpl(init, el, widget, claimed),
               catch: (cause) => widgetErrors.MOUNT_FAILED(causeFrom(cause)),
             }),
             (teardown) => Effect.sync(teardown),
@@ -101,7 +96,7 @@ export function createConciv(init: ConcivInit = {}): ConcivHandle {
 
   const mountWidget = Effect.fn('conciv.mount')(function* (el: HTMLElement) {
     yield* Effect.annotateCurrentSpan('widget', init.id)
-    if (!WidgetId.safeParse(init.id).success) return yield* Effect.fail(widgetErrors.INVALID_ID())
+    if (!WidgetId.optional().safeParse(init.id).success) return yield* Effect.fail(widgetErrors.INVALID_ID())
     if (Option.isSome(yield* Ref.get(mounted))) return
     const scope = yield* Scope.make()
     const widget = yield* Deferred.make<WidgetApi>()

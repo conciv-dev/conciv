@@ -1,5 +1,6 @@
 import {log} from 'evlog'
 import {createFileRoute, redirect} from '@tanstack/solid-router'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ORPCError} from '@orpc/client'
 import {panelSessionSearchSchema} from '../lib/session-search-schemas.js'
 
@@ -13,11 +14,12 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
         retry: false,
       })
       .catch((error: unknown) => {
-        if (error instanceof ORPCError && error.code === 'NOT_FOUND') throw redirect({to: '/panel', search: true})
+        if (error instanceof ORPCError && error.code === 'NOT_FOUND')
+          throw redirect({state: SYSTEM_MOVE, to: '/panel', search: true})
         throw error
       })
     if (resolved.sessionId === params.sessionId) return
-    throw redirect({to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
+    throw redirect({state: SYSTEM_MOVE, to: '/panel/$sessionId', params: {sessionId: resolved.sessionId}})
   },
   loader: async ({context, params}) => {
     await context.queryClient

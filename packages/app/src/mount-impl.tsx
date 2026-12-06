@@ -12,9 +12,9 @@ import {
   createBrowserEngine,
   openBrowserDraftStore,
   readSessionStorage,
+  type ClaimedTab,
   type Platform,
 } from '@internal/frontend-defaults'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {OpaqueEngine} from '@internal/frontend-app-api'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import type {ConcivInit} from './mount.js'
@@ -159,9 +159,7 @@ function mountEngine(init: ConcivInit): MountEngine {
   })
 }
 
-export function claimWidgetTab(
-  widget: string | undefined,
-): Effect.Effect<BrowserTabId | undefined, never, Scope.Scope> {
+export function claimWidgetTab(widget: string | undefined): Effect.Effect<ClaimedTab | undefined, never, Scope.Scope> {
   if (widget === undefined) return Effect.succeed(undefined)
   return claimBrowserTab({
     widget,
@@ -174,7 +172,7 @@ export function mountImpl(
   init: ConcivInit,
   el: HTMLElement,
   widget: Deferred.Deferred<WidgetApi>,
-  browserTab: BrowserTabId | undefined,
+  claimed: ClaimedTab | undefined,
 ): () => void {
   const hostRouter = window.__TSR_ROUTER__
   const settings = init.settings ?? metaSettings()
@@ -187,8 +185,10 @@ export function mountImpl(
   const platform: Platform = {
     engine: engine.engine,
     connect: engine.connect,
-    navigation: servers ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})} : {widget: init.id},
-    browserTab,
+    navigation: servers
+      ? {history: createMemoryHistory({initialEntries: [connectPath(settings)]})}
+      : {widget: init.id, persist: claimed?.persist === true},
+    browserTab: claimed?.tab,
     root: shadow.root,
     settings,
     plugins: init.plugins,

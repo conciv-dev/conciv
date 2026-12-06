@@ -23,7 +23,15 @@ import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
-import {BrowserTabOpen, BrowserTabList, BrowserTabsChange} from './schema/browser-tab.js'
+import {
+  BrowserTabOpen,
+  BrowserTabList,
+  BrowserTabsChange,
+  WidgetHistoryRead,
+  WidgetHistoryValue,
+  WidgetHistoryWrite,
+  WidgetHistoryWriteOutcome,
+} from './schema/browser-tab.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
   LogEvent,
@@ -455,6 +463,10 @@ export const contract = {
     list: oc.input(SessionIdInput).output(BrowserTabList),
     sessions: oc.output(z.array(SessionId)),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
+  },
+  history: {
+    read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue, created: z.boolean()})),
+    write: oc.input(WidgetHistoryWrite).output(WidgetHistoryWriteOutcome),
   },
   settings: {
     all: oc.input(SettingsInput).output(SettingsSnapshotSchema),

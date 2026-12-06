@@ -2,12 +2,17 @@
 
 The widget's persisted stores.
 
-The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leaving-copy.ts`), the last screen
-and session storage are here; `storage.ts`, `persist.ts`, `persist-machine.ts` and `schema.ts` are in
+The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leaving-copy.ts`), the widget history's
+engine binding (`widget-history.ts`) and session storage are here; `storage.ts`, `persist.ts`, `persist-machine.ts` and `schema.ts` are in
 `packages/frontend-app-api/src/persistence`. Paths like `pane/...` and `data/...` are relative to
 `packages/frontend-defaults/src`.
 
 ## Behaviour
+
+- `widget-history.ts:persistWidgetHistory(stored, connection, key)` starts `persistHistory` (`@internal/storage-history`)
+  in a scope of its own and answers the function that closes it. The adapter is bound to the one connection it was
+  given (its own rpc client), so after a rebind no write from the old runtime reaches the new engine; trust is that
+  connection's `trust.status() === 'trusted'`. No key (an unnamed widget, or `persist` false) gets the memory adapter.
 
 - A key missing from `localStorage` reads as missing and drops its entry in the read cache (`storage.ts`
   `localStorageView.getItem`); only a read that throws falls back to the cache, so a key cleared outside the app (site

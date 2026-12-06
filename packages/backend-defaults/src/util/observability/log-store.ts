@@ -1,4 +1,4 @@
-import {Clock, Context, Cron, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
+import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError, WideEvent} from 'evlog'
 import {createDrainPipeline} from 'evlog/pipeline'
 import {z} from 'zod'
@@ -19,6 +19,7 @@ import type {ConcivDb} from '../../db/connection.js'
 import type {logEvents} from '../../db/schema.js'
 import type * as LogLevel from './log-level.js'
 import {insertRows, logRows} from './log-query.js'
+import {forkRetentionCleanup} from '../retention.js'
 
 export interface Interface {
   readonly drain: (event: WideEvent) => void
@@ -122,14 +123,6 @@ function isBusy(error: unknown, depth = 0): boolean {
   return caused.success && depth < 8 && isBusy(caused.data.cause, depth + 1)
 }
 
-export function retentionToCron(retention: Retention): string {
-  const halfMinutes = Math.max(1, Math.floor(retention.totalMinutes / 2))
-  if (halfMinutes < 60) return `*/${halfMinutes} * * * *`
-  const halfHours = Math.floor(halfMinutes / 60)
-  if (halfHours >= 24) return '0 3 * * *'
-  return `0 */${halfHours} * * *`
-}
-
 const FLUSH_WAIT = '2 seconds'
 
 export function layer(retention: Retention, environment: string) {
@@ -197,11 +190,7 @@ export function layer(retention: Retention, environment: string) {
         Effect.withSpan('core.logs.cleanup'),
       )
 
-      yield* cleanup.pipe(
-        Effect.andThen(Effect.repeat(cleanup, Schedule.cron(Cron.parseUnsafe(retentionToCron(retention))))),
-        Effect.ignore,
-        Effect.forkScoped,
-      )
+      yield* forkRetentionCleanup(retention, cleanup)
 
       return Service.of({
         drain: (event) => batches({event}),

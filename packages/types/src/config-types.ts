@@ -53,7 +53,7 @@ export function parseRetention(retention: string): Result.Result<Retention, stri
   return Result.succeed({value, unit, totalMinutes, totalMs: totalMinutes * 60 * 1000})
 }
 
-const LogRetentionSchema = z.string().superRefine((value, context) => {
+const RetentionSchema = z.string().superRefine((value, context) => {
   const parsed = parseRetention(value)
   if (Result.isFailure(parsed)) context.addIssue({code: 'custom', message: parsed.failure})
 })
@@ -186,8 +186,11 @@ export const ConcivConfigSchema = z.object({
     .describe(
       'A harness session id: up to 128 letters, digits, _ and -. The engine makes sure a conciv session for it exists when it starts.',
     ),
-  logRetention: LogRetentionSchema.optional().describe(
+  logRetention: RetentionSchema.optional().describe(
     'How long the engine keeps its stored logs: a number and d, h or m, such as 24h or 60m. Default: 7d.',
+  ),
+  historyRetention: RetentionSchema.optional().describe(
+    'How long the engine keeps the saved navigation of a widget in a browser tab no one has opened since: a number and d, h or m, such as 24h or 60m. Default: 30d.',
   ),
   logLevel: LogLevelSchema.optional().describe(
     'The lowest engine and widget log level kept: error, warn, info, debug or trace, or off. Default: error. CONCIV_LOG_LEVEL and a level set with conciv logs level win over it.',

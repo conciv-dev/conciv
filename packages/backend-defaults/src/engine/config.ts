@@ -15,7 +15,7 @@ import {
 } from '@conciv/types/chat-types'
 import {Config, type ConfigProvider, Effect, Option, Result} from 'effect'
 import {defaultConfigProvider} from './lib/default-config-provider.js'
-import {engineRuntimeErrors, observabilityErrors} from '@conciv/errors'
+import {engineRuntimeErrors, observabilityErrors, persistenceErrors} from '@conciv/errors'
 
 export type {ConcivConfig} from '@conciv/types/config-types'
 export {defineConfig} from '@conciv/types/config-types'
@@ -33,6 +33,7 @@ export interface ResolvedConcivConfig {
   permissions: NonNullable<ConcivConfig['permissions']>
   logLevel: LogLevel
   logRetention: Retention
+  historyRetention: Retention
   simulate: boolean
 }
 
@@ -74,9 +75,13 @@ function resolveSystemPrompt(value: string | boolean | undefined): string {
   return CHAT_SYSTEM_PROMPT
 }
 
-function resolveRetention(value: string | undefined): Retention {
-  const parsed = parseRetention(value ?? '7d')
-  if (Result.isFailure(parsed)) throw observabilityErrors.LOG_RETENTION_INVALID({reason: parsed.failure})
+function resolveRetention(
+  value: string | undefined,
+  fallback: string,
+  invalid: (input: {reason: string}) => Error,
+): Retention {
+  const parsed = parseRetention(value ?? fallback)
+  if (Result.isFailure(parsed)) throw invalid({reason: parsed.failure})
   return parsed.success
 }
 
@@ -113,7 +118,8 @@ export function resolveConfig(
     policies: options.policies ?? [],
     permissions: [...shortPermissions(options.permission), ...(options.permissions ?? [])],
     logLevel: readLogLevel({env: env.CONCIV_LOG_LEVEL, config: options.logLevel}),
-    logRetention: resolveRetention(options.logRetention),
+    logRetention: resolveRetention(options.logRetention, '7d', observabilityErrors.LOG_RETENTION_INVALID),
+    historyRetention: resolveRetention(options.historyRetention, '30d', persistenceErrors.HISTORY_RETENTION_INVALID),
     simulate: env.CONCIV_SIMULATE,
   }
 }
