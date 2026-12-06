@@ -20,6 +20,8 @@ const SHELL = '@internal/frontend-defaults'
 const UTILITY_SHEETS = ['virtual:uno.css', '/__uno.css']
 const GENERATED_SHEET = '/__conciv-test-uno.css'
 const PACKAGE_SOURCES = ['src/**/*.{ts,tsx}', '!src/**/*.{test,spec,stories}.*']
+const SHELL_ALIAS = '@conciv-test-shell'
+const NO_SHELL = '/@conciv-test-no-shell'
 
 const SHELL_DEPENDENCIES = [
   '@solid-primitives/active-element',
@@ -124,6 +126,16 @@ async function shellDirectories(): Promise<{shell: string; carriers: string[]; c
   return {shell, carriers: [shell, ...(utils === undefined ? [] : [utils])], chain}
 }
 
+function shellLazyRoutes(): Plugin {
+  return {
+    name: 'conciv:test-shell-lazy-routes',
+    async config() {
+      const directories = await shellDirectories()
+      return {resolve: {alias: [{find: SHELL_ALIAS, replacement: directories?.shell ?? NO_SHELL}]}}
+    },
+  }
+}
+
 function shellDependencies(): Plugin {
   return {
     name: 'conciv:test-shell-dependencies',
@@ -225,7 +237,7 @@ export async function browserProjects(authorPlugins: UserConfig['plugins']): Pro
     browsers: BrowserName[],
   ): TestProjectInlineConfiguration => ({
     extends: true,
-    plugins: [styles, shellDependencies(), closeEngines(engines), ...solid],
+    plugins: [styles, shellDependencies(), shellLazyRoutes(), closeEngines(engines), ...solid],
     server: {fs: {strict: false}, warmup: {clientFiles: widgetWarmup()}},
     optimizeDeps: {entries},
     test: {
