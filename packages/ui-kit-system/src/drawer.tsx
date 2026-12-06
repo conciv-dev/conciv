@@ -20,7 +20,8 @@ import {
   type UseDrawerReturn,
 } from '@ark-ui/solid/drawer'
 import * as zagDrawer from '@zag-js/drawer'
-import {whenNode} from '@zag-js/dom-query'
+import {getActiveElement, whenNode} from '@zag-js/dom-query'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
@@ -270,11 +271,20 @@ function ReadyMadeDrawer(
       () => createSignal(0),
     ),
   )
+  const environment = useEnvironmentContext()
+  const opener = createMemo(
+    on(
+      () => props.open,
+      (open, _wasOpen, opened: HTMLElement | null = null) =>
+        open ? getActiveElement(environment().getDocument()) : opened,
+    ),
+  )
   const api = useDrawer({
     get open() {
       return props.open
     },
     onOpenChange: (details) => props.onOpenChange?.(details.open),
+    finalFocusEl: opener,
     onInteractOutside: (event) => props.onInteractOutside?.(event),
     get swipeDirection() {
       return SWIPE_DIRECTION[placement()]
