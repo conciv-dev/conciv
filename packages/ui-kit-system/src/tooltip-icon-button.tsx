@@ -1,6 +1,7 @@
 import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {mergeProps} from '@zag-js/solid'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {Tooltip} from './tooltip.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
@@ -212,6 +213,9 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'disabled',
     'children',
   ])
+  const environment = useEnvironmentContext()
+  const movedFromVisibleElement = (event: FocusEvent): boolean =>
+    event.relatedTarget instanceof environment().getWindow().Element && event.relatedTarget.checkVisibility()
   const buttonProps = (describedBy: string | undefined): JSX.ButtonHTMLAttributes<HTMLButtonElement> => ({
     type: 'button',
     class: iconButtonClass(local.variant, local.size, local.class),
@@ -230,7 +234,9 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
               <span
                 {...triggerProps()}
                 class={`inline-flex ${local.wrapperClass ?? ''}`}
-                on:focusin={(event) => event.target.matches(':focus-visible') && api().setOpen(true)}
+                on:focusin={(event) =>
+                  event.target.matches(':focus-visible') && movedFromVisibleElement(event) && api().setOpen(true)
+                }
                 on:focusout={() => api().setOpen(false)}
               >
                 {local.children(() => buttonProps(triggerProps()['aria-describedby']))}
