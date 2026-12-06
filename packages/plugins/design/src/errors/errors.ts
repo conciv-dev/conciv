@@ -63,7 +63,7 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design', {
   },
   NO_TARGET: {
     status: 400,
-    message: 'no design is registered; call design_get with the Figma link',
+    message: 'no design is registered',
     fix: 'Call design_get with the Figma link.',
   },
   NOT_READ: {
