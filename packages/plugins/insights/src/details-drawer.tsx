@@ -109,22 +109,27 @@ function Header(props: {
       class="flex flex-1 gap-1 min-w-0 items-center"
       onKeyDown={stepWithKeys}
     >
-      <Show when={previousStep()}>
-        <props.deps.ui.Button
-          size="small"
-          variant="ghost"
-          icon="chevron-left"
-          class="ghost-bleed-start shrink-0 max-w-45%"
-          onClick={props.onBack}
-        >
-          <span class="sr-only">Back to </span>
-          <span class="min-w-0 truncate">{backName()}</span>
-        </props.deps.ui.Button>
-        <span aria-hidden="true" class="text-chat-text-3">
-          ›
-        </span>
-      </Show>
-      <span class="text-sm text-chat-text-hi font-semibold flex-1 min-w-0 truncate">{props.name}</span>
+      <span
+        class="flex flex-1 gap-1 min-w-0 items-center"
+        classList={{'-translate-x-2.5': previousStep() !== undefined}}
+      >
+        <Show when={previousStep()}>
+          <props.deps.ui.Button
+            size="small"
+            variant="ghost"
+            icon="chevron-left"
+            class="shrink-0 max-w-45%"
+            onClick={props.onBack}
+          >
+            <span class="sr-only">Back to </span>
+            <span class="min-w-0 truncate">{backName()}</span>
+          </props.deps.ui.Button>
+          <span aria-hidden="true" class="text-chat-text-3">
+            ›
+          </span>
+        </Show>
+        <span class="text-sm text-chat-text-hi font-semibold min-w-0 truncate">{props.name}</span>
+      </span>
       <props.deps.ui.Tooltip value="Previous">
         <props.deps.ui.IconButton
           icon="arrow-up"

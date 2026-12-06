@@ -135,7 +135,7 @@ export function LinkFact(props: {ui: InternalUi; label: string; text: string; on
       <props.ui.Button
         size="small"
         variant="ghost"
-        class="ghost-bleed-start max-w-full min-w-0"
+        class="max-w-full min-w-0 -translate-x-2.5"
         onClick={() => props.onOpen()}
       >
         <span class="min-w-0 truncate">{props.text}</span>

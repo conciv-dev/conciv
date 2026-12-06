@@ -161,7 +161,7 @@ function ChartBox(props: {
   const id = createUniqueId()
   return (
     <section aria-labelledby={id} class="flex flex-col gap-2 min-w-0">
-      <h3 id={id} class="text-chat-md text-chat-text font-normal margin-reset">
+      <h3 id={id} class="text-chat-md text-chat-text font-normal">
         {props.title}
       </h3>
       <Show when={props.empty} fallback={<div class="min-w-0">{props.children}</div>}>
