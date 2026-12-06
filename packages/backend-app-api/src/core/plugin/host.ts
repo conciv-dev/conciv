@@ -306,7 +306,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       list: tools.list,
       hook: (name, callback) => hooks.register('tool', name, callback),
     },
-    browserTabs: {list: browserTabs.list, sessions: browserTabs.sessions},
+    browserTabs: {list: browserTabs.list, resolve: browserTabs.resolve, sessions: browserTabs.sessions},
     job: {
       start: jobs.start,
       get: jobs.get,

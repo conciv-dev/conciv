@@ -76,7 +76,7 @@ declared output" (`packages/backend-app-api/src/core/tool/runtime.ts:33-42`).
 
 Fail the effect with a `Tool.Error` built by `Tool.makeError({message})` or
 `Tool.toolError({message, metadata})` (`packages/protocol/src/schema/tool.ts:63-76`). Map a catalog
-error once, at the edge. The TanStack plugin, from `packages/plugins/tanstack/src/tools.ts:155-159`:
+error once, at the edge. The TanStack plugin, from `packages/plugins/tanstack/src/tools.ts:150-154`:
 
 ```ts
       execute: () =>
@@ -142,10 +142,13 @@ yield * ctx.session.hook('context', (event) => Effect.sync(() => event.system.pu
 ## Page work belongs to the page plugin
 
 A tool that acts on the user's page calls the page plugin's RPC (`ctx.rpc(PageDefinition)`, with
-`Definition` imported from `@conciv/protocol/page`; `packages/plugins/tanstack/src/tools.ts:10,110`), which
-runs the matching `PageOperation` the plugin's browser part added. The open tabs are the engine's, not the
-page plugin's: read them with `ctx.browserTabs.list(sessionId)` and take `BrowserTabId` and `BrowserTabList` from
-`@conciv/protocol/schema/browser-tab` (`packages/plugins/tanstack/src/tools.ts:9,189-192`).
+`Definition` imported from `@conciv/protocol/page`; `packages/plugins/tanstack/src/tools.ts:8,104`), which
+runs the matching `PageOperation` the plugin's browser part added. The open tabs are the engine's, and the
+platform picks the one a call runs in: declare `inTab: true` in the tool's options, and the platform adds an
+optional `tabId` to the input the agent sees, takes the tab named or else the first `browser_tabs.list` lists,
+refuses the call when there is none, and calls `execute` without `tabId` and with the tab on `context.tab`
+(`packages/backend-app-api/src/core/tool.ts:82-88`). The tool passes `context.tab.id` to the page and never
+lists or picks a tab itself (`packages/plugins/tanstack/src/tools.ts:27,121`).
 
 ## Work that finishes later
 

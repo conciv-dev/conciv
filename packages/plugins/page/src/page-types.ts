@@ -8,7 +8,7 @@ export const PAGE_QUEUE_REFUSED = 'QUEUE_REFUSED'
 export const PAGE_QUEUE_STOPPED_MESSAGE = 'stopped by the user before this action'
 
 const PAGE_REPORTED_ERROR_CODES = ['unknown-verb', 'invalid-args', 'handler-error'] as const
-const PAGE_TRANSPORT_ERROR_CODES = ['no-widget', 'timeout'] as const
+const PAGE_TRANSPORT_ERROR_CODES = ['timeout'] as const
 const PAGE_ERROR_CODES = [...PAGE_REPORTED_ERROR_CODES, ...PAGE_TRANSPORT_ERROR_CODES] as const
 export type PageErrorCode = (typeof PAGE_ERROR_CODES)[number]
 

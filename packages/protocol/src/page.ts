@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {SessionId} from '@conciv/types/chat-types'
 import * as Rpc from './schema/rpc.js'
-import {BrowserTabId, BrowserTabList} from './schema/browser-tab.js'
+import {BrowserTabId} from './schema/browser-tab.js'
 import {SourceLocSchema} from './source-location.js'
 
 export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const
@@ -112,11 +112,6 @@ export const SHORT_MAX = 2_048
 const short = z.string().max(SHORT_MAX)
 export const FileId = z.string().regex(/^file_[a-f0-9-]{36}$/u)
 export type FileId = z.infer<typeof FileId>
-const tab = {
-  tabId: BrowserTabId.optional().describe(
-    'Tab ID returned by page.tabs.list. Omit it for the tab the user focused last, which serves the call.',
-  ),
-}
 
 const MAX_PREVIEW_CHARACTERS = 1_400_000
 export const GrabId = z.string().regex(/^grab_[a-f0-9-]{36}$/u)
@@ -244,16 +239,9 @@ function operation<const Name extends string, const Fields extends z.ZodRawShape
 
 export const Operations = [
   operation(
-    'tabs.list',
-    "List this session's browser tabs and the tab the user focused last. A call without a tabId goes to that tab.",
-    {},
-    BrowserTabList,
-    reading,
-  ),
-  operation(
     'route',
     'report the current url of the live page',
-    tab,
+    {},
     z.object({
       pathname: z.string(),
       search: z.string(),
@@ -266,56 +254,50 @@ export const Operations = [
   operation(
     'dom',
     'return the outer HTML of an element or of the whole body',
-    {...tab, ...ElementTarget},
+    ElementTarget,
     z.object({html: z.string()}),
     reading,
   ),
   operation(
     'query',
     'describe every element matching a selector',
-    {...tab, selector: SelectorOnly},
+    {selector: SelectorOnly},
     z.object({count: z.number(), elements: z.array(AnyRecord)}),
     reading,
   ),
   operation(
     'console',
     'read the buffered browser console output',
-    {...tab, since: z.coerce.number().optional().describe('only logs after this timestamp (ms)')},
+    {since: z.coerce.number().optional().describe('only logs after this timestamp (ms)')},
     z.object({entries: z.array(z.object({level: z.string(), ts: z.number(), text: z.string()}))}),
     reading,
   ),
-  operation(
-    'text',
-    'read the visible text of an element',
-    {...tab, ...ElementTarget},
-    z.object({text: z.string()}),
-    reading,
-  ),
+  operation('text', 'read the visible text of an element', ElementTarget, z.object({text: z.string()}), reading),
   operation(
     'value',
     'read the current value of a form field',
-    {...tab, ...ElementTarget},
+    ElementTarget,
     z.object({value: z.string().nullable()}),
     reading,
   ),
   operation(
     'attr',
     'read one attribute of an element',
-    {...tab, ...ElementTarget, attribute: AttributeName},
+    {...ElementTarget, attribute: AttributeName},
     z.object({value: z.string().nullable()}),
     reading,
   ),
   operation(
     'exists',
     'report whether a selector matches anything',
-    {...tab, selector: SelectorOnly},
+    {selector: SelectorOnly},
     z.object({exists: z.boolean(), count: z.number()}),
     reading,
   ),
   operation(
     'snapshot',
     'read every control on the page with its current value, checked state and ref',
-    {...tab, selector: SelectorOnly},
+    {selector: SelectorOnly},
     z.object({nodes: z.array(AnyRecord)}),
     reading,
   ),
@@ -323,7 +305,6 @@ export const Operations = [
     'screenshot',
     'capture the visible viewport as a webp image',
     {
-      ...tab,
       exclude: z
         .array(z.string())
         .optional()
@@ -342,14 +323,14 @@ export const Operations = [
   operation(
     'hmr',
     'after editing a file, wait for the hot update to land before reading the page',
-    {...tab, ...hotUpdate},
+    hotUpdate,
     HotUpdateWaitSchema,
     reading,
   ),
   operation(
     'locate',
     'find the source location that rendered an element',
-    {...tab, ...ElementTarget},
+    ElementTarget,
     z.looseObject({
       component: z.string().nullable().optional(),
       stack: z.array(z.string()).optional(),
@@ -358,17 +339,11 @@ export const Operations = [
     }),
     reading,
   ),
-  operation(
-    'tree',
-    'walk the live React tree under an element',
-    {...tab, ...ElementTarget},
-    z.looseObject({}),
-    reading,
-  ),
+  operation('tree', 'walk the live React tree under an element', ElementTarget, z.looseObject({}), reading),
   operation(
     'inspect',
     'read props, state, hooks and context of a live component',
-    {...tab, ...ElementTarget, path: z.string().optional().describe('dot-path to drill into, e.g. props.user.address')},
+    {...ElementTarget, path: z.string().optional().describe('dot-path to drill into, e.g. props.user.address')},
     z.looseObject({component: z.string().nullable().optional()}),
     reading,
   ),
@@ -376,7 +351,6 @@ export const Operations = [
     'override',
     'patch props, state, hooks or context on a live component',
     {
-      ...tab,
       ...ElementTarget,
       target: z.enum(['props', 'state', 'hooks', 'context']).describe('which slice to override'),
       path: z.string().optional().describe('dot-path inside the slice, e.g. user.address'),
@@ -389,14 +363,14 @@ export const Operations = [
   operation(
     'find',
     'find every mounted instance of a React component',
-    {...tab, name: ComponentName},
+    {name: ComponentName},
     z.looseObject({}),
     reading,
   ),
   operation(
     'track',
     'record and report React re-renders',
-    {...tab, action: ActionEnum.optional(), name: ComponentName.optional()},
+    {action: ActionEnum.optional(), name: ComponentName.optional()},
     z.looseObject({}),
     reading,
   ),
@@ -404,7 +378,6 @@ export const Operations = [
     'effect',
     'enable, disable, toggle, report or list the visual effects the host page registered',
     {
-      ...tab,
       action: ActionEnum.optional(),
       effect: z.string().optional().describe('the registered effect to drive; action list shows what exists'),
     },
@@ -418,7 +391,6 @@ export const Operations = [
     'wait',
     'wait until a selector becomes visible or hidden',
     {
-      ...tab,
       selector: SelectorOnly,
       state: PageWaitStateSchema.optional().describe('state to wait for'),
       timeout: z.coerce.number().optional().describe('max wait in ms'),
@@ -429,7 +401,7 @@ export const Operations = [
   operation(
     'reload',
     'reload the live page',
-    tab,
+    {},
     z.object({
       ok: z.literal(true),
       initiated: z
@@ -440,19 +412,12 @@ export const Operations = [
     }),
     uncaptured,
   ),
-  operation('click', 'click an element', {...tab, ...ElementTarget}, OkResult, acting),
-  operation(
-    'fill',
-    'type a value into a form field',
-    {...tab, ...fill},
-    z.object({ok: z.literal(true), value: z.string()}),
-    acting,
-  ),
+  operation('click', 'click an element', ElementTarget, OkResult, acting),
+  operation('fill', 'type a value into a form field', fill, z.object({ok: z.literal(true), value: z.string()}), acting),
   operation(
     'fill_form',
     'fill several fields in order: text uses fill, select chooses an option by value or visible label, check sets checked',
     {
-      ...tab,
       fields: z
         .array(
           z.discriminatedUnion('type', [
@@ -469,69 +434,62 @@ export const Operations = [
   operation(
     'select',
     'choose an option in a select element',
-    {...tab, ...select},
+    select,
     z.object({ok: z.literal(true), value: z.string()}),
     acting,
   ),
   operation(
     'check',
     'check a checkbox or radio',
-    {...tab, ...ElementTarget},
+    ElementTarget,
     z.object({ok: z.literal(true), checked: z.boolean()}),
     acting,
   ),
   operation(
     'uncheck',
     'uncheck a checkbox',
-    {...tab, ...ElementTarget},
+    ElementTarget,
     z.object({ok: z.literal(true), checked: z.boolean()}),
     acting,
   ),
-  operation('press', 'send a key to an element', {...tab, ...press}, OkResult, acting),
-  operation('hover', 'hover the pointer over an element', {...tab, ...ElementTarget}, OkResult, acting),
-  operation('scroll', 'scroll an element into view', {...tab, ...ElementTarget}, OkResult, acting),
-  operation('submit', 'submit the form owning an element', {...tab, ...ElementTarget}, OkResult, acting),
+  operation('press', 'send a key to an element', press, OkResult, acting),
+  operation('hover', 'hover the pointer over an element', ElementTarget, OkResult, acting),
+  operation('scroll', 'scroll an element into view', ElementTarget, OkResult, acting),
+  operation('submit', 'submit the form owning an element', ElementTarget, OkResult, acting),
   operation(
     'queue',
     'play a list of page actions in order with the pointer and return every outcome',
-    {...tab, ...queueActions},
+    queueActions,
     z.union([PageQueueResultSchema, PageQueueProgressSchema]),
     uncaptured,
   ),
   operation(
     'queue_async',
     'queue a list of page actions the page plays in order with the pointer, answering at once',
-    {...tab, ...queueActions},
+    queueActions,
     PageQueueHandleSchema.describe('the queue id and how many actions the page accepted'),
     uncaptured,
   ),
   operation(
     'setattr',
     'set an attribute on an element',
-    {...tab, ...ElementTarget, attribute: AttributeName, value: z.string().describe('the attribute value to set')},
+    {...ElementTarget, attribute: AttributeName, value: z.string().describe('the attribute value to set')},
     OkResult,
     editing,
   ),
   operation(
     'removeattr',
     'remove an attribute from an element',
-    {...tab, ...ElementTarget, attribute: AttributeName},
+    {...ElementTarget, attribute: AttributeName},
     OkResult,
     editing,
   ),
-  operation('addclass', 'add a class to an element', {...tab, ...ElementTarget, class: CssClass}, OkResult, editing),
-  operation(
-    'removeclass',
-    'remove a class from an element',
-    {...tab, ...ElementTarget, class: CssClass},
-    OkResult,
-    editing,
-  ),
+  operation('addclass', 'add a class to an element', {...ElementTarget, class: CssClass}, OkResult, editing),
+  operation('removeclass', 'remove a class from an element', {...ElementTarget, class: CssClass}, OkResult, editing),
   operation(
     'setstyle',
     'set one inline style property on an element',
     {
-      ...tab,
       ...ElementTarget,
       prop: z.string().describe('CSS property name, e.g. color or font-size'),
       value: z.string().describe('the CSS value to set'),
@@ -542,23 +500,22 @@ export const Operations = [
   operation(
     'settext',
     'replace the text content of an element',
-    {...tab, ...ElementTarget, text: z.string().describe('the text to set')},
+    {...ElementTarget, text: z.string().describe('the text to set')},
     OkResult,
     editing,
   ),
   operation(
     'sethtml',
     'replace the inner HTML of an element',
-    {...tab, ...ElementTarget, html: z.string().describe('the HTML fragment to set')},
+    {...ElementTarget, html: z.string().describe('the HTML fragment to set')},
     OkResult,
     editing,
   ),
-  operation('remove', 'remove an element from the page', {...tab, ...ElementTarget}, OkResult, editing),
+  operation('remove', 'remove an element from the page', ElementTarget, OkResult, editing),
   operation(
     'insert',
     'insert an HTML fragment around an element',
     {
-      ...tab,
       ...ElementTarget,
       html: z.string().describe('the HTML fragment to insert'),
       position: PagePositionSchema.optional().describe('where to insert it'),
@@ -569,14 +526,14 @@ export const Operations = [
   operation(
     'css',
     'inject a stylesheet into the live page',
-    {...tab, text: z.string().describe('the full stylesheet string')},
+    {text: z.string().describe('the full stylesheet string')},
     OkResult,
     editing,
   ),
   operation(
     'eval',
     'run javascript in the page and return its result',
-    {...tab, code: z.string().describe('javascript to run in the page, awaited')},
+    {code: z.string().describe('javascript to run in the page, awaited')},
     z.object({result: z.unknown()}),
     editing,
   ),
@@ -640,7 +597,7 @@ export const Definition = Rpc.define({
     operate: {
       input: z.object({
         sessionId: SessionId,
-        tabId: BrowserTabId.optional(),
+        tabId: BrowserTabId,
         name: Operated.shape.name,
         input: z.json(),
         reading: z
@@ -655,7 +612,7 @@ export const Definition = Rpc.define({
       },
     },
     'hmr.wait': {
-      input: z.object({sessionId: SessionId, ...hotUpdate}),
+      input: z.object({sessionId: SessionId, tabId: BrowserTabId, ...hotUpdate}),
       output: z.object({applied: z.boolean(), waitedMs: z.number()}),
       errors,
     },

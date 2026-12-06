@@ -16,7 +16,7 @@ describe('an agent reaches the widget that shows its session', () => {
     const unwatched = await engine.newSession('Unwatched')
 
     expect((await unwatched.tool('agent_snapshot').failure({})).message).toContain(
-      'No conciv widget shows this session. Open the widget on this session, then call again.',
+      'No browser tab of this session is open.',
     )
 
     const ownTab = await engine.event('tab.opened', {data: {sessionID: engine.session.id}})

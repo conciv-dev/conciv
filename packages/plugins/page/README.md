@@ -50,7 +50,9 @@ an input, textarea or contenteditable shows the inspector too, until Alt is rele
 
 Open tabs are core (`tabs.*` in `@conciv/protocol`): the shell opens a browser tab for its mounted session
 (`frontend-defaults/src/runtime/browser-tab/open-browser-tab.ts`) and the engine lists it whether or not this plugin
-is installed. The page plugin holds no tab data. Its engine half reads `ctx.browserTabs.list`, and its widget half
+is installed. The page plugin holds no tab data and picks no tab: its tools declare `inTab`, so the platform adds
+`tabId`, resolves the tab and hands it on `context.tab`; `page.operate` and `hmr.wait` take the resolved `tabId` from
+their caller. Its engine half reads `ctx.browserTabs.list` only to grant the page permission, and its widget half
 answers the commands addressed to `session.browserTab.id` (`answerCommands` in `attachment.ts`) while the routed
 session's server is compatible and connected.
 
@@ -94,7 +96,8 @@ outside agent is offered a page tool, and they are gone again once the last tab 
 
 A page failure is the plugin's own error, a `[page.<code>]` message:
 
-- no tab to reach: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
+- no tab open, or a `tabId` that names none: the platform's `tab.NONE_OPEN` / `tab.UNKNOWN`; a tab that went away
+  during the call: `[page.disconnected]`; a tab that does not answer in time: `[page.timeout]`.
 - a missing target: `[page.invalid-args] <the page's message>`. Input that fails the schema is the tool runtime's own
   failure in a chat turn or code mode (`Invalid arguments for tool "page_<name>":`, one `- <field>: <message>` line
   per failing field, the arguments provided, then `Update the arguments and call the tool again.`), and a user error

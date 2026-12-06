@@ -19,7 +19,7 @@ import type {SkillDomain} from './skill.js'
 import type {StorageDomain} from './storage.js'
 import type {ToolDomain} from './tool.js'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 
 export interface Context {
   readonly app: App | undefined
@@ -52,6 +52,8 @@ export interface Context {
 
 export interface BrowserTabDomain {
   readonly list: (sessionId: SessionId) => Promise<BrowserTabList>
+  /** @remarks The tab a call runs in: the one named, else the first `list` lists; rejects `tab.NONE_OPEN` or `tab.UNKNOWN`. */
+  readonly resolve: (sessionId: SessionId, tabId?: string) => Promise<BrowserTab>
   readonly sessions: () => Promise<SessionId[]>
 }
 

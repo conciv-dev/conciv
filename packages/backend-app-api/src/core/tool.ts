@@ -12,9 +12,10 @@ import * as PluginHooks from './plugin/hooks.js'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as State from './state.js'
-import {definition, effectiveName, execute, normalizedName, normalizeContent} from './tool/runtime.js'
+import * as Tab from './tab.js'
+import {definition, effectiveName, execute, normalizedName, normalizeContent, placement} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
-import {imageErrors, toolErrors} from '@conciv/errors'
+import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
 
 export type Registered = Tool.Info & {readonly id: string; readonly pluginId?: string}
 
@@ -76,6 +77,15 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const hooks = yield* PluginHooks.Service
     const image = yield* Image.Service
+    const tabs = yield* Tab.Service
+
+    const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
+      if (tool.options?.inTab !== true) return {input, context}
+      const named = yield* placement(tool, input)
+      const tab = yield* tabs.resolve(context.sessionId, named.tabId).pipe(Effect.mapError(refusedTab))
+      const inTab: Tool.TabContext = {...context, tab}
+      return {input: named.input, context: inTab}
+    })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
     const normalizeImages = Effect.fnUntraced(function* (content: ReadonlyArray<Tool.Content>) {
@@ -131,7 +141,8 @@ export const layer = Layer.effect(
         'session.id': context.sessionId,
         'gen_ai.agent.name': context.agent,
       })
-      const execution = yield* execute(tool, input, context).pipe(
+      const execution = yield* placed(tool, input, context).pipe(
+        Effect.flatMap((call) => execute(tool, call.input, call.context)),
         Effect.map((value) => ({value})),
         Effect.catchTag('Tool.Error', (failure) => Effect.succeed({failure})),
       )
@@ -316,6 +327,14 @@ function commit(editor: Data, id: string, input: Registered) {
   }
   editor.tools.set(id, tool)
   editor.definitions.set(id, registered.success)
+}
+
+function refusedTab(error: EvlogError) {
+  const message = declaredText(error)
+  return Tool.makeError({
+    message: error.fix === undefined ? message : `${message} ${error.fix}`,
+    metadata: {code: error.code},
+  })
 }
 
 const whollyDisabled = (action: string, rules: Permission.Ruleset) => {
