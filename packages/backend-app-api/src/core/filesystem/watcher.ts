@@ -167,7 +167,7 @@ export const layer = () =>
 
 export const testLayer = Layer.effectContext(
   Effect.gen(function* () {
-    const path = yield* Path.Path
+    const platformPath = yield* Path.Path
     const subscriptions: WatchInput[] = []
     const active = new Map<(update: Update) => void, (path: string) => boolean>()
     const native = Native.of({
@@ -188,8 +188,8 @@ export const testLayer = Layer.effectContext(
             if (input.type === 'entries')
               return path.dirname(target) === input.target && input.names.includes(path.basename(target))
             return (
-              FSUtil.contains(path, input.target, target) &&
-              !ignored.some((entry) => FSUtil.contains(path, entry, target))
+              FSUtil.contains(platformPath, input.target, target) &&
+              !ignored.some((entry) => FSUtil.contains(platformPath, entry, target))
             )
           })
           return {
