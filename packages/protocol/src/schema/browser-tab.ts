@@ -14,7 +14,7 @@ const WidgetHistoryKey = z.object({widget: WidgetId, tab: BrowserTabId, writer: 
 export const WidgetHistoryRead = WidgetHistoryKey
 export type WidgetHistoryRead = z.infer<typeof WidgetHistoryRead>
 
-const WIDGET_HISTORY_TOO_LARGE = `the history value is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`
+const WIDGET_HISTORY_TOO_LARGE = `the history append is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`
 
 const utf8 = new TextEncoder()
 
