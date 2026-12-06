@@ -1,4 +1,4 @@
-import {describe, expect, test, vi} from 'vitest'
+import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
@@ -19,13 +19,9 @@ describe('the engine goes away for a moment', () => {
     )
     const history = createMemoryHistory({initialEntries: [SESSION_ADDRESS]})
     expect(await engine.connection.trust.requestTrust()).toBe(true)
-    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
     engine.drop()
     const mounted = mountShell({engine, history})
-    await vi.advanceTimersByTimeAsync(100)
     engine.recover()
-    await vi.advanceTimersByTimeAsync(1000)
-    vi.useRealTimers()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     await mounted
 
