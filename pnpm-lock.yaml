@@ -180,6 +180,9 @@ catalogs:
     '@solid-primitives/keyed':
       specifier: ^1.5.3
       version: 1.5.3
+    '@solid-primitives/lifecycle':
+      specifier: ^0.1.2
+      version: 0.1.2
     '@solid-primitives/map':
       specifier: ^0.7.4
       version: 0.7.4
@@ -6058,6 +6061,9 @@ importers:
       '@solid-primitives/keyed':
         specifier: 'catalog:'
         version: 1.5.3(solid-js@1.9.20)
+      '@solid-primitives/lifecycle':
+        specifier: 'catalog:'
+        version: 0.1.2(solid-js@1.9.20)
       '@solid-primitives/map':
         specifier: 'catalog:'
         version: 0.7.4(solid-js@1.9.20)
@@ -12376,6 +12382,11 @@ packages:
 
   '@solid-primitives/keyed@1.5.3':
     resolution: {integrity: sha512-zNadtyYBhJSOjXtogkGHmRxjGdz9KHc8sGGVAGlUABkE8BED2tbIZoxkwSqzOwde8OcUEH0bb5DLZUWIMvyBSA==}
+    peerDependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/lifecycle@0.1.2':
+    resolution: {integrity: sha512-+K0T10kZXqorocFj0coIqt8NYm2UqoZfpF3nm2RwrDMZMV+C+SC0Oi3N6Dnq2i7W/n1cHAnfpoV4CBLsW21lJw==}
     peerDependencies:
       solid-js: 1.9.20
 
@@ -27132,6 +27143,10 @@ snapshots:
       solid-js: 1.9.20
 
   '@solid-primitives/keyed@1.5.3(solid-js@1.9.20)':
+    dependencies:
+      solid-js: 1.9.20
+
+  '@solid-primitives/lifecycle@0.1.2(solid-js@1.9.20)':
     dependencies:
       solid-js: 1.9.20
 
