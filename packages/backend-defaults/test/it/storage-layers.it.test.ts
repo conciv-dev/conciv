@@ -76,16 +76,18 @@ describe.for(storageLayers)('a durable aggregate on the $name journal', ({storag
         const again = yield* bus.publish(SessionEvent.Renamed, {sessionID: first, title: 'again'})
         expect(again.durable.seq).toBe(0)
 
-        const holding = yield* Effect.forkChild(bus.publish(SessionEvent.Renamed, {sessionID: held, title: 'held'}))
-        yield* Deferred.await(entered)
-        const keeping = yield* Effect.forkChild(bus.publish(SessionEvent.Renamed, {sessionID: kept, title: 'kept'}))
-        yield* Effect.yieldNow
-        expect(yield* Effect.sync(() => keeping.pollUnsafe())).toBeUndefined()
-        yield* Deferred.fail(release, 'the held projector failed')
-        expect(defect(yield* Fiber.await(holding))).toContain('the held projector failed')
-        expect(Exit.isSuccess(yield* Fiber.await(keeping))).toBe(true)
-        expect(yield* readLog(bus, held)).toEqual([{synced: undefined}])
-        expect(yield* readLog(bus, kept)).toEqual([{seq: 0, data: {sessionID: kept, title: 'kept'}}, {synced: 0}])
+        yield* Effect.gen(function* () {
+          const holding = yield* Effect.forkChild(bus.publish(SessionEvent.Renamed, {sessionID: held, title: 'held'}))
+          yield* Deferred.await(entered)
+          const keeping = yield* Effect.forkChild(bus.publish(SessionEvent.Renamed, {sessionID: kept, title: 'kept'}))
+          yield* Effect.yieldNow
+          expect(yield* Effect.sync(() => keeping.pollUnsafe())).toBeUndefined()
+          yield* Deferred.fail(release, 'the held projector failed')
+          expect(defect(yield* Fiber.await(holding))).toContain('the held projector failed')
+          expect(Exit.isSuccess(yield* Fiber.await(keeping))).toBe(true)
+          expect(yield* readLog(bus, held)).toEqual([{synced: undefined}])
+          expect(yield* readLog(bus, kept)).toEqual([{seq: 0, data: {sessionID: kept, title: 'kept'}}, {synced: 0}])
+        }).pipe(Effect.ensuring(Deferred.fail(release, 'the step ended')))
       }).pipe(Effect.provide(Bus.configured({persist: true}).pipe(Layer.provideMerge(storage())))),
   )
 })
