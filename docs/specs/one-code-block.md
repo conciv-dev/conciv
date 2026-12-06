@@ -56,14 +56,15 @@ report which was chosen and why.
 
 ### Compact markdown and mermaid
 
-Compact markdown renders code blocks with the same code block component as full markdown (`FenceCard`).
+Compact markdown renders a code block with the code block component's content (`CodeBlockContent`) and no header or Copy button, because the snippet sits inside a combobox option, which may not hold a button.
 `MermaidDiagram` shows `FenceCard` for the code while the diagram loads or when it fails to draw, instead of a bare
 `<pre>`.
 
 ### Language names
 
-`shiki/langs` goes. The header label and the known-language check come from `@pierre/diffs` or `@pierre/highlights`;
-an unknown language renders as plain text, which Highlights does by itself.
+`shiki/langs` goes. Neither `@pierre/diffs` nor `@pierre/highlights` has display names for languages, so the header label is the
+fence's language as written (`ts`, `python`), and `Text` when there is none. There is no known-language check: Highlights
+renders an unknown language as plain text by itself.
 
 ### What is deleted
 
