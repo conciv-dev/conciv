@@ -8,7 +8,7 @@ import {renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
 import testRunner from '../../src/plugin-experimental.js'
 import type {TestEvent, TestRow, TestRunResult} from '../../src/events.js'
-import {createTestRunState} from '../../src/test-utils.js'
+import {createTestRunState} from '../utils/test-run-state.js'
 
 describe('the Tests tab', () => {
   const RUNNER = {plugins: ['@conciv/plugin-test-runner']}

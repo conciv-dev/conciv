@@ -15,8 +15,14 @@ import {
   type DraftStore,
   type Platform,
 } from '@internal/frontend-defaults'
-import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
-import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
+import {
+  engineToken,
+  isBuiltin,
+  testEntry,
+  useFakeEngine,
+  type RealEngine,
+  type TestPlugin,
+} from './frontend-test-utils.js'
 import {testKitErrors} from '@conciv/errors'
 
 const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
@@ -56,10 +62,6 @@ export type RenderTestAppOptions = {
   readonly plugins?: readonly TestPlugin[]
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
-}
-
-function isBuiltin(plugin: TestPlugin): boolean {
-  return plugin.builtin === true || !pluginIdAvailable(plugin.id, [])
 }
 
 function shellEngine(engine: FakeEngine | RealEngine | undefined): Pick<Platform, 'engine' | 'connect'> {
