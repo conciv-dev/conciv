@@ -14,20 +14,39 @@ const WidgetHistoryKey = z.object({widget: WidgetId, tab: BrowserTabId, writer: 
 export const WidgetHistoryRead = WidgetHistoryKey
 export type WidgetHistoryRead = z.infer<typeof WidgetHistoryRead>
 
-const WIDGET_HISTORY_TOO_LARGE = `the history value is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`
+const WIDGET_HISTORY_TOO_LARGE = `the history append is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`
 
 const utf8 = new TextEncoder()
 
-export const WidgetHistoryValue = z
-  .string()
-  .max(WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE, abort: true})
-  .refine((value) => utf8.encode(value).byteLength <= WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE})
+const HistoryPosition = z.number().int().min(0).max(100)
 
-export const WidgetHistoryWrite = WidgetHistoryKey.extend({value: WidgetHistoryValue})
-export type WidgetHistoryWrite = z.infer<typeof WidgetHistoryWrite>
+export const HistoryCommand = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('entry'),
+    index: HistoryPosition,
+    href: z.string().max(16_384),
+    state: z.looseObject({key: z.string().optional(), __TSR_key: z.string().optional()}),
+  }),
+  z.object({type: z.literal('index'), index: HistoryPosition}),
+  z.object({type: z.literal('prune'), from: HistoryPosition}),
+  z.object({type: z.literal('drop'), count: HistoryPosition}),
+])
+export type HistoryCommand = z.infer<typeof HistoryCommand>
 
-export const WidgetHistoryWriteOutcome = z.enum(['written', 'taken', 'gone'])
-export type WidgetHistoryWriteOutcome = z.infer<typeof WidgetHistoryWriteOutcome>
+export const WidgetHistoryBatch = z.object({commands: z.array(HistoryCommand).max(200), truncate: z.boolean()})
+export type WidgetHistoryBatch = z.infer<typeof WidgetHistoryBatch>
+
+export const WidgetHistoryAppend = WidgetHistoryKey.extend(WidgetHistoryBatch.shape).refine(
+  (append) => utf8.encode(JSON.stringify(append)).byteLength <= WIDGET_HISTORY_MAX_BYTES,
+  {message: WIDGET_HISTORY_TOO_LARGE},
+)
+export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>
+
+export const WidgetHistoryLog = z.object({commands: z.array(HistoryCommand)})
+export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
+
+export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
+export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
 export const BrowserTab = z.object({
   id: BrowserTabId,

@@ -112,17 +112,6 @@
   display: none;
 }
 
-@container (max-width: 520px) {
-  .rr-timeline {
-    padding: 0 10px;
-    gap: 6px;
-  }
-
-  .rr-controller__btns {
-    gap: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .rr-progress__handler,
   .rr-controller__btns button {

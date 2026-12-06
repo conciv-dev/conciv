@@ -1,4 +1,4 @@
-import {createSignal, type JSX, For, Show} from 'solid-js'
+import {createSignal, createUniqueId, type JSX, For, Show} from 'solid-js'
 import {ComposerActions as Action} from '@conciv/ui-kit-chat'
 import Crosshair from 'lucide-solid/icons/crosshair'
 import FoldVertical from 'lucide-solid/icons/fold-vertical'
@@ -14,16 +14,17 @@ const MENU_LABEL = 'Connect agents'
 
 function ConnectAgentsMenu(props: {class: string}): JSX.Element {
   const hub = useHubConnections()
+  const triggerId = createUniqueId()
   return (
     <Show when={hub.installs().length > 0}>
       <Action.Action priority={10}>
         <Action.Inline>
-          <Menu.Root>
-            <TooltipIconButtonSlot tooltip={MENU_LABEL} class={props.class}>
-              {(buttonProps) => (
+          <Menu.Root ids={{trigger: triggerId}}>
+            <TooltipIconButtonSlot id={triggerId} tooltip={MENU_LABEL} class={props.class}>
+              {(triggerProps) => (
                 <Menu.Trigger
-                  asChild={(triggerProps) => (
-                    <button {...buttonProps()} {...triggerProps()} aria-busy={hub.connecting().length > 0}>
+                  asChild={(menuProps) => (
+                    <button {...triggerProps(menuProps())} aria-busy={hub.connecting().length > 0}>
                       <Plug class="size-5 block" aria-hidden="true" />
                     </button>
                   )}

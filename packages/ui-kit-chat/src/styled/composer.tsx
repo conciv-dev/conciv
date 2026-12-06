@@ -172,9 +172,9 @@ export function Composer(props: ComposerProps): JSX.Element {
             addAttachmentOnPaste={props.attachmentAdapter !== undefined}
           />
           <Show when={props.attachmentAdapter}>
-            <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL} wrapperClass="shrink-0">
-              {(buttonProps) => (
-                <ComposerPrimitive.AddAttachment {...buttonProps()} class={GHOST}>
+            <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
+              {(triggerProps) => (
+                <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST}>
                   <Paperclip size={16} aria-hidden="true" />
                 </ComposerPrimitive.AddAttachment>
               )}

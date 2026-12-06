@@ -2,6 +2,7 @@ import {createMemo, observable} from 'solid-js'
 import {Effect, FiberMap, Option, Queue, Ref, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import type {Context, IconName, PanelState} from '@conciv/frontend-plugin-api'
+import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {
   DEVTOOLS_ANNOUNCE_EVENT,
   DEVTOOLS_ASK_EVENT,
@@ -83,7 +84,7 @@ function isShown(state: PanelState): boolean {
 }
 
 function readPageEvents(present: Announced, tabs: Readonly<Record<Tab, PanelState>>): readonly FlightMachine.Event[] {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches
   return FlightMachine.DEVTOOLS.map((id): FlightMachine.Event => {
     if (findWrapper(present, id) === undefined) return {type: 'lost', id}
     return TABS[id].some((tab) => isShown(tabs[tab])) ? {type: 'ready', id, reduced} : {type: 'closed', id}

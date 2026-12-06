@@ -27,10 +27,10 @@ import {
   BrowserTabOpen,
   BrowserTabList,
   BrowserTabsChange,
+  WidgetHistoryAppend,
+  WidgetHistoryAppendOutcome,
+  WidgetHistoryLog,
   WidgetHistoryRead,
-  WidgetHistoryValue,
-  WidgetHistoryWrite,
-  WidgetHistoryWriteOutcome,
 } from './schema/browser-tab.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
@@ -252,10 +252,24 @@ export const ENGINE_TOKEN_MAX_LENGTH = 512
 
 export const SOCKET_TRUST_FRAME = 'conciv:trust'
 
+export const SOCKET_PAGE_HREF_MAX_LENGTH = 2_048
+
+export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
+
+export const SocketPageSchema = z.object({
+  href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
+  title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
+})
+
+export type SocketPage = z.infer<typeof SocketPageSchema>
+
 export const SocketTrustFrameSchema = z.object({
   type: z.literal(SOCKET_TRUST_FRAME),
   token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
+  page: SocketPageSchema.optional().catch(undefined),
 })
+
+export type SocketTrustFrame = z.infer<typeof SocketTrustFrameSchema>
 
 const CodeDelivery = {
   logs: z.array(z.string()),
@@ -465,8 +479,8 @@ export const contract = {
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
   history: {
-    read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue, created: z.boolean()})),
-    write: oc.input(WidgetHistoryWrite).output(WidgetHistoryWriteOutcome),
+    read: oc.input(WidgetHistoryRead).output(WidgetHistoryLog),
+    append: oc.input(WidgetHistoryAppend).output(WidgetHistoryAppendOutcome),
   },
   settings: {
     all: oc.input(SettingsInput).output(SettingsSnapshotSchema),

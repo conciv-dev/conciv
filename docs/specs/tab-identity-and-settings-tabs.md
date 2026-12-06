@@ -70,7 +70,7 @@ engine's SQLite, keyed by (widget id, browser tab id); `sessionStorage` holds on
   or the engine does not trust the browser. Per engine binding, a persistence machine
   (`history-persist-machine.ts`, run by `persistHistory` in the binding's scope) waits for the connection's trust,
   reads the tab's row (`history.read`, which makes this mount the row's only writer), restores it if no user move came
-  first and the row is not fresh (`created: false`), and then writes every change, one write at a time with the latest
+  first and the row's log is not empty, and then writes every change, one write at a time with the latest
   pending. A write the engine refuses as `taken` (a newer mount read the row) stops the writing; one it answers `gone` (the row
   was evicted) reads the row again, which recreates it with this mount as its writer, and writes the current stack over it; a failed write
   is sent again on the next change, on trust again and when the page is left; disposing sends the pending write
@@ -78,11 +78,13 @@ engine's SQLite, keyed by (widget id, browser tab id); `sessionStorage` holds on
 - The engine adapter is used for a named widget whose tab id is held exclusively (`persist`); the memory adapter
   otherwise (no id, a tab id that could not be saved or locked). A rebind closes the old binding's runtime and starts
   one for the new engine: no write crosses engines, and each engine's own row is used.
-- Engine: table `widget_history` (`widget`, `tab`, `value`, `writer`, `seen_at`), primary key `(widget, tab)`. The
-  first read of an id with no row copies the nearest ancestor's row (the id minus its last segment, walking up) or the
-  empty stack (`created: true`) in one transaction. Rows unseen for `historyRetention` (default `30d`) are deleted by a
-  cleanup at start and then on a cron at half the retention; a widget keeps its 200 most recently seen rows. A write
-  never inserts, so an evicted row is not resurrected.
+- Engine: the history is a log of commands per tab, `history.read` and `history.append`; see
+  `docs/specs/widget-history-log.md`. Table `widget_history` (`widget`, `tab`, `writer`, `seen_at`), primary key
+  `(widget, tab)`, and its commands in `widget_history_command`. The first read of an id with no row copies the
+  nearest ancestor's commands (the id minus its last segment, walking up), or none, in one transaction. Rows unseen
+  for `historyRetention` (default `30d`) are deleted by a cleanup at start and then on a cron at half the retention; a
+  widget keeps its 200 most recently seen rows, and a row's commands go with it. An append never inserts a row, so an
+  evicted row is not resurrected.
 - No import of the old `conciv-history:<widget>` values (pre-release).
 
 ### 3. The browser tab id, per named widget

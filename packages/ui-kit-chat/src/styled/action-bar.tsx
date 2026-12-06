@@ -1,4 +1,4 @@
-import {Show, type JSX} from 'solid-js'
+import {createUniqueId, Show, type JSX} from 'solid-js'
 import Check from 'lucide-solid/icons/check'
 import Copy from 'lucide-solid/icons/copy'
 import Download from 'lucide-solid/icons/download'
@@ -79,6 +79,8 @@ export function AssistantActionBar(props: {
     if (props.keepVisible === undefined) return 'not-last'
     return props.keepVisible ? 'never' : 'always'
   }
+  const refreshId = createUniqueId()
+  const moreId = createUniqueId()
   return (
     <ActionBar.Root
       hideWhenRunning
@@ -91,24 +93,26 @@ export function AssistantActionBar(props: {
       <Tooltip.Group>
         <ActionBar.Copy render={(buttonProps) => <CopyButton buttonProps={buttonProps} />} />
         <Show when={!props.readOnly}>
-          <TooltipIconButtonSlot tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
-            {(buttonProps) => (
+          <TooltipIconButtonSlot id={refreshId} tooltip="Refresh" size="icon-xs" disabled={props.refreshDisabled}>
+            {(triggerProps) => (
               <ActionBar.Reload
+                id={refreshId}
+                aria-label="Refresh"
                 disabled={props.refreshDisabled}
                 render={(actionProps) => (
-                  <button {...actionProps} {...buttonProps()}>
+                  <button {...triggerProps(actionProps)}>
                     <RefreshCw size={ICON} />
                   </button>
                 )}
               />
             )}
           </TooltipIconButtonSlot>
-          <ActionBarMore.Root>
-            <TooltipIconButtonSlot tooltip={MORE_LABEL}>
-              {(buttonProps) => (
+          <ActionBarMore.Root ids={{trigger: moreId}}>
+            <TooltipIconButtonSlot id={moreId} tooltip={MORE_LABEL}>
+              {(triggerProps) => (
                 <ActionBarMore.Trigger
-                  asChild={(triggerProps) => (
-                    <button {...buttonProps()} {...triggerProps()} class={TRIGGER}>
+                  asChild={(menuProps) => (
+                    <button {...triggerProps(menuProps())} class={TRIGGER}>
                       <MoreHorizontal size={ICON} />
                     </button>
                   )}
@@ -126,6 +130,7 @@ export function AssistantActionBar(props: {
 }
 
 export function UserActionBar(): JSX.Element {
+  const editId = createUniqueId()
   return (
     <ActionBar.Root
       hideWhenRunning
@@ -135,11 +140,12 @@ export function UserActionBar(): JSX.Element {
       aria-label="Message actions"
       class={`flex flex-col pointer-events-auto items-end data-floating:bottom-0 data-floating:right-0 data-floating:absolute ${AUTOHIDE_VISIBILITY}`}
     >
-      <TooltipIconButtonSlot tooltip="Edit" size="icon-xs">
-        {(buttonProps) => (
+      <TooltipIconButtonSlot id={editId} tooltip="Edit" size="icon-xs">
+        {(triggerProps) => (
           <ActionBar.Edit
+            id={editId}
             render={(actionProps) => (
-              <button {...actionProps} {...buttonProps()}>
+              <button {...triggerProps(actionProps)}>
                 <Pencil size={ICON} />
               </button>
             )}

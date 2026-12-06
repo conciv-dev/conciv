@@ -21,6 +21,7 @@ import {EvlogError} from 'evlog'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import {
+  CodeModeCatalog,
   type ChatPlane,
   type CodeCapability,
   type CodeRunner,
@@ -132,9 +133,12 @@ export async function admit(
   return {scope: await deps.sessionFor(null, null), tab: null, outside: false, allow: allowed}
 }
 
-async function readable(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<boolean> {
-  if (await deps.tabOpen(tab)) return true
-  return kind === 'read' && (await deps.tabRows(tab)).length > 0
+async function tabRefusal(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<string | null> {
+  if (await deps.tabOpen(tab)) return null
+  const [row] = await deps.tabRows(tab)
+  if (row?.state === 'unauthorized') return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href}))
+  if (kind === 'read' && row !== undefined) return null
+  return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
 }
 
 async function admitHub(
@@ -145,7 +149,8 @@ async function admitHub(
   kind: CallKind,
 ): Promise<Admitted | string> {
   if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
-  if (!(await readable(deps, tab, kind))) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
+  const refused = await tabRefusal(deps, tab, kind)
+  if (refused !== null) return refused
   const scope = deps.forSession(tab)
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, client, signal)) ?? (await deps.hubRefusal(client))
@@ -154,6 +159,18 @@ async function admitHub(
 
 export function failedReply(error: unknown): CodeReply {
   return {content: [{type: 'text', text: error instanceof Error ? error.message : String(error)}], isError: true}
+}
+
+function splitUnavailable(runner: CodeRunner | null, toolNames: string[]) {
+  const named = (runner?.unavailable ?? []).filter((tool) => toolNames.includes(tool.name))
+  return {
+    asked: toolNames.filter((name) => !named.some((tool) => tool.name === name)),
+    told: named.map((tool) => ({name: tool.name, error: declaredText(tool.error)})),
+  }
+}
+
+function listedReply(sandbox: CodeSandbox): CodeReply {
+  return {content: [{type: 'text', text: safeStringify({namespaces: CodeModeCatalog.names(sandbox.inventory)})}]}
 }
 
 export function refusedReply(refusal: string): CodeReply {
@@ -232,10 +249,9 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     },
     discover: (toolNames) =>
       allowedRun(admitted, request.signal, async () => {
+        if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
         const discover = sandbox?.discover ?? null
-        const unavailable = (runner?.unavailable ?? []).filter((tool) => toolNames.includes(tool.name))
-        const asked = toolNames.filter((name) => !unavailable.some((tool) => tool.name === name))
-        const told = unavailable.map((tool) => ({name: tool.name, error: declaredText(tool.error)}))
+        const {asked, told} = splitUnavailable(runner, toolNames)
         if (asked.length === 0 && told.length > 0)
           return {content: [{type: 'text', text: safeStringify({unavailable: told})}]}
         if (discover === null) return missing('discover_tools')

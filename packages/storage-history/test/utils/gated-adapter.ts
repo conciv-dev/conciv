@@ -1,12 +1,14 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import {persistenceErrors} from '@conciv/errors'
-import type {WidgetHistoryWriteOutcome} from '@conciv/protocol/schema/browser-tab'
+import type {HistoryCommand, WidgetHistoryAppendOutcome, WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
 import {memoryHistoryAdapter, type HistoryAdapter} from '../../src/adapter.js'
+import {replay} from '../../src/history-log.js'
+import type {Stack} from '../../src/stack.js'
 
 type Outcome = 'written' | 'taken' | 'failed'
 
-type GatedWrite = {readonly value: string; readonly answer: (outcome: Outcome) => Promise<void>}
+type GatedWrite = {readonly landing: Stack | undefined; readonly answer: (outcome: Outcome) => Promise<void>}
 
 type GatedRead = {readonly answer: () => void}
 
@@ -28,16 +30,21 @@ function gate<T>() {
   }
 }
 
-export function gatedHistoryAdapter(saved: string) {
+export function gatedHistoryAdapter(seeded: readonly HistoryCommand[]) {
   const memory = memoryHistoryAdapter()
-  Effect.runSync(memory.write(saved))
+  Effect.runSync(memory.append({commands: [...seeded], truncate: true}))
+  const held = () => Effect.runSync(memory.read())
+  const landing = ({commands, truncate}: WidgetHistoryBatch) => replay(truncate ? commands : [...held(), ...commands])
   const writes = gate<GatedWrite>()
   const reads = gate<GatedRead>()
   const open = {reads: 0}
-  const answered = (value: string, outcome: Outcome): Effect.Effect<WidgetHistoryWriteOutcome, EvlogError> => {
+  const answered = (
+    batch: WidgetHistoryBatch,
+    outcome: Outcome,
+  ): Effect.Effect<WidgetHistoryAppendOutcome, EvlogError> => {
     if (outcome === 'failed') return Effect.fail(persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'}))
     if (outcome === 'taken') return Effect.succeed(outcome)
-    return memory.write(value)
+    return memory.append(batch)
   }
   const adapter: HistoryAdapter = {
     read: () =>
@@ -52,18 +59,18 @@ export function gatedHistoryAdapter(saved: string) {
         ),
         Effect.flatMap(() => memory.read()),
       ),
-    write: (value) => {
+    append: (batch) => {
       const settled = Promise.withResolvers<void>()
       return Effect.callback<Outcome>((resume) => {
         writes.deliver({
-          value,
+          landing: landing(batch),
           answer: (outcome) => {
             resume(Effect.succeed(outcome))
             return settled.promise
           },
         })
       }).pipe(
-        Effect.flatMap((outcome) => answered(value, outcome)),
+        Effect.flatMap((outcome) => answered(batch, outcome)),
         Effect.onExit(() => Effect.sync(() => settled.resolve())),
       )
     },
@@ -74,6 +81,6 @@ export function gatedHistoryAdapter(saved: string) {
     nextWrite: writes.next,
     queued: writes.queued,
     readsOpen: () => open.reads,
-    saved: () => Effect.runSync(memory.read()).value,
+    saved: () => replay(held()),
   }
 }

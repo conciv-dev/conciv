@@ -2,7 +2,8 @@ import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {test as base, vi, type TestAPI} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import type {EngineClient} from '@conciv/client'
+import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
+import type {SocketPage} from '@conciv/protocol'
 import {
   browserClient,
   createEngine,
@@ -37,7 +38,7 @@ type Fixtures = EngineFixtures & {
   engine: Engine
   launch: (config?: ConcivConfig, options?: EngineStart) => Promise<Launched>
   connect: (engine: Engine) => EngineClient
-  untrusted: (engine: Engine) => EngineClient
+  untrusted: (engine: Engine, page?: SocketPage) => BrowserClient
   agentPath: (bins: string[]) => string
   openTab: (engine: Engine) => Promise<void>
   mcpAgent: (engine: Engine, headers?: Record<string, string>) => Promise<Client>
@@ -115,10 +116,11 @@ export const test: TestAPI<Fixtures> = base.extend<Fixtures>({
   },
   untrusted: async ({task: _task}, use) => {
     const clients: BrowserClient[] = []
-    await use((engine) => {
-      const client = browserClient(new URL(engine.address.apiBase).origin)
+    await use((engine, page) => {
+      const connection = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {page: () => page})
+      const client = {rpc: makeEngineRpcClient(() => connection), close: connection.dispose}
       clients.push(client)
-      return client.rpc
+      return client
     })
     for (const client of clients) client.close()
   },

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {persistenceErrors} from '@conciv/errors'
 import {
+  REBUILD_AFTER_APPENDS,
   startHistoryPersist,
   transitionHistoryPersist,
   type HistoryPersistEffect,
@@ -16,6 +17,8 @@ describe('the widget history reaches the engine once it is trusted, one write at
   const first = at('/first')
   const second = at('/second')
   const third = at('/third')
+  const last = at('/last')
+  const pages = Array.from({length: REBUILD_AFTER_APPENDS}, (_, index) => at(`/page-${index}`))
   const notRead = persistenceErrors.HISTORY_NOT_READ({widget: 'docs'})
   const notStored = persistenceErrors.HISTORY_NOT_STORED({widget: 'docs'})
   const trusted: HistoryPersistEvent = {type: 'trusted'}
@@ -25,10 +28,10 @@ describe('the widget history reaches the engine once it is trusted, one write at
   const read = (stack = row): HistoryPersistEvent => ({type: 'read-done', stack})
   const user = (stack = first): HistoryPersistEvent => ({type: 'changed', stack, user: true})
   const system = (stack = first): HistoryPersistEvent => ({type: 'changed', stack, user: false})
-  const done = (outcome: 'written' | 'taken' | 'gone'): HistoryPersistEvent => ({type: 'write-done', outcome})
+  const done = (outcome: 'written' | 'taken' | 'gone' | 'full'): HistoryPersistEvent => ({type: 'write-done', outcome})
   const writeFailed: HistoryPersistEvent = {type: 'write-failed', error: notStored}
   const readFailed: HistoryPersistEvent = {type: 'read-failed', error: notRead}
-  const undecodable: HistoryPersistEvent = {type: 'read-done', stack: undefined}
+  const nothingToRestore: HistoryPersistEvent = {type: 'read-done', stack: undefined}
   const disposed: HistoryPersistEvent = {type: 'disposed'}
   const run = (events: readonly HistoryPersistEvent[]) =>
     events.reduce<{step: HistoryPersistTransition; effects: HistoryPersistEffect[]}>(
@@ -43,7 +46,44 @@ describe('the widget history reaches the engine once it is trusted, one write at
     {
       name: 'the row is read on trust and restored when nothing moved, then each change is written',
       events: [trusted, read(), system()],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
+      state: 'writing',
+    },
+    {
+      name: 'a full log is rebuilt at once',
+      events: [trusted, read(), system(), done('full')],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+        {type: 'write', stack: first, base: undefined},
+      ],
+      state: 'writing',
+    },
+    {
+      name: 'after 50 appends the next request is a rebuild, and a rebuild that lands restarts the count',
+      events: [
+        trusted,
+        read(),
+        ...pages.flatMap((page) => [system(page), done('written')]),
+        system(last),
+        done('written'),
+        system(third),
+      ],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        ...pages.map((page, index) => ({type: 'write', stack: page, base: [row, ...pages][index]})),
+        {type: 'write', stack: last, base: undefined},
+        {type: 'write', stack: third, base: last},
+      ],
       state: 'writing',
     },
     {
@@ -55,31 +95,36 @@ describe('the widget history reaches the engine once it is trusted, one write at
     {
       name: 'a user move before the read keeps the user’s stack and writes it',
       events: [user(), system(second), trusted, read()],
-      effects: [{type: 'read'}, {type: 'write', stack: second}, {type: 'settled'}],
+      effects: [{type: 'read'}, {type: 'write', stack: second, base: undefined}, {type: 'settled'}],
       state: 'writing',
     },
     {
-      name: 'a fresh row, or one that does not decode, is not restored: the current stack is written',
-      events: [system(), trusted, undecodable],
-      effects: [{type: 'read'}, {type: 'write', stack: first}, {type: 'settled'}],
+      name: 'an empty log, or one that replays to nothing, is not restored: the current stack is written',
+      events: [system(), trusted, nothingToRestore],
+      effects: [{type: 'read'}, {type: 'write', stack: first, base: undefined}, {type: 'settled'}],
       state: 'writing',
     },
     {
-      name: 'one write is in flight and the newest change replaces the pending one',
+      name: 'one write is in flight, the newest change replaces the pending one, and changes coalesced behind a request are sent as one diff from what the engine acknowledged',
       events: [trusted, read(), system(), system(second), system(third), done('written'), done('written')],
       effects: [
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
-        {type: 'write', stack: third},
+        {type: 'write', stack: first, base: row},
+        {type: 'write', stack: third, base: first},
       ],
       state: 'idle',
     },
     {
       name: 'a write another mount superseded stops the writing',
       events: [trusted, read(), system(), done('taken'), system(second), left],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'stale',
     },
     {
@@ -89,31 +134,36 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'read'},
-        {type: 'write', stack: second},
+        {type: 'write', stack: second, base: undefined},
       ],
       state: 'idle',
     },
     {
       name: 'a write whose row is gone keeps the stack it sent for the read again, and the read again that fails is sent again on the page left',
-      events: [trusted, read(), system(), done('gone'), readFailed, left, undecodable],
+      events: [trusted, read(), system(), done('gone'), readFailed, left, nothingToRestore],
       effects: [
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'read'},
         {type: 'log', error: notRead},
         {type: 'read'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: undefined},
       ],
       state: 'writing',
     },
     {
       name: 'a write whose row is gone while the engine does not trust the browser reads again only once it does',
       events: [trusted, read(), system(), untrusted, done('gone')],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'waiting-trust',
     },
     {
@@ -123,9 +173,9 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'log', error: notStored},
-        {type: 'write', stack: second},
+        {type: 'write', stack: second, base: undefined},
       ],
       state: 'writing',
     },
@@ -136,9 +186,9 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'log', error: notStored},
-        {type: 'write', stack: second},
+        {type: 'write', stack: second, base: undefined},
       ],
       state: 'writing',
     },
@@ -149,9 +199,9 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'log', error: notStored},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: undefined},
       ],
       state: 'writing',
     },
@@ -165,7 +215,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'log', error: notRead},
         {type: 'read'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: undefined},
       ],
       state: 'writing',
     },
@@ -178,7 +228,7 @@ describe('the widget history reaches the engine once it is trusted, one write at
     {
       name: 'a trust check does not settle the history, an engine that does not trust the browser settles it at once, and the read after a login keeps the user’s stack',
       events: [checking, system(), untrusted, untrusted, user(second), trusted, read()],
-      effects: [{type: 'settled'}, {type: 'read'}, {type: 'write', stack: second}],
+      effects: [{type: 'settled'}, {type: 'read'}, {type: 'write', stack: second, base: undefined}],
       state: 'writing',
     },
     {
@@ -190,37 +240,57 @@ describe('the widget history reaches the engine once it is trusted, one write at
     {
       name: 'changes while the engine does not trust the browser wait for its trust',
       events: [trusted, read(), untrusted, system(), system(second), trusted],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: second}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: second, base: row},
+      ],
       state: 'writing',
     },
     {
-      name: 'disposing while a write is in flight sends the pending one once that write lands, and closes',
+      name: 'disposing while a request is in flight diffs the pending stack from the one in flight once it lands, and closes',
       events: [trusted, read(), system(), system(second), disposed, done('written'), system(third)],
       effects: [
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
-        {type: 'write', stack: second},
+        {type: 'write', stack: first, base: row},
+        {type: 'write', stack: second, base: first},
       ],
       state: 'closed',
     },
     {
       name: 'disposing while a write is in flight waits for it before closing',
       events: [trusted, read(), system(), system(second), disposed, system(third)],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'closing',
     },
     {
       name: 'disposing while a write another mount superseded is in flight sends nothing more',
       events: [trusted, read(), system(), system(second), disposed, done('taken')],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'closed',
     },
     {
       name: 'disposing while a write whose row is gone is in flight reads nothing and sends nothing more',
       events: [trusted, read(), system(), system(second), disposed, done('gone')],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'closed',
     },
     {
@@ -230,15 +300,20 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
-        {type: 'write', stack: second},
+        {type: 'write', stack: first, base: row},
+        {type: 'write', stack: second, base: undefined},
       ],
       state: 'closed',
     },
     {
       name: 'disposing while a write with nothing pending is in flight closes at once',
       events: [trusted, read(), system(), disposed, done('written')],
-      effects: [{type: 'read'}, {type: 'restore', stack: row}, {type: 'settled'}, {type: 'write', stack: first}],
+      effects: [
+        {type: 'read'},
+        {type: 'restore', stack: row},
+        {type: 'settled'},
+        {type: 'write', stack: first, base: row},
+      ],
       state: 'closed',
     },
     {
@@ -248,9 +323,9 @@ describe('the widget history reaches the engine once it is trusted, one write at
         {type: 'read'},
         {type: 'restore', stack: row},
         {type: 'settled'},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: row},
         {type: 'log', error: notStored},
-        {type: 'write', stack: first},
+        {type: 'write', stack: first, base: undefined},
       ],
       state: 'closed',
     },

@@ -1,7 +1,10 @@
 import {defineErrorCatalog, initLogger, type LoggerConfig, type LogLevel} from 'evlog'
 
-export function startLogger(level: LogLevel | 'off', options: Omit<LoggerConfig, 'enabled' | 'minLevel'>): void {
-  initLogger({...options, enabled: level !== 'off', ...(level === 'off' ? {} : {minLevel: level})})
+export function startLogger(
+  level: LogLevel | 'off',
+  options: Omit<LoggerConfig, 'enabled' | 'minLevel' | 'redact'>,
+): void {
+  initLogger({...options, redact: false, enabled: level !== 'off', ...(level === 'off' ? {} : {minLevel: level})})
 }
 
 export const observabilityErrors = /* @__PURE__ */ defineErrorCatalog('observability', {

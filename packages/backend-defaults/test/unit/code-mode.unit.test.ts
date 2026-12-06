@@ -6,7 +6,7 @@ import {codeModeTools} from '../../src/ai/code-mode.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
 
 describe('the agent runs its own program', () => {
-  test('a program that loops, calls a tool for each plant and logs gets its returned value and its logs back, and a capability that takes a secret-looking parameter is refused and never runs', async ({
+  test('a program that loops, waits on timers, calls a tool for each plant and logs gets its returned value and its logs back, and a capability that takes a secret-looking parameter is refused and never runs', async ({
     driver,
   }) => {
     const stock: Record<string, number> = {fern: 3, palm: 5}
@@ -39,13 +39,26 @@ describe('the agent runs its own program', () => {
     const result = await coded?.execute.execute?.({
       typescriptCode: [
         "const plants = ['fern', 'palm']",
+        "const dropped = setTimeout(() => console.log('dropped'), 0)",
+        'clearTimeout(dropped)',
+        'const ticks = await new Promise((resolve) => {',
+        '  let count = 0',
+        '  const ticking = setInterval(() => {',
+        '    count += 1',
+        '    if (count === 3) {',
+        '      clearInterval(ticking)',
+        '      resolve(count)',
+        '    }',
+        '  }, 1)',
+        '})',
+        "await new Promise((resolve) => setTimeout(resolve, 5, 'waited'))",
         'const counts = await Promise.all(plants.map((plant) => external_shelf_count({plant})))',
-        "console.log('counted', counts.length)",
+        "console.log('counted', counts.length, 'after', ticks, 'ticks')",
         'return counts.reduce((total, each) => total + each.count, 0)',
       ].join('\n'),
     })
 
-    expect(result).toMatchObject({success: true, result: 8, logs: ['counted 2']})
+    expect(result).toMatchObject({success: true, result: 8, logs: ['counted 2 after 3 ticks']})
 
     const opened: string[] = []
     const vaultOpen = defineTool({
@@ -99,6 +112,12 @@ describe('limits', () => {
       limit: 'time',
       timeoutMs: 200,
       program: 'while (true) {}',
+      error: {name: 'TimeoutError', message: 'Code execution timed out'},
+    },
+    {
+      limit: 'time while it waits on a timer',
+      timeoutMs: 200,
+      program: 'await new Promise((resolve) => setTimeout(resolve, 60_000))',
       error: {name: 'TimeoutError', message: 'Code execution timed out'},
     },
     {

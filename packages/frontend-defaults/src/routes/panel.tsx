@@ -3,7 +3,7 @@ import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps
 import {useFabAnchor, usePanelWidthCap, useSettings, useSuppressed} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
 import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {createPanelResize, PanelEdges} from '../shell/panel-edges.js'
@@ -58,9 +58,9 @@ function PanelLayout(): JSX.Element {
   const suppressed = useSuppressed()
   const panelChrome = usePanelChrome()
   const open = Route.useSearch({select: (search) => search.open ?? false})
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const sheetViewport = createMediaQuery(SHEET_MEDIA_QUERY)
   const docked = useSettings().surface === 'dock'
-  const sheet = () => phone() || docked
+  const sheet = () => sheetViewport() || docked
   const anchor = {
     anchoredBottom: () => fabAnchor().corner.startsWith('bottom'),
     anchoredRight: () => fabAnchor().corner.endsWith('right'),

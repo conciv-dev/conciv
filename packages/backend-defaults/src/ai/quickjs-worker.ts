@@ -1,4 +1,6 @@
 import type {MessagePort} from 'node:worker_threads'
+import {setTimeout as delay} from 'node:timers/promises'
+import {z} from 'zod'
 import {createORPCClient} from '@orpc/client'
 import {RPCLink} from '@orpc/client/message-port'
 import type {RouterClient} from '@orpc/server'
@@ -44,15 +46,59 @@ export default async function runQuickJS(task: QuickJSTask): Promise<ExecutionRe
   }
 }
 
+const TIMER_BINDING = '__conciv_timer'
+
+const TimerInput = z.object({ms: z.number()})
+
+const TIMERS = `{
+  const wait = globalThis.${TIMER_BINDING}
+  const live = new Set()
+  let last = 0
+  const delayOf = (ms) => ({ms: Math.max(Number(ms) || 0, 0)})
+  globalThis.setTimeout = (callback, ms, ...args) => {
+    const id = ++last
+    live.add(id)
+    wait(delayOf(ms)).then(() => live.delete(id) && callback(...args), () => live.delete(id))
+    return id
+  }
+  globalThis.setInterval = (callback, ms, ...args) => {
+    const id = ++last
+    live.add(id)
+    const tick = () => wait(delayOf(ms)).then(() => {
+      if (!live.has(id)) return
+      callback(...args)
+      tick()
+    }, () => live.delete(id))
+    tick()
+    return id
+  }
+  globalThis.clearTimeout = (id) => { live.delete(id) }
+  globalThis.clearInterval = globalThis.clearTimeout
+}`
+
 async function execution(task: QuickJSTask, host: Host): Promise<ExecutionResult> {
+  const running = new AbortController()
   const context = await createQuickJSIsolateDriver(task).createContext({
-    bindings: Object.fromEntries(task.names.map((name) => [name, bindingOver(host, name)])),
+    bindings: {
+      ...Object.fromEntries(task.names.map((name) => [name, bindingOver(host, name)])),
+      [TIMER_BINDING]: timerBinding(task.timeout, running.signal),
+    },
     timeout: task.timeout,
     memoryLimit: task.memoryLimit,
   })
-  const result = await context.execute(`${emptyArgumentDefaults(task.names)}\n${task.code}`).catch(failedRun)
+  const result = await context.execute(`${TIMERS}\n${emptyArgumentDefaults(task.names)}\n${task.code}`).catch(failedRun)
+  running.abort()
   await context.dispose()
   return result
+}
+
+function timerBinding(timeout: number, signal: AbortSignal): ToolBinding {
+  return {
+    name: TIMER_BINDING,
+    description: TIMER_BINDING,
+    inputSchema: {},
+    execute: (args) => delay(Math.min(TimerInput.parse(args).ms, timeout), undefined, {signal}),
+  }
 }
 
 function emptyArgumentDefaults(names: string[]): string {

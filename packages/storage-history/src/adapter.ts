@@ -3,24 +3,23 @@ import type {EvlogError} from 'evlog'
 import {causeFrom, persistenceErrors} from '@conciv/errors'
 import type {
   BrowserTabId,
+  HistoryCommand,
+  WidgetHistoryAppend,
+  WidgetHistoryAppendOutcome,
+  WidgetHistoryBatch,
+  WidgetHistoryLog,
   WidgetHistoryRead,
-  WidgetHistoryWrite,
-  WidgetHistoryWriteOutcome,
   WidgetId,
 } from '@conciv/protocol/schema/browser-tab'
-import {encodeStack} from './codec.js'
-import {emptyStack} from './stack.js'
-
-type HistoryRead = {readonly value: string; readonly created: boolean}
 
 export type HistoryAdapter = {
-  readonly read: () => Effect.Effect<HistoryRead, EvlogError>
-  readonly write: (value: string) => Effect.Effect<WidgetHistoryWriteOutcome, EvlogError>
+  readonly read: () => Effect.Effect<readonly HistoryCommand[], EvlogError>
+  readonly append: (batch: WidgetHistoryBatch) => Effect.Effect<WidgetHistoryAppendOutcome, EvlogError>
 }
 
 type HistoryRpc = {
-  readonly read: (input: WidgetHistoryRead, options?: {readonly signal?: AbortSignal}) => Promise<HistoryRead>
-  readonly write: (input: WidgetHistoryWrite) => Promise<WidgetHistoryWriteOutcome>
+  readonly read: (input: WidgetHistoryRead, options?: {readonly signal?: AbortSignal}) => Promise<WidgetHistoryLog>
+  readonly append: (input: WidgetHistoryAppend) => Promise<WidgetHistoryAppendOutcome>
 }
 
 export function engineHistoryAdapter(
@@ -33,23 +32,22 @@ export function engineHistoryAdapter(
       Effect.tryPromise({
         try: (signal) => rpc.read({...key, writer}, {signal}),
         catch: (cause) => persistenceErrors.HISTORY_NOT_READ({widget: key.widget, ...causeFrom(cause)}),
-      }).pipe(Effect.map(({value, created}) => ({value, created}))),
-    write: (value) =>
+      }).pipe(Effect.map(({commands}) => commands)),
+    append: (batch) =>
       Effect.tryPromise({
-        try: () => rpc.write({...key, writer, value}),
+        try: () => rpc.append({...key, writer, ...batch}),
         catch: (cause) => persistenceErrors.HISTORY_NOT_STORED({widget: key.widget, ...causeFrom(cause)}),
       }),
   }
 }
 
 export function memoryHistoryAdapter(): HistoryAdapter {
-  const saved: {value: string | undefined} = {value: undefined}
+  const saved: {commands: readonly HistoryCommand[]} = {commands: []}
   return {
-    read: () =>
-      Effect.sync(() => ({value: saved.value ?? encodeStack(emptyStack()), created: saved.value === undefined})),
-    write: (value) =>
+    read: () => Effect.sync(() => saved.commands),
+    append: ({commands, truncate}) =>
       Effect.sync(() => {
-        saved.value = value
+        saved.commands = truncate ? commands : [...saved.commands, ...commands]
         return 'written'
       }),
   }

@@ -54,7 +54,7 @@ import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {SHEET_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {applySchemeClass, applySkinClass, createHostTheme, themeClasses} from '../lib/color-scheme.js'
 import {createPreferences} from '../settings/create-preferences.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -279,18 +279,18 @@ function RootChrome(props: {
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
   const loginMatch = latest(matchRoute({to: '/login', pending: true}), matchRoute({to: '/login'}))
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const sheetViewport = createMediaQuery(SHEET_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
   const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherVisible = () =>
-    preferences.launcher() === 'mascot' && settings.modal.enabled && !(phone() && panelOpen())
+    preferences.launcher() === 'mascot' && settings.modal.enabled && !(sheetViewport() && panelOpen())
   const [panelElement, setPanelElement] = createSignal<HTMLElement>()
   const panelSize = createElementSize(panelElement)
   const digitObstacle = createMemo((): PanelFrame | undefined => {
-    if (!panelOpen() || phone() || settings.surface === 'dock') return undefined
+    if (!panelOpen() || sheetViewport() || settings.surface === 'dock') return undefined
     const width = panelSize.width
     const height = panelSize.height
     if (width === null || height === null || width === 0 || height === 0) return undefined

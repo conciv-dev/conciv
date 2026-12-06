@@ -1,7 +1,7 @@
 import {once} from 'node:events'
 import {z} from 'zod'
 import {log} from 'evlog'
-import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import type {MCPClient} from '@tanstack/ai-mcp'
 import {McpServer, type ServerContext, type Tool} from '@modelcontextprotocol/server'
 import {serveStdio} from '@modelcontextprotocol/server/stdio'
 import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
@@ -15,7 +15,7 @@ import {initContributions} from '@conciv/harness/init/registry'
 import type {InitHarnessId} from '@conciv/types/harness-types'
 import cliManifest from '../package.json' with {type: 'json'}
 import type {CliOutcome} from './envelope.js'
-import {ENGINE_READ_MS, errorText, homeRead} from './engine-read.js'
+import {ENGINE_READ_MS, errorText, homeRead, loopbackMcpUrl, readTabsAnswer, withEngineMcp} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
@@ -30,7 +30,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {
@@ -46,7 +46,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'discover_tools',
     description:
-      'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab.',
+      'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab. Pass an empty toolNames to list every capability by name, grouped by namespace, with its one-line summary and no signature; then ask for the ones you need by name.',
     inputSchema: {
       type: 'object',
       properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
@@ -67,11 +67,7 @@ const HUB_TOOLS: readonly Tool[] = [
 const HUB_INSTRUCTIONS =
   "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the tab; it also returns each project's instructions. Then call discover_tools with that tab for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them. A script that is still running comes back as a job; read it with wait_jobs. Pass tab on every call when more than one conciv dev server runs."
 
-const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
-
 const ArgumentsSchema = z.object({tab: SessionId.optional()}).loose()
-
-const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
 
 const CauseSchema = z.object({cause: z.unknown()})
 
@@ -105,24 +101,10 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     ...(nativeId === '' ? {} : {[CONCIV_CLAUDE_SESSION_HEADER]: nativeId}),
   }
 
-  async function withClient<Value>(
-    url: string,
-    signal: AbortSignal | undefined,
-    run: (client: MCPClient) => Promise<Value>,
-  ): Promise<Value> {
-    const fetchOver = signal === undefined ? {} : {fetch: fetchUntil(signal)}
-    const client = await createMCPClient({transport: {type: 'http', url, headers, ...fetchOver}})
-    try {
-      return await run(client)
-    } finally {
-      await client.close().catch(reportOffWire)
-    }
-  }
-
   function callEngine(engine: Usable, params: CallParams, context: ServerContext, timeout = NO_TIMEOUT_MS) {
     const progressToken = context.mcpReq._meta?.progressToken
     const signal = AbortSignal.any([context.mcpReq.signal, AbortSignal.timeout(timeout)])
-    return withClient(engine.mcpUrl, signal, (client) =>
+    return withEngineMcp(engine.mcpUrl, headers, signal, (client) =>
       client.request(
         {method: 'tools/call', params},
         {
@@ -173,9 +155,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
       engines.usable.map((engine) =>
         readTabs(engine, {}, context).then(
           (answer) => {
-            const tabs = TabsAnswerSchema.safeParse(answer)
-            if (!tabs.success) return {tabs: [], failure: {root: engine.row.root, error: answerText(answer)}}
-            return {tabs: tabs.data.structuredContent.tabs, failure: null}
+            const read = readTabsAnswer(answer)
+            if (read.tabs === null) return {tabs: [], failure: {root: engine.row.root, error: read.failure}}
+            return {tabs: read.tabs, failure: null}
           },
           (error: unknown) => ({tabs: [], failure: {root: engine.row.root, error: errorText(error)}}),
         ),
@@ -191,9 +173,9 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   function lookUp(engine: Usable, tab: SessionId, context: ServerContext): Promise<Lookup> {
     return readTabs(engine, {tab}, context).then(
       (answer) => {
-        const tabs = TabsAnswerSchema.safeParse(answer)
-        if (!tabs.success) return {owner: null, failure: {root: engine.row.root, error: answerText(answer)}}
-        return {owner: tabs.data.structuredContent.tabs.length > 0 ? engine : null, failure: null}
+        const read = readTabsAnswer(answer)
+        if (read.tabs === null) return {owner: null, failure: {root: engine.row.root, error: read.failure}}
+        return {owner: read.tabs.length > 0 ? engine : null, failure: null}
       },
       (error: unknown) => ({owner: null, failure: {root: engine.row.root, error: errorText(error)}}),
     )
@@ -281,23 +263,16 @@ function reportOffWire(error: unknown): void {
   log.error({action: 'hub', message: 'the hub hit an error no call answers', error})
 }
 
-function fetchUntil(signal: AbortSignal): typeof fetch {
-  return (input, init) =>
-    fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
-}
-
 function engineVerdict(row: EngineRow, agent: InitHarnessId): Target {
-  const mcpUrl = row.mcpUrl
-  if (mcpUrl === null) return {engine: null, failure: cliErrors.NO_MCP_URL({root: row.root}).message}
-  if (!URL.canParse(mcpUrl) || !LOOPBACK_HOSTS.includes(new URL(mcpUrl).hostname))
-    return {engine: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root}).message}
+  const mcp = loopbackMcpUrl(row)
+  if (mcp.url === null) return {engine: null, failure: mcp.failure}
   const engineProtocol = row.hubProtocol ?? HUB_PROTOCOL
   if (engineProtocol > HUB_PROTOCOL)
     return {
       engine: null,
       failure: cliErrors.HUB_PROTOCOL_NEWER({engine: engineProtocol, hub: HUB_PROTOCOL, agent}).message,
     }
-  return {engine: {row, mcpUrl}, failure: null}
+  return {engine: {row, mcpUrl: mcp.url}, failure: null}
 }
 
 function causeChain(error: unknown, depth = 0): unknown[] {
@@ -308,16 +283,6 @@ function causeChain(error: unknown, depth = 0): unknown[] {
 
 function unrun(error: unknown): boolean {
   return causeChain(error).some((link) => UnrunSchema.safeParse(link).success)
-}
-
-const AnswerTextSchema = z.object({content: z.array(z.unknown())})
-
-const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
-
-function answerText(answer: unknown): string {
-  const parts = AnswerTextSchema.safeParse(answer).data?.content ?? []
-  const text = parts.flatMap((part) => TextPartSchema.safeParse(part).data?.text ?? []).join('\n')
-  return text.length > 0 ? text : 'an unreadable answer'
 }
 
 function failed(text: string) {
