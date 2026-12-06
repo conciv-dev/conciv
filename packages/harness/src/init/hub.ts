@@ -45,6 +45,8 @@ type Hub = {remove?: string[]}
 const NPX_PREFIX_DIR = 'npx'
 const HUB_DIR = 'hub'
 const HUB_CLI = '@conciv/cli@latest'
+const HUB_INSTALL_LEASE = 'hub-install'
+const HUB_INSTALL_BUSY = 'another conciv process is installing it right now; connect again in a moment'
 
 function hubBin(home: string): string | null {
   const prefix = process.platform === 'win32' ? [HUB_DIR] : [HUB_DIR, 'lib']
@@ -52,10 +54,17 @@ function hubBin(home: string): string | null {
   return existsSync(bin) ? bin : null
 }
 
-async function installHubCli(home: string, run: Run, signal?: AbortSignal): Promise<HubOutcome> {
+async function installHubCli(
+  prepared: PreparedHome,
+  home: string,
+  run: Run,
+  signal?: AbortSignal,
+): Promise<HubOutcome | typeof BUSY> {
   const argv = ['npm', 'install', '-g', '--prefix', join(home, HUB_DIR), HUB_CLI, '--no-audit', '--no-fund']
-  const installed = await run(argv, {timeout: HUB_INSTALL_TIMEOUT_MS, started: () => null, signal})
-  return installed.ok ? {ok: true} : {ok: false, message: installed.message}
+  return underLease(prepared, HUB_INSTALL_LEASE, run, {timeout: HUB_INSTALL_TIMEOUT_MS, signal}, async (leased) => {
+    const installed = await leased(argv)
+    return installed.ok ? {ok: true} : {ok: false, message: installed.message}
+  })
 }
 
 function hubServeArgv(home: string, harness: InitHarnessId, bin: string | null): string[] {
@@ -81,13 +90,14 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       if (!prepared.ok) return prepared
       const current = readGeneration(prepared.home)
       if (!current.ok) return current
-      const installed = await installHubCli(home, run)
+      const installing = await installHubCli(prepared.home, home, run)
+      const installed = installing === BUSY ? {ok: false, message: HUB_INSTALL_BUSY} : installing
       const bin = hubBin(home)
       const install = (leased: LeasedRun) =>
         installHub(hub, hub.add(hubServeArgv(home, harness, bin), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
-      const outcome = await underLease(prepared.home, harness, run, install)
+      const outcome = await underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, install)
       if (outcome === BUSY) return {ok: false, message: `${busy(hub.name)}; try again in a moment`}
       if (!outcome.ok || installed.ok || bin !== null) return outcome
       return {
@@ -95,8 +105,13 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
         note: `${hub.name} starts conciv through npx, which is slower, because conciv could not install it: ${installed.message}`,
       }
     },
-    refresh: async (signal: AbortSignal): Promise<HubOutcome> =>
-      hubBin(home) === null ? {ok: true} : installHubCli(home, run, signal),
+    refresh: async (signal: AbortSignal): Promise<HubOutcome> => {
+      if (hubBin(home) === null) return {ok: true}
+      const prepared = await reachHome(home)
+      if (!prepared.ok) return prepared
+      const installed = await installHubCli(prepared.home, home, run, signal)
+      return installed === BUSY ? {ok: true} : installed
+    },
     disconnect: async (harness: InitHarnessId): Promise<HubOutcome> => {
       const hub = initContributions[harness].hub
       if (hub === undefined) return {ok: false, message: `${harness} cannot connect to the conciv hub`}
@@ -111,7 +126,9 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
           note: `${hub.name} keeps its conciv entry in opencode.json; conciv refuses it until you reconnect.`,
         }
       }
-      const outcome = await underLease(prepared.home, harness, run, (leased) => uninstallHub(hub.name, remove, leased))
+      const outcome = await underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, (leased) =>
+        uninstallHub(hub.name, remove, leased),
+      )
       if (outcome !== BUSY) return outcome
       return {
         ok: true,
@@ -164,11 +181,12 @@ async function reachHome(home: string): Promise<{ok: true; home: PreparedHome} |
 
 async function underLease(
   home: PreparedHome,
-  harness: InitHarnessId,
+  key: string,
   run: Run,
+  limits: Pick<RunOptions, 'timeout' | 'signal'>,
   change: (leased: LeasedRun) => Promise<HubOutcome>,
 ): Promise<HubOutcome | typeof BUSY> {
-  const operation = {harness, pid: process.pid, childPid: null, startedAt: Date.now()}
+  const operation = {harness: key, pid: process.pid, childPid: null, startedAt: Date.now()}
   const taken = takeLease(home, operation)
   if (!taken.ok) return taken.outcome
   const started =
@@ -183,7 +201,7 @@ async function underLease(
       }
     }
   try {
-    return await change((argv) => run(argv, {timeout: RUN_TIMEOUT_MS, started: started(argv[0])}))
+    return await change((argv) => run(argv, {...limits, started: started(argv[0])}))
   } finally {
     release(home, operation)
   }
