@@ -237,9 +237,7 @@ function Place(props: {contained: boolean; children: JSX.Element}): JSX.Element 
 type DrawerName = {title: string; label?: never} | {label: string; title?: never}
 
 function fractionsOfContent(snapPoints: zagDrawer.SnapPoint[], contentSize: number): zagDrawer.SnapPoint[] {
-  return snapPoints.map((point) =>
-    typeof point === 'number' && point <= 1 ? `${Math.round(point * contentSize)}px` : point,
-  )
+  return snapPoints.map((point) => (typeof point === 'number' && point <= 1 ? `${point * contentSize}px` : point))
 }
 
 function ReadyMadeDrawer(
@@ -265,23 +263,17 @@ function ReadyMadeDrawer(
     if (props.contained !== true || props.snapPoints === undefined || size === null) return props.snapPoints
     return fractionsOfContent(props.snapPoints, size)
   })
-  const active = createMemo(
-    on(
-      () => props.open,
-      () => createSignal(0),
-    ),
-  )
+  const isOpen = createMemo(() => props.open)
+  const active = createMemo(on(isOpen, () => createSignal(0)))
   const environment = useEnvironmentContext()
   const opener = createMemo(
-    on(
-      () => props.open,
-      (open, wasOpen, opened: HTMLElement | null = null) =>
-        open && wasOpen !== true ? getActiveElement(environment().getDocument()) : opened,
+    on(isOpen, (open, _wasOpen, opened: HTMLElement | null = null) =>
+      open ? getActiveElement(environment().getDocument()) : opened,
     ),
   )
   const api = useDrawer({
     get open() {
-      return props.open
+      return isOpen()
     },
     onOpenChange: (details) => props.onOpenChange?.(details.open),
     finalFocusEl: opener,
