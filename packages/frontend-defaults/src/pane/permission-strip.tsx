@@ -9,11 +9,13 @@ import {Presence, ScrollArea} from '@conciv/ui-kit-system'
 
 const HEIGHT_MOTION =
   'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'
-const STRIP_MOTION = `${HEIGHT_MOTION} overflow-hidden`
+const ANCHOR = 'relative h-0 z-10'
+const STRIP_MOTION =
+  'absolute bottom-0 inset-x-0 flex flex-col origin-bottom motion-safe:data-open:anim-presence-in motion-safe:data-closed:anim-presence-out'
 const ITEM = 'list-none min-w-0'
 const ITEM_MOTION = `group min-w-0 ${HEIGHT_MOTION}`
 const CARD_MOTION = 'group-data-open:anim-presence-in group-data-closed:anim-presence-out'
-const STRIP = 'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-chat-bg border-bs border-chat-line-soft'
+const STRIP = 'flex flex-col min-h-0 max-h-30cqh overflow-hidden bg-chat-bg border-bs border-chat-line-soft shadow-chat'
 const VIEWPORT =
   'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-1.25 pe-chat-inset ps-chat-inset'
 const LIST = 'flex flex-col min-w-0 p-0 list-none'
@@ -77,28 +79,30 @@ export function PermissionStrip(props: {asks: readonly ApprovalAsk[]; ctx: ToolV
     [],
   )
   return (
-    <Presence present={shown().length > 0} lazyMount unmountOnExit motion={STRIP_MOTION}>
-      <ScrollArea.Root class={STRIP}>
-        <ScrollArea.Viewport class={VIEWPORT}>
-          <ScrollArea.Content>
-            <ul class={LIST} aria-label="Permission requests" data-agent-hidden="">
-              <For each={shown()}>
-                {(ask) => (
-                  <StripCard
-                    ask={ask}
-                    waiting={waitingIds().has(ask.approvalId)}
-                    ctx={local.ctx}
-                    onExited={() => setExited(ask.approvalId, true)}
-                  />
-                )}
-              </For>
-            </ul>
-          </ScrollArea.Content>
-        </ScrollArea.Viewport>
-        <ScrollArea.Scrollbar>
-          <ScrollArea.Thumb />
-        </ScrollArea.Scrollbar>
-      </ScrollArea.Root>
-    </Presence>
+    <div class={ANCHOR}>
+      <Presence present={shown().length > 0} lazyMount unmountOnExit motion={STRIP_MOTION}>
+        <ScrollArea.Root class={STRIP}>
+          <ScrollArea.Viewport class={VIEWPORT}>
+            <ScrollArea.Content>
+              <ul class={LIST} aria-label="Permission requests" data-agent-hidden="">
+                <For each={shown()}>
+                  {(ask) => (
+                    <StripCard
+                      ask={ask}
+                      waiting={waitingIds().has(ask.approvalId)}
+                      ctx={local.ctx}
+                      onExited={() => setExited(ask.approvalId, true)}
+                    />
+                  )}
+                </For>
+              </ul>
+            </ScrollArea.Content>
+          </ScrollArea.Viewport>
+          <ScrollArea.Scrollbar>
+            <ScrollArea.Thumb />
+          </ScrollArea.Scrollbar>
+        </ScrollArea.Root>
+      </Presence>
+    </div>
   )
 }
