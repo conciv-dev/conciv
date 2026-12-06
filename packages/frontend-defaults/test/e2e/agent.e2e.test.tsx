@@ -345,6 +345,10 @@ describe('the agent writes in the composer', () => {
     const agentSent = screen.getByRole('article', {name: 'Sent by the agent: Ship it now'})
     expect(within(agentSent).getByText('Sent by the agent')).toBeVisible()
     await engine.reply(TestLLM.text('Welcome'))
+    await userEvent.hover(
+      page.getByRole('article', {name: 'Reply to: Ship it now'}).getByRole('button', {name: 'More message actions'}),
+    )
+    await expect.element(page.getByRole('tooltip', {name: 'More message actions'})).toBeVisible()
     await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Thanks')
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByText('Welcome')).toBeVisible()
