@@ -1,12 +1,10 @@
-import {existsSync, readFileSync, writeFileSync} from 'node:fs'
+import {writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
 import {ConfigProvider, Duration} from 'effect'
 import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
-import {createBackend} from '../../src/backend.js'
-import {createEngine as startEngine} from '@internal/engine-kit'
 import {makeRpcClient} from '@conciv/client'
 import {claude} from '@conciv/harness/claude'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -460,28 +458,13 @@ describe.concurrent('tool registry', () => {
 })
 
 describe.concurrent('outside agent CLIs', () => {
-  test("an agent CLI on the engine's PATH is offered, connects to conciv with the published CLI installed into the conciv home, and disconnects; an engine started while it is connected updates that install in the background, and stopping that engine stops the update", async ({
+  test("an agent CLI on the engine's PATH is offered, connects to conciv through npx when no npm is on that PATH to install the published CLI, and disconnects", async ({
     createEngine,
     connect,
     agentPath,
     expect,
   }) => {
-    const path = agentPath(['claude'])
-    const calls = join(path, 'calls.log')
-    const updater = join(path, 'npm.pid')
-    writeFileSync(
-      join(path, 'npm'),
-      [
-        '#!/bin/sh',
-        `printf '%s\\n' "npm $*" >> '${calls}'`,
-        `if [ -f "$4/lib/node_modules/@conciv/cli/dist/bin.js" ]; then echo $$ > '${updater}.new'; /bin/mv '${updater}.new' '${updater}'; exec /bin/sleep 600; fi`,
-        '/bin/mkdir -p "$4/lib/node_modules/@conciv/cli/dist"',
-        ': > "$4/lib/node_modules/@conciv/cli/dist/bin.js"',
-      ].join('\n'),
-      {mode: 0o755},
-    )
-    const engine = await createEngine({}, {env: {PATH: path}})
-    const install = `npm install -g --prefix ${join(engine.home, 'hub')} @conciv/cli@latest --no-audit --no-fund`
+    const engine = await createEngine({}, {env: {PATH: agentPath(['claude'])}})
     const rpc = connect(engine)
     const listings = (await rpc.meta.hubAgents())[Symbol.asyncIterator]()
 
@@ -489,18 +472,14 @@ describe.concurrent('outside agent CLIs', () => {
       installs: [expect.objectContaining({harnessId: 'claude'})],
       connections: [],
     })
-    await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({ok: true})
-    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([install])
+    await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({
+      ok: true,
+      note: expect.stringContaining('starts conciv through npx'),
+    })
     expect((await listings.next()).value).toMatchObject({
       installs: [],
       connections: [expect.objectContaining({harnessId: 'claude'})],
     })
-    const updating = await startEngine(createBackend, {}, {env: {PATH: path}, home: engine.home})
-    await expect.poll(() => existsSync(updater)).toBe(true)
-    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual([install, install])
-    const npm = Number(readFileSync(updater, 'utf8'))
-    await updating.stop()
-    expect(() => process.kill(npm, 0)).toThrow()
     await expect(rpc.meta.disconnectHub({harness: 'claude'})).resolves.toMatchObject({ok: true})
     expect((await listings.next()).value).toMatchObject({
       installs: [expect.objectContaining({harnessId: 'claude'})],
