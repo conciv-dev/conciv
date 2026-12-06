@@ -32,7 +32,7 @@ envelope with a suggested fix.
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
   `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
   arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine:
-  `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` when none holds it and one could not be asked,
+  `HUB_TAB_NOT_OPEN` when none holds it, `TAB_LOOKUP_FAILED` naming every engine it could not ask (unreachable, unusable, or failing the lookup) when none it asked holds it, `NO_ENGINE_RUNNING` when no engine runs,
   `TAB_ON_TWO_ENGINES` when two do). With no `tab` it goes to the only usable engine, to act outside any tab;
   `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
   and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's

@@ -130,9 +130,9 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   TAB_LOOKUP_FAILED: {
     status: 502,
-    message: ({tab, root, reason}: {tab: string; root: string; reason: string}) =>
-      `could not tell whether tab ${tab} is open: the conciv engine at ${root} failed to answer (${reason})`,
-    why: 'No running engine has the tab, and one engine did not answer, so the tab may be open there.',
+    message: ({tab, named}: {tab: string; named: string}) =>
+      `could not tell whether tab ${tab} is open: no engine the hub reached has it, and these could not be asked: ${named}`,
+    why: 'No engine the hub reached has the tab, and at least one engine could not be asked, so the tab may be open there.',
     fix: 'Check that dev server, then call list_tabs again.',
   },
   TAB_NEEDED: {

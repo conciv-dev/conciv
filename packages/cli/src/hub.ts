@@ -216,12 +216,13 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
   async function tabOwner(engines: Engines, tab: SessionId, context: CallContext): Promise<Target> {
     const lookups = await Promise.all(engines.usable.map((engine) => lookUp(engine, tab, context)))
     const [owner, other] = lookups.flatMap((lookup) => lookup.owner ?? [])
-    const [failure] = lookups.flatMap((lookup) => lookup.failure ?? [])
-    if (owner === undefined && failure !== undefined)
-      return {
-        engine: null,
-        failure: cliErrors.TAB_LOOKUP_FAILED({tab, root: failure.root, reason: failure.error}).message,
-      }
+    const missed = [...engines.unreachable, ...lookups.flatMap((lookup) => lookup.failure ?? [])]
+    if (owner === undefined && missed.length > 0) {
+      const named = missed.map((entry) => `${entry.root} (${entry.error})`).join('; ')
+      return {engine: null, failure: cliErrors.TAB_LOOKUP_FAILED({tab, named}).message}
+    }
+    if (owner === undefined && engines.usable.length === 0)
+      return {engine: null, failure: cliErrors.NO_ENGINE_RUNNING({home}).message}
     if (owner === undefined) return {engine: null, failure: cliErrors.HUB_TAB_NOT_OPEN({tab}).message}
     if (other !== undefined)
       return {

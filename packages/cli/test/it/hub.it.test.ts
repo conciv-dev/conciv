@@ -5,6 +5,7 @@ import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {cliErrors} from '@conciv/errors'
 import {approvalSettledEvent} from '@conciv/types/chat-event-types'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
@@ -196,7 +197,7 @@ describe('the hub', () => {
     await expect(second.open).rejects.toThrow()
   })
 
-  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on', async ({
+  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs', async ({
     createEngine,
     hub,
   }) => {
@@ -206,15 +207,18 @@ describe('the hub', () => {
     if (row === undefined) throw new Error('the engine registered no row')
     const agent = await hub(engine.home)
 
+    const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+    }).sessions.create()
+    const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude`
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],
-      unreachable: [
-        {
-          root: row.root,
-          error: `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude`,
-        },
-      ],
+      unreachable: [{root: row.root, error: newer}],
+    })
+    expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
+      content: [{type: 'text', text: cliErrors.TAB_LOOKUP_FAILED({tab, named: `${row.root} (${newer})`}).message}],
+      isError: true,
     })
 
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL, mcpUrl: null}))
@@ -260,14 +264,17 @@ describe('the hub', () => {
       tabs: [],
       unreachable: [{root: row.root, error: expect.any(String)}],
     })
-    const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
-      token: engine.address.token,
-    }).sessions.create()
     expect(await agent.callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
       content: [{type: 'text', text: expect.stringMatching(new RegExp(`^could not tell whether tab ${tab} is open`))}],
       isError: true,
     })
     stalled.closeAllConnections()
     stalled.close()
+
+    const nobody = tempDir('hub-empty-home-')
+    expect(await (await hub(nobody)).callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
+      content: [{type: 'text', text: cliErrors.NO_ENGINE_RUNNING({home: nobody}).message}],
+      isError: true,
+    })
   })
 })
