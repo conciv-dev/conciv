@@ -18,6 +18,7 @@ import type {
   HarnessListCursor,
   HarnessListPage,
   HarnessSessionMeta,
+  TranscriptCursor,
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
@@ -82,6 +83,10 @@ async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<Ha
   }
 }
 
+function nullWhenFirstPageEmpty(page: TranscriptPage, before: TranscriptCursor | null): TranscriptPage | null {
+  return page.messages.length === 0 && page.earlier === null && before === null ? null : page
+}
+
 async function loadTranscriptTail(
   chat: ChatContext,
   harnessKind: string,
@@ -94,9 +99,10 @@ async function loadTranscriptTail(
     return loadSavedPage(chat, await rowByNativeRef(chat.db, {harnessKind, cwd, nativeId}), options)
   if (history.withinProject && !(await history.withinProject(cwd, nativeId))) return null
   try {
-    return await inSpan(chat.tracer, 'Sessions.readTranscriptTail', {'conciv.harness.id': harnessKind}, () =>
+    const page = await inSpan(chat.tracer, 'Sessions.readTranscriptTail', {'conciv.harness.id': harnessKind}, () =>
       history.tail(cwd, nativeId, options),
     )
+    return nullWhenFirstPageEmpty(page, options.before)
   } catch (error) {
     if (options.signal?.aborted) throw error
     chat.runtime.runFork(
@@ -367,9 +373,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
             ? loadSavedPage(chat, await rowById(db, input.sessionId), options)
             : loadTranscriptTail(chat, input.harness, input.nativeId, input.cwd ?? chat.cwd, options),
         )
-        if (page === null || (page.messages.length === 0 && page.earlier === null && input.before === null)) {
-          return yield* Effect.fail(engineErrors.NOT_FOUND())
-        }
+        if (page === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if ('cwd' in input && input.cwd !== undefined) search.cover(input.cwd)
         return page
       }),
