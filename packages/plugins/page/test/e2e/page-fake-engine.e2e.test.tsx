@@ -3,6 +3,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeEngineRpcClient} from '@conciv/client'
 import {Plugin} from '@conciv/backend-plugin-api/effect'
+import {Plugin as BrowserPlugin} from '@conciv/frontend-plugin-api'
 import {Effect} from 'effect'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {useFakeEngine} from '@internal/frontend-test-utils'
@@ -11,12 +12,21 @@ import page from '../../src/page.js'
 import {builtins} from '../../src/builtins.js'
 
 describe('the scripted agent works the page through the page plugin on the fake engine', () => {
-  test('the agent reads the page, clicks Save draft, the button reads Saved, and the reply says so, while a plugin that failed to start shows as failed in the Plugins settings', async () => {
+  test('the agent reads the page, clicks Save draft, the button reads Saved, and the reply says so, while a built-in whose engine and page parts both failed to start shows once in the Plugins settings, with both reasons', async () => {
     const user = userEvent.setup()
     const releaseFeed = Plugin.define({
       id: 'release-feed',
       effect: () => Effect.fail(new Error('the release feed is unreachable')),
     })
+    const releaseFeedPanel = {
+      id: 'release-feed',
+      builtin: true,
+      plugin: BrowserPlugin.define({
+        setup: () => {
+          throw new Error('the release feed panel broke')
+        },
+      }),
+    }
     const engine = useFakeEngine(createFakeEngine({plugins: [releaseFeed, page]}))
     engine.reply(
       FakeLLM.execute('c1', 'page_snapshot', {}),
@@ -34,7 +44,7 @@ describe('the scripted agent works the page through the page plugin on the fake 
         Save draft
       </button>
     ))
-    await renderTestApp({engine, plugins: [...builtins]})
+    await renderTestApp({engine, plugins: [...builtins, releaseFeedPanel]})
 
     await user.click(await screen.findByRole('button', {name: 'Explain this page'}))
 
@@ -62,5 +72,6 @@ describe('the scripted agent works the page through the page plugin on the fake 
     expect(await screen.findByText('release-feed')).toBeVisible()
     expect(screen.getByText('Failed')).toBeVisible()
     expect(screen.getByText('failed to load plugin: Error: the release feed is unreachable')).toBeVisible()
+    expect(screen.getByText('Error: the release feed panel broke')).toBeVisible()
   })
 })
