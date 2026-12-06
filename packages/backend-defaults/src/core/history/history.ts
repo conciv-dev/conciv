@@ -30,6 +30,10 @@ function rowKey(input: Pick<WidgetHistoryRead, 'widget' | 'tab'>) {
   return and(eq(widgetHistory.widget, input.widget), eq(widgetHistory.tab, input.tab))
 }
 
+function overCap(widget: string) {
+  return sql`rowid IN (SELECT rowid FROM ${widgetHistory} WHERE ${widgetHistory.widget} = ${widget} ORDER BY ${widgetHistory.seenAt} DESC, rowid DESC LIMIT -1 OFFSET ${ROWS_PER_WIDGET})`
+}
+
 export function layer(retention: Retention) {
   return Layer.effect(
     Service,
@@ -59,11 +63,7 @@ export function layer(retention: Retention) {
                 yield* tx
                   .insert(widgetHistory)
                   .values({widget: input.widget, tab: input.tab, value, writer: input.writer, seenAt: now})
-                yield* tx
-                  .delete(widgetHistory)
-                  .where(
-                    sql`rowid IN (SELECT rowid FROM ${widgetHistory} WHERE ${widgetHistory.widget} = ${input.widget} ORDER BY ${widgetHistory.seenAt} DESC, rowid DESC LIMIT -1 OFFSET ${ROWS_PER_WIDGET})`,
-                  )
+                yield* tx.delete(widgetHistory).where(overCap(input.widget))
                 return {value, created: inherited === undefined}
               }),
             ),
@@ -75,13 +75,22 @@ export function layer(retention: Retention) {
       const write = (input: WidgetHistoryWrite) =>
         Clock.currentTimeMillis.pipe(
           Effect.flatMap((now) =>
-            db
-              .update(widgetHistory)
-              .set({value: input.value, seenAt: now})
-              .where(and(rowKey(input), eq(widgetHistory.writer, input.writer)))
-              .returning({tab: widgetHistory.tab}),
+            db.transaction((tx) =>
+              Effect.gen(function* () {
+                const written = yield* tx
+                  .insert(widgetHistory)
+                  .values({widget: input.widget, tab: input.tab, value: input.value, writer: input.writer, seenAt: now})
+                  .onConflictDoUpdate({
+                    target: [widgetHistory.widget, widgetHistory.tab],
+                    set: {value: input.value, seenAt: now},
+                    setWhere: eq(widgetHistory.writer, input.writer),
+                  })
+                  .returning({tab: widgetHistory.tab})
+                yield* tx.delete(widgetHistory).where(overCap(input.widget))
+                return {applied: written.length > 0}
+              }),
+            ),
           ),
-          Effect.map((updated) => ({applied: updated.length > 0})),
           Effect.orDie,
           Effect.withSpan('core.history.write'),
         )
