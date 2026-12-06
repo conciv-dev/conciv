@@ -83,9 +83,10 @@ function followWidgetHistory(
   stored: StoredHistory | undefined,
   connection: Accessor<EngineConnection>,
   key: WidgetHistoryKey | undefined,
+  readTimeoutMs: number | undefined,
 ): void {
   if (stored === undefined) return
-  createRenderEffect(on(connection, (current) => onCleanup(persistWidgetHistory(stored, current, key))))
+  createRenderEffect(on(connection, (current) => onCleanup(persistWidgetHistory(stored, current, key, readTimeoutMs))))
 }
 
 function ownedHistoryTeardown(navigation: Navigation): ReadonlyArray<() => void> {
@@ -182,7 +183,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
   const navigation = navigationHistory(platform.navigation)
-  followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform))
+  followWidgetHistory(navigation.stored, connection, widgetHistoryKey(platform), platform.timings?.historyReadMs)
   const connectionGeneration = createMemo(
     on(apiBase, (_apiBase, _previous, generation: number | undefined) =>
       generation === undefined ? 0 : generation + 1,

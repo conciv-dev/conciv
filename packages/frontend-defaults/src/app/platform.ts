@@ -15,6 +15,7 @@ export type ConcivTimings = {
   queryRetryDelayMs?: number
   picker?: {searchWaitMs?: number; previewWaitMs?: number}
   logBatchMs?: number
+  historyReadMs?: number
 }
 
 export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}

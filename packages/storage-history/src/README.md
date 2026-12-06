@@ -17,8 +17,8 @@ adapter's read and writes are async (Effect).
   swaps the whole stack and notifies the router, with no report; `reset()` is `restore(emptyStack())`. `settled` is a
   promise its owner resolves once with `settle()`. `history.destroy()` drops every listener.
 - `HistoryAdapter` (`adapter.ts`): `read(): Effect<{value, created}, EvlogError>`, `write(value): Effect<{applied},
-  EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab})` makes its `writer` uuid when made and calls `history.read` (with the
-  read's abort signal, so an interrupted read cancels the call) / `history.write`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`. `memoryHistoryAdapter()`
+  EvlogError>`. `engineHistoryAdapter(rpc, {widget, tab}, {readTimeoutMs})` makes its `writer` uuid when made and calls `history.read` (with the
+  read's abort signal, so an interrupted read cancels the call) / `history.write`; a failed call is `persistence.HISTORY_NOT_READ` / `HISTORY_NOT_STORED`, and a read the engine has not answered within `readTimeoutMs` is cancelled and fails as `HISTORY_NOT_READ`, so a connected engine that never answers still lets the history settle. `memoryHistoryAdapter()`
   answers the last written value (`created: false`), or the empty stack (`created: true`) before any write, and
   always applies.
 - `persistHistory({adapter, changes, restore, settled, trust})` (`history-persist.ts`, `Effect.fn('History.persist')`, needs a

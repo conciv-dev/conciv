@@ -5,6 +5,8 @@ import {engineHistoryAdapter, memoryHistoryAdapter, persistHistory, type StoredH
 
 export type WidgetHistoryKey = {readonly widget: WidgetId; readonly tab: BrowserTabId}
 
+const HISTORY_READ_MS = 2000
+
 function historyTrust(status: TrustStatus): 'trusted' | 'checking' | 'untrusted' {
   if (status === 'trusted' || status === 'checking') return status
   return 'untrusted'
@@ -21,12 +23,15 @@ export function persistWidgetHistory(
   stored: StoredHistory,
   connection: EngineConnection,
   key: WidgetHistoryKey | undefined,
+  readTimeoutMs: number | undefined,
 ): () => void {
   if (key === undefined) stored.settle()
   const adapter =
     key === undefined
       ? memoryHistoryAdapter()
-      : engineHistoryAdapter(makeEngineRpcClient(() => connection).history, key)
+      : engineHistoryAdapter(makeEngineRpcClient(() => connection).history, key, {
+          readTimeoutMs: readTimeoutMs ?? HISTORY_READ_MS,
+        })
   const scope = Effect.runSync(Scope.make())
   Effect.runSync(
     persistHistory({
