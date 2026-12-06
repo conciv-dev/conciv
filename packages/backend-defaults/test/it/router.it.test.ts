@@ -98,9 +98,11 @@ describe.concurrent('outside agents', () => {
   test("an outside call reaches the session as an outside call of its agent, not as the panel's run, a subscriber that comes mid-call learns of it, and stopping it by its run ends that call and not the panel's reply", async ({
     createEngine,
     connect,
+    openTab,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/asking-notes'], hubAccess: 'open'})
+    await openTab(engine)
     const rpc = connect(engine)
     const events = (await rpc.chat.events({sessionId: engine.session.id}))[Symbol.asyncIterator]()
     const outside = engine.outside({tab: engine.session.id})
