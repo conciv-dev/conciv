@@ -16,6 +16,8 @@ export const motion = {
   'anim-switching': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
 
   'anim-combo': 'animate-fade-in animate-duration-[120ms] animate-ease-chat motion-reduce:animate-none',
+  'anim-popup-in':
+    'origin-[var(--transform-origin)] animate-chat-presence-in animate-duration-[150ms] animate-ease-chat motion-reduce:animate-none',
   'anim-compact': 'animate-spin animate-duration-[0.85s] motion-reduce:animate-none',
   'anim-fab': 'animate-chat-zoom-in animate-duration-[360ms] animate-ease-chat-expo motion-reduce:animate-none',
   'anim-fab-ring':

@@ -26,7 +26,7 @@ const PRESET =
 const PRESET_SWATCH = 'grid place-items-center size-4.5 rounded-chat-pill'
 const PRESET_CHECK = 'size-3 text-chat-on-accent drop-shadow-panel'
 const CONTENT =
-  'hidden data-open:flex data-open:anim-combo flex-col gap-3 w-60 p-3 z-2147483647 rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg focus-visible:outline-none'
+  'hidden data-open:flex data-open:anim-popup-in flex-col gap-3 w-60 p-3 z-2147483647 rounded-chat-surface-md bg-chat-panel border border-chat-line shadow-chat-lg focus-visible:outline-none'
 const AREA = 'relative h-36 overflow-hidden rounded-chat-surface-sm touch-none'
 const THUMB =
   'size-3.5 rounded-chat-pill border-2 border-chat-panel ring-1 ring-chat-text-hi -translate-x-1/2 -translate-y-1/2 focus-ring'
