@@ -17,7 +17,7 @@ import {
   buttonClass,
 } from '@conciv/ui-kit-system'
 import SlidersHorizontal from 'lucide-solid/icons/sliders-horizontal'
-import PanelLeft from 'lucide-solid/icons/panel-left'
+import MessagesSquare from 'lucide-solid/icons/messages-square'
 import ArrowLeft from 'lucide-solid/icons/arrow-left'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
 import Square from 'lucide-solid/icons/square'
@@ -221,7 +221,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
                 size="icon"
                 class={PRESSED}
               >
-                <PanelLeft class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+                <MessagesSquare class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
               </TooltipIconButton>
             )}
           />

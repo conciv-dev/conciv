@@ -30,7 +30,11 @@ const ADDRESS_RENAMING = `${ADDRESS_FRAME} bg-chat-bg outline-focus`
 const RENAME_ROW = 'absolute inset-0 flex items-center min-w-0 text-chat-md leading-inherit whitespace-nowrap'
 const RENAME_ROOT = 'contents'
 const RENAME_INPUT =
-  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi font-medium focus:outline-none'
+  'flex-1 min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi font-medium focus:outline-none shadow-none focus-visible:shadow-none'
+const SWAP = 'inline-grid *:col-start-1 *:row-start-1'
+const SWAP_BUTTON = 'size-8 rounded-chat-surface-md focus-ring pointer-events-auto is-hidden:invisible'
+const SWAP_ICON = 'size-4 block trans-op-scale'
+const EMPTY = 'py-1.5 px-optical-inset text-chat-md text-chat-text-3'
 const FIELD = 'relative flex-1 min-w-0 h-full flex items-center'
 const INPUT =
   'w-full min-w-0 h-full bg-transparent border-none p-0 text-chat-md leading-inherit text-chat-text-hi focus:outline-none'
@@ -187,40 +191,58 @@ function NameField(props: {parent: string; shown: boolean}): JSX.Element {
   )
 }
 
+function keepsOpen(reason: string | undefined, matches: number): boolean {
+  return matches === 0 && reason !== 'escape-key' && reason !== 'interact-outside'
+}
+
+function swapIcon(shown: boolean): string {
+  return shown ? SWAP_ICON : `${SWAP_ICON} opacity-0 scale-92`
+}
+
 function RenameButton(props: {saved: string}): JSX.Element {
   return (
     <Editable.Context>
       {(editor) => (
-        <>
-          <TooltipIconButtonSlot tooltip="Rename session" side="bottom" size="icon" class="respect-hidden">
+        <span class={SWAP}>
+          <TooltipIconButtonSlot
+            tooltip="Rename session"
+            side="bottom"
+            class={SWAP_BUTTON}
+            wrapperClass="pointer-events-none"
+          >
             {(buttonProps) => (
               <Editable.EditTrigger
                 asChild={(triggerProps) => (
                   <button {...buttonProps()} {...triggerProps({onClick: () => editor().setValue(props.saved)})}>
-                    <Pencil class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+                    <Pencil class={swapIcon(!editor().editing)} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 )}
               />
             )}
           </TooltipIconButtonSlot>
-          <TooltipIconButtonSlot tooltip="Save name" side="bottom" size="icon" class="respect-hidden">
+          <TooltipIconButtonSlot
+            tooltip="Save name"
+            side="bottom"
+            class={SWAP_BUTTON}
+            wrapperClass="pointer-events-none"
+          >
             {(buttonProps) => (
               <Editable.SubmitTrigger
                 asChild={(triggerProps) => (
                   <button {...buttonProps()} {...triggerProps()}>
-                    <Check class="size-4 block" strokeWidth={2} aria-hidden="true" />
+                    <Check class={swapIcon(editor().editing)} strokeWidth={2} aria-hidden="true" />
                   </button>
                 )}
               />
             )}
           </TooltipIconButtonSlot>
-        </>
+        </span>
       )}
     </Editable.Context>
   )
 }
 
-function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[]}): JSX.Element {
+function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[]; query: string}): JSX.Element {
   return (
     <Combobox.Positioner>
       <Combobox.Content class={CONTENT}>
@@ -239,6 +261,9 @@ function ItemList(props: {groups: readonly (readonly [string, AddressItem[]])[]}
             </Combobox.ItemGroup>
           )}
         </For>
+        <Show when={props.groups.length === 0}>
+          <span class={EMPTY}>Nothing here matches “{props.query}”</span>
+        </Show>
       </Combobox.Content>
     </Combobox.Positioner>
   )
@@ -293,7 +318,11 @@ export function AddressBar(props: {
   const project = useProject()
   const projectName = project.name
   const session = useSession(() => props.sessionId)
-  const [field, setField] = createStore<{typed: string | null; naming: boolean}>({typed: null, naming: false})
+  const [field, setField] = createStore<{typed: string | null; naming: boolean; open: boolean}>({
+    typed: null,
+    naming: false,
+    open: false,
+  })
   const places = usePlaces({
     sessionId: () => props.sessionId,
     views: () => props.views,
@@ -332,8 +361,10 @@ export function AddressBar(props: {
       }}
       value={[]}
       onValueChange={(details) => act(details.items.at(0))}
+      open={field.open}
       onOpenChange={(details) => {
-        if (!details.open) setField('typed', null)
+        if (!details.open && keepsOpen(details.reason, collection().size)) return
+        setField({open: details.open, typed: details.open ? field.typed : null})
       }}
       allowCustomValue
       openOnClick
@@ -353,7 +384,7 @@ export function AddressBar(props: {
         <Editable.Root
           class={RENAME_ROOT}
           activationMode="none"
-          submitMode="enter"
+          submitMode="both"
           translations={{edit: 'Rename session', input: 'Session name', submit: 'Save name'}}
           onEditChange={(details) => setField('naming', details.edit)}
           onValueCommit={(details) => session.save(details.value)}
@@ -376,7 +407,7 @@ export function AddressBar(props: {
         </Editable.Root>
         {props.actions}
       </Combobox.Control>
-      <ItemList groups={collection().group()} />
+      <ItemList groups={collection().group()} query={query().trim()} />
     </Combobox.Root>
   )
 }
