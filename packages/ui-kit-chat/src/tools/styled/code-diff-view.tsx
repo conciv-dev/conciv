@@ -11,6 +11,10 @@ import {codeTheme} from '../../theme/code-theme.js'
 
 type CodeFile = {name: string; lang?: string; contents: string}
 
+const STREAM_HOST_FONT = '*:font-inherit-all'
+
+const STREAM_PLAIN_TEXT = 'not-prose whitespace-pre-wrap margin-reset'
+
 function codeOptions(view: {wrap: boolean; lineNumbers: boolean}): FileOptions<undefined, undefined> {
   return {
     theme: codeTheme(),
@@ -43,7 +47,12 @@ export function CodeView(props: {class: string; file: CodeFile; wrap: boolean; l
 
 export function CodeStreamView(props: {class: string; file: CodeFile}): JSX.Element {
   return (
-    <SolidCodeStream class={props.class} options={codeOptions({wrap: true, lineNumbers: false})} file={props.file} />
+    <SolidCodeStream
+      class={`${props.class}  ${STREAM_HOST_FONT}`}
+      plainClass={`${props.class} ${STREAM_PLAIN_TEXT}`}
+      options={codeOptions({wrap: true, lineNumbers: false})}
+      file={props.file}
+    />
   )
 }
 

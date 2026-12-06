@@ -1,11 +1,19 @@
 import {createRenderEffect, createResource, on, onCleanup, Show, untrack, type JSX} from 'solid-js'
-import {FileStream, getFiletypeFromFileName, type BaseCodeOptions, type FileContents} from '@pierre/diffs'
+import {
+  FileStream,
+  getFiletypeFromFileName,
+  getHighlighterOptions,
+  getSharedHighlighter,
+  type BaseCodeOptions,
+  type FileContents,
+} from '@pierre/diffs'
 import {withHighlights} from './highlighter.js'
 
 export type SolidCodeStreamProps = {
   file: FileContents
   options?: BaseCodeOptions
   class?: string
+  plainClass?: string
   style?: JSX.CSSProperties
 }
 
@@ -41,13 +49,6 @@ function openFeed(contents: string): Feed {
   }
 }
 
-function inheritHostFont(wrapper: HTMLElement): void {
-  const host = wrapper.firstElementChild
-  if (!(host instanceof HTMLElement)) return
-  host.style.fontSize = 'inherit'
-  host.style.lineHeight = 'inherit'
-}
-
 export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
   const fileStream = new FileStream(
     untrack(() =>
@@ -56,12 +57,13 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
   )
   const wrapper = Promise.withResolvers<HTMLDivElement>()
   let feed = openFeed(untrack(() => props.file.contents))
-  const start = () =>
-    wrapper.promise.then(async (element) => {
-      await fileStream.setup(feed.stream, element)
-      return element
-    })
-  const [started] = createResource(() => start().then(inheritHostFont))
+  const [started, {refetch}] = createResource(async (_source, {refetching}) => {
+    const element = await wrapper.promise
+    if (refetching) element.replaceChildren()
+    await getSharedHighlighter(getHighlighterOptions(fileStream.options.lang, fileStream.options))
+    await fileStream.setup(feed.stream, element)
+  })
+  const plain = () => started.state === 'unresolved' || started.state === 'pending' || started.error !== undefined
 
   createRenderEffect(
     on(
@@ -71,7 +73,7 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
         feed.close()
         fileStream.cleanUp()
         feed = openFeed(contents)
-        void start().catch(() => undefined)
+        void refetch()
       },
       {defer: true},
     ),
@@ -85,8 +87,8 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
   return (
     <>
       <div ref={wrapper.resolve} class={props.class} style={props.style} />
-      <Show when={started.state === 'errored'}>
-        <pre class={props.class} style={props.style}>
+      <Show when={plain()}>
+        <pre class={props.plainClass ?? props.class} style={props.style}>
           {props.file.contents}
         </pre>
       </Show>
