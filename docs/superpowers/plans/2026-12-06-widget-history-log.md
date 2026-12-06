@@ -6,6 +6,7 @@
 commands as an append-only log per (widget, tab), and the widget replays the log on read.
 
 **Architecture:**
+
 - Pure functions in `@internal/storage-history` (`history-log.ts`) diff two stacks into commands, snapshot a stack,
   and replay commands.
 - The persistence machine tracks `base`, the stack the engine is known to hold. Its write effect carries that base,
@@ -49,12 +50,14 @@ zod, `@tanstack/history`.
 ### Task 1: Commands and the pure log functions
 
 **Files:**
+
 - Modify: `packages/protocol/src/schema/browser-tab.ts` (add only; nothing removed yet)
 - Modify: `packages/storage-history/src/stack.ts` (export `StackEntry` and `renumbered`)
 - Create: `packages/storage-history/src/history-log.ts`
 - Create: `packages/storage-history/test/unit/history-log.unit.test.ts`
 
 **Interfaces:**
+
 - Produces (protocol):
   - `HistoryCommand`, a zod discriminated union on `type`:
     - `entry`: `{index, href, state: z.looseObject({key: z.string().optional(), __TSR_key: z.string().optional()})}`
@@ -72,30 +75,43 @@ zod, `@tanstack/history`.
   - `replay(commands: readonly HistoryCommand[]): Stack | undefined`
 
 - [ ] **Step 1: Write the failing test** `history-log.unit.test.ts`. Write one `test` (one budget case), named
-  `'the engine’s snapshot plus the diff replays to the live stack, past the cap too, and a log that does not fit replays to what fits'`.
-  Loop inside it over these rows of events from `test/utils/stack-events.ts`, each cut at a `base` position:
+      `'the engine’s snapshot plus the diff replays to the live stack, past the cap too, and a log that does not fit replays to what fits'`.
+      Loop inside it over these rows of events from `test/utils/stack-events.ts`, each cut at a `base` position:
   1. push one;
-  2. replace;
+  2. replace, at index 1 (`replace()` in `stack-events.ts` carries `__TSR_index: 1`, and `step` keeps a replaced
+     entry's state as given);
   3. go back two;
   4. go back, then push over the forward entries;
   5. three pushes coalesced into one diff;
   6. 101 pushes from an empty stack, with base after push 99 and next after push 101 (drop).
 
   For each row:
+
   ```ts
   const base = before.reduce(step, emptyStack())
   const next = after.reduce(step, base)
   expect(replay([...snapshotCommands(base), ...commandsBetween(base, next)])).toEqual(next)
   ```
+
   Then these assertions:
+
   ```ts
   expect(replay([])).toBeUndefined()
-  expect(replay([{type: 'entry', index: 3, href: '/x', state: {}}, {type: 'index', index: 9}])).toBeUndefined()
-  const keyless = replay([{type: 'entry', index: 0, href: '/a', state: {}}, {type: 'index', index: 0}])
+  expect(
+    replay([
+      {type: 'entry', index: 3, href: '/x', state: {}},
+      {type: 'index', index: 9},
+    ]),
+  ).toBeUndefined()
+  const keyless = replay([
+    {type: 'entry', index: 0, href: '/a', state: {}},
+    {type: 'index', index: 0},
+  ])
   expect(keyless?.entries[0]?.state).toEqual({key: expect.any(String), __TSR_index: 0})
   ```
+
 - [ ] **Step 2: Run** `pnpm vitest run test/unit/history-log.unit.test.ts` in `packages/storage-history`. It should
-  FAIL because the module is missing.
+      FAIL because the module is missing.
 - [ ] **Step 3: Implement `history-log.ts`** per the spec's Pure parts.
   - Two entries match when their `href` and `state.key` are equal. An entry without a key matches nothing.
   - `entry` commands carry the state without `__TSR_index`.
@@ -103,18 +119,20 @@ zod, `@tanstack/history`.
     (`renumbered`) and clamps the index. An entry whose state has no `key` gets `freshState(position)`, as
     `decodeStack` does today. The fakes and the tests seed entries with only an `href`.
 - [ ] **Step 4: Run** the same command. Expected: PASS. Then run the gates for `@conciv/protocol` and
-  `@internal/storage-history`.
+      `@internal/storage-history`.
 - [ ] **Step 5: Commit** `feat(storage-history): a history change as commands, and their replay`.
 
 ### Task 2: The machine tracks what the engine holds
 
 **Files:**
+
 - Modify: `packages/storage-history/src/history-persist-machine.ts`
 - Modify: `packages/storage-history/src/history-persist.ts` (the runtime ignores `base` for now and still sends
   `encodeStack(stack)`, so this task stays green on today's wire)
 - Test: `packages/storage-history/test/unit/history-persist-machine.unit.test.ts`
 
 **Interfaces:**
+
 - Consumes: `WidgetHistoryAppendOutcome` (Task 1).
 - Produces:
   - `HistoryPersistEffect` write is `{type: 'write'; stack: Stack; base: Stack | undefined}`.
@@ -150,12 +168,14 @@ zod, `@tanstack/history`.
   - `written` sets `base` to the stack that was sent. `appends` becomes 0 after a rebuild and +1 otherwise.
   - `full` resends the latest stack with `base: undefined`.
   - `write-failed` keeps the latest stack pending with `base: undefined`.
+
 - [ ] **Step 4: Run** the test, then the `@internal/storage-history` gates. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(storage-history): the persistence machine knows what the engine holds`.
 
 ### Task 3: The wire, the engine log and the widget switch together
 
 **Files:**
+
 - **protocol:**
   - `packages/protocol/src/contract.ts`: `history.read` becomes `oc.input(WidgetHistoryRead).output(WidgetHistoryLog)`;
     `history.append` is `oc.input(WidgetHistoryAppend).output(WidgetHistoryAppendOutcome)`; `history.write` is
@@ -209,23 +229,24 @@ zod, `@tanstack/history`.
   - the retention cleanup deletes an aged row, and its re-read answers `{commands: []}`, so the cascade removed its
     commands.
 - [ ] **Step 2: Run** `pnpm vitest run test/it/widget-history.it.test.ts` in `packages/backend-defaults`. Expected:
-  FAIL.
+      FAIL.
 - [ ] **Step 3: Implement** the protocol, engine, migration, router, mount and fake engine.
   - The ancestor copy is `INSERT INTO widget_history_command SELECT widget, <new tab>, seq, command … WHERE tab = <nearest ancestor that has a row>`.
   - `append` runs in one transaction: the writer check (as `write` did), the truncate, the count check, the insert
     from `max(seq) + 1`, and `seen_at`.
 - [ ] **Step 4: Switch the widget:** the adapter, the runtime and the codec deletion. Then update the storage-history
-  tests, the shell journey and the reload spec.
+      tests, the shell journey and the reload spec.
 - [ ] **Step 5: Run the gates** for `@conciv/protocol`, `@conciv/backend-defaults`, `@internal/storage-history`,
-  `@conciv/test-utils` and `@internal/frontend-defaults`, then `pnpm test:affected` and `pnpm typecheck:affected`.
-  Then run the real-host reload test: `pnpm turbo run build --filter=@conciv/app`, then `reload.spec.ts` the way
-  `e2e/vite-react` runs its tests. Expected: all PASS, and the budgets unchanged
-  (`pnpm conciv-publish check-test-budget`).
+      `@conciv/test-utils` and `@internal/frontend-defaults`, then `pnpm test:affected` and `pnpm typecheck:affected`.
+      Then run the real-host reload test: `pnpm turbo run build --filter=@conciv/app`, then `reload.spec.ts` the way
+      `e2e/vite-react` runs its tests. Expected: all PASS, and the budgets unchanged
+      (`pnpm conciv-publish check-test-budget`).
 - [ ] **Step 6: Commit** `feat(backend-defaults, storage-history): the widget history is a log of commands the widget appends`.
 
 ### Task 4: Docs and changeset
 
 **Files:**
+
 - **storage-history:** `packages/storage-history/src/README.md` and the `package.json` `description`. The README
   changes:
   - Overview and Interface: `history-log.ts` replaces `codec.ts`, and the adapter is `read` / `append`;
@@ -242,6 +263,6 @@ zod, `@tanstack/history`.
   `@conciv/protocol`.
 
 - [ ] **Step 1: Write the docs and the changeset.** Run
-  `pnpm conciv-publish check-changesets --require-coverage --base origin/main`, `pnpm lint` and `pnpm format`.
-  Expected: clean.
+      `pnpm conciv-publish check-changesets --require-coverage --base origin/main`, `pnpm lint` and `pnpm format`.
+      Expected: clean.
 - [ ] **Step 2: Commit** `docs: the widget history log`.
