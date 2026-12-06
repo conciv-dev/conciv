@@ -45,6 +45,7 @@ export interface NormalizedResult extends Tool.Result {
 
 export interface Snapshot {
   readonly definitions: ReadonlyArray<ToolDefinition>
+  readonly rejected: ReadonlyArray<{readonly name: string; readonly error: EvlogError}>
   readonly codeMode?: {
     readonly tools: ReadonlyMap<string, Tool.Info>
     readonly namespaces: ReadonlyMap<string, Tool.Namespace>
@@ -260,6 +261,9 @@ export const layer = Layer.effect(
                     },
                   },
                 }),
+            rejected: data.errors.flatMap((entry) =>
+              entry.kind === 'tool' ? [{name: entry.name, error: entry.error}] : [],
+            ),
             definitions: Array.from(direct)
               .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),

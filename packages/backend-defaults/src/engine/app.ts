@@ -56,6 +56,7 @@ import {
   type ChatPlane,
   type CodeCapability,
   type SessionPort,
+  type UnavailableTool,
 } from '../backend-defaults.js'
 import {eq} from 'drizzle-orm'
 import {differenceBy, memoize} from 'es-toolkit'
@@ -820,6 +821,17 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.logError('[core] a plugin tool is left out: a built-in capability already has that name', {name}),
     ),
   )
+  const reportUnavailable = memoize(
+    (tool: UnavailableTool) =>
+      pluginHost.runFork(
+        Effect.logError('[core] a tool is left out of the tool list', {
+          name: tool.name,
+          code: tool.error.code,
+          error: tool.error,
+        }),
+      ),
+    {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
+  )
   const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
     toolDomainCapabilities(
       capabilities,
@@ -990,6 +1002,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     outsideCapabilities: async (sessionId) =>
       outsideRunCapabilities(await withPluginTools(sessionId, offeredCapabilities(sessionId))),
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
+    unavailable: reportUnavailable,
     sessionFor: async (header, nativeId) => runtime.forSession(await mcpSessionId(rows, header, nativeId)),
     forSession: (sessionId) => runtime.forSession(sessionId),
     tabOpen: (sessionId) => tabOpen(tabRowDeps, sessionId),

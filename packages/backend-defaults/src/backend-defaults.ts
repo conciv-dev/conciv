@@ -31,7 +31,7 @@ import {createUiChannel} from './approvals.js'
 import {MarkerId} from './marker-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {RunId} from './run-id.js'
-import {chatToolSet, type CodeCapability} from './code-mode.js'
+import {chatToolSet, type CodeCapability, type UnavailableTool} from './code-mode.js'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import {clearThread, runningThreadIds} from './stores.js'
@@ -46,8 +46,10 @@ export {
   toolCatalog,
   toolDomainCapabilities,
   type CodeCapability,
+  declaredText,
   type ToolCatalog,
   type ToolDomain,
+  type UnavailableTool,
 } from './code-mode.js'
 export type {SessionPort} from './turn.js'
 export {MarkerId} from './marker-id.js'
@@ -90,6 +92,7 @@ export type CodeSandbox = {
 export type CodeRunner = {
   code: CodeSandbox | null
   direct: CodeTool[]
+  unavailable: UnavailableTool[]
 }
 
 export type ChatPlane = {
@@ -266,12 +269,12 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     const capabilities = given ?? (await deps.capabilities(sessionId))
     const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, ...caller}, deps.driver !== null)
     const runner = server.codeRunner(toolSet.codeMode, toolSet.search)
-    if (runner === null && toolSet.direct.length === 0) return null
+    if (runner === null && toolSet.direct.length === 0 && toolSet.unavailable.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
       publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})
     const direct = codeTools(toolSet.direct, toolSet.directed, emit)
     const inventory = toolSet.inventory
-    if (runner === null || inventory === undefined) return {code: null, direct}
+    if (runner === null || inventory === undefined) return {code: null, direct, unavailable: toolSet.unavailable}
     return {
       code: {
         capabilities: toolSet.codeMode.map((tool) => ({name: tool.name, description: tool.description})),
@@ -288,6 +291,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         declaredCodes: new Set(capabilities.flatMap((capability) => capability.errors.map(({code}) => code))),
       },
       direct,
+      unavailable: toolSet.unavailable,
     }
   }
 

@@ -19,7 +19,16 @@ import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conci
 import {aiErrors} from '@conciv/errors'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
-import type {ChatPlane, CodeCapability, CodeRunner, CodeSandbox, CodeTool, ToolCatalog} from '../../backend-defaults.js'
+import {
+  declaredText,
+  type ChatPlane,
+  type CodeCapability,
+  type CodeRunner,
+  type CodeSandbox,
+  type CodeTool,
+  type ToolCatalog,
+  type UnavailableTool,
+} from '../../backend-defaults.js'
 import {
   handedOffReply,
   waitedReply,
@@ -41,6 +50,7 @@ export type CallDeps = {
   ) => Promise<CodeRunner | null>
   outsideCapabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
   catalog: () => Promise<ToolCatalog>
+  unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
   sessionFor: (header: SessionId | null, nativeId: HarnessSessionId | null) => Promise<SessionScope>
   forSession: (sessionId: SessionId) => SessionScope
@@ -96,10 +106,6 @@ const DECLARED_ERROR_PREFIX = /^((?:[a-z][a-z0-9-]*\.)*[A-Z][A-Z0-9_]+): /
 
 function allowed(): Promise<string | null> {
   return Promise.resolve(null)
-}
-
-function declaredText(error: {code?: string; message: string}): string {
-  return error.code === undefined ? error.message : `${error.code}: ${error.message}`
 }
 
 export function admitCaller(deps: CallDeps, request: CallRequest): Promise<string | null> {
@@ -205,17 +211,26 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         named: (done) => done,
         emit,
       })
-      return codeExecuteReply(result)
+      return codeExecuteReply(toldUnavailable(result, runner?.unavailable ?? []))
     },
     discover: (toolNames) =>
       allowedRun(admitted, request.signal, async () => {
         const discover = sandbox?.discover ?? null
+        const unavailable = (runner?.unavailable ?? []).filter((tool) => toolNames.includes(tool.name))
+        const asked = toolNames.filter((name) => !unavailable.some((tool) => tool.name === name))
+        const told = unavailable.map((tool) => ({name: tool.name, error: declaredText(tool.error)}))
+        if (asked.length === 0 && told.length > 0)
+          return {content: [{type: 'text', text: safeStringify({unavailable: told})}]}
         if (discover === null) return missing('discover_tools')
-        return codeDiscoverReply({tools: cappedValue(await discover.run(toolNames))})
+        const reply = codeDiscoverReply({tools: cappedValue(await discover.run(asked))})
+        if (told.length === 0) return reply
+        return {...reply, content: [...reply.content, {type: 'text', text: safeStringify({unavailable: told})}]}
       }),
     direct: (name, input) =>
       allowedRun(admitted, request.signal, async () => {
         const tool = runner?.direct.find((candidate) => candidate.name === name)
+        const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
+        if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
         if (tool === undefined) return missing(name)
         return runDirect(tool, input, calls)
       }),
@@ -224,6 +239,16 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
       return {content: [{type: 'text', text: safeStringify(waited)}]}
     },
   }
+}
+
+const NOT_DEFINED = /'external_(\w+)' is not defined/
+
+function toldUnavailable(result: CodeExecuteResult, unavailable: readonly UnavailableTool[]): CodeExecuteResult {
+  if (result.ok) return result
+  const name = NOT_DEFINED.exec(result.error.message)?.[1]
+  const tool = unavailable.find((candidate) => candidate.name === name)
+  if (tool === undefined) return result
+  return {...result, error: {message: declaredText(tool.error), code: tool.error.code}}
 }
 
 function replyText(reply: CodeReply): string {

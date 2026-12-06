@@ -30,6 +30,7 @@ export type CodeCapability = {
   inputSchema: SchemaInput
   outputSchema?: SchemaInput
   execute: (input: unknown, request: ToolRequest) => Promise<CapabilityResult>
+  unavailable?: EvlogError
 }
 
 export type CapabilityResult = {value: unknown; files: ChatContentPart[]; text: string[]}
@@ -250,6 +251,7 @@ export function toolDomainCapabilities<R>(
   const added = [
     ...(codeMode === undefined ? [] : codeModeCapabilities(codeMode, current, run)),
     ...directCapabilities(snapshot, current, run),
+    ...snapshot.rejected.map(rejectedCapability),
   ]
   added.filter(taken).forEach((capability) => collided(capability.name))
   return [...offered, ...added.filter((capability) => !taken(capability))]
@@ -380,6 +382,7 @@ function sandboxDiscovery(capabilities: readonly CodeCapability[]): {
 }
 
 export type ChatToolSet = {
+  unavailable: UnavailableTool[]
   inventory: CodeModeCatalog.Inventory | undefined
   search: SandboxSearch | null
   codeMode: ChatTool[]
@@ -422,26 +425,52 @@ function valueParts(value: unknown): ChatContentPart[] {
   return [{type: 'text', content: typeof value === 'string' ? value : safeStringify(value)}]
 }
 
+export type UnavailableTool = {name: string; error: EvlogError}
+
 export type ToolCatalog = {
   inventory: CodeModeCatalog.Inventory | null
   direct: CodeCapability[]
-  leftOut: EvlogError[]
+  unavailable: UnavailableTool[]
 }
 
-function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapability, EvlogError> {
+function rejectedCapability({name, error}: Tool.Snapshot['rejected'][number]): CodeCapability {
+  return {
+    name,
+    path: name,
+    description: error.message,
+    errors: [],
+    inputSchema: {type: 'object', properties: {}},
+    execute: () => Promise.reject(error),
+    unavailable: error,
+  }
+}
+
+function readableSchemas(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
+  if (capability.unavailable !== undefined) return Effect.fail({name: capability.name, error: capability.unavailable})
   return Effect.try({
     try: () => {
       describeSchemas(capability.inputSchema, capability.outputSchema)
       return capability
     },
-    catch: (cause) => aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+    catch: (cause) => ({
+      name: capability.name,
+      error: aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+    }),
   })
 }
 
+function readableCapabilities(capabilities: readonly CodeCapability[]): [CodeCapability[], UnavailableTool[]] {
+  return Effect.runSync(Effect.partition(capabilities, readableSchemas))
+}
+
+export function declaredText(error: EvlogError): string {
+  return error.code === undefined ? error.message : `${error.code}: ${error.message}`
+}
+
 export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
-  const [sandboxed, direct] = partition(capabilities, (capability) => codeMode && capability.direct !== true)
-  const [readable, leftOut] = Effect.runSync(Effect.partition(sandboxed, readableSchemas))
-  return {inventory: readable.length === 0 ? null : sandboxDiscovery(readable).inventory, direct, leftOut}
+  const [readable, unavailable] = readableCapabilities(capabilities)
+  const [sandboxed, direct] = partition(readable, (capability) => codeMode && capability.direct !== true)
+  return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct, unavailable}
 }
 
 export function chatToolSet(
@@ -449,8 +478,10 @@ export function chatToolSet(
   request: ToolRequest,
   codeMode: boolean,
 ): ChatToolSet {
-  const [sandboxed, directed] = partition(capabilities, (capability) => codeMode && capability.direct !== true)
+  const [readable, unavailable] = readableCapabilities(capabilities)
+  const [sandboxed, directed] = partition(readable, (capability) => codeMode && capability.direct !== true)
   return {
+    unavailable,
     ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
     direct: directed.map((capability) => chatTool(capability, request, false)),

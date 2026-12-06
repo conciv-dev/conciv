@@ -14,7 +14,7 @@ import {
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
-import type {CodeCapability, ToolCatalog} from '../../backend-defaults.js'
+import {declaredText, type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../backend-defaults.js'
 import {createMCPServer, DISCOVER_DESCRIPTION, nestedInput} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
@@ -123,15 +123,43 @@ function engineTools(deps: CallDeps, catalog: ToolCatalog, staleness: EngineStal
           if (!parsed.success) return failedReply(parsed.error)
           return inSession(parsed.data.tab, 'act', (code) => code.direct(capability.name, parsed.data.input))
         }),
-      catch: (cause) => aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+      catch: (cause): UnavailableTool => ({
+        name: capability.name,
+        error: aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
+      }),
     })
   const [directTools, leftOut] = Effect.runSync(Effect.partition(catalog.direct, directTool))
-  deps.runtime.runFork(
-    Effect.forEach([...catalog.leftOut, ...leftOut], (error) =>
-      Effect.logError('[mcp] a tool is left out of the tool list', {code: error.code, error}),
-    ),
+  const unavailable = [...catalog.unavailable, ...leftOut]
+  unavailable.forEach(deps.unavailable)
+  return {
+    tools: [...sandboxTools(catalog, staleness, inSession), ...directTools, listTabsTool(deps, request)],
+    unavailable,
+  }
+}
+
+const UnavailableCallSchema = z.object({
+  jsonrpc: z.literal('2.0'),
+  id: z.union([z.string(), z.number()]),
+  method: z.literal('tools/call'),
+  params: z.object({name: z.string()}),
+})
+
+async function unavailableCall(raw: Request, unavailable: readonly UnavailableTool[]) {
+  if (unavailable.length === 0) return null
+  const call = UnavailableCallSchema.safeParse(
+    await raw
+      .clone()
+      .json()
+      .catch(() => null),
   )
-  return [...sandboxTools(catalog, staleness, inSession), ...directTools, listTabsTool(deps, request)]
+  if (!call.success) return null
+  const tool = unavailable.find((each) => each.name === call.data.params.name)
+  if (tool === undefined) return null
+  return {
+    jsonrpc: '2.0' as const,
+    id: call.data.id,
+    result: {content: [{type: 'text' as const, text: declaredText(tool.error)}], isError: true},
+  }
 }
 
 const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
@@ -144,10 +172,13 @@ const app = new Hono<{Variables: McpVars}>().post('/', async (c) => {
     signal: c.req.raw.signal,
   }
   const [catalog, staleness] = await Promise.all([deps.catalog(), deps.staleness()])
+  const {tools, unavailable} = engineTools(deps, catalog, staleness, request)
+  const refused = await unavailableCall(c.req.raw, unavailable)
+  if (refused !== null) return c.json(refused)
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,
-    tools: engineTools(deps, catalog, staleness, request),
+    tools,
     onerror: (error) => deps.runtime.runFork(Effect.logError('[mcp] the MCP server failed', {error})),
   })
   return server.handle(c.req.raw)
