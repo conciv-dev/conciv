@@ -7,8 +7,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {Permission, usePermission} from '../../tools/primitives/permission.js'
 import {OUTCOME_TONE} from '../../tools/primitives/tool-presentation.js'
 import {FOCUS} from '../classes.js'
-import {TRACE_INDENT, TRACE_MICROLABEL} from './trace-row.js'
-import {RAIL_MARK} from './rail.js'
+import {TRACE_MICROLABEL} from './trace-row.js'
 
 const FRAME =
   'flex flex-col gap-2 flex-1 min-w-0 rounded-chat-sm px-3 py-2 bg-chat-perm-bg border border-chat-perm-line'
@@ -25,7 +24,6 @@ const DENY = `${BUTTON_BASE} border border-transparent text-chat-text-2 hover:bg
 const ALWAYS = `${BUTTON_BASE} border !border-chat-line text-chat-text-2 hover:bg-chat-fill hover:!border-chat-perm-line`
 const HINT = 'text-cap-box select-none text-chat-micro leading-none font-chat-mono opacity-70'
 const REQUEST_ITEM = 'list-none min-w-0 relative'
-const REQUEST_LINE = 'relative flex min-w-0 items-start rail-at-half-gutter'
 
 const DECISION_MESSAGE = {approved: 'Allowed the request', denied: 'Denied the request'} as const
 
@@ -57,63 +55,61 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
   return (
     <Show when={permission.pending() || decision() !== undefined}>
       <li class={REQUEST_ITEM} data-agent-hidden="">
-        <div class={`${REQUEST_LINE}  ${TRACE_INDENT}  ${RAIL_MARK}`}>
-          <div
-            ref={bindKeys}
-            role="group"
-            aria-label="Permission request"
-            tabindex={permission.pending() ? '0' : undefined}
-            class={`${FRAME}  ${FOCUS}`}
-          >
-            <div class={HEADER}>
-              <span class={WARN_GLYPH} aria-hidden="true">
-                ⚠
-              </span>
-              <span class={HEADER_LABEL}>Permission</span>
-            </div>
-            <p class={TARGET}>{local.target}</p>
-            <Show when={local.explanation}>{(explanation) => <p class={EXPLANATION}>{explanation()}</p>}</Show>
-            <div class={ACTIONS}>
-              <Show
-                when={permission.pending()}
-                fallback={
-                  <Show when={decision()}>
-                    {(settled) => (
-                      <span class={DECISION_CHIP[settled()].class}>
-                        <Show when={settled() === 'denied'}>
-                          <Ban class="icon-line shrink-0" aria-hidden="true" />
-                        </Show>
-                        <span class="text-cap-box">{DECISION_CHIP[settled()].label}</span>
-                      </span>
-                    )}
-                  </Show>
-                }
-              >
-                <Button variant="plain" size="none" class={APPROVE} onClick={permission.approve}>
-                  Allow once
-                  <span class={HINT} aria-hidden="true">
-                    ⌘⏎
-                  </span>
-                </Button>
-                <Show when={permission.savable()}>
-                  <Button
-                    variant="plain"
-                    size="none"
-                    class={ALWAYS}
-                    title="Allows this in this project from now on"
-                    onClick={permission.always}
-                  >
-                    Allow always
-                  </Button>
+        <div
+          ref={bindKeys}
+          role="group"
+          aria-label="Permission request"
+          tabindex={permission.pending() ? '0' : undefined}
+          class={`${FRAME}  ${FOCUS}`}
+        >
+          <div class={HEADER}>
+            <span class={WARN_GLYPH} aria-hidden="true">
+              ⚠
+            </span>
+            <span class={HEADER_LABEL}>Permission</span>
+          </div>
+          <p class={TARGET}>{local.target}</p>
+          <Show when={local.explanation}>{(explanation) => <p class={EXPLANATION}>{explanation()}</p>}</Show>
+          <div class={ACTIONS}>
+            <Show
+              when={permission.pending()}
+              fallback={
+                <Show when={decision()}>
+                  {(settled) => (
+                    <span class={DECISION_CHIP[settled()].class}>
+                      <Show when={settled() === 'denied'}>
+                        <Ban class="icon-line shrink-0" aria-hidden="true" />
+                      </Show>
+                      <span class="text-cap-box">{DECISION_CHIP[settled()].label}</span>
+                    </span>
+                  )}
                 </Show>
-                <Button variant="plain" size="none" class={DENY} onClick={permission.reject}>
-                  Deny
-                  <span class={HINT} aria-hidden="true">
-                    esc
-                  </span>
+              }
+            >
+              <Button variant="plain" size="none" class={APPROVE} onClick={permission.approve}>
+                Allow once
+                <span class={HINT} aria-hidden="true">
+                  ⌘⏎
+                </span>
+              </Button>
+              <Show when={permission.savable()}>
+                <Button
+                  variant="plain"
+                  size="none"
+                  class={ALWAYS}
+                  title="Allows this in this project from now on"
+                  onClick={permission.always}
+                >
+                  Allow always
                 </Button>
               </Show>
-            </div>
+              <Button variant="plain" size="none" class={DENY} onClick={permission.reject}>
+                Deny
+                <span class={HINT} aria-hidden="true">
+                  esc
+                </span>
+              </Button>
+            </Show>
           </div>
         </div>
         <p role="status" aria-live="polite" class="sr-only">

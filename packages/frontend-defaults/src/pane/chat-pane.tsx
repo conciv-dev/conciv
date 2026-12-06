@@ -10,7 +10,6 @@ import {
   Suspense,
   untrack,
   type JSX,
-  splitProps,
 } from 'solid-js'
 import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
 import {z} from 'zod'
@@ -37,7 +36,6 @@ import {
   type TurnItem,
   type ThreadTurnProps,
   type TurnPrefixSource,
-  TURN_MEASURE_CLASS,
 } from '@conciv/ui-kit-chat'
 import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
@@ -51,7 +49,6 @@ import {
   SyntheticMetadataSchema,
   type ChatMessage,
   type SendContent,
-  type ToolCallPart,
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
@@ -79,6 +76,7 @@ import {DeletedSessionPanel} from './deleted-session-panel.js'
 import {PaneAlert} from './pane-alert.js'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {QueueStrip} from './queue-strip.js'
+import {PermissionStrip} from './permission-strip.js'
 import {
   createPaneSession,
   SessionComposerBinding,
@@ -93,8 +91,6 @@ import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
 import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
-import type {ApprovalAsk} from '@conciv/types/chat-event-types'
-import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 
 const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
@@ -144,41 +140,6 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
       void deps.decide(approvalId, reply).catch(deps.onError)
     },
   }
-}
-
-const LIST = `relative flex flex-col gap-1.5 min-w-0 p-0 list-none self-stretch ${TURN_MEASURE_CLASS}`
-
-function askPart(ask: ApprovalAsk): ToolCallPart {
-  const part: ToolCallPart = {
-    type: 'tool-call',
-    id: ask.toolCallId,
-    name: ask.toolName,
-    arguments: JSON.stringify(ask.input ?? {}),
-    state: 'approval-requested',
-    approval: {id: ask.approvalId, needsApproval: true},
-  }
-  return ask.permission === undefined ? part : {...part, metadata: {permission: ask.permission}}
-}
-
-function PendingApprovals(props: {asks: ApprovalAsk[]; ctx: ToolViewCtx}): JSX.Element {
-  const [local] = splitProps(props, ['asks', 'ctx'])
-  return (
-    <ul class={LIST} aria-label="Permission requests" data-agent-hidden="">
-      <For each={local.asks}>
-        {(ask) => {
-          const part = askPart(ask)
-          return (
-            <TracePermissionBlock
-              part={part}
-              ctx={local.ctx}
-              target={ask.toolName}
-              explanation={local.ctx.catalog.meta(part.name)?.summary}
-            />
-          )
-        }}
-      </For>
-    </ul>
-  )
 }
 
 const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-chat-bg'
@@ -683,9 +644,6 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     <Show when={compacting()}>
                       <Divider kind="compact" pending />
                     </Show>
-                    <Show when={asks().length > 0}>
-                      <PendingApprovals asks={asks()} ctx={toolCtx} />
-                    </Show>
                     <Show when={narrating() && asks().length === 0}>
                       <NarrationRow />
                     </Show>
@@ -721,6 +679,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     <SessionComposerPills pane={pluginSession} />
                   </div>
                 </div>
+                <PermissionStrip asks={asks()} ctx={toolCtx} />
                 <QueueStrip queue={chat.queue()} />
                 <DraftUnsavedNotice sessionId={sessionId} retry={draftStorage.retry} keptHere={draftStorage.keptHere} />
                 <Suspense>
