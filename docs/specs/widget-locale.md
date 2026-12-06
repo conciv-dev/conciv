@@ -23,6 +23,10 @@ not change the direction.
   `Format` part in `LocaleProvider` with `locale={navigator.language}`. The provider holds only that one `Format`
   part, which has no direction, so nothing else in the widget changes.
 - `navigator.language` is what the browser's own `Intl` default uses, so Ark and the plain `Intl` strings agree.
+- The wrappers read it through `createReaderLocale()` beside them: `'en-US'` (Ark's own default) on the server, so a
+  server render does not throw; `'en-US'` while hydrating, switching to `navigator.language` once mounted
+  (`createIsMounted`), so a hydrated render matches the server first; and `navigator.language` from the first render
+  in a plain browser render, how the widget always mounts, so there is no flash.
 - Not changed: no provider in the shell, no locale setting, no locale in the plugin API. A user-chosen locale is a
   separate feature if anyone asks for it.
 
