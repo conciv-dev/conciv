@@ -372,10 +372,7 @@ export interface Layout {
 export type StorageScope =
   | 'global'
   | 'project'
-  | {
-      readonly server: string
-      readonly directory?: string
-    }
+  | 'server'
   | {
       readonly session: SessionRef
     }
@@ -391,8 +388,9 @@ export interface StoreOptions<S extends StandardSchemaV1<unknown, object>> {
 export interface Storage {
   /**
    * Opens a durable, schema-decoded store. For keys only known at runtime, such as one per server and directory;
-   * declare `stores` in the definition for keys known up front. Derive nothing from it, such as a request, before
-   * `value` is defined.
+   * declare `stores` in the definition for keys known up front. Scope `'server'` keeps it on the engine the widget runs
+   * on, in its settings, per project, for every browser. Derive nothing from it, such as a request, before `value` is
+   * defined.
    *
    * @param key - The store's key in your namespace.
    * @param options - Its schema, initial value, scope and older homes.

@@ -110,16 +110,12 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   }
   const layout = observableStream(observable(() => ({router: tabState('router'), query: tabState('query')})))
   const fly = addFliers(ctx, targets)
-  const server = ctx.servers.list().find((id) => ctx.servers.get(id)?.builtin === true)
-  const saved =
-    server === undefined
-      ? undefined
-      : ctx.storage.store('devtools-buttons', {
-          schema: SavedButtons,
-          initial: {buttons: FlightMachine.unseen},
-          scope: {server},
-        })
-  const storedButtons = createMemo(() => (saved?.ready() ? saved.value?.buttons : undefined))
+  const saved = ctx.storage.store('devtools-buttons', {
+    schema: SavedButtons,
+    initial: {buttons: FlightMachine.unseen},
+    scope: 'server',
+  })
+  const storedButtons = createMemo(() => (saved.ready() ? saved.value?.buttons : undefined))
   const storedEvents = observableStream(observable(storedButtons)).pipe(
     Stream.filter((buttons) => buttons !== undefined),
     Stream.map((buttons): FlightMachine.Event => ({type: 'loaded', buttons})),
@@ -175,7 +171,7 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
             )
           case 'persist':
             return Effect.sync(() =>
-              saved?.update((draft) => {
+              saved.update((draft) => {
                 draft.buttons[action.id] = action.saved
               }),
             )
