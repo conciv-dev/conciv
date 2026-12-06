@@ -278,7 +278,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 
 - Modify: `packages/plugins/page/package.json` (remove the `./test-utils` export)
 - Delete: `packages/plugins/page/src/test-utils.ts`
-- Modify: `packages/plugins/{recorder,tanstack,terminal,whiteboard}/test/e2e/*.e2e.test.tsx` (`builtins[0]` from `@internal/plugin-page/builtins` instead of `pageTestPlugin`)
+- Modify: every user of `pageTestPlugin` (`git grep -ln pageTestPlugin`: `packages/plugins/{recorder,tanstack,terminal,whiteboard}/test/e2e/*.e2e.test.tsx`, and page's own `test/e2e/page.e2e.test.tsx` and `test/utils/widget-page.ts`) takes `builtins[0]` from `@internal/plugin-page/builtins` instead
 - Modify: `packages/frontend-test-utils/src/frontend-test-utils.tsx:83` (pass `options` when the entry is built in by the same rule `render-test-app.tsx:62` uses, so no caller sets `builtin: true`)
 - Move: `packages/plugins/test-runner/src/test-utils.ts` to `packages/plugins/test-runner/test/utils/test-run-state.ts`; remove its `./test-utils` export; update `tests-panel.e2e.test.tsx` and `docs/agents/testing.md`
 
