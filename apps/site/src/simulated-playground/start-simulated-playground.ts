@@ -48,28 +48,31 @@ const TYPED_MS = 900
 
 const WATCHED: MutationObserverInit = {subtree: true, childList: true, attributes: true, characterData: true}
 
-function aborted(signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve()
-  return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), {once: true}))
+const LOGGED: MutationObserverInit = {subtree: true, childList: true, characterData: true}
+
+function orAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T | undefined> {
+  if (signal.aborted) return Promise.resolve(undefined)
+  return new Promise((resolve, reject) => {
+    const stop = (): void => resolve(undefined)
+    signal.addEventListener('abort', stop, {once: true})
+    void promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
 }
 
-function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, milliseconds)
-    void aborted(signal).then(() => {
-      clearTimeout(timer)
-      resolve()
-    })
-  })
+async function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
+  const elapsed = Promise.withResolvers<void>()
+  const timer = setTimeout(elapsed.resolve, milliseconds)
+  await orAborted(elapsed.promise, signal)
+  clearTimeout(timer)
 }
 
 function createClock(reducedMotion: boolean) {
   const state: {speed: number; held: PromiseWithResolvers<void> | undefined} = {speed: 1, held: undefined}
   const resumed = (): Promise<void> => state.held?.promise ?? Promise.resolve()
   const wait = async (milliseconds: number, signal: AbortSignal): Promise<void> => {
-    await Promise.race([resumed(), aborted(signal)])
+    await orAborted(resumed(), signal)
     if (!reducedMotion) await pause(milliseconds / state.speed, signal)
-    await Promise.race([resumed(), aborted(signal)])
+    await orAborted(resumed(), signal)
   }
   return {
     wait,
@@ -96,26 +99,42 @@ function widgetRoot(host: HTMLElement): ShadowRoot {
   return root
 }
 
-function untilShown(
+async function untilShown(
   root: ShadowRoot,
   find: () => SemanticNode | undefined,
   signal: AbortSignal,
 ): Promise<SemanticNode | undefined> {
   const found = find()
-  if (found !== undefined || signal.aborted) return Promise.resolve(found)
-  return new Promise((resolve) => {
-    const observer = new MutationObserver(() => {
-      const shown = find()
-      if (shown === undefined) return
-      observer.disconnect()
-      resolve(shown)
-    })
-    observer.observe(root, WATCHED)
-    void aborted(signal).then(() => {
-      observer.disconnect()
-      resolve(undefined)
-    })
+  if (found !== undefined || signal.aborted) return found
+  const shown = Promise.withResolvers<SemanticNode>()
+  const observer = new MutationObserver(() => {
+    const node = find()
+    if (node !== undefined) shown.resolve(node)
   })
+  observer.observe(root, WATCHED)
+  const node = await orAborted(shown.promise, signal)
+  observer.disconnect()
+  return node
+}
+
+function loggedText(log: Element): string {
+  const copy = log.cloneNode(true)
+  if (!(copy instanceof Element)) return ''
+  copy.querySelectorAll('[role="status"]').forEach((status) => status.remove())
+  return copy.textContent
+}
+
+async function nextLogged(root: ShadowRoot, signal: AbortSignal): Promise<void> {
+  const log = root.querySelector('[role="log"]')
+  if (log === null) return
+  const before = loggedText(log)
+  const changed = Promise.withResolvers<void>()
+  const observer = new MutationObserver(() => {
+    if (loggedText(log) !== before) changed.resolve()
+  })
+  observer.observe(log, LOGGED)
+  await orAborted(changed.promise, signal)
+  observer.disconnect()
 }
 
 async function drain(events: AsyncIterator<unknown>): Promise<void> {
@@ -171,8 +190,12 @@ export async function startSimulatedPlayground({
   const client = makeEngineRpcClient(() => engine.connection)
   const queued: {gate: FakeGate | undefined} = {gate: undefined}
   const nextGate = (): FakeGate => {
-    const gate = queued.gate ?? engine.gate()
+    if (queued.gate !== undefined) return queued.gate
+    const gate = engine.gate()
     queued.gate = gate
+    void gate.started.then(() => {
+      if (queued.gate === gate) queued.gate = undefined
+    })
     return gate
   }
   const runEnded = async (signal: AbortSignal): Promise<void> => {
@@ -201,15 +224,17 @@ export async function startSimulatedPlayground({
     gate: FakeGate,
     signal: AbortSignal,
   ): Promise<FakeGate | undefined> => {
-    await Promise.race([gate.started, aborted(signal)])
+    await orAborted(gate.started, signal)
     if (signal.aborted) return undefined
-    queued.gate = undefined
-    onStep(index + 1)
     await clock.wait(step.holdMs, signal)
     if (signal.aborted) return undefined
     engine.reply(step.reply)
     const next = index < script.steps.length - 1 ? nextGate() : undefined
+    const shown = nextLogged(root, signal)
     gate.release()
+    await shown
+    if (signal.aborted) return undefined
+    onStep(index + 1)
     return next
   }
   const play = async (signal: AbortSignal): Promise<void> => {
