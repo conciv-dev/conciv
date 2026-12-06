@@ -13,6 +13,7 @@ import {
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {ReactiveMap} from '@solid-primitives/map'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import {useTooltipContext} from '@ark-ui/solid/tooltip'
 import {Tooltip} from './tooltip.js'
 
@@ -25,6 +26,14 @@ export const CLIP_REVEAL = 'max-w-100 wrap-anywhere'
 function isClipped(element: HTMLElement | undefined): boolean {
   if (element === undefined) return false
   return element.scrollWidth - element.clientWidth > ROUNDING_SLACK
+}
+
+function opensOnlyWhenClipped(element: HTMLElement): void {
+  const keepClosed = (event: PointerEvent): void => {
+    if (!isClipped(element)) event.preventDefault()
+  }
+  makeEventListener(element, 'pointermove', keepClosed, {capture: true})
+  makeEventListener(element, 'pointerover', keepClosed, {capture: true})
 }
 
 export type ClipReveal = {
@@ -177,6 +186,7 @@ function ScopedTruncatedText(props: TruncatedTextProps & {scope: SharedTooltip})
           {...local.scope.describe(value, triggerProps())}
           ref={(element) => {
             node.element = element
+            opensOnlyWhenClipped(element)
           }}
           class={`truncate ${local.class ?? ''}`}
         >
@@ -209,7 +219,10 @@ function OwnTruncatedText(props: TruncatedTextProps): JSX.Element {
         asChild={(triggerProps) => (
           <span
             {...revealTriggerProps(reveal, triggerProps())}
-            ref={reveal.ref}
+            ref={(element) => {
+              reveal.ref(element)
+              opensOnlyWhenClipped(element)
+            }}
             class={`truncate ${local.class ?? ''}`}
           >
             {local.children ?? local.text}
