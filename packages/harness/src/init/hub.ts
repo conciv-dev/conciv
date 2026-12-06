@@ -47,12 +47,12 @@ const HUB_DIR = 'hub'
 const HUB_CLI = '@conciv/cli@latest'
 
 function hubBin(home: string): string | null {
-  const bin = join(home, HUB_DIR, 'lib', 'node_modules', '@conciv', 'cli', 'dist', 'bin.js')
+  const prefix = process.platform === 'win32' ? [HUB_DIR] : [HUB_DIR, 'lib']
+  const bin = join(home, ...prefix, 'node_modules', '@conciv', 'cli', 'dist', 'bin.js')
   return existsSync(bin) ? bin : null
 }
 
 async function installHubCli(home: string, run: Run): Promise<HubOutcome> {
-  if (process.platform === 'win32') return {ok: true}
   const argv = ['npm', 'install', '-g', '--prefix', join(home, HUB_DIR), HUB_CLI, '--no-audit', '--no-fund']
   const installed = await run(argv, {timeout: HUB_INSTALL_TIMEOUT_MS, started: () => null})
   return installed.ok ? {ok: true} : {ok: false, message: installed.message}
