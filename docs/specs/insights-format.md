@@ -16,8 +16,10 @@ one way, with one locale source (Ark's locale context).
 - `UiFormatNumberProps`: `value: number` plus the `Intl.NumberFormatOptions` Ark's `Format.Number` takes (`style`,
   `unit`, `unitDisplay`, `currency`, `minimumFractionDigits`, `maximumFractionDigits`, `notation`, ...): the same
   props as Ark's `FormatNumberProps`, passed through. It renders Ark's `Format.Number` and nothing else.
-- Wired in `packages/frontend-app-api/src/plugin/ui.tsx` beside `RelativeTime`. If the kit has no wrapper, the
-  internal ui renders Ark's `Format.Number` directly (as the kit's `relative-time.tsx` does); no new kit component.
+- Only ui-kit-system may import Ark (`no-restricted-imports`), so the kit gets `FormatNumber` beside
+  `relative-time.tsx` and `byte-size.tsx`: Ark's `Format.Number` with the props passed through, nothing more. The
+  maintainer's request for `ui.FormatNumber` covers this kit part. `packages/frontend-app-api/src/plugin/ui.tsx` wires
+  it beside `RelativeTime`.
 
 ## Insights
 
