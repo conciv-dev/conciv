@@ -30,7 +30,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
   },
   {
@@ -46,7 +46,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'discover_tools',
     description:
-      'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab.',
+      'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab. Pass an empty toolNames to list every capability by name, grouped by namespace, with its one-line summary and no signature; then ask for the ones you need by name.',
     inputSchema: {
       type: 'object',
       properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},

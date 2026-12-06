@@ -80,6 +80,8 @@ describe('the hub', () => {
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
+    expect(tools.find((tool) => tool.name === 'discover_tools')?.description).toContain('Pass an empty toolNames')
+    expect(tools.find((tool) => tool.name === 'list_tabs')?.description).toContain('state unauthorized')
     const alwaysLoaded = {'anthropic/alwaysLoad': true}
     expect(await rawHub(engine.home).request('tools/list', {})).toMatchObject({
       tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
@@ -114,8 +116,8 @@ describe('the hub', () => {
       tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized],
       unreachable: [],
     })
-    const listed = await cli(['tools', 'tabs'], {engine})
-    expect(JSON.parse(listed.stdout)).toEqual({
+    const toolsTabs = await cli(['tools', 'tabs'], {engine})
+    expect(JSON.parse(toolsTabs.stdout)).toEqual({
       ok: true,
       data: {tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized], unreachable: []},
     })

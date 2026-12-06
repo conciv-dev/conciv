@@ -127,9 +127,11 @@ export async function withEngineMcp<Value>(
   try {
     return await run(client)
   } finally {
-    await client.close().catch((error: unknown) =>
-      log.error({action: 'engine mcp', message: 'closing the engine MCP client failed', error}),
-    )
+    await client
+      .close()
+      .catch((error: unknown) =>
+        log.error({action: 'engine mcp', message: 'closing the engine MCP client failed', error}),
+      )
   }
 }
 
