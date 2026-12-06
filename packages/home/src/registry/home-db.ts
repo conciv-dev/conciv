@@ -8,7 +8,7 @@ import {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {homeErrors} from '@conciv/errors'
 import {homeMigrations} from './home-migrations.gen.js'
-import {openDatabase} from '@conciv/types/migration-lock'
+import {openDatabase} from '../migration-lock.js'
 import {openMigratedDb} from './migrated-db.js'
 import {engines, hubConnections as hubConnectionsTable, hubOperations, hubRevocations} from './home-schema.js'
 

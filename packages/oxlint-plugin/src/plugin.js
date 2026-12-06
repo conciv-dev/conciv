@@ -11,6 +11,7 @@ import noLocatorPoll from './no-locator-poll.js'
 import maxTestTimeout from './max-test-timeout.js'
 import noMocks from './no-mocks.js'
 import noModuleState from './no-module-state.js'
+import noNodeImport from './no-node-import.js'
 import noPredicateWaits from './no-predicate-waits.js'
 import noQueryExistenceAssert from './no-query-existence-assert.js'
 import noSignalRef from './no-signal-ref.js'
@@ -266,6 +267,7 @@ export default {
     'no-locator-poll': noLocatorPoll,
     'no-mocks': noMocks,
     'no-module-state': noModuleState,
+    'no-node-import': noNodeImport,
     'no-of-suffix': noOfSuffix,
     'no-predicate-waits': noPredicateWaits,
     'no-query-existence-assert': noQueryExistenceAssert,

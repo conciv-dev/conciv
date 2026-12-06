@@ -184,6 +184,10 @@
       "rules": {"conciv/no-inner-html": "off"}
     },
     {
+      "files": ["packages/plugins/page/src/**"],
+      "rules": {"conciv/no-node-import": "error"}
+    },
+    {
       "files": ["apps/site/src/components/mermaid.tsx"],
       "rules": {"react/no-danger": "off"}
     },

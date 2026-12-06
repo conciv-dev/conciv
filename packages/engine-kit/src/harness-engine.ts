@@ -6,7 +6,7 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {ConfigProvider, type Layer} from 'effect'
 import {isMatch} from 'es-toolkit/compat'
 import {rpcStream} from '@conciv/client/chat'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {browserClient} from './browser-client.js'
 import {type EngineStaleness} from '@conciv/protocol'
@@ -15,8 +15,8 @@ import {ChatEventType, runLifecycleEvent, type ChatEvent} from '@conciv/types/ch
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
-import {revokeBrowsers} from '@conciv/types/engine-trust'
-import {concivStateDir} from '@conciv/types/state-types'
+import {revokeBrowsers} from '@conciv/home/engine-trust'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {z} from 'zod'
 import {toolClients, type ToolClients} from './call-tool.js'
 import {holdTestClock, realClock, type HarnessEngineClock, type HeldClock} from './clock.js'
@@ -40,7 +40,7 @@ type EngineTimeouts = {
 
 export type HarnessEngineSetting = {scope: 'project' | 'global'; namespace: string; key: string; value: unknown}
 
-export type EngineStart = {
+type EngineStart = {
   directory?: string
   timeouts?: EngineTimeouts
   harnesses?: ScriptedHarness[]
@@ -52,7 +52,7 @@ export type EngineStart = {
   tokensPerSecond?: number
   home?: string
   git?: boolean
-  plugins?: readonly Plugin[]
+  plugins?: readonly Plugin<Services>[]
   simulation?: true
 }
 
@@ -76,7 +76,7 @@ export type BackendStart = {
   launchEditor: (file: string, line: number, column?: number) => void
   port?: {exact: number}
   accessToken?: string
-  plugins: readonly Plugin[] | undefined
+  plugins: readonly Plugin<Services>[] | undefined
   simulation: typeof startSimulation
 }
 

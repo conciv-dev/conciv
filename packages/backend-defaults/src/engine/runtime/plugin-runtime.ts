@@ -1,5 +1,5 @@
 import type {HarnessAdapter} from '@conciv/harness'
-import type {Plugin as EffectPlugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Model from '@conciv/protocol/schema/model'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type {createChatPlane} from '../../backend-defaults.js'
@@ -236,7 +236,7 @@ export type PluginRuntimeInput = {
   engineId: string
   ids: Identifier.Maker
   config: Pick<ResolvedConcivConfig, 'plugins' | 'policies' | 'permissions' | 'historyRetention'>
-  plugins: readonly EffectPlugin[]
+  plugins: readonly EffectPlugin<Services>[]
   httpClient: Layer.Layer<HttpClient.HttpClient> | undefined
   harness: HarnessAdapter
   bundler: Bundler.BundlerBridge | undefined

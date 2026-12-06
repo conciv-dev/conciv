@@ -6,7 +6,7 @@ import getPort from 'get-port'
 import {z} from 'zod'
 import {ConcivConfigSchema, readLogLevel, type ConcivConfig} from '@conciv/types/config-types'
 import {startHostLog} from './host-log.js'
-import {concivStateDir} from '@conciv/types/state-types'
+import {concivStateDir} from '@conciv/home/state-dir'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
