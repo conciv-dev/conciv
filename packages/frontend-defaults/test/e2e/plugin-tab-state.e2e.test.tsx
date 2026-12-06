@@ -55,7 +55,7 @@ describe('a plugin store the engine keeps', () => {
         const pinned = ctx.storage.store('pinned', {
           schema: z.object({note: z.string()}),
           initial: {note: 'nothing yet'},
-          scope: {server: ctx.servers.list()[0] ?? ''},
+          scope: 'server',
         })
         ctx.add(Slot, {
           at: 'page.overlay',
