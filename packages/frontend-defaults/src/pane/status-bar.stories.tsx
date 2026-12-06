@@ -1,33 +1,23 @@
+import {For} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {linkOptions} from '@tanstack/solid-router'
 import type {SessionStatus} from '@conciv/ui-kit-chat'
-import {StatusBar, type StatusBarView} from './status-bar.js'
+import {StatusBar, StatusBarTab, type StatusBarView} from './status-bar.js'
 
 const meta: Meta<typeof StatusBar> = {title: 'conciv/pane/StatusBar', component: StatusBar}
 export default meta
 type Story = StoryObj<typeof StatusBar>
 
 const views: StatusBarView[] = [
-  {id: 'chat', label: 'Chat', link: linkOptions({to: '/panel/$sessionId', params: {sessionId: 'story'}})},
-  {
-    id: 'activity',
-    label: 'Activity',
-    icon: 'message-square',
-    link: linkOptions({to: '/panel/$sessionId/$view', params: {sessionId: 'story', view: 'activity'}}),
-  },
+  {id: 'chat', label: 'Chat'},
+  {id: 'activity', label: 'Activity', icon: 'message-square'},
 ]
 
 function statusStory(status: SessionStatus, diff = {files: 3, adds: 42, dels: 11}, elapsedLabel = '02:14'): Story {
   return {
     render: () => (
-      <StatusBar
-        status={status}
-        elapsedLabel={elapsedLabel}
-        diff={diff}
-        views={views}
-        activeView="chat"
-        onSelectView={() => {}}
-      />
+      <StatusBar status={status} elapsedLabel={elapsedLabel} diff={diff} activeView="chat" onSelectView={() => {}}>
+        <For each={views}>{(view, index) => <StatusBarTab view={view} index={index()} />}</For>
+      </StatusBar>
     ),
   }
 }

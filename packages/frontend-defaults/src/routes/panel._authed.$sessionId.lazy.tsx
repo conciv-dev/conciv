@@ -1,9 +1,11 @@
 import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
+import {Key} from '@solid-primitives/keyed'
 import {useAnnounce} from '../app/context.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
-import {StatusBar, type StatusBarView} from '../pane/status-bar.js'
+import {StatusBar, StatusBarTab, type StatusBarView} from '../pane/status-bar.js'
+import {Link} from '../lib/link.js'
 import {viewLinkOptions} from '../lib/view-link.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
@@ -42,8 +44,8 @@ function PanelSession(): JSX.Element {
   const pluginTabs = createPluginTabs({view: activeView, open: openView})
 
   const statusBarViews = createMemo<StatusBarView[]>(() => [
-    {id: 'chat', label: 'Chat', icon: 'message-square', link: viewLink('chat')},
-    ...pluginTabs.views().map((view) => ({...view, link: viewLink(view.id)})),
+    {id: 'chat', label: 'Chat', icon: 'message-square'},
+    ...pluginTabs.views(),
   ])
 
   return (
@@ -58,10 +60,19 @@ function PanelSession(): JSX.Element {
         status={session.status()}
         elapsedLabel={session.elapsedLabel()}
         diff={session.diff()}
-        views={statusBarViews()}
         activeView={selectedView()}
         onSelectView={openView}
-      />
+      >
+        <Key each={statusBarViews()} by="id">
+          {(view, index) => (
+            <StatusBarTab
+              view={view()}
+              index={index()}
+              asChild={(trigger) => <Link {...trigger()} {...viewLink(view().id)} />}
+            />
+          )}
+        </Key>
+      </StatusBar>
       <PluginWindowBottom />
     </PaneContext.Provider>
   )
