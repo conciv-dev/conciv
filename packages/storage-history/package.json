@@ -24,8 +24,7 @@
     "@conciv/protocol": "workspace:*",
     "@tanstack/history": "^1.162.5",
     "effect": "catalog:",
-    "evlog": "catalog:",
-    "zod": "catalog:"
+    "evlog": "catalog:"
   },
   "devDependencies": {
     "@internal/tsconfig": "workspace:*",

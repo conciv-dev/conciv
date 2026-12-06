@@ -18,17 +18,6 @@ const WIDGET_HISTORY_TOO_LARGE = `the history value is larger than ${WIDGET_HIST
 
 const utf8 = new TextEncoder()
 
-export const WidgetHistoryValue = z
-  .string()
-  .max(WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE, abort: true})
-  .refine((value) => utf8.encode(value).byteLength <= WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE})
-
-export const WidgetHistoryWrite = WidgetHistoryKey.extend({value: WidgetHistoryValue})
-export type WidgetHistoryWrite = z.infer<typeof WidgetHistoryWrite>
-
-export const WidgetHistoryWriteOutcome = z.enum(['written', 'taken', 'gone'])
-export type WidgetHistoryWriteOutcome = z.infer<typeof WidgetHistoryWriteOutcome>
-
 const HistoryPosition = z.number().int().min(0).max(100)
 
 export const HistoryCommand = z.discriminatedUnion('type', [

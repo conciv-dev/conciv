@@ -27,10 +27,10 @@ import {
   BrowserTabOpen,
   BrowserTabList,
   BrowserTabsChange,
+  WidgetHistoryAppend,
+  WidgetHistoryAppendOutcome,
+  WidgetHistoryLog,
   WidgetHistoryRead,
-  WidgetHistoryValue,
-  WidgetHistoryWrite,
-  WidgetHistoryWriteOutcome,
 } from './schema/browser-tab.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
@@ -465,8 +465,8 @@ export const contract = {
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
   history: {
-    read: oc.input(WidgetHistoryRead).output(z.object({value: WidgetHistoryValue, created: z.boolean()})),
-    write: oc.input(WidgetHistoryWrite).output(WidgetHistoryWriteOutcome),
+    read: oc.input(WidgetHistoryRead).output(WidgetHistoryLog),
+    append: oc.input(WidgetHistoryAppend).output(WidgetHistoryAppendOutcome),
   },
   settings: {
     all: oc.input(SettingsInput).output(SettingsSnapshotSchema),

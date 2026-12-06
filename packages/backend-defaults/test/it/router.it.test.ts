@@ -202,7 +202,7 @@ describe.concurrent('outside agents', () => {
     await expect(outside.history.read(historyKey)).rejects.toMatchObject(
       refused("outside agents can't read or write the widget's history"),
     )
-    await expect(outside.history.write({...historyKey, value: '{}'})).rejects.toMatchObject(
+    await expect(outside.history.append({...historyKey, commands: [], truncate: true})).rejects.toMatchObject(
       refused("outside agents can't read or write the widget's history"),
     )
 

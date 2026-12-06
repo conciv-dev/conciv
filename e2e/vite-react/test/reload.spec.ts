@@ -16,35 +16,38 @@ function parseJson(text: string): unknown {
   }
 }
 
-function currentHref(value: string): string | undefined {
-  const stack = parseJson(value)
-  if (!isRecord(stack) || !Array.isArray(stack.entries) || typeof stack.index !== 'number') return undefined
-  const entry: unknown = stack.entries[stack.index]
+function appendedCommands(node: unknown): unknown[] | undefined {
+  if (!isRecord(node)) return undefined
+  if (Array.isArray(node.commands) && typeof node.truncate === 'boolean') return node.commands
+  return Object.values(node)
+    .map(appendedCommands)
+    .find((found) => found !== undefined)
+}
+
+function currentHref(commands: unknown[]): string | undefined {
+  const index = commands.findLast((command) => isRecord(command) && command.type === 'index')
+  if (!isRecord(index)) return undefined
+  const entry = commands.find(
+    (command) => isRecord(command) && command.type === 'entry' && command.index === index.index,
+  )
   return isRecord(entry) && typeof entry.href === 'string' ? entry.href : undefined
 }
 
-function writtenHref(node: unknown): string | undefined {
-  if (!isRecord(node)) return undefined
-  const href = typeof node.value === 'string' ? currentHref(node.value) : undefined
-  return (
-    href ??
-    Object.values(node)
-      .map(writtenHref)
-      .find((found) => found !== undefined)
-  )
-}
-
 function historyWrites(socket: WebSocket): (current: (href: string) => boolean) => Promise<void> {
-  const last: {id: unknown; href: string; written: boolean} = {id: undefined, href: '', written: false}
+  const last: {id: unknown; href: string | undefined; written: boolean} = {
+    id: undefined,
+    href: undefined,
+    written: false,
+  }
   const waiting = new Set<() => void>()
   const changed = () => {
     for (const check of waiting) check()
   }
   socket.on('framesent', (frame) => {
     const message = parseJson(String(frame.payload))
-    const href = writtenHref(message)
-    if (!isRecord(message) || href === undefined) return
-    Object.assign(last, {id: message.id, href, written: false})
+    const commands = appendedCommands(message)
+    if (!isRecord(message) || commands === undefined) return
+    Object.assign(last, {id: message.id, href: currentHref(commands), written: false})
     changed()
   })
   socket.on('framereceived', (frame) => {
@@ -56,7 +59,7 @@ function historyWrites(socket: WebSocket): (current: (href: string) => boolean) 
   return (current) =>
     new Promise((resolve) => {
       const check = () => {
-        if (last.written && current(last.href)) resolve()
+        if (last.written && last.href !== undefined && current(last.href)) resolve()
       }
       waiting.add(check)
       check()

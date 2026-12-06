@@ -1,22 +1,23 @@
-import {and, eq, inArray, lt, sql} from 'drizzle-orm'
+import {and, asc, count, eq, inArray, lt, max, sql} from 'drizzle-orm'
 import {Clock, Context, Effect, Layer} from 'effect'
 import type {Retention} from '@conciv/types/config-types'
 import {
-  WidgetHistoryWriteOutcome,
+  WidgetHistoryAppendOutcome,
+  type WidgetHistoryAppend,
+  type WidgetHistoryLog,
   type WidgetHistoryRead,
-  type WidgetHistoryWrite,
 } from '@conciv/protocol/schema/browser-tab'
 import * as Database from '@conciv/backend-app-api/core/database/database'
-import {widgetHistory} from '../../db/schema.js'
+import {widgetHistory, widgetHistoryCommand} from '../../db/schema.js'
 import {forkRetentionCleanup} from '../../util/retention.js'
 
 export const ROWS_PER_WIDGET = 200
 
-const EMPTY_HISTORY = JSON.stringify({entries: [{href: '/'}], index: 0})
+export const COMMANDS_PER_TAB = 1000
 
 export interface Interface {
-  readonly read: (input: WidgetHistoryRead) => Effect.Effect<{value: string; created: boolean}>
-  readonly write: (input: WidgetHistoryWrite) => Effect.Effect<WidgetHistoryWriteOutcome>
+  readonly read: (input: WidgetHistoryRead) => Effect.Effect<WidgetHistoryLog>
+  readonly append: (input: WidgetHistoryAppend) => Effect.Effect<WidgetHistoryAppendOutcome>
 }
 
 export const Service = Context.Service<Interface>('@conciv/WidgetHistory')
@@ -26,12 +27,12 @@ export function ancestorTabs(tab: string): string[] {
   return segments.slice(1).map((_, depth) => segments.slice(0, segments.length - 1 - depth).join('.'))
 }
 
-function nearest(ancestors: readonly string[], rows: ReadonlyArray<{tab: string; value: string}>): string | undefined {
-  return ancestors.map((tab) => rows.find((row) => row.tab === tab)).find((row) => row !== undefined)?.value
-}
-
 function rowKey(input: Pick<WidgetHistoryRead, 'widget' | 'tab'>) {
   return and(eq(widgetHistory.widget, input.widget), eq(widgetHistory.tab, input.tab))
+}
+
+function commandsKey(input: Pick<WidgetHistoryRead, 'widget' | 'tab'>) {
+  return and(eq(widgetHistoryCommand.widget, input.widget), eq(widgetHistoryCommand.tab, input.tab))
 }
 
 export function layer(retention: Retention) {
@@ -45,30 +46,48 @@ export function layer(retention: Retention) {
           Effect.flatMap((now) =>
             db.transaction((tx) =>
               Effect.gen(function* () {
-                const [own] = yield* tx.select({value: widgetHistory.value}).from(widgetHistory).where(rowKey(input))
-                if (own !== undefined) {
-                  yield* tx.update(widgetHistory).set({writer: input.writer, seenAt: now}).where(rowKey(input))
-                  return {value: own.value, created: false}
+                const claimed = yield* tx
+                  .update(widgetHistory)
+                  .set({writer: input.writer, seenAt: now})
+                  .where(rowKey(input))
+                  .returning({tab: widgetHistory.tab})
+                if (claimed.length === 0) {
+                  const ancestors = ancestorTabs(input.tab)
+                  const found =
+                    ancestors.length === 0
+                      ? []
+                      : yield* tx
+                          .select({tab: widgetHistory.tab})
+                          .from(widgetHistory)
+                          .where(and(eq(widgetHistory.widget, input.widget), inArray(widgetHistory.tab, ancestors)))
+                  const inherited = ancestors.find((ancestor) => found.some((row) => row.tab === ancestor))
+                  yield* tx
+                    .insert(widgetHistory)
+                    .values({widget: input.widget, tab: input.tab, writer: input.writer, seenAt: now})
+                  if (inherited !== undefined)
+                    yield* tx.insert(widgetHistoryCommand).select(
+                      tx
+                        .select({
+                          widget: widgetHistoryCommand.widget,
+                          tab: sql<string>`${input.tab}`.as('copied_tab'),
+                          seq: widgetHistoryCommand.seq,
+                          command: widgetHistoryCommand.command,
+                        })
+                        .from(widgetHistoryCommand)
+                        .where(commandsKey({widget: input.widget, tab: inherited})),
+                    )
+                  yield* tx
+                    .delete(widgetHistory)
+                    .where(
+                      sql`rowid IN (SELECT rowid FROM ${widgetHistory} WHERE ${widgetHistory.widget} = ${input.widget} ORDER BY ${widgetHistory.seenAt} DESC, rowid DESC LIMIT -1 OFFSET ${ROWS_PER_WIDGET})`,
+                    )
                 }
-                const ancestors = ancestorTabs(input.tab)
-                const found =
-                  ancestors.length === 0
-                    ? []
-                    : yield* tx
-                        .select({tab: widgetHistory.tab, value: widgetHistory.value})
-                        .from(widgetHistory)
-                        .where(and(eq(widgetHistory.widget, input.widget), inArray(widgetHistory.tab, ancestors)))
-                const inherited = nearest(ancestors, found)
-                const value = inherited ?? EMPTY_HISTORY
-                yield* tx
-                  .insert(widgetHistory)
-                  .values({widget: input.widget, tab: input.tab, value, writer: input.writer, seenAt: now})
-                yield* tx
-                  .delete(widgetHistory)
-                  .where(
-                    sql`rowid IN (SELECT rowid FROM ${widgetHistory} WHERE ${widgetHistory.widget} = ${input.widget} ORDER BY ${widgetHistory.seenAt} DESC, rowid DESC LIMIT -1 OFFSET ${ROWS_PER_WIDGET})`,
-                  )
-                return {value, created: inherited === undefined}
+                const rows = yield* tx
+                  .select({command: widgetHistoryCommand.command})
+                  .from(widgetHistoryCommand)
+                  .where(commandsKey(input))
+                  .orderBy(asc(widgetHistoryCommand.seq))
+                return {commands: rows.map((row) => row.command)}
               }),
             ),
           ),
@@ -76,25 +95,38 @@ export function layer(retention: Retention) {
           Effect.withSpan('core.history.read'),
         )
 
-      const write = (input: WidgetHistoryWrite) =>
+      const append = (input: WidgetHistoryAppend) =>
         Clock.currentTimeMillis.pipe(
           Effect.flatMap((now) =>
             db.transaction((tx) =>
               Effect.gen(function* () {
-                const updated = yield* tx
-                  .update(widgetHistory)
-                  .set({value: input.value, seenAt: now})
-                  .where(and(rowKey(input), eq(widgetHistory.writer, input.writer)))
-                  .returning({tab: widgetHistory.tab})
-                const outcome = WidgetHistoryWriteOutcome.enum
-                if (updated.length > 0) return outcome.written
-                const [row] = yield* tx.select({tab: widgetHistory.tab}).from(widgetHistory).where(rowKey(input))
-                return row === undefined ? outcome.gone : outcome.taken
+                const outcome = WidgetHistoryAppendOutcome.enum
+                const [row] = yield* tx.select({writer: widgetHistory.writer}).from(widgetHistory).where(rowKey(input))
+                if (row === undefined) return outcome.gone
+                if (row.writer !== input.writer) return outcome.taken
+                if (input.truncate) yield* tx.delete(widgetHistoryCommand).where(commandsKey(input))
+                const [held = {count: 0, last: null}] = yield* tx
+                  .select({count: count(), last: max(widgetHistoryCommand.seq)})
+                  .from(widgetHistoryCommand)
+                  .where(commandsKey(input))
+                if (held.count + input.commands.length > COMMANDS_PER_TAB) return outcome.full
+                const first = (held.last ?? -1) + 1
+                if (input.commands.length > 0)
+                  yield* tx.insert(widgetHistoryCommand).values(
+                    input.commands.map((command, offset) => ({
+                      widget: input.widget,
+                      tab: input.tab,
+                      seq: first + offset,
+                      command,
+                    })),
+                  )
+                yield* tx.update(widgetHistory).set({seenAt: now}).where(rowKey(input))
+                return outcome.written
               }),
             ),
           ),
           Effect.orDie,
-          Effect.withSpan('core.history.write'),
+          Effect.withSpan('core.history.append'),
         )
 
       const cleanup = Effect.gen(function* () {
@@ -116,7 +148,7 @@ export function layer(retention: Retention) {
 
       yield* forkRetentionCleanup(retention, cleanup)
 
-      return Service.of({read, write})
+      return Service.of({read, append})
     }),
   )
 }

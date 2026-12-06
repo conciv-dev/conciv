@@ -10,6 +10,7 @@ import {emptyStack, step, type Stack, type StackEvent} from './stack.js'
 
 export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter} from './adapter.js'
 export {persistHistory, type HistoryChange} from './history-persist.js'
+export {replay} from './history-log.js'
 
 declare module '@tanstack/history' {
   interface HistoryState {

@@ -1,5 +1,6 @@
-import {index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
+import {foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {DraftItem, SessionId} from '@conciv/types/chat-types'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 
 type PersistedAttachment = {id: string; type: string; name: string; contentType: string; data: string}
@@ -81,7 +82,6 @@ export const widgetHistory = sqliteTable(
   {
     widget: text('widget').notNull(),
     tab: text('tab').notNull(),
-    value: text('value').notNull(),
     writer: text('writer').notNull(),
     seenAt: integer('seen_at').notNull(),
   },
@@ -89,5 +89,22 @@ export const widgetHistory = sqliteTable(
     primaryKey({columns: [table.widget, table.tab]}),
     index('widget_history_widget_seen_idx').on(table.widget, table.seenAt),
     index('widget_history_seen_idx').on(table.seenAt),
+  ],
+)
+
+export const widgetHistoryCommand = sqliteTable(
+  'widget_history_command',
+  {
+    widget: text('widget').notNull(),
+    tab: text('tab').notNull(),
+    seq: integer('seq').notNull(),
+    command: text('command', {mode: 'json'}).$type<HistoryCommand>().notNull(),
+  },
+  (table) => [
+    primaryKey({columns: [table.widget, table.tab, table.seq]}),
+    foreignKey({
+      columns: [table.widget, table.tab],
+      foreignColumns: [widgetHistory.widget, widgetHistory.tab],
+    }).onDelete('cascade'),
   ],
 )
