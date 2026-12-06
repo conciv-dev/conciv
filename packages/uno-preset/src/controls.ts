@@ -25,6 +25,10 @@ export const controlVariants: VariantObject[] = [
   selectorVariant('has-readonly', ':has([readonly])'),
   selectorVariant('has-field-focus', ':has(:is(input, textarea):focus-visible)'),
   selectorVariant('has-field-disabled', ':has(:is(input, textarea):disabled)'),
+  selectorVariant(
+    'hover-editable',
+    ':hover:not(:focus-visible, :disabled, [readonly], [aria-invalid="true"], :has(:is(input, textarea):is(:focus-visible, :disabled, [readonly]), [aria-invalid="true"]))',
+  ),
 ]
 
 export const controls = {

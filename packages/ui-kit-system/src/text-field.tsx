@@ -13,7 +13,7 @@ import {INPUT_FRAME} from './input-frame.js'
 const ROOT = 'flex flex-col gap-1'
 const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
 const INPUT =
-  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 self-center w-full min-w-0 bg-transparent border-none text-inherit font-inherit-all focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default disabled:cursor-not-allowed'
 const INPUT_SIZE = {md: `${INPUT} pad-optical-1.5`, lg: `${INPUT} pad-optical-2.25`}
 const MONO = 'font-chat-mono text-chat-sm'
 const ADDON =
@@ -108,7 +108,7 @@ function valueText(value: string | number | string[] | undefined): string | unde
 }
 
 const TEXTAREA =
-  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-chat-sunken text-chat-text-hi border border-chat-line-2 pad-optical-1.5 trans-composer focus-ring focus-visible:border-chat-accent aria-invalid:border-chat-danger read-only:bg-chat-fill-soft read-only:text-chat-text-2 disabled:opacity-50 placeholder:text-chat-text-3'
+  'w-full resize-none font-chat text-chat-md leading-chat rounded-chat-surface-md bg-chat-sunken text-chat-text-hi border border-chat-line-2 pad-optical-1.5 trans-composer hover-editable:border-chat-text/30 focus-ring focus-visible:border-chat-accent aria-invalid:border-chat-danger read-only:bg-chat-fill-soft read-only:text-chat-text-2 disabled:opacity-50 disabled:cursor-not-allowed placeholder:text-chat-text-3'
 
 const TEXTAREA_BARE = 'w-full resize-none bg-transparent border-none font-inherit-all focus-visible:outline-none'
 
