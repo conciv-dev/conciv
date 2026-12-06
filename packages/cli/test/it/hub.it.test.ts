@@ -213,7 +213,7 @@ describe('the hub', () => {
     const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
     }).sessions.create()
-    const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude`
+    const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; run \`npx @conciv/cli mcp connect claude\`, which installs the latest hub, then restart your agent`
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],

@@ -55,7 +55,14 @@ npx @conciv/cli mcp connect gemini-cli
 npx @conciv/cli mcp connect opencode
 ```
 
-It adds `conciv` to that agent's own MCP config, as `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` (the empty prefix folder keeps npx from searching your project's `node_modules`, so it starts fast). That
+It installs the latest `@conciv/cli` with `npm install -g --prefix <conciv home>/hub` and adds `conciv` to that agent's
+own MCP config, as `node <npm root>/@conciv/cli/dist/bin.js mcp serve --agent <agent>`, where `<npm root>` is the
+folder npm reports for that install (`npm root -g --prefix <conciv home>/hub`). The agent then starts it in under a second, offline
+too. A dev server that starts while an agent is connected updates an installed hub in the background, so the hub
+follows the latest release. When the install fails (offline, no `npm`), `conciv` is added as
+`npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead, and the output says why. An
+agent left on npx, or connected before conciv installed the hub, moves to the installed hub the next time you run
+`mcp connect` for it. That
 server passes each call to the dev server that holds the tab, so it works with every dev server on your machine,
 whatever conciv version each one runs. On success it prints:
 
@@ -274,11 +281,11 @@ By default an outside agent can use any open tab with no card. To make it ask fi
     hub names both hub protocol numbers and the command that updates the hub:
 
     ```json title="list_tabs"
-    {"tabs":[],"unreachable":[{"root":"/work/shop","error":"the engine speaks hub protocol 2 and this hub speaks 1; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude"}]}
+    {"tabs":[],"unreachable":[{"root":"/work/shop","error":"the engine speaks hub protocol 2 and this hub speaks 1; run `npx @conciv/cli mcp connect claude`, which installs the latest hub, then restart your agent"}]}
     ```
 
-    Restart your agent, so it starts the latest hub. A dev server that records an address off this machine is refused,
-    and an older one records no address: upgrade its `@conciv` packages.
+    Run `npx @conciv/cli mcp connect <agent>`, which installs the latest hub, then restart your agent. A dev server
+    that records an address off this machine is refused, and an older one records no address: upgrade its `@conciv` packages.
 
   </Accordion>
   <Accordion title="The agent CLI is not installed">

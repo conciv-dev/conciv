@@ -199,7 +199,7 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   HUB_PROTOCOL_NEWER: {
     status: 503,
     message: ({engine, hub, agent}: {engine: number; hub: number; agent: string}) =>
-      `the engine speaks hub protocol ${engine} and this hub speaks ${hub}; update the hub: npx -y @conciv/cli@latest mcp serve --agent ${agent}`,
+      `the engine speaks hub protocol ${engine} and this hub speaks ${hub}; run \`npx @conciv/cli mcp connect ${agent}\`, which installs the latest hub, then restart your agent`,
   },
   NO_INSTALL_COMMAND: {status: 500, message: ({name}: {name: string}) => `nypm planned no command to add ${name}`},
   INSTALL_FAILED: {
