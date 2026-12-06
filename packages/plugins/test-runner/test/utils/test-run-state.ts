@@ -1,7 +1,7 @@
 import {Plugin} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import type {TestEvent, TestRunResult} from './events.js'
-import {TestRunner} from './rpc.js'
+import type {TestEvent, TestRunResult} from '../../src/events.js'
+import {TestRunner} from '../../src/rpc.js'
 
 export function createTestRunState() {
   const events: TestEvent[] = []
