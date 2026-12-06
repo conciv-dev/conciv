@@ -98,6 +98,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     failures: 0,
     links: new Set(),
     connections: new Set(),
+    unanswered,
     up: undefined,
   }
   const reading: {engine: FakeEngineReading; version: string | null} = {

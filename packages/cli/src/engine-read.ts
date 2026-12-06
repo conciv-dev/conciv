@@ -1,17 +1,23 @@
+import {log} from 'evlog'
 import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
-import {ORPCError} from '@orpc/client'
-import {engineTooOld, makeRpcClient, type EngineClient} from '@conciv/client'
-import {contractCode, type Project, type SessionMeta} from '@conciv/protocol'
+import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {makeRpcClient, type EngineClient} from '@conciv/client'
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import {SessionId} from '@conciv/types/chat-types'
-import {causeFrom, cliErrors, engineErrors} from '@conciv/errors'
+import type {SessionId} from '@conciv/types/chat-types'
+import {causeFrom, cliErrors} from '@conciv/errors'
 
 export const ENGINE_READ_MS = 2_000
 
 export const PROBE_MS = 300
 
-const TOO_OLD = 'engine too old; upgrade its @conciv packages'
+const LOOPBACK_HOSTS: readonly string[] = ['127.0.0.1', '[::1]', 'localhost']
+
+const TabsAnswerSchema = z.object({structuredContent: z.object({tabs: z.array(z.unknown())})})
+
+const AnswerTextSchema = z.object({content: z.array(z.unknown())})
+
+const TextPartSchema = z.object({type: z.literal('text'), text: z.string()})
 
 export type Checked = Awaited<ReturnType<typeof checkEngines>>
 
@@ -21,36 +27,9 @@ type TabOpen = {open: boolean; instructions: string | null}
 
 export type TabAsk<Row = EngineRow> = {row: Row; answer: TabOpen | null; failure: unknown}
 
-const TabsListingSchema = z.object({
-  tabs: z.array(
-    z.object({
-      tab: SessionId,
-      project: z.string().optional(),
-      branch: z.string().optional(),
-      root: z.string(),
-      href: z.string().optional(),
-      pageTitle: z.string().optional(),
-      sessionTitle: z.string(),
-      lastActive: z.string(),
-      running: z.boolean(),
-      state: z.enum(['visible', 'hidden']).optional(),
-      harness: z.string(),
-      browserTabs: z.array(
-        z.object({
-          id: z.string(),
-          href: z.string().optional(),
-          pageTitle: z.string().optional(),
-          state: z.enum(['visible', 'hidden']).optional(),
-        }),
-      ),
-    }),
-  ),
-  unreachable: z.array(z.object({root: z.string(), error: z.string()})),
-})
+type Unreachable = {root: string; error: string}
 
-export type TabsListing = z.infer<typeof TabsListingSchema>
-
-type TabRow = TabsListing['tabs'][number]
+export type TabsListing = {tabs: unknown[]; unreachable: Unreachable[]}
 
 type Signal = {signal: AbortSignal}
 
@@ -113,56 +92,65 @@ export async function listTabs(home: string): Promise<TabsListing> {
 }
 
 async function engineTabs(row: EngineRow): Promise<TabsListing> {
-  const rpc = makeRpcClient(row.apiBase, {token: row.token})
-  const options = {signal: AbortSignal.timeout(ENGINE_READ_MS)}
+  const mcp = loopbackMcpUrl(row)
+  if (mcp.url === null) return {tabs: [], unreachable: [{root: row.root, error: mcp.failure}]}
+  const signal = AbortSignal.timeout(ENGINE_READ_MS)
   try {
-    const [project, open] = await Promise.all([
-      rpc.meta.project(undefined, options),
-      rpc.tabs.sessions(undefined, options),
-    ])
-    const rows = await Promise.all(open.map((sessionId) => sessionTab(rpc, project, sessionId, options)))
-    return {tabs: rows.flat(), unreachable: []}
+    const answer = await withEngineMcp(mcp.url, {}, signal, (client) =>
+      client.request({method: 'tools/call', params: {name: 'list_tabs', arguments: {}}}, {signal}),
+    )
+    const read = readTabsAnswer(answer)
+    return read.tabs === null
+      ? {tabs: [], unreachable: [{root: row.root, error: read.failure}]}
+      : {tabs: read.tabs, unreachable: []}
   } catch (error) {
-    return {tabs: [], unreachable: [{root: row.root, error: engineTooOld(error) ? TOO_OLD : errorText(error)}]}
+    return {tabs: [], unreachable: [{root: row.root, error: errorText(error)}]}
   }
 }
 
-async function sessionTab(
-  rpc: EngineClient,
-  project: Project,
-  sessionId: SessionId,
-  options: Signal,
-): Promise<TabRow[]> {
-  const [meta, state] = await Promise.all([readMeta(rpc, sessionId, options), readState(rpc, sessionId, options)])
-  if (meta === null || meta.hidden) return []
-  const browserTabs = state.tabs.map((tab) => ({
-    id: tab.id,
-    href: tab.url,
-    pageTitle: tab.title,
-    state: tab.visible ? ('visible' as const) : ('hidden' as const),
-  }))
-  const [first] = browserTabs
-  return [
-    {
-      tab: sessionId,
-      ...(project.name === null ? {} : {project: project.name}),
-      ...(project.branch === null ? {} : {branch: project.branch}),
-      root: project.root,
-      ...(first === undefined ? {} : {href: first.href, pageTitle: first.pageTitle, state: first.state}),
-      sessionTitle: meta.title,
-      lastActive: new Date(meta.updatedAt).toISOString(),
-      running: meta.running,
-      harness: meta.harnessKind,
-      browserTabs,
-    },
-  ]
+export function loopbackMcpUrl(row: EngineRow): {url: string; failure: null} | {url: null; failure: string} {
+  const url = row.mcpUrl
+  if (url === null) return {url: null, failure: cliErrors.NO_MCP_URL({root: row.root}).message}
+  if (!URL.canParse(url) || !LOOPBACK_HOSTS.includes(new URL(url).hostname))
+    return {url: null, failure: cliErrors.MCP_NOT_LOOPBACK({root: row.root}).message}
+  return {url, failure: null}
 }
 
-function readMeta(rpc: EngineClient, sessionId: SessionId, options: Signal): Promise<SessionMeta | null> {
-  return rpc.sessions.get({sessionId}, options).catch((error: unknown) => {
-    if (error instanceof ORPCError && error.code === contractCode(engineErrors.NOT_FOUND)) return null
-    throw error
-  })
+export async function withEngineMcp<Value>(
+  url: string,
+  headers: Record<string, string>,
+  signal: AbortSignal | undefined,
+  run: (client: MCPClient) => Promise<Value>,
+): Promise<Value> {
+  const fetchOver = signal === undefined ? {} : {fetch: fetchUntil(signal)}
+  const client = await createMCPClient({transport: {type: 'http', url, headers, ...fetchOver}})
+  try {
+    return await run(client)
+  } finally {
+    await client
+      .close()
+      .catch((error: unknown) =>
+        log.error({action: 'engine mcp', message: 'closing the engine MCP client failed', error}),
+      )
+  }
+}
+
+function fetchUntil(signal: AbortSignal): typeof fetch {
+  return (input, init) =>
+    fetch(input, {...init, signal: AbortSignal.any(init?.signal ? [signal, init.signal] : [signal])})
+}
+
+export function readTabsAnswer(answer: unknown): {tabs: unknown[]; failure: null} | {tabs: null; failure: string} {
+  const tabs = TabsAnswerSchema.safeParse(answer)
+  return tabs.success
+    ? {tabs: tabs.data.structuredContent.tabs, failure: null}
+    : {tabs: null, failure: answerText(answer)}
+}
+
+function answerText(answer: unknown): string {
+  const parts = AnswerTextSchema.safeParse(answer).data?.content ?? []
+  const text = parts.flatMap((part) => TextPartSchema.safeParse(part).data?.text ?? []).join('\n')
+  return text.length > 0 ? text : 'an unreadable answer'
 }
 
 export function errorText(error: unknown): string {

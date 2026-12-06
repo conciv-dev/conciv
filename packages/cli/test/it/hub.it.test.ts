@@ -2,9 +2,11 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {makeRpcClient} from '@conciv/client'
+import {makeBrowserEngineConnection, makeEngineRpcClient, makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
+import cliManifest from '../../package.json' with {type: 'json'}
+import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {aiErrors, cliErrors} from '@conciv/errors'
 import {approvalSettledEvent} from '@conciv/types/chat-event-types'
@@ -23,7 +25,7 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
     createEngine,
     hub,
     rawHub,
@@ -78,6 +80,12 @@ describe('the hub', () => {
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
+    expect(tools.find((tool) => tool.name === 'discover_tools')?.description).toContain('Pass an empty toolNames')
+    expect(tools.find((tool) => tool.name === 'list_tabs')?.description).toContain('state unauthorized')
+    const alwaysLoaded = {'anthropic/alwaysLoad': true}
+    expect(await rawHub(engine.home).request('tools/list', {})).toMatchObject({
+      tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
+    })
 
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [
@@ -92,6 +100,28 @@ describe('the hub', () => {
       ],
       unreachable: [],
     })
+    const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
+      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+    })
+    await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
+      'this connection is not trusted',
+    )
+    const unauthorized = expect.objectContaining({
+      href: 'http://localhost:5173/pricing',
+      pageTitle: 'Pricing',
+      state: 'unauthorized',
+      authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
+    })
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized],
+      unreachable: [],
+    })
+    const toolsTabs = await cli(['tools', 'tabs'], {engine})
+    expect(JSON.parse(toolsTabs.stdout)).toEqual({
+      ok: true,
+      data: {tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized], unreachable: []},
+    })
+    unpaired.dispose()
 
     expect(
       readText(await allowed(() => agent.callTool('execute_typescript', {typescriptCode: "return 'fern'", tab}))),
@@ -110,13 +140,17 @@ describe('the hub', () => {
     })
 
     const gemini = await hub(engine.home, 'gemini-cli')
-    const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
-    const settled = async (): Promise<void> => {
-      const next = await events.next()
-      if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
-      if (approvalSettledEvent.parse(next.value) !== null) return
-      return settled()
+    const watchCards = async () => {
+      const events = (await widget.chat.events({sessionId: tab}))[Symbol.asyncIterator]()
+      const settled = async (): Promise<void> => {
+        const next = await events.next()
+        if (next.done === true) throw new Error('the chat events ended before the Allow card was taken away')
+        if (approvalSettledEvent.parse(next.value) === null) return settled()
+        await events.return?.()
+      }
+      return settled
     }
+    const geminiCardSettled = await watchCards()
     const asked = await engine.event('permission.asked')
     const cancel = new AbortController()
     const cancelled = gemini.callTool('discover_tools', {toolNames: ['shelf_label'], tab}, {signal: cancel.signal})
@@ -124,8 +158,7 @@ describe('the hub', () => {
     expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
     cancel.abort()
     await expect(cancelled).rejects.toThrow()
-    await settled()
-    await events.return?.()
+    await geminiCardSettled()
     expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toEqual([])
 
     const opencode = await hub(engine.home, 'opencode')
@@ -184,10 +217,103 @@ describe('the hub', () => {
       jobs: [{job: expect.any(String), status: 'cancelled', error: 'Interrupted by server restart.'}],
     })
 
-    expect(readText(await rawHub(engine.home).request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
+    const uninitialized = rawHub(engine.home)
+    expect(readText(await uninitialized.request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
       tabs: [expect.objectContaining({tab})],
       unreachable: [],
     })
+    expect(uninitialized.heard()).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          content: [{type: 'text', text: expect.any(String)}],
+          structuredContent: {tabs: [expect.objectContaining({tab})], unreachable: []},
+        },
+      },
+    ])
+
+    const serverInfo = {name: 'conciv', version: cliManifest.version}
+    const fixedLists = {tools: {listChanged: false}}
+    const instructions = expect.stringMatching(
+      /^Use these conciv tools to see and drive the running app: [^.]*conciv browser tabs[\s\S]*list_tabs first[\s\S]*discover_tools[\s\S]*execute_typescript[\s\S]*wait_jobs/,
+    )
+    const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
+    const ToolAnswerSchema = z.object({content: z.unknown(), isError: z.unknown()})
+    const v2025 = rawHub(engine.home, 'codex')
+    const opened = await v2025.request('initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: {name: 'wire-check', version: '1'},
+    })
+    expect(
+      z.object({capabilities: z.unknown(), serverInfo: z.unknown(), instructions: z.unknown()}).parse(opened),
+    ).toEqual({capabilities: fixedLists, serverInfo, instructions})
+    v2025.notify('notifications/initialized', {})
+    await v2025.request('ping', {})
+    await v2025.request('no/such_method', {})
+    expect(ToolAnswerSchema.parse(await v2025.request('tools/call', {name: 'no_such_tool', arguments: {}}))).toEqual(
+      noSuchTool,
+    )
+    v2025.notify('notifications/cancelled', {requestId: 999})
+    await v2025.request('subscriptions/listen', {})
+    const rawCardSettled = await watchCards()
+    const rawAsked = await engine.event('permission.asked')
+    v2025.write({
+      jsonrpc: '2.0',
+      id: 'held',
+      method: 'tools/call',
+      params: {name: 'discover_tools', arguments: {toolNames: ['shelf_label'], tab}},
+    })
+    await rawAsked.arrived
+    expect((await widget.chat.hydrate({sessionId: tab})).pendingApprovals).toHaveLength(1)
+    v2025.notify('notifications/cancelled', {requestId: 'held'})
+    await rawCardSettled()
+    await v2025.request('ping', {})
+    expect(v2025.heard()).not.toContainEqual(expect.objectContaining({id: 'held'}))
+    expect(v2025.heard()).toMatchObject([
+      {id: 1, result: {}},
+      {id: 2, result: {}},
+      {id: 3, error: {}},
+      {id: 4, result: {}},
+      {id: 5, error: {}},
+      {id: 6, result: {}},
+    ])
+
+    const envelope = {
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+        'io.modelcontextprotocol/clientInfo': {name: 'wire-check', version: '1'},
+        'io.modelcontextprotocol/clientCapabilities': {},
+      },
+    }
+    const v2026 = rawHub(engine.home)
+    const discovered = await v2026.request('server/discover', envelope)
+    expect(
+      z
+        .object({
+          _meta: z.object({'io.modelcontextprotocol/serverInfo': z.unknown()}),
+          capabilities: z.unknown(),
+          instructions: z.unknown(),
+        })
+        .parse(discovered),
+    ).toEqual({_meta: {'io.modelcontextprotocol/serverInfo': serverInfo}, capabilities: fixedLists, instructions})
+    await v2026.request('ping', envelope)
+    await v2026.request('no/such_method', envelope)
+    expect(
+      ToolAnswerSchema.parse(await v2026.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})),
+    ).toEqual(noSuchTool)
+    const listed = await v2026.request('tools/call', {...envelope, name: 'list_tabs', arguments: {}})
+    expect(z.object({structuredContent: z.unknown()}).parse(listed)).toEqual({
+      structuredContent: {tabs: [expect.objectContaining({tab})], unreachable: []},
+    })
+    expect(v2026.heard()).toMatchObject([
+      {id: 1, result: {}},
+      {id: 2, error: {}},
+      {id: 3, error: {}},
+      {id: 4, result: {}},
+      {id: 5, result: {}},
+    ])
 
     const otherServer = await createEngine({}, {home: engine.home})
     expect(otherServer.home).toBe(engine.home)
@@ -213,7 +339,7 @@ describe('the hub', () => {
     const {sessionId: tab} = await makeRpcClient(engine.address.apiBase, {
       token: engine.address.token,
     }).sessions.create()
-    const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; update the hub: npx -y @conciv/cli@latest mcp serve --agent claude`
+    const newer = `the engine speaks hub protocol ${HUB_PROTOCOL + 1} and this hub speaks ${HUB_PROTOCOL}; run \`npx @conciv/cli mcp connect claude\`, which installs the latest hub, then restart your agent`
     withHomeDb(home, (db) => registerEngine(db, {...row, hubProtocol: HUB_PROTOCOL + 1}))
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [],

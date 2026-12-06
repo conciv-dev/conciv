@@ -1,12 +1,14 @@
-import {chmodSync, readFileSync, writeFileSync} from 'node:fs'
+import {readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('mcp', () => {
-  it('on a machine with no claude CLI, connect claude says why it failed, list stays empty, and disconnect claude notes the entry it could not remove; once claude is installed, connect adds the conciv server run through npx from an empty folder in the conciv home, and disconnect removes it', async () => {
-    const env = {PATH: '/usr/bin:/bin', CONCIV_HOME: tempDir('mcp-home-')}
+  it('on a machine with no claude CLI, connect claude says why it failed, list stays empty, and disconnect claude notes the entry it could not remove; once claude is installed with no npm on PATH, connect adds the conciv server run through npx from an empty folder in the conciv home and notes conciv could not install it, and disconnect removes it', async () => {
+    const bin = tempDir('mcp-bin-')
+    const calls = join(bin, 'calls.log')
+    const env = {PATH: bin, CONCIV_HOME: tempDir('mcp-home-')}
 
     expect(JSON.parse((await cli(['mcp', 'list'], {env})).stdout)).toMatchObject({ok: true, data: []})
 
@@ -22,17 +24,16 @@ describe('mcp', () => {
       data: {disconnected: 'claude', note: expect.stringContaining('could not remove its conciv entry')},
     })
 
-    const bin = tempDir('mcp-bin-')
-    const calls = join(bin, 'calls.log')
-    writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n`)
-    chmodSync(join(bin, 'claude'), 0o755)
-    const installed = {...env, PATH: `${bin}:/usr/bin:/bin`}
-    expect(JSON.parse((await cli(['mcp', 'connect', 'claude'], {env: installed})).stdout)).toMatchObject({ok: true})
-    expect(JSON.parse((await cli(['mcp', 'list'], {env: installed})).stdout)).toMatchObject({
+    writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${calls}'\n`, {mode: 0o755})
+    expect(JSON.parse((await cli(['mcp', 'connect', 'claude'], {env})).stdout)).toMatchObject({
+      ok: true,
+      data: {connected: 'claude', note: expect.stringContaining('conciv could not install it')},
+    })
+    expect(JSON.parse((await cli(['mcp', 'list'], {env})).stdout)).toMatchObject({
       ok: true,
       data: [{harness: 'claude'}],
     })
-    expect(JSON.parse((await cli(['mcp', 'disconnect', 'claude'], {env: installed})).stdout)).toMatchObject({
+    expect(JSON.parse((await cli(['mcp', 'disconnect', 'claude'], {env})).stdout)).toMatchObject({
       ok: true,
       data: {disconnected: 'claude'},
     })

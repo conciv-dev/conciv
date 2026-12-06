@@ -465,7 +465,7 @@ describe.concurrent('tool registry', () => {
 })
 
 describe.concurrent('outside agent CLIs', () => {
-  test("an agent CLI on the engine's PATH is offered, connects to conciv, and disconnects", async ({
+  test("an agent CLI on the engine's PATH is offered, connects to conciv through npx when no npm is on that PATH to install the published CLI, and disconnects", async ({
     createEngine,
     connect,
     agentPath,
@@ -479,7 +479,10 @@ describe.concurrent('outside agent CLIs', () => {
       installs: [expect.objectContaining({harnessId: 'claude'})],
       connections: [],
     })
-    await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({ok: true})
+    await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({
+      ok: true,
+      note: expect.stringContaining('starts conciv through npx'),
+    })
     expect((await listings.next()).value).toMatchObject({
       installs: [],
       connections: [expect.objectContaining({harnessId: 'claude'})],

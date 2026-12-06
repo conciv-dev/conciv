@@ -13,7 +13,8 @@ envelope with a suggested fix.
 
 - The CLI carries no tool declarations of its own: `conciv tools` builds its commands from the running engine's
   registry catalog (`registry.catalog`), one group per tool-name prefix (`page_snapshot` is `page snapshot`) plus the
-  fixed `tabs` command; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. With no engine running, `conciv tools ...`
+  fixed `tabs` command, which asks each live engine's own MCP `list_tabs` (`engine-read.ts`, the hub's loopback check
+  and answer parsing), so it prints the rows an agent reads, unauthorized pages included; every group verb calls `registry.invoke` (`tools.ts`), sending `CONCIV_SESSION_ID` (set by the engine for the chat agent's CLI process) as `agentSession`. With no engine running, `conciv tools ...`
   (help included) fails with the `No conciv dev server` envelope.
 - Engine lookup (`engine-origin.ts`): with `--tab`, the live engine whose core tab list (`tabs.list`) has the tab open, else a user
   failure naming the tab; otherwise `CONCIV_PORT`, `.conciv/server.json` in cwd or an ancestor, the most recently
@@ -30,7 +31,10 @@ envelope with a suggested fix.
   `@conciv/harness/init/hub`), under the server name `conciv`. It forwards the harness's session id when its
   `hub.sessionEnv` is set (Claude Code's `CLAUDE_CODE_SESSION_ID`, as `conciv-claude-session-id`); the engine keeps it on every job a call starts, so each Claude Code session's `wait_jobs` reads only its own jobs, while an agent with no session id owns its jobs per agent. It is a
   pass-through (`hub.ts`): it offers four fixed tools, `list_tabs`, `execute_typescript`, `discover_tools` and
-  `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). A call goes,
+  `wait_jobs` (`HUB_TOOLS`, its own descriptions and input schemas; `tools/list` reads no engine). It sends
+  `instructions` (`HUB_INSTRUCTIONS`: what the tools are for and the order to call them) when a session opens, and
+  `tools/list` marks every tool `_meta: {'anthropic/alwaysLoad': true}`, so Claude Code loads them up front instead of
+  deferring them behind its tool search. A call goes,
   arguments unchanged, to the engine that holds its `tab` (found by `list_tabs` with that `tab` on each usable engine,
   which answers a row for a session it holds even after its page closed, `state: 'closed'`; that engine still refuses
   an act there with `ai.TAB_NOT_OPEN` and answers `wait_jobs`, so an agent reads its jobs after the user closed the
@@ -38,8 +42,9 @@ envelope with a suggested fix.
   `TAB_ON_TWO_ENGINES` when two do). With no `tab` it goes to the only usable engine, to act outside any tab;
   `TAB_NEEDED` when more than one runs. The engine's result comes back unchanged. Each call opens its own MCP client
   and closes it after; it has no timeout (an Allow may take any time), progress comes back through the client's
-  `onprogress`, and the agent's cancel (`notifications/cancelled`, which the stateless server routes back to the
-  call by request id) aborts the call's engine request, so the engine stops it and takes its Allow card away.
+  `onprogress`, and the agent's cancel (`notifications/cancelled`) aborts the call's own request signal on the one
+  server `serveStdio` pins for the connection, which aborts its engine request, so the engine stops it and takes its
+  Allow card away, and the hub sends no answer to the cancelled call.
   `list_tabs` with no `tab` asks every usable engine and concatenates their `structuredContent.tabs` (each row as the
   engine wrote it, the project's `instructions` included), plus under `unreachable` the engines it cannot use and
   each engine whose answer was not a tab list, with that answer's text (an agent the engine refuses, such as a

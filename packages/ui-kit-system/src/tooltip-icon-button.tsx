@@ -1,8 +1,9 @@
-import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type JSX} from 'solid-js'
+import {createMemo, createUniqueId, onCleanup, onMount, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {mergeProps} from '@zag-js/solid'
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {Tooltip as ArkTooltip} from '@ark-ui/solid/tooltip'
 import {Tooltip} from './tooltip.js'
+import {nativeFocusPart} from './native-focus.js'
 import {useTooltipGroup} from './tooltip-group.js'
 import {useSharedTooltip, type SharedTooltip} from './truncated-text.js'
 import {Kbd} from './kbd.js'
@@ -189,6 +190,15 @@ function OwnTooltipIconButton(props: TooltipIconButtonProps): JSX.Element {
   )
 }
 
+function movedFromVisibleElement(event: FocusEvent & {currentTarget: Element}): boolean {
+  const view = event.currentTarget.ownerDocument.defaultView
+  return view !== null && event.relatedTarget instanceof view.Element && event.relatedTarget.checkVisibility()
+}
+
+const SlotTrigger = nativeFocusPart(ArkTooltip.Trigger, 'button', movedFromVisibleElement)
+
+type TooltipTriggerProps = Parameters<NonNullable<ComponentProps<typeof SlotTrigger>['asChild']>>[0]
+
 export type TooltipIconButtonSlotProps = {
   tooltip: string
   shortcut?: string
@@ -196,9 +206,9 @@ export type TooltipIconButtonSlotProps = {
   variant?: TooltipIconButtonVariant
   size?: TooltipIconButtonSize
   class?: string
-  wrapperClass?: string
+  id?: string
   disabled?: boolean
-  children: (buttonProps: () => JSX.ButtonHTMLAttributes<HTMLButtonElement>) => JSX.Element
+  children: (triggerProps: TooltipTriggerProps) => JSX.Element
 }
 
 export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.Element {
@@ -209,42 +219,22 @@ export function TooltipIconButtonSlot(props: TooltipIconButtonSlotProps): JSX.El
     'variant',
     'size',
     'class',
-    'wrapperClass',
+    'id',
     'disabled',
     'children',
   ])
-  const environment = useEnvironmentContext()
-  const movedFromVisibleElement = (event: FocusEvent): boolean =>
-    event.relatedTarget instanceof environment().getWindow().Element && event.relatedTarget.checkVisibility()
-  const buttonProps = (describedBy: string | undefined): JSX.ButtonHTMLAttributes<HTMLButtonElement> => ({
-    type: 'button',
-    class: iconButtonClass(local.variant, local.size, local.class),
-    'aria-label': local.tooltip,
-    'aria-describedby': describedBy,
-  })
+  const generated = `tooltip-trigger:${createUniqueId()}`
   return (
     <Tooltip.Root
+      ids={{trigger: local.id ?? generated}}
       positioning={{strategy: 'fixed', placement: local.side ?? 'top', gutter: 6}}
       disabled={local.disabled}
     >
-      <Tooltip.Context>
-        {(api) => (
-          <Tooltip.Trigger
-            asChild={(triggerProps) => (
-              <span
-                {...triggerProps()}
-                class={`inline-flex ${local.wrapperClass ?? ''}`}
-                on:focusin={(event) =>
-                  event.target.matches(':focus-visible') && movedFromVisibleElement(event) && api().setOpen(true)
-                }
-                on:focusout={() => api().setOpen(false)}
-              >
-                {local.children(() => buttonProps(triggerProps()['aria-describedby']))}
-              </span>
-            )}
-          />
-        )}
-      </Tooltip.Context>
+      <SlotTrigger
+        class={iconButtonClass(local.variant, local.size, local.class)}
+        aria-label={local.tooltip}
+        asChild={(triggerProps) => local.children(triggerProps)}
+      />
       <Tooltip.Positioner>
         <Tooltip.Content>
           <TooltipLabel tooltip={local.tooltip} shortcut={local.shortcut} />

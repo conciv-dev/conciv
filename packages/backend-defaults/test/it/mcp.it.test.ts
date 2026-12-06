@@ -27,7 +27,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, discovers a capability, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
     createEngine,
     connect,
     openTab,
@@ -61,6 +61,28 @@ describe.concurrent('agent tools', () => {
     expect(discovered.content).toContainEqual(
       expect.objectContaining({type: 'text', text: expect.stringContaining('Count the books on a shelf')}),
     )
+    const everyTool = z.object({content: z.tuple([z.object({text: z.string()})])}).parse(await outside.discover([]))
+    const {namespaces} = z
+      .object({
+        namespaces: z.array(
+          z.object({name: z.string(), tools: z.array(z.object({name: z.string(), summary: z.string()}))}),
+        ),
+      })
+      .parse(JSON.parse(everyTool.content[0].text))
+    expect(namespaces).toEqual(
+      expect.arrayContaining([
+        {name: 'shelf_count', tools: [{name: 'shelf_count', summary: 'Count the books on a shelf'}]},
+        {name: 'shelf_photo', tools: [{name: 'shelf_photo', summary: 'Take a photo of the shelf'}]},
+        expect.objectContaining({
+          name: 'server',
+          tools: expect.arrayContaining([
+            {name: 'server_resolve', summary: 'report where an import specifier resolves'},
+          ]),
+        }),
+      ]),
+    )
+    expect(namespaces.flatMap((namespace) => namespace.tools.map((tool) => tool.name))).not.toContain('shelf_reset')
+    expect(described.discover).toContain('Pass an empty toolNames to list every capability')
 
     const refused = await outside.call('shelf_count', {shelf: 'poetry'})
     expect(refused.isError).toBe(true)

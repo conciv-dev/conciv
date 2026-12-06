@@ -2,6 +2,9 @@ import {defineErrorCatalog} from 'evlog'
 
 export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run it'
 
+const AUTHORIZE_PAGE =
+  'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
+
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
     status: 403,
@@ -28,6 +31,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     message: ({tab}: {tab: string}) => `tab ${tab} is not open on this engine; call list_tabs`,
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Call list_tabs and pass the id of an open tab.',
+  },
+  TAB_NOT_AUTHORIZED: {
+    status: 403,
+    message: ({tab, href}: {tab: string; href: string}) =>
+      `tab ${tab} (${href}) is not authorized on this engine yet, so nothing can act in it: ${AUTHORIZE_PAGE}`,
+    why: 'The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.',
+    fix: AUTHORIZE_PAGE,
   },
   TAB_NOT_YOURS: {
     status: 403,

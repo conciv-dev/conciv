@@ -71,14 +71,8 @@ function PopOutLink(props: {sessionId: string}): JSX.Element {
   const popOut = usePopOut(() => props.sessionId)
   return (
     <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
-      {(buttonProps) => (
-        <Link
-          {...popOut.link()}
-          class={buttonProps().class}
-          aria-label={buttonProps()['aria-label']}
-          aria-describedby={buttonProps()['aria-describedby']}
-          onClick={popOut.click}
-        >
+      {(triggerProps) => (
+        <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
           <PictureInPicture2 class="size-5 block" aria-hidden="true" />
         </Link>
       )}
@@ -109,13 +103,8 @@ function QuickTerminalHeader(props: {
         <Columns2 class="size-5 block" aria-hidden="true" />
       </TooltipIconButton>
       <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
-        {(buttonProps) => (
-          <Link
-            {...props.exit}
-            class={buttonProps().class}
-            aria-label={buttonProps()['aria-label']}
-            aria-describedby={buttonProps()['aria-describedby']}
-          >
+        {(triggerProps) => (
+          <Link {...props.exit} {...triggerProps()}>
             <ChevronUp class="size-1em block" aria-hidden="true" />
           </Link>
         )}

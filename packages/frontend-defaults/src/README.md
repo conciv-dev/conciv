@@ -25,6 +25,7 @@ Subdirectories: [app](./app/README.md), [composer](./composer/README.md), [data]
 
 ## Side Effects
 
+- `frontend-defaults.tsx:callsOnceConnected`: the bound app's rpc client sends no call outside `auth.*` until the connection's trust is `trusted` (or `unreachable`, `engineConnected`), so a page that is not authorized yet asks the engine for nothing it would refuse, and the calls go once the user enters the code
 - `frontend-defaults.tsx:ConcivApp`: passes the host's `Platform` whole into the router context (`context.platform`); nothing copies its fields
 - `routes/__root.tsx:RootChrome`: one panel API (`open`, `close`, `toggle`) that the launcher, the toggle hotkey, Escape, the panel's close button and the widget handle all call; once mounted it fills the host's box once, `Deferred.succeed(platform.widget, {panel, engine})`, which is what `mount()` and every handle call wait on
 - `runtime/persistence/widget-history.ts:persistWidgetHistory`: `history.read` once the connection is trusted and `history.append` on every change after it, over the connection it was started with; the connection's trust goes to the machine as `trusted`, `checking`, or `untrusted` for `untrusted`, `revoked` and `unreachable`; listens to `pagehide` and `visibilitychange` while it runs

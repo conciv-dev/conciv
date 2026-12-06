@@ -1,6 +1,7 @@
-import {execFile} from 'node:child_process'
+import {existsSync} from 'node:fs'
 import {mkdir} from 'node:fs/promises'
-import {join} from 'node:path'
+import {isAbsolute, join} from 'node:path'
+import {execa} from 'execa'
 import {z} from 'zod'
 import {
   endHubOperation,
@@ -20,6 +21,8 @@ import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {initContributions} from './registry.js'
 
 const RUN_TIMEOUT_MS = 30_000
+const NPM_ROOT_TIMEOUT_MS = 10_000
+const HUB_INSTALL_TIMEOUT_MS = 180_000
 const LEASE_CEILING_MS = 10 * 60_000
 const BUSY = 'busy'
 const ALREADY_EXISTS = /already exists/i
@@ -32,7 +35,7 @@ type HubConnection = {harness: InitHarnessId; name: string; connectedAt: number}
 
 type RunOutcome = {ok: boolean; output: string; message: string}
 
-type RunOptions = {timeout: number; started: (pid: number) => string | null}
+type RunOptions = {timeout: number; started: (pid: number) => string | null; signal?: AbortSignal}
 
 type Run = (argv: string[], options: RunOptions) => Promise<RunOutcome>
 
@@ -41,9 +44,38 @@ type LeasedRun = (argv: string[]) => Promise<RunOutcome>
 type Hub = {remove?: string[]}
 
 const NPX_PREFIX_DIR = 'npx'
+const HUB_DIR = 'hub'
+const HUB_CLI = '@conciv/cli@latest'
+const HUB_INSTALL_LEASE = 'hub-install'
+const HUB_INSTALL_BUSY = 'another conciv process is installing it right now; connect again in a moment'
 
-function hubServeArgv(home: string, harness: InitHarnessId): string[] {
-  return ['npx', '--prefix', join(home, NPX_PREFIX_DIR), '-y', '@conciv/cli@latest', 'mcp', 'serve', '--agent', harness]
+async function hubBin(home: string, run: Run): Promise<string | null> {
+  const root = await run(['npm', 'root', '-g', '--prefix', join(home, HUB_DIR)], {
+    timeout: NPM_ROOT_TIMEOUT_MS,
+    started: () => null,
+  })
+  if (!root.ok) return null
+  const bins = root.output.split('\n').map((line) => join(line.trim(), '@conciv', 'cli', 'dist', 'bin.js'))
+  return bins.find((bin) => isAbsolute(bin) && existsSync(bin)) ?? null
+}
+
+async function installHubCli(
+  prepared: PreparedHome,
+  home: string,
+  run: Run,
+  signal?: AbortSignal,
+): Promise<HubOutcome | typeof BUSY> {
+  const argv = ['npm', 'install', '-g', '--prefix', join(home, HUB_DIR), HUB_CLI, '--no-audit', '--no-fund']
+  return underLease(prepared, HUB_INSTALL_LEASE, run, {timeout: HUB_INSTALL_TIMEOUT_MS, signal}, async (leased) => {
+    const installed = await leased(argv)
+    return installed.ok ? {ok: true} : {ok: false, message: installed.message}
+  })
+}
+
+function hubServeArgv(home: string, harness: InitHarnessId, bin: string | null): string[] {
+  const serve = ['mcp', 'serve', '--agent', harness]
+  if (bin !== null) return ['node', bin, ...serve]
+  return ['npx', '--prefix', join(home, NPX_PREFIX_DIR), '-y', HUB_CLI, ...serve]
 }
 
 export function createHubConnections(home: string, run: Run = makeChildRun()) {
@@ -63,12 +95,27 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       if (!prepared.ok) return prepared
       const current = readGeneration(prepared.home)
       if (!current.ok) return current
+      const installing = await installHubCli(prepared.home, home, run)
+      const installed = installing === BUSY ? {ok: false, message: HUB_INSTALL_BUSY} : installing
+      const bin = await hubBin(home, run)
       const install = (leased: LeasedRun) =>
-        installHub(hub, hub.add(hubServeArgv(home, harness), {CONCIV_HOME: home}), leased, () =>
+        installHub(hub, hub.add(hubServeArgv(home, harness, bin), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
-      const outcome = await underLease(prepared.home, harness, run, install)
-      return outcome === BUSY ? {ok: false, message: `${busy(hub.name)}; try again in a moment`} : outcome
+      const outcome = await underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, install)
+      if (outcome === BUSY) return {ok: false, message: `${busy(hub.name)}; try again in a moment`}
+      if (!outcome.ok || installed.ok || bin !== null) return outcome
+      return {
+        ok: true,
+        note: `${hub.name} starts conciv through npx, which is slower, because conciv could not install it: ${installed.message}`,
+      }
+    },
+    refresh: async (signal: AbortSignal): Promise<HubOutcome> => {
+      if ((await hubBin(home, run)) === null) return {ok: true}
+      const prepared = await reachHome(home)
+      if (!prepared.ok) return prepared
+      const installed = await installHubCli(prepared.home, home, run, signal)
+      return installed === BUSY ? {ok: true} : installed
     },
     disconnect: async (harness: InitHarnessId): Promise<HubOutcome> => {
       const hub = initContributions[harness].hub
@@ -84,7 +131,9 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
           note: `${hub.name} keeps its conciv entry in opencode.json; conciv refuses it until you reconnect.`,
         }
       }
-      const outcome = await underLease(prepared.home, harness, run, (leased) => uninstallHub(hub.name, remove, leased))
+      const outcome = await underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, (leased) =>
+        uninstallHub(hub.name, remove, leased),
+      )
       if (outcome !== BUSY) return outcome
       return {
         ok: true,
@@ -137,11 +186,12 @@ async function reachHome(home: string): Promise<{ok: true; home: PreparedHome} |
 
 async function underLease(
   home: PreparedHome,
-  harness: InitHarnessId,
+  key: string,
   run: Run,
+  limits: Pick<RunOptions, 'timeout' | 'signal'>,
   change: (leased: LeasedRun) => Promise<HubOutcome>,
 ): Promise<HubOutcome | typeof BUSY> {
-  const operation = {harness, pid: process.pid, childPid: null, startedAt: Date.now()}
+  const operation = {harness: key, pid: process.pid, childPid: null, startedAt: Date.now()}
   const taken = takeLease(home, operation)
   if (!taken.ok) return taken.outcome
   const started =
@@ -156,7 +206,7 @@ async function underLease(
       }
     }
   try {
-    return await change((argv) => run(argv, {timeout: RUN_TIMEOUT_MS, started: started(argv[0])}))
+    return await change((argv) => run(argv, {...limits, started: started(argv[0])}))
   } finally {
     release(home, operation)
   }
@@ -214,24 +264,26 @@ export function makeChildRun(env?: NodeJS.ProcessEnv): Run {
   return (argv, options) => runFile(argv, options, env)
 }
 
-function runFile(argv: string[], options: RunOptions, env: NodeJS.ProcessEnv | undefined): Promise<RunOutcome> {
+async function runFile(argv: string[], options: RunOptions, env: NodeJS.ProcessEnv | undefined): Promise<RunOutcome> {
   const [bin, ...args] = argv
-  if (bin === undefined) return Promise.resolve({ok: false, output: '', message: 'the harness gave no command to run'})
-  return new Promise((resolve) => {
-    const child = execFile(
-      bin,
-      args,
-      {timeout: options.timeout, killSignal: 'SIGKILL', env},
-      (error, stdout, stderr) => {
-        const message = stderr.trim() || stdout.trim() || (error?.message ?? '')
-        resolve({ok: error === null, output: `${stdout}\n${stderr}`, message})
-      },
-    )
-    const refused = child.pid === undefined ? null : options.started(child.pid)
-    if (refused === null) return
-    child.kill('SIGKILL')
-    resolve({ok: false, output: '', message: refused})
+  if (bin === undefined) return {ok: false, output: '', message: 'the harness gave no command to run'}
+  const child = execa(bin, args, {
+    timeout: options.timeout,
+    cancelSignal: options.signal,
+    killSignal: 'SIGKILL',
+    env: env ?? process.env,
+    extendEnv: false,
+    reject: false,
   })
+  const refused = child.pid === undefined ? null : options.started(child.pid)
+  if (refused !== null) {
+    child.kill('SIGKILL')
+    await child
+    return {ok: false, output: '', message: refused}
+  }
+  const result = await child
+  const message = result.stderr.trim() || result.stdout.trim() || result.originalMessage || result.shortMessage || ''
+  return {ok: !result.failed, output: `${result.stdout}\n${result.stderr}`, message}
 }
 
 function readGeneration(home: PreparedHome): {ok: true; generation: number} | {ok: false; message: string} {
