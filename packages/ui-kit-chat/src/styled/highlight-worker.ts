@@ -1,8 +1,8 @@
-import {createHighlighterCore, type HighlighterCore} from 'shiki/core'
+import {createCssVariablesTheme, createHighlighterCore, type HighlighterCore} from 'shiki/core'
 import {createJavaScriptRawEngine, createJavaScriptRegexEngine} from 'shiki/engine/javascript'
 import type {HastElement} from '@conciv/solid-streamdown'
 import {warmupLanguages, type MainToWorkerMessage, type WorkerToMainMessage} from './highlight-shared.js'
-import {CODE_THEME_NAME, concivCodeTheme} from '../theme/code-theme-tokens.js'
+import {CODE_THEME_NAME, CODE_THEME_OPTIONS} from '../theme/code-theme-tokens.js'
 
 type Highlighters = {precompiled: HighlighterCore | null; regex: HighlighterCore | null}
 
@@ -29,7 +29,7 @@ function startHighlightWorker(): void {
   const highlighters: Highlighters = {precompiled: null, regex: null}
 
   void createHighlighterCore({
-    themes: [concivCodeTheme()],
+    themes: [createCssVariablesTheme(CODE_THEME_OPTIONS)],
     langs: [
       () => import('@shikijs/langs-precompiled/typescript'),
       () => import('@shikijs/langs-precompiled/tsx'),
@@ -59,7 +59,7 @@ function startHighlightWorker(): void {
     })
 
   void createHighlighterCore({
-    themes: [concivCodeTheme()],
+    themes: [createCssVariablesTheme(CODE_THEME_OPTIONS)],
     langs: [() => import('shiki/langs/bash.mjs')],
     engine: createJavaScriptRegexEngine(),
   })

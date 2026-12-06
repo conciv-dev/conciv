@@ -79,7 +79,7 @@ import {
 } from './turn-classes.js'
 import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.js'
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
-import {primeHighlightWorkerPool} from '@conciv/solid-diffs'
+import {preloadCodeHighlighter} from '@conciv/solid-diffs'
 import {HighlightedText, Markdown, preloadMarkdownRenderer, warmHighlighter} from './markdown.js'
 import {PlainTextFallbackContext} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
@@ -658,7 +658,7 @@ const MESSAGES_COMPONENTS = {
 
 function warmHighlightBackends(): void {
   warmHighlighter()
-  primeHighlightWorkerPool({theme: codeTheme()})
+  preloadCodeHighlighter(codeTheme().dark)
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {

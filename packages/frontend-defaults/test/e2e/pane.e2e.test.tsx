@@ -44,7 +44,6 @@ describe('a reply with a diagram', () => {
     expect(screen.getByText('Responding…')).toBeVisible()
     streaming.release()
     expect(await within(reply).findByText('One of them draws.')).toBeVisible()
-
     expect(
       await within(reply).findByText(
         (_, element) =>
@@ -61,6 +60,7 @@ describe('a reply with a diagram', () => {
     const code = page.getByRole('article', {name: 'Reply to: Draw both'}).getByRole('group', {name: 'TypeScript'})
     await expect.element(code.getByText('TypeScript', {exact: true})).toBeVisible()
     await expect.element(code.getByText('const total = 1 + 1')).toBeVisible()
+    await expect.element(code.getByText('const', {exact: true})).toBeVisible()
   })
 })
 

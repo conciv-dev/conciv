@@ -1,7 +1,7 @@
-import {children, onCleanup, Show, untrack, type JSX} from 'solid-js'
+import {children, createMemo, onCleanup, Show, untrack, type JSX} from 'solid-js'
 import {FileDiff, type FileContents, type FileDiffOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
-import {withHighlightWorkerPool} from './worker-pool.js'
+import {withHighlights} from './highlighter.js'
 
 export type SolidFileDiffProps = {
   oldFile: FileContents
@@ -15,11 +15,12 @@ export type SolidFileDiffProps = {
 export function SolidFileDiff(props: SolidFileDiffProps): JSX.Element {
   let instance: FileDiff<undefined> | null = null
   const metadata = children(() => props.headerMetadata)
+  const options = createMemo(() => withHighlights(props.options))
 
   const requestRender = syncRender({
     target: () => instance,
     payload: () => ({oldFile: props.oldFile, newFile: props.newFile}),
-    options: () => props.options,
+    options,
   })
 
   const setRef = (node: HTMLElement) => {
@@ -27,12 +28,10 @@ export function SolidFileDiff(props: SolidFileDiffProps): JSX.Element {
       instance?.cleanUp()
       instance = null
     })
-    withHighlightWorkerPool(props.options, (pool) =>
-      untrack(() => {
-        instance = new FileDiff(props.options, pool, requestRender)
-        void instance.hydrate({oldFile: props.oldFile, newFile: props.newFile, fileContainer: node})
-      }),
-    )
+    untrack(() => {
+      instance = new FileDiff(options(), undefined, requestRender)
+      void instance.hydrate({oldFile: props.oldFile, newFile: props.newFile, fileContainer: node})
+    })
   }
 
   return (
