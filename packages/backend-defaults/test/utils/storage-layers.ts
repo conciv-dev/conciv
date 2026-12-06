@@ -8,9 +8,7 @@ const ids = () => Layer.sync(Identifier.Service, Identifier.makeMaker)
 
 const drizzleLayers = () =>
   Layer.mergeAll(EventJournalDrizzle.layerDrizzle, KV.layer, PermissionSaved.layer).pipe(
-    Layer.provide(
-      Layer.unwrap(Effect.suspend(() => openDb(tempDir('conciv-storage-'))).pipe(Effect.map(configuredClient))),
-    ),
+    Layer.provide(Layer.unwrap(openDb(tempDir('conciv-storage-')).pipe(Effect.map(configuredClient)))),
     Layer.provideMerge(ids()),
   )
 
