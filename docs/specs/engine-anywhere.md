@@ -94,7 +94,7 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
 - `symbolicate.ts`: `FileSystem.readFileString`/`realPath`, `Path.resolve`/`fromFileUrl`; Effect's base64 encoding
   for the inline source map, not `Buffer`.
 - `tools.ts`: Effect's base64 encoding for the image data URI, not `Buffer`.
-- A lint rule, `no-node-in-plugin` (our oxlint plugin), errors on a Node import in a plugin's `src` (tests excluded).
+- A lint rule, `conciv/no-node-import` (our oxlint plugin), errors on a Node import in a plugin's `src` (tests excluded).
   It is on for page in this change. Design, ios, whiteboard, tanstack and recorder move one plugin per PR afterwards;
   until then the rule is off for those packages by name in the oxlint config, and that list only shrinks.
   A plugin that runs processes (ios builds, git) uses Effect's `ChildProcessSpawner` service, which the Node engine
