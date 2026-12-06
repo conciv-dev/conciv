@@ -39,6 +39,10 @@ function readStatusTone(done: boolean, playing: boolean): string {
   return playing ? 'text-(--od-run)' : 'text-muted-foreground'
 }
 
+function canPause({started, ended}: SequenceControls): boolean {
+  return started && ended !== true
+}
+
 function readStage(index: number, stage: number): keyof typeof STAGE_CLASS {
   if (index === stage - 1) return 'current'
   return index < stage ? 'passed' : 'future'
@@ -141,7 +145,7 @@ export function DemoFrame({
             size="icon-xs"
             className={FRAME_BUTTON}
             aria-label={sequence.paused ? 'Play animation' : 'Pause animation'}
-            disabled={!sequence.started}
+            disabled={!canPause(sequence)}
             onClick={sequence.toggle}
           >
             {sequence.paused ? <Play /> : <Pause />}

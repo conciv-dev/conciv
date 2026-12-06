@@ -21,8 +21,9 @@ every other playground still plays through `src/playground` and the playground s
   (`@internal/frontend-defaults/drive/widget-dom`) on the widget's shadow root.
 - Pacing: each step waits its `holdMs` (divided by the speed) before its reply plays, the first step starts 200 ms
   after play, text streams at 25 tokens a second times the speed, and Pause holds both. A step's label shows once its
-  row (or the reply's first text) is in the thread log, not before. A finished run stays on its final state until
-  Restart, which stops any running run, starts a new session in the same widget and resets the demo app's counter.
+  row (or the reply's first text) is in the thread log, not before. A finished run stays on its final state, with Pause
+  disabled (`ended` on the card's sequence), until Restart, which stops any running run, starts a new session in the
+  same widget and resets the demo app's counter.
 - Restart, at any point and any number of times: the old run's signal aborts every wait it is in, so it pushes no
   reply and releases no gate after that. A queued gate is reused by the next run only while no turn has taken it; a
   gate a stopped turn took stays held, so its turn can never take the new run's replies. Resets run one after another,

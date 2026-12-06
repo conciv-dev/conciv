@@ -109,9 +109,11 @@ function createSequence({at, total, loop = true}: SequenceOptions) {
   return {observe, toggle, restart, subscribe, read: () => state}
 }
 
-export type TimedSequence = ReturnType<typeof useTimedSequence>['sequence']
+type TimedSequence = ReturnType<typeof useTimedSequence>['sequence']
 
-export type SequenceControls = Pick<TimedSequence, 'paused' | 'started' | 'toggle' | 'restart'>
+export type SequenceControls = Pick<TimedSequence, 'paused' | 'started' | 'toggle' | 'restart'> & {
+  readonly ended?: boolean
+}
 
 export function useTimedSequence(options: SequenceOptions) {
   const [sequence] = useState(() => createSequence(options))

@@ -57,7 +57,7 @@ export function SimulatedPlayground({id}: {id: SimulatedPlaygroundId}) {
         done={state.ended}
         playing={state.started && !state.ended && !state.paused}
         observe={observe}
-        sequence={{paused: state.paused, started: state.started, toggle, restart}}
+        sequence={{paused: state.paused, started: state.started, ended: state.ended, toggle, restart}}
         counter={{label: 'Turn', current: 1, total: 1}}
         actions={<PlaygroundSpeedButton speed={state.speed} speeds={FASTER_SPEEDS} onSpeed={setSpeed} />}
         className="my-0"
