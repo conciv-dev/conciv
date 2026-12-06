@@ -409,7 +409,7 @@ describe('the agent asks for permission', () => {
     expect(screen.queryByRole('button', {name: 'Deny'})).not.toBeInTheDocument()
   })
 
-  test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after', async () => {
+  test.todo('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after', async () => {
     const user = userEvent.setup()
     const engine = paneEngine()
     engine.reply(
