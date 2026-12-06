@@ -25,6 +25,7 @@ Source for @conciv/client: one client, `ConcivClient` (`Conciv.make`), over the 
 - The stall watch (`connection/engine-connection.ts`): while at least one streaming call is open, a socket that delivers no frame for `idleTimeoutMs` (45 s by default, the engine's heartbeat comes every 15 s) is dropped and opened again (the machine's `stalled` event); every streaming call then reopens through the retry plugin
 - A socket the engine closes with 1001 (going away: a graceful stop, `closeLiveSockets` in `@conciv/serve`) is not retried (`engine-connection-machine.ts:close`): the connection goes offline and opens again on Retry (`reset`), or when TanStack's `focusManager` reports the page shown again; a reload starts a new connection. Any other close keeps the back-off
 - The trust frame (`connection/engine-connection.ts`): sent first on every socket open, `{type: 'conciv:trust', token, page}`, with `page` from `makeBrowserEngineConnection`'s `page` option, by default the page's origin and path (no query or hash, so no code or secret in them) and its title, cut to the schema's limits; the engine lists it as a page to authorize while the socket is not trusted
+- `trustedAgain(trust, signal, ready?)` (`connection/engine-connection.ts`): resolves once the trust status satisfies `ready` (`trusted` by default) or the signal aborts
 - `registerReachabilitySource` (`connection/reachability.ts`): restores the default onlineManager listener on the last release
 
 ## Side Effects

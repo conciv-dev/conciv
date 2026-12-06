@@ -219,8 +219,16 @@ function untilAborted(signal: AbortSignal | undefined): Effect.Effect<void> {
   })
 }
 
-export function trustedAgain(trust: EngineTrust | undefined, signal: AbortSignal | undefined): Promise<void> {
-  if (trust?.isTrusted() === true || signal?.aborted === true) return Promise.resolve()
+function isTrusted(status: TrustStatus): boolean {
+  return status === 'trusted'
+}
+
+export function trustedAgain(
+  trust: EngineTrust | undefined,
+  signal: AbortSignal | undefined,
+  ready: (status: TrustStatus) => boolean = isTrusted,
+): Promise<void> {
+  if ((trust !== undefined && ready(trust.status())) || signal?.aborted === true) return Promise.resolve()
   return new Promise((resolve) => {
     const settle = (): void => {
       stopTrust()
@@ -229,7 +237,7 @@ export function trustedAgain(trust: EngineTrust | undefined, signal: AbortSignal
     }
     const stopTrust =
       trust?.subscribe((status) => {
-        if (status === 'trusted') settle()
+        if (ready(status)) settle()
       }) ?? (() => {})
     signal?.addEventListener('abort', settle)
   })

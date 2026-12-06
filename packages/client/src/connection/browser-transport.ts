@@ -22,6 +22,7 @@ export {
 export {
   engineUnreachable,
   isEngineUnreachable,
+  trustedAgain,
   type EngineConnection,
   type EngineTokenSource,
   type EngineTrust,
