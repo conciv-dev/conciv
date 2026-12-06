@@ -2,7 +2,6 @@
 '@conciv/app': patch
 '@conciv/solid-diffs': patch
 '@conciv/ui-kit-chat': patch
-'@conciv/ui-kit-chat-tools': patch
 '@conciv/unplugin': patch
 ---
 

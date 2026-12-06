@@ -162,15 +162,8 @@
   }
 }
 
-/* Markdown code fences: shiki renders the shared css-variables theme, so token colors resolve from
-   the --shiki-* set above and follow the resolved scheme. The fence surface stays flat so it reads as
-   part of the message, not as a pasted block. A fence the highlighter leaves plain (a language it has no
-   grammar for, or one whose tokens have not arrived yet) takes the same surface and base text color, so it
-   reads as code instead of the typography preset's pale pre text meant for a dark block. */
-.shiki {
-  background: transparent !important;
-}
-
+/* A plain markdown pre stays flat and takes the code base text color, so it reads as code instead of
+   the typography preset's pale pre text meant for a dark block. */
 .prose-chat pre {
   background: transparent;
   color: var(--shiki-foreground);
