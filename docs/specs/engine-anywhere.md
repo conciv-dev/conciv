@@ -1,0 +1,135 @@
+# A plugin's engine part runs on any engine
+
+Status: proposed. Blocks the docs playground rebuild (plan: `aidx-plans`,
+`docs/superpowers/plans/2026-12-02-site-playgrounds-on-simulation.md`, step 2).
+
+## Why
+
+The playground runs one real widget on the in-page fake engine (`createFakeEngine`, `@internal/test-utils`), and its
+page tools must act on a real demo app through the page plugin's engine part. Today a plugin's engine part runs only
+inside the Node engine: it and the plugin host import Node modules, so neither loads in a browser. Two attempts went
+wrong:
+
+- #1359 copied page-plugin logic into the shared fake engine (closed: "page plugin logic does not belong in the shared
+  fake engine, and the connection mirror must be Effect").
+- `feat/page-fake-engine` (unpushed) wrote a second, hand-made plugin host in test-utils (`fake-host.ts`), a copy that
+  drifts from the real one. Its own report proposed running the real host instead, with wasm SQLite.
+
+## Rulings (maintainer)
+
+- 2026-12-03: "wouldn't we want the infra to provide such isomorphic fs?"; yes to a lint rule against `node:` imports
+  in plugins.
+- 2026-12-06: "no sqlite in the browser".
+- 2026-12-06: "use everything Effect or the adapter patterns, so instead of using node stuff we use Effect or unjs
+  stuff and just provide whichever service depends on the env".
+
+## The rule
+
+Code that runs a plugin depends only on services. Each environment provides the layers:
+
+- a module that defines a service, or uses one, imports no Node module (no `node:*`, `fs`, `path`, `os`, `crypto`,
+  `util`, no Node-only package such as `glob`) and calls nothing environment-specific at module top level;
+- the Node implementation of a service lives in its own module, named `*-node.ts`, and only the Node engine's assembly
+  imports it;
+- the browser implementations are in-memory layers over the same service interfaces.
+
+Most services already have this shape (`FSUtil`, `Global`, `KV` are `Context.Service`s with a `layer`). What breaks
+the browser today is that the interface and its Node implementation share a module, so loading the interface loads
+Node. The work is mostly moving code, not rewriting it.
+
+## Today: what keeps `PluginHost.make` from loading in a browser
+
+Measured with esbuild (`--platform=browser`, entry `packages/backend-app-api/src/core/plugin/host.ts`, 57 source files
+in its closure). Every Node import on that path:
+
+| File                       | Import                                                 | Reached from                                                       |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------ |
+| `core/plugin/host.ts:1`    | `node:path` (`path.join` for `storageDirectory`, :106) | entry                                                              |
+| `core/bus.ts:12`           | `isDeepStrictEqual` from `node:util` (one use, :298)   | host, rpc, agent, permission, skill, form, credential, integration |
+| `util/fs-util.ts:1,6`      | `path`; `glob` through `util/glob.ts`                  | host, skill, effect-flock                                          |
+| `util/global.ts:1,3`       | `fs`; `flock.ts` (`crypto`, `os`, `fs`, `fs/promises`) | host, effect-flock                                                 |
+| `util/effect-flock.ts:1-3` | `crypto`, `os`, `path`; `hash.ts` (`crypto`)           | `core/credential.ts`                                               |
+| `core/skill.ts:2`          | `path`                                                 | host                                                               |
+
+`core/credential.ts` is on the path only because `host.ts:20` imports it for `Credential.Id`, which
+`@conciv/protocol/schema/credential` already exports.
+
+The database: `KV.layer` (`core/kv.ts:33`) and `Bus.layer` (`core/bus.ts:179`) read `Database.Service`, a drizzle
+SQLite handle. The bus uses it for event sequence numbers and replay on every publish (`bus.ts:202-634`, `:716`,
+`:795`), not only when `persist` is on.
+
+Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symbolicate.ts`, `tools.ts`), design
+(12 files), ios (3), whiteboard (2), tanstack (1), recorder (1).
+
+## Change
+
+### 1. The host loads anywhere (`@conciv/backend-app-api`)
+
+- `bus.ts`: drop `node:util`; compare with Effect's `Equal`/structural equality or a JSON compare of the two encoded
+  events (both are JSON from the same schema).
+- `host.ts`: `storageDirectory` from the `Path` service, not `node:path`; `Credential.Id` from
+  `@conciv/protocol/schema/credential`, so `credential.ts` and `effect-flock` stay off the path.
+- `fs-util.ts`, `global.ts`, `skill.ts`: the service stays where it is; the Node code moves to `fs-util-node.ts`,
+  `global-node.ts` (with `flock`), and `skill.ts` takes paths from the `Path` service. The engine's assembly
+  (`core/plugin.ts`, which already provides `NodeFileSystem` and `NodePath`) provides the Node layers.
+- Proof: the esbuild check above, as a test in `backend-app-api` that bundles `host.ts` for the browser and expects no
+  Node import. It fails today.
+
+### 2. Storage behind adapters, no SQLite in the browser
+
+- `KV`: the interface stays; `KV.layer` (drizzle) stays for Node; add `KV.layerMemory`.
+- `Bus`: the bus stops reading `Database.Service`. Its database work (latest sequence, reserve a sequence, append
+  events, read an aggregate's events, delete an aggregate) becomes an `EventJournal` service with two layers:
+  `EventJournal.layerDrizzle` (today's queries, unchanged tables) and `EventJournal.layerMemory`.
+- Effect's `KeyValueStore` and unstorage were considered: `KV` already is the adapter, so it gets a memory layer
+  instead of a second abstraction.
+- Proof: the existing bus and KV tests run against both layers (the same cases, one `describe.each` over the layer),
+  so the memory journal behaves as the drizzle one.
+
+### 3. Plugins use the services (`@conciv/plugin-page` first)
+
+- `files.ts`: `FileSystem` + `Path` from the plugin's `Services`, `crypto.randomUUID()` (a global), the screenshot
+  directory computed inside `save`.
+- `grabs.ts`: grabs live in `ctx.storage` (KV), not loose JSON files.
+- `symbolicate.ts`: `FileSystem.readFileString`/`realPath`, `Path.resolve`/`fromFileUrl`; Effect's base64 encoding
+  for the inline source map, not `Buffer`.
+- `tools.ts`: Effect's base64 encoding for the image data URI, not `Buffer`.
+- A lint rule, `no-node-in-plugin` (our oxlint plugin), errors on a Node import in a plugin's `src` (tests excluded).
+  It is on for page in this change. Design, ios, whiteboard, tanstack and recorder move one plugin per PR afterwards;
+  until then the rule is off for those packages by name in the oxlint config, and that list only shrinks.
+  A plugin that runs processes (ios builds, git) uses Effect's `ChildProcessSpawner` service, which the Node engine
+  provides and the browser layer fails with a clear error.
+
+### 4. The fake engine runs the real host (`@internal/test-utils`)
+
+- `createFakeEngine({plugins})` takes plugins' real engine parts (`readonly Plugin[]`, the shape of the real engine's
+  `start.plugins`; ruled 2026-12-03) and runs each through the real `PluginHost.make`.
+- The layers: the real `Rpc`, `Tool`, `PluginHooks`, `Bus` (on `EventJournal.layerMemory`), `KV.layerMemory`,
+  `Permission`, `Agent`, `Skill`; `Path.layer`; an in-memory `FileSystem`; the interface-only services (`Tab`,
+  `Session`, `App`, `Location`, `Model`) over the fake engine's own state; the ones the fake engine does not model
+  (`Image`, `Job`, `Integration`, `Servers`, `Bundler`) fail with `test-kit.FAKE_UNSUPPORTED` naming the domain.
+- The fake engine's own rpc copies (parse, encode, declared errors, tool naming) are deleted: the real `Rpc` and `Tool`
+  services do that work.
+- test-utils names no plugin and imports none.
+- Proof: a page plugin journey on the fake engine: the scripted agent reads and clicks a real element through the page
+  plugin (`createFakeEngine({plugins: [page]})`). Every existing plugin-page journey runs the real engine, so none
+  covers this; the budget account goes in the commit.
+
+## What is not reused
+
+`feat/page-fake-engine` and `feat/fake-engine-page-tools` are read for their findings, not merged or cherry-picked:
+`fake-host.ts` is the copy this spec removes, and the branch carries an unrelated types refactor.
+
+## PRs, in order
+
+1. The host loads anywhere (section 1).
+2. Storage adapters (section 2).
+3. Page plugin on services + the lint rule (section 3).
+4. The fake engine runs the real host (section 4).
+5. Then the playground plan resumes at its step 2 (one demo end to end).
+
+## The `EventJournal` boundary
+
+Every database call in `bus.ts` moves behind it, replay included (`bus.ts:716`, `:795`), so `bus.ts` imports neither
+drizzle nor the tables. The journal's operations are exactly the queries `bus.ts` runs today, named for what they do;
+no new behaviour.
