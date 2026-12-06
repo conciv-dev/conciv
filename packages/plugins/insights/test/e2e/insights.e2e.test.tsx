@@ -128,7 +128,7 @@ describe('the Insights tab', () => {
     const logs = await within(panel).findByRole('table', {name: 'Logs'})
     expect(await within(logs).findByRole('cell', {name: 'Shop engine answered slowly'})).toBeVisible()
     expect(within(logs).getByRole('columnheader', {name: 'Message'})).toBeVisible()
-    expect(within(logs).getByRole('cell', {name: /^Shop cache warmed ?×3$/})).toBeVisible()
+    expect(within(logs).getByRole('cell', {name: 'Shop cache warmed (3 times)'})).toBeVisible()
     expect(within(logs).getByRole('cell', {name: 'loading the checkout plugin'})).toBeVisible()
     await user.click(within(filters).getByRole('switch', {name: 'Engine & dev server'}))
     expect(await within(panel).findByRole('cell', {name: 'rpc checkout.lookup'})).toBeVisible()

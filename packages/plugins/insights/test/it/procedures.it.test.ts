@@ -189,22 +189,6 @@ describe('the insights engine part answers from the store and keeps watched view
       lastRunAt: Math.max(...[...firstRun.runs, ...secondRun.runs].map((run) => run.startedAt)),
     })
 
-    const view = {kind: 'series', scope, chart: 'errorsByService'}
-    const watched = Watched.parse(await engine.rpc.call('insights', 'watch', {view}))
-    const again = Watched.parse(
-      await engine.rpc.call('insights', 'watch', {view: {chart: 'errorsByService', scope, kind: 'series'}}),
-    )
-    expect(again).toEqual(watched)
-    const open = Math.max(...watched.rows.map((row) => row.bucket))
-    const before = watched.rows.find((row) => row.id === `${open}|checkout`)?.value ?? 0
-    const results = await engine.event('rpc.insights.results', {data: {key: watched.key}})
-    await client.logs.write({events: [errorEvent(Date.now(), 'checkout', 'charge failed again')]})
-    expect(Results.parse((await results.arrived).data)).toEqual({
-      key: watched.key,
-      upserts: [{id: `${open}|checkout`, bucket: open, group: 'checkout', value: before + 1}],
-      deletes: [],
-    })
-
     const other = await engine.newSession()
     const runChanged = await engine.event('rpc.insights.rowChanged', {
       data: {table: 'runs', upsert: {sessionId: other.id, status: 'completed'}},
@@ -235,6 +219,22 @@ describe('the insights engine part answers from the store and keeps watched view
       await held.rpc.call('insights', 'sessions', {limit: 10, current: held.session.id}),
     )
     expect(inSession.sessions.map((session) => session.id)).toEqual([held.session.id])
+    await heldClient.logs.write({events: [errorEvent(-20 * MINUTE, 'checkout', 'charge failed long ago')]})
+    const view = {kind: 'series', scope, chart: 'errorsByService'}
+    const watched = Watched.parse(await held.rpc.call('insights', 'watch', {view}))
+    const again = Watched.parse(
+      await held.rpc.call('insights', 'watch', {view: {chart: 'errorsByService', scope, kind: 'series'}}),
+    )
+    expect(again).toEqual(watched)
+    const open = Math.max(...watched.rows.map((row) => row.bucket))
+    const before = watched.rows.find((row) => row.id === `${open}|checkout`)?.value ?? 0
+    const results = await held.event('rpc.insights.results', {data: {key: watched.key}})
+    await heldClient.logs.write({events: [errorEvent(open, 'checkout', 'charge failed again')]})
+    expect(Results.parse((await held.clock.advance(results.arrived)).data)).toEqual({
+      key: watched.key,
+      upserts: [{id: `${open}|checkout`, bucket: open, group: 'checkout', value: before + 1}],
+      deletes: [],
+    })
     const Unwatched = z.object({watched: z.boolean()})
     const advanceSeconds = (seconds: number) =>
       Array.from({length: seconds / 2}).reduce<Promise<void>>(
