@@ -14,6 +14,7 @@ describe('locate names the source file and line that rendered an element', () =>
   const checkout = new URL('../fixtures/locate/assets/checkout.js', import.meta.url).href
   const vendor = new URL('../fixtures/locate/assets/vendor.js', import.meta.url).href
   const inline = new URL('../fixtures/locate/assets/inline.js', import.meta.url).href
+  const brokenInline = new URL('../fixtures/locate/assets/broken-inline.js', import.meta.url).href
   const app = {file: 'src/checkout.tsx', line: 12, column: 4}
   const platform = Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)
   it.live.each([
@@ -24,6 +25,18 @@ describe('locate names the source file and line that rendered an element', () =>
     {
       name: 'a chunk whose source map is inline names the same file and line',
       frames: [inline],
+      root: project,
+      source: app,
+    },
+    {
+      name: 'a chunk whose inline source map is broken names no source',
+      frames: [brokenInline],
+      root: project,
+      source: null,
+    },
+    {
+      name: 'a chunk with a broken inline source map above the app frame',
+      frames: [brokenInline, checkout],
       root: project,
       source: app,
     },
