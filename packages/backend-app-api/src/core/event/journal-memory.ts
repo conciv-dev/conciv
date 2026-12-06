@@ -7,7 +7,7 @@ interface State {
   readonly byId: ReadonlyMap<string, EventJournal.Location>
 }
 
-export interface MemoryOptions {
+interface MemoryOptions {
   readonly sessionAlive?: (sessionID: string) => Effect.Effect<boolean>
 }
 
