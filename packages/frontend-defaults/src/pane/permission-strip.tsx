@@ -4,7 +4,8 @@ import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 
-const STRIP = 'py-2 pe-chat-inset ps-chat-inset bg-chat-queue-bg border-bs border-chat-line-soft'
+const STRIP =
+  'max-h-40cqh overflow-y-auto overscroll-contain scroll-py-2 py-2 pe-chat-inset ps-chat-inset bg-chat-bg border-bs border-chat-line-soft'
 const LIST = 'flex flex-col gap-1.5 min-w-0 p-0 list-none'
 
 function askPart(ask: ApprovalAsk): ToolCallPart {
