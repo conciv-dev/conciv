@@ -31,7 +31,7 @@ function RunsSummary(props: {ui: InternalUi; runs: readonly Run[]}): JSX.Element
   const durations = createMemo(() => props.runs.flatMap((run) => (run.durationMs === null ? [] : [run.durationMs])))
   const failed = () => props.runs.filter((run) => run.status === 'failed').length
   return (
-    <p class="text-chat-md text-chat-text margin-reset flex shrink-0 flex-wrap gap-x-1.5 min-w-0 tabular-nums">
+    <p class="text-chat-md text-chat-text flex shrink-0 flex-wrap gap-x-1.5 min-w-0 tabular-nums">
       <span>
         <Count ui={props.ui} value={props.runs.length} /> {plural(props.runs.length, 'run shown', 'runs shown')}
       </span>

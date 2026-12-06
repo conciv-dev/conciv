@@ -12,7 +12,7 @@ function Group(props: ComponentProps<'div'>): JSX.Element {
 
 function Root(props: ComponentProps<'dl'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <dl {...rest} class={`margin-reset grid row-span-2 grid-rows-subgrid min-w-0 ${local.class ?? ''}`} />
+  return <dl {...rest} class={`grid row-span-2 grid-rows-subgrid min-w-0 ${local.class ?? ''}`} />
 }
 
 function Label(props: ComponentProps<'dt'>): JSX.Element {
@@ -22,9 +22,7 @@ function Label(props: ComponentProps<'dt'>): JSX.Element {
 
 function ValueText(props: ComponentProps<'dd'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return (
-    <dd {...rest} class={`text-chat-lg text-chat-text-hi margin-reset truncate tabular-nums ${local.class ?? ''}`} />
-  )
+  return <dd {...rest} class={`text-chat-lg text-chat-text-hi truncate tabular-nums ${local.class ?? ''}`} />
 }
 
 export const Stat = {Group, Root, Label, ValueText}
