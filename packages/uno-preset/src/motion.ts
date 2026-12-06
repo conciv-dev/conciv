@@ -59,6 +59,9 @@ export const motion = {
     'animate-fade-in animate-duration-[500ms] animate-ease-chat-drawer motion-reduce:animate-none',
   'anim-drawer-backdrop-out':
     'animate-fade-out animate-duration-[300ms] animate-ease-chat-in-out animate-fill-mode-forwards motion-reduce:animate-none',
+  'anim-backdrop-in': 'animate-fade-in animate-duration-[180ms] animate-ease-chat motion-reduce:animate-none',
+  'anim-backdrop-out':
+    'animate-fade-out animate-duration-[120ms] animate-ease-chat animate-fill-mode-forwards motion-reduce:animate-none',
   'anim-pulse': 'animate-pulse animate-duration-[1.4s] motion-reduce:animate-none',
   'anim-skel': 'animate-pulse animate-duration-[1.2s] motion-reduce:animate-none',
   'anim-tool-spin': 'animate-spin animate-duration-[0.7s] motion-reduce:animate-none',
