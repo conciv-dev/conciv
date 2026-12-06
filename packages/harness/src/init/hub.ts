@@ -1,6 +1,6 @@
 import {existsSync} from 'node:fs'
 import {mkdir} from 'node:fs/promises'
-import {join} from 'node:path'
+import {isAbsolute, join} from 'node:path'
 import {execa} from 'execa'
 import {z} from 'zod'
 import {
@@ -21,6 +21,7 @@ import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {initContributions} from './registry.js'
 
 const RUN_TIMEOUT_MS = 30_000
+const NPM_ROOT_TIMEOUT_MS = 10_000
 const HUB_INSTALL_TIMEOUT_MS = 180_000
 const LEASE_CEILING_MS = 10 * 60_000
 const BUSY = 'busy'
@@ -48,10 +49,14 @@ const HUB_CLI = '@conciv/cli@latest'
 const HUB_INSTALL_LEASE = 'hub-install'
 const HUB_INSTALL_BUSY = 'another conciv process is installing it right now; connect again in a moment'
 
-function hubBin(home: string): string | null {
-  const prefix = process.platform === 'win32' ? [HUB_DIR] : [HUB_DIR, 'lib']
-  const bin = join(home, ...prefix, 'node_modules', '@conciv', 'cli', 'dist', 'bin.js')
-  return existsSync(bin) ? bin : null
+async function hubBin(home: string, run: Run): Promise<string | null> {
+  const root = await run(['npm', 'root', '-g', '--prefix', join(home, HUB_DIR)], {
+    timeout: NPM_ROOT_TIMEOUT_MS,
+    started: () => null,
+  })
+  if (!root.ok) return null
+  const bins = root.output.split('\n').map((line) => join(line.trim(), '@conciv', 'cli', 'dist', 'bin.js'))
+  return bins.find((bin) => isAbsolute(bin) && existsSync(bin)) ?? null
 }
 
 async function installHubCli(
@@ -92,7 +97,7 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       if (!current.ok) return current
       const installing = await installHubCli(prepared.home, home, run)
       const installed = installing === BUSY ? {ok: false, message: HUB_INSTALL_BUSY} : installing
-      const bin = hubBin(home)
+      const bin = await hubBin(home, run)
       const install = (leased: LeasedRun) =>
         installHub(hub, hub.add(hubServeArgv(home, harness, bin), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
@@ -106,7 +111,7 @@ export function createHubConnections(home: string, run: Run = makeChildRun()) {
       }
     },
     refresh: async (signal: AbortSignal): Promise<HubOutcome> => {
-      if (hubBin(home) === null) return {ok: true}
+      if ((await hubBin(home, run)) === null) return {ok: true}
       const prepared = await reachHome(home)
       if (!prepared.ok) return prepared
       const installed = await installHubCli(prepared.home, home, run, signal)

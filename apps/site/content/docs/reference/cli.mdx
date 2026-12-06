@@ -140,10 +140,10 @@ Serves conciv to an outside agent over MCP on stdio, not JSON. `mcp connect` ins
 `npm install -g --prefix <conciv home>/hub` and writes this command into the agent's config. You rarely run it yourself.
 
 ```bash title="Terminal"
-node <conciv home>/hub/lib/node_modules/@conciv/cli/dist/bin.js mcp serve --agent claude
+node <npm root>/@conciv/cli/dist/bin.js mcp serve --agent claude
 ```
 
-On Windows the path has no `lib` folder: `<conciv home>/hub/node_modules/@conciv/cli/dist/bin.js`. When the install
+`<npm root>` is the folder npm reports for that install: `npm root -g --prefix <conciv home>/hub`. When the install
 fails (offline, no `npm`), `mcp connect` writes
 `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent claude` instead.
 
