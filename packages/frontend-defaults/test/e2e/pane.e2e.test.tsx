@@ -251,11 +251,12 @@ describe('stopping and sending again', () => {
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Wait for it')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     await gate.started
-    const stopping = user.click(await screen.findByRole('button', {name: 'Stop generating'}))
-
-    expect(await within(bar).findByText('STOPPING')).toBeVisible()
+    const stop = engine.hold('chat.stop')
+    await user.click(await screen.findByRole('button', {name: 'Stop generating'}))
+    await stop.started
+    expect(within(bar).getByText('STOPPING')).toBeVisible()
     expect(screen.getByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    await stopping
+    stop.release()
     expect(await within(bar).findByText('STOPPED')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
     expect(await screen.findByRole('separator', {name: 'Stopped'})).toBeVisible()
