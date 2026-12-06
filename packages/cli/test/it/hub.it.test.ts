@@ -213,20 +213,20 @@ describe('the hub', () => {
     )
     const methodNotFound = {code: -32601, message: 'Method not found'}
     const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
-    const legacy = rawHub(engine.home)
-    await legacy.request('initialize', {
+    const v2025 = rawHub(engine.home)
+    await v2025.request('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
       clientInfo: {name: 'wire-check', version: '1'},
     })
-    legacy.notify('notifications/initialized', {})
-    await legacy.request('ping', {})
-    await legacy.request('no/such_method', {})
-    await legacy.request('tools/call', {name: 'no_such_tool', arguments: {}})
-    legacy.notify('notifications/cancelled', {requestId: 999})
-    await legacy.request('subscriptions/listen', {})
-    await legacy.request('ping', {})
-    expect(legacy.heard()).toEqual([
+    v2025.notify('notifications/initialized', {})
+    await v2025.request('ping', {})
+    await v2025.request('no/such_method', {})
+    await v2025.request('tools/call', {name: 'no_such_tool', arguments: {}})
+    v2025.notify('notifications/cancelled', {requestId: 999})
+    await v2025.request('subscriptions/listen', {})
+    await v2025.request('ping', {})
+    expect(v2025.heard()).toEqual([
       {
         jsonrpc: '2.0',
         id: 1,
@@ -247,14 +247,14 @@ describe('the hub', () => {
       },
     }
     const stamped = {'io.modelcontextprotocol/serverInfo': serverInfo}
-    const modern = rawHub(engine.home)
-    await modern.request('server/discover', envelope)
-    await modern.request('ping', envelope)
-    await modern.request('no/such_method', envelope)
-    await modern.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})
-    void modern.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
-    await modern.request('ping', envelope)
-    expect(modern.heard()).toEqual([
+    const v2026 = rawHub(engine.home)
+    await v2026.request('server/discover', envelope)
+    await v2026.request('ping', envelope)
+    await v2026.request('no/such_method', envelope)
+    await v2026.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})
+    void v2026.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
+    await v2026.request('ping', envelope)
+    expect(v2026.heard()).toEqual([
       {
         jsonrpc: '2.0',
         id: 1,
