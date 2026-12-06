@@ -483,6 +483,9 @@ catalogs:
     evlog:
       specifier: 2.37.1
       version: 2.37.1
+    execa:
+      specifier: ^10.2.1
+      version: 10.2.1
     fumadocs-twoslash:
       specifier: 4.0.5
       version: 4.0.5
@@ -3555,9 +3558,9 @@ importers:
       evlog:
         specifier: 'catalog:'
         version: 2.37.1(@orpc/server@2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8)))(@tanstack/start-client-core@1.170.39)(effect@4.1.5)(h3@1.15.11)(next@16.4.3(@babel/core@7.29.7)(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.51.0))(ofetch@1.5.1)(react@19.3.1)(vite@8.3.5)
-      semver:
+      execa:
         specifier: 'catalog:'
-        version: 7.8.5
+        version: 10.2.1
       smol-toml:
         specifier: 'catalog:'
         version: 1.9.1
@@ -3574,9 +3577,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
-      '@types/semver':
-        specifier: 'catalog:'
-        version: 7.8.0
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(@vitejs/devtools@0.8.0)(@volar/typescript@2.4.28)(oxc-resolver@11.21.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)

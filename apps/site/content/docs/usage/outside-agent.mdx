@@ -55,13 +55,13 @@ npx @conciv/cli mcp connect gemini-cli
 npx @conciv/cli mcp connect opencode
 ```
 
-It installs the newest `@conciv/cli` into `<conciv home>/hub/<version>` and adds `conciv` to that agent's own MCP
-config, as `node <conciv home>/hub/current/node_modules/@conciv/cli/dist/bin.js mcp serve --agent <agent>`. The agent
-then starts it in under a second, offline too. A dev server that starts while an agent is connected installs a newer
-`@conciv/cli` in the background and moves `current` to it; the folder keeps the current and the previous version. When the install fails
-(offline, no `npm`) and on Windows, `conciv` is added as
-`npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead, and the output says why. An
-agent you connected before moves to the installed one the next time you run `mcp connect` for it. That
+It installs the latest `@conciv/cli` with `npm install -g --prefix <conciv home>/hub` and adds `conciv` to that agent's
+own MCP config, as `node <conciv home>/hub/lib/node_modules/@conciv/cli/dist/bin.js mcp serve --agent <agent>`. The
+agent then starts it in under a second, offline too. A dev server that starts while an agent is connected runs the
+same install in the background, so the hub follows the latest release. When the install fails (offline, no `npm`) and
+on Windows, `conciv` is added as `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>`
+instead, and the output says why. An agent you connected before moves to the installed one the next time you run
+`mcp connect` for it. That
 server passes each call to the dev server that holds the tab, so it works with every dev server on your machine,
 whatever conciv version each one runs. On success it prints:
 

@@ -30,7 +30,7 @@ export function createHubInstaller(
   childEnv: NodeJS.ProcessEnv,
   runtime: EngineRuntime,
 ) {
-  const connections = (): HubConnections => createHubConnections(home, makeChildRun(childEnv), childEnv)
+  const connections = (): HubConnections => createHubConnections(home, makeChildRun(childEnv))
   const connected = async (): ReturnType<HubConnections['list']> => {
     try {
       return await connections().list()

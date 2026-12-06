@@ -41,10 +41,11 @@ conciv mcp list
 
 `mcp connect` adds conciv to an agent CLI (`claude`, `codex`, `gemini-cli` or `opencode`), so that
 agent can find and drive your open conciv tabs. `mcp serve --agent <agent>` is the MCP server that
-agent runs; `connect` installs the newest `@conciv/cli` into `<conciv home>/hub/<version>` and registers it under
-the name `conciv` as `node <conciv home>/hub/current/node_modules/@conciv/cli/dist/bin.js mcp serve --agent <agent>`.
-A dev server that starts while an agent is connected installs a newer CLI in the background. When the install fails (offline, no `npm`) and on
-Windows, it registers `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead; run
+agent runs; `connect` installs the latest `@conciv/cli` with `npm install -g --prefix <conciv home>/hub` and
+registers it under the name `conciv` as
+`node <conciv home>/hub/lib/node_modules/@conciv/cli/dist/bin.js mcp serve --agent <agent>`. A dev server that starts
+while an agent is connected runs the same install in the background. When the install fails (offline, no `npm`) and
+on Windows, it registers `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead; run
 `connect` again later to move to the installed one. It passes each call to
 the running dev server that holds the tab, through that server's own MCP, so any version works with any dev server. See [Connect your agents](https://conciv.dev/docs/quick-start/agents).
 
