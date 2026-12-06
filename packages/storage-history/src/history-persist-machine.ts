@@ -1,5 +1,5 @@
 import type {EvlogError} from 'evlog'
-import type {WidgetHistoryWriteOutcome} from '@conciv/protocol/schema/browser-tab'
+import type {WidgetHistoryAppendOutcome} from '@conciv/protocol/schema/browser-tab'
 import type {Stack} from './stack.js'
 
 type Unread = {
@@ -9,13 +9,19 @@ type Unread = {
   readonly settled: boolean
 }
 
+type Held = {readonly base: Stack | undefined; readonly appends: number}
+
+type Sent = Held & {readonly sending: Stack}
+
+export const REBUILD_AFTER_APPENDS = 50
+
 type HistoryPersistState =
   | ({readonly type: 'waiting-trust'} & Unread)
   | ({readonly type: 'reading'} & Unread)
-  | {readonly type: 'idle'; readonly trusted: boolean; readonly pending: Stack | undefined}
-  | {readonly type: 'writing'; readonly trusted: boolean; readonly sending: Stack; readonly pending: Stack | undefined}
+  | ({readonly type: 'idle'; readonly trusted: boolean; readonly pending: Stack | undefined} & Held)
+  | ({readonly type: 'writing'; readonly trusted: boolean; readonly pending: Stack | undefined} & Sent)
   | {readonly type: 'stale'}
-  | {readonly type: 'closing'; readonly pending: Stack}
+  | ({readonly type: 'closing'; readonly pending: Stack} & Sent)
   | {readonly type: 'closed'}
 
 export type HistoryPersistEvent =
@@ -25,7 +31,7 @@ export type HistoryPersistEvent =
   | {readonly type: 'read-done'; readonly stack: Stack | undefined}
   | {readonly type: 'read-failed'; readonly error: EvlogError}
   | {readonly type: 'changed'; readonly stack: Stack; readonly user: boolean}
-  | {readonly type: 'write-done'; readonly outcome: WidgetHistoryWriteOutcome}
+  | {readonly type: 'write-done'; readonly outcome: WidgetHistoryAppendOutcome}
   | {readonly type: 'write-failed'; readonly error: EvlogError}
   | {readonly type: 'left'}
   | {readonly type: 'disposed'}
@@ -33,7 +39,7 @@ export type HistoryPersistEvent =
 export type HistoryPersistEffect =
   | {readonly type: 'read'}
   | {readonly type: 'restore'; readonly stack: Stack}
-  | {readonly type: 'write'; readonly stack: Stack}
+  | {readonly type: 'write'; readonly stack: Stack; readonly base: Stack | undefined}
   | {readonly type: 'log'; readonly error: EvlogError}
   | {readonly type: 'settled'}
 
@@ -55,9 +61,24 @@ function read(from: Unread): HistoryPersistTransition {
   return {state: {type: 'reading', ...from}, effects: [{type: 'read'}]}
 }
 
-function send(trusted: boolean, stack: Stack | undefined): HistoryPersistTransition {
-  if (stack === undefined || !trusted) return {state: {type: 'idle', trusted, pending: stack}, effects: []}
-  return {state: {type: 'writing', trusted, sending: stack, pending: undefined}, effects: [{type: 'write', stack}]}
+const rebuild: Held = {base: undefined, appends: 0}
+
+function sentFrom(held: Held): Stack | undefined {
+  return held.appends >= REBUILD_AFTER_APPENDS ? undefined : held.base
+}
+
+function acknowledged(sent: Sent): Held {
+  return {base: sent.sending, appends: sent.base === undefined ? 0 : sent.appends + 1}
+}
+
+function send(trusted: boolean, stack: Stack | undefined, held: Held): HistoryPersistTransition {
+  if (stack === undefined || !trusted)
+    return {state: {type: 'idle', trusted, pending: stack, base: held.base, appends: held.appends}, effects: []}
+  const base = sentFrom(held)
+  return {
+    state: {type: 'writing', trusted, sending: stack, pending: undefined, base, appends: held.appends},
+    effects: [{type: 'write', stack, base}],
+  }
 }
 
 function unread(state: UnreadState): Unread {
@@ -105,26 +126,27 @@ function afterReading(
     }
   if (event.type !== 'read-done') return {state, effects: []}
   if (state.user || state.settled || event.stack === undefined) {
-    const sent = send(state.trusted, state.latest)
+    const sent = send(state.trusted, state.latest, rebuild)
     return {state: sent.state, effects: [...sent.effects, ...settling(state)]}
   }
   return {
-    state: {type: 'idle', trusted: state.trusted, pending: undefined},
+    state: {type: 'idle', trusted: state.trusted, pending: undefined, base: event.stack, appends: 0},
     effects: [{type: 'restore', stack: event.stack}, ...settling(state)],
   }
 }
 
 function afterIdle(state: IdleState, event: HistoryPersistEvent): HistoryPersistTransition {
-  if (event.type === 'changed') return send(state.trusted, event.stack)
-  if (event.type === 'trusted') return send(true, state.pending)
+  if (event.type === 'changed') return send(state.trusted, event.stack, state)
+  if (event.type === 'trusted') return send(true, state.pending, state)
   if (distrusted(event)) return {state: {...state, trusted: false}, effects: []}
-  if (event.type === 'left') return send(state.trusted, state.pending)
+  if (event.type === 'left') return send(state.trusted, state.pending, state)
   return {state, effects: []}
 }
 
-function afterWritten(state: WritingState, outcome: WidgetHistoryWriteOutcome): HistoryPersistTransition {
-  if (outcome === 'written') return send(state.trusted, state.pending)
+function afterWritten(state: WritingState, outcome: WidgetHistoryAppendOutcome): HistoryPersistTransition {
+  if (outcome === 'written') return send(state.trusted, state.pending, acknowledged(state))
   if (outcome === 'taken') return {state: {type: 'stale'}, effects: []}
+  if (outcome === 'full') return send(state.trusted, state.pending ?? state.sending, rebuild)
   const gone: Unread = {trusted: state.trusted, latest: state.pending ?? state.sending, user: false, settled: true}
   return gone.trusted ? read(gone) : {state: {type: 'waiting-trust', ...gone}, effects: []}
 }
@@ -136,26 +158,38 @@ function afterWriting(state: WritingState, event: HistoryPersistEvent): HistoryP
   if (event.type === 'write-done') return afterWritten(state, event.outcome)
   if (event.type === 'write-failed')
     return {
-      state: {type: 'idle', trusted: state.trusted, pending: state.pending ?? state.sending},
+      state: {type: 'idle', trusted: state.trusted, pending: state.pending ?? state.sending, ...rebuild},
       effects: [{type: 'log', error: event.error}],
     }
   return {state, effects: []}
 }
 
-function close(pending: Stack | undefined): HistoryPersistTransition {
-  return {state: {type: 'closed'}, effects: pending === undefined ? [] : [{type: 'write', stack: pending}]}
+function close(pending: Stack | undefined, base: Stack | undefined): HistoryPersistTransition {
+  return {state: {type: 'closed'}, effects: pending === undefined ? [] : [{type: 'write', stack: pending, base}]}
 }
 
 function dispose(state: HistoryPersistState): HistoryPersistTransition {
   if (state.type === 'writing' && state.pending !== undefined)
-    return {state: {type: 'closing', pending: state.pending}, effects: []}
-  return close(state.type === 'idle' ? state.pending : undefined)
+    return {
+      state: {
+        type: 'closing',
+        pending: state.pending,
+        sending: state.sending,
+        base: state.base,
+        appends: state.appends,
+      },
+      effects: [],
+    }
+  if (state.type === 'idle') return close(state.pending, sentFrom(state))
+  return close(undefined, undefined)
 }
 
 function afterClosing(state: ClosingState, event: HistoryPersistEvent): HistoryPersistTransition {
-  if (event.type === 'write-done') return close(event.outcome === 'written' ? state.pending : undefined)
-  if (event.type === 'write-failed') return close(state.pending)
-  return {state, effects: []}
+  if (event.type === 'write-failed') return close(state.pending, undefined)
+  if (event.type !== 'write-done') return {state, effects: []}
+  if (event.outcome === 'written') return close(state.pending, sentFrom(acknowledged(state)))
+  if (event.outcome === 'full') return close(state.pending, undefined)
+  return close(undefined, undefined)
 }
 
 export function transitionHistoryPersist(
