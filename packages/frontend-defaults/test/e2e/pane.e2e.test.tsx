@@ -2,7 +2,7 @@ import {describe, expect, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
 import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {FakeLLM} from '@internal/test-utils'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
 import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
 import {paneEngine} from '../utils/sample-engines.js'
@@ -12,7 +12,7 @@ import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.
 
 describe('a saved session that failed', () => {
   test('the run failure shows again when the user comes back to the session, with its Retry', async () => {
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.failAfter(new Error('The model is unavailable')))
     await sendFromElsewhere(engine, 'Are you there')
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
@@ -26,7 +26,7 @@ describe('a saved session that failed', () => {
 describe('a reply with a diagram', () => {
   test('the user reads a drawn diagram, a code block as code, and a diagram that fails to draw as its source in plain text', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(
       FakeLLM.partialText(
         '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n',
@@ -67,7 +67,7 @@ describe('a reply with a diagram', () => {
 describe('a long saved session', () => {
   test('the user scrolls to the start, earlier messages load in order, and Latest brings the end back', async () => {
     await page.viewport(1280, 500)
-    const engine = await paneEngine()
+    const engine = paneEngine()
     for (const index of Array.from({length: 26}, (_, offset) => offset + 1)) {
       engine.reply(
         FakeLLM.text(
@@ -109,7 +109,7 @@ describe('a long saved session', () => {
 describe('a fresh session', () => {
   test('the user starts a conversation from a starter', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.text('This page is a demo shop'))
     await mountShell({engine})
 
@@ -127,7 +127,7 @@ describe('a fresh session', () => {
 describe('a markdown reply', () => {
   test('the user reads a reply with a heading, a list and inline code', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.text('## Plan\n\n- Read the page\n- Change the color\n\nRun `pnpm test` after.'))
     await mountShell({engine})
 
@@ -150,7 +150,7 @@ describe('a markdown reply', () => {
 describe('a reply that thinks before it answers', () => {
   test('the user reads the plan row with its first line, the whole plan below it, and the trace summed up as reasoning', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.thinking('Read the cart first\nThen check the price'),
       FakeLLM.text('The fern costs ten euros'),
@@ -173,7 +173,7 @@ describe('a reply that thinks before it answers', () => {
 describe('a message with no words', () => {
   test('a note sent alone reads as a note', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.text('The header is sticky now'))
     await mountShell({engine, plugins: [reviewNotesPlugin]})
 
@@ -189,7 +189,7 @@ describe('a message with no words', () => {
 describe('stopping and sending again', () => {
   test('the user stops a streaming reply, keeps its text marked stopped, and sends again', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     const thinking = engine.gate()
     engine.reply(
       FakeLLM.partialText('Halfway there.\n\n```ts\nconst total = 1\n```\n\n'),
@@ -231,7 +231,7 @@ describe('stopping and sending again', () => {
 
   test('a Stop before the first word shows STOPPING and Stopping… until the run ends, then STOPPED, and the next turn leaves no reply for the stopped one', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     const gate = engine.gate()
     engine.reply(FakeLLM.text('Here it is'))
     await mountShell({engine})
@@ -263,7 +263,7 @@ describe('stopping and sending again', () => {
 describe('the actions under a reply', () => {
   test('the user copies a reply and hears it, then asks for the reply again and reads the new answer', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(FakeLLM.text('The first answer'), FakeLLM.text('The second answer'))
     await mountShell({engine})
 
@@ -284,7 +284,7 @@ describe('the actions under a reply', () => {
 describe('refreshing the conversation', () => {
   test('the session menu refuses a refresh while a reply runs, shows the reply token counts, then refreshes and says so', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     const answer = engine.gate()
     engine.reply(FakeLLM.usage({inputTokens: 1200, outputTokens: 300}), FakeLLM.text('Here is the page'))
     await mountShell({engine})
@@ -313,7 +313,7 @@ describe('refreshing the conversation', () => {
 describe('how full the model context is', () => {
   test('after a reply the session menu shows the share of the context window used and a bar filled to it', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.usage({contextTokens: 24_000, contextWindow: 200_000, inputTokens: 24_000}),
       FakeLLM.text('Counted'),
@@ -336,7 +336,7 @@ describe('how full the model context is', () => {
 describe('a conversation too long for the model', () => {
   test('the user compacts from the overflow row, watches it compact, and goes on after the Context compacted mark', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.failAfter(Object.assign(new Error('prompt is too long'), {code: 'context_overflow'})))
     const compaction = engine.gate()
     engine.reply(FakeLLM.text('A summary of the talk so far'), FakeLLM.text('Back to work'))
@@ -368,7 +368,7 @@ describe('a conversation too long for the model', () => {
 describe('the agent asks for permission', () => {
   test('the ask is announced and listed with its target, the run waits, Allow once lets the tool run, and the answered card leaves the list', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}), FakeLLM.text('Main is shipped'))
     await mountShell({engine})
 
@@ -392,7 +392,7 @@ describe('the agent asks for permission', () => {
   })
 
   test('a panel opened while a reply waits on its ask shows the reply so far, and an ask answered from another window leaves it without its buttons and the whole reply once', async () => {
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}), FakeLLM.text('Main is shipped'))
     const replied = sendFromElsewhere(engine, 'Ship main')
     await mountShell({engine})
@@ -413,7 +413,7 @@ describe('the agent asks for permission', () => {
 
   test('Deny refuses an ask and the tool reads denied, then on the focused card Escape denies the next ask and Ctrl+Enter allows the one after', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.execute('c1', 'release_ship', {branch: 'main'}),
       FakeLLM.execute('c2', 'release_ship', {branch: 'next'}),
@@ -447,7 +447,7 @@ describe('the agent asks for permission', () => {
 
   test('an ask that cannot be saved offers no Allow always', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine({tools: {release_rollback: {ask: {always: false}}}})
+    const engine = paneEngine({tools: {release_rollback: {ask: {always: false}}}})
     await mountShell({engine})
 
     const reply = engine
@@ -463,7 +463,7 @@ describe('the agent asks for permission', () => {
 
   test('Stop while the card is open takes the ask away', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.execute('c1', 'release_ship', {branch: 'main'}))
     await mountShell({engine})
 
@@ -480,7 +480,7 @@ describe('the agent asks for permission', () => {
 describe('the session status chip', () => {
   test('a fresh session shows no chip, a run shows RUNNING and RUNNING 1/2 with a queued message, then DONE, and a failed run shows FAILED with its reason', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     const gate = engine.gate()
     engine.reply(
       FakeLLM.text('First answer'),
@@ -523,7 +523,7 @@ describe('the session status chip', () => {
 
   test('an edit that failed changed no file, so the status bar counts no files or lines', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine()
+    const engine = shellEngine(createFakeEngine())
     engine.reply(
       FakeLLM.toolError(
         'c1',
@@ -550,7 +550,7 @@ describe('the session status chip', () => {
 describe('the agent asks a choice', () => {
   test('the user picks one of the offered answers and the agent goes on with it', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.execute('c1', 'conciv_ui', {kind: 'choices', question: 'Which color?', options: ['Red', 'Blue']}),
       FakeLLM.text('Blue it is'),
@@ -580,7 +580,7 @@ describe('the agent asks a choice', () => {
 describe('the user stops while the agent asks', () => {
   test('the open question ends as interrupted at once and stays so after the next reply, and Escape with its trace open closes the panel', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.execute('c1', 'conciv_ui', {kind: 'choices', question: 'Which color?', options: ['Red', 'Blue']}),
       FakeLLM.text('Here it is'),
@@ -612,7 +612,7 @@ describe('the user stops while the agent asks', () => {
 describe('a plugin draws its own tool cards', () => {
   test('a plugin card shows open with the icon the plugin declares, a failed call draws the plugin error card, a card that throws falls back to the generic card, and the icon draws on its settings tab and leaves with the plugin', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine({
+    const engine = paneEngine({
       bundles: [localBundle('release-train', releaseTrain, {server: true})],
       tools: {
         release_check: {run: () => ({verdict: 'ready'})},
@@ -661,7 +661,7 @@ describe('a plugin draws its own tool cards', () => {
 
 describe('a plugin fills the session header and status', () => {
   test('the header slot and the status slot show what the plugin draws', async () => {
-    await mountShell({engine: await shellEngine(), plugins: [releaseTrainSlotsPlugin]})
+    await mountShell({engine: shellEngine(createFakeEngine()), plugins: [releaseTrainSlotsPlugin]})
 
     expect(await screen.findByText('Release train: on time')).toBeVisible()
     expect(await screen.findByText('Next train at noon')).toBeVisible()
@@ -671,7 +671,7 @@ describe('a plugin fills the session header and status', () => {
 describe('opening a tool card while the turn goes on', () => {
   test('the user opens the card of a tool with no card of its own and hides the trace while the reply waits; the trace stays hidden when the answer arrives, and shown again the card is still open', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine({tools: {release_window: {run: () => ({window: 'noon to two'})}}})
+    const engine = paneEngine({tools: {release_window: {run: () => ({window: 'noon to two'})}}})
     const toolCall = engine.gate()
     engine.reply(FakeLLM.execute('c1', 'release_window', {branch: 'main'}))
     const answer = engine.gate()
@@ -707,7 +707,7 @@ describe('opening a tool card while the turn goes on', () => {
 describe('the agent asks other kinds of question', () => {
   test('a multi-select question submits the pressed options and a typed other, and Submit waits for a choice', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.execute('c1', 'conciv_ui', {
         kind: 'choices',
@@ -769,7 +769,7 @@ describe('the agent asks other kinds of question', () => {
     'a $kind question shows its detail, offers $other, and $button sends its answer',
     async ({input, prompt, question, detail, other, button, reply, value}) => {
       const user = userEvent.setup()
-      const engine = await paneEngine()
+      const engine = paneEngine()
       engine.reply(FakeLLM.execute('c1', 'conciv_ui', input), FakeLLM.text(reply))
       await mountShell({engine})
 
@@ -787,7 +787,7 @@ describe('the agent asks other kinds of question', () => {
 
   test('a form question sends the typed text and the first select option by default, and shows the answers', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.execute('c1', 'conciv_ui', {
         kind: 'form',
@@ -820,7 +820,7 @@ describe('the agent asks other kinds of question', () => {
 describe('the agent runs a program', () => {
   test('each run shows as an exec card with its first code line and status, the logs and result of one and the error of the other', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.toolCall(
         'c1',
@@ -860,8 +860,7 @@ describe('the agent runs a program', () => {
 describe('an outside agent calls a tool', () => {
   test('a panel opened while an outside call waits on its ask shows the running call, its result once allowed, and later calls in the open panel too; the agent tag shows once per run of calls from one agent, and each agent gets its result', async () => {
     const user = userEvent.setup()
-    const engine = await shellEngine({
-      sessions: [{id: PANE_SESSION, title: 'New session'}],
+    const engine = paneEngine({
       tools: {
         release_ship: {ask: {title: 'release_ship main', always: true}, run: () => ({shipped: true})},
         release_window: {run: () => ({window: 'noon to two'})},
@@ -893,7 +892,7 @@ describe('an outside agent calls a tool', () => {
 
   test("a connected agent's chip says what it is; while that agent's outside call runs the chip works, its hover card shows the call's whole turn as the chat draws it, the person's own agent still answers, and the chip's Stop stops only that call, which then reads cancelled, before the × comes back", async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine({
+    const engine = paneEngine({
       handlers: {
         meta: {
           hubAgents: async function* (_input, call) {
@@ -937,7 +936,7 @@ describe('the agent opens a file in the editor', () => {
   test('the open card names the file and line and says it opened, and the editor gets the file at that line', async () => {
     const user = userEvent.setup()
     const opened: unknown[] = []
-    const engine = await paneEngine({
+    const engine = paneEngine({
       tools: {
         open: {
           run: (input) => {
@@ -965,7 +964,7 @@ describe('the agent opens a file in the editor', () => {
 describe('a notice from a plugin', () => {
   test('a notice shows in the thread: one with a description is its own row under that label and its turn answers, not a message from the user; one with no description, or only spaces, shows no row; and a failed one with no description shows its text as its row', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(FakeLLM.text('The build is green'), FakeLLM.text('Shipping it'), FakeLLM.text('Looking into it'))
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()

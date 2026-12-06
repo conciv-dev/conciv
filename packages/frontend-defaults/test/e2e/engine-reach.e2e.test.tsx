@@ -11,7 +11,7 @@ import {mountShell} from '../utils/mount-shell.js'
 describe('the engine goes away for a moment', () => {
   test('a trusted page whose engine comes back before the page has drawn shows its session, a page it sends to the newest session while the engine is away says it cannot reach it and loads by itself once it is back, while the engine restarts Refresh waits and a failed reply hides its error, and once it is back the error and its Retry return and Retry gets the new reply', async () => {
     const user = userEvent.setup()
-    const engine = await paneEngine()
+    const engine = paneEngine()
     engine.reply(
       FakeLLM.text('Here is the page'),
       FakeLLM.failAfter(new Error('The model is unavailable')),

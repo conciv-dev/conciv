@@ -25,7 +25,9 @@ function createPluginRows(plugins: () => readonly PluginInfo[]) {
   const host = usePluginHost()
   const reserved = useReservedPlugins()
 
-  const listed = createMemo(() => plugins().filter((plugin) => plugin.source.type !== 'builtin'))
+  const listed = createMemo(() =>
+    plugins().filter((plugin) => plugin.source.type !== 'builtin' || plugin.state.status === 'failed'),
+  )
 
   const builtin = useBuiltinPlugin()
 

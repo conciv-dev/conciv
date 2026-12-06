@@ -1,5 +1,6 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import {Clock, Context, Effect, FileSystem, Logger, Path, References, Scope} from 'effect'
+import {Cause, Clock, Context, Effect, FileSystem, Logger, Option, Path, References, Scope} from 'effect'
+import {EvlogError} from 'evlog'
 import {ChildProcessSpawner} from 'effect/process'
 import * as PluginHost from './host.js'
 
@@ -31,3 +32,24 @@ export const activate = Effect.fnUntraced(function* (input: Input) {
 })
 
 export type Requirements = Effect.Services<ReturnType<typeof activate>>
+
+function describeLoadFailure(error: Error) {
+  if (!EvlogError.isEvlogError(error)) return `failed to load plugin: ${error.name}: ${error.message}`
+  const failure = `failed to load plugin: ${error.code}: ${error.message}`
+  return error.fix === undefined ? failure : `${failure} (${error.fix})`
+}
+
+export const loadFailure = Effect.fnUntraced(function* (pluginId: string, cause: Cause.Cause<unknown>) {
+  const tagged = Cause.findErrorOption(cause).pipe(
+    Option.filter((failure) => failure instanceof Error),
+    Option.map(describeLoadFailure),
+  )
+  yield* Effect.logWarning(
+    Option.getOrElse(tagged, () => 'failed to load plugin'),
+    {
+      'plugin.id': pluginId,
+      cause,
+    },
+  )
+  return Option.getOrElse(tagged, () => Cause.pretty(cause))
+})

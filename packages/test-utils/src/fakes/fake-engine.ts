@@ -45,7 +45,7 @@ function wireRow(value: unknown): ModelMessage[] {
   return [{...value, content: isModelContent(content) ? content : null}]
 }
 
-export async function createFakeEngine(options: FakeEngineOptions = {}): Promise<FakeEngine> {
+export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const directory = options.directory ?? '/workspace'
   const location = {directory}
   const unanswered: string[] = []
@@ -72,7 +72,7 @@ export async function createFakeEngine(options: FakeEngineOptions = {}): Promise
     publish,
   )
   const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
-  const host = await startFakeHost({
+  const host = startFakeHost({
     directory,
     plugins: options.plugins ?? [],
     sessions: store.sessions,

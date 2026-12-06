@@ -17,7 +17,7 @@ import {Hash} from '../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
-import {Cause, Effect, Exit, Latch, Layer, Option, PubSub, Queue, Scope, Semaphore, Stream} from 'effect'
+import {Cause, Effect, Exit, Latch, Layer, PubSub, Queue, Scope, Semaphore, Stream} from 'effect'
 import * as Bus from './bus.js'
 import * as Activate from './plugin/activate.js'
 import {
@@ -170,18 +170,7 @@ export const layer = Layer.effect(
         Effect.exit,
       )
       if (activation.failure || Exit.isSuccess(exit)) return {activation} as const
-      const tagged = Cause.findErrorOption(exit.cause).pipe(
-        Option.filter((failure) => failure instanceof Error),
-        Option.map(describeLoadFailure),
-      )
-      yield* Effect.logWarning(
-        Option.getOrElse(tagged, () => 'failed to load plugin'),
-        {
-          'plugin.id': plugin.id,
-          cause: exit.cause,
-        },
-      )
-      return {error: Option.getOrElse(tagged, () => Cause.pretty(exit.cause))} as const
+      return {error: yield* Activate.loadFailure(plugin.id, exit.cause)} as const
     })
 
     const activate = Effect.fn('Plugin.activate')(function* (
@@ -414,12 +403,6 @@ function slotInfo(slot: Slot): Plugin.Info {
     features: slot.plugin.features ?? {server: true},
     ...(slot.plugin.options === undefined ? {} : {options: slot.plugin.options}),
   }
-}
-
-function describeLoadFailure(error: Error) {
-  if (!EvlogError.isEvlogError(error)) return `failed to load plugin: ${error.name}: ${error.message}`
-  const failure = `failed to load plugin: ${error.code}: ${error.message}`
-  return error.fix === undefined ? failure : `${failure} (${error.fix})`
 }
 
 type TransformChain = {readonly result: TransformedCode | undefined; readonly changes: number}

@@ -23,7 +23,7 @@ describe('the TanStack cards', () => {
       output: JSON.stringify(output),
     })
     await createExtensionTester({
-      engine: useFakeEngine(await createFakeEngine()),
+      engine: useFakeEngine(createFakeEngine()),
       plugins: [{id: '@conciv/plugin-tanstack', plugin: tanstack}],
     }).renderToolCards(
       card('tanstack_route_manifest', [
@@ -81,7 +81,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
 describe("the app's own TanStack devtools in the pane", () => {
   test('no tab lists on a page with neither a router nor a query client, then the app mounts a loading screen and still none lists, then the same root renders its providers, both tabs list, and they open on its routes and cached queries', async () => {
     const user = userEvent.setup()
-    const engine = useFakeEngine(await createFakeEngine())
+    const engine = useFakeEngine(createFakeEngine())
     await renderInTestApp({engine, plugins: [builtins[0], {id: '@conciv/plugin-tanstack', plugin: tanstack}]})
     await importDevtools()
 
@@ -129,8 +129,8 @@ describe("the app's own floating TanStack devtools", () => {
     },
   }
 
-  async function devtoolsEngine() {
-    return useFakeEngine(await createFakeEngine(servePluginBundle(TANSTACK_BUILD, {bundles: [PAGE_BUILTIN]})))
+  function devtoolsEngine() {
+    return useFakeEngine(createFakeEngine(servePluginBundle(TANSTACK_BUILD, {bundles: [PAGE_BUILTIN]})))
   }
 
   const ROUTER_BUTTON = page.getByRole('button', {name: 'Open TanStack Router Devtools'})
@@ -139,7 +139,7 @@ describe("the app's own floating TanStack devtools", () => {
 
   test("with the widget minimized the Router and Query buttons stay with no toast, opening the widget hides both with one toast each, the Router toast brings its button back, TanStack's settings page hides it again and shows the Query one, and a new shell with an empty localStorage keeps those choices from the engine and flies nothing", async () => {
     const user = userEvent.setup()
-    const engine = await devtoolsEngine()
+    const engine = devtoolsEngine()
     await renderTestApp({engine, plugins: [builtins[0]], initialEntries: ['/panel?open=true']})
     const {
       router: {TanStackRouterDevtools},
@@ -197,7 +197,7 @@ describe("the app's own floating TanStack devtools", () => {
 
   test("on a TanStack Router app the unified TanStack Devtools button flies into the Router and Query tabs with one toast naming them, and TanStack's settings switch shows and hides it", async () => {
     const user = userEvent.setup()
-    const engine = await devtoolsEngine()
+    const engine = devtoolsEngine()
     await renderTestApp({engine, plugins: [builtins[0]], initialEntries: ['/']})
     const {
       devtools: {TanStackDevtools},
@@ -234,7 +234,7 @@ describe("the app's own floating TanStack devtools", () => {
 
   test("TanStack's buttons hidden in conciv's tabs come back when the widget goes away", async () => {
     await renderTestApp({
-      engine: await devtoolsEngine(),
+      engine: devtoolsEngine(),
       plugins: [builtins[0]],
       initialEntries: ['/panel?open=true'],
     })
@@ -262,7 +262,7 @@ describe("the app's own floating TanStack devtools", () => {
   test('two Query devtools on the page and one leaves while the widget is minimized: opening the widget still hides the one left, with its toast', async () => {
     const user = userEvent.setup()
     await renderTestApp({
-      engine: await devtoolsEngine(),
+      engine: devtoolsEngine(),
       plugins: [builtins[0]],
       initialEntries: ['/panel?open=true'],
     })

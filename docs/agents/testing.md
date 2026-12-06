@@ -82,15 +82,17 @@ maintainer's yes.
     `renderInTestApp` takes the same two.
   - `createExtensionTester(...)`: one extension (a tool card, a tab) on its own.
   - `useFakeEngine(engine)`: the fake engine the render uses, disposed when the test ends.
-- `@internal/test-utils`: `await createFakeEngine()` and `FakeLLM`. The fake engine is built with oRPC's
+- `@internal/test-utils`: `createFakeEngine()` and `FakeLLM`. The fake engine is built with oRPC's
   `implement(contract)` on the real contract (`@conciv/protocol`), reached through an in-memory link, and answers like
   the real engine: sessions and paging, past CLI sessions, compaction, harness models, run events, permission asks,
   plugin bundles (`servePluginBundle` in `@internal/frontend-test-utils/app` serves a plugin's built bundle as the
   engine does, so the shell loads it through its real loader). Per-procedure handlers can be overridden for one test.
   `plugins: [page]` takes plugins' engine parts, the same `Plugin` objects `createEngine` takes, and runs them on the
   real plugin host in memory: their rpc answers `plugin.invoke`, their tools run when a scripted `FakeLLM.execute`
-  names one, and their session hooks see each prompt and idle. A plugin whose activation fails makes
-  `createFakeEngine` reject with its error. A host service the fake does not model (jobs, images, integrations,
+  names one, and their session hooks see each prompt and idle. `createFakeEngine` returns at once and the plugins
+  start behind it, as an engine boots; every call that needs them waits for that start. A plugin whose activation
+  fails is handled as the real engine handles it: a warning is logged, `plugin.list` shows it failed with the same
+  error text, and the other plugins run. A host service the fake does not model (jobs, images, integrations,
   servers, bundler, logs, child processes) fails `test-kit.FAKE_UNSUPPORTED`: that step runs on the real engine with
   `createEngine`. When the fake cannot do something else a test needs, extend the fake to match the real engine;
   never drop the step.

@@ -20,7 +20,7 @@ export type Playback = {
   readonly start: (speed: PlaygroundSpeed) => void
 }
 
-export type StartPlayground = (options: StartPlaygroundOptions) => Promise<Playback>
+export type StartPlayground = (options: StartPlaygroundOptions) => Playback
 
 export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-2147483000'
 
@@ -204,8 +204,8 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
     .then((startPlayground) => {
       if (state.closed) return
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-      const start = async (released: () => void): Promise<void> => {
-        const playback = await startPlayground({
+      const start = (released: () => void): void => {
+        const playback = startPlayground({
           ...options,
           reducedMotion,
           onReady: () => {
@@ -213,7 +213,6 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
             options.onReady?.()
           },
         })
-        if (state.closed) return playback.stop()
         state.playback = {
           ...playback,
           hold: () => {
@@ -226,9 +225,9 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
       return options.withFocus(
         closing.signal,
         () =>
-          new Promise<void>((resolve, reject) => {
+          new Promise<void>((resolve) => {
             closing.signal.addEventListener('abort', () => resolve(), {once: true})
-            start(resolve).catch(reject)
+            start(resolve)
           }),
       )
     })

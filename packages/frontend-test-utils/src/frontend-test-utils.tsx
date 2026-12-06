@@ -96,7 +96,7 @@ function scopeKey(scope: StorageScope | undefined): string {
   return `session:${scope.session.id}`
 }
 
-export function useFakeEngine(engine: FakeEngine): FakeEngine {
+export function useFakeEngine(engine: FakeEngine = createFakeEngine()): FakeEngine {
   onTestFinished(async () => {
     await engine.dispose()
     const unanswered = engine.unanswered()
@@ -426,7 +426,7 @@ export function renderInTestApp(options: RenderInTestAppOptions): Promise<TestAp
 
 async function renderPlugins(options: RenderInTestAppOptions & AppElement): Promise<TestApp> {
   const plugins = options.plugins
-  const engine = bindEngine(options.engine ?? useFakeEngine(await createFakeEngine()))
+  const engine = bindEngine(options.engine ?? useFakeEngine())
   await trusted(engine)
   const rpc = makeEngineRpcClient(() => engine.connection)
   const client = Conciv.make(rpc, {server: () => engine.apiBase})
