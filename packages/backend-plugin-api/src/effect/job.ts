@@ -1,6 +1,7 @@
 import type {Effect} from 'effect'
 import type * as Job from '@conciv/protocol/schema/job'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
+import type {Caller} from '@conciv/protocol/schema/tool'
 
 export type JobInfo = {
   readonly id: string
@@ -15,7 +16,24 @@ export type JobInfo = {
   readonly notificationID?: string
 }
 
-export type JobRecovery = {readonly kind: 'page-queue'; readonly sessionID: SessionId; readonly queueId: string}
+export type JobRecovery = {
+  readonly kind: 'page-queue'
+  readonly sessionID: SessionId
+  readonly queueId: string
+  readonly caller?: Caller
+}
+
+export type JobNotice = {
+  readonly description: string
+  readonly text: string
+  readonly metadata: Record<string, unknown>
+}
+
+export type JobDeliverInput = {
+  readonly id: string
+  readonly sessionID: SessionId
+  readonly notice: (info: JobInfo) => Effect.Effect<JobNotice>
+}
 
 export type JobWaitInput = {readonly id: string; readonly timeout?: number}
 
@@ -44,4 +62,5 @@ export interface JobDomain {
   readonly background: (id: string) => Effect.Effect<JobInfo | undefined>
   readonly cancel: (id: string) => Effect.Effect<JobInfo | undefined>
   readonly completeBackground: (notificationID: string) => Effect.Effect<void>
+  readonly deliver: (input: JobDeliverInput) => Effect.Effect<void>
 }

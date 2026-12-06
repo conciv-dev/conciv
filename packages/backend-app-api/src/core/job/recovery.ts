@@ -1,5 +1,6 @@
-import {Schema} from 'effect'
+import {Effect, Schema} from 'effect'
 import {SessionId} from '@conciv/protocol/schema/session-id'
+import type {Caller as ToolCaller} from '@conciv/protocol/schema/tool'
 
 const Shell = Schema.Struct({
   kind: Schema.Literal('shell'),
@@ -20,8 +21,25 @@ const subagent = {
   description: Schema.String,
 }
 
-const CodeMode = Schema.Struct({kind: Schema.Literal('codemode'), sessionID: SessionId, jobID: Schema.String})
-const PageQueue = Schema.Struct({kind: Schema.Literal('page-queue'), sessionID: SessionId, queueId: Schema.String})
+export const Caller: Schema.Codec<ToolCaller, unknown> = Schema.Struct({
+  origin: Schema.Literals(['chat', 'mcp', 'hub']),
+  client: Schema.NullOr(Schema.String),
+  clientSession: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+})
+export type Caller = ToolCaller
+
+const CodeMode = Schema.Struct({
+  kind: Schema.Literal('codemode'),
+  sessionID: SessionId,
+  jobID: Schema.String,
+  caller: Schema.optionalKey(Caller),
+})
+const PageQueue = Schema.Struct({
+  kind: Schema.Literal('page-queue'),
+  sessionID: SessionId,
+  queueId: Schema.String,
+  caller: Schema.optionalKey(Caller),
+})
 const OutstandingItem = Schema.Union([
   Shell,
   Image,

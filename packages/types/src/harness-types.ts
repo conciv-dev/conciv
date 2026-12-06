@@ -87,6 +87,7 @@ type HarnessInitBase<Id extends string> = {
   hub?: {
     name: string
     shellEnv: string
+    sessionEnv?: string
     add: (command: string[], env: Readonly<Record<string, string>>) => string[]
     remove?: string[]
   }

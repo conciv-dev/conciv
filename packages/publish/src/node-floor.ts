@@ -10,6 +10,7 @@ import {COMPILER_LIMIT, mapInChunks, readWorkspacePackages, type WorkspacePackag
 const NOT_NODE_ENTRIES: readonly string[] = [
   '@conciv/backend-test-utils',
   '@conciv/plugin-design/plugin-experimental',
+  '@conciv/plugin-insights/plugin-experimental',
   '@conciv/plugin-ios/builtins',
   '@conciv/plugin-recorder/plugin-experimental',
   '@conciv/plugin-tanstack/plugin-experimental',

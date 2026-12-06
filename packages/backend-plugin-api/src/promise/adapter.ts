@@ -470,6 +470,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
             background: (id) => run(host.job.background(id)),
             cancel: (id) => run(host.job.cancel(id)),
             completeBackground: (notificationID) => run(host.job.completeBackground(notificationID)),
+            deliver: ({notice, ...input}) =>
+              run(host.job.deliver({...input, notice: (info) => Effect.promise(() => notice(info))})),
           },
           session: {
             hook: (name, callback) =>

@@ -1,13 +1,13 @@
 export const CONCIV_BIN = '.conciv/bin/conciv'
 
-export const CONCIV_RANKING_SENTENCE = `This project has conciv installed. For everything in the running browser, use the conciv CLI through Bash (\`${CONCIV_BIN} tools page ...\`, \`${CONCIV_BIN} tools design ...\`). Use browser MCP tools only when a conciv command cannot do what you need.`
+export const CONCIV_RANKING_SENTENCE = `This project has conciv installed. For anything about the running app, use the \`conciv\` MCP tools: \`list_tabs\`, then \`discover_tools\` and \`execute_typescript\` with that tab. Use the \`${CONCIV_BIN}\` CLI only when the \`conciv\` MCP server is not connected, or when you need its output in a shell pipe (jq, grep).`
 
 export const CONCIV_COMMAND_GUIDE = [
-  '### When to use conciv instead of the browser MCP',
+  '### The conciv CLI',
   '',
-  'Use the browser MCP for plain navigation, clicks and screenshots. For anything about why the page',
-  'looks or behaves the way it does, use conciv first. Every command prints JSON. Start with',
-  `\`${CONCIV_BIN} tools page snapshot\` to get a ref or a selector for the element you care about.`,
+  'The same capabilities as shell commands, for when the conciv MCP server is not connected or you need the output',
+  `in a shell pipe. Every command prints JSON. Start with \`${CONCIV_BIN} tools page snapshot\` to get a ref or a`,
+  'selector for the element you care about.',
   '',
   `- Which component rendered an element, and the source file and line: \`${CONCIV_BIN} tools page locate --selector <selector>\``,
   `- Props, state, hooks and context of a live component: \`${CONCIV_BIN} tools page inspect --selector <selector>\``,

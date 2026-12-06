@@ -45,6 +45,7 @@ export interface NormalizedResult extends Tool.Result {
 
 export interface Snapshot {
   readonly definitions: ReadonlyArray<ToolDefinition>
+  readonly rejected: ReadonlyArray<{readonly name: string; readonly error: EvlogError}>
   readonly codeMode?: {
     readonly tools: ReadonlyMap<string, Tool.Info>
     readonly namespaces: ReadonlyMap<string, Tool.Namespace>
@@ -60,6 +61,8 @@ export interface Snapshot {
     readonly messageId: SessionMessage.Id | undefined
     readonly call: ToolCall
     readonly origin: Tool.Origin
+    readonly client: string | null
+    readonly clientSession: string | null
     readonly progress?: (update: Tool.Metadata) => Effect.Effect<void>
     readonly cancel?: Effect.Effect<void>
     readonly definitions?: ReadonlyMap<string, ToolDefinition>
@@ -259,6 +262,9 @@ export const layer = Layer.effect(
                     },
                   },
                 }),
+            rejected: data.errors.flatMap((entry) =>
+              entry.kind === 'tool' ? [{name: entry.name, error: entry.error}] : [],
+            ),
             definitions: Array.from(direct)
               .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
               .flatMap(([name]) => data.definitions.get(name) ?? []),
@@ -269,6 +275,8 @@ export const layer = Layer.effect(
                 messageId: input.messageId,
                 id: Tool.CallId.make(input.call.id),
                 origin: input.origin,
+                client: input.client,
+                clientSession: input.clientSession,
                 progress: input.progress ?? (() => Effect.void),
                 cancel: input.cancel,
               }

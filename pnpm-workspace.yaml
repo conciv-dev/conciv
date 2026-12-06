@@ -128,6 +128,7 @@ catalog:
   '@tanstack/router-plugin': 1.168.48
   '@tanstack/hotkeys': ^0.18.0
   '@tanstack/solid-hotkeys': ^0.17.0
+  '@tanstack/charts': 1.5.0
   '@tanstack/db': 1.0.0-rc.1.7
   '@tanstack/query-db-collection': 1.5.4
   '@tanstack/solid-db': 1.0.0-rc.1.7

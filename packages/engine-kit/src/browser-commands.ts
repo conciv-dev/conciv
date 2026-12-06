@@ -11,7 +11,7 @@ import type {
   StartedEngine,
   ToolFailure,
 } from './engine.js'
-import type {Outside, OutsideAgent, OutsideReply} from './outside.js'
+import type {Outside, OutsideAgent, OutsideCallOptions, OutsideReply} from './outside.js'
 import type {EngineDrive} from './drive.js'
 import {testKitErrors} from '@conciv/errors'
 
@@ -49,9 +49,26 @@ export type EngineCommands = {
   concivToolCall: (engineId: string, sessionId: string, name: string, input: unknown) => Promise<unknown>
   concivToolFailure: (engineId: string, sessionId: string, name: string, input: unknown) => Promise<ToolFailure>
   concivOutsideDescribe: (engineId: string, agent: OutsideAgent) => ReturnType<Outside['describe']>
-  concivOutsideDiscover: (engineId: string, agent: OutsideAgent, toolNames: string[]) => Promise<OutsideReply>
-  concivOutsideCall: (engineId: string, agent: OutsideAgent, name: string, input: unknown) => Promise<OutsideReply>
-  concivOutsideExecute: (engineId: string, agent: OutsideAgent, typescriptCode: string) => Promise<OutsideReply>
+  concivOutsideDiscover: (
+    engineId: string,
+    agent: OutsideAgent,
+    toolNames: string[],
+    options?: OutsideCallOptions,
+  ) => Promise<OutsideReply>
+  concivOutsideCall: (
+    engineId: string,
+    agent: OutsideAgent,
+    name: string,
+    input: unknown,
+    options?: OutsideCallOptions,
+  ) => Promise<OutsideReply>
+  concivOutsideExecute: (
+    engineId: string,
+    agent: OutsideAgent,
+    typescriptCode: string,
+    options?: OutsideCallOptions,
+  ) => Promise<OutsideReply>
+  concivOutsideWait: (engineId: string, agent: OutsideAgent, jobs: string[] | undefined) => Promise<OutsideReply>
   concivReply: (engineId: string, replies: (Reply | 'hang')[]) => Promise<void>
   concivStale: (engineId: string, staleness: Parameters<Engine['stale']>[0]) => Promise<void>
   concivVersion: (engineId: string, version: string) => Promise<void>
@@ -175,11 +192,13 @@ export function engineCommands(
       concivToolFailure: (_context, engineId, sessionId, name, input) =>
         sessionFor(engineId, sessionId).tool(name).failure(input),
       concivOutsideDescribe: (_context, engineId, agent) => engine(engineId).outside(agent).describe(),
-      concivOutsideDiscover: (_context, engineId, agent, toolNames) =>
-        engine(engineId).outside(agent).discover(toolNames),
-      concivOutsideCall: (_context, engineId, agent, name, input) => engine(engineId).outside(agent).call(name, input),
-      concivOutsideExecute: (_context, engineId, agent, typescriptCode) =>
-        engine(engineId).outside(agent).execute(typescriptCode),
+      concivOutsideDiscover: (_context, engineId, agent, toolNames, options) =>
+        engine(engineId).outside(agent).discover(toolNames, options),
+      concivOutsideCall: (_context, engineId, agent, name, input, options) =>
+        engine(engineId).outside(agent).call(name, input, options),
+      concivOutsideExecute: (_context, engineId, agent, typescriptCode, options) =>
+        engine(engineId).outside(agent).execute(typescriptCode, options),
+      concivOutsideWait: (_context, engineId, agent, jobs) => engine(engineId).outside(agent).wait(jobs),
       concivReply: (_context, engineId, replies) =>
         engine(engineId).reply(...replies.map((reply) => (reply === 'hang' ? hang() : reply))),
       concivStale: (_context, engineId, staleness) => engine(engineId).stale(staleness),

@@ -150,9 +150,12 @@ page plugin's: read them with `ctx.browserTabs.list(sessionId)` and take `Browse
 ## Work that finishes later
 
 A tool that starts work it answers later starts a job: `ctx.job.start({id, type, run, background: true,
-recovery, metadata})` (`packages/backend-plugin-api/src/effect/job.ts:24-41`), with the call's `toolCallId` and
-`origin` in `metadata` so the hub can find it with `jobs.list`. The page plugin's queue is the example
-(`packages/plugins/page/src/connection.ts:396-422`).
+recovery, metadata})` (`packages/backend-plugin-api/src/effect/job.ts`), with the call's owner in
+`recovery.caller` (`{origin: tool.origin, client: tool.client}`), so the job stays the caller's across a restart.
+Once it is backgrounded the tool hands its result to `ctx.job.deliver({id, sessionID, notice})`: the engine posts
+the notice in the chat when the owner is the chat or the session's own agent, and keeps it for that hub client's
+`wait_jobs` when the owner is an outside agent. The page plugin's queue is the example
+(`packages/plugins/page/src/connection.ts`, `runQueue`).
 
 ## Sources
 

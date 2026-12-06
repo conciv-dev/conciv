@@ -11,16 +11,21 @@ function selectorVariant(name: string, suffix: string): VariantObject {
   }
 }
 
-const AFTER_GRABBER = 'after-grabber:'
+function followsPartVariant(name: string, part: string): VariantObject {
+  const prefix = `${name}:`
+  return {
+    name,
+    match: (matcher) =>
+      matcher.startsWith(prefix)
+        ? {matcher: matcher.slice(prefix.length), selector: (selector) => `[data-part=${part}] + ${selector}`}
+        : undefined,
+  }
+}
 
 export const controlVariants: VariantObject[] = [
-  {
-    name: 'after-grabber',
-    match: (matcher) =>
-      matcher.startsWith(AFTER_GRABBER)
-        ? {matcher: matcher.slice(AFTER_GRABBER.length), selector: (selector) => `[data-part=grabber] + ${selector}`}
-        : undefined,
-  },
+  followsPartVariant('after-grabber', 'grabber'),
+  followsPartVariant('after-header', 'header'),
+  selectorVariant('child-grabber', ' > [data-part=grabber]'),
   selectorVariant('is-hidden', '[hidden]'),
   selectorVariant('has-readonly', ':has([readonly])'),
   selectorVariant('has-field-focus', ':has(:is(input, textarea):focus-visible)'),
@@ -59,4 +64,7 @@ export const controls = {
   'drawer-indent':
     'transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--chat-radius-surface-lg)*(1-var(--drawer-swipe-progress,0)))]',
   'w-dialog-xl': 'w-[min(75rem,calc(100vw-2rem))]',
+  'pad-drawer-translate': '[padding-block-end:max(0px,var(--drawer-translate-y))]',
+  'grid-cols-label-value': 'grid-cols-[auto_minmax(0,1fr)]',
+  'grid-rows-label-value': 'grid-rows-[auto_auto]',
 } satisfies StaticShortcutMap

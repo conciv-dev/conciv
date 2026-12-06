@@ -122,6 +122,7 @@
     "@internal/logs-query": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@modelcontextprotocol/sdk": "catalog:",
     "@types/node": "catalog:",
     "@types/which": "catalog:",
     "drizzle-kit": "catalog:",
