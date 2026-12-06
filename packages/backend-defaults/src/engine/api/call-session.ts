@@ -21,6 +21,7 @@ import {EvlogError} from 'evlog'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import {
+  CodeModeCatalog,
   type ChatPlane,
   type CodeCapability,
   type CodeRunner,
@@ -160,6 +161,18 @@ export function failedReply(error: unknown): CodeReply {
   return {content: [{type: 'text', text: error instanceof Error ? error.message : String(error)}], isError: true}
 }
 
+function splitUnavailable(runner: CodeRunner | null, toolNames: string[]) {
+  const named = (runner?.unavailable ?? []).filter((tool) => toolNames.includes(tool.name))
+  return {
+    asked: toolNames.filter((name) => !named.some((tool) => tool.name === name)),
+    told: named.map((tool) => ({name: tool.name, error: declaredText(tool.error)})),
+  }
+}
+
+function listedReply(sandbox: CodeSandbox): CodeReply {
+  return {content: [{type: 'text', text: safeStringify({namespaces: CodeModeCatalog.names(sandbox.inventory)})}]}
+}
+
 export function refusedReply(refusal: string): CodeReply {
   return {content: [{type: 'text', text: refusal}], isError: true}
 }
@@ -236,10 +249,9 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
     },
     discover: (toolNames) =>
       allowedRun(admitted, request.signal, async () => {
+        if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
         const discover = sandbox?.discover ?? null
-        const unavailable = (runner?.unavailable ?? []).filter((tool) => toolNames.includes(tool.name))
-        const asked = toolNames.filter((name) => !unavailable.some((tool) => tool.name === name))
-        const told = unavailable.map((tool) => ({name: tool.name, error: declaredText(tool.error)}))
+        const {asked, told} = splitUnavailable(runner, toolNames)
         if (asked.length === 0 && told.length > 0)
           return {content: [{type: 'text', text: safeStringify({unavailable: told})}]}
         if (discover === null) return missing('discover_tools')

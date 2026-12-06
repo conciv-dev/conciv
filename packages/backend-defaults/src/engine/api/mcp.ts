@@ -15,7 +15,7 @@ import {
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
 import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../backend-defaults.js'
-import {createMCPServer, DISCOVER_DESCRIPTION, nestedInput} from '../../ai.js'
+import {createMCPServer, nestedInput} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
 import {
@@ -29,7 +29,12 @@ import {
   type CallRequest,
   type CodeSession,
 } from './call-session.js'
-import {executeDescription, LIST_TABS_DESCRIPTION, TAB_DESCRIPTION} from './mcp-descriptions.js'
+import {
+  DISCOVER_TOOLS_DESCRIPTION,
+  executeDescription,
+  LIST_TABS_DESCRIPTION,
+  TAB_DESCRIPTION,
+} from './mcp-descriptions.js'
 import {WaitJobsInputSchema, WAIT_JOBS_DESCRIPTION, WAIT_JOBS_TOOL_NAME} from '../../code-mode-job.js'
 import {EXECUTE_TOOL_NAME, ExecuteInputSchema} from '@conciv/protocol/execute-schemas'
 
@@ -79,9 +84,11 @@ function sandboxTools(catalog: ToolCatalog, staleness: EngineStaleness, inSessio
       description: executeDescription(catalog.inventory, staleness),
       inputSchema: ExecuteToolSchema,
     }).server((args) => inSession(args.tab, 'act', (code) => code.execute(args.typescriptCode))),
-    defineTool({name: DISCOVER_TOOL_NAME, description: DISCOVER_DESCRIPTION, inputSchema: DiscoverToolSchema}).server(
-      (args) => inSession(args.tab, 'act', (code) => code.discover(args.toolNames)),
-    ),
+    defineTool({
+      name: DISCOVER_TOOL_NAME,
+      description: DISCOVER_TOOLS_DESCRIPTION,
+      inputSchema: DiscoverToolSchema,
+    }).server((args) => inSession(args.tab, 'act', (code) => code.discover(args.toolNames))),
     defineTool({name: WAIT_JOBS_TOOL_NAME, description: WAIT_JOBS_DESCRIPTION, inputSchema: WaitJobsToolSchema}).server(
       (args) => inSession(args.tab, 'read', (code) => code.wait(args.jobs)),
     ),

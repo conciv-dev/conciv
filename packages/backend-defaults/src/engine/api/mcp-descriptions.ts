@@ -1,5 +1,6 @@
 import type {EngineStaleness} from '@conciv/protocol'
 import {CodeModeCatalog, CodeModeInstructions} from '../../backend-defaults.js'
+import {DISCOVER_DESCRIPTION} from '../../ai.js'
 
 const EXECUTE_DESCRIPTION =
   'Run TypeScript in a secure sandbox wired to this project. Every capability is an async external_* function; call discover_tools first for their typed signatures. Return a value to pass results back; console.log output is captured.'
@@ -20,6 +21,8 @@ const DESCRIPTION_BUDGET_CHARS = 4096
 const NAME_SEPARATOR = ', '
 
 const LISTED_CHARACTERS_PER_TOKEN = 5
+
+export const DISCOVER_TOOLS_DESCRIPTION = `${DISCOVER_DESCRIPTION} Pass an empty toolNames to list every capability by name, grouped by namespace, with its one-line summary and no signature; then ask for the ones you need by name.`
 
 export const TAB_DESCRIPTION =
   'The tab to act in, an id list_tabs listed; leave it out to act in your own session, or from the hub outside any tab.'
