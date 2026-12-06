@@ -21,7 +21,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in the visible tab focused last or in the tab named, refuses an unknown tab, and never sees tabId', async ({
+  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in the visible tab focused last or in the tab named, refuses a malformed or unknown tab id, and never sees tabId', async ({
     createEngine,
     expect,
   }) => {
@@ -42,7 +42,7 @@ describe.concurrent('plugin tools', () => {
     expect(offered?.find((tool) => tool.name === 'measure_in_tab')?.inputSchema).toMatchObject({
       properties: {
         length: {type: 'number'},
-        tabId: {type: 'string', description: expect.stringContaining('A tab id from tabs.list.')},
+        tabId: {type: 'string', description: expect.stringContaining('A tab id from browser_tabs.list.')},
       },
       required: ['length'],
     })
@@ -69,7 +69,7 @@ describe.concurrent('plugin tools', () => {
     await open(VISIBLE, true)
     await open(HIDDEN, false)
 
-    expect(await engine.session.tool('tabs_list').call({})).toMatchObject({
+    expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
       tabs: [
         {id: VISIBLE, visible: true},
         {id: HIDDEN, visible: false},
@@ -77,8 +77,15 @@ describe.concurrent('plugin tools', () => {
     })
     expect(await measure.call({length: 2})).toEqual({tab: VISIBLE, input: {length: 2}})
     expect(await measure.call({length: 3, tabId: HIDDEN})).toEqual({tab: HIDDEN, input: {length: 3}})
+    expect(JSON.parse((await measure.failure({length: 4, tabId: 'e12'})).message)).toEqual(
+      expect.objectContaining({
+        error: expect.objectContaining({
+          message: expect.stringContaining('Invalid arguments for tool "measure_in_tab":\n- tabId: '),
+        }),
+      }),
+    )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
-      `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call tabs.list`,
+      `The browser tab ${UNKNOWN} is closed or does not belong to this session. Call browser_tabs.list`,
     )
   })
 

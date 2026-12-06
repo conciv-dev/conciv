@@ -9,7 +9,7 @@ export function pageFailed(code: string, message: string) {
 export function disconnectedBeforeDispatch() {
   return Tool.toolError({
     message:
-      '[tanstack.disconnected_before_dispatch] The page disconnected before this action was sent; no action ran. Call tabs.list once the page is open again.',
+      '[tanstack.disconnected_before_dispatch] The page disconnected before this action was sent; no action ran. Call browser_tabs.list once the page is open again.',
     metadata: {code: 'disconnected_before_dispatch'},
   })
 }
@@ -17,14 +17,14 @@ export function disconnectedBeforeDispatch() {
 export function disconnectedAfterDispatch() {
   return Tool.toolError({
     message:
-      '[tanstack.disconnected_after_dispatch] The page connection closed; the action may already have run. Call tabs.list once the page is open again and read the router state before you repeat a navigation or an invalidation.',
+      '[tanstack.disconnected_after_dispatch] The page connection closed; the action may already have run. Call browser_tabs.list once the page is open again and read the router state before you repeat a navigation or an invalidation.',
     metadata: {code: 'disconnected_after_dispatch'},
   })
 }
 
 export function dispatchFailed(action: string, error: unknown) {
   return Tool.toolError({
-    message: `[tanstack.dispatch_failed] Could not dispatch tanstack.${action}. Check that the page is open and call tabs.list before deciding whether to retry.`,
+    message: `[tanstack.dispatch_failed] Could not dispatch tanstack.${action}. Check that the page is open and call browser_tabs.list before deciding whether to retry.`,
     error,
     metadata: {code: 'dispatch_failed'},
   })

@@ -644,7 +644,7 @@ describe('the page plugin in the widget', () => {
       expect(await screen.findByRole('button', {name: 'Open conciv chat', expanded: false})).toBeVisible()
       const redacted = `${address.origin}${address.pathname}?plant=fern&token=%5Bredacted%5D#jwt=%5Bredacted%5D`
 
-      expect(await engine.session.tool('tabs_list').call({})).toMatchObject({
+      expect(await engine.session.tool('browser_tabs_list').call({})).toMatchObject({
         tabs: [{url: redacted, focused: true, visible: true}],
       })
       expect(await engine.session.tool('page_route').call({})).toEqual({
@@ -668,7 +668,7 @@ describe('the page plugin in the widget', () => {
         </ul>
       ))
 
-      const listed = BrowserTabList.parse(await engine.session.tool('tabs_list').call({}))
+      const listed = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({}))
       const basket = {sessionId: engine.session.id, tabId: listed.tabs[0]?.id, input: {}, reading: true}
       expect(await engine.rpc.call('experimental.page', 'operate', {...basket, name: 'basket.read'})).toEqual({
         plants: ['Boston fern', 'Snake plant'],

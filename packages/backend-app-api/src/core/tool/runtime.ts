@@ -5,6 +5,7 @@ import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import * as Tool from '@conciv/protocol/schema/tool'
 import type {StandardJSONSchemaV1, StandardSchemaV1} from '@standard-schema/spec'
 import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepresentation} from 'effect'
+import {z} from 'zod'
 import {$ZodType, toJSONSchema} from 'zod/v4/core'
 import {TAB_ID_DESCRIPTION} from '../tab.js'
 
@@ -58,6 +59,17 @@ export const execute = (
       ...(result.metadata === undefined ? {} : {metadata: result.metadata}),
     }
   })
+
+const Placed = z.looseObject({tabId: BrowserTabId.optional()})
+
+export const placement = (tool: Pick<Tool.Info, 'name' | 'options'>, value: unknown) => {
+  if (!isRecord(value)) return Effect.succeed({tabId: undefined, input: value})
+  const parsed = Placed.safeParse(value)
+  if (!parsed.success)
+    return Effect.fail(Tool.makeError({message: formatInputIssues(effectiveName(tool), parsed.error.issues, value)}))
+  const {tabId, ...input} = parsed.data
+  return Effect.succeed({tabId, input})
+}
 
 const decodeInput = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | undefined>, value: unknown) =>
   Effect.gen(function* () {

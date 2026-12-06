@@ -13,10 +13,9 @@ import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as State from './state.js'
 import * as Tab from './tab.js'
-import {isRecord} from '../util/record.js'
-import {definition, effectiveName, execute, normalizedName, normalizeContent} from './tool/runtime.js'
+import {definition, effectiveName, execute, normalizedName, normalizeContent, placement} from './tool/runtime.js'
 import * as Wildcard from './util/wildcard.js'
-import {imageErrors, toolErrors} from '@conciv/errors'
+import {declaredText, imageErrors, toolErrors} from '@conciv/errors'
 
 export type Registered = Tool.Info & {readonly id: string; readonly pluginId?: string}
 
@@ -82,17 +81,10 @@ export const layer = Layer.effect(
 
     const placed = Effect.fn('Tool.placed')(function* (tool: Tool.Info, input: unknown, context: Tool.Context) {
       if (tool.options?.inTab !== true) return {input, context}
-      const tab = yield* tabs.resolve(context.sessionId, namedTab(input)).pipe(
-        Effect.mapError((error) =>
-          Tool.makeError({
-            message: error.fix === undefined ? error.message : `${error.message} ${error.fix}`,
-            error,
-            metadata: {code: error.code},
-          }),
-        ),
-      )
+      const named = yield* placement(tool, input)
+      const tab = yield* tabs.resolve(context.sessionId, named.tabId).pipe(Effect.mapError(refusedTab))
       const inTab: Tool.TabContext = {...context, tab}
-      return {input: withoutTabId(input), context: inTab}
+      return {input: named.input, context: inTab}
     })
 
     type NormalizedItem = Tool.Content | 'decode' | 'size'
@@ -337,15 +329,12 @@ function commit(editor: Data, id: string, input: Registered) {
   editor.definitions.set(id, registered.success)
 }
 
-function namedTab(input: unknown) {
-  if (!isRecord(input) || input.tabId === undefined) return undefined
-  return typeof input.tabId === 'string' ? input.tabId : JSON.stringify(input.tabId)
-}
-
-function withoutTabId(input: unknown) {
-  if (!isRecord(input)) return input
-  const {tabId: _, ...rest} = input
-  return rest
+function refusedTab(error: EvlogError) {
+  const message = declaredText(error)
+  return Tool.makeError({
+    message: error.fix === undefined ? message : `${message} ${error.fix}`,
+    metadata: {code: error.code},
+  })
 }
 
 const whollyDisabled = (action: string, rules: Permission.Ruleset) => {

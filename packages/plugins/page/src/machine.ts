@@ -29,6 +29,6 @@ export function reconcilePagePermissions(current: readonly Rule[] | undefined, a
 export function disconnectedBeforeDispatch() {
   return Tool.toolError({
     message:
-      '[page.disconnected] The page disconnected before this action was sent; no action ran. Call tabs.list once the page is open again.',
+      '[page.disconnected] The page disconnected before this action was sent; no action ran. Call browser_tabs.list once the page is open again.',
   })
 }

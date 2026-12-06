@@ -144,17 +144,17 @@ function workName(action: Work): string {
 function disconnectedAfterDispatch() {
   return Tool.toolError({
     message:
-      '[page.disconnected] The page connection closed; the action may already have run. Call tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
+      '[page.disconnected] The page connection closed; the action may already have run. Call browser_tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
   })
 }
 
 function dispatchFailed(action: Work, error: unknown) {
-  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call tabs.list before deciding whether to retry.`
+  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call browser_tabs.list before deciding whether to retry.`
   return Tool.toolError({message, metadata: {code: 'not_dispatched', message}, error})
 }
 
 function timedOut(action: Work, timeoutMs: number) {
-  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call tabs.list and inspect the page before you repeat a changing action.`
+  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call browser_tabs.list and inspect the page before you repeat a changing action.`
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
 }
 
@@ -367,7 +367,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
     )
     const settleAll = (landed: PageQueue.RequestSettlement) =>
       Effect.forEach(played, ({reply}) => Deferred.succeed(reply, landed), {discard: true})
-    const playing = Effect.gen(function* () {
+    const playing: Effect.Effect<void> = Effect.gen(function* () {
       const send = (action: Action, index: number, timeoutMs: number) =>
         deliver(target, {
           action,

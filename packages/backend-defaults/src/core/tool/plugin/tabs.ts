@@ -14,13 +14,16 @@ export const Plugin = {
   effect: Effect.fn('TabsTool.Plugin')(function* (ctx: Context) {
     yield* ctx.tool
       .transform((editor) => {
-        editor.namespace({name: 'tabs', description: "This session's browser tabs, where tools that run in a tab act."})
+        editor.namespace({
+          name: 'browser_tabs',
+          description: "This session's browser tabs, where tools that run in a tab act.",
+        })
         editor.add({
           name: 'list',
           description: TABS_LIST_DESCRIPTION,
           input: z.object({}),
           output: BrowserTabList,
-          options: {namespace: 'tabs', codemode: true},
+          options: {namespace: 'browser_tabs', codemode: true},
           execute: (_input, context) =>
             ctx.browserTabs.list(context.sessionId).pipe(Effect.map((output) => ({output, content: [UNTRUSTED]}))),
         })

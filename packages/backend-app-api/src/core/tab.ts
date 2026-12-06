@@ -7,7 +7,7 @@ export type Outcome = 'closed' | 'replaced'
 
 const SERVING = 'the visible tab the user focused last, else the tab focused last'
 
-export const TAB_ID_DESCRIPTION = `A tab id from tabs.list. Leave it out for the first tab listed: ${SERVING}.`
+export const TAB_ID_DESCRIPTION = `A tab id from browser_tabs.list. Leave it out for the first tab listed: ${SERVING}.`
 
 export const TABS_LIST_DESCRIPTION = `List this session's browser tabs, each with id, url, title, visible and focused. A tool that runs in a tab takes an optional tabId; without one it runs in the first tab listed: ${SERVING}.`
 

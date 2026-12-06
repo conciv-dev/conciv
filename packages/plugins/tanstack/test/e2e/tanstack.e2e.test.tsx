@@ -46,7 +46,7 @@ describe('the TanStack cards', () => {
 })
 
 describe('a TanStack page operation runs in the tab the platform picks', () => {
-  test('with no tab id the operation is sent to the first tab tabs.list lists, the focused one', async ({
+  test('with no tab id the operation is sent to the first tab browser_tabs.list lists, the focused one', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
@@ -63,7 +63,7 @@ describe('a TanStack page operation runs in the tab the platform picks', () => {
     await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])
 
-    const [first] = BrowserTabList.parse(await engine.session.tool('tabs_list').call({})).tabs
+    const [first] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
     expect(first).toMatchObject({focused: true, visible: true})
     const sent = await engine.event('rpc.experimental.page.control', {data: {type: 'command', tabId: first?.id}})
     const asked = Promise.allSettled([engine.session.tool('tanstack_router_state').call({})])

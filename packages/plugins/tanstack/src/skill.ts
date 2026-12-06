@@ -29,7 +29,7 @@ export const info: Skill.Info = {
     '',
     "While the user's page is attached, the `external_tanstack_*` page tools, such as `external_tanstack_router_state`, read the TanStack Router and TanStack Query objects of the app the user has open with conciv's panel, so the user sees what you do. They are offered exactly when the page tools are.",
     '',
-    '- A session can have several tabs open. Every page operation acts in one of them; `tabs.list` lists them.',
+    '- A session can have several tabs open. Every page operation acts in one of them; `browser_tabs.list` lists them.',
     '- Read the router state before you navigate, and again after, instead of assuming where the app went.',
     '- `[tanstack.disconnected_before_dispatch]`: the page went away before the action was sent; no action ran. `[page.timeout]` and `[tanstack.disconnected_after_dispatch]`: a navigation or an invalidation may already have run. Read the router state before you repeat it.',
     '- `[tanstack.router_not_found]`: the page has no TanStack Router in its React tree; `[tanstack.query_client_not_found]`: it has no TanStack QueryClient. No action ran; the app does not use that library on this page, so repeating the call will not help.',
