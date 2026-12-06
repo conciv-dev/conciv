@@ -7,7 +7,11 @@ import {test as base} from '@conciv/backend-test-utils'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
 import {stdioTransport} from '@tanstack/ai-mcp/stdio'
 
-type RawHub = {request: (method: string, params: Record<string, unknown>) => Promise<unknown>}
+type RawHub = {
+  request: (method: string, params: Record<string, unknown>) => Promise<unknown>
+  notify: (method: string, params: Record<string, unknown>) => void
+  heard: () => unknown[]
+}
 
 const AnswerSchema = z.object({id: z.number(), result: z.unknown().optional(), error: z.unknown().optional()})
 
@@ -19,6 +23,8 @@ function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
   child.stderr.resume()
   const lines = createInterface({input: child.stdout})
   const sent = {count: 0}
+  const heard: unknown[] = []
+  lines.on('line', (line) => heard.push(JSON.parse(line)))
   return {
     request: (method, params) => {
       sent.count += 1
@@ -35,6 +41,10 @@ function rawHub(child: ChildProcessWithoutNullStreams): RawHub {
       child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id, method, params})}\n`)
       return answered
     },
+    notify: (method, params) => {
+      child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', method, params})}\n`)
+    },
+    heard: () => [...heard],
   }
 }
 

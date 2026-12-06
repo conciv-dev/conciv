@@ -5,6 +5,7 @@ import {z} from 'zod'
 import {makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
+import cliManifest from '../../package.json' with {type: 'json'}
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {aiErrors, cliErrors} from '@conciv/errors'
 import {approvalSettledEvent} from '@conciv/types/chat-event-types'
@@ -188,10 +189,80 @@ describe('the hub', () => {
       jobs: [{job: expect.any(String), status: 'cancelled', error: 'Interrupted by server restart.'}],
     })
 
-    expect(readText(await rawHub(engine.home).request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
+    const uninitialized = rawHub(engine.home)
+    expect(readText(await uninitialized.request('tools/call', {name: 'list_tabs', arguments: {}}))).toEqual({
       tabs: [expect.objectContaining({tab})],
       unreachable: [],
     })
+    expect(uninitialized.heard()).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          content: [{type: 'text', text: expect.any(String)}],
+          structuredContent: {tabs: [expect.objectContaining({tab})], unreachable: []},
+        },
+      },
+    ])
+
+    const serverInfo = {name: 'conciv', version: cliManifest.version}
+    const fixedLists = {tools: {listChanged: false}, resources: {listChanged: false}, prompts: {listChanged: false}}
+    const methodNotFound = {code: -32601, message: 'Method not found'}
+    const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
+    const legacy = rawHub(engine.home)
+    await legacy.request('initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: {name: 'wire-check', version: '1'},
+    })
+    legacy.notify('notifications/initialized', {})
+    await legacy.request('ping', {})
+    await legacy.request('no/such_method', {})
+    await legacy.request('tools/call', {name: 'no_such_tool', arguments: {}})
+    legacy.notify('notifications/cancelled', {requestId: 999})
+    await legacy.request('subscriptions/listen', {})
+    await legacy.request('ping', {})
+    expect(legacy.heard()).toEqual([
+      {jsonrpc: '2.0', id: 1, result: {protocolVersion: '2025-11-25', capabilities: fixedLists, serverInfo}},
+      {jsonrpc: '2.0', id: 2, result: {}},
+      {jsonrpc: '2.0', id: 3, error: methodNotFound},
+      {jsonrpc: '2.0', id: 4, result: noSuchTool},
+      {jsonrpc: '2.0', id: 5, error: methodNotFound},
+      {jsonrpc: '2.0', id: 6, result: {}},
+    ])
+
+    const envelope = {
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+        'io.modelcontextprotocol/clientInfo': {name: 'wire-check', version: '1'},
+        'io.modelcontextprotocol/clientCapabilities': {},
+      },
+    }
+    const stamped = {'io.modelcontextprotocol/serverInfo': serverInfo}
+    const modern = rawHub(engine.home)
+    await modern.request('server/discover', envelope)
+    await modern.request('ping', envelope)
+    await modern.request('no/such_method', envelope)
+    await modern.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})
+    await modern.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
+    expect(modern.heard()).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        result: {
+          _meta: stamped,
+          supportedVersions: ['2026-07-28'],
+          capabilities: fixedLists,
+          resultType: 'complete',
+          ttlMs: 0,
+          cacheScope: 'private',
+        },
+      },
+      {jsonrpc: '2.0', id: 2, error: methodNotFound},
+      {jsonrpc: '2.0', id: 3, error: methodNotFound},
+      {jsonrpc: '2.0', id: 4, result: {_meta: stamped, ...noSuchTool, resultType: 'complete'}},
+      {jsonrpc: '2.0', id: 5, error: methodNotFound},
+    ])
 
     const otherServer = await createEngine({}, {home: engine.home})
     expect(otherServer.home).toBe(engine.home)
