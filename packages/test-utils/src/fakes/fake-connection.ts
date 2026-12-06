@@ -15,6 +15,7 @@ import {lookup} from './fake-router.js'
 import type {FakeConnectOptions} from './fake-types.js'
 
 const SOCKET_NOT_OPEN_MESSAGE = 'Cannot send message, WebSocket is not open.'
+const CONNECTION_CLOSED_MESSAGE = 'The engine connection closed before the call was answered.'
 
 function makeLoginCode(): string {
   return String(crypto.getRandomValues(new Uint32Array(1))[0] ?? 0)
@@ -174,7 +175,7 @@ function isAsyncIterable(value: unknown): boolean {
 export function endLinks(access: Access): void {
   const links = [...access.links]
   access.links.clear()
-  links.forEach((lifetime) => lifetime.abort(engineUnreachable(SOCKET_NOT_OPEN_MESSAGE)))
+  links.forEach((lifetime) => lifetime.abort(engineUnreachable(CONNECTION_CLOSED_MESSAGE)))
 }
 
 export function authHandlers(access: Access) {

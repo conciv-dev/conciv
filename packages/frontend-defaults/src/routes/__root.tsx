@@ -253,10 +253,12 @@ function RootChrome(props: {
     <T,>(pending: () => T, settled: () => T) =>
     (): T =>
       routerPending() ? pending() : settled()
-  const panelMatch = latest(
+  const sessionMatch = latest(
     matchRoute({to: '/panel/$sessionId', fuzzy: true, pending: true}),
     matchRoute({to: '/panel/$sessionId', fuzzy: true}),
   )
+  const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
+  const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
   const settingsExit = useSettingsExitLink()
   const settingsMatch = latest(
     matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
