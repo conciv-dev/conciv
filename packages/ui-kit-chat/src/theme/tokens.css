@@ -18,9 +18,9 @@
   --chat-mono-lift: light-dark(var(--chat-text-3), #9a9391);
 
   --chat-inset-step: 5;
-  --chat-inset-step-narrow: 3;
+  --chat-inset-step-narrow: 2;
   --chat-trace-gutter: 18px;
-  --chat-trace-gutter-narrow: 16px;
+  --chat-trace-gutter-narrow: 14px;
   --chat-trace-label: calc(5 * (1ch + 0.1em));
   --chat-trace-clamp: 13rem;
   --chat-trace-clamp-tall: 20rem;
