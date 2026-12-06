@@ -80,13 +80,17 @@ describe('sessions', () => {
     expect(await engine.rpc.call('insights-reader', 'runs', {})).toEqual(runs)
   })
 
-  test.concurrent('a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused', async ({
+  test.concurrent('a new session previews as an empty page, a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused', async ({
     createEngine,
     connect,
     expect,
   }) => {
     const client = connect(await createEngine())
     const {sessionId} = await client.sessions.create()
+    await expect(client.sessions.preview({sessionId, before: null, limit: 10})).resolves.toEqual({
+      messages: [],
+      earlier: null,
+    })
     const events = (await client.event.subscribe({types: ['session.renamed']}))[Symbol.asyncIterator]()
     await events.next()
     await client.sessions.rename({sessionId, title: '  Plan  the\u0007 trip\n'})
@@ -101,6 +105,9 @@ describe('sessions', () => {
     await expect(client.sessions.get({sessionId: 'ses_00000000-0000-4000-8000-000000000000'})).rejects.toThrow(
       expect.objectContaining({code: 'NOT_FOUND'}),
     )
+    await expect(
+      client.sessions.preview({sessionId: 'ses_00000000-0000-4000-8000-000000000000', before: null, limit: 10}),
+    ).rejects.toThrow(expect.objectContaining({code: 'NOT_FOUND'}))
   })
 
   test.concurrent('a deleted session leaves the list and refuses a new turn and a compact, and restore brings it back', async ({

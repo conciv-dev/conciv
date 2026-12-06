@@ -247,19 +247,23 @@ describe('preview a session', () => {
 })
 
 describe('preview a session that has no messages', () => {
-  test('the user highlights a session nobody wrote in and the preview says it couldn’t load the session, with a Retry', async () => {
+  test('the user highlights a session nobody wrote in and the preview says it has no messages yet, then highlights one the engine can’t read and gets a Retry', async () => {
     const user = userEvent.setup()
+    const unreadable = new Set<string>()
     const engine = shellEngine(
       createFakeEngine({
         handlers: {
           sessions: {
-            preview: () => {
-              throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+            preview: (input) => {
+              if ('sessionId' in input && unreadable.has(input.sessionId))
+                throw new ORPCError('NOT_FOUND', {message: 'session not found'})
+              return {messages: [], earlier: null}
             },
           },
         },
       }),
     )
+    unreadable.add(await addSession(engine, 'Gone'))
     await addSession(engine, 'Alpha')
     await addSession(engine, 'Beta')
     await mountShell({engine})
@@ -271,8 +275,13 @@ describe('preview a session that has no messages', () => {
     await user.click(search)
     expect(search).toHaveFocus()
     await user.keyboard('{ArrowDown}')
-    const preview = await screen.findByRole('dialog', {name: 'Preview of Alpha'})
-    const failed = await within(preview).findByRole('alert')
+    const empty = await screen.findByRole('dialog', {name: 'Preview of Alpha'})
+    expect(await within(empty).findByText('No messages yet')).toBeVisible()
+    expect(within(empty).queryByRole('alert')).not.toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}')
+    const gone = await screen.findByRole('dialog', {name: 'Preview of Gone'})
+    const failed = await within(gone).findByRole('alert')
     expect(within(failed).getByText('Couldn’t load this session.')).toBeVisible()
     expect(within(failed).getByRole('button', {name: 'Retry'})).toBeVisible()
   })
