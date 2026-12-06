@@ -34,7 +34,7 @@ describe('the scripted agent works the page through the page plugin on the fake 
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Explain this page'})
     expect(await within(reply).findByText('Saved your draft.')).toBeVisible()
-    expect(within(reply).getByText('Edited the page')).toBeVisible()
+    expect(await within(reply).findByText('Edited the page')).toBeVisible()
     expect(within(reply).getByText('Captured a snapshot')).toBeVisible()
     expect(within(reply).getByText('1 action')).toBeVisible()
     expect(within(reply).getByText('Clicked')).toBeVisible()
