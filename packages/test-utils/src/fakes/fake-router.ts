@@ -22,7 +22,7 @@ export function withSendRecorded(
   }
 }
 
-export function notImplemented(path: string, unanswered: string[]): never {
+function notImplemented(path: string, unanswered: string[]): never {
   unanswered.push(path)
   throw new ORPCError('NOT_IMPLEMENTED', {message: `the fake engine has no handler for ${path}`})
 }

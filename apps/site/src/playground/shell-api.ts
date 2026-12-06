@@ -2,7 +2,7 @@ import {z} from 'zod'
 import type {PlaygroundScriptId} from './playground-scripts'
 import type {PageEdit, PlaygroundProgress} from './script'
 
-export type StartPlaygroundOptions = {
+type StartPlaygroundOptions = {
   readonly host: HTMLElement
   readonly script: PlaygroundScriptId
   readonly reducedMotion: boolean
@@ -20,7 +20,7 @@ export type Playback = {
   readonly start: (speed: PlaygroundSpeed) => void
 }
 
-export type StartPlayground = (options: StartPlaygroundOptions) => Playback
+export type StartPlayground = (options: StartPlaygroundOptions) => Promise<Playback>
 
 export const PLAYGROUND_HOST_CLASS = 'pointer-events-none fixed inset-0 z-2147483000'
 
@@ -187,7 +187,7 @@ async function loadPlayground(): Promise<StartPlayground> {
   return ShellModule.parse(loaded).startPlayground
 }
 
-export type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
+type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
   readonly onFailure: (error: unknown) => void
   readonly hostInert?: boolean
 }
@@ -204,8 +204,8 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
     .then((startPlayground) => {
       if (state.closed) return
       const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-      const start = (released: () => void): void => {
-        const playback = startPlayground({
+      const start = async (released: () => void): Promise<void> => {
+        const playback = await startPlayground({
           ...options,
           reducedMotion,
           onReady: () => {
@@ -213,6 +213,7 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
             options.onReady?.()
           },
         })
+        if (state.closed) return playback.stop()
         state.playback = {
           ...playback,
           hold: () => {
@@ -225,9 +226,9 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
       return options.withFocus(
         closing.signal,
         () =>
-          new Promise<void>((resolve) => {
+          new Promise<void>((resolve, reject) => {
             closing.signal.addEventListener('abort', () => resolve(), {once: true})
-            start(resolve)
+            start(resolve).catch(reject)
           }),
       )
     })

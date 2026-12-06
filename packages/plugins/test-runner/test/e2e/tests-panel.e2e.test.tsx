@@ -153,10 +153,10 @@ describe('the run in the thread', () => {
       }),
     }
     const engine = useFakeEngine(
-      createFakeEngine(
+      await createFakeEngine(
         servePluginBundle(TEST_RUNNER_BUILD, {
           directory: '/workspace/plant-shop',
-          plugins: {'test-runner': runState.handlers},
+          plugins: [runState.plugin],
         }),
       ),
     )

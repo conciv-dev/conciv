@@ -4407,6 +4407,9 @@ importers:
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
+      '@internal/test-utils':
+        specifier: workspace:*
+        version: link:../../test-utils
       '@internal/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig
@@ -5902,6 +5905,12 @@ importers:
 
   packages/test-utils:
     dependencies:
+      '@conciv/backend-app-api':
+        specifier: workspace:^
+        version: link:../backend-app-api
+      '@conciv/backend-plugin-api':
+        specifier: workspace:^
+        version: link:../backend-plugin-api
       '@conciv/client':
         specifier: workspace:^
         version: link:../client

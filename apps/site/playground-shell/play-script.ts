@@ -1,5 +1,8 @@
 import {createORPCClient, type ClientLink} from '@orpc/client'
 import {z} from 'zod'
+import {Effect} from 'effect'
+import {Plugin} from '@conciv/backend-plugin-api/effect'
+import type {Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {WidgetDrive} from '@conciv/protocol/simulation'
 import type {EngineClient, EngineConnection, RpcClientContext} from '@conciv/client'
 import {
@@ -7,7 +10,6 @@ import {
   FakeLLM,
   type FakeBundle,
   type FakeHarness,
-  type FakePluginHandler,
   type FakeReply,
   type FakeTool,
 } from '@internal/test-utils'
@@ -33,8 +35,7 @@ import {aborted, createHold, createPace, type Pace} from './pace'
 import {log} from '@internal/log'
 
 export type PlaygroundRpc = {
-  readonly id: string
-  readonly methods: Readonly<Record<string, FakePluginHandler>>
+  readonly plugin: Plugin.Plugin<Services>
   readonly observe?: (type: string, data: Readonly<Record<string, unknown>>) => void
 }
 
@@ -194,7 +195,7 @@ async function performStep(
   await drive.shown('button', GRABBED, signal)
 }
 
-export function createPlaygroundEngine(options: PlaygroundEngineOptions): PlaygroundEngine {
+export async function createPlaygroundEngine(options: PlaygroundEngineOptions): Promise<PlaygroundEngine> {
   const director = new AbortController()
   const {signal} = director
   const {turns} = options.script
@@ -233,14 +234,18 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     gated: false,
     run: signal,
   }
-  const engine = createFakeEngine({
+  const widgetDrive = Plugin.define({
+    id: WidgetDrive.id,
+    effect: (ctx) =>
+      ctx.rpc
+        .register(WidgetDrive, {result: (input) => Effect.sync(() => drive.answer(input))})
+        .pipe(Effect.asVoid, Effect.orDie),
+  })
+  const engine = await createFakeEngine({
     sessions: [{id: `ses_${crypto.randomUUID().replaceAll('-', '')}`, title: labels.session}],
     harnesses: [harness(labels)],
     bundles: options.bundles,
-    plugins: Object.fromEntries([
-      ...options.rpc.map((provider) => [provider.id, provider.methods] as const),
-      [WidgetDrive.id, {result: (input: unknown) => drive.answer(input)}],
-    ]),
+    plugins: [...options.rpc.map((provider) => provider.plugin), widgetDrive],
     tools: scriptTools(options.script, () => state.current?.settle?.() ?? {}),
     ...(options.reducedMotion
       ? {}
@@ -440,7 +445,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     setSpeed: pace.setSpeed,
     dispose: () => {
       director.abort()
-      engine.dispose()
+      void engine.dispose()
     },
   }
 }

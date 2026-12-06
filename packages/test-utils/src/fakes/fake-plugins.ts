@@ -1,6 +1,6 @@
 import {ORPCError} from '@orpc/server'
-import {notImplemented} from './fake-router.js'
-import type {Call, FakeBundle, FakeEngineOptions, FakePluginCall} from './fake-types.js'
+import type {FakeHost} from './fake-host.js'
+import type {Call, FakeBundle, FakeEngineOptions} from './fake-types.js'
 
 type Publish = (type: string, data: Record<string, unknown>) => void
 
@@ -19,27 +19,29 @@ function noChunk(pluginId: string, file: string): never {
 }
 
 export function createPlugins(
-  options: Pick<FakeEngineOptions, 'plugins' | 'bundles'>,
+  options: Pick<FakeEngineOptions, 'bundles'>,
   location: {readonly directory: string},
-  unanswered: string[],
+  host: FakeHost,
   publish: Publish,
 ) {
   const state: {bundles: readonly FakeBundle[]} = {bundles: options.bundles ?? []}
   const find = (id: string): FakeBundle | undefined => state.bundles.find((bundle) => bundle.info.id === id)
-  const emit: FakePluginCall['emit'] = publish
   return {
-    emit,
+    emit: (type: `rpc.${string}`, data: Record<string, unknown>): void => publish(type, data),
     setBundles: (bundles: readonly FakeBundle[]): void => {
       state.bundles = bundles
       publish('plugin.updated', {})
     },
     handlers: {
-      invoke: ({rpcId, method, input}: {rpcId: string; method: string; input?: unknown}, call: Call): unknown => {
-        const handler = options.plugins?.[rpcId]?.[method]
-        if (handler === undefined) return notImplemented(`plugin.invoke ${rpcId}.${method}`, unanswered)
-        return handler(input, {emit, signal: call.signal})
-      },
-      list: () => ({location, data: state.bundles.map((bundle) => bundle.info)}),
+      invoke: ({rpcId, method, input}: {rpcId: string; method: string; input?: unknown}, call: Call) =>
+        host.invoke(rpcId, method, input, call.signal),
+      list: () => ({
+        location,
+        data: [
+          ...state.bundles.map((bundle) => bundle.info),
+          ...host.listed.filter((info) => state.bundles.every((bundle) => bundle.info.id !== info.id)),
+        ],
+      }),
       experimental: async ({id}: {id: string}) => {
         const load = find(id)?.experimental ?? noBundle(id)
         return {location, data: await load()}
