@@ -25,7 +25,10 @@ type HubTool = {
   name: string
   description: string
   inputSchema: {type: 'object'; properties: Record<string, {[key: string]: Json}>; required?: string[]}
+  _meta: {'anthropic/alwaysLoad': true}
 }
+
+const ALWAYS_LOAD: HubTool['_meta'] = {'anthropic/alwaysLoad': true}
 
 const TAB_INPUT: {[key: string]: Json} = {
   type: 'string',
@@ -37,37 +40,41 @@ const HUB_TOOLS: readonly HubTool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the open conciv tabs of every conciv dev server running on this machine, each with its project's instructions, and the servers this hub cannot reach with why.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why.",
     inputSchema: {type: 'object', properties: {tab: {type: 'string', description: 'List only this tab.'}}},
+    _meta: ALWAYS_LOAD,
   },
   {
     name: 'execute_typescript',
     description:
-      'Run TypeScript in the sandbox of a conciv dev server, acting in the tab passed as tab. Every capability is an async external_* function; call discover_tools first for their typed signatures. A script still running is answered as a job to read with wait_jobs.',
+      'Run TypeScript in the conciv sandbox of the running app, acting in the conciv browser tab passed as tab. Every capability is an async external_* function; call discover_tools first for their typed signatures. A script still running is answered as a job to read with wait_jobs.',
     inputSchema: {
       type: 'object',
       properties: {typescriptCode: {type: 'string', description: 'The script; return its result.'}, tab: TAB_INPUT},
       required: ['typescriptCode'],
     },
+    _meta: ALWAYS_LOAD,
   },
   {
     name: 'discover_tools',
     description:
-      'Return the TypeScript signature, description and declared errors of named sandbox capabilities of execute_typescript, in the tab passed as tab.',
+      'Look up conciv sandbox capabilities of the running app: the TypeScript signature, description and declared errors of each named capability of execute_typescript, in the tab passed as tab.',
     inputSchema: {
       type: 'object',
       properties: {toolNames: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
       required: ['toolNames'],
     },
+    _meta: ALWAYS_LOAD,
   },
   {
     name: 'wait_jobs',
     description:
-      'Wait for the jobs execute_typescript answered as running, in the tab passed as tab, and return each one that finished.',
+      'Wait for conciv background jobs: the jobs execute_typescript answered as running, in the tab passed as tab, and return each one that finished.',
     inputSchema: {
       type: 'object',
       properties: {jobs: {type: 'array', items: {type: 'string'}}, tab: TAB_INPUT},
     },
+    _meta: ALWAYS_LOAD,
   },
 ]
 

@@ -78,6 +78,10 @@ describe('the hub', () => {
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
+    const alwaysLoaded = {'anthropic/alwaysLoad': true}
+    expect(await rawHub(engine.home).request('tools/list', {})).toMatchObject({
+      tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
+    })
 
     expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
       tabs: [
