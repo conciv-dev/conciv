@@ -8,10 +8,16 @@ const REDACTION: RedactConfig = {
   patterns: [EMAIL_ADDRESS],
 }
 
+function redactsByDefault(): boolean {
+  if (typeof process === 'undefined') return typeof window === 'undefined'
+  return process.env.NODE_ENV === 'production'
+}
+
 export function startLogger(level: LogLevel | 'off', options: Omit<LoggerConfig, 'enabled' | 'minLevel'>): void {
+  const redact = options.redact ?? redactsByDefault()
   initLogger({
     ...options,
-    redact: options.redact === true ? REDACTION : options.redact,
+    redact: redact === true ? REDACTION : redact,
     enabled: level !== 'off',
     ...(level === 'off' ? {} : {minLevel: level}),
   })
