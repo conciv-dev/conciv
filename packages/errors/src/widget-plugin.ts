@@ -141,11 +141,6 @@ export const widgetPluginErrors = /* @__PURE__ */ defineErrorCatalog('widget-plu
     message: 'Session storage requires a session location',
     fix: 'Open the store from a session that has a location.',
   },
-  NAMED_SERVER_UNAVAILABLE: {
-    status: 503,
-    message: ({server}: {server: string}) => `Server ${server} is unavailable`,
-    fix: 'Start that server, or reconnect to the engine.',
-  },
   CLIPBOARD_REFUSED: {
     message: 'Request failed',
     why: 'The browser refused to write to the clipboard.',
