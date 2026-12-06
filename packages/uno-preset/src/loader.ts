@@ -1,4 +1,5 @@
 import {toEscapedSelector, type Preflight, type Rule, type StaticShortcutMap} from 'unocss'
+import {REDUCED_MOTION_QUERY} from './media.js'
 
 export const loaderShortcuts = {
   'loader-arc': 'absolute inset-0 rounded-chat-pill',
@@ -41,7 +42,7 @@ ${s} {
   block-size: var(--chat-loader-size);
   animation: chat-loader-breathe 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     animation: none;
   }
@@ -63,7 +64,7 @@ ${s} {
   );
   animation: chat-loader-sweep-a 3s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     display: none;
   }
@@ -91,7 +92,7 @@ ${s} {
   );
   animation: chat-loader-sweep-b 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     background: color-mix(in srgb, currentColor 50%, transparent);
     animation: none;
@@ -119,7 +120,7 @@ ${s} {
   );
   animation: chat-loader-sweep-c 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     display: none;
   }
@@ -146,7 +147,7 @@ ${s} {
   );
   animation: chat-loader-sweep-d 3.5s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     display: none;
   }
@@ -165,7 +166,7 @@ ${s} {
   max-inline-size: 22ch;
   animation: chat-fade-in-up 1s var(--chat-ease) 0.4s backwards;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     animation: none;
   }
@@ -187,7 +188,7 @@ ${s} {
     chat-fade-in-up 0.8s var(--chat-ease) 0.6s backwards,
     chat-loader-label-pulse 3s cubic-bezier(0.4, 0, 0.6, 1) 1.4s infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     animation: none;
   }
@@ -208,7 +209,7 @@ ${s} {
     chat-fade-in-up 0.8s var(--chat-ease) 0.8s backwards,
     chat-loader-description-pulse 4s cubic-bezier(0.4, 0, 0.6, 1) 1.6s infinite;
 }
-@media (prefers-reduced-motion: reduce) {
+@media ${REDUCED_MOTION_QUERY} {
   ${s} {
     animation: none;
   }
