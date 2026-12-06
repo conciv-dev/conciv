@@ -275,8 +275,8 @@ function ReadyMadeDrawer(
   const opener = createMemo(
     on(
       () => props.open,
-      (open, _wasOpen, opened: HTMLElement | null = null) =>
-        open ? getActiveElement(environment().getDocument()) : opened,
+      (open, wasOpen, opened: HTMLElement | null = null) =>
+        open && wasOpen !== true ? getActiveElement(environment().getDocument()) : opened,
     ),
   )
   const api = useDrawer({
