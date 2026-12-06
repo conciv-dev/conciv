@@ -1,9 +1,9 @@
 import {linkOptions, useRouter} from '@tanstack/solid-router'
+import {opensElsewhere} from '../lib/modified-click.js'
 import {openPipTarget} from './pip.js'
 
 function followedInPlace(event: MouseEvent): boolean {
-  const modified = [event.metaKey, event.ctrlKey, event.shiftKey, event.altKey].some(Boolean)
-  return !modified && event.button === 0 && !event.defaultPrevented
+  return !opensElsewhere(event) && !event.defaultPrevented
 }
 
 export function usePopOut(sessionId: () => string) {

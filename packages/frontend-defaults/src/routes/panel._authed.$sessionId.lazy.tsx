@@ -1,4 +1,4 @@
-import {Outlet, createLazyFileRoute, useMatch, useRouter} from '@tanstack/solid-router'
+import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
 import {useAnnounce} from '../app/context.js'
@@ -16,7 +16,7 @@ export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component
 
 function PanelSession(): JSX.Element {
   const params = Route.useParams()
-  const router = useRouter()
+  const navigate = Route.useNavigate()
   const announce = useAnnounce()
 
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
@@ -40,7 +40,7 @@ function PanelSession(): JSX.Element {
   const viewLink = (view: string) => viewLinkOptions(params().sessionId, view)
   const openView = (view: string) => {
     announce(statusBarViews().find((entry) => entry.id === view)?.label ?? 'Chat')
-    void router.navigate(viewLink(view))
+    void navigate(viewLink(view))
   }
 
   const session = createPaneSession({sessionId: () => params().sessionId, activeView})

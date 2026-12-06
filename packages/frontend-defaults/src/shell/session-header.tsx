@@ -203,12 +203,13 @@ function CloseChatButton(): JSX.Element {
   )
 }
 
-function showPopOutLost(lost: () => boolean, popOut: ReturnType<typeof usePopOut>): void {
+function showPopOutLost(lostSession: () => string | undefined, popOut: ReturnType<typeof usePopOut>): void {
   const notices = useNotices()
+  const lost = createMemo(lostSession)
   onCleanup(() => notices.remove(POP_OUT_LOST_KEY))
   createEffect(
-    on(lost, (isLost) => {
-      if (!isLost) {
+    on(lost, (sessionId) => {
+      if (sessionId === undefined) {
         notices.remove(POP_OUT_LOST_KEY)
         return
       }
@@ -235,7 +236,7 @@ export function SessionHeader(): JSX.Element {
   const search = sessionRoute.useSearch()
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const popOut = usePopOut(() => params().sessionId)
-  showPopOutLost(() => search().popOut === 'lost', popOut)
+  showPopOutLost(() => (search().popOut === 'lost' ? params().sessionId : undefined), popOut)
 
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)

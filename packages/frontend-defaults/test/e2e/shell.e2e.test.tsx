@@ -102,10 +102,18 @@ describe('the launcher corner sets where the panel grows', () => {
 })
 
 describe('settings inside the session', () => {
-  test('settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
+  test('a Shift-click on the board tab leaves the chat on screen, settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
     expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    await browserInput.keyboard('{Shift>}')
+    await browserInput.click(await screen.findByRole('tab', {name: 'Board'}))
+    await browserInput.keyboard('{/Shift}')
+    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
+    await user.keyboard('{Escape}')
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
     await user.click(screen.getByRole('link', {name: 'Settings'}))
     const general = await screen.findByRole('tab', {name: 'General', selected: true})

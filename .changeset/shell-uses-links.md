@@ -9,7 +9,7 @@ Inside a host page, a widget link's `href` is a fragment (`#/panel/…`), so a h
 
 The settings sections are the settings route's child routes, each with its tab in `staticData`. Settings open on General. Leaving settings returns to the view the user came from, also after a reload.
 
-Every control a user clicks to go somewhere is a link (the Settings toggle, Pop out, Bring it back, Log in, the login dialog's Close, Reset all's Cancel, the pop-out notice's Pop out again, Close quick terminal), and moving between screens adds a history entry, so the browser's Back returns through them. The quick terminal closes back to where it was opened from, and each pane change in it is its own Back step.
+Every control a user clicks to go somewhere is a link (the Settings toggle, Pop out, Bring it back, Log in, the login dialog's Close, Reset all's Cancel, the pop-out notice's Pop out again, Close quick terminal), and moving between screens adds a history entry. When the widget navigates the page's own history, the browser's Back returns through them; a widget inside a host page keeps its own history, so its screens add no browser history entry and the browser's Back does not step through them. The quick terminal closes back to where it was opened from, and each pane change in it is its own Back step.
 
 `ctx.layout.settings(page)` opens one of the plugin's own settings pages; `page` is required, and built-in sections are no longer opened through it.
 

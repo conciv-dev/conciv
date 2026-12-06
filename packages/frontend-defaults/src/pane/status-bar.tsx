@@ -3,6 +3,7 @@ import {ScrollArea, TabsPrimitive as Tabs, TruncatedText} from '@conciv/ui-kit-s
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
+import {opensElsewhere} from '../lib/modified-click.js'
 
 export type StatusBarView = {
   id: string
@@ -147,7 +148,10 @@ export function StatusBar(props: StatusBarProps): JSX.Element {
       <Tabs.Root
         class={VIEW_GROUP}
         value={props.activeView}
-        onValueChange={({value}) => props.onSelectView(value)}
+        onValueChange={(details, change) => {
+          if (opensElsewhere(change.event)) return
+          props.onSelectView(details.value)
+        }}
         ids={{trigger: viewTabId, content: viewTabPanelId}}
       >
         <ScrollArea.Root class={VIEW_SCROLL}>

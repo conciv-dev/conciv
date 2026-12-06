@@ -570,6 +570,39 @@ describe('quick terminal', () => {
   })
 })
 
+describe('leaving the quick terminal while it opens', () => {
+  test('Escape while the quick terminal is still opening goes back to the panel it was opened from, so the next quick terminal closes back to the panel too', async () => {
+    const mod = resolveModifier('Mod')
+    const user = userEvent.setup()
+    const listed = Promise.withResolvers<void>()
+    const engine = shellEngine(
+      createFakeEngine({
+        sessions: [{id: 'ses_opened'}],
+        handlers: {
+          sessions: {
+            list: async () => {
+              await listed.promise
+              return {sessions: [], next: null}
+            },
+          },
+        },
+      }),
+    )
+    await mountShell({engine, initialEntries: ['/panel/ses_opened?open=true']})
+
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await user.keyboard('{Escape}')
+    listed.resolve()
+
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await user.click(within(terminal).getByRole('link', {name: 'Close quick terminal'}))
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+  })
+})
+
 describe('quick terminal height', () => {
   test('the user resizes the quick terminal from the keyboard down to its floor', async () => {
     const user = userEvent.setup()
@@ -722,13 +755,24 @@ describe('rename a session', () => {
 })
 
 describe('pop out', () => {
-  test('the user is told the pop-out window could not be reopened', async () => {
+  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen', async () => {
+    const history = createMemoryHistory({
+      initialEntries: ['/panel/ses_earlier?open=true&popOut=lost', '/panel/ses_popout?open=true&popOut=lost'],
+      initialIndex: 1,
+    })
     await mountShell({
-      engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_popout'}]})),
-      initialEntries: ['/panel/ses_popout?open=true&popOut=lost'],
+      engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_earlier'}, {id: 'ses_popout'}]})),
+      history,
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    expect(screen.getByRole('link', {name: 'Pop out again'})).toBeVisible()
+    await expect
+      .element(page.getByRole('link', {name: 'Pop out again'}))
+      .toHaveAttribute('href', '/pip/ses_popout?open=true')
+
+    history.back()
+    await expect
+      .element(page.getByRole('link', {name: 'Pop out again'}))
+      .toHaveAttribute('href', '/pip/ses_earlier?open=true')
   })
 })

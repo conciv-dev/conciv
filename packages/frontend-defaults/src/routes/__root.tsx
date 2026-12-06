@@ -47,9 +47,9 @@ import {createDraggablePosition, type PanelFrame} from '../lib/draggable-positio
 import {createElementSize} from '@solid-primitives/resize-observer'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {quickExitOptions} from '../lib/quick-search.js'
+import {latestQuickExitOptions} from '../lib/quick-search.js'
 import {leaveScreen} from '../lib/leave-screen.js'
-import {useSettingsExitLink} from '../lib/view-link.js'
+import {latestSettingsExitLink} from '../lib/view-link.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {PanelChromeContext} from '../app/panel-chrome.js'
 import {createMediaQuery} from '@solid-primitives/media'
@@ -259,11 +259,6 @@ function RootChrome(props: {
   )
   const panelIndexMatch = latest(matchRoute({to: '/panel', pending: true}), matchRoute({to: '/panel'}))
   const panelMatch = (): boolean => Boolean(sessionMatch()) || Boolean(panelIndexMatch())
-  const settingsExit = useSettingsExitLink()
-  const settingsMatch = latest(
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true, pending: true}),
-    matchRoute({to: '/panel/$sessionId/settings', fuzzy: true}),
-  )
   const connectMatch = latest(matchRoute({to: '/panel/connect', pending: true}), matchRoute({to: '/panel/connect'}))
   const quickMatch = latest(matchRoute({to: '/quick', pending: true}), matchRoute({to: '/quick'}))
   const closedMatch = latest(matchRoute({to: '/', pending: true}), matchRoute({to: '/'}))
@@ -271,8 +266,7 @@ function RootChrome(props: {
   const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const shutterOpen = useLocation({select: (location) => location.search.open === true})
   const href = useLocation({select: (location) => location.href})
-  const quickFrom = getRouteApi('/quick').useSearch({shouldThrow: false, select: (search) => search.from})
-  const leaveQuick = () => void router.navigate(quickExitOptions(quickFrom()))
+  const leaveQuick = () => void router.navigate(latestQuickExitOptions(router))
   const locked = () => login !== undefined && engineLocked(login.status())
   const panelOpen = () => (Boolean(panelMatch()) || Boolean(connectMatch())) && shutterOpen()
   const launcherVisible = () =>
@@ -412,10 +406,10 @@ function RootChrome(props: {
   )
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || layerTookEscape || layers.anyOpen()) return
-    if (settingsMatch()) {
+    const settingsExit = latestSettingsExitLink(router)
+    if (settingsExit) {
       event.preventDefault()
-      const exit = settingsExit()
-      if (exit) void router.navigate(exit)
+      void router.navigate(settingsExit)
       return
     }
     if (panelMatch()) {
