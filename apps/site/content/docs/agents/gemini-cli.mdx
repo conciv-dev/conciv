@@ -14,7 +14,7 @@ Run this once, in any folder:
 npx @conciv/cli mcp connect gemini-cli
 ```
 
-It adds conciv's MCP server, named conciv-hub, to Gemini CLI for your user. Under the hood it runs
+It adds conciv's MCP server, named conciv, to Gemini CLI for your user. Under the hood it runs
 `gemini mcp add -s user`. On success it prints:
 
 ```json title="Output"
@@ -48,7 +48,7 @@ Gemini CLI keeps no history conciv can read, so its past sessions do not show in
 npx @conciv/cli mcp disconnect gemini-cli
 ```
 
-This stops conciv answering Gemini CLI. It removes `conciv-hub` from its config.
+This stops conciv answering Gemini CLI. It removes `conciv` from its config.
 
 <Accordions type="single">
   <Accordion title="Pick a Gemini model that is not in the menu">

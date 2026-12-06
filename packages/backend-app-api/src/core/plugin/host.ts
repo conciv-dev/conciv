@@ -17,6 +17,7 @@ import * as Model from '../model.js'
 import * as Session from '../session.js'
 import * as Tab from '../tab.js'
 import * as Job from '../job.js'
+import {deliver} from '../job/deliver.js'
 import * as Credential from '../credential.js'
 import * as Integration from '../integration.js'
 import type {IntegrationMethodRegistration, LogsDomain} from '@conciv/backend-plugin-api/effect/plugin'
@@ -317,6 +318,12 @@ export const make = Effect.fn('PluginHost.make')(function* (
         Schema.decodeUnknownEffect(SessionMessage.Id)(notificationID).pipe(
           Effect.flatMap(jobs.completeBackground),
           Effect.catchTag('SchemaError', () => Effect.void),
+        ),
+      deliver: (input) =>
+        deliver(input.id, input.sessionID, input.notice).pipe(
+          Effect.provideService(Job.Service, jobs),
+          Effect.provideService(Session.Service, sessions),
+          Effect.catchCause((cause) => Effect.logWarning(`Job ${input.id} could not reach its session`, cause)),
         ),
     },
     session: {

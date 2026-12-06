@@ -24,8 +24,6 @@ import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {BrowserTabOpen, BrowserTabList, BrowserTabsChange} from './schema/browser-tab.js'
-import {Schema as EffectSchema} from 'effect'
-import * as Job from './schema/job.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
   LogEvent,
@@ -83,24 +81,6 @@ const ChatEventStreamSchema: ChatEventStream = asyncIteratorObject(StreamChunkSc
 
 const SessionIdInput = z.object({sessionId: SessionId})
 
-const JobId = z.string().min(1).max(256)
-
-const JobListInput = SessionIdInput.extend({toolCallIds: z.array(z.string().min(1).max(256)).max(256).optional()})
-
-const JobWaitInput = z.object({ids: z.array(JobId).min(1).max(256), waitMs: z.number().int().min(0).max(30_000)})
-
-const JobList = EffectSchema.toStandardSchemaV1(EffectSchema.Struct({data: EffectSchema.Array(Job.Info)}))
-
-const JobWaited = z.object({
-  data: z.array(
-    z.object({
-      id: z.string(),
-      status: z.enum(['running', 'completed', 'error', 'cancelled']),
-      output: z.string().optional(),
-      error: z.string().optional(),
-    }),
-  ),
-})
 const RunIdSchema = z.string().min(1)
 const ChatSendInput = SessionIdInput.extend({
   runId: RunIdSchema,
@@ -269,8 +249,6 @@ export const SocketTrustFrameSchema = z.object({
   token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
 })
 
-const CodeSessionInput = z.object({sessionId: SessionId.optional()})
-
 const CodeDelivery = {
   logs: z.array(z.string()),
   files: z.array(ChatContentPartSchema).optional(),
@@ -291,10 +269,6 @@ export type CodeExecuteResult = z.infer<typeof CodeExecuteResultSchema>
 export const CodeDiscoverResultSchema = z.object({tools: z.unknown()})
 
 export type CodeDiscoverResult = z.infer<typeof CodeDiscoverResultSchema>
-
-export const CodeDescriptionsSchema = z.object({execute: z.string(), discover: z.string().nullable()})
-
-export type CodeDescriptions = z.infer<typeof CodeDescriptionsSchema>
 
 const LocationPublicRefSchema = z.object({directory: z.string()})
 
@@ -482,10 +456,6 @@ export const contract = {
     sessions: oc.output(z.array(SessionId)),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
   },
-  jobs: {
-    list: oc.input(JobListInput).output(JobList),
-    wait: oc.input(JobWaitInput).output(JobWaited),
-  },
   settings: {
     all: oc.input(SettingsInput).output(SettingsSnapshotSchema),
     set: oc.input(SettingsKeyInput.extend({value: z.unknown()})).output(SettingsSnapshotSchema),
@@ -532,17 +502,6 @@ export const contract = {
         }),
       )
       .output(z.unknown()),
-  },
-  code: {
-    describe: oc.errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED')).output(CodeDescriptionsSchema),
-    execute: oc
-      .errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED'))
-      .input(CodeSessionInput.extend({typescriptCode: z.string()}))
-      .output(CodeExecuteResultSchema),
-    discover: oc
-      .errors(engineContractErrors('NO_CODE_MODE', 'APPROVAL_DENIED'))
-      .input(CodeSessionInput.extend({toolNames: z.array(z.string())}))
-      .output(CodeDiscoverResultSchema),
   },
   meta: {
     models: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatModelsSchema),

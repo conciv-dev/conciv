@@ -133,6 +133,7 @@ function GroupRoot(props: RootProps & {group: TooltipGroupApi}) {
     label,
     close: () => api().setOpen(false),
   }
+  onCleanup(() => local.group.forget(member))
   const machineProps = mergeProps(rest, {
     get openDelay() {
       return local.group.warm() ? 0 : openDelay()
@@ -203,7 +204,6 @@ function GroupRoot(props: RootProps & {group: TooltipGroupApi}) {
       setHold({phase: 'idle'})
     })
   })
-  onCleanup(() => local.group.forget(member))
 
   return (
     <Ark.RootProvider value={api}>

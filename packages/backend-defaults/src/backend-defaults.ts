@@ -1,4 +1,4 @@
-import type {Origin as ToolOrigin} from '@conciv/protocol/schema/tool'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
 import {Effect} from 'effect'
 import {
@@ -31,7 +31,7 @@ import {createUiChannel} from './approvals.js'
 import {MarkerId} from './marker-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {RunId} from './run-id.js'
-import {chatToolSet, type CodeCapability} from './code-mode.js'
+import {chatToolSet, type CodeCapability, type UnavailableTool} from './code-mode.js'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import {clearThread, runningThreadIds} from './stores.js'
@@ -41,7 +41,15 @@ import {aiErrors} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
 import {withLostPrograms} from './codemode/program.js'
 
-export {assistCapabilities, toolDomainCapabilities, type CodeCapability, type ToolDomain} from './code-mode.js'
+export {
+  assistCapabilities,
+  toolCatalog,
+  toolDomainCapabilities,
+  type CodeCapability,
+  type ToolCatalog,
+  type ToolDomain,
+  type UnavailableTool,
+} from './code-mode.js'
 export type {SessionPort} from './turn.js'
 export {MarkerId} from './marker-id.js'
 
@@ -83,6 +91,7 @@ export type CodeSandbox = {
 export type CodeRunner = {
   code: CodeSandbox | null
   direct: CodeTool[]
+  unavailable: UnavailableTool[]
 }
 
 export type ChatPlane = {
@@ -108,7 +117,7 @@ export type ChatPlane = {
   codeRunner: (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
-    origin: ToolOrigin,
+    caller: Caller,
     capabilities?: readonly CodeCapability[],
   ) => Promise<CodeRunner | null>
   wake: (sessionId: SessionId) => Promise<void>
@@ -252,19 +261,19 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   const buildCodeRunner = async (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
-    origin: ToolOrigin,
+    caller: Caller,
     given: readonly CodeCapability[] | undefined,
   ): Promise<CodeRunner | null> => {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
     const capabilities = given ?? (await deps.capabilities(sessionId))
-    const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, origin}, deps.driver !== null)
-    const runner = server.codeRunner(toolSet.codeMode, toolSet.search)
-    if (runner === null && toolSet.direct.length === 0) return null
+    const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, ...caller}, deps.driver !== null)
+    const runner = server.codeRunner([...toolSet.codeMode, ...toolSet.refusing], toolSet.search)
+    if (runner === null && toolSet.direct.length === 0 && toolSet.unavailable.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
       publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})
     const direct = codeTools(toolSet.direct, toolSet.directed, emit)
     const inventory = toolSet.inventory
-    if (runner === null || inventory === undefined) return {code: null, direct}
+    if (runner === null || inventory === undefined) return {code: null, direct, unavailable: toolSet.unavailable}
     return {
       code: {
         capabilities: toolSet.codeMode.map((tool) => ({name: tool.name, description: tool.description})),
@@ -281,6 +290,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         declaredCodes: new Set(capabilities.flatMap((capability) => capability.errors.map(({code}) => code))),
       },
       direct,
+      unavailable: toolSet.unavailable,
     }
   }
 
@@ -332,9 +342,9 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       wake(sessionId).catch((error: unknown) => {
         deps.runtime.runFork(Effect.logError('[chat] waking a session for its inbox failed', {sessionId, error}))
       }),
-    codeRunner: (sessionId, publish, origin, given) =>
+    codeRunner: (sessionId, publish, caller, given) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, origin, given),
+        buildCodeRunner(sessionId, publish, caller, given),
       ),
   }
 }

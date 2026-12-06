@@ -109,12 +109,18 @@ test.describe('conciv init on a real project', () => {
         "import {defineConfig} from 'vite'\nimport conciv from '@conciv/it/plugin/vite'\n\nexport default defineConfig({plugins: [conciv()]})\n",
       )
       expect(output).toContain('Wrote the conciv section to AGENTS.md')
-      expect(readFileSync(join(project, 'AGENTS.md'), 'utf8')).toContain('conciv tools')
+      const agentsMd = readFileSync(join(project, 'AGENTS.md'), 'utf8')
+      expect(agentsMd).toContain(
+        'For anything about the running app, use the `conciv` MCP tools: `list_tabs`, then `discover_tools` and `execute_typescript` with that tab.',
+      )
+      expect(agentsMd.indexOf('`conciv` MCP tools')).toBeLessThan(agentsMd.indexOf('conciv tools page'))
       expect(output).toContain('Installing the conciv claude plugin')
       expect(output).toContain('claude plugin install conciv-connect@conciv --scope local')
       expect(
         JSON.parse(readFileSync(join(project, '.conciv/claude-connect/.claude-plugin/marketplace.json'), 'utf8')),
       ).toMatchObject({name: 'conciv', plugins: [{name: 'conciv-connect'}]})
+      expect(existsSync(join(project, '.conciv/claude-connect/conciv-connect/.mcp.json'))).toBe(false)
+      expect(existsSync(join(project, '.conciv/claude-connect/conciv-connect/skills/conciv/SKILL.md'))).toBe(true)
     },
   )
 

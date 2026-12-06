@@ -1,4 +1,13 @@
-import type {JobBlockInput, JobBlockResult, JobInfo, JobRecovery, JobWaitInput, JobWaitResult} from '../effect/job.js'
+import type {
+  JobBlockInput,
+  JobBlockResult,
+  JobInfo,
+  JobNotice,
+  JobRecovery,
+  JobWaitInput,
+  JobWaitResult,
+} from '../effect/job.js'
+import type {SessionId} from '@conciv/protocol/schema/session-id'
 
 export type JobStartInput = {
   readonly id: string
@@ -19,4 +28,9 @@ export interface JobDomain {
   readonly background: (id: string) => Promise<JobInfo | undefined>
   readonly cancel: (id: string) => Promise<JobInfo | undefined>
   readonly completeBackground: (notificationID: string) => Promise<void>
+  readonly deliver: (input: {
+    readonly id: string
+    readonly sessionID: SessionId
+    readonly notice: (info: JobInfo) => Promise<JobNotice>
+  }) => Promise<void>
 }

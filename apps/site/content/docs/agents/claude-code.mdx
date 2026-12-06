@@ -14,7 +14,7 @@ Run this once, in any folder:
 npx @conciv/cli mcp connect claude
 ```
 
-It adds conciv's MCP server, named conciv-hub, to Claude Code for your user. Under the hood it runs
+It adds conciv's MCP server, named conciv, to Claude Code for your user. Under the hood it runs
 `claude mcp add -s user`. On success it prints:
 
 ```json title="Output"
@@ -27,8 +27,9 @@ picking a tab and troubleshooting, is in [Outside agent](/docs/usage/outside-age
 ## The project plugin
 
 conciv's init also installs a Claude Code plugin, conciv-connect, for this project only. It lives in
-`.conciv/claude-connect`. It holds a conciv skill and an MCP bridge. The bridge reads the engine's address from
-`.conciv/mcp-endpoint.json`, which the engine writes when it starts.
+`.conciv/claude-connect`. It holds only the conciv skill, which tells Claude Code to use the `conciv` MCP tools first.
+Claude Code reaches conciv through the one `conciv` MCP server that `conciv mcp connect claude` adds. That server sends
+Claude Code's session id with each call, so a call with no tab runs in that Claude session's own conciv session.
 
 ## What conciv runs in the chat
 
@@ -67,7 +68,7 @@ Claude gives the chat the most of any harness: its own commands, image attachmen
 npx @conciv/cli mcp disconnect claude
 ```
 
-This stops conciv answering Claude Code. It removes `conciv-hub` from its config.
+This stops conciv answering Claude Code. It removes `conciv` from its config.
 
 <Accordions type="single">
 <Accordion title="If the project plugin fails to install">
