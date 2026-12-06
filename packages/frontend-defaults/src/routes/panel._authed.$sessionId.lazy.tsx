@@ -54,7 +54,7 @@ function PanelSession(): JSX.Element {
 
   return (
     <PaneContext.Provider value={session.pane}>
-      <SessionHeader />
+      <SessionHeader views={statusBarViews()} />
       <NoticeSurface />
       <Show when={mounted.view()}>
         {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
