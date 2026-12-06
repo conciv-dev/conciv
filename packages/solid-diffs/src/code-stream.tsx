@@ -50,20 +50,19 @@ function openFeed(contents: string): Feed {
 }
 
 export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
-  const fileStream = new FileStream(
-    untrack(() =>
-      withHighlights({...props.options, lang: props.file.lang ?? getFiletypeFromFileName(props.file.name)}),
-    ),
-  )
+  const lang = untrack(() => props.file.lang ?? getFiletypeFromFileName(props.file.name))
+  const options = untrack(() => withHighlights({...props.options, lang}))
   const wrapper = Promise.withResolvers<HTMLDivElement>()
   let feed = openFeed(untrack(() => props.file.contents))
-  const [started, {refetch}] = createResource(async (_source, {refetching}) => {
+  let fileStream: FileStream | undefined = new FileStream(options)
+  const [started, {refetch}] = createResource(async () => {
+    const current = fileStream
     const element = await wrapper.promise
-    if (refetching) element.replaceChildren()
-    await getSharedHighlighter(getHighlighterOptions(fileStream.options.lang, fileStream.options))
-    await fileStream.setup(feed.stream, element)
+    await getSharedHighlighter(getHighlighterOptions(lang, options))
+    if (current === undefined || current !== fileStream) return
+    element.replaceChildren()
+    await current.setup(feed.stream, element)
   })
-  const plain = () => started.state === 'unresolved' || started.state === 'pending' || started.error !== undefined
 
   createRenderEffect(
     on(
@@ -71,7 +70,8 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
       (contents) => {
         if (feed.write(contents)) return
         feed.close()
-        fileStream.cleanUp()
+        fileStream?.cleanUp()
+        fileStream = new FileStream(options)
         feed = openFeed(contents)
         void refetch()
       },
@@ -81,13 +81,14 @@ export function SolidCodeStream(props: SolidCodeStreamProps): JSX.Element {
 
   onCleanup(() => {
     feed.close()
-    fileStream.cleanUp()
+    fileStream?.cleanUp()
+    fileStream = undefined
   })
 
   return (
     <>
       <div ref={wrapper.resolve} class={props.class} style={props.style} />
-      <Show when={plain()}>
+      <Show when={started.error !== undefined}>
         <pre class={props.plainClass ?? props.class} style={props.style}>
           {props.file.contents}
         </pre>
