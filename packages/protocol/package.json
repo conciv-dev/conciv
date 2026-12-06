@@ -137,6 +137,10 @@
       "types": "./dist/options.d.ts",
       "import": "./dist/options.js"
     },
+    "./engine-errors": {
+      "types": "./dist/engine-errors.d.ts",
+      "import": "./dist/engine-errors.js"
+    },
     "./schema": {
       "types": "./dist/schema/schema.d.ts",
       "import": "./dist/schema/schema.js"
