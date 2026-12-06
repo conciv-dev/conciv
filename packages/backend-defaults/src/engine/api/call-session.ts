@@ -211,7 +211,7 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
         named: (done) => done,
         emit,
       })
-      return codeExecuteReply(toldUnavailable(result, runner?.unavailable ?? []))
+      return codeExecuteReply(result)
     },
     discover: (toolNames) =>
       allowedRun(admitted, request.signal, async () => {
@@ -239,16 +239,6 @@ export async function openCodeSession(deps: CallDeps, admitted: Admitted, reques
       return {content: [{type: 'text', text: safeStringify(waited)}]}
     },
   }
-}
-
-const NOT_DEFINED = /'external_(\w+)' is not defined/
-
-function toldUnavailable(result: CodeExecuteResult, unavailable: readonly UnavailableTool[]): CodeExecuteResult {
-  if (result.ok) return result
-  const name = NOT_DEFINED.exec(result.error.message)?.[1]
-  const tool = unavailable.find((candidate) => candidate.name === name)
-  if (tool === undefined) return result
-  return {...result, error: {message: declaredText(tool.error), code: tool.error.code}}
 }
 
 function replyText(reply: CodeReply): string {

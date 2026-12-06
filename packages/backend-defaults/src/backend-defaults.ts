@@ -268,7 +268,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     const model = (await deps.sessions.row(sessionId))?.model ?? null
     const capabilities = given ?? (await deps.capabilities(sessionId))
     const toolSet = chatToolSet(capabilities, {sessionId, agentId: sessionId, model, ...caller}, deps.driver !== null)
-    const runner = server.codeRunner(toolSet.codeMode, toolSet.search)
+    const runner = server.codeRunner([...toolSet.codeMode, ...toolSet.refusing], toolSet.search)
     if (runner === null && toolSet.direct.length === 0 && toolSet.unavailable.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
       publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})

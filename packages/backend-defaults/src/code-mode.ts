@@ -383,6 +383,7 @@ function sandboxDiscovery(capabilities: readonly CodeCapability[]): {
 
 export type ChatToolSet = {
   unavailable: UnavailableTool[]
+  refusing: ChatTool[]
   inventory: CodeModeCatalog.Inventory | undefined
   search: SandboxSearch | null
   codeMode: ChatTool[]
@@ -433,7 +434,7 @@ export type ToolCatalog = {
   unavailable: UnavailableTool[]
 }
 
-function rejectedCapability({name, error}: Tool.Snapshot['rejected'][number]): CodeCapability {
+function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
   return {
     name,
     path: name,
@@ -482,6 +483,7 @@ export function chatToolSet(
   const [sandboxed, directed] = partition(readable, (capability) => codeMode && capability.direct !== true)
   return {
     unavailable,
+    refusing: codeMode ? unavailable.map((tool) => chatTool(rejectedCapability(tool), request, true)) : [],
     ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
     direct: directed.map((capability) => chatTool(capability, request, false)),
