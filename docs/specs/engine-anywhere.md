@@ -81,10 +81,15 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
 - `Bus`: the bus stops reading `Database.Service`. Its database work (latest sequence, reserve a sequence, append
   events, read an aggregate's events, delete an aggregate) becomes an `EventJournal` service with two layers:
   `EventJournal.layerDrizzle` (today's queries, unchanged tables) and `EventJournal.layerMemory`.
+- `PermissionSaved` (`core/permission/saved.ts`, saved permission rules): `Permission.layer` needs it and its only
+  layer reads `Database.Service`. It gets `PermissionSaved.layerMemory`, same interface (`list`, `add`, `update`,
+  `remove`).
 - Effect's `KeyValueStore` and unstorage were considered: `KV` already is the adapter, so it gets a memory layer
   instead of a second abstraction.
-- Proof: the existing bus and KV tests run against both layers (the same cases, one `describe.each` over the layer),
-  so the memory journal behaves as the drizzle one.
+- These three (`Bus`, `KV`, `PermissionSaved`, plus `credential.ts`, which the fake engine does not model) are every
+  `Database.Service` reader in `backend-app-api`.
+- Proof: no test runs the bus, `KV` or saved permissions on their own today. New journeys run the same steps on the
+  drizzle layer and the memory layer, so the memory layers behave as the drizzle ones.
 
 ### 3. Plugins use the services (`@conciv/plugin-page` first)
 
@@ -110,6 +115,12 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
   (`Image`, `Job`, `Integration`, `Servers`, `Bundler`) fail with `test-kit.FAKE_UNSUPPORTED` naming the domain.
 - The fake engine's own rpc copies (parse, encode, declared errors, tool naming) are deleted: the real `Rpc` and `Tool`
   services do that work.
+- The fake chat triggers the plugin session hooks the real engine triggers, at the same points
+  (`hooks.trigger('session', ...)` in `backend-defaults/src/engine/runtime/plugin-runtime.ts:394,408` and
+  `engine/app.ts:700`), through the real `PluginHooks`. A plugin's `prompt` or `experimental.idle` hook (page's
+  `addPictures`, for one) runs on the fake engine as on the real one.
+- `bus.ts` and `KV` on memory, `FileSystem` in memory: nothing written survives the fake engine; each fake engine
+  starts empty.
 - test-utils names no plugin and imports none.
 - Proof: a page plugin journey on the fake engine: the scripted agent reads and clicks a real element through the page
   plugin (`createFakeEngine({plugins: [page]})`). Every existing plugin-page journey runs the real engine, so none
@@ -152,6 +163,20 @@ This lands in PR 4, with the fake engine change.
 
 `feat/page-fake-engine` and `feat/fake-engine-page-tools` are read for their findings, not merged or cherry-picked:
 `fake-host.ts` is the copy this spec removes, and the branch carries an unrelated types refactor.
+
+## Written down where agents look
+
+- `docs/agents/packages.md`: the rule above (env-free service modules, `*-node.ts` for Node implementations, memory
+  layers for the browser).
+- `packages/backend-plugin-api/src/README.md`: a plugin's engine part takes `FileSystem`, `Path` and
+  `ChildProcessSpawner` from its context and imports no Node module; `conciv/no-node-import` enforces it.
+
+## Outside this spec
+
+- The five plugins still on Node imports get one issue each, filed with PR 3.
+- #1422 (open) changes `packages/plugins/page/src/tools.ts`, which PR 3 also changes; whichever lands second rebases.
+- The playground will load the plugin host, Effect and drizzle's table definitions into the docs page. Its bundle cost
+  is measured in the playground's step 2, not here.
 
 ## PRs, in order
 

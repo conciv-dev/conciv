@@ -84,7 +84,7 @@ Today it prints a non-zero count (`node:path`, `node:util`, `fs`, `path`, `os`, 
 - [ ] **Step 2:** `bus.ts:298` becomes `Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())`. Edit host.ts and skill.ts.
 - [ ] **Step 3:** Run the browser-bundle check. Expected: `0`. If anything remains, it names the file: apply the Task 1 split to it and list it in the commit body.
 - [ ] **Step 4:** Run `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults` and `pnpm lint`. Expected: pass.
-- [ ] **Step 5:** Changeset `@conciv/backend-app-api` patch ("the plugin host and its services load without Node modules; Node layers are FSUtilNode, GlobalNode and EffectFlockNode"). Commit `refactor(backend-app-api): the plugin host loads in a browser`.
+- [ ] **Step 5:** Add the rule to `docs/agents/packages.md`: a module that defines or uses a service imports no Node module; its Node implementation is a sibling `*-node.ts` that only the Node engine's assembly imports; the browser gets memory layers. Changeset `@conciv/backend-app-api` patch ("the plugin host and its services load without Node modules; Node layers are FSUtilNode, GlobalNode and EffectFlockNode"). Commit `refactor(backend-app-api): the plugin host loads in a browser`.
 
 ---
 
@@ -151,13 +151,14 @@ Mapping from `bus.ts` today: `sequence` = :269-274; `latestSequence` = `latestSe
 
 - Create: `packages/backend-app-api/src/core/event/journal-memory.ts` (`layerMemory(options?: {readonly sessionAlive?: (sessionID: string) => Effect.Effect<boolean>})`, default `sessionAlive` answers `false`)
 - Modify: `packages/backend-app-api/src/core/kv.ts` (add `layerMemory`, same `Interface`)
+- Modify: `packages/backend-app-api/src/core/permission/saved.ts` (add `PermissionSaved.layerMemory`, same `Interface`: `list`, `add`, `update`, `remove`; `update` of a missing id fails as the drizzle layer does)
 - Create: `packages/backend-defaults/test/it/storage-layers.it.test.ts`
-- Modify: `packages/backend-defaults/package.json` (`testBudget` raised by the count `check-test-budget` reports, expected 4: two journeys over two layers; with the account)
+- Modify: `packages/backend-defaults/package.json` (`testBudget` raised by the count `check-test-budget` reports, expected 6: three journeys over two layers; with the account)
 
 **Interfaces:**
 
 - Consumes: Task 3's `EventJournal.Interface`.
-- Produces: `EventJournalMemory.layerMemory`, `KV.layerMemory` (exported from the barrel), used by Task 8.
+- Produces: `EventJournalMemory.layerMemory`, `KV.layerMemory`, `PermissionSaved.layerMemory` (exported from the barrel), used by Task 8.
 
 Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggregateID, StoredEvent[]>, byId: Map}`. `transaction(effect)` snapshots the state, runs the effect, and restores the snapshot if it fails or is interrupted (`Effect.onExit`). No other locking: the bus already serializes an aggregate with `durableLocks`.
 
@@ -172,10 +173,11 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
   - `describe('plugin storage on the %s KV layer')`, one `it`, table-driven with `it.for` over scan inputs where useful:
     - `set`/`get`/`remove` round trip;
     - keys `a`, `a/1`, `a/2`, `ab`, `b`, `\u{10FFFF}x`: `scan({prefix: 'a/'})` returns `a/1`, `a/2`; `scan({prefix: '', limit: 2})` returns the first two in code-point order and `next` = the second key; `scan({prefix: '', after: next})` continues; `scan({prefix: '', limit: 0})` returns one entry (clamp to 1); `scan({prefix: '', limit: 5000})` returns all (clamp to 1000) (Review Focus 2).
+  - `describe('saved permissions on the %s layer')`, one `it`: `add` two rules, `list` returns both in the drizzle layer's order, `list` with its filter input returns the matching one, `update` changes one and returns it, `update` of an unknown id fails with the same error, `remove` leaves one.
 - [ ] **Step 2:** Run `pnpm vitest run test/it/storage-layers.it.test.ts` in `packages/backend-defaults`. Expected: drizzle cases pass, memory cases fail (layers missing).
-- [ ] **Step 3:** Implement `layerMemory` for both.
+- [ ] **Step 3:** Implement the three `layerMemory`s.
 - [ ] **Step 4:** Run it again. Expected: all pass. Then `TURBO_CONCURRENCY=70% turbo run typecheck test --filter=@conciv/backend-app-api --filter=@conciv/backend-defaults`.
-- [ ] **Step 5:** Budget account in the commit body: the two journeys are new; no existing test runs the bus or KV on anything but the engine's own database, and the memory layers have no other user until Part 4. Changeset `@conciv/backend-app-api` minor ("EventJournal and in-memory KV and journal layers"). Commit `feat(backend-app-api): in-memory KV and event journal layers, checked against the drizzle ones`.
+- [ ] **Step 5:** Budget account in the commit body: the three journeys are new; no existing test runs the bus, KV or saved permissions on anything but the engine's own database, and the memory layers have no other user until Part 4. Changeset `@conciv/backend-app-api` minor ("EventJournal, and in-memory layers for KV, the event journal and saved permissions"). Commit `feat(backend-app-api): in-memory KV and event journal layers, checked against the drizzle ones`.
 
 ---
 
@@ -208,12 +210,14 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 
 - Create: `packages/oxlint-plugin/src/no-node-import.js` (reports an `ImportDeclaration`, `ExportNamedDeclaration`/`ExportAllDeclaration` with a source, or a dynamic `import()` of a literal, whose specifier satisfies `isBuiltin` from `node:module` or is in `['glob']`; message names the specifier and says to use an Effect service from the plugin context)
 - Modify: `packages/oxlint-plugin/src/plugin.js` (register it), `packages/oxlint-plugin/src/README.md`
+- Modify: `packages/backend-plugin-api/src/README.md` (a plugin's engine part takes `FileSystem`, `Path` and `ChildProcessSpawner` from its context and imports no Node module; `conciv/no-node-import` enforces it)
 - Modify: `.oxlintrc.json`: an override for `packages/plugins/*/src/**` turning `conciv/no-node-import` to `error`, and a later override turning it `off` for `packages/plugins/{design,ios,whiteboard,tanstack,recorder}/src/**` (that list only shrinks)
 
 - [ ] **Step 1:** Write the rule; follow the shape of an existing rule in the plugin (e.g. `no-inner-html.js`) and its tests if the plugin has them.
 - [ ] **Step 2:** `pnpm lint`. Expected: exit 0 (page is clean after Task 5, the five others are off).
 - [ ] **Step 3:** Check it bites: add `import {join} from 'node:path'` to `packages/plugins/page/src/page.ts`, run `pnpm lint`, expect one `conciv/no-node-import` error, then revert that line.
-- [ ] **Step 4:** Commit `feat(oxlint-plugin): no-node-import, a plugin's code imports no Node module`.
+- [ ] **Step 4:** File one GitHub issue per plugin still off the rule (design, ios, whiteboard, tanstack, recorder), each listing that plugin's Node imports (`git grep -n "from 'node:" packages/plugins/<name>/src`) and the services that replace them; link them in the PR body.
+- [ ] **Step 5:** Commit `feat(oxlint-plugin): no-node-import, a plugin's code imports no Node module`.
 
 ---
 
@@ -241,7 +245,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 **Files:**
 
 - Create: `packages/test-utils/src/fakes/fake-file-system.ts` (`memoryFileSystem(): Layer.Layer<FileSystem.FileSystem>` built on `FileSystem.layerNoop` with `makeDirectory`, `writeFile` (honouring `flag: 'wx'`), `readFile`, `readFileString`, `realPath` (normalizes with `Path.layer`'s posix rules; a missing path fails `NotFound`), `exists`, `rename`, `remove` over one `Map<string, Uint8Array>` plus a directory set)
-- Create: `packages/test-utils/src/fakes/fake-host.ts` (the host layer: real `Rpc.layer`, `Tool.layer`, `PluginHooks.layer`, `Bus.configured()` on `EventJournalMemory.layerMemory({sessionAlive})` (the fake engine's sessions), `KV.layerMemory`, `Permission.layer`, `Agent.layer`, `Skill.layer`; `Path.layer`; `memoryFileSystem()`; `Global.Service`/`FSUtil.Service` values over a virtual `/conciv` root; `Tab`, `Session`, `App`, `Location`, `Model` services over the fake engine's state; `Image`, `Job`, `Integration`, `ServersSource`, `BundlerSource`, `EditorSource`, `LogsSource` as values whose every call fails with `test-kit.FAKE_UNSUPPORTED` naming the domain; `ChildProcessSpawner` likewise)
+- Create: `packages/test-utils/src/fakes/fake-host.ts` (the host layer: real `Rpc.layer`, `Tool.layer`, `PluginHooks.layer`, `Bus.configured()` on `EventJournalMemory.layerMemory({sessionAlive})` (the fake engine's sessions), `KV.layerMemory`, `Permission.layer` on `PermissionSaved.layerMemory`, `Agent.layer`, `Skill.layer`; `Path.layer`; `memoryFileSystem()`; `Global.Service`/`FSUtil.Service` values over a virtual `/conciv` root; `Tab`, `Session`, `App`, `Location`, `Model` services over the fake engine's state; `Image`, `Job`, `Integration`, `ServersSource`, `BundlerSource`, `EditorSource`, `LogsSource` as values whose every call fails with `test-kit.FAKE_UNSUPPORTED` naming the domain; `ChildProcessSpawner` likewise)
 - Modify: `packages/test-utils/src/fakes/fake-types.ts:110` (`plugins?: readonly Plugin[]`, `Plugin` from `@conciv/backend-plugin-api`; the `FakePluginHandler` map type is deleted)
 - Modify: `packages/test-utils/src/fakes/fake-plugins.ts` (`invoke` calls the real `Rpc.Service.call(rpcId, method, input)`; plugin rpc events reach the widget through `Bus.listen` forwarded to the fake engine's `publish`)
 - Modify: `packages/test-utils/src/fakes/fake-execute.ts:169` (a call whose name is not a scripted `tools` entry runs through `Tool.Service.snapshot()`'s `codeMode.execute(name, input, context)` with a real `Tool.Context` for the session)
@@ -261,7 +265,7 @@ Memory journal semantics: one `Ref` holding `{sequences: Map, events: Map<aggreg
 - [ ] **Step 1: Write the failing journey.** `describe('the scripted agent works the page through the page plugin on the fake engine')`, one `it`: render a real button "Save draft" in the test page whose click changes its label to "Saved"; `createFakeEngine({plugins: [page]})` (page's default export, `@internal/plugin-page`) with the widget mounted on it; a `FakeLLM` script whose code-mode program calls `page_snapshot`, then `page_click` on "Save draft", then replies "Saved your draft."; assert the panel shows both tool rows done, the button reads "Saved", and the reply is visible.
 - [ ] **Step 2:** Run `pnpm vitest run test/e2e/page-fake-engine.e2e.test.tsx` in `packages/plugins/page`. Expected: FAIL (today `plugins` takes handler maps, so the type check or the call fails).
 - [ ] **Step 3:** Write `fake-file-system.ts` and `fake-host.ts`; `createFakeEngine` activates each plugin once at creation with Task 7's `activate`, inside the fake engine's own `Scope` (closed when the fake engine is disposed).
-- [ ] **Step 4:** Rewire `invoke`, events and tool execution; delete the old per-plugin handler lookup and the rpc parse/encode/declared-error code it needed.
+- [ ] **Step 4:** Rewire `invoke`, events and tool execution. The fake chat triggers the session hooks the real engine triggers, at the same points (`git grep -n "trigger('session'" packages/backend-defaults/src`: the prompt hooks in `plugin-runtime.ts:394,408`, `experimental.idle` in `engine/app.ts:700`), through the real `PluginHooks.Service`; delete the old per-plugin handler lookup and the rpc parse/encode/declared-error code it needed.
 - [ ] **Step 5:** Run the journey again. Expected: PASS.
 - [ ] **Step 6:** Migrate every caller. Run `TURBO_CONCURRENCY=70% pnpm test:affected` and `typecheck:affected`. Expected: pass with no test changed except the migrated setup.
 - [ ] **Step 7:** Budget account in the commit body: every existing plugin-page journey runs the real engine (`createEngine`); none runs the page plugin's engine part on the fake engine, and none could take it as a step. Commit `feat(test-utils): the fake engine runs plugins' real engine parts on the real host, in memory`.
