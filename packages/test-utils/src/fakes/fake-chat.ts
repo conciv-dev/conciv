@@ -1,5 +1,4 @@
-import {testKitErrors} from '@conciv/errors'
-import {ORPCError} from '@orpc/server'
+import {engineErrors, testKitErrors} from '@conciv/errors'
 import type {ChatHydration, SessionMeta} from '@conciv/protocol'
 import {
   approvalRequestedEvent,
@@ -722,13 +721,13 @@ export function createChat(
       },
       permissionDecision: ({approvalId, reply}: {approvalId: string; reply: PermissionReply}) => {
         const card = pending.find((found) => found.approvalId === approvalId)
-        if (card === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending approval'})
+        if (card === undefined) throw engineErrors.UNKNOWN_REQUEST()
         card.settle(reply)
         return {ok: true as const}
       },
       uiReply: ({toolCallId, value}: {toolCallId: string; value: UiAnswerValue}) => {
         const waiting = questions.get(toolCallId)
-        if (waiting === undefined) throw new ORPCError('UNKNOWN_REQUEST', {message: 'no pending ui question'})
+        if (waiting === undefined) throw engineErrors.UNKNOWN_REQUEST({message: 'no pending ui question'})
         questions.delete(toolCallId)
         waiting(value)
         return {ok: true as const}

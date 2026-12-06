@@ -1,7 +1,5 @@
 import {Effect, Layer, ManagedRuntime} from 'effect'
 import {
-  contractError,
-  engineContractErrors,
   type LogEvent,
   type LogLevels,
   type LogsAttributes,
@@ -18,8 +16,6 @@ import {memoryLayer} from '@internal/logs-query/memory-rows'
 import {channel} from './fake-channel.js'
 import type {Call} from './fake-types.js'
 
-const LOGS_ERRORS = engineContractErrors('BAD_REQUEST', 'LOGS_WHERE', 'LOGS_TOO_BROAD')
-
 export function createLogs() {
   const levels: LogLevels = {engine: 'error', widget: 'error', dropped: 0}
   const changes = channel<LogLevels>()
@@ -35,8 +31,7 @@ export function createLogs() {
     ),
   ).pipe(Layer.provide(memoryLayer))
   const runtime = ManagedRuntime.make(rows)
-  const run = <A>(flow: Effect.Effect<A, Parameters<typeof contractError>[0], LogRows.Interface>) =>
-    runtime.runPromise(flow.pipe(Effect.mapError((failure) => contractError(failure, LOGS_ERRORS))))
+  const run = <A, E>(flow: Effect.Effect<A, E, LogRows.Interface>) => runtime.runPromise(flow)
   return {
     level: async function* (_input: unknown, call: Call) {
       const later = changes.read(call.signal)

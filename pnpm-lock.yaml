@@ -5730,6 +5730,9 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@conciv/serve':
+        specifier: workspace:^
+        version: link:../serve
       '@conciv/types':
         specifier: workspace:^
         version: link:../types

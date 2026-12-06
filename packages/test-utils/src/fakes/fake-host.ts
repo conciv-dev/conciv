@@ -25,7 +25,7 @@ import * as Global from '@conciv/backend-app-api/util/global'
 import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {SessionPrompt} from '@conciv/backend-plugin-api/effect/session'
-import {contract, contractError, pluginRpcError, type SessionMeta} from '@conciv/protocol'
+import {pluginRpcError, type SessionMeta} from '@conciv/protocol'
 import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import * as EventManifest from '@conciv/protocol/schema/event-manifest'
 import * as Identifier from '@conciv/protocol/schema/identifier'
@@ -334,7 +334,6 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
       ),
     )
   }
-  const invokeErrors = contract.plugin.invoke['~orpc'].errorMap
   return {
     listed: plugins,
     invoke: async (rpcId, method, value, signal) => {
@@ -342,7 +341,6 @@ export async function startFakeHost(input: FakeHostInput): Promise<FakeHost> {
         Rpc.Service.use((rpc) => rpc.call(rpcId, method, value)).pipe(
           Effect.mapError(pluginRpcError),
           Effect.catchDefect(() => Effect.fail(pluginRpcError({type: 'rpc.internal', message: 'RPC call failed'}))),
-          Effect.mapError((error) => contractError(error, invokeErrors)),
         ),
         signal,
       )
