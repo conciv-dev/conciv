@@ -30,6 +30,7 @@ import type {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import * as EventManifest from '@conciv/protocol/schema/event-manifest'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import * as PluginSchema from '@conciv/protocol/schema/plugin'
+import type {PluginOptions} from '@conciv/protocol/options'
 import type {Ruleset} from '@conciv/protocol/schema/permission'
 import * as SessionSchema from '@conciv/protocol/schema/session'
 import * as ToolSchema from '@conciv/protocol/schema/tool'
@@ -40,12 +41,13 @@ import {ChildProcessSpawner} from 'effect/process'
 import {memoryFileSystem} from './fake-file-system.js'
 import {fakeUiAgent} from './fake-ui-agent.js'
 import type {ExecuteOutcome} from './fake-execute.js'
+import type {FakePlugin} from './fake-types.js'
 
 const ROOT = '/conciv'
 
 type FakeHostInput = {
   readonly directory: string
-  readonly plugins: readonly Plugin<Services, Error>[]
+  readonly plugins: readonly FakePlugin[]
   readonly sessions: ReadonlyMap<string, SessionMeta>
   readonly tabs: {readonly list: (sessionId: string) => BrowserTabList; readonly sessions: () => readonly string[]}
   readonly publish: (type: string, data: Record<string, unknown>) => void
@@ -271,12 +273,21 @@ function hostLayer(input: FakeHostInput) {
   )
 }
 
-function pluginInfo(plugin: Plugin<Services, Error>, error: string | undefined): PluginSchema.Info {
+type Configured = {readonly plugin: Plugin<Services, Error>; readonly options: PluginOptions | undefined}
+
+function configured(entry: FakePlugin): Configured {
+  if ('effect' in entry) return {plugin: entry, options: undefined}
+  const [plugin, options] = entry
+  return {plugin: {...plugin, effect: (host) => plugin.effect({...host, options})}, options}
+}
+
+function pluginInfo({plugin, options}: Configured, error: string | undefined): PluginSchema.Info {
   return {
     id: PluginSchema.Id.make(plugin.id),
     source: {type: 'builtin'},
     state: error === undefined ? {status: 'active'} : {status: 'failed', error},
     features: {server: true},
+    ...(options === undefined ? {} : {options}),
   }
 }
 
@@ -293,7 +304,8 @@ function toolOutcome(exit: Exit.Exit<Tool.NormalizedResult, unknown>): ExecuteOu
 export function startFakeHost(input: FakeHostInput): FakeHost {
   const scope = Scope.makeUnsafe()
   const stop = new AbortController()
-  const listing = {current: input.plugins.map((plugin) => pluginInfo(plugin, undefined))}
+  const entries = input.plugins.map(configured)
+  const listing = {current: entries.map((entry) => pluginInfo(entry, undefined))}
   const bundler = State.create<BundlerRegistration[], BundlerRegistry>({
     name: 'bundler',
     initial: () => [],
@@ -311,16 +323,16 @@ export function startFakeHost(input: FakeHostInput): FakeHost {
         : Effect.void
     })
     yield* activation(fakeUiAgent, scope).pipe(Effect.provideContext(context))
-    listing.current = yield* Effect.forEach(input.plugins, (plugin) =>
+    listing.current = yield* Effect.forEach(entries, (entry) =>
       Effect.gen(function* () {
         const own = yield* Scope.fork(scope)
-        const exit = yield* activation(plugin, own).pipe(
+        const exit = yield* activation(entry.plugin, own).pipe(
           Effect.provideContext(context),
           Effect.onExit((ended) => (Exit.isFailure(ended) ? Scope.close(own, ended) : Effect.void)),
           Effect.exit,
         )
-        if (Exit.isSuccess(exit)) return pluginInfo(plugin, undefined)
-        return pluginInfo(plugin, yield* Activate.loadFailure(plugin.id, exit.cause))
+        if (Exit.isSuccess(exit)) return pluginInfo(entry, undefined)
+        return pluginInfo(entry, yield* Activate.loadFailure(entry.plugin.id, exit.cause))
       }),
     )
     return context

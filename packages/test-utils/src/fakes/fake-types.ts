@@ -5,6 +5,7 @@ import type {ChatCommand, ChatModels} from '@conciv/types/chat-types'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import type {EngineConnection, EngineTokenSource} from '@conciv/client'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
+import type {PluginOptions} from '@conciv/protocol/options'
 
 export type Promisable<T> = T | Promise<T>
 
@@ -93,6 +94,8 @@ export type FakeOutside = {
   discover(names: readonly string[]): Promise<FakeOutsideReply>
 }
 
+export type FakePlugin = Plugin<Services, Error> | readonly [plugin: Plugin<Services, Error>, options: PluginOptions]
+
 export type FakeEngineOptions = {
   readonly directory?: string
   readonly token?: string
@@ -101,7 +104,7 @@ export type FakeEngineOptions = {
   readonly pastSessions?: readonly FakePastSession[]
   readonly harnesses?: readonly FakeHarness[]
   readonly settings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
-  readonly plugins?: readonly Plugin<Services, Error>[]
+  readonly plugins?: readonly FakePlugin[]
   readonly bundles?: readonly FakeBundle[]
   readonly tools?: Readonly<Record<string, FakeTool>>
   readonly tokensPerSecond?: number | (() => number | Promise<number>)

@@ -22,6 +22,7 @@ export type {
   FakeOutsideAgent,
   FakeOutsideReply,
   FakePastSession,
+  FakePlugin,
   FakePluginInfo,
   FakeReply,
   FakeSend,

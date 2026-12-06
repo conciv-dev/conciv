@@ -12,7 +12,7 @@ import page from '../../src/page.js'
 import {builtins} from '../../src/builtins.js'
 
 describe('the scripted agent works the page through the page plugin on the fake engine', () => {
-  test('the agent reads the page, clicks Save draft, the button reads Saved, and the reply says so, while a built-in whose engine and page parts both failed to start shows once in the Plugins settings, with both reasons', async () => {
+  test('the agent reads the draft form the plugin is rooted on, clicks Save draft, the button reads Saved, and the reply says so, while a built-in whose engine and page parts both failed to start shows once in the Plugins settings, with both reasons', async () => {
     const user = userEvent.setup()
     const releaseFeed = Plugin.define({
       id: 'release-feed',
@@ -27,22 +27,27 @@ describe('the scripted agent works the page through the page plugin on the fake 
         },
       }),
     }
-    const engine = useFakeEngine(createFakeEngine({plugins: [releaseFeed, page]}))
+    const engine = useFakeEngine(createFakeEngine({plugins: [releaseFeed, [page, {root: '#draft-form'}]]}))
     engine.reply(
       FakeLLM.execute('c1', 'page_snapshot', {}),
       FakeLLM.execute('c2', 'page_click', {selector: '#save-draft'}),
       FakeLLM.text('Saved your draft.'),
     )
     render(() => (
-      <button
-        type="button"
-        id="save-draft"
-        onClick={(event) => {
-          event.currentTarget.textContent = 'Saved'
-        }}
-      >
-        Save draft
-      </button>
+      <>
+        <button type="button">Publish</button>
+        <form id="draft-form">
+          <button
+            type="button"
+            id="save-draft"
+            onClick={(event) => {
+              event.currentTarget.textContent = 'Saved'
+            }}
+          >
+            Save draft
+          </button>
+        </form>
+      </>
     ))
     await renderTestApp({engine, plugins: [...builtins, releaseFeedPanel]})
 
@@ -66,6 +71,7 @@ describe('the scripted agent works the page through the page plugin on the fake 
     )
     expect(answers.map((answer) => answer.state)).toEqual(['complete', 'complete'])
     expect(answers[0]?.content).toContain('Save draft')
+    expect(answers[0]?.content).not.toContain('Publish')
 
     await user.click(screen.getByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
