@@ -115,6 +115,39 @@ Plugins (non-test sources) that import Node: page (`files.ts`, `grabs.ts`, `symb
   plugin (`createFakeEngine({plugins: [page]})`). Every existing plugin-page journey runs the real engine, so none
   covers this; the budget account goes in the commit.
 
+## Testing a plugin with another plugin: no plugin exports test utils
+
+How Backstage does it (checked in `backstage/backstage`, `docs/backend-system/building-plugins-and-modules/02-testing.md`
+and `plugins/catalog-node`):
+
+- The core test kit, `@backstage/backend-test-utils`, starts a whole backend: `startTestBackend({features: [myPlugin(),
+  ...]})`, with an in-memory mock for every core service (`mockServices.database`, `.logger`, `.rootConfig`, ...). A
+  test overrides only what it needs.
+- A plugin that needs the catalog depends on the catalog's contract package, `@backstage/plugin-catalog-node` (the
+  `catalogServiceRef`), never on the catalog plugin (`plugin-catalog-backend`).
+- Its test either adds the real catalog plugin to `features`, or uses the in-memory catalog that the contract package
+  exports at `@backstage/plugin-catalog-node/testUtils` (`catalogServiceMock`, an `InMemoryCatalogClient`). The plugin
+  package itself exports no test utils.
+
+Ours, the same split without the mocks (AGENTS.md: real implementations, never mocks):
+
+- `createFakeEngine` is our `startTestBackend`: the real host on the memory layers, `plugins` as its `features`.
+- A plugin that uses another plugin's contract (for example the page contract, `@conciv/protocol/page`) is tested
+  with that plugin's real parts passed in: `createFakeEngine({plugins: [mine, page]})` for the engine, the real
+  browser part from the plugin's public entry for the widget. The real page plugin needs no test-only export to be
+  used this way; its default export is the plugin.
+- No plugin package exports `./test-utils`. Today two do:
+  - `@internal/plugin-page/test-utils` (`pageTestPlugin`, the real browser part with `builtin: true`), imported by
+    the recorder, tanstack, terminal and whiteboard e2e tests. They import the real entry from `./builtins` instead
+    (`builtins[0]`, the same plugin, renderer and tool group); the browser test kit marks an entry it is given as
+    built in itself, so no caller adds `builtin: true`. The export is deleted.
+  - `@conciv/plugin-test-runner/test-utils` (`createTestRunState`), used only by its own `tests-panel.e2e.test.tsx`. It
+    moves under the package's `test/` folder, and the export is deleted.
+- If a contract ever needs an in-memory stand-in (Backstage's `catalogServiceMock`), it lives with the contract, not
+  in a plugin, and only with a maintainer ruling. None is needed now.
+
+This lands in PR 4, with the fake engine change.
+
 ## What is not reused
 
 `feat/page-fake-engine` and `feat/fake-engine-page-tools` are read for their findings, not merged or cherry-picked:
