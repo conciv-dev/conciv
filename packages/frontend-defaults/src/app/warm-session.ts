@@ -29,9 +29,13 @@ export async function newestSessionId(queryClient: QueryClient, data: AppData): 
   const newest = await queryClient.fetchQuery({
     ...data.utils.sessions.list.queryOptions({input: {limit: 1}}),
     staleTime: 0,
+    networkMode: 'always',
+    retry: false,
   })
-  const resolved = await queryClient.ensureQueryData(
-    data.utils.sessions.resolve.queryOptions({input: {id: newest.sessions[0]?.id}}),
-  )
+  const resolved = await queryClient.ensureQueryData({
+    ...data.utils.sessions.resolve.queryOptions({input: {id: newest.sessions[0]?.id}}),
+    networkMode: 'always',
+    retry: false,
+  })
   return resolved.sessionId
 }

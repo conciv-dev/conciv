@@ -7,7 +7,11 @@ export const Route = createFileRoute('/panel/_authed/$sessionId')({
   validateSearch: panelSessionSearchSchema,
   beforeLoad: async ({context, params}) => {
     const resolved = await context.queryClient
-      .ensureQueryData(context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}))
+      .ensureQueryData({
+        ...context.data.utils.sessions.resolve.queryOptions({input: {id: params.sessionId}}),
+        networkMode: 'always',
+        retry: false,
+      })
       .catch((error: unknown) => {
         if (error instanceof ORPCError && error.code === 'NOT_FOUND') throw redirect({to: '/panel', search: true})
         throw error

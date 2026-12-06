@@ -204,18 +204,25 @@ export function makeAppData(
     forgetDraftSaves(sessionId, SETTLED)
   }
   const sessionGone = (sessionId: string): Promise<boolean> =>
-    queryClient.fetchQuery({...utils.sessions.get.queryOptions({input: {sessionId}}), staleTime: 0}).then(
-      (meta) => meta.hidden,
-      (error: unknown) => {
-        log.error({
-          action: 'drafts',
-          message: 'could not check the session, so its local draft stays',
-          sessionId,
-          error,
-        })
-        return false
-      },
-    )
+    queryClient
+      .fetchQuery({
+        ...utils.sessions.get.queryOptions({input: {sessionId}}),
+        staleTime: 0,
+        networkMode: 'always',
+        retry: false,
+      })
+      .then(
+        (meta) => meta.hidden,
+        (error: unknown) => {
+          log.error({
+            action: 'drafts',
+            message: 'could not check the session, so its local draft stays',
+            sessionId,
+            error,
+          })
+          return false
+        },
+      )
   const forgetGoneDraft = async (sessionId: string): Promise<void> => {
     if (!drafts || !(await sessionGone(sessionId))) return
     await drafts.removeItem(sessionId).catch((error: unknown) => {
