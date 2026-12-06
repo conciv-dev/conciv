@@ -65,7 +65,9 @@ npx @conciv/cli tools page click --name SubmitButton
 
 `tools --help` lists every tool the running engine serves.
 
-`tools tabs` lists the open conciv tabs of every running dev server on this machine:
+`tools tabs` lists the open conciv tabs of every running dev server on this machine, the same rows an agent's
+`list_tabs` reads. A page still waiting for its authorization code is listed with `state: "unauthorized"` and an
+`authorize` line that says how to log it in:
 
 ```bash title="Terminal"
 npx @conciv/cli tools tabs
