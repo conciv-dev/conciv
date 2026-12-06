@@ -370,7 +370,7 @@ export function AddressBar(props: {
           class={RENAME_ROOT}
           activationMode="none"
           submitMode="both"
-          translations={{edit: 'Rename session', input: 'Session name', submit: 'Save name'}}
+          translations={{edit: 'Rename session', input: 'Session title', submit: 'Save name'}}
           onEditChange={(details) => setField('naming', details.edit)}
           onValueCommit={(details) => session.save(details.value)}
           onInteractOutside={(event) => {

@@ -616,7 +616,9 @@ describe('a deleted session with a draft', () => {
 
     expect(await screen.findByText('This session was deleted')).toBeVisible()
     expect(await screen.findByText('Your draft moves to the new session.')).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'New session'}))
+    await user.click(
+      within(screen.getByRole('region', {name: 'Deleted session'})).getByRole('button', {name: 'New session'}),
+    )
     expect(await screen.findByText('Started a new session')).toBeVisible()
     expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     const moved = await screen.findByRole('textbox', {name: 'Message the conciv agent'})

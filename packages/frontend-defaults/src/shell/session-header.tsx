@@ -24,7 +24,7 @@ import Square from 'lucide-solid/icons/square'
 import Plus from 'lucide-solid/icons/plus'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import {Show, Suspense, createEffect, createMemo, on, onCleanup, type JSX} from 'solid-js'
+import {Show, Suspense, createEffect, createMemo, createUniqueId, on, onCleanup, type JSX} from 'solid-js'
 import {AddressBar} from './address-bar.js'
 import type {StatusBarView} from '../pane/status-bar.js'
 import {useAnnounce, useAppData, useSettings} from '../app/context.js'
@@ -46,7 +46,7 @@ const RAIL = 'flex flex-col shrink-0 gap-2.5 p-3 border-be border-chat-line-soft
 const TOOLBAR = 'flex items-center gap-1 h-8 pe-1.5'
 const LIGHTS = 'flex items-center gap-2 ps-2.5 pe-2.5'
 const LIGHT =
-  '!size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80 disabled:opacity-40 disabled:cursor-default'
+  '!size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
 const TOOLBAR_FILL = 'flex-1 min-w-0 flex justify-center'
 const ROW_FAILED = 'Couldn’t load this session'
 const PRESSED = 'aria-pressed:bg-chat-fill-strong aria-pressed:text-chat-text-hi'
@@ -105,13 +105,17 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
   const settings = useSettings()
   return (
     <span class={LIGHTS}>
-      <TooltipIconButton
-        tooltip="Close chat"
-        side="bottom"
-        class={`${LIGHT} !bg-chat-danger`}
-        disabled={settings.surface === 'dock'}
-        onClick={() => panelChrome.close()}
-      />
+      <Show
+        when={settings.surface !== 'dock'}
+        fallback={<span class={`${LIGHT} !bg-chat-danger opacity-40`} aria-hidden="true" />}
+      >
+        <TooltipIconButton
+          tooltip="Close chat"
+          side="bottom"
+          class={`${LIGHT} !bg-chat-danger`}
+          onClick={() => panelChrome.close()}
+        />
+      </Show>
       <TooltipIconButtonSlot tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-chat-warn`}>
         {(buttonProps) => (
           <Link
@@ -196,6 +200,14 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}}))
   const row = () => (session.isPending ? undefined : session.data)
   const usage = () => row()?.usage ?? null
+  const sessionName = () => {
+    if (session.isError) return ROW_FAILED
+    if (session.isPending) return 'Session'
+    return row()?.title || 'New session'
+  }
+  const sessionDescription = () =>
+    pane.isRefreshing() ? `${sessionName()}, refreshing the conversation` : sessionName()
+  const sessionDescriptionId = createUniqueId()
 
   const working = () => pane.chat().runInProgress()
   const reload = () => {
@@ -212,19 +224,28 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
       >
         <div class={TOOLBAR}>
           <TrafficLights popOut={popOut} />
-          <Popover.Trigger
-            asChild={(triggerProps) => (
-              <TooltipIconButton
-                {...triggerProps()}
-                tooltip="Session options"
-                side="bottom"
-                size="icon"
-                class={PRESSED}
-              >
-                <MessagesSquare class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
-              </TooltipIconButton>
+          <TooltipIconButtonSlot tooltip="Session options" side="bottom" size="icon" class={PRESSED}>
+            {(buttonProps) => (
+              <Popover.Trigger
+                asChild={(triggerProps) => (
+                  <Button
+                    {...buttonProps()}
+                    {...triggerProps()}
+                    variant="plain"
+                    size="none"
+                    class={buttonProps().class}
+                    aria-describedby={sessionDescriptionId}
+                    aria-busy={pane.isRefreshing()}
+                  >
+                    <MessagesSquare class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
+                  </Button>
+                )}
+              />
             )}
-          />
+          </TooltipIconButtonSlot>
+          <span id={sessionDescriptionId} hidden>
+            {sessionDescription()}
+          </span>
           <TooltipIconButton tooltip="New session" side="bottom" size="icon" onClick={() => void newSession()}>
             <Plus class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
           </TooltipIconButton>
