@@ -14,11 +14,14 @@ const WidgetHistoryKey = z.object({widget: WidgetId, tab: BrowserTabId, writer: 
 export const WidgetHistoryRead = WidgetHistoryKey
 export type WidgetHistoryRead = z.infer<typeof WidgetHistoryRead>
 
+const WIDGET_HISTORY_TOO_LARGE = `the history value is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`
+
+const utf8 = new TextEncoder()
+
 export const WidgetHistoryValue = z
   .string()
-  .refine((value) => new TextEncoder().encode(value).byteLength <= WIDGET_HISTORY_MAX_BYTES, {
-    message: `the history value is larger than ${WIDGET_HISTORY_MAX_BYTES} bytes`,
-  })
+  .max(WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE, abort: true})
+  .refine((value) => utf8.encode(value).byteLength <= WIDGET_HISTORY_MAX_BYTES, {message: WIDGET_HISTORY_TOO_LARGE})
 
 export const WidgetHistoryWrite = WidgetHistoryKey.extend({value: WidgetHistoryValue})
 export type WidgetHistoryWrite = z.infer<typeof WidgetHistoryWrite>
