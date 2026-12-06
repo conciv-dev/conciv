@@ -48,7 +48,7 @@ envelope with a suggested fix.
   call with no usable engine is answered `NO_USABLE_RUNNER` naming each one and why.
 - The hub re-sends a call only when it never ran: a connection refused (`ECONNREFUSED`) or a `401` (an engine
   restarted with a new token) is sent once more after the engines are read again; any other failure is answered as
-  `CALL_FAILED` and never re-sent, since the block may already have acted on a page.
+  `CALL_FAILED` and never re-sent, since the block may already have acted on a page; a re-sent call that fails again is answered `CALL_RESENT_FAILED`.
 - `conciv mcp disconnect` revokes like the widget's: the disconnect it records in the home db voids every running
   engine's outside Allow (`mcp.ts`, `@conciv/harness/init/hub`).
 - Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal become user failures with no stack or

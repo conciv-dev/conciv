@@ -258,7 +258,8 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
     const engine = picked.engine
     return callEngine(engine, params, context).catch((error: unknown): Promise<CallAnswer> | CallAnswer => {
       if (!resent && unrun(error)) return forward(params, tab, context, true)
-      return failed(cliErrors.CALL_FAILED({root: engine.row.root, reason: errorText(error)}).message)
+      const reason = {root: engine.row.root, reason: errorText(error)}
+      return failed((resent ? cliErrors.CALL_RESENT_FAILED(reason) : cliErrors.CALL_FAILED(reason)).message)
     })
   }
 

@@ -163,6 +163,13 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({root, reason}: {root: string; reason: string}) =>
       `the call failed on the conciv engine at ${root} (${reason}); it was not sent again, since it may already have acted on a page`,
   },
+  CALL_RESENT_FAILED: {
+    status: 502,
+    message: ({root, reason}: {root: string; reason: string}) =>
+      `the call failed on the conciv engine at ${root} (${reason}); its first attempt never reached the engine, so it was sent once more, and that failed too`,
+    why: 'The engine refused the connection or the token twice in a row: it is stopped, restarting, or another engine took its place.',
+    fix: 'Check that the dev server is running, then call list_tabs and try again.',
+  },
   NO_USABLE_RUNNER: {
     status: 503,
     message: ({named}: {named: string}) => `no conciv dev server this hub can use is running: ${named}`,

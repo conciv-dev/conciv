@@ -197,7 +197,7 @@ describe('the hub', () => {
     await expect(second.open).rejects.toThrow()
   })
 
-  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs', async ({
+  test('an engine the hub cannot use is listed as unreachable and a call is refused with why: one that speaks a newer hub protocol, one too old to record an MCP address, one whose MCP address is off this machine, and one that never answers its MCP, which a listing and a tab lookup give up on; a tab call names every engine it could not ask, and with no engine at all says none runs; a call to an engine that refuses the connection is sent once more and then says so', async ({
     createEngine,
     hub,
   }) => {
@@ -270,6 +270,18 @@ describe('the hub', () => {
     })
     stalled.closeAllConnections()
     stalled.close()
+    await once(stalled, 'close')
+    expect(await agent.callTool('execute_typescript', {typescriptCode: 'return 1'})).toMatchObject({
+      content: [
+        {
+          type: 'text',
+          text: expect.stringContaining(
+            'its first attempt never reached the engine, so it was sent once more, and that failed too',
+          ),
+        },
+      ],
+      isError: true,
+    })
 
     const nobody = tempDir('hub-empty-home-')
     expect(await (await hub(nobody)).callTool('discover_tools', {toolNames: ['shelf_label'], tab})).toMatchObject({
