@@ -88,12 +88,13 @@ maintainer's yes.
   plugin bundles (`servePluginBundle` in `@internal/frontend-test-utils/app` serves a plugin's built bundle as the
   engine does, so the shell loads it through its real loader). Per-procedure handlers can be overridden for one test.
   `plugins: [page]` takes plugins' engine parts, the same `Plugin` objects `createEngine` takes, and runs them on the
-  real plugin host in memory: their rpc answers `plugin.invoke`, their tools run when a scripted `FakeLLM.execute`
-  names one, and their session hooks see each prompt and idle. `createFakeEngine` returns at once and the plugins
-  start behind it, as an engine boots; every call that needs them waits for that start. A plugin whose activation
-  fails is handled as the real engine handles it: a warning is logged, `plugin.list` shows it failed with the same
-  error text, and the other plugins run. A host service the fake does not model (jobs, images, integrations,
-  servers, bundler, logs, child processes) fails `test-kit.FAKE_UNSUPPORTED`: that step runs on the real engine with
+  real plugin host in memory (`[page, options]` gives one its options: the engine lists them with the plugin, as a
+  config entry `[name, options]` does, so the widget's built-in reads them too): their rpc answers `plugin.invoke`,
+  their tools run when a scripted `FakeLLM.execute` names one, and their session hooks see each prompt and idle.
+  `createFakeEngine` returns at once and the plugins start behind it, as an engine boots; every call that needs them
+  waits for that start. A plugin whose activation fails is handled as the real engine handles it: a warning is logged,
+  `plugin.list` shows it failed with the same error text, and the other plugins run. A host service the fake does not
+  model (jobs, images, integrations, servers, bundler, logs, child processes) fails `test-kit.FAKE_UNSUPPORTED`: that step runs on the real engine with
   `createEngine`. When the fake cannot do something else a test needs, extend the fake to match the real engine;
   never drop the step.
 - No plugin exports test utils. A test takes the real plugin entry: another plugin's tests render the page built-in
