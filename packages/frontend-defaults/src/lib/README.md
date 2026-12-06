@@ -2,13 +2,13 @@
 
 ## Overview
 
-DOM and browser helpers: shadow root styling with fonts, host theme detection, draggable launcher position, focus lookup, hotkeys, quick-terminal search params and the panel open flag.
+DOM and browser helpers: shadow root styling with fonts, host theme detection, the layout morph, focus lookup, hotkeys, quick-terminal search params and the panel open flag.
 
 ## Interface
 
 - `shadow.ts`, `widget-styles.ts`: every app root gets the fonts on the document; a shadow root also adopts the one widget stylesheet and its CSS properties go to the document.
 - `color-scheme.ts`: the host page's theme (scheme and skin).
-- `draggable-position.ts`, `draggable-physics.ts`: the launcher's drag, a port of the TanStack Devtools floating trigger, and the pure geometry, throw physics and stored placement schema behind it.
+- `morph.ts`: `morph({parts, change})`, a FLIP animation of a layout change (the panel docking or floating, the launcher moving with it) using transforms only, timed by `--chat-duration-slow` and `--chat-ease`; `captureMorph`/`playMorph` split it around a change that happens elsewhere.
 - `host-focus.ts`, `hotkey.ts`, `leave-screen.ts`, `widget-layer.ts`: focus lookup on the host page, hotkey parsing (`@tanstack/hotkeys`), Escape off a screen with no exit of its own (picture-in-picture, login: the session's panel, or the latest session's), the widget's z-index.
 - `link.tsx`: `Link`, TanStack Router's `createLink` over the kit `Anchor`, the one element for every control a user clicks to go somewhere; a `Link` takes a kit button's look from the kit's `buttonClass`.
 - `view-link.ts`: `viewLinkOptions(sessionId, view)`, the link to a session view (`/panel/$sessionId` for `chat`, else `/panel/$sessionId/$view`, both pushing a history entry), and `useSettingsExitLink()`, the link out of settings while the settings route matches (`viewLinkOptions` of its `sessionId` and its `from`, or `chat`), and `latestSettingsExitLink(router)`, the same link read from the settings match of the router's latest location (`router.matchRoutes(router.latestLocation)`), so it answers while settings are still opening.
@@ -24,11 +24,11 @@ DOM and browser helpers: shadow root styling with fonts, host theme detection, d
 - `quick-search-schemas.ts:quickSearchSchema`: `panes` is a JSON array of `SessionId`s (the router's default search serializer); a malformed `panes` or `focus` falls back to `[]`/`0`
 - `quick-search-schemas.ts:quickSearchSchema`: `from` is kept only as a same-origin path (`/` not followed by `/` or `\`), so a crafted URL can never send closing to another origin
 - `../routes/__root.tsx:setShutter`: closed is represented by an absent `open` param, never `open=false`
-- `draggable-physics.ts:parsePlacement`: anything that is not a preset string or a valid placement reads as `undefined`, so the configured position wins; percents outside 0 to 100 are rejected
+- `morph.ts:playMorph`: does nothing under reduced motion; every style it sets on a part is removed when the animation ends
 
 ## Side Effects
 
-- `draggable-position.ts:createDraggablePosition`: reads and writes the placement (a corner, a free spot as a percent of the free space, or a hidden edge, as JSON; a stored preset string from before still reads as that corner) under `storageKey` through `readStorage`/`writeStorage` from `@conciv/ui-kit-system`; window pointer and Escape listeners; pointer capture on the pressed launcher; a Web Animations settle or throw on release, skipped under reduced motion
+- `morph.ts:playMorph`: a Web Animations clock on the first part and a `requestAnimationFrame` loop writing `transform` on each part and its children
 - `shadow.ts:styleRoot`: adds the fonts to the document for any root; for a shadow root it also sets `adoptedStyleSheets` to the widget sheet and adds the CSS properties to the document
 - `color-scheme.ts:createHostTheme`: `MutationObserver` on `document.body` and `documentElement` class changes
 - `../routes/__root.tsx:setShutter`: router navigation that replaces the history entry

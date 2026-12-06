@@ -39,6 +39,7 @@ import {usePopOut} from './pop-out.js'
 import {Link} from '../lib/link.js'
 import {useSettingsExitLink} from '../lib/view-link.js'
 import {useStartSession} from '../app/start-session.js'
+import {PositionMenu} from './panel/position-menu.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 
@@ -196,6 +197,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const sessionDescriptionId = createUniqueId()
   const optionsId = createUniqueId()
 
+  const panelChrome = usePanelChrome()
   const working = () => pane.chat().runInProgress()
   const reload = () => {
     if (chatShown()) return pane.refresh()
@@ -203,7 +205,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   }
 
   return (
-    <header class={RAIL}>
+    <header class={RAIL} onPointerDown={(event) => panelChrome.place.dragFromHeader(event)}>
       <Popover.Root
         ids={{trigger: optionsId}}
         positioning={{placement: 'bottom-start'}}
@@ -235,6 +237,9 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
           <TooltipIconButton tooltip="New session" side="bottom" size="icon" onClick={() => void newSession()}>
             <Plus class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
           </TooltipIconButton>
+          <Show when={panelChrome.place.dock.launcher.allowed()}>
+            <PositionMenu dock={panelChrome.place.dock} class={PRESSED} />
+          </Show>
           <span class={TOOLBAR_FILL}>
             <Show when={session.isError}>
               <PaneAlert message={ROW_FAILED} busy={session.isFetching} onRetry={() => void session.refetch()} />

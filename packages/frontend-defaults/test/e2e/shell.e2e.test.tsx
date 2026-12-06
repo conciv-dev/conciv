@@ -8,6 +8,7 @@ import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
+import {PLACED_SIZE as SIZE, placedEngine} from '../utils/placed-engine.js'
 import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
@@ -17,19 +18,11 @@ import {boardEngine} from '../utils/sample-engines.js'
 describe('the panel size', () => {
   test('the user resizes the panel from the keyboard, and a drag below the floor closes it', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine()})
+    await mountShell({engine: placedEngine(SIZE)})
 
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 680}})).toBeVisible()
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
     await user.click(panel)
-    await user.tab()
-    const heightHandle = screen.getByRole('separator', {name: 'Resize chat height'})
-    expect(heightHandle).toHaveFocus()
-    await user.keyboard('{ArrowDown}')
-    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 656}})).toBeVisible()
-    await user.keyboard('{ArrowDown>20/}')
-    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 400}})).toBeVisible()
-
     await user.tab()
     const widthHandle = screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})
     expect(widthHandle).toHaveFocus()
@@ -38,9 +31,17 @@ describe('the panel size', () => {
     await user.keyboard('{ArrowRight>5/}')
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 448}})).toBeVisible()
 
-    await user.pointer([
-      {keys: '[MouseLeft>]', target: heightHandle, coords: {clientX: 900, clientY: 100}},
-      {coords: {clientX: 900, clientY: 700}},
+    await user.tab()
+    const heightHandle = screen.getByRole('separator', {name: 'Resize chat height'})
+    expect(heightHandle).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 576}})).toBeVisible()
+    await user.keyboard('{ArrowDown>20/}')
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 400}})).toBeVisible()
+
+    await browserUserEvent.pointer([
+      {target: heightHandle, keys: '[MouseLeft>]'},
+      {coords: {x: 900, y: 780}},
       {keys: '[/MouseLeft]'},
     ])
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
@@ -48,43 +49,52 @@ describe('the panel size', () => {
     await expect.element(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
   })
 
-  test('the panel opens at the height and width the user left it', async () => {
-    localStorage.setItem('conciv-modal-height', '500')
-    localStorage.setItem('conciv-modal-width', '600')
-    await mountShell({engine: shellEngine()})
+  test('the panel opens at the height and width the user left it, and dragging its free corner changes both', async () => {
+    await mountShell({engine: placedEngine({panelSize: {width: 600, height: 500}})})
 
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 500}})).toBeVisible()
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 600}})).toBeVisible()
+    await browserUserEvent.pointer([
+      {target: screen.getByLabelText('Resize chat corner'), keys: '[MouseLeft>]'},
+      {coords: {x: 600, y: 60}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await expect
+      .element(page.getByRole('separator', {name: 'Resize chat height'}))
+      .not.toHaveAttribute('aria-valuenow', '500')
+    await expect
+      .element(page.getByRole('separator', {name: 'Resize chat width'}))
+      .not.toHaveAttribute('aria-valuenow', '600')
   })
 })
 
 describe('the launcher corner sets where the panel grows', () => {
   test.each([
-    {corner: 'the host top left corner', seed: {storage: {}}, grow: '{ArrowUp}'},
+    {corner: 'the host top left corner', preferences: SIZE, grow: '{ArrowDown}'},
     {
       corner: 'the bottom left corner the user left it in, over the host top left corner',
-      seed: {storage: {'conciv-fab-position': 'bottom-left'}},
-      grow: '{ArrowDown}',
+      preferences: {...SIZE, launcherSpot: {triggerCorner: 'bottom-left'}},
+      grow: '{ArrowUp}',
     },
-  ])('a launcher in $corner opens a panel that grows from that corner', async ({seed, grow}) => {
+  ])('a launcher in $corner opens a panel that grows from that corner', async ({preferences, grow}) => {
     const user = userEvent.setup()
-    Object.entries(seed.storage).forEach(([key, value]) => localStorage.setItem(key, value))
-    await mountShell({engine: shellEngine(), settings: {modal: {position: 'top-left'}}})
+    await mountShell({engine: placedEngine(preferences), settings: {modal: {position: 'top-left'}}})
 
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
     await user.click(await screen.findByRole('dialog', {name: 'conciv chat agent'}))
-    await user.tab()
-    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 680}})).toHaveFocus()
-    await user.keyboard(grow)
-    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 656}})).toBeVisible()
     await user.tab()
     expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toHaveFocus()
     await user.keyboard('{ArrowRight}')
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 524}})).toBeVisible()
+    await user.tab()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toHaveFocus()
+    await user.keyboard(grow)
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 624}})).toBeVisible()
   })
 
   test('Shift and an arrow on the launcher send it to that corner', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await user.tab()
@@ -93,11 +103,13 @@ describe('the launcher corner sets where the panel grows', () => {
     await user.keyboard('{Enter}')
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
 
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
     await user.click(panel)
     await user.tab()
-    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 680}})).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toHaveFocus()
     await user.keyboard('{ArrowUp}')
-    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 656}})).toBeVisible()
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 576}})).toBeVisible()
   })
 })
 
@@ -196,7 +208,7 @@ describe('notices', () => {
 })
 
 describe('phone width', () => {
-  test('the panel opens as a sheet with no resize handles and no launcher, and closing brings the launcher back', async () => {
+  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher floats over it, and the edges tuck the launcher instead of docking', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
@@ -204,12 +216,31 @@ describe('phone width', () => {
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(panel).toBeVisible()
+    expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 560}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', {name: 'Minimize conciv chat'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
+    expect(screen.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+
+    await user.click(panel)
+    await user.tab()
+    expect(screen.getByRole('separator', {name: 'Resize chat sheet'})).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 576}})).toBeVisible()
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}')
+    expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 512}})).toBeVisible()
 
     await user.click(await screen.findByRole('button', {name: 'Close chat'}))
-    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await expect.element(panel).not.toBeVisible()
+
+    await browserUserEvent.pointer([
+      {target: launcher, keys: '[MouseLeft>]'},
+      {coords: {x: -40, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    await expect.element(await screen.findByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
     await expect.element(panel).not.toBeVisible()
   })
 
@@ -263,25 +294,47 @@ describe('phone width', () => {
   })
 })
 
-describe('tucking the launcher away', () => {
-  test('the user drags the launcher past the left edge into a tab, and the tab brings it back with focus', async () => {
+describe('tucking and docking the launcher', () => {
+  test('the launcher dragged past the top edge tucks into a tab that brings it back with focus, dragged past the left edge it docks the panel there with one width separator, the Panel position menu floats it and docks it again, and Escape closes it', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    await mountShell({engine: placedEngine(SIZE), initialEntries: ['/']})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
     await browserUserEvent.pointer([
       {target: launcher, keys: '[MouseLeft>]'},
-      {coords: {x: -40, y: 400}},
+      {coords: {x: 640, y: -40}},
       {keys: '[/MouseLeft]'},
     ])
     const tab = await screen.findByRole('button', {name: 'Show conciv launcher'})
     expect(tab).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
-
     await user.click(tab)
     const restored = await screen.findByRole('button', {name: 'Open conciv chat'})
     await expect.element(restored).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Show conciv launcher'})).not.toBeInTheDocument()
+
+    await browserUserEvent.pointer([
+      {target: restored, keys: '[MouseLeft>]'},
+      {coords: {x: -40, y: 400}},
+      {keys: '[/MouseLeft]'},
+    ])
+    await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
+    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width'})).toBeVisible()
+    expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
+
+    await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
+    await user.click(await screen.findByRole('menuitemradio', {name: 'Floating', checked: false}))
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
+    await browserUserEvent.click(screen.getByRole('button', {name: 'Panel position'}))
+    await user.click(await screen.findByRole('menuitemradio', {name: 'Left'}))
+    await expect.element(page.getByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('textbox', {name: 'Message the conciv agent'}))
+    await user.keyboard('{Escape}')
+    await expect.element(panel).not.toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Show conciv launcher'})).toBeVisible()
   })
 })
 
@@ -355,12 +408,12 @@ describe('opening and closing the panel', () => {
     await expect.element(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     await user.click(closable)
     await user.tab()
-    const heightHandle = screen.getByRole('separator', {name: 'Resize chat height'})
-    expect(heightHandle).toHaveFocus()
+    const widthHandle = screen.getByRole('separator', {name: 'Resize chat width'})
+    expect(widthHandle).toHaveFocus()
     await user.tab({shift: true})
     expect(screen.getByRole('tab', {name: 'Chat', selected: true})).toHaveFocus()
     await user.tab()
-    expect(heightHandle).toHaveFocus()
+    expect(widthHandle).toHaveFocus()
     await user.click(await screen.findByRole('button', {name: 'Close chat'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(closable).not.toBeVisible()

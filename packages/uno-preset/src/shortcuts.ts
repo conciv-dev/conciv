@@ -15,7 +15,6 @@ export const shortcuts = {
   'respect-hidden': '[&[hidden]]:hidden',
   'inherit-font': '[font:inherit]',
   'container-size': '[container-type:size]',
-  'h-panel-float': 'h-[min(750px,90vh)]',
   'hide-separators': '[&_[role=separator]]:hidden',
   'bg-perforation-x':
     '[background-image:repeating-linear-gradient(90deg,var(--chat-perforation)_0_1px,transparent_1px_12px)]',

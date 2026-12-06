@@ -1,0 +1,369 @@
+import {Show, createEffect, createSignal, on, onCleanup, onMount, untrack, type Accessor, type JSX} from 'solid-js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
+import {clamp} from 'es-toolkit'
+import {TooltipIconButton} from '@conciv/ui-kit-system'
+import type {LayerStack} from '@internal/frontend-app-api/lib/layers'
+import {morph} from '../../lib/morph.js'
+import {createLauncherGesture} from './gesture.js'
+import {viewportHeight, viewportWidth, type LauncherLayout} from './layout.js'
+import type {Kept} from './kept.js'
+import {
+  DRAG_THRESHOLD,
+  createLauncherSpot,
+  directionCorner,
+  dockMarkStyle,
+  quadrantCorner,
+  type DockSide,
+  type LauncherDock,
+  type Spot,
+  type TriggerCoords,
+  type TriggerCorner,
+  type TriggerEdge,
+} from './spot.js'
+
+const NUDGE = 16
+
+function holds(active: Element): boolean {
+  return active.closest('[data-holds]') !== null
+}
+
+const LAUNCHER_PLACE = 'fixed right-4 bottom-4 w-max pointer-events-auto touch-none select-none rounded-chat-pill'
+const LAUNCHER_FOOT = 'flex'
+const LAUNCHER_MAGNETIC = 'ring-2 ring-chat-accent'
+const LAUNCHER_PREVIEWING = 'opacity-0 pointer-events-none'
+const MARK =
+  'fixed pointer-events-none z-2147483646 border-chat-accent bg-chat-accent opacity-32 transition-opacity duration-150 ease-chat starting:opacity-0 motion-reduce:transition-none'
+const HOT_CORNER_AT: Record<TriggerCorner, string> = {
+  'top-left': 'size-28 top-0 left-0 rounded-br-full border-b-2 border-r-2',
+  'top-right': 'size-28 top-0 right-0 rounded-bl-full border-b-2 border-l-2',
+  'bottom-left': 'size-28 bottom-0 left-0 rounded-tr-full border-t-2 border-r-2',
+  'bottom-right': 'size-28 bottom-0 right-0 rounded-tl-full border-t-2 border-l-2',
+}
+const DOCK_MARK_AT: Record<DockSide, string> = {
+  left: 'inset-y-0 left-0 border-r-2',
+  right: 'inset-y-0 right-0 border-l-2',
+}
+const EDGE_TAB = 'fixed z-2147483647 shadow-chat-lg touch-none select-none before:content-empty before:absolute'
+const EDGE_TAB_AT: Record<TriggerEdge, string> = {
+  left: 'left-0 w-4.5 h-11 rounded-l-none before:inset-y-0 before:left-0 before:w-11',
+  right: 'right-0 w-4.5 h-11 rounded-r-none before:inset-y-0 before:right-0 before:w-11',
+  top: 'top-0 w-11 h-4.5 rounded-t-none before:inset-x-0 before:top-0 before:h-11',
+  bottom: 'bottom-0 w-11 h-4.5 rounded-b-none before:inset-x-0 before:bottom-0 before:h-11',
+}
+const EDGE_TAB_PREVIEW = 'opacity-60 pointer-events-none'
+const EDGE_TAB_LIVE = 'pointer-events-auto'
+const EDGE_CHEVRON: Record<TriggerEdge, string> = {
+  left: 'size-3',
+  top: 'size-3 rotate-90',
+  right: 'size-3 rotate-180',
+  bottom: 'size-3 -rotate-90',
+}
+const EDGE_TOOLTIP_SIDE: Record<TriggerEdge, TriggerEdge> = {
+  left: 'right',
+  right: 'left',
+  top: 'bottom',
+  bottom: 'top',
+}
+
+export function createLauncherDrag() {
+  const [carriedFrom, setCarriedFrom] = createSignal<TriggerCoords | null>(null)
+  const [plainDrags, setPlainDrags] = createSignal(0)
+  const mounted: {
+    launcher: ((input: {event: PointerEvent; carry: DOMRect | null}) => void) | null
+    dock: ((event: PointerEvent) => void) | null
+  } = {launcher: null, dock: null}
+  return {
+    carriedFrom,
+    plainDrags,
+    setCarriedFrom,
+    setPlainDrags,
+    mounted,
+    dragLauncherFrom: (input: {event: PointerEvent; panel: DOMRect}) =>
+      mounted.launcher?.({event: input.event, carry: input.panel}),
+    dragFromDock: (event: PointerEvent) => mounted.dock?.(event),
+  }
+}
+
+export type LauncherDrag = ReturnType<typeof createLauncherDrag>
+
+function arrowStep(options: {key: string; back: string; forward: string}): number {
+  if (options.key === options.back) return -1
+  if (options.key === options.forward) return 1
+  return 0
+}
+
+function travelled(options: {from: TriggerCoords; event: PointerEvent}): number {
+  return Math.hypot(options.event.clientX - options.from.x, options.event.clientY - options.from.y)
+}
+
+function isEditable(target: EventTarget | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || target.localName === 'input' || target.localName === 'textarea'
+}
+
+export function activateOnClick(button: HTMLElement, activate: () => void): void {
+  const view = button.ownerDocument.defaultView
+  if (view === null) return
+  makeEventListener(
+    view,
+    'click',
+    (event) => {
+      if (event.composedPath().includes(button)) activate()
+    },
+    {capture: true},
+  )
+}
+
+export function DraggableLauncher(props: {
+  layout: LauncherLayout
+  dock: LauncherDock
+  drag: LauncherDrag
+  spot: Kept<Spot | undefined>
+  seed: Spot
+  magnetic: Kept<boolean>
+  open: Accessor<boolean>
+  layers: LayerStack
+  suppressed: () => '' | undefined
+  togglePanel: () => void
+  onRestore: () => void
+  tabRef: (element: HTMLButtonElement) => void
+  placeRef: (element: HTMLElement) => void
+  children: (launcher: {footer: Accessor<boolean>; consumeClick: () => boolean}) => JSX.Element
+}): JSX.Element {
+  const owned = untrack(() => ({
+    layout: props.layout,
+    dock: props.dock,
+    drag: props.drag,
+    spot: props.spot,
+    seed: props.seed,
+    magnetic: props.magnetic,
+    layers: props.layers,
+  }))
+  const spot = createLauncherSpot({
+    layout: owned.layout,
+    dock: owned.dock,
+    spot: owned.spot,
+    seed: owned.seed,
+    magnetic: owned.magnetic.value,
+    open: () => props.open(),
+  })
+  const gesture = createLauncherGesture({spot, dock: owned.dock, shared: owned.drag, layers: owned.layers})
+
+  const press = (input: {event: PointerEvent; carry: DOMRect | null}): void => {
+    const {event, carry} = input
+    if (event.button !== 0) return
+    if (spot.footer()) {
+      startDockPress(event)
+      return
+    }
+    if (spot.docked() || !spot.element()?.isConnected) return
+    if (event.target instanceof Element) event.target.setPointerCapture(event.pointerId)
+    gesture.beginDrag({event, carry})
+  }
+
+  const pressStart: {dock: TriggerCoords | null; tab: TriggerCoords | null} = {dock: null, tab: null}
+
+  const startDockPress = (event: PointerEvent): void => {
+    if (event.button !== 0 || !spot.side()) return
+    pressStart.dock = {x: event.clientX, y: event.clientY}
+  }
+
+  const pullOffEdge = (event: PointerEvent): void => {
+    const el = spot.element()
+    if (!el) return
+    spot.setCoords({x: event.clientX - el.offsetWidth / 2, y: event.clientY - el.offsetHeight / 2})
+    gesture.beginDrag({event})
+    gesture.drag.moved = true
+    el.setPointerCapture(event.pointerId)
+  }
+
+  const onDockPressMove = (event: PointerEvent): void => {
+    const from = pressStart.dock
+    if (!from || travelled({from, event}) <= DRAG_THRESHOLD) return
+    pressStart.dock = null
+    morph({parts: props.dock.parts({launcher: false}), change: () => spot.setDockedEdge(null)})
+    pullOffEdge(event)
+  }
+  const stopDockPress = (): void => {
+    pressStart.dock = null
+  }
+  makeEventListener(window, 'pointermove', onDockPressMove)
+  makeEventListener(window, 'pointerup', stopDockPress)
+  makeEventListener(window, 'pointercancel', stopDockPress)
+
+  const onTabPointerDown = (event: PointerEvent): void => {
+    if (!spot.dockedEdge() || event.button !== 0 || !(event.currentTarget instanceof HTMLElement)) return
+    pressStart.tab = {x: event.clientX, y: event.clientY}
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+  const onTabPointerMove = (event: PointerEvent): void => {
+    const from = pressStart.tab
+    if (!from || travelled({from, event}) <= DRAG_THRESHOLD) return
+    pressStart.tab = null
+    spot.setDockedEdge(null)
+    pullOffEdge(event)
+  }
+  const onTabPointerUp = (): void => {
+    pressStart.tab = null
+  }
+  const onTabClick = (): void => {
+    if (!spot.dockedEdge()) return
+    if (spot.side()) {
+      props.togglePanel()
+      return
+    }
+    spot.setDockedEdge(null)
+    spot.persist()
+    props.onRestore()
+  }
+
+  const onKeyDown = (event: KeyboardEvent): void => {
+    const el = spot.element()
+    const current = spot.coords()
+    if (!el || !current || spot.footer()) return
+    const dx = arrowStep({key: event.key, back: 'ArrowLeft', forward: 'ArrowRight'})
+    const dy = arrowStep({key: event.key, back: 'ArrowUp', forward: 'ArrowDown'})
+    if (dx === 0 && dy === 0) return
+    event.preventDefault()
+    const edges = spot.bounds(el)
+    if (event.shiftKey) {
+      const corner = directionCorner({
+        dx: dx * NUDGE,
+        dy: dy * NUDGE,
+        fallback:
+          spot.pinnedCorner() ??
+          quadrantCorner({
+            at: current,
+            size: el.getBoundingClientRect(),
+            viewport: {width: viewportWidth(), height: viewportHeight()},
+          }),
+      })
+      if (corner) spot.pinTo({corner, el})
+      return
+    }
+    spot.setPinnedCorner(null)
+    spot.setCoords({
+      x: clamp(current.x + dx * NUDGE, edges.minX, Math.max(edges.minX, edges.maxX)),
+      y: clamp(current.y + dy * NUDGE, edges.minY, Math.max(edges.minY, edges.maxY)),
+    })
+    spot.persist()
+  }
+
+  makeEventListener(window, 'keydown', (event: KeyboardEvent) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.code !== 'KeyM') return
+    if (isEditable(event.composedPath()[0])) return
+    props.magnetic.set(!props.magnetic.value())
+    props.magnetic.save()
+  })
+
+  const mountLauncher = (el: HTMLElement): void => {
+    spot.setElement(el)
+    props.placeRef(el)
+    makeEventListener(
+      el,
+      'click',
+      (event) => {
+        if (!gesture.consumeClick()) return
+        event.preventDefault()
+        event.stopPropagation()
+      },
+      {capture: true},
+    )
+    const place = (): void => {
+      if (!gesture.drag.dragging && gesture.fling.frame === undefined && el.isConnected) spot.placeFromSettings(el)
+    }
+    onMount(place)
+    createEffect(on(owned.spot.stored, place, {defer: true}))
+    makeEventListener(window, 'resize', place)
+    createResizeObserver([el, document.documentElement], place)
+    onCleanup(() => props.layout.setLauncher(null))
+  }
+
+  owned.drag.mounted.launcher = press
+  owned.drag.mounted.dock = startDockPress
+  onCleanup(() => {
+    if (owned.drag.mounted.launcher === press) owned.drag.mounted.launcher = null
+    if (owned.drag.mounted.dock === startDockPress) owned.drag.mounted.dock = null
+  })
+
+  const placeStyle = (): JSX.CSSProperties => {
+    const at = spot.coords()
+    const placed: JSX.CSSProperties = at ? {left: `${at.x}px`, top: `${at.y}px`, right: 'auto', bottom: 'auto'} : {}
+    return spot.footer() ? {...placed, ...spot.footerStyle()} : placed
+  }
+
+  return (
+    <>
+      <Show when={spot.shownEdge()}>
+        {(edge) => (
+          <TooltipIconButton
+            tooltip="Show conciv launcher"
+            variant="solid"
+            side={EDGE_TOOLTIP_SIDE[edge()]}
+            class={`${EDGE_TAB} ${EDGE_TAB_AT[edge()]} ${spot.dockedEdge() ? EDGE_TAB_LIVE : EDGE_TAB_PREVIEW}`}
+            style={spot.edgeTabStyle(edge())}
+            aria-hidden={!spot.dockedEdge() || props.suppressed() !== undefined ? true : undefined}
+            tabIndex={spot.dockedEdge() ? undefined : -1}
+            data-conciv-fab
+            data-conciv-suppressed={props.suppressed()}
+            inert={props.suppressed() !== undefined}
+            ref={(element: HTMLButtonElement) => {
+              props.tabRef(element)
+              activateOnClick(element, onTabClick)
+            }}
+            onPointerDown={onTabPointerDown}
+            onPointerMove={onTabPointerMove}
+            onPointerUp={onTabPointerUp}
+            onPointerCancel={onTabPointerUp}
+          >
+            <ChevronRight class={EDGE_CHEVRON[edge()]} aria-hidden="true" />
+          </TooltipIconButton>
+        )}
+      </Show>
+      <Show when={!spot.docked()}>
+        <Show when={spot.hotCorner()}>
+          {(corner) => <div class={`${MARK} ${HOT_CORNER_AT[corner()]}`} aria-hidden="true" />}
+        </Show>
+        <Show when={spot.hotSide()}>
+          {(at) => (
+            <div
+              class={`${MARK} ${DOCK_MARK_AT[at()]}`}
+              style={dockMarkStyle(props.dock.box({at: at(), viewport: props.layout.viewport()}).width)}
+              aria-hidden="true"
+            />
+          )}
+        </Show>
+        <div
+          ref={(element) => mountLauncher(element)}
+          class={`${LAUNCHER_PLACE}${spot.footer() ? ` ${LAUNCHER_FOOT}` : ''}${spot.magneticActive() ? ` ${LAUNCHER_MAGNETIC}` : ''}${spot.hoverEdge() ? ` ${LAUNCHER_PREVIEWING}` : ''}`}
+          style={placeStyle()}
+          data-side={props.layout.side().vertical}
+          data-footer={spot.footer() ? '' : undefined}
+          onPointerDown={(event) => press({event, carry: null})}
+          onKeyDown={onKeyDown}
+          onPointerEnter={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: true})}
+          onPointerLeave={(event) => props.layout.hold({holds, launcher: event.currentTarget, pointerInside: false})}
+          on:focusin={(event) =>
+            props.layout.hold({
+              holds,
+              launcher: event.currentTarget,
+              pointerInside: event.currentTarget.matches(':hover'),
+            })
+          }
+          on:focusout={(event) =>
+            props.layout.hold({
+              holds,
+              launcher: event.currentTarget,
+              pointerInside: event.currentTarget.matches(':hover'),
+            })
+          }
+        >
+          {props.children({footer: spot.footer, consumeClick: gesture.consumeClick})}
+        </div>
+      </Show>
+    </>
+  )
+}

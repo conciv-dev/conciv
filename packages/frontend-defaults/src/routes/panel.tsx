@@ -1,16 +1,13 @@
 import {Outlet, createFileRoute} from '@tanstack/solid-router'
 import {Show, createEffect, createMemo, createSignal, type JSX, type ParentProps} from 'solid-js'
-import {useFabAnchor, usePanelWidthCap, useSettings, useSuppressed} from '../app/context.js'
+import {useSettings, useSuppressed} from '../app/context.js'
 import {usePanelChrome} from '../app/panel-chrome.js'
-import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
-import {createPanelResize, PanelEdges} from '../shell/panel-edges.js'
 import {PanelFocusTrap} from '../shell/panel-focus-trap.js'
 import {PanelNotices} from '../shell/panel-notices.js'
 import {usePanelMotion} from '../shell/panel-motion.js'
-import {panelClass, panelStyle} from '../shell/panel-placement.js'
+import {PanelHandles, panelClass, panelStyle, type PanelLook} from '../shell/panel/place.js'
 
 function PluginServerCover(props: ParentProps) {
   const servers = usePluginServers()
@@ -54,19 +51,15 @@ function PluginServerCover(props: ParentProps) {
 export const Route = createFileRoute('/panel')({component: PanelLayout})
 
 function PanelLayout(): JSX.Element {
-  const fabAnchor = useFabAnchor()
   const suppressed = useSuppressed()
   const panelChrome = usePanelChrome()
+  const place = panelChrome.place
   const open = Route.useSearch({select: (search) => search.open ?? false})
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
   const docked = useSettings().surface === 'dock'
-  const sheet = () => phone() || docked
-  const anchor = {
-    anchoredBottom: () => fabAnchor().corner.startsWith('bottom'),
-    anchoredRight: () => fabAnchor().corner.endsWith('right'),
-    widthCap: usePanelWidthCap(),
+  const look = (): PanelLook => {
+    if (docked) return 'fill'
+    return place.layout.narrow() ? 'sheet' : 'float'
   }
-  const resize = createPanelResize({...anchor, close: () => panelChrome.close()})
   usePanelMotion(open, panelChrome.panel)
 
   const [mounted, setMounted] = createSignal(false)
@@ -78,21 +71,32 @@ function PanelLayout(): JSX.Element {
     <Show when={mounted()}>
       <PanelFocusTrap open={open()} docked={docked}>
         <section
-          class={panelClass(sheet(), open())}
+          class={panelClass({look: look(), open: open(), docked: place.dock.dockedAt()})}
           data-conciv-panel
           data-conciv-suppressed={suppressed()}
           inert={suppressed() !== undefined}
           aria-hidden={suppressed() === undefined ? undefined : true}
-          style={panelStyle(sheet(), fabAnchor(), resize)}
-          ref={panelChrome.frame}
+          style={panelStyle({place, look: look()})}
+          ref={(element) => {
+            place.refs.place = element
+            panelChrome.frame(element)
+            place.layout.setPanel({
+              element,
+              watch: () => {
+                panelStyle({place, look: look()})
+                open()
+              },
+              fills: () => look() !== 'float' || place.dock.dockedAt() !== null,
+            })
+          }}
           role="dialog"
           tabindex={-1}
           aria-label="conciv chat agent"
           id="conciv-chat-panel"
         >
           <PanelNotices />
-          <Show when={!sheet()}>
-            <PanelEdges {...anchor} resize={resize} />
+          <Show when={look() !== 'fill'}>
+            <PanelHandles place={place} look={look()} panel={panelChrome.panel} />
           </Show>
           <PluginServerCover>
             <Outlet />

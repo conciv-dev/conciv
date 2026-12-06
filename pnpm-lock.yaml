@@ -3251,6 +3251,9 @@ importers:
       '@solid-primitives/storage':
         specifier: 'catalog:'
         version: 4.4.0(solid-js@1.9.20)
+      '@solid-primitives/timer':
+        specifier: 1.4.4
+        version: 1.4.4(solid-js@1.9.20)
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
@@ -3272,6 +3275,12 @@ importers:
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.20)
+      '@zag-js/floating-panel':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/solid':
+        specifier: 1.47.0
+        version: 1.47.0(solid-js@1.9.20)
       dom-accessibility-api:
         specifier: 'catalog:'
         version: 0.6.3
