@@ -63,7 +63,7 @@ tool for the session `--tab` or `CONCIV_SESSION_ID` names; `eval` from there ask
 says. Inside a chat turn the `eval` tool asks the user first.
 
 A queue hands its work to the core job service: `runQueue` (`src/connection.ts`) starts a job (`ctx.job.start`, id
-`pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId}`) whose run waits for the queue to finish. A
+`pq_<queueId>`, recovery `{kind: 'page-queue', sessionID, queueId, caller}`) whose run waits for the queue to finish. A
 blocking queue waits on `ctx.job.block` for up to `PAGE_QUEUE_SYNC_MS` and answers the result if the job finished;
 otherwise the job is backgrounded (`ctx.job.background`), the call answers the queue's progress, and the queue's
 result goes to `ctx.job.deliver`: the engine posts it into the session when the session started the queue (nothing
