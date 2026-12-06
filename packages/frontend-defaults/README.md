@@ -15,7 +15,8 @@ uses browser history.
 ## Interface
 
 - `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivApp`, `Platform`, `createBrowserEngine` and
-  what a host needs to build one) and `./drive` (`src/drive/drive.ts`, drive mode).
+  what a host needs to build one), `./drive` (`src/drive/drive.ts`, drive mode) and `./drive/widget-dom`
+  (`createWidgetDom`, the DOM half of drive mode, which the site's playground calls on the built widget's shadow root).
 - scripts (`package.json`): `dev` (vite, port 3000), `generate-routes` (`tsr generate`), `build`, `typecheck`, `test`
   (vitest), `test:perf`
 - `vite.config.ts`: `tanstackRouter({target: 'solid', autoCodeSplitting: false})`, `UnoCSS` (`unocss/vite`),
