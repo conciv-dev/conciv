@@ -1,4 +1,4 @@
-name: Spike Windows hub
+name: Spike hub install per OS
 
 on:
   workflow_dispatch: {}
@@ -12,12 +12,15 @@ env:
   MSYS_NO_PATHCONV: '1'
   MSYS2_ARG_CONV_EXCL: '*'
   MCP_TIMEOUT: '60000'
-  SERVER: '@modelcontextprotocol/server-everything'
   GEMINI_CLI_TRUST_WORKSPACE: 'true'
 
 jobs:
-  probe:
-    runs-on: windows-latest
+  hub:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
       run:
@@ -33,66 +36,31 @@ jobs:
         with:
           node-version: 26
       - name: Scratch folder
-        run: echo "T=$(cygpath -m "$RUNNER_TEMP")" >> "$GITHUB_ENV"
-
-      - name: Claim 2 - npm install -g --prefix layout on Windows
-        continue-on-error: true
         run: |
-          npm install -g --prefix "$T/hub" @conciv/cli@latest --no-audit --no-fund
-          echo "--- top of prefix"; ls -la "$T/hub"
-          echo "--- lib/ exists?"; ls -d "$T/hub/lib" 2>&1 || true
-          echo "--- package at node_modules/"; ls "$T/hub/node_modules/@conciv/cli/dist/bin.js"
-          echo "--- shims at prefix root"; ls "$T"/hub/conciv*
-          node "$T/hub/node_modules/@conciv/cli/dist/bin.js" --version
-
-      - name: Claim 3 - execa 10 vs node child_process on a .cmd shim
-        continue-on-error: true
+          if command -v cygpath > /dev/null; then echo "T=$(cygpath -m "$RUNNER_TEMP")"; else echo "T=$RUNNER_TEMP"; fi >> "$GITHUB_ENV"
+      - name: Run package scripts through Git Bash on Windows
+        if: runner.os == 'Windows'
         run: |
-          mkdir -p "$T/execa"
-          npm install --prefix "$T/execa" execa@10.2.1 --no-audit --no-fund
-          cat > "$T/execa/probe.mjs" <<'EOF'
-          import {execFile, spawnSync} from 'node:child_process'
-          import {mkdirSync, writeFileSync} from 'node:fs'
-          import {delimiter, join} from 'node:path'
-          import {execa} from 'execa'
-          const dir = join(import.meta.dirname, 'shims')
-          mkdirSync(dir, {recursive: true})
-          writeFileSync(join(dir, 'probe.cmd'), '@echo off\r\necho probe.cmd got: %*\r\n')
-          const env = {...process.env, PATH: `${dir}${delimiter}${process.env.PATH}`}
-          const bare = spawnSync('probe', ['a b'], {env, encoding: 'utf8'})
-          console.log('node spawnSync("probe"), no shell:', bare.error?.code ?? bare.stdout)
-          const full = spawnSync(join(dir, 'probe.cmd'), ['a b'], {encoding: 'utf8'})
-          console.log('node spawnSync("<dir>\\probe.cmd"), no shell:', full.error?.code ?? full.stdout)
-          const viaExecFile = await new Promise((resolve) => {
-            try {
-              execFile(join(dir, 'probe.cmd'), ['a b'], (error, stdout) => resolve(error ? `async ${error.code}` : stdout))
-            } catch (error) {
-              resolve(`threw ${error.code}`)
-            }
-          })
-          console.log('node execFile("<dir>\\probe.cmd"):', viaExecFile)
-          const viaExeca = await execa('probe', ['a b', 'x&y', '100%'], {env, extendEnv: false, reject: false})
-          console.log('execa("probe"):', viaExeca.failed ? viaExeca.shortMessage : viaExeca.stdout)
-          for (const bin of ['npm', 'npx']) {
-            const r = await execa(bin, ['--version'], {env: process.env, extendEnv: false, reject: false})
-            console.log(`execa("${bin}", ["--version"]):`, r.failed ? r.shortMessage : r.stdout)
-          }
-          if (viaExeca.stdout.trim() !== 'probe.cmd got: "a b" "x&y" "100%"') process.exitCode = 1
-          EOF
-          node "$T/execa/probe.mjs"
-          where npm npx node
+          printf '%s\n' 'npm_config_script_shell=C:\Program Files\Git\bin\bash.exe' >> "$GITHUB_ENV"
+          printf '%s\n' 'pnpm_config_script_shell=C:\Program Files\Git\bin\bash.exe' >> "$GITHUB_ENV"
 
-      - name: Install the agent CLIs and an MCP test server
-        continue-on-error: true
+      - name: npm root -g --prefix names where npm install -g --prefix puts the package
+        run: |
+          before=$(npm root -g --prefix "$T/probe")
+          echo "npm root before install: $before"
+          npm install -g --prefix "$T/probe" @conciv/cli@latest --no-audit --no-fund
+          after=$(npm root -g --prefix "$T/probe")
+          echo "npm root after install:  $after"
+          test "$before" = "$after"
+          node -e 'const f = require("node:path").join(process.argv[1], "@conciv", "cli", "dist", "bin.js"); console.log(f); process.exit(require("node:fs").existsSync(f) ? 0 : 1)' "$after"
+          node "$after/@conciv/cli/dist/bin.js" --version
+
+      - name: Install the agent CLIs
         run: |
           npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli opencode-ai --no-audit --no-fund
-          npm install -g --prefix "$T/srv" "$SERVER" --no-audit --no-fund
-          npm cache add "$SERVER"
-          echo "SRV=$T/srv/node_modules/$SERVER/dist/index.js" >> "$GITHUB_ENV"
-          where claude codex gemini opencode
+          claude --version; codex --version; gemini --version; opencode --version
 
       - name: Trust the checkout for Claude Code on this runner
-        continue-on-error: true
         run: |
           node -e '
             const {existsSync, readFileSync, writeFileSync} = require("node:fs")
@@ -101,79 +69,64 @@ jobs:
             const config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
             const root = process.env.GITHUB_WORKSPACE
             config.projects = config.projects ?? {}
-            for (const key of [root, root.replaceAll("\\", "/")]) config.projects[key] = {...config.projects[key], hasTrustDialogAccepted: true}
+            for (const key of new Set([root, root.replaceAll("\\", "/")])) config.projects[key] = {...config.projects[key], hasTrustDialogAccepted: true}
             writeFileSync(file, JSON.stringify(config, null, 2))
             console.log(Object.keys(config.projects))
           '
 
-      - name: Claim 1 - Claude Code runs plain npx, cmd /c npx, and node
-        continue-on-error: true
-        run: |
-          claude --version
-          claude mcp add -s user plain-npx -- npx -y "$SERVER"
-          claude mcp add -s user cmd-npx -- cmd /c npx -y "$SERVER"
-          claude mcp add -s user node-direct -- node "$SRV"
-          claude mcp list
-
-      - name: Claim 1 - Gemini CLI runs plain npx, cmd /c npx, and node
-        continue-on-error: true
-        run: |
-          gemini --version
-          gemini mcp add -s user plain-npx npx -y "$SERVER"
-          gemini mcp add -s user cmd-npx cmd /c npx -y "$SERVER"
-          gemini mcp add -s user node-direct node "$SRV"
-          cat ~/.gemini/settings.json
-          gemini mcp list
-
-      - name: Claim 1 - Codex registers plain npx and node
-        continue-on-error: true
-        run: |
-          codex --version
-          codex mcp add plain-npx -- npx -y "$SERVER"
-          codex mcp add node-direct -- node "$SRV"
-          codex mcp list
-          cat ~/.codex/config.toml
-
-      - name: Claim 1 - opencode runs plain npx and node
-        continue-on-error: true
-        run: |
-          opencode --version
-          timeout 60 opencode mcp add plain-npx -- npx -y "$SERVER" < /dev/null
-          timeout 60 opencode mcp add node-direct -- node "$SRV" < /dev/null
-          cat ~/.config/opencode/opencode.json* 2>&1 || true
-          timeout 120 opencode mcp list < /dev/null
-
       - name: Build the conciv CLI from this branch
-        id: build
-        continue-on-error: true
-        env:
-          npm_config_script_shell: C:\Program Files\Git\bin\bash.exe
-          pnpm_config_script_shell: C:\Program Files\Git\bin\bash.exe
         run: |
           pnpm install --frozen-lockfile
           pnpm turbo run build --filter=@conciv/cli
 
-      - name: Claim 4 - conciv mcp connect on Windows, per agent
-        if: steps.build.outcome == 'success'
-        continue-on-error: true
+      - name: conciv mcp connect registers node and the hub bin from npm's root, per agent
         run: |
           export CONCIV_HOME="$T/conciv-home"
           for agent in claude codex gemini-cli opencode; do
             echo "=== conciv mcp connect $agent"
-            timeout 300 node packages/cli/dist/bin.js mcp connect "$agent" < /dev/null
+            out=$(node packages/cli/dist/bin.js mcp connect "$agent" < /dev/null)
+            echo "$out"
+            node -e 'const r = JSON.parse(process.argv[1]); process.exit(r.ok === true && r.data?.connected === process.argv[2] ? 0 : 1)' "$out" "$agent"
           done
-          echo "--- conciv home"; ls -la "$CONCIV_HOME" "$CONCIV_HOME/hub" 2>&1 || true
-          echo "--- what each agent registered"
-          claude mcp get conciv
-          codex mcp get conciv
-          cat ~/.gemini/settings.json
-          cat ~/.config/opencode/opencode.json* 2>&1 || true
-          echo "--- does each agent start it"
-          claude mcp list
-          gemini mcp list
-          timeout 120 opencode mcp list < /dev/null
+          root=$(npm root -g --prefix "$CONCIV_HOME/hub")
+          echo "npm root of the hub: $root"
+          codex mcp get conciv --json > "$T/codex-conciv.json"
+          cat > "$T/registered.mjs" <<'EOF'
+          import {existsSync, readFileSync} from 'node:fs'
+          import {homedir} from 'node:os'
+          import {join} from 'node:path'
+          const [root, codexFile] = process.argv.slice(2)
+          const slashes = (value) => value.replaceAll('\\', '/')
+          const bin = join(root, '@conciv', 'cli', 'dist', 'bin.js')
+          if (!existsSync(bin)) throw new Error(`the hub bin is missing: ${bin}`)
+          const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
+          const opencodeDir = join(homedir(), '.config', 'opencode')
+          const opencodeFile = ['opencode.json', 'opencode.jsonc'].map((name) => join(opencodeDir, name)).find(existsSync)
+          const claude = json(join(homedir(), '.claude.json')).mcpServers.conciv
+          const gemini = json(join(homedir(), '.gemini', 'settings.json')).mcpServers.conciv
+          const codex = json(codexFile).transport
+          const [opencodeCommand, ...opencodeArgs] = json(opencodeFile).mcp.conciv.command
+          const registered = {
+            claude: [claude.command, ...claude.args],
+            codex: [codex.command, ...codex.args],
+            'gemini-cli': [gemini.command, ...gemini.args],
+            opencode: [opencodeCommand, ...opencodeArgs],
+          }
+          const failures = Object.entries(registered).flatMap(([agent, argv]) => {
+            const expected = ['node', slashes(bin), 'mcp', 'serve', '--agent', agent]
+            const actual = argv.map(slashes)
+            console.log(`${agent}: ${argv.join(' ')}`)
+            return JSON.stringify(actual) === JSON.stringify(expected) ? [] : [`${agent} registered ${actual.join(' ')}, expected ${expected.join(' ')}`]
+          })
+          if (failures.length > 0) throw new Error(failures.join('\n'))
+          EOF
+          node "$T/registered.mjs" "$root" "$T/codex-conciv.json"
 
-      - name: Claim 4 - the mcp journey test as written
-        if: steps.build.outcome == 'success'
-        continue-on-error: true
-        run: pnpm --filter @conciv/cli exec vitest run test/it/mcp.it.test.ts
+      - name: Each agent starts the conciv entry
+        run: |
+          claude mcp list | tee "$T/claude-list.txt"
+          gemini mcp list 2>&1 | tee "$T/gemini-list.txt"
+          opencode mcp list < /dev/null | tee "$T/opencode-list.txt"
+          grep -E '^conciv: .*Connected' "$T/claude-list.txt"
+          grep -E 'conciv: .*- Connected' "$T/gemini-list.txt"
+          grep -E '✓ conciv' "$T/opencode-list.txt"
