@@ -24,6 +24,7 @@
     "@conciv/client": "workspace:^",
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
+    "@conciv/serve": "workspace:^",
     "@conciv/types": "workspace:^",
     "@internal/logs-query": "workspace:*",
     "@orpc/client": "catalog:",

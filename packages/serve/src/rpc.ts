@@ -1,23 +1,36 @@
 import {ServerResponse} from 'node:http'
-import {AsyncIteratorClass, ORPCError, type AnyRouter} from '@orpc/server'
+import {ORPCError, type AnyRouter} from '@orpc/server'
 import {RPCHandler} from '@orpc/server/fetch'
 import {RPCHandler as WebsocketRPCHandler, type WebSocketLike} from '@orpc/server/websocket'
 import type {Context, MiddlewareHandler} from 'hono'
 import type {WSContext, WSEvents, WSMessageReceive} from 'hono/ws'
-import type {RPCHandlerCodecOptions, StandardHandlerOptions} from '@orpc/server/standard'
-import {EvlogHandlerPlugin, getEvlogLogger, type EvlogLoggerContext} from '@orpc/evlog'
+import {EvlogHandlerPlugin, getEvlogLogger} from '@orpc/evlog'
 import type {DrainContext, RequestLogger} from 'evlog'
-import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
+import {failureText, SOCKET_TRUST_FRAME, SocketTrustFrameSchema, type SocketTrustFrame} from '@conciv/protocol'
+import type {RpcContext, RpcHeaders, RpcSocketTrust} from '@conciv/types/rpc-types'
 import {
-  ENGINE_ERROR_STATUS,
-  failureText,
-  SOCKET_TRUST_FRAME,
-  SocketTrustFrameSchema,
-  type SocketTrustFrame,
-} from '@conciv/protocol'
-import {CONCIV_VERSION_HEADER, type RpcContext, type RpcHeaders, type RpcSocketTrust} from '@conciv/types/rpc-types'
+  RPC_PREFIX,
+  rpcHandlerOptions,
+  type RpcHandlerSetup,
+  type ServeContext,
+  type SocketStreams,
+} from './rpc-handler-options.js'
+
+type RpcServeSetup = {
+  callContext?: (logger: RequestLogger | undefined) => Promise<object>
+  drain?: (event: DrainContext) => void
+}
+
+function handlerSetup({callContext, drain}: RpcServeSetup): RpcHandlerSetup {
+  return {
+    plugins: drain === undefined ? [] : [new EvlogHandlerPlugin<ServeContext>({drain, logAbort: true})],
+    ...(callContext === undefined
+      ? {}
+      : {callContext: async (context: ServeContext) => callContext(getEvlogLogger(context))}),
+  }
+}
 
 const ADAPTER_REFUSED_STATUS = 500
 
@@ -25,24 +38,7 @@ const SOCKET_OPEN = 1
 
 const REVOKED_MESSAGE = 'this browser is no longer trusted'
 
-const MAX_UNSENT_BYTES = 8 * 1024 * 1024
-
-const SLOW_CONSUMER_MESSAGE = 'the reader fell too far behind the stream'
-
 const UnsentBytesSchema = z.object({bufferedAmount: z.number()})
-
-export const RPC_PREFIX = '/rpc'
-
-const ClientVersionSchema = z
-  .string()
-  .max(64)
-  .refine((value) => valid(value) === value.split('+')[0])
-  .optional()
-  .catch(undefined)
-
-type ServeContext = RpcContext & EvlogLoggerContext
-
-type RpcHandlerOptions = StandardHandlerOptions<ServeContext> & RPCHandlerCodecOptions<ServeContext>
 
 const TRUST_FRAME_PREFIX = JSON.stringify({type: SOCKET_TRUST_FRAME}).slice(0, -1)
 
@@ -65,98 +61,11 @@ function rpcConnectionContext(
   return {origin: new URL(requestUrl).origin, callerOrigin, engineCaller, headers}
 }
 
-type SocketStreams = {revoked: AbortSignal; replies: Set<Promise<boolean>>; unsent: () => number}
-
-function isEventIterator(value: unknown): value is AsyncIteratorObject<unknown, unknown, void> {
-  return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
-}
-
-function slowConsumer(): ORPCError<'SLOW_CONSUMER', {capacity: number}> {
-  return new ORPCError('SLOW_CONSUMER', {message: SLOW_CONSUMER_MESSAGE, data: {capacity: MAX_UNSENT_BYTES}})
-}
-
-function guardedStream(
-  stream: AsyncIteratorObject<unknown, unknown, void>,
-  streams: SocketStreams,
-): AsyncIteratorClass<unknown, unknown> {
-  const {revoked} = streams
-  const refused = Promise.withResolvers<never>()
-  refused.promise.catch(() => undefined)
-  const refuse = (): void => refused.reject(revoked.reason)
-  revoked.addEventListener('abort', refuse, {once: true})
-  if (revoked.aborted) refuse()
-  return new AsyncIteratorClass(
-    () =>
-      streams.unsent() > MAX_UNSENT_BYTES
-        ? Promise.reject(slowConsumer())
-        : Promise.race([stream.next(), refused.promise]),
-    async () => {
-      revoked.removeEventListener('abort', refuse)
-      void stream.return?.()?.catch(() => undefined)
-    },
-  )
-}
-
-function heldUntilReplied(streams: SocketStreams, replied: Promise<boolean> | undefined): void {
-  if (replied === undefined) return
-  streams.replies.add(replied)
-  void replied.finally(() => streams.replies.delete(replied))
-}
-
-function endedOnRevoke(signal: AbortSignal | undefined, streams: SocketStreams | undefined): AbortSignal | undefined {
-  if (streams === undefined) return signal
-  return AbortSignal.any(signal === undefined ? [streams.revoked] : [signal, streams.revoked])
-}
-
-type RpcCallContext = (logger: RequestLogger | undefined) => Promise<object>
-
-type RpcHandlerSetup = {callContext?: RpcCallContext; drain?: (event: DrainContext) => void}
-
-function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): RpcHandlerOptions {
-  const {callContext, drain} = setup
-  return {
-    errorStatusMap: ENGINE_ERROR_STATUS,
-    plugins: drain === undefined ? [] : [new EvlogHandlerPlugin<ServeContext>({drain, logAbort: true})],
-    routingInterceptors: [
-      async (options) =>
-        options.next({
-          ...options,
-          request: {...options.request, signal: endedOnRevoke(options.request.signal, streams)},
-          context: {
-            ...options.context,
-            headers: {...options.context.headers, ...options.request.headers},
-            clientVersion: readClientVersion(options.request.headers),
-            ...(await callContext?.(getEvlogLogger(options.context))),
-          },
-        }),
-    ],
-    clientInterceptors: [
-      (options) => {
-        if (options.context.socket?.allows(options.path) === false) {
-          throw new ORPCError('UNAUTHORIZED', {message: 'this connection is not trusted'})
-        }
-        return options.next()
-      },
-      async (options) => {
-        const output = await options.next()
-        if (streams === undefined || !isEventIterator(output)) return output
-        heldUntilReplied(streams, options.context.replied)
-        return guardedStream(output, streams)
-      },
-    ],
-  }
-}
-
-function readClientVersion(headers: RpcHeaders): string | undefined {
-  const value = headers[CONCIV_VERSION_HEADER]
-  return ClientVersionSchema.parse(Array.isArray(value) ? value[0] : value)
-}
-
 export function rpcFetchMiddleware(
   router: AnyRouter,
-  options: RpcHandlerSetup & {engineCaller?: (c: Context) => boolean} = {},
+  options: RpcServeSetup & {engineCaller?: (c: Context) => boolean} = {},
 ): MiddlewareHandler {
-  const handler = new RPCHandler<ServeContext>(router, rpcHandlerOptions(options))
+  const handler = new RPCHandler<ServeContext>(router, rpcHandlerOptions(handlerSetup(options)))
   return async (c, next) => {
     const {matched, response} = await handler.handle(c.req.raw, {
       prefix: RPC_PREFIX,
@@ -211,7 +120,7 @@ function peerSocket(held: {socket: WSContext<unknown> | null}): WebSocketLike {
 
 export function rpcWebsocketRoute(
   router: AnyRouter,
-  options: RpcHandlerSetup & {
+  options: RpcServeSetup & {
     upgrade: UpgradeWebSocket
     onError?: (message: string) => void
     gate?: (c: Context) => RpcSocketGate
@@ -225,7 +134,7 @@ export function rpcWebsocketRoute(
       replies: new Set(),
       unsent: () => unsentBytes(held.socket),
     }
-    const handler = new WebsocketRPCHandler<ServeContext>(router, rpcHandlerOptions(options, streams))
+    const handler = new WebsocketRPCHandler<ServeContext>(router, rpcHandlerOptions(handlerSetup(options), streams))
     const gate = options.gate?.(c)
     const connection = rpcConnectionContext(
       c.req.url,
