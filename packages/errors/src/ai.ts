@@ -43,6 +43,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'Its input or output schema cannot be turned into JSON Schema or a TypeScript signature.',
     fix: 'Fix the schema the tool declares.',
   },
+  TOOL_NOT_BINDABLE: {
+    status: 500,
+    message: ({tool, reason}: {tool: string; reason: string}) =>
+      `tool ${tool} is left out of the sandbox: its function cannot be built (${reason})`,
+    why: 'The sandbox calls each capability as an external_<name> function, and this name does not make one.',
+    fix: 'Give the tool a name of letters, digits and _.',
+  },
   TOOL_NOT_IN_SESSION: {
     status: 404,
     message: ({name, session}: {name: string; session: string}) =>

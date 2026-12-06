@@ -1,3 +1,4 @@
+import {Script} from 'node:vm'
 import {z} from 'zod'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import {partition} from 'es-toolkit'
@@ -11,7 +12,7 @@ import * as CodeMode from './codemode/codemode.js'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
 import * as CodeModeToolRuntime from './codemode/tool-runtime.js'
 import {defineTool, type ChatTool} from '@conciv/types/chat-tool-types'
-import type {ChatContentPart} from '@conciv/types/chat-types'
+import {CODE_MODE_EXTERNAL_PREFIX, type ChatContentPart} from '@conciv/types/chat-types'
 import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type {ConcivServerTool} from './tools.js'
 
@@ -434,10 +435,32 @@ export type ToolCatalog = {
   unavailable: UnavailableTool[]
 }
 
-const SANDBOX_IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+function sandboxWrapper(name: string): Effect.Effect<string, EvlogError> {
+  return Effect.try({
+    try: () => new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`),
+    catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),
+  }).pipe(Effect.as(name))
+}
 
-function bindable(tool: UnavailableTool): boolean {
-  return SANDBOX_IDENTIFIER.test(tool.name)
+function wrapped(capability: CodeCapability): Effect.Effect<CodeCapability, UnavailableTool> {
+  return sandboxWrapper(capability.name).pipe(
+    Effect.as(capability),
+    Effect.mapError((error) => ({name: capability.name, error})),
+  )
+}
+
+function bindableTools(tools: readonly UnavailableTool[]): UnavailableTool[] {
+  return Effect.runSync(Effect.partition(tools, (tool) => sandboxWrapper(tool.name).pipe(Effect.as(tool))))[0]
+}
+
+function offeredSplit(
+  capabilities: readonly CodeCapability[],
+  codeMode: boolean,
+): {sandboxed: CodeCapability[]; direct: CodeCapability[]; unavailable: UnavailableTool[]} {
+  const [readable, unreadable] = readableCapabilities(capabilities)
+  const [candidates, direct] = partition(readable, (capability) => codeMode && capability.direct !== true)
+  const [sandboxed, unbound] = Effect.runSync(Effect.partition(candidates, wrapped))
+  return {sandboxed, direct, unavailable: [...unreadable, ...unbound]}
 }
 
 function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
@@ -475,8 +498,7 @@ export function declaredText(error: EvlogError): string {
 }
 
 export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
-  const [readable, unavailable] = readableCapabilities(capabilities)
-  const [sandboxed, direct] = partition(readable, (capability) => codeMode && capability.direct !== true)
+  const {sandboxed, direct, unavailable} = offeredSplit(capabilities, codeMode)
   return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct, unavailable}
 }
 
@@ -485,12 +507,11 @@ export function chatToolSet(
   request: ToolRequest,
   codeMode: boolean,
 ): ChatToolSet {
-  const [readable, unavailable] = readableCapabilities(capabilities)
-  const [sandboxed, directed] = partition(readable, (capability) => codeMode && capability.direct !== true)
+  const {sandboxed, direct: directed, unavailable} = offeredSplit(capabilities, codeMode)
   return {
     unavailable,
     refusing: codeMode
-      ? unavailable.filter(bindable).map((tool) => chatTool(rejectedCapability(tool), request, true))
+      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true))
       : [],
     ...(codeMode ? sandboxDiscovery(sandboxed) : {inventory: undefined, search: null}),
     codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
