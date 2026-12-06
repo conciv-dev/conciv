@@ -46,7 +46,6 @@ export {
   toolCatalog,
   toolDomainCapabilities,
   type CodeCapability,
-  declaredText,
   type ToolCatalog,
   type ToolDomain,
   type UnavailableTool,

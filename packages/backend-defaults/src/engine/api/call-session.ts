@@ -16,11 +16,10 @@ import {
 } from '@conciv/protocol'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, declaredText} from '@conciv/errors'
 import type {SessionScope} from '../runtime/scope-types.js'
 import type {EngineRuntime} from '../lib/logging.js'
 import {
-  declaredText,
   type ChatPlane,
   type CodeCapability,
   type CodeRunner,

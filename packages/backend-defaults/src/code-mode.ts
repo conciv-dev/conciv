@@ -495,10 +495,6 @@ function readableCapabilities(capabilities: readonly CodeCapability[]): [CodeCap
   return Effect.runSync(Effect.partition(capabilities, readableSchemas))
 }
 
-export function declaredText(error: EvlogError): string {
-  return error.code === undefined ? error.message : `${error.code}: ${error.message}`
-}
-
 export function toolCatalog(capabilities: readonly CodeCapability[], codeMode: boolean): ToolCatalog {
   const {sandboxed, direct, unavailable} = offeredSplit(capabilities, codeMode)
   return {inventory: sandboxed.length === 0 ? null : sandboxDiscovery(sandboxed).inventory, direct, unavailable}

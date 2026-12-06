@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, declaredText} from '@conciv/errors'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
@@ -14,7 +14,7 @@ import {
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
 import corePackage from '../../../package.json' with {type: 'json'}
-import {declaredText, type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../backend-defaults.js'
+import {type CodeCapability, type ToolCatalog, type UnavailableTool} from '../../backend-defaults.js'
 import {createMCPServer, DISCOVER_DESCRIPTION, nestedInput} from '../../ai.js'
 import {loopbackHostAllowlist} from '../lib/cors.js'
 import {callTrace} from './call-trace.js'
