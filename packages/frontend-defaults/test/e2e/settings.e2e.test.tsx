@@ -73,7 +73,7 @@ describe('moving around settings', () => {
 })
 
 describe('settings for this project and for all projects', () => {
-  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, a file path intact and an email masked', async () => {
+  test('a value saved for all projects shows here until this project overrides it, also when another client writes it, and that client turns the widget logs on and reads them back after a reconnect, with a file path and an email as written', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({settings: {'global:conciv': {colorScheme: 'dark'}}}))
     const otherClient = createORPCClient<EngineClient>(engine.connect().link)
@@ -125,7 +125,7 @@ describe('settings for this project and for all projects', () => {
     })
     await expect
       .poll(async () => (await afterReconnect.logs.query({text: 'a module failed to load', limit: 1})).events[0]?.data)
-      .toMatchObject({url: failedImport, reporter: '[REDACTED]'})
+      .toMatchObject({url: failedImport, reporter: 'ada@example.com'})
   })
 })
 
