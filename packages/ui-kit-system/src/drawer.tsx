@@ -1,8 +1,10 @@
 import {
   createContext,
   createMemo,
+  createSignal,
   from,
   mergeProps,
+  on,
   Show,
   splitProps,
   useContext,
@@ -31,26 +33,28 @@ const BACKDROP =
   'inset-0 z-2147483646 is-hidden:hidden bg-chat-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
 const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
 const CONTENT =
-  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
+  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-pass-through:border-chat-line-2 data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-chat-fill-soft data-pass-through:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
 const BOTTOM =
-  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
+  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:pad-drawer-translate data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
 const TOP =
-  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top'
+  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top child-grabber:data-swipe-up:items-start'
 const LEFT =
   'data-swipe-left:w-full data-swipe-left:max-w-100 data-swipe-left:border-r data-swipe-left:rounded-r-chat-surface-lg data-swipe-left:after:inset-y-0 data-swipe-left:after:right-full data-swipe-left:after:w-12 data-swipe-left:data-open:anim-drawer-in-left data-swipe-left:data-closed:anim-drawer-out-left'
 const RIGHT =
   'data-swipe-right:w-full data-swipe-right:max-w-100 data-swipe-right:border-l data-swipe-right:rounded-l-chat-surface-lg data-swipe-right:after:inset-y-0 data-swipe-right:after:left-full data-swipe-right:after:w-12 data-swipe-right:data-open:anim-drawer-in-right data-swipe-right:data-closed:anim-drawer-out-right'
-const GRABBER = 'group shrink-0 flex justify-center py-5 cursor-grab active:cursor-grabbing touch-none select-none'
+const GRABBER =
+  'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
 const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
 const SWIPE_AREA =
   'z-2147483646 data-swipe-up:inset-x-0 data-swipe-up:bottom-0 data-swipe-up:h-6 data-swipe-down:inset-x-0 data-swipe-down:top-0 data-swipe-down:h-6 data-swipe-left:inset-y-0 data-swipe-left:right-0 data-swipe-left:w-6 data-swipe-right:inset-y-0 data-swipe-right:left-0 data-swipe-right:w-6'
 const INDENT_BACKGROUND = 'absolute inset-0 bg-black'
 const INDENT =
   'relative z-0 bg-chat-panel origin-top will-change-transform drawer-indent ease-chat-drawer motion-reduce:transition-none'
-const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-0 flex items-center gap-2'
+const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
 const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
 const DESCRIPTION = 'text-chat-text-2 text-chat-xs margin-reset'
-const BODY = 'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-0 overflow-x-auto overflow-y-auto overscroll-contain'
+const BODY =
+  'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
 
 type Placement = keyof typeof SWIPE_DIRECTION
@@ -188,7 +192,7 @@ function GrabberIndicator(props: ComponentProps<typeof Ark.GrabberIndicator>): J
 
 function Header(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <div data-part="header" {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
@@ -231,6 +235,12 @@ function Place(props: {contained: boolean; children: JSX.Element}): JSX.Element 
 
 type DrawerName = {title: string; label?: never} | {label: string; title?: never}
 
+function fractionsOfContent(snapPoints: zagDrawer.SnapPoint[], contentSize: number): zagDrawer.SnapPoint[] {
+  return snapPoints.map((point) =>
+    typeof point === 'number' && point <= 1 ? `${Math.round(point * contentSize)}px` : point,
+  )
+}
+
 function ReadyMadeDrawer(
   props: DrawerName & {
     open: boolean
@@ -240,33 +250,86 @@ function ReadyMadeDrawer(
     modal?: boolean
     trapFocus?: boolean
     contained?: boolean
+    actions?: JSX.Element
+    onInteractOutside?: (event: zagDrawer.InteractOutsideEvent) => void
     children: JSX.Element
   },
 ): JSX.Element {
   const placement = () => props.placement ?? 'bottom'
+  const passThrough = () => props.contained === true && props.modal === false
+  const [machine, setMachine] = createSignal<UseDrawerReturn>()
+  const contentSize = createMemo(() => machine()?.().getContentSize() ?? null)
+  const snapPoints = createMemo(() => {
+    const size = contentSize()
+    if (props.contained !== true || props.snapPoints === undefined || size === null) return props.snapPoints
+    return fractionsOfContent(props.snapPoints, size)
+  })
+  const active = createMemo(
+    on(
+      () => props.open,
+      () => createSignal(0),
+    ),
+  )
+  const api = useDrawer({
+    get open() {
+      return props.open
+    },
+    onOpenChange: (details) => props.onOpenChange?.(details.open),
+    onInteractOutside: (event) => props.onInteractOutside?.(event),
+    get swipeDirection() {
+      return SWIPE_DIRECTION[placement()]
+    },
+    get snapPoints() {
+      return snapPoints()
+    },
+    get snapPoint() {
+      return props.contained === true ? snapPoints()?.[active()[0]()] : undefined
+    },
+    onSnapPointChange: (details) => {
+      const index = (snapPoints() ?? []).findIndex(
+        (point, at) => point === details.snapPoint || props.snapPoints?.[at] === details.snapPoint,
+      )
+      if (index >= 0) active()[1](index)
+    },
+    get modal() {
+      return props.modal ?? true
+    },
+    get trapFocus() {
+      return props.trapFocus ?? props.modal ?? true
+    },
+  })
+  setMachine(() => api)
   return (
-    <Root
-      open={props.open}
-      onOpenChange={(details) => props.onOpenChange?.(details.open)}
-      swipeDirection={SWIPE_DIRECTION[placement()]}
-      snapPoints={props.snapPoints}
-      modal={props.modal ?? true}
-      trapFocus={props.trapFocus ?? props.modal ?? true}
-      lazyMount
-      unmountOnExit
-    >
+    <Ark.RootProvider value={api} lazyMount unmountOnExit>
       <Place contained={props.contained ?? false}>
-        <Backdrop contained={props.contained} />
+        <Show when={!passThrough()}>
+          <Backdrop contained={props.contained} />
+        </Show>
         <Positioner contained={props.contained}>
-          <Content aria-label={props.title === undefined ? props.label : undefined}>
+          <Content
+            aria-label={props.title === undefined ? props.label : undefined}
+            data-pass-through={passThrough() ? '' : undefined}
+          >
             <Show when={placement() === 'bottom'}>
               <Grabber>
                 <GrabberIndicator />
               </Grabber>
             </Show>
             <Header>
-              <Show when={props.title} fallback={<span class="flex-1" />}>
-                {(title) => <Title>{title()}</Title>}
+              <Show when={props.title}>{(title) => <Title>{title()}</Title>}</Show>
+              <Show
+                when={props.actions}
+                fallback={
+                  <Show when={props.title === undefined}>
+                    <span class="flex-1" />
+                  </Show>
+                }
+              >
+                {(actions) => (
+                  <div class={`flex gap-1 min-w-0 items-center ${props.title === undefined ? 'flex-1' : 'shrink-0'}`}>
+                    {actions()}
+                  </div>
+                )}
               </Show>
               <CloseTrigger />
             </Header>
@@ -279,7 +342,7 @@ function ReadyMadeDrawer(
           </Content>
         </Positioner>
       </Place>
-    </Root>
+    </Ark.RootProvider>
   )
 }
 

@@ -39,6 +39,7 @@ import {
   Menu,
   Popover,
   RelativeTime,
+  FormatNumber,
   Select,
   StatusDot,
   Switch,
@@ -307,6 +308,7 @@ const publicUi: Ui = {
     </Popover.Root>
   ),
   RelativeTime: (props) => <RelativeTime value={props.value} />,
+  FormatNumber: (props) => <FormatNumber {...props} />,
   Avatar: (props) => (
     <Avatar.Root role="img" aria-label={props.name}>
       <Show when={props.src}>{(src) => <Avatar.Image src={src()} alt={props.name} />}</Show>
