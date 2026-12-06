@@ -70,6 +70,7 @@ export type ThreadVirtualizerConfig = {
   exactAt: (index: number) => boolean
   scrollMargin: Accessor<number>
   overscan: Accessor<number>
+  onNearStart: () => void
 }
 
 type ThreadLanding = {
@@ -232,6 +233,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (element) settleLanding(element)
     syncAtEnd()
     if (element?.isConnected) rememberAnchor(element)
+    reachStart()
   }
 
   const onAncestryMutated = (records: MutationRecord[], element: HTMLElement): void => {
@@ -264,7 +266,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     observeElementRect,
     observeElementOffset,
     scrollToFn,
-    onChange: () => update(),
+    onChange: () => {
+      update()
+      reachStart()
+    },
     useAnimationFrameWithResizeObserver: true,
   })
 
@@ -277,7 +282,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const [items, setItems] = createStore(instance.getVirtualItems())
   const [totalSize, setTotalSize] = createSignal(instance.getTotalSize())
   const [measured, setMeasured] = createSignal(false)
-  const [edges, setEdges] = createStore({atEnd: true, nearStart: false})
+  const [edges, setEdges] = createStore<{atEnd: boolean; start: string | undefined}>({atEnd: true, start: undefined})
 
   const liveAtEnd = (): boolean => {
     const element = config.scrollElement()
@@ -299,7 +304,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const syncAtEnd = () => {
-    setEdges({atEnd: followingReader(), nearStart: liveNearStart()})
+    setEdges('atEnd', followingReader())
+  }
+
+  const reachStart = (): void => {
+    const start = untrack(() => (liveNearStart() ? config.keyAt(0) : undefined))
+    if (start === edges.start) return
+    setEdges('start', start)
+    if (start !== undefined) untrack(config.onNearStart)
   }
 
   const onViewportResized = (): void => {
@@ -411,7 +423,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     totalSize,
     measured,
     atEnd: () => edges.atEnd,
-    nearStart: () => edges.nearStart,
+    nearStart: () => edges.start !== undefined,
     landOnEnd: returnToEnd,
     glideToEnd,
     measureRow: (element) =>

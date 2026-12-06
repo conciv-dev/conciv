@@ -1,5 +1,5 @@
 import {createMemo, createUniqueId, Match, Show, Suspense, Switch, untrack, type JSX} from 'solid-js'
-import {useInfiniteQuery, useQuery} from '@conciv/client'
+import {useInfiniteQuery} from '@conciv/client'
 import {
   Button,
   ClipboardCopyButton,
@@ -10,7 +10,7 @@ import {
   useFormatHotkey,
   useHotkeys,
 } from '@conciv/ui-kit-system'
-import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, useThreadViewport, type Chat} from '@conciv/ui-kit-chat'
+import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '@conciv/ui-kit-chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {useAnnounce, useAppData} from '../app/context.js'
@@ -121,11 +121,13 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
                 <PreviewThread
                   windows={data().pages}
                   matched={props.target.matched}
-                  sessionKey={Object.values(props.target.read).join(':')}
-                  more={pages.hasNextPage}
                   loading={pages.isFetchingNextPage}
                   failed={pages.isFetchNextPageError}
-                  load={() => pages.fetchNextPage().then(() => true)}
+                  load={() => void pages.fetchNextPage()}
+                  onNearStart={() => {
+                    if (pages.hasNextPage && !pages.isFetchingNextPage && !pages.isFetchNextPageError)
+                      void pages.fetchNextPage()
+                  }}
                   onViewport={(element) => {
                     viewport = element
                   }}
@@ -168,11 +170,10 @@ function ResumeCopyButton(props: {command: string}): JSX.Element {
 function PreviewThread(props: {
   windows: readonly {messages: ChatMessage[]}[]
   matched: string[]
-  sessionKey: string
-  more: boolean
   loading: boolean
   failed: boolean
-  load: () => Promise<boolean>
+  load: () => void
+  onNearStart: () => void
   onViewport: (element: HTMLElement) => void
 }): JSX.Element {
   const matched = untrack(() => props.matched)
@@ -192,16 +193,9 @@ function PreviewThread(props: {
   return (
     <MarkdownHighlightProvider value={matched}>
       <ChatProvider chat={chat}>
-        <Thread>
+        <Thread onNearStart={props.onNearStart}>
           <Thread.Viewport ref={props.onViewport}>
-            <EarlierMessages
-              sessionKey={props.sessionKey}
-              oldest={messages()[0]?.id ?? null}
-              more={props.more}
-              loading={props.loading}
-              failed={props.failed}
-              load={props.load}
-            />
+            <EarlierMessages loading={props.loading} failed={props.failed} load={props.load} />
             <Thread.Welcome>
               <Empty.Root>
                 <Empty.Header>
@@ -228,24 +222,7 @@ function PreviewLoading(): JSX.Element {
   )
 }
 
-function EarlierMessages(props: {
-  sessionKey: string
-  oldest: string | null
-  more: boolean
-  loading: boolean
-  failed: boolean
-  load: () => Promise<boolean>
-}): JSX.Element {
-  const viewport = useThreadViewport()
-  const wanted = () => viewport.isNearTop() && props.more && !props.loading && !props.failed
-  useQuery(() => ({
-    queryKey: ['session-preview-earlier', props.sessionKey, props.oldest],
-    queryFn: props.load,
-    enabled: wanted(),
-    refetchOnWindowFocus: false,
-    gcTime: 0,
-    retry: false,
-  }))
+function EarlierMessages(props: {loading: boolean; failed: boolean; load: () => void}): JSX.Element {
   return (
     <>
       <Show when={props.loading}>
@@ -257,7 +234,7 @@ function EarlierMessages(props: {
         <div class={EARLIER}>
           <div class={FAILED} role="alert">
             <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
-            <Button variant="outline-danger" onClick={() => void props.load()}>
+            <Button variant="outline-danger" onClick={() => props.load()}>
               Retry
             </Button>
           </div>

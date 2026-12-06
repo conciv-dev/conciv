@@ -12,7 +12,7 @@ import {
   type JSX,
   splitProps,
 } from 'solid-js'
-import {useQuery, type ChatSession, useMutationState, useIsFetching} from '@conciv/client'
+import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
 import {z} from 'zod'
 import {useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
@@ -37,7 +37,6 @@ import {
   type TurnItem,
   type ThreadTurnProps,
   type TurnPrefixSource,
-  useThreadViewport,
 } from '@conciv/ui-kit-chat'
 import type {DraftItem, PermissionReply} from '@conciv/types/chat-types'
 import {nowTitle} from '@conciv/ui-kit-chat-tools'
@@ -185,33 +184,32 @@ const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-i
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
 const FAILED = 'flex items-center gap-2 text-chat-danger text-chat-sm leading-inherit'
 
-function OlderMessages(props: {sessionId: string; chat: ChatSession}): JSX.Element {
-  const viewport = useThreadViewport()
-  const thread = useThread()
-  const pagesKey = () => ['older-messages', props.sessionId]
-  const loading = useIsFetching(() => ({queryKey: pagesKey()}))
-  const wanted = () => viewport.isNearTop() && props.chat.hasOlderMessages() && loading() === 0
-  const oldestId = createMemo(() => thread.turns[0]?.key ?? null)
-  const older = useQuery(() => ({
-    queryKey: [...pagesKey(), oldestId()],
-    queryFn: () => props.chat.loadOlderMessages().then(() => true),
-    enabled: wanted() ? (query) => query.state.status !== 'error' : false,
-    refetchOnWindowFocus: false,
-    gcTime: 0,
-    retry: false,
+function createOlderMessages(sessionId: string, chat: ChatSession) {
+  const load = useMutation(() => ({
+    scope: {id: `older-messages:${sessionId}`},
+    mutationFn: () => chat.loadOlderMessages(),
   }))
+  return {
+    load,
+    reachedStart: () => {
+      if (chat.hasOlderMessages() && !load.isPending && !load.isError) load.mutate()
+    },
+  }
+}
+
+function OlderMessages(props: {load: CreateMutationResult<void, Error, void>}): JSX.Element {
   return (
     <>
-      <Show when={loading() > 0}>
+      <Show when={props.load.isPending}>
         <div class={`${OVERLAY} ${DEFERRED}`}>
           <ConversationSkeleton label="Loading earlier messages" />
         </div>
       </Show>
-      <Show when={older.isError}>
+      <Show when={props.load.isError}>
         <div class={OVERLAY}>
           <div class={FAILED} role="alert">
             <span class="flex-1 text-cap-box">Couldn’t load earlier messages.</span>
-            <Button variant="outline-danger" onClick={() => void older.refetch()}>
+            <Button variant="outline-danger" onClick={() => props.load.mutate()}>
               Retry
             </Button>
           </div>
@@ -476,6 +474,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const sessionId = untrack(() => props.sessionId)
   const harness = useSessionHarness(() => sessionId)
   const chat = pane.chat()
+  const older = createOlderMessages(sessionId, chat)
   let paneBody: HTMLDivElement | undefined
 
   const isThinking = () => chat.status() === 'submitted'
@@ -649,14 +648,14 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
           class={`chat-density flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
         >
           <SessionLinks pane={pluginSession}>
-            <Thread>
+            <Thread onNearStart={older.reachedStart}>
               <Thread.Viewport>
                 <Suspense fallback={<ConversationSkeleton />}>
                   <Show
                     when={!chat.isHydrating()}
                     fallback={<ConversationLoading reopened={props.opened.reopened} sessionId={sessionId} />}
                   >
-                    <OlderMessages sessionId={sessionId} chat={chat} />
+                    <OlderMessages load={older.load} />
                     <Show when={!chat.loadFailed()}>
                       <Thread.Welcome>
                         <EmptyState onStarter={sendFromButton} />
