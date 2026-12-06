@@ -9,14 +9,14 @@ import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {type ExchangeRefusal} from '@conciv/protocol'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {createConcivStateDir} from '@conciv/types/state-dir'
+import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
   grantBrowser,
   readTrustedBrowsers,
   tokenHash,
   type BrowserRequester,
-} from '@conciv/types/engine-trust'
+} from '@conciv/home/engine-trust'
 import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'

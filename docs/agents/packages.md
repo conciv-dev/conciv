@@ -16,7 +16,7 @@ The rest:
   defaults or app. The page plugin's tools, connection and tab handling are in `@internal/plugin-page` (private, a built-in like the terminal, configured by its id `conciv.page`), and its rpc contract is `@conciv/protocol/page`; the engine
   knows nothing about tabs. pty is the exception that stays in the engine (`backend-defaults`).
 - `@conciv/protocol` (the oRPC contract and shared schemas), `@conciv/types` (wire types), `@conciv/client` (the
-  browser's engine connection and rpc client), `@conciv/home` (the per-user home registry),
+  browser's engine connection and rpc client), `@conciv/home` (the per-user home registry, and the Node helpers for a project's state dir, its trusted browsers and the migration lock),
   `@conciv/harness` (harness adapters), `@conciv/serve` (the node HTTP server), `@conciv/simulation` (the
   simulation: the scripted agent and fixed network table, switched on with `CONCIV_SIMULATE`; and the driver side of
   the widget's drive mode, `@conciv/simulation/frontend`: with `CONCIV_DRIVE` set the engine listens on the manifest's

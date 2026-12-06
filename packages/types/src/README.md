@@ -6,7 +6,8 @@ Zod schemas and TypeScript types for the conciv wire protocol: chat sessions and
 
 ## Interface
 
-- One file per concern, one `package.json` subpath per file: chat (`chat-*.ts`), harness contracts (`harness-types.ts`), rpc paths and headers (`rpc-types.ts`, `RPC_WS_PATH` is `'/rpc-ws'`), engine trust (`engine-trust.ts`), the window events the widget reports to its host (`event-bus.ts`: connection changed, panel toggled, dock reveal; the widget sends them, it takes no command through them), config (`config-types.ts`), terminal control (`terminal-types.ts`), UI input and markers (`ui-types.ts`), ports (`connect-ports.ts`), the state dir's name (`state-types.ts`, no Node import, so a browser bundle can name it) and the Node helpers that create it (`state-dir.ts`: `concivStateDir`, `createConcivStateDir`), the migration lock (`migration-lock.ts`, node only: `openDatabase` and `takeMigrationLock`, the one lock `home.db` and the engine's `conciv.db` migrate under; it lives here because both openers depend on this package and it depends on no workspace package).
+- One file per concern, one `package.json` subpath per file: chat (`chat-*.ts`), harness contracts (`harness-types.ts`), rpc paths and headers (`rpc-types.ts`, `RPC_WS_PATH` is `'/rpc-ws'`), the window events the widget reports to its host (`event-bus.ts`: connection changed, panel toggled, dock reveal; the widget sends them, it takes no command through them), config (`config-types.ts`), terminal control (`terminal-types.ts`), UI input and markers (`ui-types.ts`), ports (`connect-ports.ts`), the state dir's name (`state-types.ts`).
+- Wire types only, no Node logic: no module here imports `node:*`. The Node helpers that create the state dir, the browser trust file and the migration lock live in `@conciv/home` (`state-dir`, `engine-trust`, `migration-lock`).
 
 ## Invariants
 

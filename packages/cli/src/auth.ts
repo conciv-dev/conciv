@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {argument, command, description, name, route, schema, toggle} from '@bomb.sh/router'
 import {makeRpcClient} from '@conciv/client'
-import {readTrustedBrowsers, revokeBrowsers} from '@conciv/types/engine-trust'
+import {readTrustedBrowsers, revokeBrowsers} from '@conciv/home/engine-trust'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {discoveredEngine, scopedOrigin} from './engine-origin.js'
 import {engineAnswer} from './request.js'

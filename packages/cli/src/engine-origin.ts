@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {differenceBy, partition} from 'es-toolkit'
 import {checkEngines, concivHome} from '@conciv/home'
 import type {SessionId} from '@conciv/types/chat-types'
-import {concivStateDir} from '@conciv/types/state-dir'
+import {concivStateDir} from '@conciv/home/state-dir'
 import {askAgain, askTabs, ENGINE_READ_MS, PROBE_MS, silence, type Silent, type TabAsk} from './engine-read.js'
 import {cliErrors} from '@conciv/errors'
 

@@ -1,5 +1,5 @@
 import {drizzle} from 'drizzle-orm/node-sqlite'
-import {openDatabase, takeMigrationLock} from '@conciv/types/migration-lock'
+import {openDatabase, takeMigrationLock} from '../migration-lock.js'
 
 export function openMigratedDb(options: {
   file: string

@@ -2,7 +2,7 @@ import {mkdir, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
 import {causeFrom, toolErrors} from '@conciv/errors'
-import {CONCIV_STATE_DIR} from './state-types.js'
+import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 
 export function concivStateDir(root: string): string {
   return join(root, CONCIV_STATE_DIR)

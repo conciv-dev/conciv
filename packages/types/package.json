@@ -86,18 +86,6 @@
       "types": "./dist/state-types.d.ts",
       "import": "./dist/state-types.js"
     },
-    "./state-dir": {
-      "types": "./dist/state-dir.d.ts",
-      "import": "./dist/state-dir.js"
-    },
-    "./migration-lock": {
-      "types": "./dist/migration-lock.d.ts",
-      "import": "./dist/migration-lock.js"
-    },
-    "./engine-trust": {
-      "types": "./dist/engine-trust.d.ts",
-      "import": "./dist/engine-trust.js"
-    },
     "./event-bus": {
       "types": "./dist/event-bus.d.ts",
       "import": "./dist/event-bus.js"
