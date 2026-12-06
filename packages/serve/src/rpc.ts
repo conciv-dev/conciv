@@ -10,7 +10,13 @@ import type {DrainContext, RequestLogger} from 'evlog'
 import {valid} from 'semver'
 import {z} from 'zod'
 import {serveErrors} from '@conciv/errors'
-import {ENGINE_ERROR_STATUS, failureText, SOCKET_TRUST_FRAME, SocketTrustFrameSchema} from '@conciv/protocol'
+import {
+  ENGINE_ERROR_STATUS,
+  failureText,
+  SOCKET_TRUST_FRAME,
+  SocketTrustFrameSchema,
+  type SocketTrustFrame,
+} from '@conciv/protocol'
 import {CONCIV_VERSION_HEADER, type RpcContext, type RpcHeaders, type RpcSocketTrust} from '@conciv/types/rpc-types'
 
 const ADAPTER_REFUSED_STATUS = 500
@@ -46,7 +52,7 @@ export type RpcSocketGate = {
   trust: RpcSocketTrust
   engineCaller: boolean
   open: (socket: Pick<WSContext<unknown>, 'close'>) => void
-  present: (token: string) => void
+  present: (frame: SocketTrustFrame) => void
   close: () => void
 }
 
@@ -176,10 +182,10 @@ function peerFrame(data: WSMessageReceive): string | ArrayBuffer | null {
   return null
 }
 
-function trustFrameToken(frame: string | ArrayBuffer): string | null {
+function trustFrame(frame: string | ArrayBuffer): SocketTrustFrame | null {
   if (typeof frame !== 'string' || !frame.startsWith(TRUST_FRAME_PREFIX)) return null
   const parsed = SocketTrustFrameSchema.safeParse(parsedJson(frame))
-  return parsed.success ? parsed.data.token : null
+  return parsed.success ? parsed.data : null
 }
 
 function parsedJson(frame: string): unknown {
@@ -248,9 +254,9 @@ export function rpcWebsocketRoute(
         held.socket = ws
         const frame = peerFrame(event.data)
         if (frame === null) return
-        const token = trustFrameToken(frame)
-        if (token !== null) {
-          gate?.present(token)
+        const trust = trustFrame(frame)
+        if (trust !== null) {
+          gate?.present(trust)
           return
         }
         const replying = Promise.withResolvers<boolean>()

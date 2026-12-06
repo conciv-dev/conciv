@@ -115,6 +115,9 @@ Your tab is listed, with the page it shows. This output leaves out the project's
 
 The agent sees the same list through its `list_tabs` tool. When your project gives conciv a system prompt, each of its
 rows there also carries `instructions`: the project's rules for that tab, which the agent follows on every call into it.
+A page whose widget still waits for its authorization code is listed there too, with `state: "unauthorized"`, its
+`href` and `pageTitle`, and `authorize`: the agent asks you to enter the code your dev server printed, and acts in that
+page only once you do.
 
 </Step>
 </Steps>

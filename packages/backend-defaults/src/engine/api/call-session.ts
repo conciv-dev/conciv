@@ -132,9 +132,12 @@ export async function admit(
   return {scope: await deps.sessionFor(null, null), tab: null, outside: false, allow: allowed}
 }
 
-async function readable(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<boolean> {
-  if (await deps.tabOpen(tab)) return true
-  return kind === 'read' && (await deps.tabRows(tab)).length > 0
+async function tabRefusal(deps: CallDeps, tab: SessionId, kind: CallKind): Promise<string | null> {
+  if (await deps.tabOpen(tab)) return null
+  const [row] = await deps.tabRows(tab)
+  if (row?.state === 'unauthorized') return declaredText(aiErrors.TAB_NOT_AUTHORIZED({tab, href: row.href}))
+  if (kind === 'read' && row !== undefined) return null
+  return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
 }
 
 async function admitHub(
@@ -145,7 +148,8 @@ async function admitHub(
   kind: CallKind,
 ): Promise<Admitted | string> {
   if (tab === undefined) return {scope: await deps.sessionFor(null, nativeId), tab: null, outside: true, allow: allowed}
-  if (!(await readable(deps, tab, kind))) return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
+  const refused = await tabRefusal(deps, tab, kind)
+  if (refused !== null) return refused
   const scope = deps.forSession(tab)
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, client, signal)) ?? (await deps.hubRefusal(client))
