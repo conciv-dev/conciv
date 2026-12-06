@@ -82,7 +82,6 @@ function openPanelOn(
     waitingOn: string | undefined
     onPanel: boolean
     warm: string | undefined
-    replace: boolean
     state: MoveState
   },
 ): Promise<void> {
@@ -93,10 +92,9 @@ function openPanelOn(
       to: '/panel/$sessionId',
       params: {sessionId},
       search: {open: true},
-      replace: input.replace,
       state: input.state,
     })
-  return router.navigate({to: '/panel', search: {open: true}, replace: input.replace, state: input.state})
+  return router.navigate({to: '/panel', search: {open: true}, state: input.state})
 }
 
 export const Route = createRootRouteWithContext<ConcivRouterContext>()({
@@ -337,7 +335,6 @@ function RootChrome(props: {
       waitingOn: waiting().at(-1)?.sessionId,
       onPanel: Boolean(panelMatch() || connectMatch()),
       warm: warm.sessionId(),
-      replace: Boolean(quickMatch()),
       state,
     })
   }
