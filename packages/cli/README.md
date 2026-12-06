@@ -44,9 +44,9 @@ agent can find and drive your open conciv tabs. `mcp serve --agent <agent>` is t
 agent runs; `connect` installs the latest `@conciv/cli` with `npm install -g --prefix <conciv home>/hub` and
 registers it under the name `conciv` as
 `node <conciv home>/hub/lib/node_modules/@conciv/cli/dist/bin.js mcp serve --agent <agent>` (on Windows
-`<conciv home>/hub/node_modules/...`, without `lib`). A dev server that starts while an agent is connected runs the
-same install in the background. When the install fails (offline, no `npm`), it registers `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead; run
-`connect` again later to move to the installed one. It passes each call to
+`<conciv home>/hub/node_modules/...`, without `lib`). A dev server that starts while an agent is connected updates an
+installed hub in the background. When the install fails (offline, no `npm`), it registers `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent <agent>` instead; an agent left on npx moves to the installed hub when you
+run `connect` again. It passes each call to
 the running dev server that holds the tab, through that server's own MCP, so any version works with any dev server. See [Connect your agents](https://conciv.dev/docs/quick-start/agents).
 
 ## Drive the app
