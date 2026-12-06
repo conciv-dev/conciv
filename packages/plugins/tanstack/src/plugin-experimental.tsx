@@ -42,8 +42,8 @@ const LABEL = 'TanStack inspector active'
 function InspectorChip(props: {readonly ui: Ui; readonly logo: IconName}): JSX.Element {
   return (
     <props.ui.Tooltip value={LABEL}>
-      <span role="status" aria-label={LABEL} class="inline-flex gap-1.25 whitespace-nowrap items-center">
-        <props.ui.Icon name={props.logo} size="small" class="block" />
+      <span role="status" aria-label={LABEL} class="inline-flex gap-1.25 whitespace-nowrap items-baseline">
+        <props.ui.Icon name={props.logo} size="small" class="block self-center" />
         {LABEL}
       </span>
     </props.ui.Tooltip>

@@ -13,9 +13,10 @@ const COLOR_MODES = [
 ]
 
 const CHAT_WIDTHS = [
-  {value: 'focused', label: 'Focused'},
-  {value: 'default', label: 'Default'},
+  {value: 'full', label: 'Full'},
   {value: 'wide', label: 'Wide'},
+  {value: 'centered', label: 'Centered'},
+  {value: 'focused', label: 'Focused'},
 ]
 
 const WEB_LAUNCHERS = [
