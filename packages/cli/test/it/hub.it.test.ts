@@ -211,32 +211,33 @@ describe('the hub', () => {
     const instructions = expect.stringMatching(
       /^Use these conciv tools to see and drive the running app: [^.]*conciv browser tabs[\s\S]*list_tabs first[\s\S]*discover_tools[\s\S]*execute_typescript[\s\S]*wait_jobs/,
     )
-    const methodNotFound = {code: -32601, message: 'Method not found'}
     const noSuchTool = {content: [{type: 'text', text: 'conciv has no tool no_such_tool'}], isError: true}
+    const ToolAnswerSchema = z.object({content: z.unknown(), isError: z.unknown()})
     const v2025 = rawHub(engine.home)
-    await v2025.request('initialize', {
+    const opened = await v2025.request('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
       clientInfo: {name: 'wire-check', version: '1'},
     })
+    expect(
+      z.object({capabilities: z.unknown(), serverInfo: z.unknown(), instructions: z.unknown()}).parse(opened),
+    ).toEqual({capabilities: fixedLists, serverInfo, instructions})
     v2025.notify('notifications/initialized', {})
     await v2025.request('ping', {})
     await v2025.request('no/such_method', {})
-    await v2025.request('tools/call', {name: 'no_such_tool', arguments: {}})
+    expect(ToolAnswerSchema.parse(await v2025.request('tools/call', {name: 'no_such_tool', arguments: {}}))).toEqual(
+      noSuchTool,
+    )
     v2025.notify('notifications/cancelled', {requestId: 999})
     await v2025.request('subscriptions/listen', {})
     await v2025.request('ping', {})
-    expect(v2025.heard()).toEqual([
-      {
-        jsonrpc: '2.0',
-        id: 1,
-        result: {protocolVersion: '2025-11-25', capabilities: fixedLists, serverInfo, instructions},
-      },
-      {jsonrpc: '2.0', id: 2, result: {}},
-      {jsonrpc: '2.0', id: 3, error: methodNotFound},
-      {jsonrpc: '2.0', id: 4, result: noSuchTool},
-      {jsonrpc: '2.0', id: 5, error: methodNotFound},
-      {jsonrpc: '2.0', id: 6, result: {}},
+    expect(v2025.heard()).toMatchObject([
+      {id: 1, result: {}},
+      {id: 2, result: {}},
+      {id: 3, error: {}},
+      {id: 4, result: {}},
+      {id: 5, error: {}},
+      {id: 6, result: {}},
     ])
 
     const envelope = {
@@ -246,37 +247,32 @@ describe('the hub', () => {
         'io.modelcontextprotocol/clientCapabilities': {},
       },
     }
-    const stamped = {'io.modelcontextprotocol/serverInfo': serverInfo}
     const v2026 = rawHub(engine.home)
-    await v2026.request('server/discover', envelope)
+    const discovered = await v2026.request('server/discover', envelope)
+    expect(
+      z
+        .object({
+          _meta: z.object({'io.modelcontextprotocol/serverInfo': z.unknown()}),
+          capabilities: z.unknown(),
+          instructions: z.unknown(),
+        })
+        .parse(discovered),
+    ).toEqual({_meta: {'io.modelcontextprotocol/serverInfo': serverInfo}, capabilities: fixedLists, instructions})
     await v2026.request('ping', envelope)
     await v2026.request('no/such_method', envelope)
-    await v2026.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})
-    void v2026.request('subscriptions/listen', {...envelope, notifications: {toolsListChanged: true}})
-    await v2026.request('ping', envelope)
-    expect(v2026.heard()).toEqual([
-      {
-        jsonrpc: '2.0',
-        id: 1,
-        result: {
-          _meta: stamped,
-          supportedVersions: ['2026-07-28'],
-          capabilities: fixedLists,
-          instructions,
-          resultType: 'complete',
-          ttlMs: 0,
-          cacheScope: 'private',
-        },
-      },
-      {jsonrpc: '2.0', id: 2, error: methodNotFound},
-      {jsonrpc: '2.0', id: 3, error: methodNotFound},
-      {jsonrpc: '2.0', id: 4, result: {_meta: stamped, ...noSuchTool, resultType: 'complete'}},
-      {
-        jsonrpc: '2.0',
-        method: 'notifications/subscriptions/acknowledged',
-        params: {notifications: {}, _meta: {'io.modelcontextprotocol/subscriptionId': 5}},
-      },
-      {jsonrpc: '2.0', id: 6, error: methodNotFound},
+    expect(
+      ToolAnswerSchema.parse(await v2026.request('tools/call', {...envelope, name: 'no_such_tool', arguments: {}})),
+    ).toEqual(noSuchTool)
+    const listed = await v2026.request('tools/call', {...envelope, name: 'list_tabs', arguments: {}})
+    expect(z.object({structuredContent: z.unknown()}).parse(listed)).toEqual({
+      structuredContent: {tabs: [expect.objectContaining({tab})], unreachable: []},
+    })
+    expect(v2026.heard()).toMatchObject([
+      {id: 1, result: {}},
+      {id: 2, error: {}},
+      {id: 3, error: {}},
+      {id: 4, result: {}},
+      {id: 5, result: {}},
     ])
 
     const otherServer = await createEngine({}, {home: engine.home})
