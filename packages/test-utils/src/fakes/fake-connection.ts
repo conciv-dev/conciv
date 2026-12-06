@@ -46,6 +46,7 @@ export type Access = {
   failures: number
   readonly links: Set<AbortController>
   readonly connections: Set<FakeConnection>
+  readonly unanswered: string[]
   up: PromiseWithResolvers<void> | undefined
 }
 
@@ -94,6 +95,7 @@ export function fakeConnection(
     await reachEngine(access, procedure, path)
     const sent = state.current.token
     if (path[0] !== 'auth' && !accepts(access, sent)) {
+      access.unanswered.push(`${path.join('.')} before the browser was trusted`)
       dispatch({type: 'unauthorized', token: sent})
       unauthorizedCall()
     }

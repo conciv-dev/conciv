@@ -1,4 +1,5 @@
 import {Schema} from 'effect'
+import {capabilityName} from '../../codemode/codemode.js'
 
 export type Tool = {
   readonly type: 'tool'
@@ -126,10 +127,22 @@ export function lookup(inventory: Inventory) {
   }
 }
 
+export function names(inventory: Inventory) {
+  const tools = new Map(flatten(inventory.tools).tools.map((entry) => [entry.path, entry.tool]))
+  return summarize(inventory, {budget: 0}).namespaces.map((namespace) => ({
+    name: namespace.name,
+    ...(namespace.description === undefined ? {} : {description: namespace.description}),
+    tools: namespace.tools.map((path) => ({name: capabilityName(path), summary: summary(tools.get(path))})),
+  }))
+}
+
+function summary(tool: Tool | undefined) {
+  const firstLine = tool?.description.split('\n', 1)[0]?.trim() ?? ''
+  return firstLine.length > DESCRIPTION_LIMIT ? firstLine.slice(0, DESCRIPTION_LIMIT - 3) + '...' : firstLine
+}
+
 function listing(entry: {readonly path: string; readonly tool: Tool}) {
-  const firstLine = entry.tool.description.split('\n', 1)[0]?.trim() ?? ''
-  const description =
-    firstLine.length > DESCRIPTION_LIMIT ? firstLine.slice(0, DESCRIPTION_LIMIT - 3) + '...' : firstLine
+  const description = summary(entry.tool)
   const suffix = description.length === 0 ? '' : ` // ${description}`
   return {path: entry.path, line: `  - ${entry.tool.signature}${suffix}`}
 }

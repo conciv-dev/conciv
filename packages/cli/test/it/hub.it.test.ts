@@ -2,10 +2,11 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {makeRpcClient} from '@conciv/client'
+import {makeBrowserEngineConnection, makeEngineRpcClient, makeRpcClient} from '@conciv/client'
 import {HUB_PROTOCOL, listEngines, prepareHome, recordHubConnection, registerEngine, withHomeDb} from '@conciv/home'
 import {test} from '../utils/hub-test.js'
 import cliManifest from '../../package.json' with {type: 'json'}
+import {cli} from '../utils/cli.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {aiErrors, cliErrors} from '@conciv/errors'
 import {approvalSettledEvent} from '@conciv/types/chat-event-types'
@@ -24,7 +25,7 @@ describe('the hub', () => {
     return JSON.parse(TextReplySchema.parse(reply).content[0].text)
   }
 
-  test("an outside agent lists the open tabs with the project's instructions, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
+  test("an outside agent lists the open tabs with the project's instructions and a page still waiting for its login code, as conciv tools tabs does, runs a script on one once the user allows it even though its Claude session id came with it, runs one outside any tab in its own agent session, is told a tab no engine has open is not open, and reads a script still running after 10 s with wait_jobs; an agent that cancels its call while the Allow card waits takes the card away, and a disconnected agent is told so; a background job it starts is its own: wait_jobs returns it to that agent alone and never to the chat, even after the widget tab closed, and still answers it after the engine restarts; a spec 2025 agent with no session still gets its answers (nothing can expire while it idles); and a call with no tab is refused once two dev servers run", async ({
     createEngine,
     hub,
     rawHub,
@@ -79,6 +80,8 @@ describe('the hub', () => {
     const tools = await agent.tools()
     expect(tools.map((tool) => tool.name)).toEqual(['list_tabs', 'execute_typescript', 'discover_tools', 'wait_jobs'])
     expect(tools.find((tool) => tool.name === 'execute_typescript')?.description).toContain('call discover_tools first')
+    expect(tools.find((tool) => tool.name === 'discover_tools')?.description).toContain('Pass an empty toolNames')
+    expect(tools.find((tool) => tool.name === 'list_tabs')?.description).toContain('state unauthorized')
     const alwaysLoaded = {'anthropic/alwaysLoad': true}
     expect(await rawHub(engine.home).request('tools/list', {})).toMatchObject({
       tools: tools.map((tool) => ({name: tool.name, _meta: alwaysLoaded})),
@@ -97,6 +100,28 @@ describe('the hub', () => {
       ],
       unreachable: [],
     })
+    const unpaired = makeBrowserEngineConnection(new URL(engine.address.apiBase).origin, {
+      page: () => ({href: 'http://localhost:5173/pricing', title: 'Pricing'}),
+    })
+    await expect(makeEngineRpcClient(() => unpaired).sessions.list({})).rejects.toThrow(
+      'this connection is not trusted',
+    )
+    const unauthorized = expect.objectContaining({
+      href: 'http://localhost:5173/pricing',
+      pageTitle: 'Pricing',
+      state: 'unauthorized',
+      authorize: expect.stringContaining('the 6-digit code printed in the terminal running the dev server'),
+    })
+    expect(readText(await agent.callTool('list_tabs', {}))).toEqual({
+      tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized],
+      unreachable: [],
+    })
+    const toolsTabs = await cli(['tools', 'tabs'], {engine})
+    expect(JSON.parse(toolsTabs.stdout)).toEqual({
+      ok: true,
+      data: {tabs: [expect.objectContaining({tab, state: 'visible'}), unauthorized], unreachable: []},
+    })
+    unpaired.dispose()
 
     expect(
       readText(await allowed(() => agent.callTool('execute_typescript', {typescriptCode: "return 'fern'", tab}))),

@@ -8,7 +8,7 @@ import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {browserTabsOnceCounted} from '../utils/engine-client.js'
+import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
 import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
@@ -313,10 +313,12 @@ describe('a link to a past harness session', () => {
 })
 
 describe('opening and closing the panel', () => {
-  test('the user opens the panel from the launcher, Tab stays inside it, and the user closes it every way the shell offers', async () => {
+  test('a page on an engine with no sessions is a browser tab the agent lists before the panel opens, the user opens the panel from the launcher, Tab stays inside it, and the user closes it every way the shell offers', async () => {
     const user = userEvent.setup()
-    await mountShell({engine: shellEngine(), initialEntries: ['/']})
+    const engine = shellEngine()
+    await mountShell({engine, initialEntries: ['/']})
 
+    expect((await browserTabsOnceAnyShown(engine)).tabs.map((tab) => tab.title)).toEqual([document.title])
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const opened = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(opened).toBeVisible()

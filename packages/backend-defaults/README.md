@@ -30,7 +30,7 @@ last set with `conciv logs level` (`logs.setLevel`, saved per side in the engine
 restart), the config's `logLevel`, then `error`. It can change while the engine runs
 (`src/util/observability/log-level.ts`); a line below it is dropped before it is formatted. At any level other than
 `off`, every engine Effect log line, and every widget event the widget sends through `logs.write` (`source: 'client'`,
-redacted in the widget), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
+not redacted), is stored in the engine database's `log_events` table (`src/util/observability/log-store.ts`,
 shaped as `@evlog/nuxthub`'s `evlog_events`, batched by evlog's drain pipeline into one insert, retried on
 `SQLITE_BUSY`); it also goes to the host's `log.emit` sink when the host gave one (the dev server and `conciv-try`
 print warnings and errors from it), or to stderr when it gave none, and to OTLP when an endpoint is set. An insert that

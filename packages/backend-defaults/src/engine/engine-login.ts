@@ -1,4 +1,4 @@
-import {randomInt, timingSafeEqual} from 'node:crypto'
+import {randomInt, randomUUID, timingSafeEqual} from 'node:crypto'
 import {handlerGen} from '@orpc/effect'
 import {unwatchFile, watchFile} from 'node:fs'
 import {join} from 'node:path'
@@ -6,9 +6,10 @@ import {Effect} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
-import {type ExchangeRefusal} from '@conciv/protocol'
+import {type ExchangeRefusal, type SocketPage, type SocketTrustFrame} from '@conciv/protocol'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {SessionId} from '@conciv/types/chat-types'
 import {createConcivStateDir} from '@conciv/home/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
@@ -229,10 +230,36 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
   }
 }
 
+const MAX_UNAUTHORIZED_PAGES = 32
+
+export type UnauthorizedPage = SocketPage & {tab: SessionId}
+
+export type UnauthorizedPages = {
+  seen: (connection: object, page: SocketPage) => void
+  forget: (connection: object) => void
+  list: () => UnauthorizedPage[]
+}
+
+function makeUnauthorizedPages(): UnauthorizedPages {
+  const pages = new Map<object, UnauthorizedPage>()
+  return {
+    seen: (connection, page) => {
+      const known = pages.get(connection)
+      if (known === undefined && pages.size >= MAX_UNAUTHORIZED_PAGES) return
+      pages.set(connection, {...page, tab: known?.tab ?? SessionId.parse(`ses_${randomUUID()}`)})
+    },
+    forget: (connection) => {
+      pages.delete(connection)
+    },
+    list: () => [...pages.values()],
+  }
+}
+
 export type ConnectionTrust = {
   trusts: (token: string) => boolean
   isEngine: (token: string) => boolean
   trustConnection: (socket: EngineSocket, token: string) => (() => void) | null
+  unauthorized: UnauthorizedPages
 }
 
 export function makeConnectionTrust(agentToken: string, browsers: TrustedBrowsers): ConnectionTrust {
@@ -242,6 +269,7 @@ export function makeConnectionTrust(agentToken: string, browsers: TrustedBrowser
     trusts,
     isEngine,
     trustConnection: (socket, token) => (trusts(token) ? browsers.hold(socket, token) : null),
+    unauthorized: makeUnauthorizedPages(),
   }
 }
 
@@ -264,6 +292,7 @@ export function rpcSocketGate(trust: ConnectionTrust, connectUrl: string): RpcSo
     if (release === null) return false
     current.release?.()
     connection.current = {...current, release}
+    trust.unauthorized.forget(connection)
     return true
   }
   const allows = (path: readonly string[]): boolean => {
@@ -279,12 +308,16 @@ export function rpcSocketGate(trust: ConnectionTrust, connectUrl: string): RpcSo
       connection.current = {phase: 'open', socket, release: null}
       if (presented !== '') admit(presented)
     },
-    present: (token) => {
-      admit(token)
+    present: (frame: SocketTrustFrame) => {
+      if (admit(frame.token)) return
+      const current = connection.current
+      if (current.phase === 'open' && current.release === null && frame.page !== undefined)
+        trust.unauthorized.seen(connection, frame.page)
     },
     close: () => {
       const current = connection.current
       connection.current = {phase: 'closed'}
+      trust.unauthorized.forget(connection)
       if (current.phase === 'open') current.release?.()
     },
   }

@@ -1015,7 +1015,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
   }
-  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost}
+  const tabRowDeps: TabRowDeps = {chat: chatDeps, project, pluginHost, unauthorized: trust.unauthorized.list}
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, caller, capabilities) =>
       plane.codeRunner(sessionId, publish, caller, capabilities),

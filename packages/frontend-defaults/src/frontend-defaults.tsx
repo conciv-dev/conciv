@@ -18,6 +18,7 @@ import {
   makeEngineRpcClient,
   normalizeApiBase,
   startWidgetLog,
+  trustedAgain,
   type EngineConnection,
   type EngineClient,
 } from '@conciv/client'
@@ -177,6 +178,22 @@ function followWidgetLog(
   onCleanup(() => logs.abort())
 }
 
+function callsOnceConnected(connection: () => EngineConnection): () => EngineConnection {
+  return () => {
+    const current = connection()
+    return {
+      ...current,
+      link: {
+        call: async (path, input, options) => {
+          if (path[0] !== 'auth') await trustedAgain(current.trust, options.signal, engineConnected)
+          options.signal?.throwIfAborted()
+          return current.link.call(path, input, options)
+        },
+      },
+    }
+  }
+}
+
 function boundEngine(platform: Platform): Accessor<EngineBinding | undefined> {
   return createMemo(() => {
     const engine = platform.engine()
@@ -192,7 +209,7 @@ function BoundApp(props: AppParts & {binding: EngineBinding}): JSX.Element {
   const apiBase = (): string => binding().apiBase
   const connection = (): EngineConnection => binding().connection
   const session = {read: (): string | null => null}
-  const client = makeEngineRpcClient(connection, () => session.read())
+  const client = makeEngineRpcClient(callsOnceConnected(connection), () => session.read())
   followWidgetLog(client, connection(), platform.timings)
   const login = createEngineLogin(connection)
   const navigation = navigationHistory(platform.navigation)

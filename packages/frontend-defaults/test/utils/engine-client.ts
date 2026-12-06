@@ -59,19 +59,33 @@ export async function renameFromElsewhere(engine: FakeEngine, from: string, to: 
   await client.sessions.rename({sessionId: SessionId.parse(open.id), title: to})
 }
 
-export async function browserTabsOnceCounted(engine: FakeEngine, sessionId: SessionId, count: number) {
+async function onceTabsRead<T>(engine: FakeEngine, read: (client: EngineClient) => Promise<T | undefined>): Promise<T> {
   const client = engineClient(engine)
   const watching = new AbortController()
   try {
     const changes = await client.tabs.changes(undefined, {signal: watching.signal})
     for (let step = await changes.next(); step.done !== true; step = await changes.next()) {
-      const listed = await client.tabs.list({sessionId})
-      if (listed.tabs.length === count) return listed
+      const found = await read(client)
+      if (found !== undefined) return found
     }
   } finally {
     watching.abort()
   }
   throw new Error('the engine stopped reporting browser tab changes')
+}
+
+export function browserTabsOnceCounted(engine: FakeEngine, sessionId: SessionId, count: number) {
+  return onceTabsRead(engine, async (client) => {
+    const listed = await client.tabs.list({sessionId})
+    return listed.tabs.length === count ? listed : undefined
+  })
+}
+
+export function browserTabsOnceAnyShown(engine: FakeEngine) {
+  return onceTabsRead(engine, async (client) => {
+    const [sessionId] = await client.tabs.sessions()
+    return sessionId === undefined ? undefined : client.tabs.list({sessionId})
+  })
 }
 
 export async function titleSentSession(engine: FakeEngine, title: string): Promise<void> {

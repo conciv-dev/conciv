@@ -17,11 +17,11 @@ function newestResolveQuery(data: AppData, id: string | undefined) {
 export function createWarmSession(data: AppData, connected: () => boolean, queryClient: QueryClient): WarmSession {
   const client = (): QueryClient => queryClient
   const newest = useQuery(() => ({...newestListQuery(data), enabled: connected()}), client)
-  const warmId = createMemo<string | undefined>((settled) =>
-    newest.isSuccess ? (settled ?? newest.data.sessions[0]?.id) : undefined,
+  const warmInput = createMemo<{id: string | undefined} | undefined>((settled) =>
+    newest.isSuccess ? (settled ?? {id: newest.data.sessions[0]?.id}) : undefined,
   )
   const resolved = useQuery(
-    () => ({...newestResolveQuery(data, warmId()), enabled: connected() && Boolean(warmId())}),
+    () => ({...newestResolveQuery(data, warmInput()?.id), enabled: connected() && warmInput() !== undefined}),
     client,
   )
   return {sessionId: () => (connected() && resolved.isSuccess ? resolved.data.sessionId : undefined)}

@@ -49,7 +49,7 @@ import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
-import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
+import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
 import {EvlogError} from 'evlog'
 import {
   createConnectionState,
@@ -74,6 +74,8 @@ export type TrustListener = (status: TrustStatus, previous: TrustStatus) => void
 export type ReachabilityListener = (reachable: boolean) => void
 
 export type EngineTokenSource = () => Promise<string>
+
+export type PageSource = () => SocketPage | undefined
 
 export type EngineTrust = {
   isTrusted: () => boolean
@@ -217,8 +219,16 @@ function untilAborted(signal: AbortSignal | undefined): Effect.Effect<void> {
   })
 }
 
-export function trustedAgain(trust: EngineTrust | undefined, signal: AbortSignal | undefined): Promise<void> {
-  if (trust?.isTrusted() === true || signal?.aborted === true) return Promise.resolve()
+function isTrusted(status: TrustStatus): boolean {
+  return status === 'trusted'
+}
+
+export function trustedAgain(
+  trust: EngineTrust | undefined,
+  signal: AbortSignal | undefined,
+  ready: (status: TrustStatus) => boolean = isTrusted,
+): Promise<void> {
+  if ((trust !== undefined && ready(trust.status())) || signal?.aborted === true) return Promise.resolve()
   return new Promise((resolve) => {
     const settle = (): void => {
       stopTrust()
@@ -227,7 +237,7 @@ export function trustedAgain(trust: EngineTrust | undefined, signal: AbortSignal
     }
     const stopTrust =
       trust?.subscribe((status) => {
-        if (status === 'trusted') settle()
+        if (ready(status)) settle()
       }) ?? (() => {})
     signal?.addEventListener('abort', settle)
   })
@@ -254,6 +264,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
   engineToken?: string,
   engineTokenSource?: EngineTokenSource,
+  page?: PageSource,
 ) {
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
@@ -416,7 +427,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const sendTrustFrame = (token: string) =>
     writer
-      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token}))
+      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
       .pipe(Effect.catch((error) => Effect.logError('[conciv] the trust frame could not be sent', error)))
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
