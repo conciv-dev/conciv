@@ -23,7 +23,7 @@ const VARIABLE_DEFAULTS: Record<string, string> = {
   'ansi-bright-white': '#f0ebe8',
 }
 
-export const CODE_THEME_OPTIONS = {
+const CODE_THEME_OPTIONS = {
   name: CODE_THEME_NAME,
   variablePrefix: '--shiki-',
   variableDefaults: VARIABLE_DEFAULTS,

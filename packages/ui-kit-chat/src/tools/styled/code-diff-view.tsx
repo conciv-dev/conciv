@@ -1,5 +1,11 @@
 import type {JSX} from 'solid-js'
-import {SolidCodeBlock, SolidFileDiff, type FileDiffOptions, type FileOptions} from '@conciv/solid-diffs'
+import {
+  SolidCodeBlock,
+  SolidCodeStream,
+  SolidFileDiff,
+  type FileDiffOptions,
+  type FileOptions,
+} from '@conciv/solid-diffs'
 import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
 import {codeTheme} from '../../theme/code-theme.js'
 
@@ -32,6 +38,12 @@ export function CodeView(props: {class: string; file: CodeFile; wrap: boolean; l
       options={codeOptions({wrap: props.wrap, lineNumbers: props.lineNumbers})}
       file={props.file}
     />
+  )
+}
+
+export function CodeStreamView(props: {class: string; file: CodeFile}): JSX.Element {
+  return (
+    <SolidCodeStream class={props.class} options={codeOptions({wrap: true, lineNumbers: false})} file={props.file} />
   )
 }
 

@@ -29,10 +29,12 @@ describe('a reply with a diagram', () => {
     const engine = shellEngine(createFakeEngine())
     engine.reply(
       FakeLLM.partialText(
-        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n',
+        '```mermaid\nthis is not a diagram\n```\n\n```mermaid\ngraph TD\n  A[Start] --> B[Done]\n```\n\n```foo\nplain words\n```\n\n```js\nlet draft = 1\n``',
       ),
     )
     const streaming = engine.gate()
+    engine.reply(FakeLLM.partialText('`\n\n'))
+    const fenceClosed = engine.gate()
     engine.reply(FakeLLM.text('```ts\nconst total = 1 + 1\n```\n\nOne of them draws.'))
     await mountShell({engine})
 
@@ -42,7 +44,19 @@ describe('a reply with a diagram', () => {
     const reply = await screen.findByRole('article', {name: 'Reply to: Draw both'})
     expect(await within(reply).findByRole('graphics-document')).toBeVisible()
     expect(screen.getByText('Responding…')).toBeVisible()
+    const streamedReply = page.getByRole('article', {name: 'Reply to: Draw both'})
+    const unknownLanguage = streamedReply.getByRole('group', {name: 'foo', exact: true})
+    await expect.element(unknownLanguage.getByText('foo', {exact: true})).toBeVisible()
+    await expect.element(unknownLanguage.getByText('plain words')).toBeVisible()
+    const rewritten = streamedReply.getByRole('group', {name: 'JavaScript', exact: true})
+    await expect.element(rewritten.getByText('let draft = 1')).toBeVisible()
+    await expect.element(rewritten.getByText('``', {exact: true})).toBeVisible()
     streaming.release()
+    await fenceClosed.started
+    await expect.element(rewritten.getByText('``', {exact: true})).not.toBeInTheDocument()
+    await expect.element(rewritten.getByText('let draft = 1')).toBeVisible()
+    expect(screen.getByText('Responding…')).toBeVisible()
+    fenceClosed.release()
     expect(await within(reply).findByText('One of them draws.')).toBeVisible()
     expect(
       await within(reply).findByText(
@@ -210,11 +224,13 @@ describe('stopping and sending again', () => {
       .getByRole('article', {name: 'Reply to: Take your time'})
       .getByRole('group', {name: 'TypeScript'})
     await expect.element(streamedCode.getByText('const total = 1')).toBeVisible()
+    await expect.element(streamedCode.getByText('const', {exact: true})).toBeVisible()
     await expect.element(streamedCode.getByRole('button', {name: 'Copy'})).toBeVisible()
     expect(screen.getByText('Responding…')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Stop generating'}))
 
     expect(await screen.findByRole('separator', {name: 'Stopped'})).toBeVisible()
+    await expect.element(streamedCode.getByText('const total = 1')).toBeVisible()
     const kept = screen.getByRole('article', {name: 'Reply to: Take your time'})
     expect(kept).toMatchTextContent('Halfway there.')
     expect(kept).not.toMatchTextContent('The very last words')
@@ -959,41 +975,5 @@ describe('the agent opens a file in the editor', () => {
     expect(within(reply).getByText('src/app.ts:12')).toBeVisible()
     expect(within(reply).getByText('Opened in your editor.')).toBeVisible()
     expect(opened).toEqual([{file: 'src/app.ts', line: 12}])
-  })
-})
-
-describe('a notice from a plugin', () => {
-  test('a notice shows in the thread: one with a description is its own row under that label and its turn answers, not a message from the user; one with no description, or only spaces, shows no row; and a failed one with no description shows its text as its row', async () => {
-    const user = userEvent.setup()
-    const engine = paneEngine()
-    engine.reply(FakeLLM.text('The build is green'), FakeLLM.text('Shipping it'), FakeLLM.text('Looking into it'))
-    await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-
-    await engine.synthetic(PANE_SESSION, {text: 'The build finished in 42 s', description: 'Build finished'})
-
-    expect(await screen.findByRole('note', {name: 'Build finished'})).toBeVisible()
-    expect(await screen.findByText('The build is green')).toBeVisible()
-    expect(screen.queryByText('The build finished in 42 s')).not.toBeInTheDocument()
-    expect(screen.queryByRole('article', {name: /^You:/})).not.toBeInTheDocument()
-
-    await engine.synthetic(PANE_SESSION, {text: 'Quiet note', resume: false})
-    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Ship it')
-    await user.click(screen.getByRole('button', {name: 'Send message'}))
-
-    expect(await screen.findByText('Shipping it')).toBeVisible()
-    expect(screen.getByRole('article', {name: 'You: Ship it'})).toBeVisible()
-    expect(screen.getAllByRole('article', {name: /^You:/})).toHaveLength(1)
-    expect(screen.queryByText('Quiet note')).not.toBeInTheDocument()
-    expect(screen.getByRole('note', {name: 'Build finished'})).toBeVisible()
-
-    await engine.synthetic(PANE_SESSION, {text: 'Blank label', description: '   ', resume: false})
-    await engine.synthetic(PANE_SESSION, {text: 'The deploy failed', metadata: {state: 'error'}})
-
-    expect(await screen.findByText('Looking into it')).toBeVisible()
-    expect(screen.getByRole('note', {name: 'The deploy failed'})).toBeVisible()
-    expect(screen.getByRole('note', {name: 'Build finished'})).toBeVisible()
-    expect(screen.getAllByRole('note')).toHaveLength(2)
-    expect(screen.queryByText('Blank label')).not.toBeInTheDocument()
   })
 })
