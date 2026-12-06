@@ -13,6 +13,7 @@ env:
   MSYS2_ARG_CONV_EXCL: '*'
   MCP_TIMEOUT: '60000'
   SERVER: '@modelcontextprotocol/server-everything'
+  GEMINI_CLI_TRUST_WORKSPACE: 'true'
 
 jobs:
   probe:
@@ -53,7 +54,6 @@ jobs:
           import {execFile, spawnSync} from 'node:child_process'
           import {mkdirSync, writeFileSync} from 'node:fs'
           import {delimiter, join} from 'node:path'
-          import {promisify} from 'node:util'
           import {execa} from 'execa'
           const dir = join(import.meta.dirname, 'shims')
           mkdirSync(dir, {recursive: true})
@@ -63,7 +63,13 @@ jobs:
           console.log('node spawnSync("probe"), no shell:', bare.error?.code ?? bare.stdout)
           const full = spawnSync(join(dir, 'probe.cmd'), ['a b'], {encoding: 'utf8'})
           console.log('node spawnSync("<dir>\\probe.cmd"), no shell:', full.error?.code ?? full.stdout)
-          const viaExecFile = await promisify(execFile)(join(dir, 'probe.cmd'), ['a b']).then((r) => r.stdout, (e) => e.code)
+          const viaExecFile = await new Promise((resolve) => {
+            try {
+              execFile(join(dir, 'probe.cmd'), ['a b'], (error, stdout) => resolve(error ? `async ${error.code}` : stdout))
+            } catch (error) {
+              resolve(`threw ${error.code}`)
+            }
+          })
           console.log('node execFile("<dir>\\probe.cmd"):', viaExecFile)
           const viaExeca = await execa('probe', ['a b', 'x&y', '100%'], {env, extendEnv: false, reject: false})
           console.log('execa("probe"):', viaExeca.failed ? viaExeca.shortMessage : viaExeca.stdout)
@@ -84,6 +90,21 @@ jobs:
           npm cache add "$SERVER"
           echo "SRV=$T/srv/node_modules/$SERVER/dist/index.js" >> "$GITHUB_ENV"
           where claude codex gemini opencode
+
+      - name: Trust the checkout for Claude Code on this runner
+        continue-on-error: true
+        run: |
+          node -e '
+            const {existsSync, readFileSync, writeFileSync} = require("node:fs")
+            const {join} = require("node:path")
+            const file = join(require("node:os").homedir(), ".claude.json")
+            const config = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
+            const root = process.env.GITHUB_WORKSPACE
+            config.projects = config.projects ?? {}
+            for (const key of [root, root.replaceAll("\\", "/")]) config.projects[key] = {...config.projects[key], hasTrustDialogAccepted: true}
+            writeFileSync(file, JSON.stringify(config, null, 2))
+            console.log(Object.keys(config.projects))
+          '
 
       - name: Claim 1 - Claude Code runs plain npx, cmd /c npx, and node
         continue-on-error: true
