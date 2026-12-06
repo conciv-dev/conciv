@@ -72,6 +72,7 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
   }
   const {observe} = makeResizeObserver((entries) => batch(() => entries.forEach(applyEntry)))
   const coordinator = createActionsCoordinator({widths, maxInlineAuto: () => local.maxInlineAuto})
+  const triggerId = createUniqueId()
 
   return (
     <CoordinatorContext.Provider value={coordinator}>
@@ -97,14 +98,12 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
             when={coordinator.anyCollapsed()}
             fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
           >
-            <Menu.Root>
-              <TooltipIconButtonSlot tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
-                {(buttonProps) => (
+            <Menu.Root ids={{trigger: triggerId}}>
+              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
+                {(triggerProps) => (
                   <Menu.Trigger
-                    asChild={(triggerProps) => (
-                      <button {...buttonProps()} {...triggerProps()}>
-                        {coordinator.slotRender('trigger')?.()}
-                      </button>
+                    asChild={(menuProps) => (
+                      <button {...triggerProps(menuProps())}>{coordinator.slotRender('trigger')?.()}</button>
                     )}
                   />
                 )}

@@ -49,7 +49,7 @@ const LIGHT =
   '!size-3.5 shrink-0 !p-0 border-0 !rounded-chat-pill cursor-pointer focus-ring trans-color-bg hover:opacity-80'
 const TOOLBAR_FILL = 'flex-1 min-w-0 flex justify-center'
 const ROW_FAILED = 'Couldn’t load this session'
-const PRESSED = 'aria-pressed:bg-chat-fill-strong aria-pressed:text-chat-text-hi'
+const PRESSED = 'aria-expanded:bg-chat-fill-strong aria-expanded:text-chat-text-hi'
 const CURRENT = 'aria-current:bg-chat-fill-strong aria-current:text-chat-text-hi'
 const RAIL_MENU_CONTENT = 'p-2 w-72 optical-inset-1.25'
 const RAIL_MENU_CONTENT_STYLE = {
@@ -85,14 +85,8 @@ function SettingsToggle(props: {sessionId: string}): JSX.Element {
     })
   return (
     <TooltipIconButtonSlot tooltip="Settings" side="bottom" size="icon" class={CURRENT}>
-      {(buttonProps) => (
-        <Link
-          {...link()}
-          class={buttonProps().class}
-          aria-label={buttonProps()['aria-label']}
-          aria-describedby={buttonProps()['aria-describedby']}
-          aria-current={exit() === undefined ? undefined : 'page'}
-        >
+      {(triggerProps) => (
+        <Link {...link()} {...triggerProps()} aria-current={exit() === undefined ? undefined : 'page'}>
           <SlidersHorizontal class="size-4 block" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       )}
@@ -117,15 +111,7 @@ function TrafficLights(props: {popOut: ReturnType<typeof usePopOut>}): JSX.Eleme
         />
       </Show>
       <TooltipIconButtonSlot tooltip="Pop out" side="bottom" class={`${LIGHT} !bg-chat-warn`}>
-        {(buttonProps) => (
-          <Link
-            {...props.popOut.link()}
-            class={buttonProps().class}
-            aria-label={buttonProps()['aria-label']}
-            aria-describedby={buttonProps()['aria-describedby']}
-            onClick={props.popOut.click}
-          />
-        )}
+        {(triggerProps) => <Link {...props.popOut.link()} {...triggerProps({onClick: props.popOut.click})} />}
       </TooltipIconButtonSlot>
     </span>
   )
@@ -208,6 +194,7 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   const sessionDescription = () =>
     pane.isRefreshing() ? `${sessionName()}, refreshing the conversation` : sessionName()
   const sessionDescriptionId = createUniqueId()
+  const optionsId = createUniqueId()
 
   const working = () => pane.chat().runInProgress()
   const reload = () => {
@@ -218,22 +205,21 @@ export function SessionHeader(props: {views: readonly StatusBarView[]}): JSX.Ele
   return (
     <header class={RAIL}>
       <Popover.Root
+        ids={{trigger: optionsId}}
         positioning={{placement: 'bottom-start'}}
         open={sessionMenu.open()}
         onOpenChange={(details) => sessionMenu.setOpen(details.open)}
       >
         <div class={TOOLBAR}>
           <TrafficLights popOut={popOut} />
-          <TooltipIconButtonSlot tooltip="Session options" side="bottom" size="icon" class={PRESSED}>
-            {(buttonProps) => (
+          <TooltipIconButtonSlot id={optionsId} tooltip="Session options" side="bottom" size="icon" class={PRESSED}>
+            {(triggerProps) => (
               <Popover.Trigger
-                asChild={(triggerProps) => (
+                asChild={(popoverProps) => (
                   <Button
-                    {...buttonProps()}
-                    {...triggerProps()}
+                    {...triggerProps(popoverProps())}
                     variant="plain"
                     size="none"
-                    class={buttonProps().class}
                     aria-describedby={sessionDescriptionId}
                     aria-busy={pane.isRefreshing()}
                   >

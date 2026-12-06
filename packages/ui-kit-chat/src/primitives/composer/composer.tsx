@@ -588,7 +588,10 @@ function AddAttachment(props: AddAttachmentProps): JSX.Element {
       get disabled() {
         return attachmentDisabled(local.disabled, context.attachmentAdapter())
       },
-      action: (event) => runClick({handler: machine.onClick, event, fallback: () => input?.click()}),
+      action: (event) => {
+        runClick({handler: machine.onClick, event})
+        if (!event.defaultPrevented) input?.click()
+      },
     },
   })
   const api = createMemo(() => button.connect(service, service.normalize))

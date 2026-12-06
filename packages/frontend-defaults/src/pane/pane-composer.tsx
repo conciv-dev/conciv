@@ -183,8 +183,8 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
             <ComposerActions.Leading>
               <Show when={props.attachmentAdapter}>
                 <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-                  {(buttonProps) => (
-                    <ComposerPrimitive.AddAttachment {...buttonProps()} class={GHOST} disabled={locked()}>
+                  {(triggerProps) => (
+                    <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
                       <Plus size={16} aria-hidden="true" />
                     </ComposerPrimitive.AddAttachment>
                   )}
