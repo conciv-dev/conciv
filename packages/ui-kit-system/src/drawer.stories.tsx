@@ -316,6 +316,33 @@ function ContainedExample() {
   )
 }
 
+function RunStepsExample() {
+  const [state, setState] = createStore({steps: [] as string[]})
+  const runStep = () => setState('steps', state.steps.length, `Step ${state.steps.length + 1}`)
+  return (
+    <div class="p-4 border border-chat-line rounded-chat-surface-lg bg-chat-panel-sunk flex flex-col gap-2 h-100 w-90 relative overflow-hidden">
+      <Button onClick={runStep}>Run a step</Button>
+      <Drawer
+        open={state.steps.length > 0}
+        onOpenChange={(open) => {
+          if (!open) setState('steps', [])
+        }}
+        title="Run steps"
+        snapPoints={['10rem', 1]}
+        modal={false}
+        contained
+      >
+        <ol aria-label="Steps" class="m-0">
+          <For each={state.steps}>{(step) => <li>{step}</li>}</For>
+        </ol>
+        <Button variant="outline" onClick={runStep}>
+          Run another step
+        </Button>
+      </Drawer>
+    </div>
+  )
+}
+
 export const Basic: Story = {
   render: () => <BasicExample />,
   play: async ({canvasElement}) => {
@@ -383,5 +410,26 @@ export const Contained: Story = {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(team.getByRole('button', {name: 'Carol Davis'})).toHaveFocus())
+  },
+}
+
+export const ContainedKeepsSnapPoint: Story = {
+  render: () => <RunStepsExample />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', {name: 'Run a step'}))
+    const drawer = await canvas.findByRole('dialog', {name: 'Run steps'})
+    await expect(drawer).not.toHaveAttribute('data-expanded')
+    await userEvent.pointer([
+      {keys: '[MouseLeft>]', target: drawer, coords: {clientX: 120, clientY: 360}},
+      {target: drawer, coords: {clientX: 120, clientY: 300}},
+      {target: drawer, coords: {clientX: 120, clientY: 200}},
+      {target: drawer, coords: {clientX: 120, clientY: 100}},
+      {keys: '[/MouseLeft]', target: drawer},
+    ])
+    await waitFor(() => expect(drawer).toHaveAttribute('data-expanded'))
+    await userEvent.click(within(drawer).getByRole('button', {name: 'Run another step'}))
+    await expect(await within(drawer).findByText('Step 2')).toBeVisible()
+    await expect(drawer).toHaveAttribute('data-expanded')
   },
 }

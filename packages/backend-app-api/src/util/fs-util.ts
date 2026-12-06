@@ -1,9 +1,7 @@
-import path, {isAbsolute, relative, sep} from 'path'
-import {Context, Effect, FileSystem, Layer} from 'effect'
+import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
 import type {EvlogError} from 'evlog'
 import {filesystemErrors} from '@conciv/errors'
-import * as Glob from './glob.js'
 
 export namespace FSUtil {
   export type Error = PlatformError | EvlogError
@@ -16,7 +14,6 @@ export namespace FSUtil {
     readonly readJson: (path: string) => Effect.Effect<unknown, Error>
     readonly ensureDir: (path: string) => Effect.Effect<void, Error>
     readonly resolve: (path: string) => Effect.Effect<string>
-    readonly scan: (pattern: string, options?: Glob.Options) => Effect.Effect<string[], Error>
   }
 
   export const Service = Context.Service<Interface>('@conciv/FSUtil')
@@ -25,6 +22,8 @@ export namespace FSUtil {
     Service,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const windows = path.sep === '\\'
 
       const existsSafe = Effect.fn('FileSystem.existsSafe')(function* (path: string) {
         return yield* fs.exists(path).pipe(Effect.orElseSucceed(() => false))
@@ -50,11 +49,9 @@ export namespace FSUtil {
       })
 
       const resolve = Effect.fnUntraced(function* (input: string) {
-        const resolved = path.resolve(windowsPath(input))
+        const resolved = path.resolve(windows ? windowsPath(input) : input)
         return yield* fs.realPath(resolved).pipe(
-          Effect.map((real) =>
-            process.platform === 'win32' && real.toLowerCase() === resolved.toLowerCase() ? resolved : real,
-          ),
+          Effect.map((real) => (windows && real.toLowerCase() === resolved.toLowerCase() ? resolved : real)),
           Effect.catchIf(
             (error) => error.reason._tag === 'NotFound' || isAccessDenied(error),
             () => Effect.succeed(resolved),
@@ -84,17 +81,6 @@ export namespace FSUtil {
         )
       })
 
-      const scan = Effect.fn('FileSystem.scan')(function* (pattern: string, options?: Glob.Options) {
-        return yield* Effect.tryPromise({
-          try: () => Glob.scan(pattern, options),
-          catch: (cause) =>
-            filesystemErrors.FILESYSTEM_FAILED({
-              method: 'glob',
-              cause: cause instanceof globalThis.Error ? cause : undefined,
-            }),
-        })
-      })
-
       return Service.of({
         ...fs,
         existsSafe,
@@ -104,7 +90,6 @@ export namespace FSUtil {
         resolve,
         readJson,
         ensureDir,
-        scan,
       })
     }),
   )
@@ -118,7 +103,6 @@ export namespace FSUtil {
   }
 
   export function windowsPath(p: string): string {
-    if (process.platform !== 'win32') return p
     return p
       .replace(/^\/([a-zA-Z]):(?:[\\/]|$)/, (_, drive) => `${drive.toUpperCase()}:/`)
       .replace(/^\/([a-zA-Z])(?:\/|$)/, (_, drive) => `${drive.toUpperCase()}:/`)
@@ -130,8 +114,8 @@ export namespace FSUtil {
 
   export const ignoreGlobs = [...ignoredDirectories, `**/{${ignoredDirectories.join(',')}}/**`]
 
-  export function contains(parent: string, child: string) {
-    const result = relative(parent, child)
-    return result === '' || (!isAbsolute(result) && result !== '..' && !result.startsWith(`..${sep}`))
+  export function contains(path: Path.Path, parent: string, child: string) {
+    const result = path.relative(parent, child)
+    return result === '' || (!path.isAbsolute(result) && result !== '..' && !result.startsWith(`..${path.sep}`))
   }
 }

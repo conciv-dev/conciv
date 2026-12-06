@@ -108,7 +108,7 @@ type Attached = {
     stored(plugin: string, session: SessionRef): readonly string[]
   }
   settings: (plugin: string, page?: string) => void
-  draft: (plugin: string, input: Parameters<Layout['draft']>[0]) => void
+  draft: (plugin: string, prompt: string) => void
   mode: Accessor<'light' | 'dark'>
   routing: Accessor<boolean>
   directory: string
@@ -434,7 +434,7 @@ export function createHostApis() {
       stored: (session) => current()?.layout.stored(plugin, session) ?? [],
       scroll: undefined,
       settings: (page) => write((value) => value.settings(plugin, page)),
-      draft: (input) => write((value) => value.draft(plugin, input)),
+      draft: (prompt) => write((value) => value.draft(plugin, prompt)),
     }),
     ui: () => ui,
   }
@@ -483,7 +483,6 @@ export function createPluginAttachment(apis: HostApis) {
   const appData = useAppData()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
-  const queryClient = useAppQueryClient()
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
@@ -683,22 +682,17 @@ export function createPluginAttachment(apis: HostApis) {
     close: () => undefined,
   }
 
-  const draft = (plugin: string, input: Parameters<Layout['draft']>[0]) =>
-    void queryClient
-      .ensureQueryData(appData.utils.meta.project.queryOptions())
-      .then(async (listed) => {
-        if (input.server !== engine.id || input.directory !== listed.root)
-          return log.error({
-            action: 'plugin',
-            message: `a draft runs in ${listed.root} on the server "${engine.id}", not in ${input.directory} on "${input.server}"`,
-            plugin,
-          })
-        const {sessionId} = await rpc.sessions.create(undefined)
-        settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, input.prompt))
-        void appData.invalidateSession(sessionId)
-        await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
-      })
-      .catch((cause: unknown) => log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}))
+  const openDraft = async (prompt: string) => {
+    const {sessionId} = await rpc.sessions.create(undefined)
+    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
+    void appData.invalidateSession(sessionId)
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
+  }
+
+  const draft = (plugin: string, prompt: string) =>
+    void openDraft(prompt).catch((cause: unknown) =>
+      log.error({action: 'plugin', message: 'the draft did not open', plugin, error: cause}),
+    )
 
   const mounted: Omit<Attached, 'directory'> = {
     sessions,

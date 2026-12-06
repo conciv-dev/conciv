@@ -1,6 +1,6 @@
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Tool from '@conciv/protocol/schema/tool'
-import {Effect, Schema} from 'effect'
+import {Effect, Path, Schema} from 'effect'
 import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as Permission from '@conciv/backend-app-api/core/permission'
@@ -30,6 +30,7 @@ export const Plugin = {
   id: 'conciv.tool.skill',
   effect: Effect.fn('SkillTool.Plugin')(function* (ctx: Context) {
     const fs = yield* FSUtil.Service
+    const path = yield* Path.Path
     const skills = yield* Skill.Service
     const permission = yield* Permission.Service
     yield* ctx.tool
@@ -52,7 +53,7 @@ export const Plugin = {
                   ...Permission.invocation(context),
                 })
                 const files = yield* skills.files(skill.id)
-                return {name: skill.name, ...(yield* Skill.prepare(fs, skill, files))}
+                return {name: skill.name, ...(yield* Skill.prepare(fs, path, skill, files))}
               }).pipe(Effect.mapError((error) => unableToLoad(input.id, error)))
             }).pipe(
               Effect.map((output) => ({
