@@ -5,7 +5,7 @@ import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
 import {ScrollArea} from '@conciv/ui-kit-system'
 
-const STRIP = 'flex flex-col max-h-40cqh bg-chat-bg border-bs border-chat-line-soft'
+const STRIP = 'flex flex-col max-h-30cqh bg-chat-bg border-bs border-chat-line-soft'
 const VIEWPORT =
   'flex-1 min-h-0 scrollbar-hidden overflow-y-auto overscroll-contain scroll-py-2 py-2 pe-chat-inset ps-chat-inset'
 const LIST = 'flex flex-col gap-1.5 min-w-0 p-0 list-none'
