@@ -1,5 +1,5 @@
 import {call as callProcedure, ORPCError, Procedure, type AnyProcedure, type AnyRouter} from '@orpc/server'
-import {createORPCClient, type ClientLink, type ClientOptions} from '@orpc/client'
+import {createORPCClient, RPCSerializer, type ClientLink, type ClientOptions} from '@orpc/client'
 import {getAsyncIteratorObjectSchemasDetails, reconcileORPCError} from '@orpc/contract'
 import {
   createConnectionState,
@@ -88,6 +88,8 @@ export function fakeConnection(
       else reachabilityListeners.forEach((listener) => listener(signal.reachable))
     }
   }
+  const serializer = new RPCSerializer()
+  const overWire = (value: unknown): unknown => serializer.deserialize(serializer.serialize(value))
   const invoke = async (path: readonly string[], input: unknown, signal: AbortSignal | undefined): Promise<unknown> => {
     const procedure = lookup(router, path)
     if (!(procedure instanceof Procedure))
@@ -104,7 +106,7 @@ export function fakeConnection(
     const ended = signal === undefined ? lifetime.signal : AbortSignal.any([signal, lifetime.signal])
     ended.addEventListener('abort', () => access.links.delete(lifetime), {once: true})
     try {
-      const result: unknown = await callProcedure(procedure, input, {signal: ended})
+      const result: unknown = overWire(await callProcedure(procedure, overWire(input), {signal: ended}))
       if (!isAsyncIterable(result)) access.links.delete(lifetime)
       return result
     } catch (error) {
