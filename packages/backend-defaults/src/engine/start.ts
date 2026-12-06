@@ -8,7 +8,7 @@ import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
 import type {EngineStaleness} from '@conciv/protocol'
 import {makeApp, type MadeApp, type MakeAppOpts} from './app.js'
@@ -111,7 +111,7 @@ export type BackendOptions = {
   onShutdown?: () => void
 
   harness?: HarnessAdapter
-  plugins?: readonly Plugin[]
+  plugins?: readonly Plugin<Services>[]
   widgetPageDir?: string
   devEndpointDir?: string
   homeDir?: string

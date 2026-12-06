@@ -6,7 +6,7 @@ import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {ConfigProvider, type Layer} from 'effect'
 import {isMatch} from 'es-toolkit/compat'
 import {rpcStream} from '@conciv/client/chat'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {browserClient} from './browser-client.js'
 import {type EngineStaleness} from '@conciv/protocol'
@@ -52,7 +52,7 @@ type EngineStart = {
   tokensPerSecond?: number
   home?: string
   git?: boolean
-  plugins?: readonly Plugin[]
+  plugins?: readonly Plugin<Services>[]
   simulation?: true
 }
 
@@ -76,7 +76,7 @@ export type BackendStart = {
   launchEditor: (file: string, line: number, column?: number) => void
   port?: {exact: number}
   accessToken?: string
-  plugins: readonly Plugin[] | undefined
+  plugins: readonly Plugin<Services>[] | undefined
   simulation: typeof startSimulation
 }
 

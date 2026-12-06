@@ -1,7 +1,7 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Config, ConfigProvider, Effect, Exit, Layer, Scope, type FileSystem} from 'effect'
 import type {HttpClient} from 'effect/http'
-import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
+import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import type {HarnessAdapter} from '@conciv/harness'
 import * as DriveManifest from '../manifest.js'
 import * as SimulationNetwork from './network.js'
@@ -23,13 +23,13 @@ export type Replacements = {
   readonly harness: HarnessAdapter
   readonly harnesses: readonly HarnessAdapter[] | undefined
   readonly httpClient: Layer.Layer<HttpClient.HttpClient>
-  readonly plugins: readonly Plugin[]
+  readonly plugins: readonly Plugin<Services>[]
 }
 
 function replaced(
   app: App,
   answer: (harness: HarnessAdapter) => HarnessAdapter,
-  plugins: readonly Plugin[],
+  plugins: readonly Plugin<Services>[],
 ): Replacements {
   return {
     harness: answer(app.harness ?? scriptedHarness(ENGINE_HARNESS, app.directory)),
